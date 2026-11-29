@@ -59,6 +59,13 @@ export type SenderVerdict =
      * fresh device id (or omitting `sd` entirely) does not evade it.
      */
     | 'unrecognized_verified'
+    /**
+     * C-01 (send side): the roster lists a device of a VERIFIED DM contact whose
+     * key was never verified. Raised only by `newDeviceHold.ts`, as a session
+     * warning; the send is held until re-verify or Dismiss. Never produced by
+     * `evaluateSender` (it is about a key that was LISTED, not one that arrived).
+     */
+    | 'new_device'
     /** The server's own directory does not publish this key for this user. */
     | 'unattributed';
 
@@ -174,6 +181,7 @@ export function actionFor(verdict: SenderVerdict, payload: PayloadClass): TrustA
 export function isWarnable(verdict: SenderVerdict): boolean {
     return verdict === 'key_changed'
         || verdict === 'unrecognized_verified'
+        || verdict === 'new_device'
         || verdict === 'unattributed';
 }
 
@@ -227,6 +235,8 @@ export function verdictMessage(verdict: SenderVerdict, displayName: string): str
             return `${displayName}'s safety number changed since you last verified. This can happen if they reinstalled or added a device — or if someone is intercepting your messages.`;
         case 'unrecognized_verified':
             return `This came from a device of ${displayName} that you have not verified, even though you have verified them before. Verify their new safety number before trusting it.`;
+        case 'new_device':
+            return `${displayName} has a new device you have not verified, even though you have verified them before. Nothing is sent to them until you review it: verify their new safety number, or dismiss this warning to send anyway.`;
         case 'unattributed':
             return `${displayName}'s account does not publish the key this was signed with. Treat it as unverified — it may not be from them at all.`;
         default:

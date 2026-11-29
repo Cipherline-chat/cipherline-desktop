@@ -61,6 +61,9 @@ pub struct Timing {
     pub hello: Duration,
     /// The peer's next `caps` / `ble_start` / `lan_offer`.
     pub peer_step: Duration,
+    /// The FIRST peer step after an approval that needed the authenticator code (own-device send): the person left the app to read the
+    /// code, and a phone suspended meanwhile (iOS, ~30 s) comes back late. Every later step keeps `peer_step`.
+    pub peer_step_after_code: Duration,
     /// Local-network proof when it is the only proof (listener accept / dialer wait).
     pub lan: Duration,
     /// Local-network probe after a Bluetooth proof (contract 11.5 cap).
@@ -81,7 +84,7 @@ pub struct Timing {
 }
 impl Default for Timing {
     fn default() -> Self {
-        Self { hello: Duration::from_secs(20), peer_step: Duration::from_secs(12), lan: Duration::from_secs(15), lan_probe: Duration::from_secs(9), scan_retry: Duration::from_secs(10), poll: Duration::from_secs(1), transfer_giveup: Duration::from_secs(300), reopen_margin: Duration::from_secs(10), show_limit: Duration::from_secs(600), pause_cap: Duration::from_secs(15 * 60) }
+        Self { hello: Duration::from_secs(20), peer_step: Duration::from_secs(12), peer_step_after_code: Duration::from_secs(90), lan: Duration::from_secs(15), lan_probe: Duration::from_secs(9), scan_retry: Duration::from_secs(10), poll: Duration::from_secs(1), transfer_giveup: Duration::from_secs(300), reopen_margin: Duration::from_secs(10), show_limit: Duration::from_secs(600), pause_cap: Duration::from_secs(15 * 60) }
     }
 }
 
@@ -928,7 +931,7 @@ impl Ctx {
     /// Section 4 for both roles. `me` is our side. The approver (A) decides; the new device (N) helps. Everything the
     /// peer is called comes from ITS sealed `caps` (contract 11.2), and A narrates its progress to N with `status`
     /// messages (11.17) and reports the Bluetooth outcome with `ble_result` (11.4).
-    async fn proximity<P: Pipe>(&self, peer: &mut P, me: Side, who: &Who, ble_allowed: bool) -> Result<ProximityResult, Stop> {
+    async fn proximity<P: Pipe>(&self, peer: &mut P, me: Side, who: &Who, ble_allowed: bool, first_step: Option<Duration>) -> Result<ProximityResult, Stop> {
         let keys = clone_keys(peer.keys());
         *self.sh.xfer_key.lock().unwrap() = Some(keys.xfer.clone());
         let link_id = peer.link_id().to_owned();
@@ -954,11 +957,12 @@ impl Ctx {
             d.lan_usable = Some(mine.lan_listen || mine.lan_dial);
         });
         self.go(NearState::Negotiating, |s| s.ble = Some(NearBle { status: "idle", reason: None }));
+        let first = first_step.unwrap_or(self.env.timing.peer_step);
         let theirs_msg = if me == Side::A {
             peer.send(&Message::caps_full(&mine, who)).await?;
-            self.expect(peer, &mut stash, self.env.timing.peer_step, &refusal, |m| matches!(m, Message::Caps { .. })).await?
+            self.expect(peer, &mut stash, first, &refusal, |m| matches!(m, Message::Caps { .. })).await?
         } else {
-            let t = self.expect(peer, &mut stash, self.env.timing.peer_step, &refusal, |m| matches!(m, Message::Caps { .. })).await?;
+            let t = self.expect(peer, &mut stash, first, &refusal, |m| matches!(m, Message::Caps { .. })).await?;
             peer.send(&Message::caps_full(&mine, who)).await?;
             t
         };
@@ -1232,7 +1236,7 @@ impl Ctx {
 
     async fn approver_run(&self, api: &Arc<LinkApi>, auth: &NearAuth, peer: &mut RelayPeer<HttpRelay>, link_id: &str, facts: &mut PeerFacts, rx: &mut mpsc::UnboundedReceiver<Cmd>) -> Result<(), Stop> {
         let who = self.my_who(None);
-        let res = self.proximity(peer, Side::A, &who, true).await?;
+        let res = self.proximity(peer, Side::A, &who, true, None).await?;
         facts.label = res.peer_who.label.clone();
         facts.platform = Some(res.peer_who.platform.clone()).filter(|p| !p.is_empty());
         let Some(verified) = res.verified else {
@@ -1591,7 +1595,7 @@ impl Ctx {
     async fn new_device_after_hello(&self, peer: &mut RelayPeer<HttpRelay>, prx: &mut watch::Receiver<Poll>, rx: &mut mpsc::UnboundedReceiver<Cmd>, link_id: String, who: Who) -> Result<(), Stop> {
         let mut early = prx.clone();
         let res = tokio::select! {
-            r = self.proximity(peer, Side::N, &who, true) => r?,
+            r = self.proximity(peer, Side::N, &who, true, None) => r?,
             w = early.wait_for(|p| matches!(p, Poll::Denied | Poll::Expired)) => {
                 let denied = w.map(|v| *v == Poll::Denied).unwrap_or(false);
                 return Err(if denied { Stop::Refused(NearRefusal { ble: "skipped", lan: "skipped" }, "denied".into()) } else { Stop::Expired("session_expired".into()) });
@@ -1992,7 +1996,7 @@ impl Ctx {
     }
 
     async fn own_receiver_run(&self, pipe: &mut super::own::OwnPipe, who: &Who, link_id: &str, rx: &mut mpsc::UnboundedReceiver<Cmd>) -> Result<(), Stop> {
-        let res = self.proximity(pipe, Side::N, who, false).await?;
+        let res = self.proximity(pipe, Side::N, who, false, None).await?;
         let Some(mut lan) = res.lan else {
             // no local-network path: the sender (A) says so with the causes; if it does not, this side's own view
             let mut stash = VecDeque::new();
@@ -2061,6 +2065,7 @@ impl Ctx {
                         let (title, detail) = ("Send your chat history?".to_owned(), format!("\"{who}\" is asking for your chat history over the local network.\n\nApprove only if you started this on that device just now."));
                         let (_, verdict) = self.blocking(move || run_gate(gate.as_ref(), &title, &detail)).await?;
                         let gate_name = self.last_gate();
+                        let authenticator = verdict == Verification::Verified && self.env.gate.needed_authenticator();
                         if verdict != Verification::Verified {
                             *self.sh.undecided.lock().unwrap() = Some(Undecided::Sheet(offer.from_device.clone()));
                             self.go(NearState::AwaitingApproval, |_| {});
@@ -2076,7 +2081,9 @@ impl Ctx {
                         let _ = reply.send(ApproveOutcome::Approved(gate_name));
                         let mut pipe = super::own::OwnPipe::new(Side::A, &offer.from_device, offer.nonce, &offer.from_device, skeys, self.env.own_send.clone(), mr);
                         let who = self.my_who(None);
-                        let r = self.own_sender_run(&mut pipe, &who, rx).await;
+                        // the person typed an authenticator code to get here (they left the app to read it): the phone gets longer to come back
+                        let first_step = authenticator.then_some(self.env.timing.peer_step_after_code);
+                        let r = self.own_sender_run(&mut pipe, &who, first_step, rx).await;
                         if let Err(stop) = &r {
                             if let Some(m) = abort_for(stop) {
                                 let _ = tokio::time::timeout(Duration::from_secs(3), Pipe::send(&mut pipe, &m)).await;
@@ -2099,8 +2106,8 @@ impl Ctx {
         }
     }
 
-    async fn own_sender_run(&self, pipe: &mut super::own::OwnPipe, who: &Who, rx: &mut mpsc::UnboundedReceiver<Cmd>) -> Result<(), Stop> {
-        let res = self.proximity(pipe, Side::A, who, false).await?;
+    async fn own_sender_run(&self, pipe: &mut super::own::OwnPipe, who: &Who, first_step: Option<Duration>, rx: &mut mpsc::UnboundedReceiver<Cmd>) -> Result<(), Stop> {
+        let res = self.proximity(pipe, Side::A, who, false, first_step).await?;
         let Some(verified) = res.verified else {
             // the wire keeps cl-near's closed cause set whatever this side learned (an older phone drops a word it does not know)
             let _ = Pipe::send(pipe, &Message::abort_no_proximity(res.refusal.ble, netdiag::wire_lan_cause(res.refusal.lan))).await;

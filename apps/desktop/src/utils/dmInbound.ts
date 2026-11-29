@@ -93,7 +93,17 @@ export function decryptFailureOutcome(error: unknown, priorStrikes: number): Dec
 
 /** Placeholder reasons that mean "decrypted fine, but unusable" rather than
  *  "could not be decrypted" — the row says "couldn't be shown" for these. */
-const NOT_SHOWABLE_REASONS = new Set(['malformed', 'unprocessable', 'sender_unbound']);
+const NOT_SHOWABLE_REASONS = new Set(['malformed', 'unprocessable', 'sender_unbound', 'conversation_mismatch']);
+
+/**
+ * C-06 receive check: true when the sender sealed a conversation id (`cv`) and
+ * the envelope was delivered under a different one. Absent `cv` (desktop, older
+ * phones) is never a mismatch, so unbound envelopes keep working.
+ */
+export function conversationBindingMismatch(bound: string | undefined | null, deliveredConversationId: string | undefined | null): boolean {
+    if (typeof bound !== 'string' || !bound) return false;
+    return bound !== deliveredConversationId;
+}
 
 /** The words a placeholder row (and its notification) shows for `reason`. */
 export function placeholderText(reason: unknown): string {

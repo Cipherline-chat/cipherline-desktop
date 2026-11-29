@@ -375,7 +375,7 @@ export interface EncryptForDevicesResult {
     wrapped_device_ids: string[];
 }
 
-export async function encryptForDevices(contentJson: string, senderUserId: string, devices: DevicePub[], senderDeviceId?: string): Promise<EncryptForDevicesResult> {
+export async function encryptForDevices(contentJson: string, senderUserId: string, devices: DevicePub[], senderDeviceId?: string, conversationId?: string): Promise<EncryptForDevicesResult> {
     const eligible = devices.filter(d => d.spk_pub_b64);
     if (eligible.length === 0) throw new Error('[E2EE:NO_ELIGIBLE_DEVICES] No eligible recipient devices (missing SPK public keys)');
 
@@ -524,7 +524,11 @@ export async function encryptForDevices(contentJson: string, senderUserId: strin
     // stays byte-for-byte the old wrapper shape for any caller not yet passing
     // it, and an old receiver simply never sees the key.
     const senderPub = secureStore.get('identity_pub') ?? '';
-    const wrapper   = { sp: senderPub, su: senderUserId, sd: senderDeviceId, c: JSON.parse(contentJson) };
+    // C-06 (phones): `cv` = the conversation this envelope belongs to, sealed in the
+    // signed wrapper. Optional and additive: undefined is dropped by JSON.stringify,
+    // so a caller that passes none still emits the old wrapper byte for byte.
+    // (No production caller passes it yet: it needs the preload/IPC plumbing.)
+    const wrapper   = { sp: senderPub, su: senderUserId, sd: senderDeviceId, cv: conversationId, c: JSON.parse(contentJson) };
 
     // Encrypt content once with AAD
     const plaintext  = Buffer.from(JSON.stringify(wrapper), 'utf8');
@@ -572,6 +576,9 @@ export interface DecryptResult {
      * prekeys" signal (src/utils/prekeyHealth.ts); nothing leaves the device.
      */
     usedOneTimePrekey: boolean;
+    /** C-06: the conversation id the SENDER sealed into the signed wrapper, if it
+     *  sent one (phones do; desktop and older phones do not). */
+    boundConversationId?: string;
 }
 
 /**
@@ -822,7 +829,11 @@ function _decryptV3(
     contentKey.fill(0);
 
     // Parse the {sp, su, sd, c} wrapper from the decrypted plaintext
-    const wrapper = JSON.parse(plaintext.toString('utf8')) as { sp?: string; su?: string; sd?: string; c?: unknown };
+    const wrapper = JSON.parse(plaintext.toString('utf8')) as { sp?: string; su?: string; sd?: string; cv?: unknown; c?: unknown };
+    // Any other wrapper field is ignored by design (additive wire). `cv` is the
+    // phones' conversation binding (C-06): surfaced for the caller to compare,
+    // never required.
+    const cv = typeof wrapper.cv === 'string' && wrapper.cv ? wrapper.cv : undefined;
     const sp = wrapper.sp;
     const su = wrapper.su;
     const sd = wrapper.sd;
@@ -898,6 +909,7 @@ function _decryptV3(
         senderUserId:    su,
         senderDeviceId:  sd,
         usedOneTimePrekey: otpToConsume != null,
+        boundConversationId: cv,
     };
 }
 

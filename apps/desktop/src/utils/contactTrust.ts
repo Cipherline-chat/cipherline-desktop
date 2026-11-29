@@ -227,6 +227,7 @@ export function trustLabel(t: ContactTrust): string {
             switch (t.verdict) {
                 case 'key_changed':           return 'Safety number changed';
                 case 'unrecognized_verified': return 'Unvouched device';
+                case 'new_device':            return 'New device';
                 case 'unattributed':          return 'Key not published';
                 default:                      return 'Identity warning';
             }

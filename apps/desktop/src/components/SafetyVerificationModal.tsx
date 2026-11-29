@@ -23,6 +23,7 @@ import {
     type CoveredDevice,
 } from '../utils/ownDeviceLedger';
 import type { SenderVerdict } from '../utils/senderTrust';
+import { dismissHeld } from '../utils/newDeviceHold';
 import {
     getDeviceVerification,
     markVerified,
@@ -1297,7 +1298,7 @@ export const SafetyVerificationModal: React.FC<Props> = ({
                         fullWidth
                         variant="ghost"
                         size="sm"
-                        onClick={() => { onResolved?.(); onClose(); }}
+                        onClick={() => { dismissHeld(myUserId, remoteUserId); onResolved?.(); onClose(); }}
                     >
                         Dismiss this warning
                     </ClButton>

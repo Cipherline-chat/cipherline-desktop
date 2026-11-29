@@ -667,8 +667,13 @@ pub struct TestGate {
     pub avail: super::gate::Availability,
     pub next: std::sync::Mutex<super::gate::Verification>,
     pub prompts: std::sync::Mutex<Vec<String>>,
+    /// Pretend the last approval was an authenticator code (see `ApprovalGate::needed_authenticator`).
+    pub authenticator: std::sync::atomic::AtomicBool,
 }
 impl super::gate::ApprovalGate for TestGate {
+    fn needed_authenticator(&self) -> bool {
+        self.authenticator.load(std::sync::atomic::Ordering::SeqCst)
+    }
     fn availability(&self) -> super::gate::Availability {
         self.avail
     }
@@ -687,7 +692,7 @@ pub fn test_env(dir: &std::path::Path, name: &str, seed: &'static str, radio: Ar
     use super::engine::{NearEnv, Timing};
     use super::netdiag::AdapterCensus;
     let ident = Arc::new(TestIdent { seed, installed: Default::default() });
-    let gate = Arc::new(TestGate { avail: super::gate::Availability::Available, next: std::sync::Mutex::new(super::gate::Verification::Verified), prompts: Default::default() });
+    let gate = Arc::new(TestGate { avail: super::gate::Availability::Available, next: std::sync::Mutex::new(super::gate::Verification::Verified), prompts: Default::default(), authenticator: Default::default() });
     let skew = Arc::new(AtomicU64::new(0));
     let env = NearEnv {
         radio,
@@ -705,7 +710,7 @@ pub fn test_env(dir: &std::path::Path, name: &str, seed: &'static str, radio: Ar
         lan_policy: LanPolicy::DangerousAllowLoopback,
         scan_caps: super::radio::ScanCaps { adapter: Duration::from_millis(300), scan: Duration::from_millis(1500) },
         lan_timeouts: LanTimeouts::default(),
-        timing: Timing { hello: Duration::from_secs(3), peer_step: Duration::from_secs(5), lan: Duration::from_secs(6), lan_probe: Duration::from_secs(4), scan_retry: Duration::from_millis(300), poll: Duration::from_millis(100), transfer_giveup: Duration::from_secs(20), reopen_margin: Duration::from_secs(10), show_limit: Duration::from_secs(600), pause_cap: Duration::from_secs(900) },
+        timing: Timing { hello: Duration::from_secs(3), peer_step: Duration::from_secs(5), peer_step_after_code: Duration::from_secs(5), lan: Duration::from_secs(6), lan_probe: Duration::from_secs(4), scan_retry: Duration::from_millis(300), poll: Duration::from_millis(100), transfer_giveup: Duration::from_secs(20), reopen_margin: Duration::from_secs(10), show_limit: Duration::from_secs(600), pause_cap: Duration::from_secs(900) },
         stop: Arc::new(super::pause::FramePause),
         own_send: Arc::new(NullOwnSend),
         own_answer: Duration::from_secs(30),

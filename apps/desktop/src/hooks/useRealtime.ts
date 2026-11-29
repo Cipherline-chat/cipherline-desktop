@@ -10,6 +10,7 @@ import { selfPresenceBus } from '../utils/ownStatusSync';
 import { beginActivity } from '../utils/freezeLog';
 import { callTransitions, parseForceDisconnect, parseFromCallId, type ForceDisconnectEvent } from '../utils/callTransition';
 import { WS_BASE, APP_VERSION } from '../constants';
+import { buildWsConnect, type WsAuthMode } from '../utils/wsAuth';
 import {
     TYPING_EXPIRY_MS,
     recordTypingStart,
@@ -606,6 +607,12 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
         let dead = false;
         let connecting = false;
         let retryDelay = 1_000;
+        // N-02: credentials ride Sec-WebSocket-Protocol. An API that predates
+        // that (handshake succeeds, then it closes 1008 for "no token") is
+        // detected by ONE query-auth probe after an unconfirmed header attempt;
+        // only a probe that really connects marks the server legacy.
+        let serverLacksHeaderAuth = false;
+        let probeQueryAuth = false;
         let retryTimer: ReturnType<typeof setTimeout> | null = null;
         // Timestamp of the last byte we heard from the server on the CURRENT
         // socket (any message counts, not just presence:ack specifically —
@@ -714,10 +721,9 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
             try {
                 // Official-build attestation (parity with the REST header). Empty
                 // in dev / forks → omitted; the server enforces only when set.
-                let attestParam = '';
+                let attest: string | null = null;
                 try {
-                    const at = await window.electronAPI?.attestSign?.();
-                    if (at) attestParam = `&attest=${encodeURIComponent(at)}`;
+                    attest = (await window.electronAPI?.attestSign?.()) || null;
                 } catch { /* no signer (web/dev) — connect without it */ }
                 // Re-check after the await — state may have changed while signing.
                 if (dead) return;
@@ -729,9 +735,12 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
                 // Lets the gateway record a real last_seen_at heartbeat for the
                 // SPECIFIC device that's connected, not just "some device of
                 // this user is online" (which JWT alone can't distinguish).
-                const deviceIdParam = deviceId ? `&device_id=${encodeURIComponent(deviceId)}` : '';
                 const wsOpenStartedAt = performance.now();   // connect-time stopwatch (utils/netTiming.ts)
-                const ws = new WebSocket(`${WS_BASE}?token=${token}&version=${encodeURIComponent(APP_VERSION)}${attestParam}${deviceIdParam}`);
+                const authMode: WsAuthMode = (serverLacksHeaderAuth || probeQueryAuth) ? 'query' : 'header';
+                const wasProbe = probeQueryAuth;
+                probeQueryAuth = false;
+                const target = buildWsConnect({ base: WS_BASE, token, version: APP_VERSION, attest, deviceId, mode: authMode });
+                const ws = target.protocols ? new WebSocket(target.url, target.protocols) : new WebSocket(target.url);
                 wsRef.current = ws;
 
             // Set once this socket has proven a real round trip (see onmessage
@@ -801,6 +810,7 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
                 // bare handshake is not.
                 if (!confirmedConnected) {
                     confirmedConnected = true;
+                    if (authMode === 'query' && wasProbe) serverLacksHeaderAuth = true;
                     window.dispatchEvent(new CustomEvent('cipherline:ws-connected'));
                 }
                 try {
@@ -1364,6 +1374,7 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
             ws.onerror = (err) => console.error('WS Error:', err);
 
             ws.onclose = (ev) => {
+                if (authMode === 'header' && !confirmedConnected && ev.code === 1008) probeQueryAuth = true;
                 if (heartbeatInterval.current) clearInterval(heartbeatInterval.current);
                 if (wsRef.current === ws) wsRef.current = null;
                 // No socket, so no answer about the phone: unknown, not "quiet".

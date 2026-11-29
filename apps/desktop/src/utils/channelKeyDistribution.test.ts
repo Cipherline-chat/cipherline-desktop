@@ -12,6 +12,7 @@ import {
     resolveEpochClaim,
     resolveEpochDivergence,
     computeMissingEpochsForChannel,
+    rowAskEpochs,
     coalesceKeyRequestEvents,
     coalesceEnvelopesReadyEvents,
     channelEpochKey,
@@ -852,5 +853,60 @@ describe('planFallbackRotations', () => {
     });
     it('an install whose identity is not the published one re-keys nothing', () => {
         expect(planFallbackRotations([c('a', 9e9)], { ownIdentityPublished: false })).toEqual([]);
+    });
+});
+
+describe('key-epochs `undistributed` flag (2026-11-19 orphan recovery epochs)', () => {
+    const NOW = Date.parse('2026-11-29T06:00:00.000Z');
+    const at = '2026-11-19T20:04:19.000Z';
+    const e = (n: number, undistributed?: boolean) => ({ epoch: n, fingerprint_b64: `fp${n}`, created_at: at, ...(undistributed === undefined ? {} : { undistributed }) });
+
+    it('an undistributed middle epoch is not a history gap', () => {
+        const out = computeMissingEpochsForChannel([e(3), e(4, true), e(5), e(6)], [5, 6], NOW);
+        expect(out.missingEpochs).toEqual([3]);
+        expect(out.missingLatest).toBe(false);
+    });
+
+    it('control: without the flag the same epoch IS asked for (the pre-fix behaviour)', () => {
+        expect(computeMissingEpochsForChannel([e(3), e(4), e(5), e(6)], [5, 6], NOW).missingEpochs).toEqual([3, 4]);
+    });
+
+    it('the newest epoch is never written off, even if a server flagged it', () => {
+        const out = computeMissingEpochsForChannel([e(5), e(6, true)], [5], NOW);
+        expect(out.missingEpochs).toEqual([6]);
+        expect(out.missingLatest).toBe(true);
+    });
+
+    it('`undistributed: false` behaves like absent', () => {
+        expect(computeMissingEpochsForChannel([e(4, false), e(5)], [5], NOW).missingEpochs).toEqual([4]);
+    });
+});
+
+describe('rowAskEpochs — row asks also name the channel\'s newest epoch', () => {
+    const held = (...xs: number[]) => new Set(xs);
+
+    it('the 2026-11-29 shape: rows need #10, newest is #66 -> asks for both', () => {
+        expect(rowAskEpochs([10], held(), { newestEpoch: 66 })).toEqual([10, 66]);
+    });
+
+    it('rows need #10, which is held, newest #66 not held -> still asks for #66', () => {
+        expect(rowAskEpochs([10], held(10), { newestEpoch: 66 })).toEqual([66]);
+    });
+
+    it('newest already held -> only the rows\' missing epochs', () => {
+        expect(rowAskEpochs([10, 11], held(66, 11), { newestEpoch: 66 })).toEqual([10]);
+    });
+
+    it('no known newest (0 / null / undefined) -> rows only (the old ask)', () => {
+        for (const newestEpoch of [0, null, undefined]) expect(rowAskEpochs([10], held(), { newestEpoch })).toEqual([10]);
+    });
+
+    it('skip drops past-bound / undistributed epochs, rows and newest alike', () => {
+        expect(rowAskEpochs([3, 4, 10], held(), { newestEpoch: 66, skip: e => e === 4 || e === 3 })).toEqual([10, 66]);
+        expect(rowAskEpochs([10], held(), { newestEpoch: 66, skip: e => e === 66 })).toEqual([10]);
+    });
+
+    it('de-duplicates and sorts', () => {
+        expect(rowAskEpochs([66, 10, 10], held(), { newestEpoch: 66 })).toEqual([10, 66]);
     });
 });

@@ -116,6 +116,7 @@ import { TrustBadge } from './TrustBadge';
 import type { SenderVerdict } from '../utils/senderTrust';
 import { UnverifiedDeviceBanner } from './UnverifiedDeviceBanner';
 import { encryptAndAddress } from '../utils/encryptAndAddress';
+import { guardDmRecipients } from '../utils/newDeviceHold';
 import { frankForSend, frankingHeaders, hashFileForCommitment, type ReportedMessageRef } from '../utils/franking';
 import {
     classifySubmit, decideViewportAction, correctedScrollTop,
@@ -5055,6 +5056,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             throw new Error(`[E2EE] /conversations/${activeChat.id}/devices returned ${typeof devicesRes.data} instead of array`);
         }
         const devs = devicesRes.data as { device_id: string; spk_pub_b64: string }[];
+        guardDmRecipients(user.user_id, activeChat.id, devs);
         const { ciphertext_b64, recipient_device_ids } =
             await encryptAndAddress(JSON.stringify(content), user.user_id, devs, deviceId ?? undefined);
         await axios.post(`${API_BASE}/messages/send`, {
@@ -5492,8 +5494,11 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         recipientBundles.prime(recipientBundleKey(deviceId, conversationId), () => fetchConversationDevices(conversationId));
     };
     /** This send's recipients: the bundle primed while typing, else a fresh claim. */
+    // C-01: a DM to a verified contact is held while the roster lists a device of
+    // theirs you never verified (utils/newDeviceHold.ts). DMs only; groups pass.
     const takeRecipients = (conversationId: string): Promise<RecipientDevice[]> =>
-        recipientBundles.take(recipientBundleKey(deviceId, conversationId), () => fetchConversationDevices(conversationId));
+        recipientBundles.take(recipientBundleKey(deviceId, conversationId), () => fetchConversationDevices(conversationId))
+            .then(devs => { guardDmRecipients(user?.user_id ?? '', conversationId, devs); return devs; });
 
     type DeliveryJob = { kind: 'dm' | 'channel'; conversationId: string; serverId?: string; content: ClientContent };
     /** One delivery lane per conversation, shared by every ChatPane mount. */
@@ -6282,6 +6287,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                     rotates_at: new Date(Date.now() + 10 * 60000).toISOString()
                 };
                 const callDevices = devicesRes.data as { device_id: string; spk_pub_b64: string }[];
+                guardDmRecipients(user!.user_id, activeChat.id, callDevices); // C-01: call keys follow the same hold
                 // RC-2: address exactly the devices that got wrapped.
                 const { ciphertext_b64, recipient_device_ids } = await encryptAndAddress(JSON.stringify(content), user!.user_id, callDevices, deviceId ?? undefined);
 

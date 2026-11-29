@@ -95,6 +95,7 @@ export const KV_RULES: KvRule[] = [
     // written by older builds.
     { pattern: 'kv_verify_v2_{uid}_',                   match: 'prefix', include: false, why: 'Safety-number verification pins — trust state, never imported from a vault (F2)' },
     { pattern: 'kv_warn_v1_{uid}',                      match: 'exact',  include: false, why: 'Unresolved sender-identity warnings — trust state, stays with the install that raised them (F2)' },
+    { pattern: 'kv_newdev_ack_v1_{uid}_',                match: 'prefix', include: false, why: 'Answers to the new-device send hold (C-01) — trust state; a restored device starts from no answers and re-holds (safe direction)' },
     { pattern: 'kv_own_devices_v1_{uid}',               match: 'exact',  include: false, why: 'Own-device ledger — trust state; a restored device re-baselines and asks for review (F2)' },
     { pattern: 'cipherline_backup_cfg_{uid}',           match: 'exact',  include: true,  why: 'Backup destinations, schedule, filename' },
     { pattern: 'cipherline_onboarded_v2_{uid}',         match: 'exact',  include: true,  why: 'Skip onboarding again after a restore' },

@@ -260,3 +260,43 @@ describe('e2ee-engine round trip (Phase 2/3 crypto changes)', () => {
         expect(decrypted.senderDeviceId).toBeUndefined();
     });
 });
+
+// C-06 compatibility: phones seal `cv` (the conversation id) into the signed
+// {sp, su, sd, cv, c} wrapper. Desktop must still accept such an envelope (an
+// unknown wrapper field is ignored by the decrypt path) and surface `cv` for
+// the receive-side check; an envelope WITHOUT `cv` must keep working.
+describe('C-06 conversation binding (cv) in the signed wrapper', () => {
+    const CONV = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
+
+    async function recipient() {
+        const identitySig = ed25519Pair();
+        const spk = x25519Pair();
+        const sig = Buffer.from(ed25519.sign(Buffer.from(spk.pubB64, 'base64'), Buffer.from(identitySig.privHex, 'hex'))).toString('base64');
+        return { spk, dev: { device_id: RECIPIENT_DEVICE_ID, spk_pub_b64: spk.pubB64, sig_b64: sig, identity_pub_b64: identitySig.pubB64 } };
+    }
+
+    beforeEach(() => {
+        store.clear();
+        const identity = ed25519Pair();
+        store.set('identity_priv', identity.privHex);
+        store.set('identity_pub', identity.pubB64);
+    });
+
+    it('accepts a phone-shaped envelope carrying cv: content, sender and device intact, cv surfaced', async () => {
+        const { spk, dev } = await recipient();
+        const r = await encryptForDevices(JSON.stringify({ type: 'text', text: 'hi' }), SENDER_USER_ID, [dev], 'sender-dev', CONV);
+        const d = decryptEnvelope(r.envelope_b64, RECIPIENT_DEVICE_ID, [{ id: 1, privHex: spk.privHex, pubB64: spk.pubB64 }]);
+        expect(JSON.parse(d.contentJson)).toEqual({ type: 'text', text: 'hi' });
+        expect(d.senderUserId).toBe(SENDER_USER_ID);
+        expect(d.senderDeviceId).toBe('sender-dev');
+        expect(d.boundConversationId).toBe(CONV);
+    });
+
+    it('an envelope without cv (desktop, older phones) still decrypts and reports no binding', async () => {
+        const { spk, dev } = await recipient();
+        const r = await encryptForDevices(JSON.stringify({ type: 'text', text: 'hi' }), SENDER_USER_ID, [dev], 'sender-dev');
+        const d = decryptEnvelope(r.envelope_b64, RECIPIENT_DEVICE_ID, [{ id: 1, privHex: spk.privHex, pubB64: spk.pubB64 }]);
+        expect(JSON.parse(d.contentJson)).toEqual({ type: 'text', text: 'hi' });
+        expect(d.boundConversationId).toBeUndefined();
+    });
+});

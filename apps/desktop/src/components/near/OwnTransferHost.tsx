@@ -81,6 +81,9 @@ export const OwnTransferHost: React.FC<{ port: NearHistoryPort | null; now?: () 
     const [closedSeq, setClosedSeq] = useState(-1);
 
     const [slow, setSlow] = useState(false);
+    // The person typed an authenticator code to approve this send: they went to read it, so the other device (a phone the OS may have put
+    // to sleep) is probably not in front of Cipherline. The engine gives it longer to come back; the sheet says what to do meanwhile.
+    const [codeTyped, setCodeTyped] = useState(false);
 
     const role = snap?.role;
     const own = role === 'own_receiver' || role === 'own_sender';
@@ -91,6 +94,13 @@ export const OwnTransferHost: React.FC<{ port: NearHistoryPort | null; now?: () 
 
     // A session that has ended (or not begun) lets the next one start its transfer.
     useEffect(() => { if (!snap || terminal || snap.state === 'idle') { started.current = false; setFailed(false); setApproving(false); } }, [snap, terminal]);
+
+    useEffect(() => {
+        const sub = nearBridge()?.onNearGatePrompt;
+        if (typeof sub !== 'function') return;
+        return sub((p) => { if (!p.closed && p.method === 'totp') setCodeTyped(true); });
+    }, []);
+    useEffect(() => { if (!snap || terminal || snap.state === 'idle') setCodeTyped(false); }, [snap, terminal]);
 
     // The device that asked: once approved, receive. (The sender starts from its sheet's button, below.)
     useEffect(() => {
@@ -176,6 +186,19 @@ export const OwnTransferHost: React.FC<{ port: NearHistoryPort | null; now?: () 
                     {slow
                         ? <div className="nr-hint warn" data-testid="own-wait-slow"><AlertTriangle size={16} aria-hidden /><p>{nt('f.wait.slow', { device })}</p></div>
                         : <div className="nr-waitline"><span className="nr-spin" aria-hidden />{nt('e.int.t', { device })}…</div>}
+                    <div className="foot"><ClButton variant="ghost" autoFocus onClick={cancel}>{nt('common.cancel')}</ClButton></div>
+                </div>
+            </ClModal>
+        );
+    }
+    // After the code, until the other device has answered and the proof is in: the sheet's last line, so the person is not left looking at nothing.
+    const waitAfterCode = role === 'own_sender' && codeTyped && !snap.proximity && (snap.state === 'approved' || snap.state === 'peer_connected' || snap.state === 'negotiating');
+    if (waitAfterCode) {
+        return (
+            <ClModal open onClose={cancel} width={480} label={nt('f.snd.title', { device: holder.name })}>
+                <div className="nr-modal" data-testid="own-send-after-code" role="status">
+                    <XferHead icon={<ArrowUpFromLine size={24} />} title={nt('f.snd.title', { device: holder.name })} />
+                    <div className="nr-waitline"><span className="nr-spin" aria-hidden />{nt('f.snd.after', { device: holder.name })}</div>
                     <div className="foot"><ClButton variant="ghost" autoFocus onClick={cancel}>{nt('common.cancel')}</ClButton></div>
                 </div>
             </ClModal>

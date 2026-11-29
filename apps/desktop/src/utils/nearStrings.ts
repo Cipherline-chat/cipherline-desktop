@@ -246,6 +246,7 @@ export const NEAR_STRINGS = {
     "f.snd.size.loading": "Counting your history…",
     "f.snd.size.none": "Your messages, attachments and settings",
     "f.snd.how": "Straight over your Wi‑Fi to {device}, never through our servers. You’ll confirm it’s you first.",
+    "f.snd.after": "Open Cipherline on {device} to continue.",
     "f.declined.title": "{device} said not now",
     "f.noanswer.title": "{device} didn’t answer in time",
     "f.noanswer.body": "The request ran out of time before {device} was ready. Nothing was sent. Open Cipherline on it and try again. If nothing appeared on {device}, update Cipherline there: older versions can’t send history this way.",

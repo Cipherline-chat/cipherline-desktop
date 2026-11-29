@@ -154,7 +154,7 @@ describe('QrSignInPanel under StrictMode', () => {
     it('runs the whole sign-in: poll → granted → confirm the account → login', async () => {
         post.mockResolvedValue({ data: { link_id: LINK_ID, ttl_s: 120, expires_at: new Date(Date.now() + 120_000).toISOString() } });
         get.mockImplementation(async (url: string) => {
-            if (url.endsWith('/auth/me')) return { data: { username: 'dawson', discriminator: 7 } };
+            if (url.endsWith('/auth/me')) return { data: { user_id: 'USER-1', username: 'dawson', discriminator: 7 } };
             return { data: { state: 'granted', envelope_b64: 'ENVELOPE' } };
         });
         del.mockResolvedValue({ data: { success: true } });
@@ -176,7 +176,7 @@ describe('QrSignInPanel under StrictMode', () => {
     it('"This isn\'t my account" revokes the PENDING pair via /auth/logout on an isolated client, with no Authorization header', async () => {
         post.mockResolvedValue({ data: { link_id: LINK_ID, ttl_s: 120, expires_at: new Date(Date.now() + 120_000).toISOString() } });
         get.mockImplementation(async (url: string) => {
-            if (url.endsWith('/auth/me')) return { data: { username: 'stranger', discriminator: 9 } };
+            if (url.endsWith('/auth/me')) return { data: { user_id: 'USER-1', username: 'stranger', discriminator: 9 } };
             return { data: { state: 'granted', envelope_b64: 'ENVELOPE' } };
         });
         // Offline: the revoke never settles — the UI must not wait for it.
@@ -204,7 +204,7 @@ describe('QrSignInPanel under StrictMode', () => {
     it('closing the panel on the confirm screen revokes the pending pair too', async () => {
         post.mockResolvedValue({ data: { link_id: LINK_ID, ttl_s: 120, expires_at: new Date(Date.now() + 120_000).toISOString() } });
         get.mockImplementation(async (url: string) => {
-            if (url.endsWith('/auth/me')) return { data: { username: 'dawson', discriminator: 7 } };
+            if (url.endsWith('/auth/me')) return { data: { user_id: 'USER-1', username: 'dawson', discriminator: 7 } };
             return { data: { state: 'granted', envelope_b64: 'ENVELOPE' } };
         });
         isolatedPost.mockRejectedValue(Object.assign(new Error('429'), { isAxiosError: true, response: { status: 429 } }));
@@ -225,7 +225,7 @@ describe('QrSignInPanel under StrictMode', () => {
     it('after "Continue" signs in, unmounting revokes nothing', async () => {
         post.mockResolvedValue({ data: { link_id: LINK_ID, ttl_s: 120, expires_at: new Date(Date.now() + 120_000).toISOString() } });
         get.mockImplementation(async (url: string) => {
-            if (url.endsWith('/auth/me')) return { data: { username: 'dawson', discriminator: 7 } };
+            if (url.endsWith('/auth/me')) return { data: { user_id: 'USER-1', username: 'dawson', discriminator: 7 } };
             return { data: { state: 'granted', envelope_b64: 'ENVELOPE' } };
         });
         del.mockResolvedValue({ data: { success: true } });

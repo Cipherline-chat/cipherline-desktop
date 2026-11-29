@@ -307,6 +307,13 @@ export interface ServerEpochInfo {
     epoch: number;
     fingerprint_b64: string | null;
     created_at: string;
+    /**
+     * Set by `GET /servers/:sid/key-epochs` (packages/shared KeyEpochEntry) on an
+     * epoch no device was ever handed and nothing is encrypted under. It can
+     * never be supplied and could decrypt nothing, so it is never asked for and
+     * is not a history gap. Absent on older APIs (everything is asked, as before).
+     */
+    undistributed?: boolean;
 }
 
 export type EpochRepairAction = 'keep' | 'claim' | 'discard_and_request';
@@ -486,12 +493,39 @@ export function computeMissingEpochsForChannel(
     const latestEpoch = serverEpochs.length ? Math.max(...serverEpochs.map(e => e.epoch)) : 0;
     const missingEpochs = serverEpochs
         .filter(e => nowMs - Date.parse(e.created_at) < EPOCH_PRUNE_HORIZON_MS)
+        // Never-distributed epochs are not a gap (the newest is never written off).
+        .filter(e => !(e.undistributed === true && e.epoch !== latestEpoch))
         .map(e => e.epoch)
         .filter(epoch => !localSet.has(epoch));
     return {
         missingEpochs,
         missingLatest: latestEpoch > 0 && missingEpochs.includes(latestEpoch),
     };
+}
+
+/**
+ * The epochs a row-driven ask names (Dashboard askForRowEpochs): the epochs of
+ * the rows waiting on a key, PLUS the channel's newest registered epoch, minus
+ * whatever is held or should not be asked for (`skip`: past the holder bound,
+ * or flagged `undistributed`).
+ *
+ * Why the newest (2026-11-29 sign-in report, same fix as the phone's
+ * `ask_for_row_epochs`): rows on screen named only their own epoch (#10).
+ * Holding #10 then made the channel "not keyless", the sweep's 60 s dedup
+ * skipped it, and the newest (#66) was never asked for. Sending and the live
+ * feed need the newest.
+ */
+export function rowAskEpochs(
+    rowEpochs: readonly number[],
+    held: ReadonlySet<number>,
+    opts: { newestEpoch?: number | null; skip?: (epoch: number) => boolean } = {},
+): number[] {
+    const skip = opts.skip ?? (() => false);
+    const want = new Set<number>();
+    for (const e of rowEpochs) if (!held.has(e) && !skip(e)) want.add(e);
+    const newest = opts.newestEpoch ?? 0;
+    if (Number.isInteger(newest) && newest > 0 && !held.has(newest) && !skip(newest)) want.add(newest);
+    return [...want].sort((a, b) => a - b);
 }
 
 // ── History-gap re-asks (repair sweep) ──────────────────────────────────────
@@ -718,6 +752,129 @@ export function mergeEpochAtSignal(a: number | undefined, b: number | undefined)
  *  it actually received the other holder's new epoch, and rotates itself if
  *  not (that holder may have registered the epoch and never distributed it). */
 export const ROTATION_STAND_DOWN_VERIFY_MS = 20_000;
+
+/**
+ * …and only this long after standing down may it rotate itself.
+ *
+ * 2026-11-29 (prod, Cipherline Official): 6 members leaving cost 614 rotations in
+ * 18 h. On a ~426-device server the winner's paced delivery takes far longer
+ * than ROTATION_STAND_DOWN_VERIFY_MS, so every holder that stood down found
+ * "not held yet" at 20 s and minted again, and each new epoch restarted the
+ * race. At 20 s a holder now only pulls its waiting envelopes and asks for the
+ * epoch (decideStandDownCheck). It rotates only if the key still has not arrived
+ * by this point. A winner that really died before delivering (the case this
+ * check exists for) then costs a few minutes on the old key instead of 20 s.
+ */
+export const ROTATION_STAND_DOWN_ROTATE_AFTER_MS = 4 * 60 * 1000;
+
+export type StandDownCheck = 'done' | 'refused_here' | 'ask_and_wait' | 'rotate';
+
+// ── Keys this device refused ────────────────────────────────────────────────
+//
+// 2026-11-29 (prod): the owner's PC re-linked with its OLD local state, so its
+// own-device ledger listed his laptop and newer phones as 'pending'. Key
+// material from a pending own device is refused by design (ghost-device
+// protection, selfSenderTrust.ts). So the PC refused the #37 key his laptop
+// delivered, and 20 s later its stand-down check, seeing "not held", minted #38,
+// a key only it held. A device that REFUSED an epoch's key will never "receive"
+// it, so waiting longer cannot help, and minting a replacement orphans a key
+// for everyone else. That device must stand down and leave the channel on
+// the key everyone else has (the user resolves the trust question in the
+// "A device on your account needs your attention" banner).
+
+/** How long a refusal is remembered (re-asks within it re-send the same refused key). */
+export const REFUSED_KEY_TTL_MS = 6 * 60 * 60 * 1000;
+/** Channels remembered at most (oldest dropped first). */
+export const REFUSED_KEY_MAX_CHANNELS = 500;
+
+/** Which (channel, epoch) keys this install refused (KEY_DISTRIBUTOR_REJECTED / _NOT_AUTHORIZED). Memory only. */
+export class RefusedKeyLedger {
+    private readonly byChannel = new Map<string, Map<number, number>>();
+    private readonly now: () => number;
+    constructor(now: () => number = Date.now) { this.now = now; }
+
+    note(channelId: string, epoch: number): void {
+        if (!channelId || !Number.isInteger(epoch) || epoch < 1) return;
+        let m = this.byChannel.get(channelId);
+        if (m) this.byChannel.delete(channelId); else m = new Map();
+        m.set(epoch, this.now());
+        this.byChannel.set(channelId, m);   // most recent last
+        while (this.byChannel.size > REFUSED_KEY_MAX_CHANNELS) {
+            const oldest = this.byChannel.keys().next().value as string;
+            this.byChannel.delete(oldest);
+        }
+    }
+
+    private live(channelId: string): Map<number, number> | undefined {
+        const m = this.byChannel.get(channelId);
+        if (!m) return undefined;
+        const t = this.now();
+        for (const [e, at] of m) if (t - at >= REFUSED_KEY_TTL_MS) m.delete(e);
+        if (!m.size) { this.byChannel.delete(channelId); return undefined; }
+        return m;
+    }
+
+    /** This install refused `epoch` of `channelId` recently. */
+    refused(channelId: string, epoch: number): boolean {
+        return this.live(channelId)?.has(epoch) ?? false;
+    }
+
+    /** This install refused any key of `channelId` recently. */
+    refusedAny(channelId: string): boolean {
+        return this.live(channelId) !== undefined;
+    }
+
+    clear(): void { this.byChannel.clear(); }
+}
+
+/** A pull error that means "this device refused the key" (not a transient failure). */
+export function isKeyRefusalError(err: unknown): boolean {
+    const msg = err instanceof Error ? err.message : String(err ?? '');
+    return msg.includes('[E2EE:KEY_DISTRIBUTOR_REJECTED]') || msg.includes('[E2EE:KEY_DISTRIBUTOR_NOT_AUTHORIZED]');
+}
+
+/**
+ * What a holder that stood down does when it re-checks (see the two constants
+ * above). `held` is its newest local epoch after a pull, `expectedEpoch` the
+ * epoch it stood down for, and `serverLatestNow` a fresh server read when one was
+ * made (null otherwise). `final` is false at the first check and true at the
+ * last one.
+ *  - holds the epoch (or newer) -> done;
+ *  - this install REFUSED that epoch's key -> refused_here: stand down for good
+ *    (no ask, no rotation); see RefusedKeyLedger;
+ *  - the server has moved PAST it (another rotation landed since) -> done:
+ *    that rotation is covered by its own minter, and the ordinary missing-key
+ *    asks fetch it. Minting on top of it would be one more storm step;
+ *  - first check -> ask for the epoch and wait for the final check;
+ *  - final check, still nothing -> rotate.
+ */
+export function decideStandDownCheck(p: {
+    held: number | null | undefined;
+    expectedEpoch: number;
+    serverLatestNow?: number | null;
+    final: boolean;
+    /** This install refused the expected epoch's key (RefusedKeyLedger). */
+    refusedHere?: boolean;
+}): StandDownCheck {
+    if (p.held != null && p.held >= p.expectedEpoch) return 'done';
+    // We were handed the key and refused it: asking again re-sends the same
+    // refused key, and rotating would mint one only we hold (2026-11-29).
+    if (p.refusedHere) return 'refused_here';
+    if (p.serverLatestNow != null && Number.isFinite(p.serverLatestNow) && p.serverLatestNow > p.expectedEpoch) return 'done';
+    return p.final ? 'rotate' : 'ask_and_wait';
+}
+
+/**
+ * Whether a failed `POST /channels/:cid/epoch` is worth retrying on the 0/500/1500
+ * ladder. Network errors, 5xx and 429 may succeed later. Any other 4xx is a
+ * refusal that will not change: 409 ROTATION_ALREADY_COVERED (the server's
+ * rotation-storm guard), 403 (no permission) or 400. Retrying those only adds load.
+ */
+export function isRetryableEpochRecordError(err: unknown): boolean {
+    const status = (err as { response?: { status?: number } } | null)?.response?.status;
+    if (typeof status !== 'number') return true;
+    return status >= 500 || status === 429;
+}
 
 export function rotationAlreadyDone(serverLatest: number, epochAtSignal: number | undefined): boolean {
     return epochAtSignal !== undefined && Number.isFinite(serverLatest) && serverLatest > epochAtSignal;

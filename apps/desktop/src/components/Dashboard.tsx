@@ -151,7 +151,7 @@ import { KeySweepLedger, RecheckBackoff } from '../utils/keySweepGate';
 import { serveKeyRequestsPass, runMemberJoinDistribution, joinCheckRows, pickServeJitterMs, walkOffsetFor, type PendingKeyRequest, type DeviceBundle } from '../utils/keyServePass';
 import { KeyReaskScheduler, ReaskBudget, ReaskTargets, runReaskTick, type ReaskTickResult } from '../utils/keyReask';
 import { planKeyPrefetch, PrefetchLedger, KeyAskLimiter, KeyAskQueue, noteKeyRequestError, requestEpochList, askableEpochRange, refineQueuedAsk, PREFETCH_TICK_MS, type KeyAskOutcome, type QueuedAsk } from '../utils/channelKeyPrefetch';
-import { computeUnmintedChannels, splitMissingKeyChannels, canMintChannelKey, decideChannelEntryAction, shouldMintAfterKeyRequest, buildChannelKeyContent, channelKeyContentMatchesEnvelope, channelKeyInstallProblem, needsRegistryEpochCheck, epochWithinRegistry, pickJitterMs, resolveEpochClaim, resolveEpochDivergence, computeMissingEpochsForChannel, epochPastHolderBound, decideGapReask, type GapAsk, coalesceKeyRequestEvents, coalesceEnvelopesReadyEvents, decideEnvelopesReadyAction, channelEpochKey, shouldGiveUpOnChannelKey, computeCoolOffUntil, isCoolingOff, planFallbackRotations, channelCarriesSenderKeys, coalesceRotationEvents, epochReasonForRotationSignal, decideRotationAction, decideRotationScheduling, computeRotationEpoch, mergeEpochAtSignal, rotationAlreadyDone, ROTATION_STAND_DOWN_VERIFY_MS, resolveRotationClaim, normalizeRotationReason, isEpochDueForPeriodicRotation, shouldVerifyAfterStandDown, PERIODIC_ROTATION_SWEEP_MS, PERIODIC_ROTATION_FIRST_SWEEP_MS, PERIODIC_ROTATION_MAX_PER_SWEEP, type ServerEpochInfo } from '../utils/channelKeyDistribution';
+import { computeUnmintedChannels, splitMissingKeyChannels, canMintChannelKey, decideChannelEntryAction, shouldMintAfterKeyRequest, buildChannelKeyContent, channelKeyContentMatchesEnvelope, channelKeyInstallProblem, needsRegistryEpochCheck, epochWithinRegistry, pickJitterMs, resolveEpochClaim, resolveEpochDivergence, computeMissingEpochsForChannel, epochPastHolderBound, decideGapReask, rowAskEpochs, decideStandDownCheck, isRetryableEpochRecordError, RefusedKeyLedger, isKeyRefusalError, ROTATION_STAND_DOWN_ROTATE_AFTER_MS, type GapAsk, coalesceKeyRequestEvents, coalesceEnvelopesReadyEvents, decideEnvelopesReadyAction, channelEpochKey, shouldGiveUpOnChannelKey, computeCoolOffUntil, isCoolingOff, planFallbackRotations, channelCarriesSenderKeys, coalesceRotationEvents, epochReasonForRotationSignal, decideRotationAction, decideRotationScheduling, computeRotationEpoch, mergeEpochAtSignal, rotationAlreadyDone, ROTATION_STAND_DOWN_VERIFY_MS, resolveRotationClaim, normalizeRotationReason, isEpochDueForPeriodicRotation, shouldVerifyAfterStandDown, PERIODIC_ROTATION_SWEEP_MS, PERIODIC_ROTATION_FIRST_SWEEP_MS, PERIODIC_ROTATION_MAX_PER_SWEEP, type ServerEpochInfo } from '../utils/channelKeyDistribution';
 import { DeviceApprovalHost } from './DeviceApprovalHost';
 import { StaleDevicesHost } from './StaleDevicesHost';
 import { ShortcutsSheetHost } from './ShortcutsSheet';
@@ -371,6 +371,8 @@ import { failureCauseOf } from '../utils/networkError';
 import { createPullGate, createWakeResync, runPaced, type PullGate } from '../utils/resumeSequencing';
 import { ackMessageEnvelopes } from '../utils/messageAck';
 import { encryptAndAddress } from '../utils/encryptAndAddress';
+import * as newDeviceHold from '../utils/newDeviceHold';
+import { decideRecoveryMint, recoveryEpochs } from '../utils/recoveryDistribution';
 import { deliverOwnNearControl, isNearOwnControl } from '../utils/nearOwnTransport';
 import { lookupHolderLabel } from '../utils/nearOwnTransfer';
 import { isSelfDm, labelSelfConversations, selfConversationTitle, selfMatchesQuery, isSilentIncoming } from '../utils/selfConversation';
@@ -379,7 +381,7 @@ import { canOfferFriendGatedAction, type FriendRelationship } from '../utils/fri
 /** Forget an unpinned message's timestamp after this long. Long enough that
  *  a device offline for a fortnight can't resurrect a pin with a stale op. */
 const PIN_LEDGER_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-import { applyIncomingDmMessages, bindSenderDeviceId, commitPulledBatch, decryptFailureOutcome, deletedDmTargets, persistIncomingDms, placeholderText, undecryptablePlaceholder, UNDECRYPTABLE_KIND, type PulledForStore } from '../utils/dmInbound';
+import { applyIncomingDmMessages, bindSenderDeviceId, commitPulledBatch, conversationBindingMismatch, decryptFailureOutcome, deletedDmTargets, persistIncomingDms, placeholderText, undecryptablePlaceholder, UNDECRYPTABLE_KIND, type PulledForStore } from '../utils/dmInbound';
 import { contentProblem, sanitizeStoredThreads, unshowablePlaceholderContent } from '../utils/contentValidation';
 import { recordUnshowable, unshowableDisposition } from '../utils/unshowableContent';
 import { buildGroupMemberList, canAddGroupMembers, mergeAddedGroupMembers } from '../utils/groupAddMembers';
@@ -1118,6 +1120,18 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
             publishedDeviceSets._reset(); ownDeviceLedger._resetSession();
         };
     }, []);
+
+    // C-01: tell the send-side hold which conversations are DMs (groups are never
+    // held) and raise the contact's banner when it holds. Session-scoped, like the
+    // directory watch: it never goes through the durable `raiseWarning`.
+    useEffect(() => {
+        for (const c of conversations as { conversation_id?: string; type?: string; other_user_id?: string }[]) {
+            if (c?.conversation_id && c.type === 'dm') newDeviceHold.registerDm(c.conversation_id, c.other_user_id);
+        }
+        return newDeviceHold.setHoldListener(them => {
+            setSenderWarnings(prev => (prev[them] === 'new_device' ? prev : { ...prev, [them]: 'new_device' }));
+        });
+    }, [conversations, userId]);
 
     /** Transport for `deviceDirectory.ensureUser`. Injected rather than imported
      *  by that module so the attribution logic stays testable outside a browser
@@ -1904,6 +1918,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                     rotates_at: new Date(Date.now() + 10 * 60000).toISOString()
                 };
                 const callDevices = devicesRes.data as { device_id: string; spk_pub_b64: string }[];
+                newDeviceHold.guardDmRecipients(userId!, convId, callDevices); // C-01
                 // RC-2: address exactly the devices that got wrapped.
                 const { ciphertext_b64, recipient_device_ids } = await encryptAndAddress(JSON.stringify(content), userId!, callDevices, deviceId ?? undefined);
 
@@ -2185,6 +2200,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 { headers: { Authorization: `Bearer ${token}`, 'x-device-id': deviceId } },
             );
             const recipientDevices = devicesRes.data as { device_id: string; spk_pub_b64: string }[];
+            newDeviceHold.guardDmRecipients(userId ?? '', conversationId, recipientDevices); // C-01
             // RC-2: address exactly the devices that got wrapped.
             const { ciphertext_b64, recipient_device_ids } = await encryptAndAddress(
                 franked.contentJson,
@@ -3806,7 +3822,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                     const carried = unpersistedDmRef.current.get(env.envelope_id);
                     if (carried) { toStore.push(carried); continue; }
 
-                    let decryptResult: { contentJson: string; senderPub?: string; senderUserId?: string; senderDeviceId?: string; usedOneTimePrekey?: boolean };
+                    let decryptResult: { contentJson: string; senderPub?: string; senderUserId?: string; senderDeviceId?: string; usedOneTimePrekey?: boolean; boundConversationId?: string };
                     // Held by an earlier pass for sender binding: already decrypted
                     // (a second decrypt would be a REPLAY), reuse that result - only
                     // for this exact ciphertext, once (HeldBackEnvelopes.take).
@@ -3854,6 +3870,16 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                         // Parsed ONLY to decide the binding's disposition; the content that
                         // is actually used is parsed and ingested below, as before.
                         const rawContent: unknown = parseEnvelopeContent(contentJson);
+
+                        // C-06: a phone seals the conversation id into the signed wrapper.
+                        // An envelope delivered under ANOTHER conversation is a relabelled
+                        // one: never shown. Envelopes without `cv` (desktop, older phones)
+                        // are unaffected.
+                        if (conversationBindingMismatch(decryptResult.boundConversationId, env.conversation_id)) {
+                            recordDelivery('message_process', new Error('[E2EE:CONVERSATION_MISMATCH]'), { envelope_id: env.envelope_id, conversation_id: env.conversation_id });
+                            settleUnshowable(env, 'conversation_mismatch', rawContent);
+                            continue;
+                        }
 
                         // SENDER BINDING (utils/senderBinding.ts), before ANY use of
                         // the claimed sender id: the row's attribution, edit/delete
@@ -10515,6 +10541,10 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     // re-check. Declared before the pull so a key install can re-arm the sweep.
     const [keySweepLedger] = useState(() => new KeySweepLedger());
     const [keyRecheckBackoff] = useState(() => new RecheckBackoff());
+    // Keys this install was handed and refused (utils/channelKeyDistribution RefusedKeyLedger):
+    // a stand-down or recovery never mints a replacement for one of those.
+    const [refusedKeys] = useState(() => new RefusedKeyLedger());
+    useEffect(() => { refusedKeys.clear(); }, [userId, refusedKeys]);
 
     // ── Channel key distribution ─────────────────────────────────────────────
     // pullChannelKeys: fetches pending channel key envelopes from the server for
@@ -10820,6 +10850,9 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                     }
                     recordDelivery('channel_key_decrypt', e, { envelope_id: env.envelope_id, channel_id: env.channel_id, epoch: env.epoch });
                     console.warn('[Channels] Failed to process key envelope:', e);
+                    // Remembered so a stand-down / recovery never mints a replacement
+                    // for a key we were handed and refused (RefusedKeyLedger).
+                    if (isKeyRefusalError(e)) refusedKeys.note(env.channel_id, env.epoch);
                     // Poison-envelope bound: ACKing on the FIRST failure (the old
                     // behavior) permanently destroyed a key that merely hit a
                     // transient decrypt error (e.g. a distributor's identity not
@@ -10942,7 +10975,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     /** What the server's epoch registry last said per channel (latest epoch + each epoch's created_at), and the
      *  epochs pins reference: the inputs to epochPastHolderBound, so a row-driven ask never names an epoch no
      *  device keeps any more. Filled by the repair sweep and refreshProtectedEpochs; absent = ask as before. */
-    const epochRegistryRef = useRef<Map<string, { latest: number; createdAt: Map<number, number> }>>(new Map());
+    const epochRegistryRef = useRef<Map<string, { latest: number; createdAt: Map<number, number>; undistributed?: ReadonlySet<number> }>>(new Map());
     const pinnedEpochsRef = useRef<Map<string, Set<number>>>(new Map());
     // Fast re-asks for a channel this device asked for while holding NO key
     // (utils/keyReask.ts): armed by such a request, re-checks at 2.5 s / 6 s /
@@ -11559,7 +11592,15 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
             epoch: e, latestEpoch: reg.latest, createdAtMs: reg.createdAt.get(e),
             pinned: pinnedEpochsRef.current.get(channelId)?.has(e), nowMs: Date.now(),
         });
-        const missing = requestEpochList(epochs.filter(e => !heldSet.has(e) && !pastBound(e)));
+        // Plus the channel's newest epoch when it is not held (rowAskEpochs): rows
+        // naming only an old epoch used to leave the newest un-asked for good.
+        // Never an epoch the server flags `undistributed` (nobody has it).
+        const listedLatest = (serverChannelsRef.current[serverId] ?? []).find(c => c.channel_id === channelId)?.latest_epoch ?? 0;
+        const newestEpoch = Math.max(reg?.latest ?? 0, listedLatest);
+        const missing = requestEpochList(rowAskEpochs(epochs, heldSet, {
+            newestEpoch,
+            skip: (e) => pastBound(e) || !!reg?.undistributed?.has(e),
+        }));
         if (!missing) return;
         const newestHeld = held.length ? Math.max(...held) : 0;
         if (missing.some(e => e > newestHeld)) {
@@ -11709,6 +11750,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                         epochRegistryRef.current.set(c.channel_id, {
                             latest: Math.max(...serverEpochList.map(e => e.epoch)),
                             createdAt: new Map(serverEpochList.map(e => [e.epoch, Date.parse(e.created_at)])),
+                            // key-epochs' `undistributed` flag: never asked for by row asks either.
+                            undistributed: new Set(serverEpochList.filter(e => e.undistributed === true).map(e => e.epoch)),
                         });
                     }
 
@@ -12060,7 +12103,35 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         // No SEND_MESSAGES (text) / CONNECT (calls) → the server would 403 the
         // epoch record and we'd keep a recovery epoch it never heard of.
         if (!mayMintChannelKey(serverId, channelId)) return;
+        // Keyless because WE refused the keys we were sent (RefusedKeyLedger),
+        // not because no holder answered: a recovery mint would be a key only we
+        // hold. The own-device banner is how this resolves.
+        if (refusedKeys.refusedAny(channelId)) {
+            console.warn(`[Channels] Fallback rotation skipped for channel ${channelId}: this device refused the keys it was sent`);
+            return;
+        }
         try {
+            // The delivery plan comes BEFORE the mint (utils/recoveryDistribution
+            // decideRecoveryMint). This used to register first and look for
+            // recipients after: a freshly linked device with no pins registered
+            // 38 epochs on 2026-11-19 that it alone ever held, and every later
+            // device asks for them forever. No reader, or nobody we could push
+            // to: do not mint. The channel stays gated and keeps asking.
+            let listed: ChannelKeyRecipient[] | null = null;
+            try {
+                const res = await axios.get(
+                    apiUrl`/servers/${serverId}/channels/${channelId}/recipient-devices`,
+                    { headers: { Authorization: `Bearer ${token}`, 'x-device-id': deviceId } }
+                );
+                listed = Array.isArray(res.data) ? res.data as ChannelKeyRecipient[] : null;
+            } catch (e) {
+                console.warn('[Channels] recipient-devices fetch failed; fallback rotation skipped:', e);
+            }
+            const plan = decideRecoveryMint(listed, (uid, did) => getStoredPub(userId!, uid, did));
+            if (!plan.mint) {
+                console.warn(`[Channels] Fallback rotation skipped for channel ${channelId}: ${plan.why}`);
+                return;
+            }
             const epochRes = await axios.get(apiUrl`/channels/${channelId}/epoch`, {
                 headers: { Authorization: `Bearer ${token}` },
             });
@@ -12089,18 +12160,16 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
             noteBetaKeyReceived(channelId); // won the epoch: no holder is needed any more
             console.log(`[Channels] Fallback-rotated channel ${channelId} to epoch ${epoch} — sending recovered`);
             firstKeyRequestTimeRef.current.delete(channelId);
-            // Distribute every locally held epoch (not just the new one) so
-            // any member who reconnects gets whatever history this device
-            // does hold, same as the member_join/backfill distribution paths.
-            const heldEpochs = await window.electronAPI!.listChannelEpochs(channelId);
-            try {
-                const res = await axios.get(
-                    apiUrl`/servers/${serverId}/channels/${channelId}/recipient-devices`,
-                    { headers: { Authorization: `Bearer ${token}`, 'x-device-id': deviceId } }
-                );
-                await distributeChannelKeys(serverId, channelId, heldEpochs, res.data ?? [], 'recovery');
-            } catch (e) {
-                console.warn('[Channels] recipient-devices fetch failed after fallback rotation:', e);
+            // C-07: push ONLY the epoch minted here (never every held epoch), and
+            // only to the devices the preflight found pinned with exactly the key
+            // the server listed (utils/recoveryDistribution.ts). Everyone else asks
+            // for the key and is judged by the key-serve path.
+            if (plan.recipients.length) {
+                try {
+                    await distributeChannelKeys(serverId, channelId, recoveryEpochs(epoch), plan.recipients, 'recovery');
+                } catch (e) {
+                    console.warn('[Channels] distribution failed after fallback rotation:', e);
+                }
             }
             staleLatestSinceRef.current.delete(channelId);
             // Sending recovers immediately (latest epoch now installed);
@@ -12116,7 +12185,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         } catch (e) {
             console.warn('[Channels] Fallback rotation failed for', channelId, e);
         }
-    }, [token, deviceId, distributeChannelKeys, fileKeyRequest, mayMintChannelKey]);
+    }, [token, deviceId, userId, distributeChannelKeys, fileKeyRequest, mayMintChannelKey, refusedKeys]);
 
     // ── Calls-channel Sender-Key rotation on lost access ──────────────────────
     //
@@ -12212,19 +12281,47 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 // registered its epoch and then never distributed it (crashed,
                 // went offline) would otherwise leave every remaining member
                 // on the pre-removal key. If we still do not hold it after
-                // ROTATION_STAND_DOWN_VERIFY_MS, rotate after all — answering
+                // the stand-down checks below, rotate after all — answering
                 // a signal "as of" that epoch, so the others stand down again
                 // for whichever of us registers first. Not for 'periodic':
                 // nobody lost access, and a device that is merely behind
                 // would mint a second, pointless epoch.
+                // Two checks (utils/channelKeyDistribution decideStandDownCheck):
+                // at ROTATION_STAND_DOWN_VERIFY_MS pull + ask only, and rotate no
+                // earlier than ROTATION_STAND_DOWN_ROTATE_AFTER_MS. Rotating at 20 s
+                // while a big server's delivery was still running was the
+                // 2026-11-29 storm (614 rotations for 6 leaves).
+                const standDownCheck = async (final: boolean): Promise<void> => {
+                    try { await channelKeyOpsRef.current.pullChannelKeys(serverId); } catch { /* judge on what is held */ }
+                    const held = await window.electronAPI?.getLatestChannelEpoch(channelId).catch(() => null);
+                    let serverLatestNow: number | null = null;
+                    if (final && !(held != null && held >= serverLatest)) {
+                        try {
+                            const r = await axios.get(apiUrl`/channels/${channelId}/epoch`, { headers: { Authorization: `Bearer ${token}` } });
+                            serverLatestNow = typeof r.data?.epoch === 'number' ? r.data.epoch : null;
+                        } catch { /* unknown: not evidence either way */ }
+                    }
+                    const next = decideStandDownCheck({ held, expectedEpoch: serverLatest, serverLatestNow, final, refusedHere: refusedKeys.refused(channelId, serverLatest) });
+                    if (next === 'refused_here') {
+                        // We were handed this epoch's key and refused it (most often: the
+                        // sender is one of our own devices this install has not confirmed;
+                        // the own-device banner asks). Never re-rotate: that mints a key
+                        // only we hold. Stay on the key everyone else has.
+                        console.warn(`[Channels] Not re-rotating ${channelId}: this device refused epoch ${serverLatest}'s key (unconfirmed or unauthorized distributor)`);
+                        return;
+                    }
+                    if (next === 'done') return;
+                    if (next === 'ask_and_wait') {
+                        void channelKeyOpsRef.current.fileKeyRequest(serverId, channelId, [serverLatest]).catch(() => undefined);
+                        setTimeout(() => { void standDownCheck(true); }, ROTATION_STAND_DOWN_ROTATE_AFTER_MS - ROTATION_STAND_DOWN_VERIFY_MS);
+                        return;
+                    }
+                    const pending = rotationSignalEpochRef.current;
+                    pending.set(channelId, pending.has(channelId) ? mergeEpochAtSignal(pending.get(channelId), serverLatest) : serverLatest);
+                    rotationOpsRef.current.schedule(serverId, channelId, reason);
+                };
                 if (shouldVerifyAfterStandDown(reason)) setTimeout(() => {
-                    void (async () => {
-                        const held = await window.electronAPI?.getLatestChannelEpoch(channelId).catch(() => null);
-                        if (held != null && held >= serverLatest) return;
-                        const pending = rotationSignalEpochRef.current;
-                        pending.set(channelId, pending.has(channelId) ? mergeEpochAtSignal(pending.get(channelId), serverLatest) : serverLatest);
-                        rotationOpsRef.current.schedule(serverId, channelId, reason);
-                    })();
+                    void standDownCheck(false);
                 }, ROTATION_STAND_DOWN_VERIFY_MS);
                 return;
             }
@@ -12255,7 +12352,10 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                     claim = res.data;
                     break;
                 } catch (e) {
-                    console.warn('[Channels] Rotation epoch record failed (will retry):', e);
+                    console.warn('[Channels] Rotation epoch record failed:', e);
+                    // A refusal (409 ROTATION_ALREADY_COVERED from the server's
+                    // storm guard, 403, 400) will not change on retry.
+                    if (!isRetryableEpochRecordError(e)) break;
                 }
             }
 
@@ -12308,7 +12408,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 rotationOpsRef.current.schedule(followup.serverId, channelId, followup.reason);
             }
         }
-    }, [token, deviceId, distributeChannelKeys, fileKeyRequest, mayMintChannelKey]);
+    }, [token, deviceId, distributeChannelKeys, fileKeyRequest, mayMintChannelKey, refusedKeys]);
 
     /** Jitter-schedule at most one rotation per channel. Every remaining holder
      *  receives the same event in the same instant, so without the jitter they
@@ -12641,6 +12741,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 // claim_otp=1: consume a one-time prekey per recipient device (per-message forward secrecy)
                 const devicesRes = await axios.get(apiUrl`/conversations/${convId}/devices?claim_otp=1`, auth);
                 const recipientDevices = devicesRes.data as { device_id: string; spk_pub_b64: string }[];
+                newDeviceHold.guardDmRecipients(userId, convId, recipientDevices); // C-01
                 // RC-2: address exactly the devices that got wrapped. Same
                 // encrypt-then-send pipeline the composer uses — the plaintext
                 // never leaves this process unencrypted.

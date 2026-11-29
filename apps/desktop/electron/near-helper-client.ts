@@ -40,6 +40,8 @@ export type GateVerdict = 'approved' | 'declined';
 export interface NearHelperHandlers {
     /** The approval gate when the platform has no biometric: resolves only after the account secret was verified with the server. */
     gateConfirm(title: string, detail: string): Promise<GateVerdict>;
+    /** What the gate that just answered asked for. `'totp'` tells the engine the person typed an authenticator code (it then gives the other device longer to come back). */
+    gateMethod?(): 'totp' | 'password' | null;
 }
 
 type Child = Pick<ChildProcess, 'pid' | 'stdin' | 'stdout' | 'stderr' | 'stdio' | 'kill' | 'on' | 'once'>;
@@ -170,7 +172,7 @@ export function createNearHelperClient(opts: NearHelperClientOptions): NearHelpe
                 case 'install_link': value = { ok: false }; break;
                 case 'gate_confirm': {
                     const verdict = await h.gateConfirm(String(m.title ?? ''), String(m.detail ?? ''));
-                    value = { verdict };
+                    value = h.gateMethod?.() === 'totp' ? { verdict, method: 'totp' } : { verdict };
                     attest = attestGate(nonce, m.rid, verdict);
                     break;
                 }

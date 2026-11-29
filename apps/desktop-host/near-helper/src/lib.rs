@@ -144,7 +144,7 @@ pub fn serve<R: BufRead, W: Write + Send + 'static>(mut input: R, output: W, non
     };
     let env = NearEnv {
         radio: platform.radio,
-        gate: Arc::new(RemoteGate { remote: remote.clone(), biometric: platform.biometric }),
+        gate: Arc::new(RemoteGate::new(remote.clone(), platform.biometric)),
         ifaces: platform.ifaces,
         census: platform.census,
         identity: Arc::new(RemoteIdentity(remote.clone())),

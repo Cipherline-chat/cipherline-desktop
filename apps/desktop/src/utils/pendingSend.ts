@@ -12,6 +12,7 @@
 import { repositionByServerOrder } from './messageOrder';
 import { markDelivered } from './undeliveredSend';
 import { BACKLOG_FULL_REASON, isBacklogFullError } from './backlogFull';
+import { isNewDeviceHoldError } from './newDeviceHold';
 import { isSlowmodeError, slowmodeRetryMs, isAgeGateError, formatCountdown } from './channelModeration';
 
 export type SendState = 'sending' | 'failed';
@@ -163,6 +164,7 @@ export function sendFailureReason(err: unknown): string {
         return ms ? `Slowmode: wait ${formatCountdown(ms)}` : 'Slowmode is on in this channel';
     }
     if (isAgeGateError(err)) return 'Confirm you are 18 or older to use this channel';
+    if (isNewDeviceHoldError(err)) return 'Held: your contact has a new device. Review it, then retry';
     if (status === 429) return 'Sending too fast';
     if (status === 403) return "You don't have permission to send here";
     if (status === 413) return 'Message too large';

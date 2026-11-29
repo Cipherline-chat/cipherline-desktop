@@ -71,3 +71,28 @@ describe('the composer gate means "no key at all", consistently', () => {
         expect(timer).toContain('void attemptFallbackRotation(sid, cid);');
     });
 });
+
+describe('recovery mint: the delivery plan comes before the mint (2026-11-19 orphan epochs)', () => {
+    const fn = () => body('const attemptFallbackRotation = useCallback', '// ── Calls-channel Sender-Key rotation on lost access');
+
+    it('reads recipient-devices and asks decideRecoveryMint BEFORE minting or registering', () => {
+        const f = fn();
+        const read = f.indexOf('/recipient-devices`');
+        const decide = f.indexOf('decideRecoveryMint(listed,');
+        const bail = f.indexOf('if (!plan.mint)');
+        const mint = f.indexOf('rotateChannelKey(channelId, serverLatest + 1)');
+        const register = f.indexOf("rotation_reason: 'recovery'");
+        for (const i of [read, decide, bail, mint, register]) expect(i).toBeGreaterThan(-1);
+        expect(read).toBeLessThan(decide);
+        expect(decide).toBeLessThan(bail);
+        expect(bail).toBeLessThan(mint);
+        expect(mint).toBeLessThan(register);
+    });
+
+    it('pushes to the preflight\'s pinned list, and does not re-read recipients after registering', () => {
+        const f = fn();
+        expect(f).toContain("distributeChannelKeys(serverId, channelId, recoveryEpochs(epoch), plan.recipients, 'recovery')");
+        // control: exactly one recipient-devices read, and it is before the mint
+        expect(f.split('/recipient-devices`').length - 1).toBe(1);
+    });
+});

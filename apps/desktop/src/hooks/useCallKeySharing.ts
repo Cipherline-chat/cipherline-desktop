@@ -4,6 +4,7 @@ import axios from 'axios';
 import { API_BASE } from '../constants';
 import { apiUrl } from '../utils/apiPath';
 import { encryptAndAddress } from '../utils/encryptAndAddress';
+import { guardDmRecipients } from '../utils/newDeviceHold';
 import { generateCallKey } from '../utils/crypto';
 import { CALL_KEY_ROTATION_MS, nextRotationEpoch, type CallKeyDecision, type CallKeyStore } from '../utils/callKeyStore';
 import {
@@ -129,6 +130,8 @@ async function sendControlMessage(
     if (typeof onlyUserId === 'string') devices = devicesOfUser(devices, onlyUserId);
     else if (onlyUserId) devices = devicesOfUsers(devices, onlyUserId);
     if (devices.length === 0) return 0;
+    // C-01: key material to a DM contact's unverified new device is held (a bare request is not).
+    if (claimOtp) guardDmRecipients(auth.userId, conversationId, devices as unknown as { device_id: string }[]);
     // RC-2: address exactly the devices that got wrapped.
     const { ciphertext_b64, recipient_device_ids } = await encryptAndAddress(JSON.stringify(content), auth.userId, devices, auth.deviceId);
     if (recipient_device_ids.length === 0) return 0;

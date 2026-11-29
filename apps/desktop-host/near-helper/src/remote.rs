@@ -111,6 +111,14 @@ impl Identity for RemoteIdentity {
 pub struct RemoteGate {
     pub remote: Arc<Remote>,
     pub biometric: Option<Arc<dyn Biometric>>,
+    /// The last approved answer said the person typed an authenticator code (`"method":"totp"`). Unattested on purpose: it can only
+    /// lengthen one wait, never open the gate.
+    pub authenticator: std::sync::atomic::AtomicBool,
+}
+impl RemoteGate {
+    pub fn new(remote: Arc<Remote>, biometric: Option<Arc<dyn Biometric>>) -> Self {
+        Self { remote, biometric, authenticator: Default::default() }
+    }
 }
 
 pub trait Biometric: Send + Sync {
@@ -135,6 +143,7 @@ impl ApprovalGate for RemoteGate {
     fn confirm(&self, title: &str, detail: &str) -> bool {
         let Some((rid, (v, attest))) = self.remote.ask("gate_confirm", json!({ "title": title, "detail": detail }), self.remote.gate_timeout) else { return false };
         let verdict = v.get("verdict").and_then(Value::as_str).unwrap_or("declined");
+        self.authenticator.store(v.get("method").and_then(Value::as_str) == Some("totp"), Ordering::SeqCst);
         let expect = attest_gate(&self.remote.nonce, rid, verdict);
         let genuine = attest.as_deref().is_some_and(|a| {
             use subtle::ConstantTimeEq;
@@ -144,6 +153,9 @@ impl ApprovalGate for RemoteGate {
     }
     fn confirm_kind(&self) -> GateKind {
         GateKind::Password
+    }
+    fn needed_authenticator(&self) -> bool {
+        self.authenticator.load(Ordering::SeqCst)
     }
 }
 
@@ -209,7 +221,7 @@ mod tests {
 
     fn gate_answer(verdict: &str, good_attest: bool) -> bool {
         let (r, rx) = rig();
-        let gate = RemoteGate { remote: r.clone(), biometric: None };
+        let gate = RemoteGate::new(r.clone(), None);
         let v = verdict.to_owned();
         let h = std::thread::spawn(move || gate.confirm("t", "d"));
         let Out::Req { rid, what, .. } = rx.recv().unwrap() else { panic!() };
@@ -231,11 +243,29 @@ mod tests {
     }
 
     #[test]
+    fn a_totp_approval_is_remembered_and_a_password_one_clears_it() {
+        let ask = |gate: &Arc<RemoteGate>, rx: &Receiver<Out>, r: &Arc<Remote>, value: Value| {
+            let g = gate.clone();
+            let h = std::thread::spawn(move || g.confirm("t", "d"));
+            let Out::Req { rid, .. } = rx.recv().unwrap() else { panic!() };
+            r.deliver(rid, value, Some(attest_gate(&"n".repeat(64), rid, "approved")));
+            assert!(h.join().unwrap());
+        };
+        let (r, rx) = rig();
+        let gate = Arc::new(RemoteGate::new(r.clone(), None));
+        assert!(!gate.needed_authenticator());
+        ask(&gate, &rx, &r, json!({ "verdict": "approved", "method": "totp" }));
+        assert!(gate.needed_authenticator(), "the person typed an authenticator code");
+        ask(&gate, &rx, &r, json!({ "verdict": "approved" }));
+        assert!(!gate.needed_authenticator(), "a password (no method) is the short wait again");
+    }
+
+    #[test]
     fn an_unanswered_gate_is_a_refusal() {
         let (tx, _rx) = channel();
         let mut r = Arc::try_unwrap(Remote::new(tx, "n".repeat(64))).ok().unwrap();
         r.gate_timeout = Duration::from_millis(50);
-        let gate = RemoteGate { remote: Arc::new(r), biometric: None };
+        let gate = RemoteGate::new(Arc::new(r), None);
         assert!(!gate.confirm("t", "d"));
         assert_eq!(gate.availability(), Availability::Unavailable);
         assert_eq!(gate.confirm_kind(), GateKind::Password);

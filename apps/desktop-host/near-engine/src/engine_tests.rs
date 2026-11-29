@@ -903,6 +903,8 @@ struct Router {
     log: Mutex<Vec<(String, String, serde_json::Value)>>,
     /// Drop every message of this type (a lossy / hostile channel).
     drop_type: Mutex<Option<String>>,
+    /// Hold every `near_msg` bound for this device back this long (a phone the OS suspended and that comes back late).
+    slow_to: Mutex<Option<(String, Duration)>>,
 }
 struct RouterSend {
     from: String,
@@ -918,6 +920,10 @@ impl super::own::OwnSend for RouterSend {
         // the page's pipeline verifies author + addressing and hands it over; deliver asynchronously like the network would
         let (router, from, to) = (self.router.clone(), self.from.clone(), to.to_owned());
         std::thread::spawn(move || {
+            let slow = router.slow_to.lock().unwrap().clone().filter(|(d, _)| *d == to && content["type"] == "near_msg");
+            if let Some((_, d)) = slow {
+                std::thread::sleep(d);
+            }
             let eng = router.engines.lock().unwrap().get(&to).cloned();
             if let Some(e) = eng {
                 e.own_deliver(content, &from, &to, "Dawson's other PC");
@@ -948,7 +954,7 @@ fn own_host_cfg(router: &Arc<Router>, tmp: &Path, name: &str, dev: &str, cfg: im
     OwnHost { eng, gate, hist }
 }
 fn router() -> Arc<Router> {
-    Arc::new(Router { engines: Default::default(), log: Default::default(), drop_type: Default::default() })
+    Arc::new(Router { engines: Default::default(), log: Default::default(), drop_type: Default::default(), slow_to: Default::default() })
 }
 fn wait_own(h: &OwnHost, what: &str, f: impl Fn(&NearSnapshot) -> bool) -> NearSnapshot {
     let end = Instant::now() + Duration::from_secs(40);
@@ -960,6 +966,47 @@ fn wait_own(h: &OwnHost, what: &str, f: impl Fn(&NearSnapshot) -> bool) -> NearS
         assert!(Instant::now() < end, "timed out waiting for {what}; state {:?} err {:?}", s.state, s.error);
         std::thread::sleep(Duration::from_millis(20));
     }
+}
+
+/// "History transfer doesn't work on accounts with an authenticator": the holder's person typed the code (they left the app to read it),
+/// so the phone is late coming back. The first step after that approval waits `peer_step_after_code`; without a code it is the normal
+/// `peer_step`, and every later step is too.
+fn late_phone_run(code: bool) -> (NearSnapshot, NearSnapshot) {
+    let t = tmp();
+    let r = router();
+    let holder = own_host_cfg(&r, t.path(), "holder", "dev-H", |e| {
+        e.timing.peer_step = Duration::from_millis(400);
+        e.timing.peer_step_after_code = Duration::from_secs(6);
+    });
+    let asker = own_host(&r, t.path(), "asker", "dev-N");
+    *r.slow_to.lock().unwrap() = Some(("dev-N".into(), Duration::from_millis(1500)));
+    holder.gate.authenticator.store(code, std::sync::atomic::Ordering::SeqCst);
+    asker.eng.own_request("dev-H".into(), "dev-N".into()).unwrap();
+    wait_own(&holder, "the sheet", |s| s.role == Some("own_sender") && s.state == NearState::AwaitingApproval);
+    assert_eq!(holder.eng.approve(), ApproveOutcome::Approved("hello"));
+    let h = wait_own(&holder, "the holder settles", |s| s.state.is_terminal() || (s.state == NearState::Approved && s.proximity == Some("lan")));
+    let a = wait_own(&asker, "the asker settles", |s| s.state.is_terminal() || s.state == NearState::Approved);
+    (h, a)
+}
+
+#[test]
+fn own_device_first_step_after_an_authenticator_code_waits_for_a_late_phone() {
+    let (h, _a) = late_phone_run(true);
+    assert_eq!((h.state, h.proximity), (NearState::Approved, Some("lan")), "a code was typed: 90 s (6 s here) for the phone to come back");
+}
+
+#[test]
+fn own_device_without_an_authenticator_code_a_late_phone_still_times_out_on_the_short_step() {
+    let (h, _a) = late_phone_run(false);
+    assert!(h.state.is_terminal() && h.state != NearState::Approved, "no code: the normal step applies, got {:?}", h.state);
+}
+
+#[test]
+fn the_after_code_step_is_longer_than_the_normal_one_by_default() {
+    let t = Timing::default();
+    assert_eq!(t.peer_step, Duration::from_secs(12));
+    assert_eq!(t.peer_step_after_code, Duration::from_secs(90));
+    assert!(t.peer_step_after_code < Duration::from_secs(310), "inside the own_answer window the sheet already uses");
 }
 
 #[test]

@@ -137,6 +137,7 @@ export function createNearBridge(deps: NearBridgeDeps): NearBridge {
     let session: Session | null = null;
     let approving = 0;
     let gate: GatePending | null = null;
+    let lastMethod: 'totp' | 'password' | null = null;
 
     const trail = deps.trail;
     const finishGate = (v: GateVerdict, why: 'submit' | 'timeout' | 'cancel' | 'session_end' = 'cancel') => {
@@ -178,6 +179,7 @@ export function createNearBridge(deps: NearBridgeDeps): NearBridge {
             deps.send('near:own-out', m);
         },
         handlers: {
+            gateMethod: () => lastMethod,
             gateConfirm: async () => {
                 if (!session || approving === 0 || gate) return 'declined';
                 const s = session;
@@ -187,6 +189,7 @@ export function createNearBridge(deps: NearBridgeDeps): NearBridge {
                     const ticket = rnd(16);
                     const timer = setTimer(() => finishGate('declined', 'timeout'), gateTimeoutMs);
                     gate = { ticket, method, attempts: 0, finish: resolve, timer };
+                    lastMethod = method;
                     trail?.record('prompt_shown', { method });
                     deps.send('near:gate-prompt', { ticket, method });
                 });

@@ -215,7 +215,7 @@ declare global {
         encryptMessage: (contentJson: string, senderUserId: string, devices: { device_id: string; spk_pub_b64: string; sig_b64?: string; identity_pub_b64?: string; otp_pub_b64?: string | null; otp_id?: number | null }[], senderDeviceId?: string) => Promise<string>;
         // v2: also returns which devices actually got wrapped (RC-2 fix — see encryptAndAddress.ts).
         encryptMessageV2: (contentJson: string, senderUserId: string, devices: { device_id: string; spk_pub_b64: string; sig_b64?: string; identity_pub_b64?: string; otp_pub_b64?: string | null; otp_id?: number | null }[], senderDeviceId?: string) => Promise<{ envelope_b64: string; wrapped_device_ids: string[] }>;
-        decryptMessage: (ciphertextB64: string, myDeviceId: string) => Promise<{ contentJson: string; senderPub?: string; senderUserId?: string; senderDeviceId?: string; usedOneTimePrekey?: boolean }>;
+        decryptMessage: (ciphertextB64: string, myDeviceId: string) => Promise<{ contentJson: string; senderPub?: string; senderUserId?: string; senderDeviceId?: string; usedOneTimePrekey?: boolean; boundConversationId?: string }>;
 
         // Native WASAPI ApplicationLoopback audio capture (Windows)
         getPidFromSourceId: (sourceId: string) => Promise<number | null>;

@@ -491,9 +491,19 @@ export class QrSignInController {
             }
             if (!this.guard()) { this.discardClaimed(); return; }
 
+            // SEC (mirror of the phone fix): the identity comes from the
+            // authenticated /auth/me result ONLY. A missing id fails closed,
+            // and so does an id that contradicts what the grant claimed —
+            // never fall back to the approver-authored `tokens.user_id`.
+            const meId = typeof identity?.user_id === 'string' ? identity.user_id : '';
+            if (!meId || (tokens.user_id && tokens.user_id !== meId)) {
+                await this.rejectGrant();
+                return;
+            }
+
             this.pending = {
                 link_id: linkId,
-                user_id: identity.user_id || tokens.user_id,
+                user_id: meId,
                 access_token: tokens.access_token,
                 refresh_token: tokens.refresh_token,
                 approved_by_device_name: grant.approved_by_device_name,
@@ -501,7 +511,7 @@ export class QrSignInController {
             this.set({
                 phase: 'confirm',
                 confirmIdentity: {
-                    userId: identity.user_id || tokens.user_id,
+                    userId: meId,
                     username: identity.username,
                     discriminator: identity.discriminator,
                     avatarUrl: identity.avatar_url ?? null,

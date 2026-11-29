@@ -51,7 +51,7 @@ pub fn platform(radio_state: &str) -> Platform {
         census: Arc::new(cl_near_engine::netdiag::AdapterCensus::default),
         os: Os::Linux,
         lan_policy: cl_near::lan::LanPolicy::DangerousAllowLoopback,
-        timing: Timing { hello: Duration::from_secs(3), peer_step: Duration::from_secs(5), lan: Duration::from_secs(6), lan_probe: Duration::from_secs(4), scan_retry: Duration::from_millis(300), poll: Duration::from_millis(100), transfer_giveup: Duration::from_secs(20), reopen_margin: Duration::from_secs(10), show_limit: Duration::from_secs(600), pause_cap: Duration::from_secs(900) },
+        timing: Timing { hello: Duration::from_secs(3), peer_step: Duration::from_secs(5), peer_step_after_code: Duration::from_secs(5), lan: Duration::from_secs(6), lan_probe: Duration::from_secs(4), scan_retry: Duration::from_millis(300), poll: Duration::from_millis(100), transfer_giveup: Duration::from_secs(20), reopen_margin: Duration::from_secs(10), show_limit: Duration::from_secs(600), pause_cap: Duration::from_secs(900) },
         scan_caps: ScanCaps { adapter: Duration::from_millis(300), scan: Duration::from_millis(1500) },
         skew: skew.clone(),
         hooks: Some(Hooks { cell, skew }),

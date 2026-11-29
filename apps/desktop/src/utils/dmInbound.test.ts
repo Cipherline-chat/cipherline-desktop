@@ -35,7 +35,7 @@ vi.mock('./secureLocalStore', () => ({ default: fakeStore, secureLocalStore: fak
 
 const {
     applyIncomingDmMessages, commitPulledBatch, decryptFailureOutcome, deletedDmTargets, isCallKeyControl, persistIncomingDms,
-    undecryptablePlaceholder, UNDECRYPTABLE_KIND, TRANSIENT_STRIKE_LIMIT, isSameAuthor,
+    undecryptablePlaceholder, UNDECRYPTABLE_KIND, TRANSIENT_STRIKE_LIMIT, isSameAuthor, conversationBindingMismatch,
 } = await import('./dmInbound');
 const messageStore = await import('./messageStore');
 
@@ -509,5 +509,18 @@ describe('isCallKeyControl — which call_key messages are not a call bar', () =
         const share = { id: 'sh', content: { type: 'call_key', call_id: 'c', epoch: 1, e2ee_key_b64: 'k', key_id: 'share' }, sender_device_id: 'dev-C' };
         const out = applyIncomingDmMessages({ c1: [] }, { c1: [start, share, share] });
         expect(out.c1.map(m => m.id)).toEqual(['s']);
+    });
+});
+
+describe('C-06 conversationBindingMismatch', () => {
+    it('a bound envelope delivered under another conversation mismatches', () => {
+        expect(conversationBindingMismatch('conv-a', 'conv-b')).toBe(true);
+    });
+    it('a bound envelope under its own conversation does not', () => {
+        expect(conversationBindingMismatch('conv-a', 'conv-a')).toBe(false);
+    });
+    it('an unbound envelope (no cv: desktop, older phones) never mismatches', () => {
+        expect(conversationBindingMismatch(undefined, 'conv-b')).toBe(false);
+        expect(conversationBindingMismatch('', 'conv-b')).toBe(false);
     });
 });

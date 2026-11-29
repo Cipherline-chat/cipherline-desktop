@@ -255,6 +255,20 @@ describe('near bridge: the password gate', () => {
         expect(p.method).toBe('totp');
         expect(await m.b.gateSubmit(p.ticket, ' 123456 ')).toBe('ok');
         expect(http).toHaveBeenLastCalledWith('POST', `${BASE}/v1/auth/2fa/verify-step-up`, expect.anything(), { code: '123456' });
+        // the helper is told an authenticator code was typed (so the engine gives the phone longer to come back); a password says nothing
+        await tick(); await tick();
+        expect(m.h.replies.find((x) => x.rid === 11)!.value).toEqual({ verdict: 'approved', method: 'totp' });
+    });
+
+    it('a password approval carries no method', async () => {
+        const http = vi.fn(async (method: string) => (method === 'GET' ? { status: 200, body: { step_up_method: 'password' } } : { status: 200, body: {} }));
+        const m = gated(http as never);
+        void begin(m);
+        await tick(); await tick(); await tick();
+        const [p] = prompt(m);
+        expect(await m.b.gateSubmit(p.ticket, 'pw')).toBe('ok');
+        await tick(); await tick();
+        expect(m.h.replies.find((x) => x.rid === 11)!.value).toEqual({ verdict: 'approved' });
     });
 
     it('a wrong secret keeps the prompt open; five wrong ones decline; the server limit is reported', async () => {

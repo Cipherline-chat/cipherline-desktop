@@ -264,6 +264,29 @@ describe('own-device transfer screens (contract section 7)', () => {
         await act(async () => { btn('Send history').click(); await new Promise(r => setTimeout(r, 0)); });
         expect(api.nearApprove).toHaveBeenCalledTimes(1);
     });
+    it('after an authenticator code the sheet says to open Cipherline on the phone, until the proof is in; a password approval says nothing extra', async () => {
+        let prompt: (p: { ticket: string; method: 'totp' | 'password'; closed?: boolean }) => void = () => undefined;
+        const { emit } = boot(null, { onNearGatePrompt: (cb: typeof prompt) => { prompt = cb; return () => undefined; } }); await flush();
+        const phone = { label: 'Dawson iPhone · iPhone · added Nov 24, 2026', platform: undefined as unknown as string, labelSealed: false };
+        emit(O('own_sender', 'awaiting_approval', 1, { peer: phone }));
+        act(() => prompt({ ticket: 't', method: 'totp' }));
+        act(() => prompt({ ticket: 't', method: 'totp', closed: true }));
+        emit(O('own_sender', 'approved', 2, { peer: phone }));
+        expect(document.querySelector('[data-testid="own-send-after-code"]')).not.toBeNull();
+        expect(text()).toContain('Open Cipherline on Dawson iPhone to continue');
+        emit(O('own_sender', 'negotiating', 3, { peer: phone }));
+        expect(text()).toContain('Open Cipherline on Dawson iPhone to continue');
+        emit(O('own_sender', 'approved', 4, { peer: phone, proximity: 'lan' }));
+        expect(document.querySelector('[data-testid="own-send-after-code"]')).toBeNull();
+    });
+    it('without an authenticator code there is no "open Cipherline" line', async () => {
+        let prompt: (p: { ticket: string; method: 'totp' | 'password'; closed?: boolean }) => void = () => undefined;
+        const { emit } = boot(null, { onNearGatePrompt: (cb: typeof prompt) => { prompt = cb; return () => undefined; } }); await flush();
+        emit(O('own_sender', 'awaiting_approval', 1));
+        act(() => prompt({ ticket: 't', method: 'password' }));
+        emit(O('own_sender', 'negotiating', 2));
+        expect(document.querySelector('[data-testid="own-send-after-code"]')).toBeNull();
+    });
     it('B9: the holder sheet names the phone, shows its detail on its own line, and never says "this computer"', async () => {
         const { emit } = boot(null); await flush();
         emit(O('own_sender', 'awaiting_approval', 1, { peer: { label: 'Dawson iPhone · iPhone · added Nov 24, 2026', platform: undefined as unknown as string, labelSealed: false } }));

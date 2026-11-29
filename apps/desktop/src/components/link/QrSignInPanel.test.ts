@@ -312,6 +312,31 @@ describe('QR-1 — account confirmation before persisting (adversarial review)',
         }
     });
 
+    it.each([
+        ['an empty /auth/me user_id (old code fell back to the grant user_id)', ''],
+        ['a /auth/me user_id that contradicts the grant', 'SOMEONE_ELSE'],
+    ])('fails closed with the wrong-account error on %s', async (_label, meId) => {
+        vi.useFakeTimers();
+        try {
+            vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+            const deps = grantedDeps({
+                whoAmI: vi.fn().mockResolvedValue({ user_id: meId, username: 'x', discriminator: 1, avatar_url: null }),
+            });
+            const controller = new QrSignInController(deps);
+
+            await controller.begin();
+            await driveToGranted();
+
+            const snap = controller.getSnapshot();
+            expect(snap.phase).toBe('error');
+            expect(snap.error).toMatch(/someone else's account/i);
+            expect(deps.registerDevice).not.toHaveBeenCalled();
+            expect(deps.login).not.toHaveBeenCalled();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('a whoAmI failure fails CLOSED exactly like an explicit rejection, not like a retryable blip', async () => {
         vi.useFakeTimers();
         try {

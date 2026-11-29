@@ -42,6 +42,11 @@ pub trait ApprovalGate: Send + Sync + 'static {
     fn confirm_kind(&self) -> GateKind {
         GateKind::NativeConfirm
     }
+    /// Whether the LAST approval was an authenticator code (not a password or a biometric): the person left the app to read it, so the
+    /// engine gives the other device longer to come back. Default false; only the parent-app gate can know.
+    fn needed_authenticator(&self) -> bool {
+        false
+    }
 }
 
 /// What an approval uses, and its result. Hello when available (it needs fresh user presence); else the confirm.

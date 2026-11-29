@@ -22,6 +22,36 @@ bakes it in at build time and shows it as the "What's new in X.Y.Z" dialog on th
 
 ### Security
 
+## [0.1.7] - 2026-11-29
+
+### What's new
+
+- **Big servers unlock faster.** Signing in on a new device and opening a large server now gets the keys for every channel much sooner, instead of leaving some channels waiting for minutes.
+- **No more endless "waiting for keys".** Cipherline no longer keeps asking for keys that were never sent to anyone, and asks for each channel's newest key, so stuck channels recover on their own.
+- **Safer messages to friends with a new device.** If a friend you've verified signs in on a new, unverified device, Cipherline holds your direct messages to that device until you check it, so a stranger's device can't quietly receive them.
+- **Smoother history transfer with two-step sign-in.** When you move your history to this computer and enter an authenticator code, Cipherline gives your phone more time to answer.
+- **More reliable QR sign-in.** Signing in by scanning a QR code with your phone now always picks up the right account.
+
+### Changes
+
+#### Encryption keys
+- A recovery key rotation now plans who receives the new key before registering it, so a key can't be registered without being delivered.
+- Keys the server marks as never delivered are skipped instead of requested forever, and the newest key of a channel is always requested alongside older ones.
+- A device never creates a replacement for a key it has refused, and re-checks for the current key before it may rotate one itself.
+- Requests that the server asks to slow down now wait the time the server gives instead of retrying straight away.
+
+#### Sign-in and devices
+- QR sign-in takes the account from the server's own answer only.
+- Direct messages to a new, unverified device of a verified contact are held until you verify it; a recovery request is checked before it is acted on.
+- History transfer allows 90 seconds after an authenticator code for the phone to respond.
+
+#### Connection
+- The app's sign-in token is sent in the WebSocket protocol header instead of the address, so it no longer appears in connection URLs.
+
+### Security
+
+No publicly known vulnerabilities fixed in this release.
+
 ## [0.1.6] - 2026-11-27
 
 ### What's new

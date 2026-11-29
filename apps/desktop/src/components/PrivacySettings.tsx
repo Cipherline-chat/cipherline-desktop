@@ -51,7 +51,7 @@ const PrivacySettings: React.FC<PrivacySettingsProps> = ({ privacy, screenLock, 
             {/* Messaging + reachability */}
             <div className="sd-card">
                 <h3>What others see</h3>
-                <p className="sd-sub">Receipts and typing are routed device-to-device — the server never sees either.</p>
+                <p className="sd-sub">Typing and read receipts pass through our server as live signals: it sees which chat and when, never what was said. It stores only where you have read up to in each chat, for your other devices; nobody else sees that.</p>
                 <div className="sd-row" style={{ borderTop: 'none' }}>
                     <span className={`sd-tile${settings.showReadReceipts ? '' : ' sd-tile--dim'}`}><Eye size={16} /></span>
                     <div className="sd-rl">

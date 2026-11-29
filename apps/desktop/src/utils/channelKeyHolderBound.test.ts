@@ -58,8 +58,18 @@ describe('Dashboard applies the bound to row-driven asks (the one path with no a
     it('askForRowEpochs drops past-bound epochs before asking', () => {
         const m = /const askForRowEpochs = useCallback[\s\S]*?const missing = requestEpochList\(([^;]*)\);/.exec(dash);
         expect(m, 'askForRowEpochs not found').not.toBeNull();
-        expect(m![1]).toContain('!pastBound(e)');
+        // Since 2026-11-29 the list is built by rowAskEpochs, whose `skip` drops past-bound epochs.
+        expect(m![1]).toContain('rowAskEpochs(epochs, heldSet');
+        expect(m![1]).toMatch(/skip: \(e\) => pastBound\(e\)/);
         expect(dash).toContain('epochPastHolderBound({');
+    });
+    it('askForRowEpochs also names the newest registered/listed epoch, and skips undistributed ones (2026-11-29)', () => {
+        const m = /const askForRowEpochs = useCallback[\s\S]*?\}, \[maybeFileKeyRequest, keyAskQueue\]\);/.exec(dash);
+        expect(m, 'askForRowEpochs not found').not.toBeNull();
+        expect(m![0]).toContain('const newestEpoch = Math.max(reg?.latest ?? 0, listedLatest);');
+        expect(m![0]).toContain('newestEpoch,');
+        expect(m![0]).toContain('!!reg?.undistributed?.has(e)');
+        expect(dash).toContain('undistributed: new Set(serverEpochList.filter(e => e.undistributed === true).map(e => e.epoch)),');
     });
     it('the registry and pin refs are fed from the repair sweep and refreshProtectedEpochs', () => {
         expect(dash).toContain('epochRegistryRef.current.set(c.channel_id');

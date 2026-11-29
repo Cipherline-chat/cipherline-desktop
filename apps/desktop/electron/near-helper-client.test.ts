@@ -263,6 +263,16 @@ describe('near helper client: requests from the helper', () => {
         expect(replies[4]).toEqual({ error: 'unknown request' });
     });
 
+    it('says an authenticator code was typed only when the handler says so, and the attestation still covers the verdict only', async () => {
+        const h = harness({ gateMethod: () => 'totp' });
+        await h.start();
+        h.f.say({ t: 'req', rid: 5, what: 'gate_confirm', title: 't', detail: 'd' });
+        await tick(); await tick();
+        const r = h.f.sent.find((m) => m.t === 'reply' && m.rid === 5)!;
+        expect(r.value).toEqual({ verdict: 'approved', method: 'totp' });
+        expect(r.attest).toBe(attestGate(NONCE, 5, 'approved'));
+    });
+
     it('attests a gate verdict with the handshake nonce (and declines when the handler throws)', async () => {
         const h = harness();
         await h.start();

@@ -308,7 +308,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     // address recipient_device_ids to exactly that set (RC-2 fix).
     encryptMessageV2: (contentJson: string, senderUserId: string, devices: { device_id: string; spk_pub_b64: string; sig_b64?: string; identity_pub_b64?: string; otp_pub_b64?: string | null; otp_id?: number | null }[], senderDeviceId?: string): Promise<{ envelope_b64: string; wrapped_device_ids: string[] }> =>
         ipcRenderer.invoke('crypto:encrypt-message-v2', contentJson, senderUserId, devices, senderDeviceId),
-    decryptMessage: (ciphertextB64: string, myDeviceId: string): Promise<{ contentJson: string; senderPub?: string; senderUserId?: string; senderDeviceId?: string; usedOneTimePrekey?: boolean }> =>
+    decryptMessage: (ciphertextB64: string, myDeviceId: string): Promise<{ contentJson: string; senderPub?: string; senderUserId?: string; senderDeviceId?: string; usedOneTimePrekey?: boolean; boundConversationId?: string }> =>
         ipcRenderer.invoke('crypto:decrypt-message', ciphertextB64, myDeviceId),
     getAvatarKey: (attachmentId: string) => ipcRenderer.invoke('secure:get-avatar-key', attachmentId),
     setAvatarKey: (attachmentId: string, keyB64: string, nonceB64: string) => ipcRenderer.invoke('secure:set-avatar-key', attachmentId, keyB64, nonceB64),
