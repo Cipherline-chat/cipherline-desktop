@@ -119,7 +119,12 @@ export function stickerPayloadProblem(s: unknown): string | null {
 
 /** The search haystack of a server sticker: name, description and tags. */
 export function stickerMatches(q: string, s: { name: string; description?: string | null; tags?: readonly string[] | null }): boolean {
-    const needle = q.trim().toLowerCase().replace(/^:+|:+$/g, '');
+    // Trim ':' from both ends by index, not /^:+|:+$/ (quadratic on a long run of colons, CodeQL js/polynomial-redos).
+    const t = q.trim().toLowerCase();
+    let a = 0, b = t.length;
+    while (a < b && t[a] === ':') a++;
+    while (b > a && t[b - 1] === ':') b--;
+    const needle = t.slice(a, b);
     if (!needle) return true;
     if (s.name.includes(needle)) return true;
     if (s.description && s.description.toLowerCase().includes(needle)) return true;

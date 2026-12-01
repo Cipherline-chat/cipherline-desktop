@@ -22,6 +22,25 @@ bakes it in at build time and shows it as the "What's new in X.Y.Z" dialog on th
 
 ### Security
 
+## [0.1.9] - 2026-12-01
+
+### What's new
+
+- **Security update.** Updates several components with published security fixes and hardens how link previews and some IDs are handled. Nothing changes in how Cipherline looks or works.
+
+### Changes
+
+- Link previews from X (Twitter) show text exactly as written; an encoded "&lt;" no longer turns into "<".
+- Link previews check fetched pages with a fast, fixed-time scan, so a hostile page cannot stall the app.
+- Sticker search handles very long queries instantly.
+- Every generated ID now comes from the system's cryptographic random generator, even on old WebView builds.
+
+### Security
+
+- GHSA-ghv9-86vm-4v8m: cross-spawn command injection on Windows when spawning batch files (cross-spawn 7.1.0; build tooling).
+- GHSA-2rq8-3rm6-2w8f, GHSA-qhgm-jj2j-75wj: React Router denial of service and prototype pollution (react-router 7.18.7).
+- RUSTSEC-2026-0592: url stack overflow on nested blob: URLs, in the local-network history-transfer helper (url 2.5.9).
+
 ## [0.1.8] - 2026-12-01
 
 ### What's new

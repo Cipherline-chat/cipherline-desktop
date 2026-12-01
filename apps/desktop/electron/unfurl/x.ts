@@ -96,8 +96,8 @@ function tweetText(j: Record<string, unknown>): string {
     }
     // Any remaining t.co link is the media link (or a quoted tweet's): it says nothing a reader can use.
     text = text.replace(/https?:\/\/t\.co\/[A-Za-z0-9]+/g, '');
-    text = text.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
-    return text.trim();
+    // ONE pass (decodeEntities): sequential replaces turned "&amp;lt;" into "<" (decoded twice). Plain text only, never HTML.
+    return decodeEntities(text).trim();
 }
 
 /** The best mp4 for an inline player: the highest bitrate up to ~2.5 Mb/s (720p), else the smallest. */
@@ -160,12 +160,20 @@ export function parseTweetResult(body: string): TweetFacts | null {
     };
 }
 
-const decodeEntities = (s: string) => s
-    .replace(/&mdash;/g, '—').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&#(\d{1,6});/g, (_, n) => {
-        const c = Number(n);
-        return c > 0 && c < 0x110000 ? String.fromCodePoint(c) : '';
+const NAMED_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', mdash: '\u2014' };
+/**
+ * Decode the few HTML entities X sends, in ONE pass, so the output of one replacement is never decoded again
+ * ("&amp;lt;" is the text "&lt;", not "<"). The result is plain text: it is only ever rendered as text, never as HTML.
+ */
+function decodeEntities(s: string): string {
+    return s.replace(/&(amp|lt|gt|quot|mdash|#(\d{1,6}));/g, (m, name: string, num: string | undefined) => {
+        if (num !== undefined) {
+            const c = Number(num);
+            return c > 0 && c < 0x110000 ? String.fromCodePoint(c) : '';
+        }
+        return NAMED_ENTITIES[name] ?? m;
     });
+}
 
 /**
  * publish.x.com oEmbed → name, handle and text (the first <p> of the

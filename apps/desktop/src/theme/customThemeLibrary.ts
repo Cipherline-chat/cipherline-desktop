@@ -26,6 +26,7 @@ import {
 import { cleanThemeName, normalizeCustomTheme, type CustomThemeDef, type StoredCustomTheme } from './customTheme';
 import { writeActiveThemeMirror } from './activeThemeMirror';
 import { getActiveCustomThemeId, getTheme, setCustomTheme, setThemePreference } from './engine';
+import { randomHex } from '../utils/randomId';
 
 /** The library changed under the UI (a sync pull, a restore): re-read, do NOT publish. */
 export const CUSTOM_THEMES_CHANGED_EVENT = 'cipherline:custom-themes-changed';
@@ -60,7 +61,7 @@ function writeLibrary(userId: string, items: StoredCustomTheme[], edit: { kind: 
 }
 
 function newId(): string {
-    try { return crypto.randomUUID(); } catch { return `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`; }
+    try { return crypto.randomUUID(); } catch { return `t${Date.now().toString(36)}${randomHex(5)}`; }
 }
 
 /** "Ocean" -> "Ocean 2" when taken. */

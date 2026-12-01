@@ -172,7 +172,19 @@ export interface TextResult { text: string; finalUrl: string; truncated: boolean
 const HEAD_END_RE = /<\/head\s*>/i;
 /** The first bytes of a response look like an HTML document. */
 export function looksLikeHtml(first: string): boolean {
-    return /^\s*(?:<!--[\s\S]*?-->\s*)*<(?:!doctype\s+html|html[\s>]|head[\s>])/i.test(first.slice(0, 2048));
+    // A linear scan, not one regex: `(?:<!--[\s\S]*?-->\s*)*` backtracks exponentially on "<!--" followed by many
+    // "--><!--" (CodeQL js/redos), and this text comes from an arbitrary site a link preview fetched.
+    const s = first.slice(0, 2048);
+    let i = 0;
+    const skipSpace = () => { while (i < s.length && /\s/.test(s[i])) i++; };
+    skipSpace();
+    while (s.startsWith('<!--', i)) {
+        const end = s.indexOf('-->', i + 4);
+        if (end < 0) return false;
+        i = end + 3;
+        skipSpace();
+    }
+    return /^<(?:!doctype\s+html|html[\s>]|head[\s>])/i.test(s.slice(i));
 }
 
 /** A small text document (an HTML page head, an oEmbed JSON) under the rules above. */
