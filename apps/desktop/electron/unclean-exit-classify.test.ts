@@ -78,6 +78,37 @@ describe('classifyUncleanExit — classes', () => {
     ])('real candidate: renderer / GPU trouble event "%s"', (activity) => {
         expect(cls(dead({ rows: [{ t_s: -10, source: 'event', ms: 0, activity }] }))).toEqual({ cls: 'real_candidate', reason: 'renderer_or_gpu_trouble' });
     });
+    it.each([
+        'process:gone type=Utility reason=killed exit=0',
+        'process:gone type=Utility reason=killed exit=1',
+        'process:gone type=utility reason=killed exit=-1073741510',
+    ])('a restartable Utility kill is not trouble: "%s"', (activity) => {
+        const rows = [{ t_s: -5, source: 'event' as const, ms: 0, activity }];
+        expect(cls(dead({ rows }))).toEqual({ cls: 'external_kill_suspected', reason: 'hidden_idle_healthy' });
+    });
+    it.each([
+        'process:gone type=Utility reason=crashed exit=11',
+        'process:gone type=Utility reason=abnormal-exit exit=3',
+        'process:gone type=Utility reason=launch-failed exit=1',
+        'process:gone type=GPU reason=killed exit=0',
+        'process:gone type=Tab reason=killed exit=0',
+        'process:gone type=Utility reason=killed exit=0 gpu:features gpu_compositing=disabled',
+    ])('other process:gone rows stay trouble: "%s"', (activity) => {
+        expect(cls(dead({ rows: [{ t_s: -5, source: 'event', ms: 0, activity }] }))).toEqual({ cls: 'real_candidate', reason: 'renderer_or_gpu_trouble' });
+    });
+    it('a Utility kill beside a real GPU crash is still a real candidate', () => {
+        const rows = [
+            { t_s: -8, source: 'event' as const, ms: 0, activity: 'process:gone type=Utility reason=killed exit=0' },
+            { t_s: -6, source: 'event' as const, ms: 0, activity: 'process:gone type=GPU reason=crashed exit=11' },
+        ];
+        expect(cls(dead({ rows })).reason).toBe('renderer_or_gpu_trouble');
+    });
+    it('a Utility kill does not hide a main stall or a visible window', () => {
+        const kill = { t_s: -5, source: 'event' as const, ms: 0, activity: 'process:gone type=Utility reason=killed exit=0' };
+        expect(cls(dead({ rows: [kill, { t_s: -4, source: 'main', ms: 4000, activity: 'sync' }] })).reason).toBe('stall_before_death');
+        expect(cls(dead({ state: { ...hiddenIdle, window_visible: true }, rows: [kill] })).reason).toBe('window_visible');
+    });
+
     it('plain startup events are not trouble', () => {
         const rows = [{ t_s: -10, source: 'event' as const, ms: 900, activity: 'startup:did-finish-load ms since process start' }];
         expect(cls(dead({ rows })).cls).toBe('external_kill_suspected');

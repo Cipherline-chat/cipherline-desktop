@@ -13,7 +13,10 @@
  * At most UNFURL_CONCURRENCY unfurls run at once (a pasted list of links must
  * not open dozens of connections), the same URL asked twice while in flight
  * shares one run, and a finished result is reused for UNFURL_CACHE_TTL_MS so
- * typing around a link does not refetch it. The renderer only calls this
+ * typing around a link does not refetch it. NEVER cached (2026-11-28,
+ * embed-reliability): a `failed` result and a `transient` one (a card
+ * degraded by a timeout / reset / 5xx / challenge, unfurl.ts) — the next ask
+ * builds it again, so a passing hiccup is not remembered as the answer. The renderer only calls this
  * while "Generate link previews" is on (Settings → Privacy).
  *
  *   embed:snapshot         (url, token) → SnapshotResult (page-snapshot.ts):
@@ -65,6 +68,9 @@ export interface UnfurlIpcDeps extends UnfurlDeps {
     log?: (line: string) => void;
 }
 
+/** A definitive result (kept UNFURL_CACHE_TTL_MS); never a failure or a card degraded by a transient one. */
+export const isCacheable = (r: UnfurlResult): boolean => (r.ok ? !r.transient : r.reason !== 'failed');
+
 export function createUnfurler(deps: UnfurlIpcDeps = {}) {
     const now = deps.now ?? Date.now;
     const run = deps.unfurl ?? unfurlLink;
@@ -97,9 +103,9 @@ export function createUnfurler(deps: UnfurlIpcDeps = {}) {
             if (deps.log) {
                 let host = '';
                 try { host = new URL(url).hostname; } catch { /* invalid */ }
-                deps.log(`[unfurl] ${host} ${result.ok ? `ok ${result.embed.kind}${result.image ? ` image ${result.image.bytes.byteLength}B` : ''}${result.icon ? ' icon' : ''}${result.images?.length ? ` +${result.images.length} pictures` : ''}${result.snapshot ? ' (no picture: snapshot)' : ''}` : result.reason} ${now() - t0}ms`);
+                deps.log(`[unfurl] ${host} ${result.ok ? `ok ${result.embed.kind}${result.image ? ` image ${result.image.bytes.byteLength}B` : ''}${result.icon ? ' icon' : ''}${result.images?.length ? ` +${result.images.length} pictures` : ''}${result.snapshot ? ' (no picture: snapshot)' : ''}${result.transient ? ' transient' : ''}` : result.reason} ${now() - t0}ms`);
             }
-            if (result.ok || result.reason !== 'failed') {
+            if (isCacheable(result)) {
                 cache.set(url, { at: now(), result });
                 while (cache.size > UNFURL_CACHE_MAX) cache.delete(cache.keys().next().value as string);
             }

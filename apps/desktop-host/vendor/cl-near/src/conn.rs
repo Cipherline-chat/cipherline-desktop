@@ -14,6 +14,9 @@ use tokio::time::{timeout, Instant};
 use crate::error::{NearError, Result};
 use crate::frame::{read_frame, write_frame, Frame, MAX_FRAME_LEN, PROGRESS_BEACON, T_PING, T_PONG};
 
+/// How long [`Conn::close_draining`] keeps reading (and discarding) after our last write, waiting for the peer to close its side.
+const CLOSE_DRAIN: Duration = Duration::from_millis(1500);
+
 #[derive(Clone, Copy, Debug)]
 pub struct ConnConfig {
     /// No incoming bytes for this long ends the connection. Default 30 s.
@@ -44,7 +47,8 @@ impl Conn {
         let (mut rd, mut wr) = tokio::io::split(stream);
         let (app_tx, app_rx) = mpsc::channel::<Result<Frame>>(4);
         let (wtx, mut wrx) = mpsc::channel::<Frame>(2);
-        let pong_tx = wtx.clone();
+        // WEAK: the reader must not keep the writer's queue open, or `close()` could not end the writer (flush + FIN) while the reader is still draining.
+        let pong_tx = wtx.downgrade();
         let beacons = Arc::new(AtomicU64::new(0));
         let seen = beacons.clone();
 
@@ -53,7 +57,7 @@ impl Conn {
                 match read_frame(&mut rd, MAX_FRAME_LEN, cfg.idle).await {
                     Ok(f) if f.ty == T_PING => {
                         if f.payload == PROGRESS_BEACON { seen.fetch_add(1, Ordering::SeqCst); }
-                        let _ = pong_tx.send(Frame { ty: T_PONG, payload: vec![] }).await;
+                        if let Some(tx) = pong_tx.upgrade() { let _ = tx.send(Frame { ty: T_PONG, payload: vec![] }).await; }
                     }
                     Ok(f) if f.ty == T_PONG => {}
                     Ok(f) => {
@@ -131,6 +135,22 @@ impl Conn {
         }
     }
 
+    /// Like [`Self::close`], but after our last write the READER keeps draining (for at most [`CLOSE_DRAIN`], and only until the peer closes its
+    /// side) instead of being aborted at once. For the side that has just SENT an `abort` frame (a pause or a cancel): closing a socket that still
+    /// has unread inbound data makes the stack send a RST, and on Windows a RST discards what the peer has received but not yet read, so the
+    /// `abort{paused}` frame never reached a sender that was still pushing data; the sender read `io: connection closed` instead of "the peer
+    /// paused" and gave up (seen on windows-latest: engine_tests::a_resume_inside_the_cap_still_finishes failed 4 runs in 5; Linux delivers the
+    /// queued data and never showed it). Not used on ordinary closes: the wait is only worth paying when the last frame matters.
+    pub async fn close_draining(mut self) {
+        self.tx = None;
+        if let Some(w) = self.writer.take() {
+            let _ = timeout(Duration::from_secs(6), w).await;
+        }
+        let rx = &mut self.rx;
+        let _ = timeout(CLOSE_DRAIN, async { while rx.recv().await.is_some() {} }).await;
+        self.reader.abort();
+    }
+
     pub(crate) fn kill_now(&mut self) { self.reader.abort(); if let Some(w) = &self.writer { w.abort(); } }
 
     /// Drop the connection NOW without flushing or a clean shutdown (a simulated or real hard drop).
@@ -163,6 +183,28 @@ mod tests {
         assert_eq!((f.ty, f.payload.as_slice()), (T_MANIFEST, &b"y"[..]));
         ca.close().await;
         assert!(cb.recv().await.is_err());
+    }
+
+    #[tokio::test]
+    async fn close_draining_keeps_reading_so_a_peer_that_is_still_sending_is_not_reset_before_it_has_read_our_last_frame() {
+        let (a, b) = tokio::io::duplex(1 << 16);
+        let cfg = ConnConfig { idle: Duration::from_secs(5), ping_every: Duration::from_millis(30) };
+        let ca = Conn::new(a, cfg);
+        let mut cb = Conn::new(b, cfg);
+        ca.send(T_MANIFEST, b"last".to_vec()).await.unwrap();
+        let closing = tokio::spawn(ca.close_draining());
+        // The peer keeps pushing data for a while after we started closing: its writes must still succeed (nobody has dropped the socket yet)...
+        for _ in 0..10 {
+            cb.send(T_MANIFEST, vec![0u8; 64]).await.expect("the closing side is still reading");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        // ...and it still reads our last word.
+        assert_eq!(cb.recv().await.unwrap().payload, b"last");
+        // Once the peer closes, close_draining() returns promptly (it does not sit out the whole drain window).
+        let t0 = Instant::now();
+        cb.close().await;
+        tokio::time::timeout(Duration::from_secs(1), closing).await.expect("close ends when the peer closes").unwrap();
+        assert!(t0.elapsed() < Duration::from_millis(900), "{:?}", t0.elapsed());
     }
 
     #[tokio::test]

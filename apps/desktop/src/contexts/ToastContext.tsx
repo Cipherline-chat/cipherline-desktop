@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, AlertTriangle, CheckCircle, Info, X } from 'lucide-react';
 import { ClButton } from '../components/cl';
 import { readToastPref, toastDurationMs } from '../utils/a11y/toastDuration';
@@ -16,6 +16,11 @@ export interface ToastInput {
     action?: { label: string; onClick: () => void };
     /** Replaces the kind's stock icon (e.g. the Egg hunter tier badge). */
     icon?: React.ReactNode;
+    /** Dedupe key. A push whose key matches a toast that is still on screen
+     *  REPLACES that toast in place (new text, restarted countdown) instead of
+     *  stacking a second one. Use it for a notice that a recurring condition can
+     *  re-raise (e.g. "noise suppression unavailable"). */
+    key?: string;
 }
 
 interface Toast extends Required<Pick<ToastInput, 'message'>> {
@@ -36,12 +41,14 @@ interface ToastContextValue {
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
+const NOOP_TOAST: ToastContextValue = { push: () => {}, dismiss: () => {} };
+
 /** Safe no-op hook when used outside the provider (lets a component render without
  *  forcing every test to wrap itself). */
 // eslint-disable-next-line react-refresh/only-export-components -- co-located helper export; splitting the file would only affect dev Fast Refresh, not runtime behaviour
 export function useToast(): ToastContextValue {
     const ctx = useContext(ToastContext);
-    return ctx ?? { push: () => {}, dismiss: () => {} };
+    return ctx ?? NOOP_TOAST;
 }
 
 const KIND_STYLES: Record<ToastKind, { ring: string; bar: string; icon: React.JSX.Element }> = {
@@ -56,11 +63,14 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const [closing, setClosing] = useState<Set<string>>(new Set());
 
     const timers = useRef(new Map<string, ToastTimer>());
+    /** Dedupe key -> id of the live toast carrying it (see ToastInput.key). */
+    const keyed = useRef(new Map<string, string>());
 
     const dismiss = useCallback((id: string) => {
         const t = timers.current.get(id);
         if (t?.handle != null) window.clearTimeout(t.handle);
         timers.current.delete(id);
+        for (const [k, v] of keyed.current) if (v === id) keyed.current.delete(k);
         setClosing(prev => {
             if (prev.has(id)) return prev;
             const next = new Set(prev);
@@ -80,7 +90,8 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }, [dismiss]);
 
     const push = useCallback((input: ToastInput) => {
-        const id = (typeof crypto !== 'undefined' && 'randomUUID' in crypto)
+        const existing = input.key ? keyed.current.get(input.key) : undefined;
+        const id = existing ?? (typeof crypto !== 'undefined' && 'randomUUID' in crypto)
             // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped cast across a dynamic boundary (REST/WS payload, DOM, or third-party type gap)
             ? (crypto as any).randomUUID()
             : `toast-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -92,7 +103,16 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             action: input.action,
             icon: input.icon,
         };
-        setToasts(prev => [...prev, toast]);
+        if (input.key) keyed.current.set(input.key, id);
+        if (existing) {
+            // Replace in place and restart its countdown.
+            const old = timers.current.get(id);
+            if (old?.handle != null) window.clearTimeout(old.handle);
+            timers.current.delete(id);
+            setToasts(prev => prev.some(t => t.id === id) ? prev.map(t => (t.id === id ? toast : t)) : [...prev, toast]);
+        } else {
+            setToasts(prev => [...prev, toast]);
+        }
         // Settings > Accessibility > Toast duration (Normal / Long / Until I close them).
         const dur = toastDurationMs(input.durationMs ?? 4500, readToastPref());
         if (dur > 0) {
@@ -119,8 +139,12 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
     }), [startTimer]);
 
+    // Stable for the provider's lifetime (both callbacks are): showing or
+    // closing a toast must not re-render the ~90 components that can raise one.
+    const value = useMemo<ToastContextValue>(() => ({ push, dismiss }), [push, dismiss]);
+
     return (
-        <ToastContext.Provider value={{ push, dismiss }}>
+        <ToastContext.Provider value={value}>
             {children}
             {/* Stack — fixed to the bottom-right, above every modal z-index AND the
                 full-screen moments (z 50000, styles/moments.css), so an unlock or badge toast

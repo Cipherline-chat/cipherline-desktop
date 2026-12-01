@@ -29,10 +29,36 @@ export interface HistoryCounts {
     attachmentsIncomplete?: number;
 }
 
+/** Progress of the sender's container build, for "Preparing your history: 12,400 of 210,000 messages". */
+export interface PrepareProgress {
+    messages: number;
+    totalMessages: number;
+    attachments: number;
+    totalAttachments: number;
+}
+
+export interface WriteContainerOptions {
+    includeAttachments: boolean;
+    onProgress?: (p: PrepareProgress) => void;
+    /** The phone gives up on a container that is not ready within its own wait (120 s). After this many ms from `startedAt`, attachments
+     *  (optional records) stop being added and the container is finished with what it has; the messages are always all written. */
+    attachmentBudgetMs?: number;
+    now?: () => number;
+}
+
+export interface WriteContainerSummary {
+    /** Attachments the account has that this container does not hold (ran out of time, or unavailable). */
+    attachmentsLeftOut: number;
+}
+
+/** How long after the send starts the container still takes attachments. The phone's wait for the first frame (the manifest) is 120 s from
+ *  the moment the proof is in, and the host still has to hash the file and send the manifest after the page is done. */
+export const NEAR_ATTACHMENT_BUDGET_MS = 70_000;
+
 export interface NearHistoryPort {
     /** `null` = nothing to size (no vault on this device). */
     estimate(): Promise<HistoryEstimate | null>;
-    writeContainer(sink: ByteSink, opts: { includeAttachments: boolean }): Promise<void>;
+    writeContainer(sink: ByteSink, opts: WriteContainerOptions): Promise<void | WriteContainerSummary>;
     importContainer(source: ByteSource, size: number): Promise<HistoryCounts>;
     /** "Keep what arrived" (contract 11.10): apply only the records whose bytes all lie inside `ranges` (`[offset, length]`, the
      *  verified parts of a stopped transfer). The container's header and index are in the first and last parts, which the
@@ -55,7 +81,7 @@ export class HistoryPortPending extends Error {
 }
 
 interface PlanLike {
-    records: { id: string; kind: 'json' | 'blob'; load(): Promise<Uint8Array | null> }[];
+    records: { id: string; kind: 'json' | 'blob'; messages?: number; load(): Promise<Uint8Array | null> }[];
     attachmentIds: string[];
     attachmentSizeHints: Record<string, number>;
 }
@@ -64,12 +90,16 @@ interface PlanLike {
 export async function estimateFromPlan(plan: PlanLike): Promise<HistoryEstimate> {
     let total = 0; let messages = 0; let attachmentBytes = 0;
     const dec = new TextDecoder();
+    let n = 0;
     for (const r of plan.records) {
         if (r.id.startsWith('att:')) continue;
+        // One record at a time, nothing kept; yield now and then so sizing a huge history does not freeze the window.
+        if (++n % 64 === 0) await new Promise<void>(res => setTimeout(res, 0));
         const bytes = await r.load();
         if (!bytes) continue;
         total += bytes.length;
         if (r.id.startsWith('dm:') || r.id.startsWith('ch:')) {
+            if (typeof r.messages === 'number') { messages += r.messages; continue; }
             try { const v = JSON.parse(dec.decode(bytes)) as unknown; if (Array.isArray(v)) messages += v.length; } catch { /* not a message list */ }
         }
     }
@@ -95,15 +125,38 @@ export function createVaultHistoryPort(o: VaultPortOptions): NearHistoryPort {
     return {
         async estimate() {
             const { buildBackupPlan } = await import('../services/backupRecords');
-            return estimateFromPlan(await buildBackupPlan(o.userId, { includeAttachments: true, token: o.token }));
+            return estimateFromPlan(await buildBackupPlan(o.userId, { includeAttachments: true, token: o.token, lazy: true }));
         },
         writeContainer(sink, opts) {
             return withKey(async key => {
-                const [{ buildBackupPlan, writeBackupRecords }, { ContainerWriter }] = await Promise.all([import('../services/backupRecords'), import('./backupContainer')]);
-                const plan = await buildBackupPlan(o.userId, { includeAttachments: opts.includeAttachments, token: o.token });
+                const [{ buildBackupPlan, writeBackupRecords, fingerprintOfWritten, NEAR_ATTACHMENT_PART_BYTES }, { ContainerWriter }] = await Promise.all([import('../services/backupRecords'), import('./backupContainer')]);
+                const now = opts.now ?? Date.now;
+                const startedAt = now();
+                // Lazy plan: the message records are serialised one at a time as they are written, never all at once (memory is bounded
+                // by the largest record, not by the history). Attachments are cut into parts, never held whole.
+                const plan = await buildBackupPlan(o.userId, { includeAttachments: opts.includeAttachments, token: o.token, lazy: true });
+                const totalMessages = plan.records.reduce((n, r) => n + (r.messages ?? 0), 0);
+                let messages = 0; let attachments = 0;
+                const report = (): void => opts.onProgress?.({ messages, totalMessages, attachments, totalAttachments: plan.attachmentIds.length });
+                report();
                 const writer = await ContainerWriter.createRaw(key, sink);
-                await writeBackupRecords(plan, { fresh: writer }, { token: o.token, prefetch: NEAR_SEND_PREFETCH });
-                await writer.finish({ userId: o.userId, fingerprint: plan.fingerprint });
+                const budget = opts.attachmentBudgetMs ?? NEAR_ATTACHMENT_BUDGET_MS;
+                let lastReport = 0;
+                const result = await writeBackupRecords(plan, { fresh: writer }, {
+                    token: o.token,
+                    prefetch: NEAR_SEND_PREFETCH,
+                    splitAttachmentBytes: NEAR_ATTACHMENT_PART_BYTES,
+                    attachmentsOutOfTime: () => now() - startedAt > budget,
+                    onRecord: spec => {
+                        messages += spec.messages ?? 0;
+                        if (spec.id.startsWith('att:')) attachments++;
+                        const t = now();
+                        if (t - lastReport >= 250) { lastReport = t; report(); }
+                    },
+                });
+                report();
+                await writer.finish({ userId: o.userId, fingerprint: await fingerprintOfWritten(plan, result) });
+                return { attachmentsLeftOut: plan.attachmentIds.length - result.attachmentsWritten };
             });
         },
         importContainer(source) {

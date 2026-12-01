@@ -25,6 +25,7 @@ let port = 0;
 const hits: { host: string; path: string; headers: http.IncomingHttpHeaders }[] = [];
 /** Bytes the server managed to write per path before the client closed (the </head> stop). */
 const sentBytes = new Map<string, number>();
+const flaky = { once: 0 };
 
 beforeAll(async () => {
     server = http.createServer((req, res) => {
@@ -96,6 +97,14 @@ beforeAll(async () => {
             if (!preview) return html(liveFx('amazon-product-captcha.html'));
             res.writeHead(200, {}); res.end(liveFx('amazon-product.html')); return;
         }
+        // 2026-11-28 (embed-reliability): a page that answers 503 once, one that is 503 every time, one that never answers in time.
+        if (host === 'flaky.example' && u.pathname === '/once') {
+            flaky.once++;
+            if (flaky.once === 1) { res.writeHead(503, { 'content-type': 'text/html' }); res.end('busy'); return; }
+            return html('<html><head><title>Back again</title><meta property="og:image" content="https://img.example/hero.png"></head></html>');
+        }
+        if (host === 'flaky.example' && u.pathname === '/down') { res.writeHead(503, { 'content-type': 'text/html' }); res.end('busy'); return; }
+        if (host === 'flaky.example' && u.pathname === '/gone') { res.writeHead(404, { 'content-type': 'text/html' }); res.end('no'); return; }
         // A Cloudflare challenge to every UA (stackoverflow, medium as measured): the minimal card.
         if (host === 'walled.example' && u.pathname === '/q') { res.writeHead(403, { 'content-type': 'text/html' }); res.end(liveFx('stackoverflow-challenge.html')); return; }
         if (host === 'walled.example' && u.pathname === '/favicon.ico') return png(PNG, 'image/vnd.microsoft.icon');
@@ -353,3 +362,24 @@ async function fetch202(): Promise<number> {
         req.end();
     });
 }
+
+describe('transient failures (2026-11-28, embed-reliability)', () => {
+    const quick = () => ({ ...deps(), sleep: async () => {} });
+    it('a page that answers 503 once is asked again: its real card, not the minimal one, not transient', async () => {
+        flaky.once = 0;
+        const r = await unfurlLink('https://flaky.example/once', quick());
+        expect(r.ok && r.embed.title).toBe('Back again');
+        expect(r.ok && r.image).toBeDefined();
+        expect(r.ok && r.transient).toBeFalsy();
+    });
+    it('503 on every try: the minimal card, marked transient (so no cache keeps it)', async () => {
+        const r = await unfurlLink('https://flaky.example/down', quick());
+        expect(r).toMatchObject({ ok: true, embed: { kind: 'card', site: 'flaky.example' }, transient: true });
+    });
+    it('a 404 is an answer: the minimal card, NOT transient, asked once per UA only', async () => {
+        hits.length = 0;
+        const r = await unfurlLink('https://flaky.example/gone', quick());
+        expect(r.ok && r.transient).toBeFalsy();
+        expect(hits.filter((h) => h.path === '/gone')).toHaveLength(2); // preview UA + browser UA, no retries
+    });
+});

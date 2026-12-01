@@ -11,12 +11,13 @@
  * can (Twitch / TikTok still get a player built from the link alone), never an
  * error the composer would show.
  */
-import { fetchTextPinned, EMBED_FETCH_UA, EMBED_PREVIEW_UA, type FetchDeps } from '../media-embed/pinned-fetch';
+import { fetchTextPinned, openPinned, EMBED_FETCH_UA, EMBED_PREVIEW_UA, type FetchDeps } from '../media-embed/pinned-fetch';
 import { parsePageMeta, type PageMeta } from './parse-page';
 import { redditRefOf, redditCanonicalUrl, tikTokRefOf, twitchPlayerId, twitchRefOf, xStatusRefOf } from './provider-links';
 import { isGenericTwitchShell, twitchFacts, twitchImageHostAllowed, twitchPageHostAllowed, twitchPageUrl } from './twitch';
 import { parseTweetResult, parseXOEmbed, syndicationUrl, xOEmbedUrl, type TweetFacts } from './x';
-import { parseTikTokOEmbed, parseTikTokPage, tikTokImageHostAllowed, tikTokOEmbedUrl, tikTokPageHostAllowed, tikTokTitle, type TikTokFacts } from './tiktok';
+import { parseTikTokOEmbed, parseTikTokPage, tikTokImageHostAllowed, tikTokOEmbedUrl, tikTokPageHostAllowed, tikTokPageVerdict, tikTokTitle, type TikTokFacts } from './tiktok';
+import { ChallengeError, withRetry } from './retry';
 import {
     parseRedditOEmbed, parseRedditPostJson, redditApiHostAllowed, redditImageHostAllowed, redditJsonUrl, redditOEmbedUrl, redditOldJsonUrl, type RedditFacts,
 } from './reddit';
@@ -43,16 +44,31 @@ export interface SocialDeps {
     fetchDeps?: FetchDeps;
     /** The guarded image fetch (unfurl.ts fetchImagePinned) with a host policy. */
     fetchImage: (url: string, hostAllowed: (h: string) => boolean, userAgent?: Ua) => Promise<FetchedImage>;
-    /** Pause before a retry (Twitch's shell); injectable for tests. */
+    /** Pause before a retry (Twitch's shell, a transient failure); injectable for tests. */
     sleep?: (ms: number) => Promise<void>;
+    /**
+     * A request failed TRANSIENTLY on its retry too (retry.ts: a timeout, a
+     * reset, a 5xx / 429, a challenge page): the result may be a degraded card
+     * that is worth building again later (unfurl.ts marks it `transient`).
+     */
+    onTransient?: () => void;
     timeoutMs: number;
+    /** A provider PAGE that must arrive whole (TikTok's ~400 KB video page); default timeoutMs. */
+    pageTimeoutMs?: number;
     htmlMaxBytes: number;
     jsonMaxBytes: number;
 }
 
 const sleepReal = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
+const retry = <T>(fn: () => Promise<T>, d: SocialDeps) => withRetry(fn, { sleep: d.sleep, onTransient: d.onTransient });
+
+/** A provider's JSON (tried once more on a transient failure, retry.ts). */
 async function json(url: string, hostAllowed: (h: string) => boolean, d: SocialDeps, userAgent?: Ua): Promise<string> {
+    return retry(() => jsonOnce(url, hostAllowed, d, userAgent), d);
+}
+
+async function jsonOnce(url: string, hostAllowed: (h: string) => boolean, d: SocialDeps, userAgent?: Ua): Promise<string> {
     const { text } = await fetchTextPinned(url, {
         accept: 'application/json',
         allowedTypes: ['application/json', 'text/json', 'text/javascript'],
@@ -66,15 +82,40 @@ async function json(url: string, hostAllowed: (h: string) => boolean, d: SocialD
     return text;
 }
 
-async function html(url: string, hostAllowed: (h: string) => boolean, d: SocialDeps): Promise<{ text: string; finalUrl: string }> {
+/**
+ * A provider's page (tried once more on a transient failure, retry.ts).
+ * `challenge`: says when a 200 page is a bot / captcha challenge instead of
+ * the page (retried once like a 503; the second one is returned as it is).
+ * `partialOnTimeout`: a page still arriving at the deadline is handed back as
+ * far as it got (the data may already be in it) instead of failing outright.
+ */
+async function html(url: string, hostAllowed: (h: string) => boolean, d: SocialDeps, opts: { timeoutMs?: number; challenge?: (text: string) => boolean; partialOnTimeout?: boolean } = {}): Promise<{ text: string; finalUrl: string }> {
+    let last: { text: string; finalUrl: string } | undefined;
+    try {
+        return await retry(async () => {
+            const got = await htmlOnce(url, hostAllowed, d, opts.timeoutMs ?? d.timeoutMs, opts.partialOnTimeout);
+            if (opts.challenge?.(got.text)) { last = got; throw new ChallengeError(); }
+            return got;
+        }, d);
+    } catch (e) {
+        if (e instanceof ChallengeError && last) return last;
+        throw e;
+    }
+}
+
+/** Never matches: with `htmlHead`, read to the cap / the end, but hand back what has arrived when the deadline hits. */
+const NEVER_STOP = /(?!)/;
+
+async function htmlOnce(url: string, hostAllowed: (h: string) => boolean, d: SocialDeps, timeoutMs: number, partialOnTimeout = false): Promise<{ text: string; finalUrl: string }> {
     const { text, finalUrl } = await fetchTextPinned(url, {
         accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1',
         allowedTypes: ['text/html', 'application/xhtml+xml'],
         maxBytes: d.htmlMaxBytes,
-        timeoutMs: d.timeoutMs,
+        timeoutMs,
         maxRedirects: 5,
         truncate: true,
         hostAllowed,
+        ...(partialOnTimeout ? { htmlHead: true, stopAt: NEVER_STOP } : {}),
     }, d.fetchDeps);
     return { text, finalUrl };
 }
@@ -161,25 +202,55 @@ async function x(url: string, d: SocialDeps): Promise<SocialResult | null> {
 
 const TIKTOK_OEMBED_HOST = (h: string) => h === 'www.tiktok.com';
 
+/**
+ * Where a short share link leads, WITHOUT reading its page: the redirect chain's last URL, whatever the page there answers. A consent / bot wall
+ * (a 403, or a page with no data) loses nothing: the video's id is already in the URL the chain ended on.
+ * The chain stops at the first redirect that names the video (2026-11-28): the landing page itself is never requested here (measured live: its
+ * first byte takes 0.6-1.5 s, and the page is read again right after anyway). Tried once more on a transient failure.
+ */
+async function resolveTikTokShort(url: string, d: SocialDeps): Promise<string | null> {
+    try {
+        return await retry(async () => {
+            const { res, req, finalUrl } = await openPinned(url, {
+                headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1' }, maxRedirects: 5, headersTimeoutMs: d.timeoutMs, hostAllowed: tikTokPageHostAllowed,
+                stopBefore: (next) => !!tikTokRefOf(next)?.id,
+            }, d.fetchDeps);
+            res.resume();
+            req.destroy();
+            return finalUrl;
+        }, d);
+    } catch { return null; }
+}
+
 async function tiktok(url: string, d: SocialDeps): Promise<SocialResult | null> {
     const ref = tikTokRefOf(url);
     if (!ref) return null;
+    // A short link names no video until it is followed: take the id from where it lands, so a walled page cannot lose it.
+    const landedUrl = ref.short ? await resolveTikTokShort(url, d) : null;
+    const landed = landedUrl ? tikTokRefOf(landedUrl) : null;
+    const knownId = ref.id ?? landed?.id ?? undefined;
+    // TikTok's oEmbed refuses a short link (400) but answers for the video's own address; so does its page.
+    const docUrl = ref.short && knownId ? `https://www.tiktok.com/@${landed?.handle ?? ''}/video/${knownId}` : url;
     let facts: TikTokFacts = {};
-    const o = await maybe(json(tikTokOEmbedUrl(url), TIKTOK_OEMBED_HOST, d));
+    const o = await maybe(json(tikTokOEmbedUrl(docUrl), TIKTOK_OEMBED_HOST, d));
     if (o) facts = parseTikTokOEmbed(o) ?? {};
-    let id = ref.id ?? facts.id;
+    let id = knownId ?? facts.id;
     if (!facts.caption || !facts.author || !facts.coverUrl || !id) {
-        const page = await maybe(html(url, tikTokPageHostAllowed, d));
+        // The data script ends ~395 KB into the ~408 KB page: its own, longer deadline, and what arrived by then is used (measured live
+        // 2026-11-28 on a 100 KB/s line: the whole script was in at 4 s, but the 4 s whole-request deadline threw the page away). A 200
+        // page with no complete data script (TikTok's verify / challenge page, or one cut short) is asked once more (retry.ts); a page
+        // whose data says the video is gone is an answer.
+        const page = await maybe(html(docUrl, tikTokPageHostAllowed, d, { timeoutMs: d.pageTimeoutMs, partialOnTimeout: true, challenge: (t) => tikTokPageVerdict(t) === 'challenge' }));
         if (page) {
             const fromPage = parseTikTokPage(page.text) ?? {};
             facts = { ...fromPage, ...Object.fromEntries(Object.entries(facts).filter(([, v]) => v !== undefined)) };
             // The visible link's own id wins; a short link's comes from where it redirected.
-            if (!ref.id) id = tikTokRefOf(page.finalUrl)?.id ?? fromPage.id ?? id;
+            if (!id) id = tikTokRefOf(page.finalUrl)?.id ?? fromPage.id;
         }
     }
     // A short link whose video could not be found cannot get a player: no embed.
     if (!id) return null;
-    const handle = facts.handle ?? ref.handle ?? undefined;
+    const handle = facts.handle ?? ref.handle ?? landed?.handle ?? undefined;
     const embed: SocialResult['embed'] = {
         url, kind: 'player', site: 'TikTok', player: { provider: 'tiktok', id },
         title: tikTokTitle(facts.caption) ?? 'TikTok video',

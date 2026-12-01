@@ -71,6 +71,18 @@ export function parseTikTokOEmbed(body: string): TikTokFacts | null {
     };
 }
 
+/**
+ * What a 200 video page is (2026-11-28): 'ok' (its data names the video),
+ * 'gone' (the data is there but says no video: deleted, private, a region
+ * block, a /photo/ post; an answer, not worth asking again) or 'challenge'
+ * (no data script at all: TikTok's verify / captcha page, an interstitial or a
+ * page cut short; asked once more, retry.ts).
+ */
+export function tikTokPageVerdict(html: string): 'ok' | 'gone' | 'challenge' {
+    if (!/<script\b[^>]*id=["']__UNIVERSAL_DATA_FOR_REHYDRATION__["'][^>]*>[\s\S]*?<\/script>/i.test(html)) return 'challenge';
+    return parseTikTokPage(html) ? 'ok' : 'gone';
+}
+
 /** The video page's rehydration JSON → the card's facts; null when it is not there (or not a video). */
 export function parseTikTokPage(html: string): TikTokFacts | null {
     const m = /<script\b[^>]*id=["']__UNIVERSAL_DATA_FOR_REHYDRATION__["'][^>]*>([\s\S]*?)<\/script>/i.exec(html);

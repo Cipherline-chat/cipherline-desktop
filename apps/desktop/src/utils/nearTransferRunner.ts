@@ -5,7 +5,7 @@
  * and that the user stopped it.
  */
 import { receiveHistoryOverNear, sendHistoryOverNear, type NearHistoryApi } from './nearHistoryTransfer';
-import type { HistoryCounts, NearHistoryPort } from './nearHistoryPort';
+import type { HistoryCounts, NearHistoryPort, PrepareProgress } from './nearHistoryPort';
 
 export interface RunnerState {
     direction: 'send' | 'receive' | null;
@@ -19,12 +19,16 @@ export interface RunnerState {
     /** No transfer happened (approve only, or no local-network path): the receiver shows the quiet pointer. */
     notOffered: boolean;
     counts?: HistoryCounts;
+    /** Sender: the container is being built ("Preparing your history: 12,400 of 210,000 messages"). Null once the bytes are handed to the host. */
+    prep: PrepareProgress | null;
+    /** Sender: attachments the account has that this transfer does not carry (ran out of time to read them); the phone loads them when opened. */
+    attachmentsLeftOut: number;
     error?: { code: string; message: string };
     startedAt: number | null;
     finishedAt: number | null;
 }
 
-const IDLE: RunnerState = { direction: null, device: '', running: false, applying: false, stopped: false, gaveUp: false, notOffered: false, startedAt: null, finishedAt: null };
+const IDLE: RunnerState = { direction: null, device: '', running: false, applying: false, stopped: false, gaveUp: false, notOffered: false, prep: null, attachmentsLeftOut: 0, startedAt: null, finishedAt: null };
 
 export class NearTransferRunner {
     private state: RunnerState = IDLE;
@@ -44,10 +48,44 @@ export class NearTransferRunner {
         this.ctl?.abort(); this.ctl = new AbortController();
         this.state = { ...IDLE, direction: 'send', device: o.device, running: true, startedAt: now() };
         this.listeners.forEach(l => l());
+        // The report's `near:prepare` rows: sizes, counts and timings only (never content). Enough to tell a slow build, a build that ran out
+        // of memory and one that was fine apart (diagnostics never break the transfer).
+        const t0 = now();
+        let last: PrepareProgress | null = null; let lastRow = t0; let bytes = 0; let leftOut = 0;
+        const trace = (stage: 'start' | 'progress' | 'done' | 'failed' | 'aborted'): void => {
+            const heap = (typeof performance !== 'undefined' ? (performance as unknown as { memory?: { usedJSHeapSize?: number } }).memory?.usedJSHeapSize : undefined);
+            try {
+                void (o.api as { nearTrace?: (f: Record<string, number | string>) => Promise<void> }).nearTrace?.({
+                    stage, ms: Math.max(0, now() - t0),
+                    ...(last ? { msgs: last.messages, msgs_total: last.totalMessages, atts: last.attachments, atts_total: last.totalAttachments } : {}),
+                    ...(bytes ? { bytes } : {}),
+                    ...(leftOut ? { left_out: leftOut } : {}),
+                    ...(typeof heap === 'number' ? { heap_mb: Math.round(heap / 1048576) } : {}),
+                })?.catch?.(() => undefined);
+            } catch { /* ignore */ }
+        };
+        trace('start');
         try {
-            await sendHistoryOverNear({ api: o.api, writeContainer: sink => o.port.writeContainer(sink, { includeAttachments: o.includeAttachments }), signal: this.ctl.signal });
-            this.set({ running: false, finishedAt: now() });
+            await sendHistoryOverNear({
+                api: o.api,
+                writeContainer: async sink => {
+                    const summary = await o.port.writeContainer(sink, {
+                        includeAttachments: o.includeAttachments,
+                        onProgress: p => {
+                            last = p; this.set({ prep: p });
+                            if (now() - lastRow >= 10_000) { lastRow = now(); trace('progress'); }
+                        },
+                        now,
+                    });
+                    leftOut = summary ? summary.attachmentsLeftOut : 0;
+                    this.set({ prep: null, attachmentsLeftOut: leftOut });
+                },
+                onBuilt: size => { bytes = size; trace('done'); },
+                signal: this.ctl.signal,
+            });
+            this.set({ running: false, prep: null, finishedAt: now() });
         } catch (e) {
+            trace((e as { name?: string } | null)?.name === 'AbortError' ? 'aborted' : 'failed');
             this.fail(e, now);
         }
     }
@@ -85,7 +123,7 @@ export class NearTransferRunner {
         this.keepRequested = !!o.keep;
         this.ctl?.abort();
         // while the kept parts are being applied the banner says so (and the keep path clears it again)
-        this.set({ stopped: true, running: false, applying: false });
+        this.set({ stopped: true, running: false, applying: false, prep: null });
     }
 
     /** The other device never came back (`InterruptWatch`): end our side, free the host session, say so. */
@@ -93,7 +131,7 @@ export class NearTransferRunner {
         if (this.state.gaveUp || this.state.stopped) return;
         this.keepRequested = false;
         this.ctl?.abort();
-        this.set({ gaveUp: true, running: false, applying: false });
+        this.set({ gaveUp: true, running: false, applying: false, prep: null });
     }
 
     private fail(e: unknown, now: () => number): void {
@@ -102,7 +140,7 @@ export class NearTransferRunner {
         const message = e instanceof Error ? e.message : String(e);
         // "no local-network path" / "not approved yet" / "this device is the sender": nothing was offered.
         const notOffered = /no local-network path|no near session|the session ended/.test(message);
-        this.set({ running: false, applying: false, error: { code, message }, notOffered, finishedAt: now() });
+        this.set({ running: false, applying: false, prep: null, error: { code, message }, notOffered, finishedAt: now() });
     }
 }
 

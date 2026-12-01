@@ -41,8 +41,9 @@ describe('orderEnvelopesForInstall', () => {
 });
 
 describe('wiring: the pull installs in that order and acks the newest before history', () => {
-    const dash = readFileSync(join(__dirname, '../components/Dashboard.tsx'), 'utf8');
-    const pull = dash.slice(dash.indexOf('const pullChannelKeysOnce = useCallback('), dash.indexOf('const [keyPullFlight]'));
+    // The pull moved out of Dashboard into utils/channelKeyPull.ts (2026-11-28).
+    const src = readFileSync(join(__dirname, '../utils/channelKeyPull.ts'), 'utf8');
+    const pull = src.slice(src.indexOf('export async function runChannelKeyPull('));
 
     it('walks orderEnvelopesForInstall(envelopes), not the raw list', () => {
         expect(pull).toContain('const { ordered, newestCount } = orderEnvelopesForInstall(envelopes);');

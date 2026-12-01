@@ -28,6 +28,9 @@ describe('Dashboard feeds the key-wait tracker honestly', () => {
     it('a duplicate envelope, a bootstrap mint and a won fallback rotation end the wait', () => {
         const calls = dash.match(/noteBetaKeyReceived\(/g) ?? [];
         expect(calls.length).toBe(3);
-        expect(dash).toMatch(/\} else \{[^}]*noteBetaKeyReceived\(env\.channel_id\);/);
+        // The duplicate case: the pull (utils/channelKeyPull.ts) calls onKeyDuplicate, which Dashboard maps to it.
+        expect(dash).toContain('onKeyDuplicate: (cid) => noteBetaKeyReceived(cid),');
+        const pull = readFileSync(join(__dirname, '..', 'channelKeyPull.ts'), 'utf8');
+        expect(pull).toMatch(/\} else \{\s*d\.onKeyDuplicate\(env\.channel_id\);/);
     });
 });

@@ -1,6 +1,6 @@
 import { fetchWithRetry } from '../utils/fetchWithRetry';
 import secureLocalStore from '../utils/secureLocalStore';
-import React, { createContext, useState, useContext, useEffect, useCallback } from 'react';
+import React, { createContext, useState, useContext, useEffect, useCallback, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import axios from 'axios';
 import { API_BASE } from '../constants';
@@ -305,20 +305,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         }
     }, [refreshProfile, refreshAccessToken]);
 
-    // Force-logout when the WS gateway sends a session-revoked close (4403).
-    useEffect(() => {
-        const onRevoked = (e: Event) => {
-            const message = (e as CustomEvent<{ message: string }>).detail?.message
-                ?? 'Your session was ended. Please sign in again.';
-            logout(message);
-        };
-        window.addEventListener('cipherline:session-revoked', onRevoked);
-        return () => window.removeEventListener('cipherline:session-revoked', onRevoked);
-    // logout is stable (no deps that change) — intentionally omitted to avoid
-    // re-subscribing on every render.
-    }, []);
-
-    const login = async (token: string, userId: string, deviceId: string, _isPairingPending?: boolean, refreshToken?: string) => {
+    const login = useCallback(async (token: string, userId: string, deviceId: string, _isPairingPending?: boolean, refreshToken?: string) => {
         // Ensure device identity exists before writing login state
         if (!secureLocalStore.getItem('cipherline_private_key')) {
             const privKey = ed.utils.randomSecretKey();
@@ -354,9 +341,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         });
 
         refreshProfile();
-    };
+    }, [refreshProfile]);
 
-    const logout = (reason: string | null = null) => {
+    const logout = useCallback((reason: string | null = null) => {
         dropSessionMedia();
         clearRosterCache(); // other people's member lists never outlive the session
         clearCallEvents(); // the in-memory call event log never outlives a session
@@ -375,7 +362,18 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             user: null,
             logoutReason: reason,
         });
-    };
+    }, []);
+
+    // Force-logout when the WS gateway sends a session-revoked close (4403).
+    useEffect(() => {
+        const onRevoked = (e: Event) => {
+            const message = (e as CustomEvent<{ message: string }>).detail?.message
+                ?? 'Your session was ended. Please sign in again.';
+            logout(message);
+        };
+        window.addEventListener('cipherline:session-revoked', onRevoked);
+        return () => window.removeEventListener('cipherline:session-revoked', onRevoked);
+    }, [logout]);
 
     const clearLogoutReason = useCallback(() => {
         setAuthState(prev => ({ ...prev, logoutReason: null }));
@@ -387,8 +385,15 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         setAuthState(prev => ({ ...prev, token: accessToken }));
     }, []);
 
+    // Every function here is stable, so consumers re-render only when the auth
+    // state itself changes.
+    const value = useMemo<AuthContextType>(
+        () => ({ ...authState, initializing, login, logout, refreshAccessToken, refreshProfile, updateTokens, clearLogoutReason }),
+        [authState, initializing, login, logout, refreshAccessToken, refreshProfile, updateTokens, clearLogoutReason],
+    );
+
     return (
-        <AuthContext.Provider value={{ ...authState, initializing, login, logout, refreshAccessToken, refreshProfile, updateTokens, clearLogoutReason }}>
+        <AuthContext.Provider value={value}>
             {children}
         </AuthContext.Provider>
     );

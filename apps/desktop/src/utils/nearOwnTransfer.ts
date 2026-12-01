@@ -41,16 +41,31 @@ export interface PickRow {
     selectable: boolean;
     /** The row's second line key: online, or "last active {date}". */
     lastActive: string | null;
+    /** A phone that is not connected and has not been seen for `OLDER_DEVICE_DAYS`: a dead duplicate from a re-registration, most
+     *  likely. The picker folds these into a collapsed "Older devices" group. Still selectable (never removed, only folded). */
+    older: boolean;
 }
+
+/** A phone not seen for this long moves to the picker's "Older devices" group. A phone seen inside it is never folded. */
+export const OLDER_DEVICE_DAYS = 14;
+const DAY_MS = 86_400_000;
 
 export function isPhonePlatform(p: string | null | undefined): boolean { const v = (p ?? '').toLowerCase(); return v === 'ios' || v === 'android'; }
 
-/** The account's OTHER devices (never this one), pickable first. Seeded presence, not polled. */
-export function pickRows(devices: OwnDevicePresenceEntry[], myDeviceId: string | null): PickRow[] {
+/** The account's OTHER devices (never this one), pickable first. Seeded presence, not polled. A phone that is not connected and whose
+ *  `last_seen_at` is older than `OLDER_DEVICE_DAYS` is flagged `older` and sorted after every other row. A missing or unparseable
+ *  date is NOT treated as old (nothing is hidden on a guess). Within a name, the most recently seen device comes first. */
+export function pickRows(devices: OwnDevicePresenceEntry[], myDeviceId: string | null, now: number = Date.now()): PickRow[] {
+    const seenMs = (v: string | null): number => { const t = v ? Date.parse(v) : NaN; return Number.isFinite(t) ? t : -Infinity; };
     return devices
         .filter(d => d.device_id !== myDeviceId)
-        .map(d => { const phone = isPhonePlatform(d.platform); return { deviceId: d.device_id, name: safeLabel(d.device_name, platformName(d.platform)), platform: platformName(d.platform), online: d.connected, phone, selectable: d.connected || phone, lastActive: d.last_seen_at || null }; })
-        .sort((a, b) => Number(b.selectable) - Number(a.selectable) || Number(b.online) - Number(a.online) || String(b.lastActive).localeCompare(String(a.lastActive)));
+        .map(d => {
+            const phone = isPhonePlatform(d.platform);
+            const t = Date.parse(d.last_seen_at);
+            const older = phone && !d.connected && Number.isFinite(t) && now - t > OLDER_DEVICE_DAYS * DAY_MS;
+            return { deviceId: d.device_id, name: safeLabel(d.device_name, platformName(d.platform)), platform: platformName(d.platform), online: d.connected, phone, selectable: d.connected || phone, lastActive: d.last_seen_at || null, older };
+        })
+        .sort((a, b) => Number(a.older) - Number(b.older) || Number(b.selectable) - Number(a.selectable) || Number(b.online) - Number(a.online) || seenMs(b.lastActive) - seenMs(a.lastActive) || a.name.localeCompare(b.name));
 }
 
 /** What the holder's sheet calls the asking device: its sanitised name, its platform and the date it was registered

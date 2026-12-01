@@ -15,7 +15,7 @@ describe('transfer runner', () => {
         h.send.mockImplementation(async (o: { writeContainer: (s: never) => Promise<void> }) => { await o.writeContainer({} as never); });
         const r = new NearTransferRunner();
         await r.startSend({ api, port, includeAttachments: false, device: 'Pixel 9', now: () => 5 });
-        expect(port.writeContainer).toHaveBeenCalledWith({}, { includeAttachments: false });
+        expect(port.writeContainer).toHaveBeenCalledWith({}, expect.objectContaining({ includeAttachments: false }));
         expect(r.getSnapshot()).toMatchObject({ direction: 'send', device: 'Pixel 9', running: false, finishedAt: 5 });
         expect(r.getSnapshot().error).toBeUndefined();
     });

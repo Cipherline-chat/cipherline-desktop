@@ -30,6 +30,10 @@ describe('trustedPlayer: the id must be the one the visible link names', () => {
         expect(trustedPlayer(CLIP, undefined)).toBeNull();
     });
     it('a short TikTok link: the reader cannot know the id, so the sender\'s (well-formed) one is used', () => {
+        // /@/video/<id> (empty handle) is where a short link lands (live 2026-11-28).
+        expect(playerIdForLink('tiktok', 'https://www.tiktok.com/@/video/7431693183202888993?_r=1')).toBe('7431693183202888993');
+        expect(trustedPlayer('https://www.tiktok.com/@/video/7431693183202888993', { provider: 'tiktok', id: '7431693183202888993' })).not.toBeNull();
+        expect(trustedPlayer('https://www.tiktok.com/@/video/7431693183202888993', { provider: 'tiktok', id: '7431693183202888994' })).toBeNull();
         expect(playerIdForLink('tiktok', 'https://vm.tiktok.com/ZMabcdEF/')).toBeNull();
         expect(trustedPlayer('https://vm.tiktok.com/ZMabcdEF/', { provider: 'tiktok', id: '6718335390845095173' })).not.toBeNull();
         expect(trustedPlayer('https://vm.tiktok.com/ZMabcdEF/', { provider: 'tiktok', id: 'abc' })).toBeNull();

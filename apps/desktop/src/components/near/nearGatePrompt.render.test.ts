@@ -124,6 +124,42 @@ describe('the password gate prompt (spec bio.pw.*) for hosts without a biometric
         expect(document.body.textContent).toContain('authenticator');
     });
 
+    it('a refused authenticator code says codes work once, not "password"; the hint is there before any mistake', async () => {
+        submit.mockResolvedValue('rejected');
+        act(() => root.render(React.createElement(NearGatePrompt)));
+        act(() => emit({ ticket: 'T6b', method: 'totp' }));
+        await flush();
+        expect(document.querySelector('[data-testid="near-gate-hint"]')!.textContent).toBe(nt('bio.totp.hint'));
+        await type('123 456');
+        await confirm();
+        expect(submit).toHaveBeenCalledWith('T6b', '123 456'); // the page hands main what was typed; main normalises
+        const msg = document.querySelector('[data-testid="near-gate-error"]')!.textContent!;
+        expect(msg).toBe(nt('bio.totp.err'));
+        expect(msg).not.toMatch(/password/i);
+    });
+
+    it('"code already used": says so, counts down to the next 30 s boundary, clears the field, and the countdown ends by itself', async () => {
+        vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+        try {
+            vi.setSystemTime(new Date(Date.UTC(2026, 10, 28, 0, 16, 40))); // 10 s into a 30 s step -> 20 s to go
+            submit.mockResolvedValue('code_used');
+            act(() => root.render(React.createElement(NearGatePrompt)));
+            act(() => emit({ ticket: 'T8', method: 'totp' }));
+            await flush();
+            await type('123456');
+            await confirm();
+            const err = () => document.querySelector('[data-testid="near-gate-error"]')!.textContent!;
+            expect(err()).toContain(nt('bio.totp.used'));
+            expect(err()).toContain(nt('bio.totp.next', { s: 20 }));
+            expect(err()).not.toMatch(/password/i);
+            expect(input()!.value).toBe('');
+            await act(async () => { vi.setSystemTime(new Date(Date.UTC(2026, 10, 28, 0, 16, 51))); vi.advanceTimersByTime(600); });
+            expect(err()).toContain(nt('bio.totp.next', { s: 9 }));
+            await act(async () => { vi.setSystemTime(new Date(Date.UTC(2026, 10, 28, 0, 17, 1))); vi.advanceTimersByTime(600); });
+            expect(err()).toBe(''); // a new code is showing now
+        } finally { vi.useRealTimers(); }
+    });
+
     it('does not submit an empty value', async () => {
         act(() => root.render(React.createElement(NearGatePrompt)));
         act(() => emit({ ticket: 'T7', method: 'password' }));

@@ -27,7 +27,10 @@ export interface ChannelKeyStatusInput {
  * leaves clients waiting forever for a key nobody will distribute, and the
  * reverse silently drops a channel out of the distribution sweep.
  */
-export const KEYED_CHANNEL_KINDS = ['text', 'huddle', 'voice'] as const;
+// 'policy' (moderation Phase 3b): the hidden channel whose one message holds a server's E2EE custom word lists.
+// 'mod_inbox' (appeals, build 3C): the hidden moderators-only carrier of the appeals drop-box key. It was added to the API's list and never to this one,
+// so rotation (which gates on this) refused it as skip_not_keyed_channel.
+export const KEYED_CHANNEL_KINDS = ['text', 'huddle', 'voice', 'policy', 'mod_inbox'] as const;
 
 /** True iff this channel kind carries a Sender Key. */
 export function channelCarriesSenderKeys(kind: string): boolean {
@@ -117,7 +120,8 @@ export function computeUnmintedChannels(
 /**
  * May THIS member mint / record a channel's Sender-Key epoch? Mirrors the
  * server's write gate (ChannelMessagesService.epochWritePermissions): text
- * channels need SEND_MESSAGES, Calls channels need VIEW_CHANNEL | CONNECT.
+ * channels need SEND_MESSAGES, Calls channels need VIEW_CHANNEL | CONNECT, and the
+ * moderators-only `mod_inbox` carrier needs only VIEW_CHANNEL (current inbox access).
  *
  * A member who fails it (read-only announcement channel, a mute, a role edit)
  * must never attempt a mint: rotateChannelKey installs a key LOCALLY, the
@@ -132,9 +136,13 @@ export function computeUnmintedChannels(
  */
 export function canMintChannelKey(kind: string, myPermissions: bigint | undefined): boolean {
     if (myPermissions === undefined) return true;
-    const need = isCallsChannelKind(kind)
-        ? Permissions.VIEW_CHANNEL | Permissions.CONNECT
-        : Permissions.SEND_MESSAGES;
+    // The hidden mod-inbox key carrier is never posted to: anyone who can SEE it (a current inbox holder) may rotate it (decision D1,
+    // 2026-11-28). The server decides; this only keeps a device from skipping a rotation it is allowed to do.
+    const need = kind === 'mod_inbox'
+        ? Permissions.VIEW_CHANNEL
+        : isCallsChannelKind(kind)
+            ? Permissions.VIEW_CHANNEL | Permissions.CONNECT
+            : Permissions.SEND_MESSAGES;
     return (myPermissions & need) === need;
 }
 
@@ -716,6 +724,8 @@ export function computeEpochsToDistribute(
 export interface ChannelKeyRotationEvent {
     server_id: string;
     channel_id: string;
+    /** 'permission_change' | 'member_removed' | 'periodic', or (kick / ban) the refined 'member_kicked' |
+     *  'member_banned' (refineRotationReason). */
     reason: string;
     /** The channel's latest registered epoch when the access change happened
      *  (API ≥ 2026-10-20; absent from older APIs). See rotationAlreadyDone. */
@@ -887,9 +897,26 @@ export function rotationAlreadyDone(serverLatest: number, epochAtSignal: number 
 export const ROTATION_REASONS = ['permission_change', 'member_removed', 'periodic'] as const;
 
 export function normalizeRotationReason(reason: string | null | undefined): string {
+    // `member_kicked` / `member_banned` are this client's REFINEMENT of `member_removed` (see
+    // refineRotationReason). The reason that travels inside the encrypted channel_key content stays in the
+    // vocabulary every shipped client understands, so a kick/ban rotates exactly like a removal.
+    if (reason === 'member_kicked' || reason === 'member_banned') return 'member_removed';
     return (ROTATION_REASONS as readonly string[]).includes(reason ?? '')
         ? (reason as string)
         : 'permission_change';
+}
+
+/**
+ * The API signals a removal as reason `member_removed` plus, since 2026-11-27, a `cause`: 'kick' | 'ban'
+ * (additive: an older API omits it and an older client ignores it). Fold the two into ONE reason string
+ * that flows through the existing rotation pipeline unchanged: `member_kicked` / `member_banned`.
+ * Anything else (a voluntary leave carries no cause, a role change is a different reason) is returned as is.
+ */
+export function refineRotationReason(reason: unknown, cause: unknown): string {
+    const r = typeof reason === 'string' ? reason : '';
+    if (r === 'member_removed' && cause === 'kick') return 'member_kicked';
+    if (r === 'member_removed' && cause === 'ban') return 'member_banned';
+    return r;
 }
 
 /**
@@ -901,7 +928,10 @@ export function normalizeRotationReason(reason: string | null | undefined): stri
  * lost-access rotation. Same mapping mobile uses (epochReasonForRotationSignal
  * in cipherline-mobile's channelKeys/decisions.ts).
  */
-export function epochReasonForRotationSignal(reason: string | null | undefined): 'role_perm_changed' | 'member_left' | 'periodic' {
+export function epochReasonForRotationSignal(reason: string | null | undefined): 'role_perm_changed' | 'member_left' | 'member_kicked' | 'member_banned' | 'periodic' {
+    // A kick / ban is RECORDED as such (RecordEpochDto allows member_kicked / member_banned); it used to
+    // collapse to member_left, so the server could not tell a ban rotation from a voluntary leave.
+    if (reason === 'member_kicked' || reason === 'member_banned') return reason;
     const r = normalizeRotationReason(reason);
     if (r === 'member_removed') return 'member_left';
     if (r === 'periodic') return 'periodic'; // in RecordEpochDto's allowlist
@@ -987,6 +1017,17 @@ export function coalesceRotationEvents<T extends ChannelKeyRotationEvent>(events
         byChannel.set(e.channel_id, merged);
     }
     return [...byChannel.values()];
+}
+
+/**
+ * The queue after a drain pass: everything EXCEPT the entries that pass handled (by identity). A drain effect must use this inside a
+ * functional `setState`, never `setState([])`: an entry appended after the effect's render snapshot but before the clear is applied is in
+ * the queue by then, and an unconditional clear drops it unhandled (React applies updates in call order, and the append was queued first).
+ */
+export function withoutHandledEvents<T>(queue: readonly T[], handled: readonly T[]): T[] {
+    if (handled.length === 0) return queue.slice();
+    const done = new Set<T>(handled);
+    return queue.filter(e => !done.has(e));
 }
 
 export type RotationDecision =
@@ -1150,4 +1191,57 @@ export function planFallbackRotations(
         .sort((a, b) => b.waitedMs - a.waitedMs)
         .slice(0, Math.max(0, max))
         .map(c => c.channelId);
+}
+
+/**
+ * Hidden keyed channels (`mod_inbox`, `policy`) are never in `GET /servers/:id/channels`, so a rotation signal for one of them
+ * cannot learn its kind from the channel list and used to answer skip_unknown_channel on every client: the key NEVER rotated
+ * on member removal (leave, kick, ban) or demotion. This resolves the signalled channel id against the two server endpoints
+ * that name those channels. Each fetcher resolves to the hidden channel's id (or null/undefined); a rejection means "not
+ * available to this caller" and counts as no match. Returns the kind on a match, else null (stays unknown, skipped).
+ */
+export async function resolveHiddenKeyedChannelKind(
+    channelId: string,
+    fetchers: {
+        modInboxChannelId: () => Promise<string | null | undefined>;
+        policyChannelId: () => Promise<string | null | undefined>;
+    },
+): Promise<'mod_inbox' | 'policy' | null> {
+    try { if ((await fetchers.modInboxChannelId()) === channelId) return 'mod_inbox'; } catch { /* not a moderator / no inbox */ }
+    try { if ((await fetchers.policyChannelId()) === channelId) return 'policy'; } catch { /* no ruleset access */ }
+    return null;
+}
+
+// ── Rotation loser: what to do with our minted key and the winner's ────────
+//
+// Every remaining holder mints the next epoch after a rotation signal; one
+// wins the server's arbitration. Two things went wrong for the losers
+// (2026-11-28 key-traffic storm, owner's diagnostics: one device served 44 key
+// requests / 125 epochs in a session):
+//
+//  • The loser discarded "its" key by (channel, epoch) — unconditionally. When
+//    the winner's envelope had already arrived (its pull hit the conflict,
+//    asked arbitration and installed the WINNER's key over ours), that discard
+//    deleted the winner's key, and the loser had to ask for it again.
+//  • The loser asked for the winner's epoch AT ONCE. The winner is already
+//    pushing that epoch to every remaining viewer's devices — the loser is one
+//    of them — but its distribution is paced (one POST per ~350 ms, channel by
+//    channel), while a routed holder answers a request within its 0.5–3.5 s
+//    serve jitter. So nearly every loser's request was answered with a second
+//    copy, by a holder, for every rotated channel: (holders − 1) × channels
+//    requests per rotation, each pushing `envelopes_ready` and a pull.
+
+/** The loser waits this long for the winner's own distribution before asking for it. */
+export const ROTATION_LOSER_ASK_DELAY_MS = 6_000;
+
+/** Discard the losing key only if the slot still holds OUR mint (not a winner's key installed over it). */
+export function shouldDiscardLosingRotationKey(heldFingerprintB64: string | null, localFingerprintB64: string): boolean {
+    return heldFingerprintB64 === localFingerprintB64;
+}
+
+/** After the delay: ask only if the winner's epoch is still not held. */
+export function loserStillNeedsWinnerKey(heldFingerprintB64: string | null, winnerFingerprintB64: string | null): boolean {
+    if (heldFingerprintB64 === null) return true;
+    // Holding a key other than the winner's (or with no winner known) is not having it.
+    return !(winnerFingerprintB64 && heldFingerprintB64 === winnerFingerprintB64);
 }

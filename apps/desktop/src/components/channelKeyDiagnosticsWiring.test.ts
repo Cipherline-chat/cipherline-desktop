@@ -21,6 +21,8 @@ import { join } from 'node:path';
  * that one failing request no longer aborts the rest of a serve pass.
  */
 const src = readFileSync(join(__dirname, 'Dashboard.tsx'), 'utf8');
+// The pull moved to utils/channelKeyPull.ts (runChannelKeyPull) on 2026-11-28.
+const pullSrc = readFileSync(join(__dirname, '..', 'utils', 'channelKeyPull.ts'), 'utf8');
 // The serve pass and the member_join decision moved to utils/keyServePass.ts
 // (2026-10-11); Dashboard supplies their effects, recordDelivery included.
 const servePass = readFileSync(join(__dirname, '..', 'utils', 'keyServePass.ts'), 'utf8');
@@ -50,7 +52,7 @@ const distribute = () => body('const distributeChannelKeys = useCallback', 'cons
 const finishAsk = () => body('const finishKeyAsk = useCallback', 'const fileKeyRequest = useCallback');
 const askOne = () => body('const fileKeyRequest = useCallback', 'const fileKeyRequests = useCallback');
 const askMany = () => body('const fileKeyRequests = useCallback', 'const fileKeyRequestsRef = useRef(');
-const pull = () => body('const pullChannelKeysOnce = useCallback', '// ── Channel key backfill protocol');
+const pull = () => pullSrc.slice(pullSrc.indexOf('export async function runChannelKeyPull('));
 const memberJoined = () => body('const distributeKeysToNewMember = (server_id: string, newUserId: string) => {', '}, [serverMemberJoinedEvents]);');
 
 describe('holder side: serving a key request', () => {

@@ -155,8 +155,34 @@ export function parseViewersResponse(data: unknown): ChannelViewers {
     throw new Error('[channelViewers] malformed response');
 }
 
+// ── Client-side pacing ──────────────────────────────────────────────────────
+//
+// The route's bucket is 20 per 10 s per user (fixed window, and a trip blocks
+// for the whole window). Every caller shares this module, so pacing HERE keeps
+// the app under it whatever fans out: the channel-key distributor check can
+// force one refresh per restricted channel in a single pull, and a server with
+// a dozen private channels then tripped the bucket on every key burst (seen
+// live on staging 2026-11-28 as repeated "That was a lot at once" toasts).
+// A sliding window of VIEWER_PACE_LIMIT keeps any 10 s span — including the
+// server's fixed one — below 20. Excess requests wait their turn; none drop.
+export const VIEWER_PACE_LIMIT = 16;
+export const VIEWER_PACE_WINDOW_MS = 10_000;
+let paceLimit = VIEWER_PACE_LIMIT;
+let paceStamps: number[] = [];
+
+/** Reserve a send slot now (returns 0), or say how many ms until one frees up. Synchronous, so an unpaced request starts in the same tick. */
+export function takeViewerSlot(t: number = Date.now()): number {
+    paceStamps = paceStamps.filter(s => t - s < VIEWER_PACE_WINDOW_MS);
+    if (paceStamps.length < paceLimit) { paceStamps.push(t); return 0; }
+    return Math.max(1, paceStamps[0] + VIEWER_PACE_WINDOW_MS - t);
+}
+
 async function fetchOnce(serverId: string, channelId: string, token: string): Promise<ChannelViewers | null> {
     const gen = generation;
+    for (let w = takeViewerSlot(); w > 0; w = takeViewerSlot()) {
+        await new Promise(resolve => setTimeout(resolve, w));
+        if (gen !== generation) return null;   // account changed while waiting for a slot
+    }
     const invAtStart = invalidationCount.get(channelId) ?? 0;
     try {
         const res = await axios.get(
@@ -164,31 +190,152 @@ async function fetchOnce(serverId: string, channelId: string, token: string): Pr
             { headers: { Authorization: `Bearer ${token}` } },
         );
         if (gen !== generation) return null;   // account changed mid-flight
-        const parsed = parseViewersResponse(res.data);
-        const before = cache.get(channelId);
-        const viewers = reconcile(before?.viewers, parsed);
-        // Invalidated while we were asking → the answer may predate the
-        // change. Keep it for display, but leave it stale so it is re-asked.
-        const stale = (invalidationCount.get(channelId) ?? 0) !== invAtStart;
-        const next: ChannelViewerEntry =
-            before && before.viewers === viewers && before.stale === stale && before.serverId === serverId
-                ? before
-                : { serverId, viewers, stale };
-        if (before) cache.set(channelId, next); else put(channelId, next);
-        if (!stale) fetchedAt.set(channelId, Date.now());
-        if (next !== before) emit();
+        const viewers = storeAnswer(serverId, channelId, parseViewersResponse(res.data), invAtStart);
+        emitIfChanged();
         return viewers;
     } catch (err) {
         if (gen !== generation) return null;
-        // Keep whatever was cached (SWR). With nothing cached, record the
-        // failure so the sidebar falls back to the unfiltered roster.
-        if (!cache.has(channelId)) {
-            put(channelId, { serverId, viewers: null, stale: false });
-            emit();
-        }
+        storeFailure(serverId, channelId);
+        emitIfChanged();
         throw err;
     }
 }
+
+let pendingEmit = false;
+function emitIfChanged(): void {
+    if (pendingEmit) { pendingEmit = false; emit(); }
+}
+
+/** Cache one fresh answer (shared by the single and batch reads). Sets pendingEmit when the entry changed. */
+function storeAnswer(serverId: string, channelId: string, parsed: ChannelViewers, invAtStart: number): ChannelViewers {
+    const before = cache.get(channelId);
+    const viewers = reconcile(before?.viewers, parsed);
+    // Invalidated while we were asking → the answer may predate the
+    // change. Keep it for display, but leave it stale so it is re-asked.
+    const stale = (invalidationCount.get(channelId) ?? 0) !== invAtStart;
+    const next: ChannelViewerEntry =
+        before && before.viewers === viewers && before.stale === stale && before.serverId === serverId
+            ? before
+            : { serverId, viewers, stale };
+    if (before) cache.set(channelId, next); else put(channelId, next);
+    if (!stale) fetchedAt.set(channelId, Date.now());
+    if (next !== before) pendingEmit = true;
+    return viewers;
+}
+
+/** Keep whatever was cached (SWR). With nothing cached, record the failure so the sidebar falls back to the unfiltered roster. */
+function storeFailure(serverId: string, channelId: string): void {
+    if (!cache.has(channelId)) {
+        put(channelId, { serverId, viewers: null, stale: false });
+        pendingEmit = true;
+    }
+}
+
+// ── Batched read ────────────────────────────────────────────────────────────
+//
+// `GET /servers/:sid/channel-viewers?ids=` (packages/shared/channel-keys.ts):
+// the same answers for up to CHANNEL_VIEWERS_BATCH_MAX channels in one request,
+// on its own API bucket. The channel-key pull's follow-up refreshes every
+// restricted channel a pull could not judge, which on a big server is dozens
+// of single requests against a 20 per 10 s bucket. Old APIs answer 404/405:
+// then this falls back to the paced single route, and does not try the batch
+// again for BATCH_UNSUPPORTED_RETRY_MS.
+
+/** Mirrors CHANNEL_VIEWERS_BATCH_MAX in packages/shared/channel-keys.ts (pinned by a test). */
+export const VIEWERS_BATCH_MAX = 50;
+export const BATCH_UNSUPPORTED_RETRY_MS = 10 * 60 * 1000;
+let batchUnsupportedUntil = 0;
+/** Channels a batch read is waiting on (channelId -> server, count), so invalidations reach them like `inflight`. */
+const batchInflight = new Map<string, { serverId: string; n: number }>();
+function batchBegin(serverId: string, ids: readonly string[]): void {
+    for (const c of ids) { const e = batchInflight.get(c); if (e) e.n++; else batchInflight.set(c, { serverId, n: 1 }); }
+}
+function batchEnd(ids: readonly string[]): void {
+    for (const c of ids) { const e = batchInflight.get(c); if (e && --e.n <= 0) batchInflight.delete(c); }
+}
+
+/** Parse the batch wire shape strictly. Anything else is a failure for the whole chunk. */
+export function parseViewersBatchResponse(data: unknown): { viewers: Map<string, ChannelViewers>; refused: Set<string> } {
+    const d = data as { viewers?: unknown; refused?: unknown } | null;
+    if (!d || typeof d.viewers !== 'object' || d.viewers === null || Array.isArray(d.viewers) || !Array.isArray(d.refused)) {
+        throw new Error('[channelViewers] malformed batch response');
+    }
+    const viewers = new Map<string, ChannelViewers>();
+    for (const [cid, v] of Object.entries(d.viewers as Record<string, unknown>)) viewers.set(cid, parseViewersResponse(v));
+    const refused = new Set<string>();
+    for (const r of d.refused) { if (typeof r !== 'string') throw new Error('[channelViewers] malformed batch response'); refused.add(r); }
+    return { viewers, refused };
+}
+
+function isRouteMissing(err: unknown): boolean {
+    const status = (err as { response?: { status?: number } } | null)?.response?.status;
+    return status === 404 || status === 405;
+}
+
+/**
+ * Refresh many channels' viewer sets (always a fresh read, like `force`).
+ * Resolves to one settled result per channel, in input order: fulfilled with
+ * the viewers, or rejected (a refused id, a failed chunk, or the single-route
+ * fallback's own error, which carries Retry-After for the caller's back-off).
+ * Cache semantics are exactly the single read's: SWR on failure, stale when
+ * invalidated mid-flight, nothing stored after an account change.
+ */
+export async function refreshChannelViewersBatch(
+    serverId: string,
+    channelIds: readonly string[],
+    token: string | null,
+    now: () => number = Date.now,
+): Promise<PromiseSettledResult<ChannelViewers | null>[]> {
+    const ids = [...new Set(channelIds.filter(Boolean))];
+    const results = new Map<string, PromiseSettledResult<ChannelViewers | null>>();
+    const single = async (cids: string[]) => {
+        const settled = await Promise.allSettled(cids.map(c => refreshChannelViewers(serverId, c, token, { force: true })));
+        cids.forEach((c, i) => results.set(c, settled[i]));
+    };
+    if (!token || !serverId || ids.length === 0) {
+        await single(ids);
+    } else {
+        const gen = generation;
+        for (let i = 0; i < ids.length; i += VIEWERS_BATCH_MAX) {
+            const chunk = ids.slice(i, i + VIEWERS_BATCH_MAX);
+            if (now() < batchUnsupportedUntil) { await single(chunk); continue; }
+            const invAtStart = new Map(chunk.map(c => [c, invalidationCount.get(c) ?? 0]));
+            let parsed: ReturnType<typeof parseViewersBatchResponse>;
+            batchBegin(serverId, chunk);
+            try {
+                const res = await axios.get(
+                    apiUrl`/servers/${serverId}/channel-viewers`,
+                    { headers: { Authorization: `Bearer ${token}` }, params: { ids: chunk.join(',') } },
+                );
+                if (gen !== generation) { chunk.forEach(c => results.set(c, { status: 'fulfilled', value: null })); continue; }
+                parsed = parseViewersBatchResponse(res.data);
+            } catch (err) {
+                if (gen !== generation) { chunk.forEach(c => results.set(c, { status: 'fulfilled', value: null })); continue; }
+                if (isRouteMissing(err)) { batchUnsupportedUntil = now() + BATCH_UNSUPPORTED_RETRY_MS; await single(chunk); continue; }
+                for (const c of chunk) { storeFailure(serverId, c); results.set(c, { status: 'rejected', reason: err }); }
+                emitIfChanged();
+                continue;
+            } finally {
+                if (gen === generation) batchEnd(chunk);
+            }
+            for (const c of chunk) {
+                const v = parsed.viewers.get(c);
+                if (v) {
+                    results.set(c, { status: 'fulfilled', value: storeAnswer(serverId, c, v, invAtStart.get(c) ?? 0) });
+                } else {
+                    // Refused (or simply not answered): the single route's 403.
+                    storeFailure(serverId, c);
+                    results.set(c, { status: 'rejected', reason: new Error('[channelViewers] refused') });
+                }
+            }
+            emitIfChanged();
+        }
+    }
+    return ids.length === channelIds.length && ids.every((c, i) => c === channelIds[i])
+        ? ids.map(c => results.get(c)!)
+        : channelIds.map(c => results.get(c) ?? { status: 'fulfilled', value: null });
+}
+
 
 /**
  * Fetch (or revalidate) one channel's viewer set.
@@ -279,6 +426,7 @@ export function invalidateServerChannelViewers(serverId: string | null | undefin
     let changed = false;
     // In-flight requests for this server must also learn about it.
     const ids = new Set<string>(inflight.keys());
+    batchInflight.forEach((b, id) => { if (b.serverId === serverId) ids.add(id); });
     cache.forEach((e, id) => { if (e.serverId === serverId) ids.add(id); });
     for (const id of ids) {
         const e = cache.get(id);
@@ -291,7 +439,7 @@ export function invalidateServerChannelViewers(serverId: string | null | undefin
 /** After a WS reconnect we may have missed anything. */
 export function invalidateAllChannelViewers(): void {
     let changed = false;
-    const ids = new Set<string>([...cache.keys(), ...inflight.keys()]);
+    const ids = new Set<string>([...cache.keys(), ...inflight.keys(), ...batchInflight.keys()]);
     for (const id of ids) if (markStale(id)) changed = true;
     if (changed) emit();
 }
@@ -308,6 +456,8 @@ export function dropServerChannelViewers(serverId: string | null | undefined): v
         inflight.delete(id);
         changed = true;
     });
+    // A batch still waiting on this server's channels must not land fresh.
+    batchInflight.forEach((b, id) => { if (b.serverId === serverId) invalidationCount.set(id, (invalidationCount.get(id) ?? 0) + 1); });
     if (changed) emit();
 }
 
@@ -319,6 +469,7 @@ export function clearChannelViewerCache(): void {
     fetchedAt.clear();
     invalidationCount.clear();
     inflight.clear();
+    batchInflight.clear();
     if (had) emit();
 }
 
@@ -373,7 +524,13 @@ export function filterMembers<T extends { user_id: string }>(
 }
 
 /** Tests only. */
+/** Tests only: most suites exercise caching, not pacing, and fire more than one window's worth of requests. */
+export function __setViewerPaceLimit(n: number): void { paceLimit = n; }
+
 export function __resetChannelViewerCache(): void {
     clearChannelViewerCache();
+    paceStamps = [];
+    paceLimit = VIEWER_PACE_LIMIT;
+    batchUnsupportedUntil = 0;
     listeners.clear();
 }

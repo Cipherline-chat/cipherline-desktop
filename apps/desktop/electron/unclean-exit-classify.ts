@@ -102,6 +102,20 @@ export const RECENT_ROW_WINDOW_S = 60;
 /** Events whose presence in the last minute means renderer / GPU / child-process trouble. */
 export const TROUBLE_ROW_RE = /(?:^|[\s:])(?:gpu[:_]|process:gone|render[-_]?process|crashed|oom\b|launch-failed|abnormal|unresponsive|(?:linux_hw_(?:en|de)code):failure)/i;
 
+/**
+ * `process:gone type=Utility reason=killed` is what an OS logoff / shutdown or an external kill of a hidden,
+ * idle app looks like: Utility processes (network service, audio service, ...) are restarted by Chromium on
+ * demand, and "killed" (not crashed / oom / abnormal-exit) means something outside the app ended them. It says
+ * nothing about how the main process ended, so it must not by itself turn a quiet death into "the app crashed".
+ * Anything else on the row (and every other process type or reason) still counts.
+ */
+export const RESTARTABLE_UTILITY_KILL_RE = /process:gone\s+type=utility\s+reason=killed(?![-\w])(?:\s+exit=-?\d+)?/i;
+
+/** True when the event row is real renderer / GPU / child-process trouble. */
+export function isTroubleRow(activity: string): boolean {
+    return TROUBLE_ROW_RE.test(activity.replace(RESTARTABLE_UTILITY_KILL_RE, ' '));
+}
+
 /** A timestamp we are willing to reason with: finite, after 2000, not in the future. */
 export function sane(t: number | null | undefined, now: number): t is number {
     return typeof t === 'number' && Number.isFinite(t) && t >= MIN_PLAUSIBLE_MS && t <= now + CLOCK_SKEW_MS;
@@ -118,7 +132,7 @@ export function realEvidence(d: DeadSession): UncleanReason | null {
     for (const r of d.rows ?? []) {
         if (r.t_s < -RECENT_ROW_WINDOW_S) continue;
         if ((r.source === 'main' || r.source === 'renderer') && r.ms >= STALL_ROW_MS) return 'stall_before_death';
-        if (r.source === 'event' && TROUBLE_ROW_RE.test(r.activity)) return 'renderer_or_gpu_trouble';
+        if (r.source === 'event' && isTroubleRow(r.activity)) return 'renderer_or_gpu_trouble';
     }
     return null;
 }

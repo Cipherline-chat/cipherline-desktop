@@ -49,21 +49,24 @@ function isConversationDevices(path: string): boolean {
 /**
  * Fold one directory response. `url` is the request URL. `fullUserId` is the
  * `user_id` query parameter of an `/identity_keys` request, or null.
+ * Returns the user ids whose complete set was just replaced (the caller
+ * reconciles the pin store for exactly those).
  */
 export function observePublished(
     entries: DirectoryEntry[] | null | undefined,
     fullUserId: string | null,
     url: string | undefined,
     myUserId: string,
-): void {
-    if (!Array.isArray(entries) || !url) return;
+): string[] {
+    const updated: string[] = [];
+    if (!Array.isArray(entries) || !url) return updated;
     const path = url.split('?')[0];
 
     const byUser = new Map<string, Record<string, string>>();
     if (fullUserId && path.endsWith('/identity_keys')) {
         byUser.set(fullUserId, {});
     } else if (!isConversationDevices(path)) {
-        return;
+        return updated;
     }
 
     for (const e of entries) {
@@ -87,7 +90,9 @@ export function observePublished(
             if (oldest !== undefined) sets.delete(oldest);
         }
         sets.set(uid, set);
+        updated.push(uid);
     }
+    return updated;
 }
 
 /** Latest complete published set for a contact (device_id → pub), or null. */

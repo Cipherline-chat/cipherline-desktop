@@ -28,6 +28,9 @@ function body(text: string, startMarker: string, endMarker: string): string {
 }
 
 const pull = () => body(src, 'const pullChannelKeysOnce = useCallback', '// ── Channel key backfill protocol');
+// The pull body itself: utils/channelKeyPull.ts (moved out of Dashboard 2026-11-28).
+const pullSrc = readFileSync(join(__dirname, '..', 'utils', 'channelKeyPull.ts'), 'utf8');
+const pullBody = () => pullSrc.slice(pullSrc.indexOf('export async function runChannelKeyPull('));
 const serve = () => body(src, 'const serveKeyRequests = useCallback', 'const serveKeyRequestsRef = useRef(');
 const pass = () => body(servePassSrc, 'export function serveKeyRequestsPass(', 'export interface MemberJoinDeps');
 const joinDecision = () => body(servePassSrc, 'export async function runMemberJoinDistribution(', "return 'distributed';");
@@ -40,7 +43,8 @@ describe('keyless side: a pull triggered mid-pull is not dropped', () => {
     it('pullChannelKeys runs inside a per-server SingleFlight (one trailing re-pull), not an in-flight early return', () => {
         const fn = pull();
         expect(src).toContain('const [keyPullFlight] = useState(() => new SingleFlight());');
-        expect(fn).toContain('(serverId: string): Promise<void> => keyPullFlight.run(serverId, () => pullChannelKeysOnce(serverId)),');
+        expect(fn).toContain('(serverId: string): Promise<void> => keyPullFlight.run(serverId, async () => {');
+        expect(fn).toMatch(/keyPullFlight\.run\(serverId, async \(\) => \{\s*await keyPullSpacer\.wait\(serverId\);\s*await pullChannelKeysOnce\(serverId\);/);
         // Control (1.0.20): `if (pullChannelKeysInFlightRef.current.has(serverId)) return;`
         // dropped the envelopes_ready push that landed while a pull was decrypting.
         expect(src).not.toContain('pullChannelKeysInFlightRef');
@@ -157,10 +161,10 @@ describe('background: independent of what the UI is showing', () => {
 
 describe('keyless / stale side: say "that did not work" (2026-10-09 call incident)', () => {
     it('a key envelope that fails to install triggers a (deduped) re-ask right away, not only after the give-up', () => {
-        const fn = pull();
-        const fail = fn.slice(fn.indexOf('const failCount = (envelopeFailureCountRef.current.get(key) ?? 0) + 1;'));
+        const fn = pullBody();
+        const fail = fn.slice(fn.indexOf('const failCount = (d.envelopeFailureCount.get(key) ?? 0) + 1;'));
         const notGivingUp = fail.slice(fail.indexOf('} else {'), fail.indexOf('} else {') + 1200);
-        expect(notGivingUp).toContain('void channelKeyOpsRef.current.maybeFileKeyRequest(serverId, env.channel_id, [env.epoch]);');
+        expect(notGivingUp).toContain('void d.maybeFileKeyRequest(serverId, env.channel_id, [env.epoch]);');
     });
 
     it('opening / joining a channel that holds an OLDER epoch than the server\'s newest re-asks for it', () => {

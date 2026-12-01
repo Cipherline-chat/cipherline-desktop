@@ -138,12 +138,52 @@ describe('wiring', () => {
     it('a holder that loses the rotation race asks for the WINNER\'S epoch only, not every epoch', () => {
         const fn = dash.slice(dash.indexOf('const rotateCallsChannelKey = useCallback('));
         const lost = fn.slice(fn.indexOf('Lost rotation race for'));
-        expect(lost.slice(0, 400)).toContain('await fileKeyRequest(serverId, channelId, [epoch]);');
+        expect(lost.slice(0, 1600)).toContain('await channelKeyOpsRef.current.fileKeyRequest(serverId, channelId, [epoch]);');
+    });
+
+    it('a rotation loser waits for the winner\'s own distribution and asks only if it did not arrive (2026-11-28)', () => {
+        const fn = dash.slice(dash.indexOf('const rotateCallsChannelKey = useCallback('));
+        const lost = fn.slice(fn.indexOf('Lost rotation race for'), fn.indexOf('Could not register rotated epoch'));
+        const guard = lost.indexOf('if (!loserStillNeedsWinnerKey(nowHeld, winnerFp)) return;');
+        expect(guard).toBeGreaterThan(-1);
+        expect(guard).toBeLessThan(lost.indexOf('fileKeyRequest(serverId, channelId, [epoch])'));
+        // on keyResumeTimers (cleared on sign-out / account switch), never a raw setTimeout
+        expect(lost).toContain('keyResumeTimers.schedule(`rotation-ask:${channelId}:${epoch}`, ROTATION_LOSER_ASK_DELAY_MS, () => {');
+        expect(lost).not.toContain('setTimeout(');
+        expect(dash).toMatch(/useEffect\(\(\) => \{ resetKeyWaitSignals\(\);[^\n]*keyResumeTimers\.clearAll\(\);[^\n]*\}, \[userId,/);
+    });
+
+    it('a rotation loser discards only its OWN mint, never a winner\'s key installed over it', () => {
+        const fn = dash.slice(dash.indexOf('const rotateCallsChannelKey = useCallback('));
+        const branch = fn.slice(fn.indexOf("if (outcome !== 'distribute') {"), fn.indexOf('Lost rotation race for'));
+        // atomic in main (check + delete in one step), with the two-step guard only for an older main
+        expect(branch).toContain('await window.electronAPI.discardChannelKeyIfFingerprint(channelId, epoch, localFingerprint)');
+        expect(branch).toMatch(/if \(shouldDiscardLosingRotationKey\(heldFp, localFingerprint\)\) \{\s*await window\.electronAPI\?\.discardChannelKey\(channelId, epoch\);/);
+        expect(branch).not.toMatch(/\n\s*await window\.electronAPI\?\.discardChannelKey\(channelId, epoch\);\n\s*if \(outcome === 'discard_and_request'\)/);
         const fb = dash.slice(dash.indexOf('Fallback rotation lost arbitration'));
         expect(fb.slice(0, 300)).toContain('await fileKeyRequest(serverId, channelId, [epoch]);');
     });
 
     it('useRealtime carries epoch_at_signal through from the WS payload', () => {
         expect(realtime).toContain('parseEpochAtSignal(msg.data.epoch_at_signal)');
+    });
+});
+
+describe('rotation loser helpers (2026-11-28)', () => {
+    it('discards only when the slot still holds our own mint', async () => {
+        const { shouldDiscardLosingRotationKey } = await import('./channelKeyDistribution');
+        expect(shouldDiscardLosingRotationKey('fp-mine', 'fp-mine')).toBe(true);
+        expect(shouldDiscardLosingRotationKey('fp-winner', 'fp-mine')).toBe(false);
+        expect(shouldDiscardLosingRotationKey(null, 'fp-mine')).toBe(false);
+    });
+    it('asks after the delay only when the winner\'s key is still not held', async () => {
+        const { loserStillNeedsWinnerKey, ROTATION_LOSER_ASK_DELAY_MS } = await import('./channelKeyDistribution');
+        expect(loserStillNeedsWinnerKey('fp-winner', 'fp-winner')).toBe(false);
+        expect(loserStillNeedsWinnerKey(null, 'fp-winner')).toBe(true);
+        expect(loserStillNeedsWinnerKey('fp-other', 'fp-winner')).toBe(true);
+        expect(loserStillNeedsWinnerKey('fp-any', null)).toBe(true);
+        // longer than a holder's serve jitter (0.5-3.5 s), well inside the 20 s stand-down verify
+        expect(ROTATION_LOSER_ASK_DELAY_MS).toBeGreaterThan(3_500);
+        expect(ROTATION_LOSER_ASK_DELAY_MS).toBeLessThan(20_000);
     });
 });

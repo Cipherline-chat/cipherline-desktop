@@ -3616,7 +3616,10 @@ export const SidebarConference = ({
             setCurrentShare(next);
             // Keep the diagnostics session's target in step with the live
             // share (the stats overlay and the issue reporter measure against it).
-            updateScreenShareSession(next.sourceId, { requestedFps: next.frameRate, resolution: next.resolution });
+            // The capture ask too: what retuneScreenShareInPlace asked for (the portal's own ask there).
+            // It used to keep the START's value, so a 30 -> 60 report read "capture asked for 38" (ef7cf43e).
+            const captureFps = viaPortalRef.current ? portalAskedRef.current?.fps : captureFrameRateFor(next.frameRate);
+            updateScreenShareSession(next.sourceId, { requestedFps: next.frameRate, resolution: next.resolution, ...(captureFps ? { captureFps } : {}) });
             try {
                 const track = localParticipant?.getTrackPublication(Track.Source.ScreenShare)?.track as
                     (LocalVideoTrack & { sender?: RTCRtpSender }) | undefined;

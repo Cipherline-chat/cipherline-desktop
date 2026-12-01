@@ -4,6 +4,12 @@
  * Priority stack (first match wins):
  *   1. User Custom Games   — manually tagged executables
  *   2. Steam Library Scan  — auto-discovered from installed Steam games
+ *   2b. Launcher libraries — games installed through Epic / EA / Ubisoft / GOG /
+ *                             Riot / Battle.net / Xbox / Amazon / itch / Rockstar
+ *                             (launcher-library.ts). Ranked BELOW the curated
+ *                             database: a curated exact name is always the
+ *                             better label, this layer fills in everything the
+ *                             database has never heard of.
  *   3. Curated Database     — 300+ hardcoded executable→name mappings, plus a
  *                             few anchored name PATTERNS for build-numbered
  *                             executables (FiveM / RedM) and "mod runtime
@@ -20,6 +26,7 @@ import { join, basename } from 'path';
 import { homedir } from 'os';
 import { parseVDF } from './vdf-parser';
 import { winSys } from './win-sys';
+import { discoverLauncherGames, launcherLibraryStamp, type LibFs, type LibCtx } from './launcher-library';
 
 const execFileAsync = promisify(execFile);
 
@@ -463,6 +470,74 @@ async function buildSteamCache(): Promise<Map<string, string>> {
     }
     steamAppIds = new Map([...appIds].filter((e): e is [string, number] => e[1] !== null));
     return cache;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Layer 2b: Launcher libraries (Epic, EA/Origin, Ubisoft, GOG, Riot, Battle.net, Xbox, …)
+// ═══════════════════════════════════════════════════════════════════════════
+//
+// Same shape as the Steam layer: discover installed games from the launchers' own
+// files (launcher-library.ts), map each install folder's executables to the game
+// with the SAME helper / launcher exclusions and the same "an exe two games share
+// is dropped" rule, cache it, and rebuild only when the libraries' mtimes change
+// (or hourly). Async fs only; no child process, no registry tool.
+
+let launcherCache: Map<string, string> = new Map();
+let launcherCacheTime = 0;
+let launcherStamp = '';
+let launcherBuiltAt = 0;
+
+const libFs: LibFs = {
+    readFile: (p) => readFile(p, 'utf-8'),
+    readdir: (p) => readdir(p, { withFileTypes: true }),
+    mtime: async (p) => { try { return (await stat(p)).mtimeMs; } catch { return null; } },
+};
+
+async function libraryContext(): Promise<LibCtx> {
+    const drives = ['C:\\'];
+    if (process.platform === 'win32') {
+        // Other drives, probed in parallel; an absent letter fails instantly.
+        const letters = 'DEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+        const found = await Promise.all(letters.map(async (l) => (await fileExists(`${l}:\\`)) ? `${l}:\\` : null));
+        for (const d of found) if (d) drives.push(d);
+    }
+    return { platform: process.platform, env: process.env, home: homedir(), drives };
+}
+
+/** `<install>/Binaries/Win64|Win32/*.exe` — Unreal games whose exe is not `*-Shipping` (RocketLeague.exe, Control_DX12.exe). */
+async function scanBinariesPlatformDir(dir: string, claim: (exe: string) => void): Promise<void> {
+    if (process.platform !== 'win32') return;
+    try {
+        const top = await readdir(dir, { withFileTypes: true });
+        const bin = top.find(e => e.isDirectory() && e.name.toLowerCase() === 'binaries');
+        if (!bin) return;
+        for (const plat of await readdir(join(dir, bin.name), { withFileTypes: true })) {
+            if (!plat.isDirectory() || !UNREAL_PLATFORM_DIRS.has(plat.name.toLowerCase())) continue;
+            for (const f of await readdir(join(dir, bin.name, plat.name), { withFileTypes: true })) {
+                const lower = f.name.toLowerCase();
+                if (f.isFile() && lower.endsWith('.exe')) claim(lower.slice(0, -4));
+            }
+        }
+    } catch { /* best-effort */ }
+}
+
+async function buildLauncherCache(): Promise<Map<string, string>> {
+    const owners = new Map<string, Set<string>>();
+    const ctx = await libraryContext();
+    const games = await discoverLauncherGames(libFs, ctx);
+    for (const g of games) {
+        const claim = (exe: string) => {
+            if (HELPER_PROCESSES.has(exe) || isHeuristicHelperName(exe)) return;
+            const set = owners.get(exe) ?? new Set<string>(); set.add(g.name); owners.set(exe, set);
+        };
+        // The exact executables the launcher names, then the folder walk the Steam layer uses.
+        for (const e of g.exes) claim(e);
+        if (await fileExists(g.dir)) {
+            await scanDirForExecutables(g.dir, g.name, owners);
+            await scanBinariesPlatformDir(g.dir, claim);
+        }
+    }
+    return resolveSteamOwners(owners);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1476,6 +1551,10 @@ export function __resetGameDetectorForTests(): void {
     steamAppIds = new Map();
     steamCacheTime = 0;
     steamDirStamp = '';
+    launcherCache = new Map();
+    launcherCacheTime = 0;
+    launcherStamp = '';
+    launcherBuiltAt = 0;
     suspendedVerdicts.clear();
     windowVerdicts.clear();
     heuristicSessions.clear();
@@ -1503,6 +1582,21 @@ async function detectCurrentGameOnce(): Promise<DetectedGame | null> {
             steamCache = new Map();
         }
         steamCacheTime = Date.now();
+    }
+
+    // Launcher libraries (Epic, EA, Ubisoft, GOG, …): same change-driven refresh.
+    if ((process.platform === 'win32' || process.platform === 'darwin') && Date.now() - launcherCacheTime > STEAM_CACHE_TTL) {
+        try {
+            const stamp = await launcherLibraryStamp(libFs, await libraryContext());
+            if (stamp !== launcherStamp || Date.now() - launcherBuiltAt > STEAM_CACHE_MAX_AGE) {
+                launcherCache = await buildLauncherCache();
+                launcherStamp = stamp;
+                launcherBuiltAt = Date.now();
+            }
+        } catch {
+            launcherCache = new Map();
+        }
+        launcherCacheTime = Date.now();
     }
 
     // A matched candidate must also be genuinely running — a suspended UWP
@@ -1555,6 +1649,14 @@ async function detectCurrentGameOnce(): Promise<DetectedGame | null> {
                 const m = await liveMatch(patternName, proc);
                 if (m) return m;
             }
+            // Layer 2b: a game installed through another launcher that the curated
+            // database has never heard of. Heuristic, so the same resident-software
+            // time budget as the Steam layer applies.
+            const launcherName = launcherCache.get(proc);
+            if (launcherName) {
+                const m = await liveMatch(launcherName, proc);
+                if (m && heuristicWithinBudget(proc, now)) return { ...m, name: qualifyGameName(proc, m.name, running) };
+            }
         }
     }
 
@@ -1583,7 +1685,7 @@ export function gameNameForProcess(proc: string): string | null {
     const steam = steamCache.get(p);
     if (steam) return steam;
     if (Object.prototype.hasOwnProperty.call(GAME_DB, p)) return GAME_DB[p] ?? null;
-    return null;
+    return launcherCache.get(p) ?? null;
 }
 
 /** Is this entry (an executable name, or an `rpc:<application id>` key) on the user's ignore list? */

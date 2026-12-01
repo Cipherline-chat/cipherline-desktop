@@ -137,9 +137,12 @@ describe('wiring (Dashboard)', () => {
     });
 
     it('a pull that installed a NEW key for such a channel schedules a serve pass', () => {
-        const pull = dash.slice(dash.indexOf('const pullChannelKeysOnce = useCallback('), dash.indexOf('const [keyPullFlight]'));
+        // The pull is utils/channelKeyPull.ts; Dashboard's afterInstall schedules the serve pass.
+        const pull = readFileSync(join(__dirname, 'channelKeyPull.ts'), 'utf8');
         expect(pull).toContain("if (stored === 'stored') {");
         expect(pull).toContain('installedChannels.add(env.channel_id)');
-        expect(pull).toMatch(/answeredOpenChannelsRef\.current\.get\(serverId\)[\s\S]*keyResumeTimers\.schedule\(`serve:\$\{serverId\}`, pickServeJitterMs\(\)/);
+        expect(pull).toContain('d.afterInstall(serverId, installedChannels);');
+        const glue = dash.slice(dash.indexOf('const pullChannelKeysOnce = useCallback('), dash.indexOf('const [keyPullFlight]'));
+        expect(glue).toMatch(/answeredOpenChannelsRef\.current\.get\(sid\)[\s\S]*keyResumeTimers\.schedule\(`serve:\$\{sid\}`, pickServeJitterMs\(\)/);
     });
 });

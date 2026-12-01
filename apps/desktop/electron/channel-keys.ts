@@ -211,6 +211,24 @@ export function discardChannelKey(channelId: string, epoch: number): void {
 }
 
 /**
+ * Discard an epoch key ONLY if the key held for it still has this fingerprint,
+ * in one step. A rotation loser discards its own losing mint; by then the
+ * winner's envelope may already have been installed over it (the pull asked
+ * arbitration and replaced ours), and a separate "read fingerprint, then
+ * discard" from the renderer could delete the WINNER's key in between.
+ * Returns true when something was discarded.
+ */
+export function discardChannelKeyIfFingerprint(channelId: string, epoch: number, fingerprintB64: string): boolean {
+    const m = getOrLoad(channelId);
+    const entry = m.get(epoch);
+    if (!entry || fingerprintOf(entry.keyHex) !== fingerprintB64) return false;
+    m.delete(epoch);
+    saveToStore(channelId, m);
+    console.log(`[ChannelKeys] Discarded epoch ${epoch} for channel ${channelId} (lost arbitration, own key)`);
+    return true;
+}
+
+/**
  * Retrieve a channel key Buffer for decryption.
  * Returns null if the key is not in local storage (needs a rotation re-send).
  */

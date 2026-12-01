@@ -4,7 +4,7 @@ import axios from 'axios';
 import { API_BASE } from '../constants';
 import { apiUrl } from '../utils/apiPath';
 import { encryptAndAddress } from '../utils/encryptAndAddress';
-import { guardDmRecipients } from '../utils/newDeviceHold';
+import { callKeyRecipients } from '../utils/newDeviceHold';
 import { generateCallKey } from '../utils/crypto';
 import { CALL_KEY_ROTATION_MS, nextRotationEpoch, type CallKeyDecision, type CallKeyStore } from '../utils/callKeyStore';
 import {
@@ -117,6 +117,8 @@ async function sendControlMessage(
     content: object,
     onlyUserId?: string | readonly string[],
     claimOtp = true,
+    /** The one device of a held contact that explicitly asked for this key. */
+    allowHeldDeviceId?: string | null,
 ): Promise<number> {
     const headers = { Authorization: `Bearer ${auth.token}`, 'x-device-id': auth.deviceId };
     // claim_otp=1: consume a one-time prekey per recipient device (per-message
@@ -130,8 +132,12 @@ async function sendControlMessage(
     if (typeof onlyUserId === 'string') devices = devicesOfUser(devices, onlyUserId);
     else if (onlyUserId) devices = devicesOfUsers(devices, onlyUserId);
     if (devices.length === 0) return 0;
-    // C-01: key material to a DM contact's unverified new device is held (a bare request is not).
-    if (claimOtp) guardDmRecipients(auth.userId, conversationId, devices as unknown as { device_id: string }[]);
+    // C-01: key material is not proactively sent to a verified DM contact's unverified new
+    // device, but that never aborts the call (a bare request carries no key and is unchanged).
+    if (claimOtp) {
+        devices = callKeyRecipients(auth.userId, conversationId, devices as unknown as (ControlDevice & Record<string, unknown>)[], { allowDeviceId: allowHeldDeviceId }).send;
+        if (devices.length === 0) return 0;
+    }
     // RC-2: address exactly the devices that got wrapped.
     const { ciphertext_b64, recipient_device_ids } = await encryptAndAddress(JSON.stringify(content), auth.userId, devices, auth.deviceId);
     if (recipient_device_ids.length === 0) return 0;
@@ -368,7 +374,7 @@ export function useCallKeySharing(args: CallKeySharingArgs) {
                 clientMsgId: newId(),
                 rotationMs: CALL_KEY_ROTATION_MS,
             });
-            sendControlMessage({ token: b.token, deviceId: b.deviceId, userId: b.userId }, req.conversationId, content, req.senderUserId)
+            sendControlMessage({ token: b.token, deviceId: b.deviceId, userId: b.userId }, req.conversationId, content, req.senderUserId, true, req.senderDeviceId)
                 .then(n => console.log(`[CallKeyShare] answered a key request (${n} device(s))`))
                 .catch(() => console.warn('[CallKeyShare] could not answer a key request'));
         }, responseJitterMs());

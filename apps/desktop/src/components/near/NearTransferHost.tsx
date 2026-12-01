@@ -133,7 +133,7 @@ const NearTransferHostInner: React.FC<NearTransferHostProps> = ({ portFor, now =
     const own = snap?.role === 'own_receiver' || snap?.role === 'own_sender';
     const device = ownPeerName(snap, run.device || 'your other device');
     const direction: 'send' | 'receive' = snap?.role === 'own_sender' ? 'send' : 'receive';
-    const view = snap && own ? transferBannerView(snap, { device, direction, eta: etaText, controls: transferControls(), applying: run.applying, counts: run.counts, stopped: run.stopped, gaveUp: run.gaveUp }) : null;
+    const view = snap && own ? transferBannerView(snap, { device, direction, eta: etaText, controls: transferControls(), applying: run.applying, counts: run.counts, stopped: run.stopped, gaveUp: run.gaveUp, prep: run.prep, attachmentsLeftOut: run.attachmentsLeftOut }) : null;
     const viewKey = view ? `${view.kind}:${snap?.linkId ?? ''}` : null;
 
     const stop = useCallback((keep = false) => {

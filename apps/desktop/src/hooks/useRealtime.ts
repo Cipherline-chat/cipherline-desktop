@@ -41,6 +41,8 @@ import {
     huddleCallMediaKey, voiceChannelMediaKey,
 } from '../utils/callMediaPresence';
 import type { CallMediaReport, ChannelSystemMessageEvent } from '@cipherline/shared';
+import { jitteredDelay, outageDialDelayMs } from '../utils/netJitter';
+import type { WsHealth } from '../utils/pullCadence';
 import { APP_RESUMED_EVENT, WS_CLOSE_APP_SUSPENDED, dispatchSuspended, toNotice } from '../utils/clientControl';
 import { parseEpochAtSignal } from '../utils/channelKeyDistribution';
 import { applyListeningEvent, applyWatchingEvent } from '../utils/integrations/listening';
@@ -49,6 +51,7 @@ import { readTheme } from '../utils/profileTheme';
 import type { CosmeticOptions } from '../utils/profileCosmetics';
 import { netTiming } from '../utils/netTiming';
 import { DISCORD_LINK_CHANGED_EVENT } from '../utils/discordLinkEvents';
+import { sessionRevokedMessage } from '../utils/sessionRevoked';
 
 /** Matches the application-defined close code in the gateway. */
 const WS_CLOSE_UPGRADE_REQUIRED = 4426;
@@ -92,6 +95,10 @@ export interface ChannelMessageEvent {
     created_at: string;
     /** Message franking: the relay's {c, t, kid, ts} for this row (additive; see utils/franking.ts). */
     franking?: { c: string; t: string; kid: string; ts: number };
+    /** Cross-channel reply, readers who may read the source: the channel the original lives in (utils/crossChannelReply.ts). */
+    reply_to_channel_id?: string;
+    /** Cross-channel reply, every other reader: the original is in a channel they cannot read. */
+    reply_unavailable?: boolean;
 }
 
 /**
@@ -580,6 +587,9 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
     // [token] effect re-runs. Always points at the CURRENT connection
     // attempt's forceReconnect, reassigned every time that effect re-fires.
     const forceReconnectRef = useRef<() => void>(() => {});
+    // Read (not rendered) by Dashboard's fallback-pull cadence.
+    const wsHealthRef = useRef<WsHealth>({ confirmed: false, lastInboundAt: 0 });
+    const getWsHealth = useCallback(() => wsHealthRef.current, []);
 
     // Keep stable refs so the ws.onmessage closure always uses the latest callbacks
     const onNewMessageRef = useRef(onNewMessage);
@@ -621,18 +631,32 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
         // connection's silence.
         let lastInboundAt = Date.now();
 
+        const clearRetryTimer = () => {
+            if (retryTimer !== null) { clearTimeout(retryTimer); retryTimer = null; }
+        };
+
         const scheduleReconnect = () => {
-            retryTimer = setTimeout(connect, retryDelay);
+            clearRetryTimer(); // never two pending dials
+            // Jittered: a server roll drops every client at the same instant.
+            retryTimer = setTimeout(connect, jitteredDelay(retryDelay));
             retryDelay = Math.min(retryDelay * 2, 30_000);
+        };
+
+        // An "immediate" dial — spread over a second after a long outage, when
+        // everyone else is likely coming back at this same moment too.
+        const dialSoon = () => {
+            const wait = outageDialDelayMs(Date.now() - lastInboundAt);
+            if (wait > 0) retryTimer = setTimeout(connect, wait);
+            else connect();
         };
 
         // Called when we know connectivity is back (network online event or
         // page becoming visible after sleep). Cancels any pending retry timer,
-        // resets the backoff, and dials immediately.
+        // resets the backoff, and dials at once (see dialSoon).
         const connectNow = () => {
-            if (retryTimer !== null) { clearTimeout(retryTimer); retryTimer = null; }
+            clearRetryTimer();
             retryDelay = 1_000;
-            connect();
+            dialSoon();
         };
 
         // Unconditionally tears down whatever socket exists — regardless of
@@ -644,8 +668,9 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
         const forceReconnect = () => {
             if (dead) return;
             console.log('[WS] force-reconnect — tearing down current socket');
-            if (retryTimer !== null) { clearTimeout(retryTimer); retryTimer = null; }
+            clearRetryTimer();
             retryDelay = 1_000;
+            wsHealthRef.current = { ...wsHealthRef.current, confirmed: false };
             if (wsRef.current) {
                 const stale = wsRef.current;
                 // Prevent the zombie's belated onclose (if the OS ever does
@@ -656,7 +681,7 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
                 wsRef.current = null;
             }
             resetRemoteAttention();
-            connect();
+            dialSoon();
         };
         forceReconnectRef.current = forceReconnect;
 
@@ -795,6 +820,7 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
                 // covers presence:ack as a side effect without having to
                 // special-case it, since it's just one more message type.
                 lastInboundAt = Date.now();
+                if (wsRef.current === ws) wsHealthRef.current = { confirmed: true, lastInboundAt };
                 // 'cipherline:ws-connected' drives OfflineScreen's reload, so
                 // it must mean "the connection actually works", not just "the
                 // TCP handshake completed" — those aren't the same thing right
@@ -1376,7 +1402,10 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
             ws.onclose = (ev) => {
                 if (authMode === 'header' && !confirmedConnected && ev.code === 1008) probeQueryAuth = true;
                 if (heartbeatInterval.current) clearInterval(heartbeatInterval.current);
-                if (wsRef.current === ws) wsRef.current = null;
+                if (wsRef.current === ws) {
+                    wsRef.current = null;
+                    wsHealthRef.current = { ...wsHealthRef.current, confirmed: false };
+                }
                 // No socket, so no answer about the phone: unknown, not "quiet".
                 resetRemoteAttention();
 
@@ -1416,13 +1445,18 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
                     return;
                 }
 
-                // Server revoked this session (password change or account disable).
-                // Stop reconnecting and let AuthContext clear credentials + show login.
+                // Server revoked this session. Stop reconnecting and let
+                // AuthContext clear credentials + show login.
+                //
+                // Only 'Account disabled' means the account itself is blocked.
+                // Every other revocation ('Session revoked') is a sign-out the
+                // account survives: a password change or "sign out everywhere"
+                // on another device, a revoked device, or a support/admin
+                // sign-out. The close carries no finer reason, so the message
+                // must not guess one (it used to say the password changed).
                 if (ev.code === WS_CLOSE_SESSION_REVOKED) {
                     dead = true;
-                    const message = ev.reason === 'Account disabled'
-                        ? 'Your account has been disabled. Please contact support.'
-                        : 'Your password was changed on another device. Please sign in again.';
+                    const message = sessionRevokedMessage(ev.reason);
                     window.dispatchEvent(new CustomEvent('cipherline:session-revoked', { detail: { message } }));
                     return;
                 }
@@ -1454,6 +1488,7 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
             if (heartbeatInterval.current) clearInterval(heartbeatInterval.current);
             wsRef.current?.close();
             wsRef.current = null;
+            wsHealthRef.current = { confirmed: false, lastInboundAt: 0 };
             resetRemoteAttention();
         };
     // deviceId is in the deps: a late-arriving deviceId (assigned shortly
@@ -1734,5 +1769,6 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
         channelKeyRotationEvents,
         setChannelKeyRotationEvents,
         wsConnectCount,
+        getWsHealth,
     };
 };

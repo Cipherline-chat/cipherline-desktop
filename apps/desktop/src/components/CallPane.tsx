@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
 import { useStableCallback } from '../hooks/useStableCallback';
+import { createNsUnavailableHandler } from '../utils/nsUnavailableNotice';
 import '@livekit/components-styles';
 import {
     LiveKitRoom,
@@ -753,6 +754,8 @@ export const CallPane = ({
     const toast = useToast();
     // One watcher per call (this component is keyed by the call): the prompt shows at most once per call.
     const noiseWatcherRef = useRef(new NoiseFloorWatcher());
+    /** "Noise suppression unavailable" handler: shows its toast at most once per call (this pane = one call). */
+    const nsUnavailableRef = useRef<(() => void) | null>(null);
 
     // ── Capture device ids, ONCE, at mount ────────────────────────────────────
     // These are deliberately NOT reactive and deliberately NOT in roomOptions'
@@ -864,29 +867,31 @@ export const CallPane = ({
             onNsAutoBypass: (active) => {
                 audioHealth.recordNsAutoBypass(active);
                 toast.push(active ? {
+                    key: 'call-ns-auto-bypass', // paused <-> resumed replace each other; never stack
                     kind: 'warning',
                     title: 'Noise suppression paused',
                     message: 'Your device is under heavy load — background noise may come through until it recovers.',
                     durationMs: 0, // sticky while active
                 } : {
+                    key: 'call-ns-auto-bypass',
                     kind: 'success',
                     title: 'Noise suppression resumed',
                     message: 'Back to normal.',
                 });
             },
+            // Once per call (the handler is created once per pane; see nsUnavailableNotice).
             onNsUnavailable: () => {
-                audioHealth.recordNsUnavailable();
-                toast.push({
-                    kind: 'warning',
-                    title: 'Noise suppression unavailable',
-                    message: "Couldn't start noise suppression for this call — your voice is still being sent, just unprocessed.",
-                });
+                (nsUnavailableRef.current ??= createNsUnavailableHandler({
+                    recordTelemetry: () => audioHealth.recordNsUnavailable(),
+                    push: (t) => toast.push(t),
+                }))();
             },
             onNsLoadFallback: ({ underrunMs, underrunEvents }) => {
                 audioHealth.recordNsLoadFallback();
                 logCallEvent('ns_load_fallback', { from: 'strong', to: 'light', underrun_ms: underrunMs, underrun_events: underrunEvents });
                 reportBeta('call_audio_overload', { action: 'ns_light', ns: 'strong', underrun_ms: underrunMs });
                 toast.push({
+                    key: 'call-audio-fallback', // "for the rest of this call" notices: the newest replaces the last
                     kind: 'info',
                     title: 'Switched to Light noise suppression',
                     message: 'Your PC is too busy to run Strong noise suppression smoothly, so Light is on for the rest of this call. Pick a mode in Settings to change it.',
@@ -895,6 +900,7 @@ export const CallPane = ({
             onEngineFallback: () => {
                 logCallEvent('mic_engine', { engine: 'legacy', reason: 'fallback' });
                 toast.push({
+                    key: 'call-audio-fallback', // "for the rest of this call" notices: the newest replaces the last
                     kind: 'info',
                     title: 'Switched to basic audio processing',
                     message: 'The audio engine hit a problem, so a simpler chain is on for the rest of this call. Your voice kept going the whole time.',
@@ -903,6 +909,7 @@ export const CallPane = ({
             onNativeFallback: ({ reason }) => {
                 logCallEvent('mic_engine', { engine: 'v2', engine_native: false, reason: 'native_fallback', native_reason: reason });
                 toast.push({
+                    key: 'call-audio-fallback', // "for the rest of this call" notices: the newest replaces the last
                     kind: 'info',
                     title: 'Strong has switched to Light',
                     message: 'This PC could not keep up with Strong, so Light is on for the rest of this call. Your voice kept going the whole time.',

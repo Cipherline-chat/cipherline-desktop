@@ -402,6 +402,24 @@ describe('sendHistoryOverNear', () => {
         expect(b.sentPaths).toHaveLength(0);
         expect(b.fs.sessions.size).toBe(0);
     });
+    it('a cancel while the container is still being BUILT stops the build at its next write, discards the spool, and never sends (and the build can report its size)', async () => {
+        const b = makeBridge();
+        const ac = new AbortController();
+        let writes = 0;
+        const p = sendHistoryOverNear({
+            api: b.api, signal: ac.signal,
+            writeContainer: async (sink) => { for (let i = 0; i < 100; i++) { writes++; await sink.write(new Uint8Array(5)); if (i === 2) ac.abort(); } },
+        });
+        await expect(p).rejects.toMatchObject({ name: 'AbortError' });
+        expect(writes, 'the build did not run on to the end').toBe(4);
+        expect(b.fs.aborted).toHaveLength(1);
+        expect(b.sentPaths).toHaveLength(0);
+        const done = makeBridge();
+        done.onStart = (x) => x.emit(snap(2, 'done'));
+        const built: number[] = [];
+        await sendHistoryOverNear({ api: done.api, writeContainer: async (sink) => { await sink.write(new Uint8Array(7)); }, onBuilt: n => built.push(n) });
+        expect(built).toEqual([7]);
+    });
 });
 
 describe('receiveHistoryOverNear', () => {

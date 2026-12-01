@@ -8,6 +8,7 @@ import { useNearSession } from '../../hooks/useNearSession';
 import { nearBridge } from '../../utils/nearBridge';
 import { nt } from '../../utils/nearStrings';
 import { safeLabel } from '../../utils/nearModel';
+import { secondsUntilNextTotpStep } from '../../utils/totpStep';
 import type { NearGatePrompt as GatePrompt } from '../../types/near';
 
 /**
@@ -27,6 +28,14 @@ export const NearGatePrompt: React.FC = () => {
     const [value, setValue] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    // After "That code was just used": when (device clock) the authenticator app shows its next code. A hint, ticking once a second, gone when it arrives.
+    const [nextCodeAt, setNextCodeAt] = useState<number | null>(null);
+    const [now, setNow] = useState(() => Date.now());
+    useEffect(() => {
+        if (nextCodeAt === null) return;
+        const t = setInterval(() => { const n = Date.now(); setNow(n); if (n >= nextCodeAt) { setNextCodeAt(null); setError(null); } }, 500);
+        return () => clearInterval(t);
+    }, [nextCodeAt]);
     const snap = useNearSession();
     const id = useId();
     const input = useRef<HTMLInputElement>(null);
@@ -38,7 +47,7 @@ export const NearGatePrompt: React.FC = () => {
         return api.onNearGatePrompt((p) => {
             if (p.closed) {
                 setPrompt((cur) => (cur && cur.ticket === p.ticket ? null : cur));
-                setValue(''); setBusy(false); setError(null);
+                setValue(''); setBusy(false); setError(null); setNextCodeAt(null);
             } else {
                 setPrompt({ ticket: p.ticket, method: p.method });
                 setValue(''); setBusy(false); setError(null);
@@ -64,7 +73,16 @@ export const NearGatePrompt: React.FC = () => {
         setBusy(false);
         if (res === 'ok' || res === 'locked' || res === 'expired') { close(); return; }
         setValue('');
-        setError(res === 'rejected' ? nt('bio.pw.err') : nt('b.ap.bioFail'));
+        if (res === 'code_used') {
+            // not a wrong code and not one of the five tries: say so, show when the next code comes, empty field for it
+            const n = Date.now();
+            setNow(n); setNextCodeAt(n + secondsUntilNextTotpStep(n) * 1000);
+            setError(nt('bio.totp.used'));
+            requestAnimationFrame(() => input.current?.focus());
+            return;
+        }
+        // the wording follows what was asked for: "That password isn't right" under an authenticator-code box told people with 2FA their code was a password
+        setError(res === 'rejected' ? nt(totp ? 'bio.totp.err' : 'bio.pw.err') : nt('b.ap.bioFail'));
         requestAnimationFrame(() => input.current?.focus());
     };
 
@@ -97,8 +115,10 @@ export const NearGatePrompt: React.FC = () => {
                             style={{ width: '100%' }}
                         />
                     </ClField>
+                    {totp && !error && <div className="dlg-help" style={{ marginTop: 8 }} data-testid="near-gate-hint">{nt('bio.totp.hint')}</div>}
                     <div id={`${id}-err`} className="dlg-field-error" role="alert" aria-live="assertive" style={{ marginTop: 8 }} data-testid="near-gate-error">
                         {error}
+                        {nextCodeAt !== null && error ? <> {nt('bio.totp.next', { s: Math.max(1, Math.ceil((nextCodeAt - now) / 1000)) })}</> : null}
                     </div>
                 </DialogBody>
                 <DialogFooter hint={busy ? <>Checking…</> : <><Lock size={13} aria-hidden /> Never stored or saved</>}>

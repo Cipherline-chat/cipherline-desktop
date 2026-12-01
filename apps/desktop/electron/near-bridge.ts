@@ -85,7 +85,18 @@ const parseApiBase = (v: unknown, isPackaged: boolean): string => {
 };
 const noArgs = (a: unknown[]) => { if (a.length > 0 && a[0] !== undefined) throw new Error('unexpected argument'); return []; };
 
-export type StepUpResult = 'ok' | 'rejected' | 'rate_limited' | 'unavailable' | 'locked' | 'expired';
+/** What the person typed into the authenticator box, ready for `verify-step-up`. Authenticator apps show a code as "123 456" (and some as
+ *  "123-456"), and copying it keeps the gap; the server accepts only six bare digits as a TOTP code and treats anything else as a BACKUP code, so
+ *  a code typed the way the app shows it was refused as a wrong code. Strip every kind of whitespace (and the zero-width characters a paste can
+ *  carry); a lone "123-456" becomes six digits too. A backup code (letters, dashes between groups of four) keeps its dashes: the server
+ *  normalises those itself. Exported for the test. */
+export function normaliseTotpInput(raw: string): string {
+    // eslint-disable-next-line no-misleading-character-class
+    const compact = raw.replace(/[\s\u200b-\u200d\u2060\ufeff]+/g, '');
+    return /^\d{3}-\d{3}$/.test(compact) ? compact.replace('-', '') : compact;
+}
+
+export type StepUpResult = 'ok' | 'rejected' | 'rate_limited' | 'unavailable' | 'locked' | 'expired' | 'code_used';
 export interface HttpResult { status: number; body: unknown }
 
 export interface NearBridgeDeps {
@@ -97,6 +108,10 @@ export interface NearBridgeDeps {
     resolveReadable(p: string): Promise<string>;
     /** HTTPS to the public API (main's own fetch): used ONLY for the step-up check. */
     http(method: 'GET' | 'POST', url: string, headers: Record<string, string>, body?: unknown): Promise<HttpResult>;
+    /** The headers every official-client request carries (`X-Cipherline-Version`, and `X-Cipherline-Attest` in a build that has the secret). The
+     *  renderer's axios adds them to its own calls; main's bare fetch did not, so `verify-step-up` (which, unlike the 2FA management routes, is NOT
+     *  exempt from the version / attestation guards) answered 426 / 401 the moment either gate is switched on, and a 401 was shown as a wrong code. */
+    clientHeaders?: () => Record<string, string>;
     send(channel: 'near:state' | 'near:own-out' | 'near:gate-prompt', payload: unknown): void;
     log?: (line: string) => void;
     /** The transfer trail for "Report a problem" (near-diag.ts): counts and words only, never an address, a name or content. */
@@ -123,6 +138,12 @@ export interface NearBridge {
     gateSubmit(ticket: unknown, value: unknown): Promise<StepUpResult>;
     gateCancel(ticket: unknown): void;
     shutdown(): void;
+    /** The page that drives a transfer is gone (crash recovery reloaded it, or the person reloaded): the container it was building, and the run that
+     *  would hand it to the engine, died with it. Without this the engine kept the local-network link open waiting for a file that never comes and the
+     *  other device only learned that from its own 2 minute timeout. Cancels the session (the engine tells the peer) and closes any open gate prompt. */
+    rendererLost(): boolean;
+    /** The page's `prepare` row for the transfer trail (the sender's container build): only the schema's fields survive. */
+    trace(fields: unknown): void;
     /** Test hook. */
     readonly helper: NearHelperClient;
 }
@@ -133,6 +154,7 @@ export function createNearBridge(deps: NearBridgeDeps): NearBridge {
     const setTimer = deps.setTimer ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
     const clearTimer = deps.clearTimer ?? ((t: unknown) => clearTimeout(t as NodeJS.Timeout));
     const gateTimeoutMs = deps.gateTimeoutMs ?? 150_000;
+    const clientHeaders = (): Record<string, string> => { try { return deps.clientHeaders?.() ?? {}; } catch { return {}; } };
 
     let session: Session | null = null;
     let approving = 0;
@@ -152,7 +174,7 @@ export function createNearBridge(deps: NearBridgeDeps): NearBridge {
 
     const stepUpMethod = async (s: Session): Promise<'totp' | 'password' | null> => {
         try {
-            const r = await deps.http('GET', `${s.apiBase}/v1/auth/2fa/totp/status`, { Authorization: `Bearer ${s.auth.accessToken}` });
+            const r = await deps.http('GET', `${s.apiBase}/v1/auth/2fa/totp/status`, { ...clientHeaders(), Authorization: `Bearer ${s.auth.accessToken}` });
             if (r.status !== 200 || !isObj(r.body)) return null;
             if (r.body.step_up_method === 'totp' || r.body.step_up_method === 'password') return r.body.step_up_method;
             return r.body.enabled ? 'totp' : 'password';
@@ -320,13 +342,27 @@ export function createNearBridge(deps: NearBridgeDeps): NearBridge {
             if (typeof value !== 'string' || value.trim().length === 0 || value.length > 256) return 'rejected';
             const s = session;
             if (!s || approving === 0) { finishGate('declined', 'session_end'); return 'expired'; }
-            const body = g.method === 'totp' ? { code: value.trim() } : { password: value };
+            const typed = g.method === 'totp' ? normaliseTotpInput(value) : value;
+            if (typed.length === 0) return 'rejected';
+            const body = g.method === 'totp' ? { code: typed } : { password: typed };
             let r: HttpResult;
             try {
-                r = await deps.http('POST', `${s.apiBase}/v1/auth/2fa/verify-step-up`, { Authorization: `Bearer ${s.auth.accessToken}` }, body);
+                r = await deps.http('POST', `${s.apiBase}/v1/auth/2fa/verify-step-up`, { ...clientHeaders(), Authorization: `Bearer ${s.auth.accessToken}` }, body);
             } catch { trail?.record('password_result', { result: 'other' }); return 'unavailable'; }
             if (gate !== g) return 'expired'; // answered, cancelled or timed out while the request was out
             if (r.status >= 200 && r.status < 300) { trail?.record('password_result', { result: 'ok' }); finishGate('approved', 'submit'); return 'ok'; }
+            // The version / attestation guards answer BEFORE the route looks at the proof: that is this build being refused, never a wrong code,
+            // so it must not spend one of the five tries (nor be worded "that code didn't work").
+            if (r.status === 426 || (r.status === 401 && isObj(r.body) && r.body.code === 'attestation_required')) {
+                trail?.record('password_result', { result: 'other' });
+                return 'unavailable';
+            }
+            // A genuine code whose 30 s step was already spent (the API labels it; its own budgets still count it): the person did nothing wrong,
+            // so it does not spend one of THIS sheet's five tries either. They wait for the next code.
+            if (r.status === 401 && isObj(r.body) && r.body.error === 'totp_code_already_used') {
+                trail?.record('password_result', { result: 'used' });
+                return 'code_used';
+            }
             if (r.status === 400 || r.status === 401) {
                 g.attempts += 1;
                 if (g.attempts >= MAX_GATE_ATTEMPTS) { trail?.record('password_result', { result: 'locked' }); finishGate('declined', 'submit'); return 'locked'; }
@@ -340,6 +376,19 @@ export function createNearBridge(deps: NearBridgeDeps): NearBridge {
 
         gateCancel(ticket) {
             if (gate && typeof ticket === 'string' && ticket === gate.ticket) finishGate('declined', 'cancel');
+        },
+
+        trace(fields) {
+            if (isObj(fields)) trail?.record('prepare', fields);
+        },
+
+        rendererLost() {
+            // true = a session was running and has been cancelled (the caller tells the person why it stopped)
+            if (!helper.running) { finishGate('declined', 'session_end'); return false; }
+            trail?.record('cancel');
+            finishGate('declined', 'cancel');
+            void helper.call('nearCancel', []).catch(() => undefined);
+            return true;
         },
 
         shutdown() {

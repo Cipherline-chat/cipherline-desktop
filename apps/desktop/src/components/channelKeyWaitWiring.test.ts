@@ -42,9 +42,12 @@ describe('Dashboard notes the real events', () => {
         }
     });
     it('key received: only after setChannelKey stored a NEW key (not on a conflict, not on a duplicate copy)', () => {
-        const fn = between(dash, 'const pullChannelKeysOnce = useCallback', 'const pullChannelKeys = useCallback');
-        const note = fn.indexOf('noteChannelKeyReceived(env.channel_id)');
-        expect(note).toBeGreaterThan(fn.indexOf("if (stored === 'conflict') {\n                            // Either the server"));
+        // The pull is utils/channelKeyPull.ts; Dashboard's onKeyStored is the note.
+        const glue = between(dash, 'const pullChannelKeysOnce = useCallback', 'const pullChannelKeys = useCallback');
+        expect(between(glue, 'onKeyStored: (cid) => {', '},')).toContain('noteChannelKeyReceived(cid);');
+        const fn = readFileSync(join(__dirname, '..', 'utils', 'channelKeyPull.ts'), 'utf8');
+        const note = fn.indexOf('d.onKeyStored(env.channel_id)');
+        expect(note).toBeGreaterThan(fn.indexOf("if (stored === 'conflict') {\n                        // Either the server"));
         expect(fn.slice(note - 800, note)).toContain('Received epoch');
         // 2026-10-20: every duplicate copy used to flip the banner off and on.
         expect(fn.slice(note - 120, note)).toContain("if (stored === 'stored') {");
@@ -140,7 +143,7 @@ describe('2026-10-20: the key-loading view on every open, and the fallback', () 
         const rows = between(pane, 'const rowEls = displayMessages.map((msg, index) => {', 'const rowKey = rowKeys[index];');
         expect(rows).toContain('const keyRun = keyRuns.get(msg.id);');
         expect(rows).toContain('if (keyRun === 0) return null;');
-        expect(pane).toContain('replyTarget, rowCall, rowCall?.active ? callTick : 0, keyRun,');
+        expect(pane).toContain('replyTarget, rowCall, keyRun,');
         expect(pane).toContain('{keyRun ? keyMissingRunLabel(keyRun) : placeholderLabel(placeholderReason(msg))}');
     });
     it('the hook latches only on a settled page with encrypted rows (never on the joiner\'s join line)', () => {

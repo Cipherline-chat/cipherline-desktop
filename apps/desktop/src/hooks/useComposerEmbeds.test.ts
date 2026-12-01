@@ -7,9 +7,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { useComposerEmbeds, _clearComposerEmbedCache, _setSnapshotApi, awaitFinalPreview, DEBOUNCE_MS, type ComposerEmbeds } from './useComposerEmbeds';
+import { useComposerEmbeds, _clearComposerEmbedCache, _setSnapshotApi, awaitFinalPreview, DEBOUNCE_MS, NONE_TTL_MS, RETRY_AFTER_MS, type ComposerEmbeds } from './useComposerEmbeds';
 import { ComposerEmbedPreviews } from '../components/embeds/ComposerEmbedPreviews';
-import type { PreparedEmbed } from '../utils/linkEmbeds/prepare';
+import type { PrepareOutcome, PreparedEmbed } from '../utils/linkEmbeds/prepare';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const h = React.createElement;
@@ -20,12 +20,12 @@ const box: { api: ComposerEmbeds | null } = { api: null };
 
 const ready = (url: string, title = 'Title'): PreparedEmbed => ({ url, embed: { url, kind: 'card', title, site: 'Site' } });
 
-function Probe({ text, enabled, prepare }: { text: string; enabled: boolean; prepare: (u: string) => Promise<PreparedEmbed | null> }) {
+function Probe({ text, enabled, prepare }: { text: string; enabled: boolean; prepare: (u: string) => Promise<PrepareOutcome> }) {
     const e = useComposerEmbeds(text, enabled, prepare);
     box.api = e;
     return h(ComposerEmbedPreviews, { embeds: e });
 }
-function render(text: string, enabled: boolean, prepare: (u: string) => Promise<PreparedEmbed | null>) {
+function render(text: string, enabled: boolean, prepare: (u: string) => Promise<PrepareOutcome>) {
     act(() => { root!.render(h(Probe, { text, enabled, prepare })); });
 }
 const settle = async (ms = DEBOUNCE_MS + 20) => { await act(async () => { await new Promise((r) => setTimeout(r, ms)); }); };
@@ -215,5 +215,94 @@ describe('page snapshots (2026-11-23): a card with no picture gets a snapshot, c
         const final = awaitFinalPreview('https://slowpage.example/a', Date.now() + 2000);
         await act(async () => { resolve(ready('https://slowpage.example/a', 'Real title')); await Promise.resolve(); });
         expect((await final)?.embed.title).toBe('Real title');
+    });
+});
+
+// 2026-11-28 (embed-reliability). Owner: "TikToks won't load but if they do it again it will work".
+describe('reliability: late provider links, transient failures, Retry', () => {
+    const TT = 'https://www.tiktok.com/@scout2015/video/6718335390845095173';
+    const player = (url: string, extra: Partial<PreparedEmbed> = {}): PreparedEmbed => ({ url, embed: { url, kind: 'player', site: 'TikTok', title: 'Caption', player: { provider: 'tiktok', id: '6718335390845095173' } }, ...extra });
+    let clock = 0;
+    beforeEach(() => { clock = 1_000_000; _setSnapshotApi({ now: () => clock }); });
+    afterEach(() => { _setSnapshotApi({ now: () => Date.now() }); });
+
+    it('a TikTok link still building at send (no minimal card exists for it) is NOT sent now but reported late, and its preview is handed over when it lands', async () => {
+        let resolve!: (p: PreparedEmbed) => void;
+        render(TT, true, vi.fn(() => new Promise<PreparedEmbed | null>((ok) => { resolve = ok; })));
+        const lateOnly: string[] = [];
+        const got = await box.api!.take(TT, 50, (u) => lateOnly.push(u));
+        expect(got).toEqual([]);
+        expect(lateOnly).toEqual([TT]); // before the fix: [] (dropped silently; only a SECOND send got the preview)
+        const final = awaitFinalPreview(TT, Date.now() + 2000);
+        await act(async () => { resolve(player(TT)); await Promise.resolve(); });
+        expect((await final)?.embed.player).toEqual({ provider: 'tiktok', id: '6718335390845095173' });
+    });
+
+    it('a ready TikTok preview goes out at once, not late', async () => {
+        render(TT, true, vi.fn(async (u: string) => player(u)));
+        await settle();
+        const lateOnly: string[] = [];
+        const got = await box.api!.take(TT, 50, (u) => lateOnly.push(u));
+        expect(got.map((p) => p.url)).toEqual([TT]);
+        expect(got[0].late).toBeUndefined();
+        expect(lateOnly).toEqual([]);
+    });
+
+    it('a transient failure (PrepareFailed) shows a failed chip with Retry; Retry builds it again at once', async () => {
+        let n = 0;
+        const prepare = vi.fn(async (u: string) => (n++ === 0 ? { url: u, failed: true as const } : player(u)));
+        render(TT, true, prepare);
+        await settle();
+        await settle(10);
+        expect(host.querySelector('[data-status="failed"]')).not.toBeNull();
+        expect(host.textContent).toContain("Preview didn't load");
+        const retry = host.querySelector('button[aria-label^="Try the preview of tiktok.com again"]') as HTMLButtonElement;
+        expect(retry).not.toBeNull();
+        await act(async () => { retry.click(); });
+        await settle(10);
+        expect(prepare).toHaveBeenCalledTimes(2);
+        expect(host.querySelector('[data-status="ready"]')).not.toBeNull();
+        expect(host.querySelector('button[aria-label^="Try the preview"]')).toBeNull(); // a good preview offers no Retry
+    });
+
+    it('a failure is NOT remembered as the answer: after RETRY_AFTER_MS the next use (here: the send) builds it again, and it goes late', async () => {
+        let n = 0;
+        let resolve!: (p: PreparedEmbed) => void;
+        const prepare = vi.fn((u: string) => (n++ === 0 ? Promise.resolve({ url: u, failed: true as const }) : new Promise<PreparedEmbed | null>((ok) => { resolve = ok; })));
+        render(TT, true, prepare);
+        await settle();
+        await settle(10);
+        // Within the window: the failure stands (no hammering while the person types).
+        expect(await box.api!.take(TT, 20)).toEqual([]);
+        expect(prepare).toHaveBeenCalledTimes(1);
+        clock += RETRY_AFTER_MS + 1;
+        const lateOnly: string[] = [];
+        await box.api!.take(TT, 20, (u) => lateOnly.push(u));
+        expect(prepare).toHaveBeenCalledTimes(2);
+        expect(lateOnly).toEqual([TT]);
+        await act(async () => { resolve(player(TT)); await Promise.resolve(); });
+    });
+
+    it('a ready-but-transient preview (main: degraded, no picture) offers Retry and is rebuilt after RETRY_AFTER_MS; a good one never is', async () => {
+        const prepare = vi.fn(async (u: string) => (u.includes('good') ? ready(u) : player(u, { transient: true })));
+        render(`${TT} https://good.example/a`, true, prepare);
+        await settle();
+        await settle(10);
+        expect(host.querySelector('[data-transient="true"]')).not.toBeNull();
+        expect(host.querySelectorAll('button[aria-label^="Try the preview"]')).toHaveLength(1);
+        clock += RETRY_AFTER_MS + 1;
+        await box.api!.take(`${TT} https://good.example/a`, 20);
+        expect(prepare.mock.calls.map((c) => c[0])).toEqual([TT, 'https://good.example/a', TT]);
+    });
+
+    it('a definitive "no preview" (null) is remembered NONE_TTL_MS, then asked again', async () => {
+        const prepare = vi.fn(async () => null);
+        render('https://none2.example/a', true, prepare);
+        await settle();
+        await box.api!.take('https://none2.example/a', 20);
+        expect(prepare).toHaveBeenCalledTimes(1);
+        clock += NONE_TTL_MS + 1;
+        await box.api!.take('https://none2.example/a', 20);
+        expect(prepare).toHaveBeenCalledTimes(2);
     });
 });

@@ -89,7 +89,25 @@ export interface RecordSpec {
     hash: string;
     /** Bytes to write; null = unavailable (skip with a warning). */
     load(): Promise<Uint8Array | null>;
+    /** Local transfer only: `hash` is NOT known yet (`''`) because the plaintext is serialised when the record is written, not
+     *  up front (see `lazyJsonSpec`). `writeBackupRecords` hashes the bytes it writes and reports them in `result.hashes`. */
+    lazyHash?: boolean;
+    /** JSON message records: how many messages the record holds (for the "N of M messages" progress and the estimate). */
+    messages?: number;
+    /** An attachment that may be larger than one transfer part: with `WriteRecordsOpts.splitAttachmentBytes` set, the bytes come as
+     *  parts (`att:<id>:<n>:<m>`) instead of one buffer, so no attachment is ever held whole in memory. */
+    loadSplit?(partBytes: number): Promise<Uint8Array | PartedBytes | null>;
 }
+
+/** An attachment's bytes as numbered parts, read one at a time (a `Blob` slice each) - holds a reference, not the bytes. */
+export interface PartedBytes {
+    parts: number;
+    part(n: number): Promise<Uint8Array>;
+}
+const isParted = (b: Uint8Array | PartedBytes): b is PartedBytes => !(b instanceof Uint8Array);
+
+/** The size of one attachment part in a local-transfer container: what the phone core writes (`part_bytes`), so both directions read alike. */
+export const NEAR_ATTACHMENT_PART_BYTES = 16 * 1024 * 1024;
 
 export interface BackupPlan {
     userId: string;
@@ -121,6 +139,13 @@ export interface WriteRecordsOpts {
      * Off by default (backups keep the old strictly serial memory profile); the local transfer turns it on.
      */
     prefetch?: { concurrency: number; byteBudget: number };
+    /** Local transfer: cut every attachment larger than this into `att:<id>:<n>:<m>` parts (needs the spec's `loadSplit`). */
+    splitAttachmentBytes?: number;
+    /** Local transfer: asked before each attachment; true = stop adding attachments (they are optional records) and finish the container.
+     *  The phone only waits so long for the container, and the messages must always make it. */
+    attachmentsOutOfTime?: () => boolean;
+    /** Called after each record has been written (for progress). */
+    onRecord?: (spec: RecordSpec) => void;
 }
 
 export interface WriteRecordsResult {
@@ -131,6 +156,10 @@ export interface WriteRecordsResult {
     updatedRecords: number;
     /** Records carried unchanged in the in-place update. */
     carriedRecords: number;
+    /** Attachments left out because `attachmentsOutOfTime` said so. */
+    attachmentsDeferred: number;
+    /** Content hash of every record whose spec was `lazyHash` (the index holds the same value). */
+    hashes: Record<string, string>;
 }
 
 const enc = new TextEncoder();
@@ -222,8 +251,14 @@ export const jsonSpec = async (id: string, value: unknown): Promise<RecordSpec> 
     const bytes = enc.encode(JSON.stringify(value));
     return { id, kind: 'json', hash: await sha256Hex(bytes), load: async () => bytes };
 };
-const blobSpec = (id: string, load: () => Promise<Uint8Array | null>): RecordSpec =>
-    ({ id, kind: 'blob', hash: IMMUTABLE_HASH, load });
+/** A JSON record whose text is produced when it is WRITTEN: only the message array (references to the objects the app already holds)
+ *  is kept, never its serialisation, so a plan over a huge history costs memory in proportion to the number of records, not to the
+ *  size of the history. The hash is taken at write time (`WriteRecordsResult.hashes`). Local transfer only: an in-place backup update
+ *  diffs by hash and so needs `jsonSpec`. */
+export const lazyJsonSpec = (id: string, value: unknown, messages?: number): RecordSpec =>
+    ({ id, kind: 'json', hash: '', lazyHash: true, ...(messages === undefined ? {} : { messages }), load: async () => enc.encode(JSON.stringify(value)) });
+const blobSpec = (id: string, load: () => Promise<Uint8Array | null>, loadSplit?: RecordSpec['loadSplit']): RecordSpec =>
+    ({ id, kind: 'blob', hash: IMMUTABLE_HASH, load, ...(loadSplit ? { loadSplit } : {}) });
 
 /** Build the record specs from in-memory vault pieces. Pure apart from the
  *  loaders it hands back; exported so the orchestration tests can build
@@ -241,26 +276,33 @@ export async function specsFromVault(parts: {
         emoji?: (id: string) => Promise<Uint8Array | null>;
         attachment?: (id: string) => Promise<Uint8Array | null>;
         sound?: (file: string) => Promise<Uint8Array | null>;
+        attachmentSplit?: (id: string, partBytes: number) => Promise<Uint8Array | PartedBytes | null>;
     };
+    /** Message records are serialised when written, not now (see `lazyJsonSpec`). */
+    lazy?: boolean;
 }): Promise<RecordSpec[]> {
     const specs: RecordSpec[] = [await jsonSpec('meta', parts.meta)];
+    const msgSpec = async (id: string, part: unknown[]): Promise<RecordSpec> => parts.lazy ? lazyJsonSpec(id, part, part.length) : { ...(await jsonSpec(id, part)), messages: part.length };
     for (const [convId, msgs] of Object.entries(parts.history)) {
-        for (const [bucket, part] of Object.entries(bucketByMonth(msgs))) specs.push(await jsonSpec(`dm:${convId}:${bucket}`, part));
+        for (const [bucket, part] of Object.entries(bucketByMonth(msgs))) specs.push(await msgSpec(`dm:${convId}:${bucket}`, part));
     }
     for (const [chId, msgs] of Object.entries(parts.channelHistory)) {
-        for (const [bucket, part] of Object.entries(bucketByMonth(msgs))) specs.push(await jsonSpec(`ch:${chId}:${bucket}`, part));
+        for (const [bucket, part] of Object.entries(bucketByMonth(msgs))) specs.push(await msgSpec(`ch:${chId}:${bucket}`, part));
     }
     const L = parts.loaders ?? {};
     for (const id of parts.gifIds ?? []) specs.push(blobSpec(`gif:${id}`, () => L.gif?.(id) ?? Promise.resolve(null)));
     for (const id of parts.emojiIds ?? []) specs.push(blobSpec(`emoji:${id}`, () => L.emoji?.(id) ?? Promise.resolve(null)));
     for (const s of parts.sounds ?? []) specs.push(blobSpec(`sound:${s.name}`, () => L.sound?.(s.file) ?? Promise.resolve(null)));
-    for (const id of parts.attachmentIds ?? []) specs.push(blobSpec(`att:${id}`, () => L.attachment?.(id) ?? Promise.resolve(null)));
+    for (const id of parts.attachmentIds ?? []) {
+        const split = L.attachmentSplit;
+        specs.push(blobSpec(`att:${id}`, () => L.attachment?.(id) ?? Promise.resolve(null), split ? (n) => split(id, n) : undefined));
+    }
     return specs;
 }
 
 export async function buildBackupPlan(
     userId: string,
-    opts: { includeAttachments: boolean; token?: string; maxAttachmentBytes?: number },
+    opts: { includeAttachments: boolean; token?: string; maxAttachmentBytes?: number; lazy?: boolean },
 ): Promise<BackupPlan> {
     // Unfiltered export, minus the base64 GIF inlining — GIF bytes are
     // streamed as records.
@@ -308,6 +350,17 @@ export async function buildBackupPlan(
 
     const toU8 = (b: Uint8Array | ArrayBuffer) => (b instanceof Uint8Array ? b : new Uint8Array(b));
     const cap = opts.maxAttachmentBytes;
+    const attBlob = async (id: string): Promise<Blob | null> => {
+        const hint = refs.sizeHints[id] ?? 0;
+        if (cap && hint > cap) return null;
+        let blob: Blob | null = null;
+        try {
+            blob = await getEncryptedAttachment(id);
+            if (!blob && opts.token) blob = await fetchAttachmentFromServer(id, opts.token);
+        } catch { blob = null; }
+        if (!blob || (cap && blob.size > cap)) return null;
+        return blob;
+    };
     const records = await specsFromVault({
         meta, history, channelHistory, gifIds, emojiIds, sounds, attachmentIds: refs.ids,
         loaders: {
@@ -315,17 +368,18 @@ export async function buildBackupPlan(
             emoji: async (id) => { try { return api?.readGifFile ? toU8(await api.readGifFile(`emoji-${id}`)) : null; } catch { return null; } },
             sound: async (file) => { try { return api?.readCustomSound ? toU8(await api.readCustomSound(file)) : null; } catch { return null; } },
             attachment: async (id) => {
-                const hint = refs.sizeHints[id] ?? 0;
-                if (cap && hint > cap) return null;
-                let blob: Blob | null = null;
-                try {
-                    blob = await getEncryptedAttachment(id);
-                    if (!blob && opts.token) blob = await fetchAttachmentFromServer(id, opts.token);
-                } catch { blob = null; }
-                if (!blob || (cap && blob.size > cap)) return null;
-                return new Uint8Array(await blob.arrayBuffer());
+                const blob = await attBlob(id);
+                return blob ? new Uint8Array(await blob.arrayBuffer()) : null;
+            },
+            attachmentSplit: async (id, partBytes) => {
+                const blob = await attBlob(id);
+                if (!blob) return null;
+                if (blob.size <= partBytes) return new Uint8Array(await blob.arrayBuffer());
+                // Cut by Blob.slice: each part is read when it is written, so the attachment is never one buffer in this heap.
+                return { parts: Math.ceil(blob.size / partBytes), part: async (n) => new Uint8Array(await blob.slice((n - 1) * partBytes, Math.min(blob.size, n * partBytes)).arrayBuffer()) };
             },
         },
+        lazy: opts.lazy,
     });
 
     let hold: BackupHold | undefined;
@@ -333,12 +387,18 @@ export async function buildBackupPlan(
 
     return {
         userId,
-        fingerprint: await fingerprintFromSpecs(records),
+        // A lazy plan has no hashes yet: the writer computes the same value from what it wrote (`fingerprintOfWritten`).
+        fingerprint: opts.lazy ? '' : await fingerprintFromSpecs(records),
         records,
         attachmentIds: refs.ids,
         attachmentSizeHints: refs.sizeHints,
         ...(hold ? { hold } : {}),
     };
+}
+
+/** The fingerprint `buildBackupPlan` would have computed eagerly, from the hashes a lazy plan's write reported. */
+export function fingerprintOfWritten(plan: Pick<BackupPlan, 'records'>, result: Pick<WriteRecordsResult, 'hashes'>): Promise<string> {
+    return fingerprintFromSpecs(plan.records.map(r => ({ id: r.id, hash: r.lazyHash ? (result.hashes[r.id] ?? '') : r.hash })));
 }
 
 /**
@@ -353,7 +413,7 @@ export async function writeBackupRecords(
     opts: WriteRecordsOpts = {},
 ): Promise<WriteRecordsResult> {
     const result: WriteRecordsResult = {
-        attachmentsWritten: 0, attachmentsSkipped: 0, attachmentsMissing: 0, updatedRecords: 0, carriedRecords: 0,
+        attachmentsWritten: 0, attachmentsSkipped: 0, attachmentsMissing: 0, updatedRecords: 0, carriedRecords: 0, attachmentsDeferred: 0, hashes: {},
     };
     const { update, fresh } = writers;
     const totalAtt = plan.attachmentIds.length;
@@ -364,14 +424,20 @@ export async function writeBackupRecords(
         const unchanged = !!update && update.has(spec.id) && update.hashOf(spec.id) === spec.hash;
         return !!fresh || (!!update && !unchanged);
     };
+    const splitBytes = opts.splitAttachmentBytes;
+    // What one spec loads: with splitting on, an attachment that offers `loadSplit` yields parts (or the whole bytes when it is small).
+    const loadOf = (spec: RecordSpec): Promise<Uint8Array | PartedBytes | null> =>
+        splitBytes && spec.loadSplit ? spec.loadSplit(splitBytes) : spec.load();
+    const outOfTime = (spec: RecordSpec): boolean => spec.id.startsWith('att:') && !!opts.attachmentsOutOfTime?.();
     const ahead = opts.prefetch && opts.prefetch.concurrency > 1
-        ? new LoadAhead(plan.records, needsLoad, spec => plan.attachmentSizeHints[spec.id.slice(4)] ?? 0, opts.prefetch)
+        ? new LoadAhead(plan.records, s => needsLoad(s) && !outOfTime(s), loadOf, spec => plan.attachmentSizeHints[spec.id.slice(4)] ?? 0, opts.prefetch)
         : null;
 
     try {
     for (let i = 0; i < plan.records.length; i++) {
         const spec = plan.records[i];
         const isAtt = spec.id.startsWith('att:');
+        if (spec.lazyHash && update) throw new Error('A lazily hashed record cannot be written into an in-place update');
         const unchanged = !!update && update.has(spec.id) && update.hashOf(spec.id) === spec.hash;
         const needUpdate = !!update && !unchanged;
         if (!needUpdate && !fresh) {
@@ -381,7 +447,14 @@ export async function writeBackupRecords(
             continue;
         }
 
-        const bytes = ahead ? await ahead.take(i) : await spec.load();
+        if (outOfTime(spec)) {
+            // Out of time: the attachment is left out of THIS container (it stays on the server / the other device); nothing is loaded.
+            result.attachmentsDeferred++;
+            opts.onAttachmentProgress?.(++doneAtt, totalAtt);
+            continue;
+        }
+
+        const bytes = ahead ? await ahead.take(i) : await loadOf(spec);
         if (bytes === null) {
             if (isAtt) {
                 // Over the cap, or gone from both cache and server. If the
@@ -397,10 +470,20 @@ export async function writeBackupRecords(
             continue;
         }
 
-        if (needUpdate) { await update!.addBytes(spec.id, bytes, spec.hash); result.updatedRecords++; }
-        else if (unchanged) { update!.carry(spec.id); result.carriedRecords++; }
-        if (fresh) await fresh.addBytes(spec.id, bytes, spec.hash);
+        if (isParted(bytes)) {
+            // fresh-only (splitting is a transfer feature): part n of m, one buffer alive at a time
+            if (!fresh || update) throw new Error('Attachment parts are written into a fresh container only');
+            const key = spec.id.slice(4);
+            for (let n = 1; n <= bytes.parts; n++) await fresh.addBytes(`att:${key}:${n}:${bytes.parts}`, await bytes.part(n));
+        } else {
+            const hash = spec.lazyHash ? await sha256Hex(bytes) : spec.hash;
+            if (spec.lazyHash) result.hashes[spec.id] = hash;
+            if (needUpdate) { await update!.addBytes(spec.id, bytes, hash); result.updatedRecords++; }
+            else if (unchanged) { update!.carry(spec.id); result.carriedRecords++; }
+            if (fresh) await fresh.addBytes(spec.id, bytes, hash);
+        }
         if (isAtt) { result.attachmentsWritten++; opts.onAttachmentProgress?.(++doneAtt, totalAtt); }
+        opts.onRecord?.(spec);
     }
     } finally { ahead?.stop(); }
     return result;
@@ -408,17 +491,18 @@ export async function writeBackupRecords(
 
 /** Bounded read-ahead over a plan's record loaders (see `WriteRecordsOpts.prefetch`). `take(i)` yields record i's bytes in order. */
 class LoadAhead {
-    private readonly started = new Map<number, { p: Promise<Uint8Array | null>; size: number }>();
+    private readonly started = new Map<number, { p: Promise<Uint8Array | PartedBytes | null>; size: number }>();
     private next = 0;
     private inflight = 0;
     private heldBytes = 0;
     private stopped = false;
     private readonly specs: readonly RecordSpec[];
     private readonly needs: (s: RecordSpec) => boolean;
+    private readonly loadOf: (s: RecordSpec) => Promise<Uint8Array | PartedBytes | null>;
     private readonly sizeOf: (s: RecordSpec) => number;
     private readonly cfg: { concurrency: number; byteBudget: number };
-    constructor(specs: readonly RecordSpec[], needs: (s: RecordSpec) => boolean, sizeOf: (s: RecordSpec) => number, cfg: { concurrency: number; byteBudget: number }) {
-        this.specs = specs; this.needs = needs; this.sizeOf = sizeOf; this.cfg = cfg;
+    constructor(specs: readonly RecordSpec[], needs: (s: RecordSpec) => boolean, loadOf: (s: RecordSpec) => Promise<Uint8Array | PartedBytes | null>, sizeOf: (s: RecordSpec) => number, cfg: { concurrency: number; byteBudget: number }) {
+        this.specs = specs; this.needs = needs; this.loadOf = loadOf; this.sizeOf = sizeOf; this.cfg = cfg;
         this.pump();
     }
 
@@ -433,18 +517,18 @@ class LoadAhead {
             this.next++;
             this.inflight++;
             this.heldBytes += size;
-            const p = spec.load();
+            const p = this.loadOf(spec);
             // A load that fails is rethrown to the consumer by `take`; this only keeps an unconsumed one from being unhandled.
             p.then(() => undefined, () => undefined).finally(() => { this.inflight--; this.pump(); });
             this.started.set(i, { p, size });
         }
     }
 
-    async take(i: number): Promise<Uint8Array | null> {
+    async take(i: number): Promise<Uint8Array | PartedBytes | null> {
         this.pump();
         const e = this.started.get(i);
         // Not started (a spec the predicate skipped, or the window never reached it): load it now, serially.
-        if (!e) return this.specs[i].load();
+        if (!e) return this.loadOf(this.specs[i]);
         try { return await e.p; } finally {
             this.started.delete(i);
             this.heldBytes -= e.size;

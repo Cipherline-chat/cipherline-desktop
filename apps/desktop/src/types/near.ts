@@ -192,7 +192,7 @@ export type NearApproveResult =
 
 /** Electron only: main asks for the account secret while `nearApprove` is in flight (gate `password`). `closed` ends the prompt. */
 export interface NearGatePrompt { ticket: string; method: 'password' | 'totp'; closed?: boolean }
-export type NearGateSubmitResult = 'ok' | 'rejected' | 'rate_limited' | 'unavailable' | 'locked' | 'expired';
+export type NearGateSubmitResult = 'ok' | 'rejected' | 'rate_limited' | 'unavailable' | 'locked' | 'expired' | 'code_used';
 
 export type NearBiometricResult = 'verified' | 'cancelled' | 'failed';
 

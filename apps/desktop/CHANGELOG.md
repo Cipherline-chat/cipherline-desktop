@@ -22,6 +22,31 @@ bakes it in at build time and shows it as the "What's new in X.Y.Z" dialog on th
 
 ### Security
 
+## [0.1.8] - 2026-12-01
+
+### What's new
+
+- **Messages always send to people you've verified.** If someone you verified adds a new device, you now see a warning instead of your messages being held until you review it.
+- **No more channels stuck on "waiting for keys".** Keys from a verified contact's other devices are accepted, and leftover duplicate keys are cleared at once, so channels unlock without you having to re-verify anyone.
+- **React in read-only channels.** Announcement-style channels that don't allow posting now let you react, as their settings intend.
+- **Replies follow you across channels.** Replying to a message from another channel in the same server shows where it came from, and you can jump to the original.
+- **Screen shares hit the frame rate you pick.** Raising the frame rate during a share now really encodes at it, instead of staying at 30.
+- **More games recognised.** Games started from Epic, EA, Ubisoft, GOG, Riot, Battle.net and Xbox now show as your activity.
+
+### Changes
+
+- Far fewer channel-key requests after a member leaves or a big server rotates its keys.
+- A muted microphone (muted in your operating system) no longer restarts capture in a loop or stacks warnings.
+- Linking your phone: the authenticator code is accepted exactly as the app shows it, and a code that was already used says so.
+- Moving your history to your phone uses much less memory and finishes cleanly.
+- Accounts that have used more than 64 devices no longer treat a new device of their own as unknown.
+- TikTok links keep their player, and their previews are no longer lost when sent quickly.
+- Smoother app: fewer unnecessary redraws, and lighter network use while Cipherline is in the background.
+
+### Security
+
+No publicly known vulnerabilities fixed in this release.
+
 ## [0.1.7] - 2026-11-29
 
 ### What's new

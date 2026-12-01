@@ -922,13 +922,16 @@ export async function applyScreenShareSenderParams(
         : 1;
     const plan = { scale: Math.ceil(Math.max(limitPlan.scale, boxScale) * holdScale * 1e6) / 1e6 };
     const low = n > 1 ? shareLowEncoding(size.width, size.height, frameRate, opts.codec ?? 'vp8') : null;
+    // A higher frame rate on a layered sender needs the encoder re-opened (layeredEncoderReopenFps).
+    const reopenFps = layeredEncoderReopenFps(params.encodings[n - 1]?.maxFramerate, frameRate, n);
     params.encodings.forEach((enc, i) => {
         if (low && i < n - 1) {
             // The lighter copy must stay lighter than a clamped full layer.
             enc.scaleResolutionDownBy = plan.scale > 1
                 ? Math.max(low.scaleResolutionDownBy, Math.round(plan.scale * 1.5 * 1000) / 1000)
                 : low.scaleResolutionDownBy;
-            enc.maxFramerate = low.maxFramerate;
+            // For this one call only (put back right below): see layeredEncoderReopenFps.
+            enc.maxFramerate = reopenFps ?? low.maxFramerate;
             enc.maxBitrate   = low.maxBitrate;
         } else {
             enc.maxFramerate = frameRate;
@@ -952,6 +955,55 @@ export async function applyScreenShareSenderParams(
     // exchange for a crisp still image.
     params.degradationPreference = 'maintain-framerate';
     await sender.setParameters(params);
+    if (reopenFps !== null && low) {
+        // The re-open happened inside the call above (libwebrtc reconfigures the encoder before
+        // setParameters resolves once it has seen a frame), so the lighter copy's own cap goes
+        // straight back. Failing here is not fatal: the copy is inactive until two people watch,
+        // and the next sender-param apply rewrites it anyway.
+        try {
+            const back = sender.getParameters();
+            const m = back.encodings?.length ?? 0;
+            back.encodings?.forEach((enc, i) => { if (i < m - 1) enc.maxFramerate = low.maxFramerate; });
+            await sender.setParameters(back);
+        } catch (err) {
+            console.warn('[ScreenShare] could not put the lighter copy back to its frame rate:', err);
+        }
+    }
+}
+
+/**
+ * The frame rate to put on a layered sender's LOWER layers, for the single setParameters call
+ * that raises the full layer's frame rate, so the encoder is re-opened at the new rate; null
+ * when nothing needs re-opening.
+ *
+ * Why (report ef7cf43e, 0.1.3, RTX 2070 SUPER, H.265 in hardware with the lighter copy, so two
+ * encodings): a share started at 30 fps and retuned to 60 in place kept encoding EXACTLY 30 fps
+ * for the rest of the share, with the capture delivering 35-50, the encoder idle (6-8 ms a frame,
+ * quality limit 'none') and the new 60 fps bitrate cap applied. libwebrtc's SimulcastEncoderAdapter
+ * (every sender with more than one encoding whose encoder is not simulcast-capable, or that has a
+ * single active layer) gives each layer a FramerateController fixed at the maxFramerate it had when
+ * the encoder was opened, and VideoStreamEncoder re-opens the encoder for a changed maxFramerate
+ * only when it differs from the codec's maximum across layers - which the full layer's new rate
+ * always is. So a raise lands everywhere except in the encoder. Measured in Electron 43.2.0
+ * (Chrome 150): two encodings, raise 30 -> 60: 30.0 fps encoded from a 60 fps source; one encoding:
+ * 59.9; two encodings with the lower layer at the new rate + 1 in the same call: 59.9-60.2 (and
+ * 60 -> 90: 90.0). Lowering needs nothing (60 -> 30 measured 30.2) - the encoder is told the lower
+ * rate and the capture follows it.
+ *
+ * new rate + 1 makes the codec's maximum differ from the full layer's new rate, which is the
+ * condition libwebrtc re-opens on; the re-open is at the SAME size (the frames do not change, unlike
+ * the in-place resolution change resolutionChangeNeedsFresh keeps off a hardware encoder), the same
+ * re-open the lighter copy's own activation already causes on every layered share.
+ */
+export function layeredEncoderReopenFps(
+    prevTopFps: number | undefined,
+    nextTopFps: number,
+    encodings: number,
+): number | null {
+    if (encodings < 2) return null;
+    if (!(typeof prevTopFps === 'number' && Number.isFinite(prevTopFps) && prevTopFps > 0)) return null;
+    if (!(Number.isFinite(nextTopFps) && nextTopFps > prevTopFps)) return null;
+    return Math.round(nextTopFps) + 1;
 }
 
 /**

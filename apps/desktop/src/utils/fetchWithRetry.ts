@@ -16,10 +16,18 @@
  * this is only for idempotent reads that the UI is useless without.
  */
 
+import { jitteredDelay } from './netJitter';
+import { parseRetryAfterMs } from './keyDistributionThrottle';
+
+/** Longest `Retry-After` a retry will wait out (the API's windows are 60 s). */
+const RETRY_AFTER_CEILING_MS = 60_000;
+/** Spread added on top of a `Retry-After`, so clients do not return together. */
+const RETRY_AFTER_SPREAD_MS = 500;
+
 export interface RetryOptions {
     /** Total attempts including the first. Default 3. */
     attempts?: number;
-    /** Delay before attempt 2; doubles thereafter. Default 500ms. */
+    /** Delay before attempt 2 (before jitter); doubles thereafter. Default 500ms. */
     baseDelayMs?: number;
     /** Ceiling for any single delay. Default 4000ms. */
     maxDelayMs?: number;
@@ -30,6 +38,8 @@ export interface RetryOptions {
     shouldRetry?: (error: unknown, attempt: number) => boolean;
     /** Injected for tests so they don't spend real seconds sleeping. */
     sleep?: (ms: number) => Promise<void>;
+    /** Injected for tests: the jitter source, in [0, 1). */
+    random?: () => number;
     /** Called before each retry — used for logging. */
     onRetry?: (error: unknown, attempt: number, delayMs: number) => void;
 }
@@ -38,12 +48,27 @@ const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 /**
  * Delay before the given retry (1-indexed: `backoffDelay(1)` is the wait
- * between attempt 1 and attempt 2). Exported for tests, which assert on the
- * schedule rather than on wall-clock timing.
+ * between attempt 1 and attempt 2). Jittered to [0.5, 1) of the exponential
+ * step, so clients that failed together do not retry together. Exported for
+ * tests, which assert on the schedule rather than on wall-clock timing.
  */
-export function backoffDelay(retryIndex: number, baseDelayMs = 500, maxDelayMs = 4000): number {
+export function backoffDelay(
+    retryIndex: number,
+    baseDelayMs = 500,
+    maxDelayMs = 4000,
+    random: () => number = Math.random,
+): number {
     const raw = baseDelayMs * 2 ** (retryIndex - 1);
-    return Math.min(raw, maxDelayMs);
+    return jitteredDelay(Math.min(raw, maxDelayMs), random);
+}
+
+/** The wait before a retry: the backoff, or longer if a 429 asks for longer. */
+function retryDelayMs(error: unknown, backoffMs: number, random: () => number): number {
+    const status = (error as { response?: { status?: number } } | null)?.response?.status;
+    if (status !== 429) return backoffMs;
+    const asked = parseRetryAfterMs(error);
+    if (asked === undefined) return backoffMs;
+    return Math.max(backoffMs, Math.min(asked, RETRY_AFTER_CEILING_MS) + random() * RETRY_AFTER_SPREAD_MS);
 }
 
 /**
@@ -58,6 +83,7 @@ export async function fetchWithRetry<T>(fn: () => Promise<T>, opts: RetryOptions
         maxDelayMs = 4000,
         shouldRetry = defaultShouldRetry,
         sleep = defaultSleep,
+        random = Math.random,
         onRetry,
     } = opts;
 
@@ -68,7 +94,7 @@ export async function fetchWithRetry<T>(fn: () => Promise<T>, opts: RetryOptions
         } catch (err) {
             lastError = err;
             if (attempt === attempts || !shouldRetry(err, attempt)) break;
-            const delay = backoffDelay(attempt, baseDelayMs, maxDelayMs);
+            const delay = retryDelayMs(err, backoffDelay(attempt, baseDelayMs, maxDelayMs, random), random);
             onRetry?.(err, attempt, delay);
             await sleep(delay);
         }

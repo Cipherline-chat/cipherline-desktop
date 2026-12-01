@@ -372,14 +372,16 @@ async fn upgrade_io_error(conn: &mut Conn, e: io::Error) -> NearError {
 async fn finish<T>(conn: Conn, r: Result<T>) -> Result<T> {
     let mut conn = conn;
     let r = match r { Err(NearError::Io(e)) => Err(upgrade_io_error(&mut conn, e).await), other => other };
+    let mut sent_abort = false;
     if let Err(e) = &r {
         // A dead connection or a peer that already aborted needs no abort frame from us.
         if !matches!(e, NearError::PeerAbort(_) | NearError::PeerPaused | NearError::Io(_)) {
             let body = serde_json::to_vec(&AbortMsg { reason: abort_code(e).into() }).unwrap_or_default();
-            let _ = timeout(Duration::from_secs(2), conn.send(T_ABORT, body)).await;
+            sent_abort = timeout(Duration::from_secs(2), conn.send(T_ABORT, body)).await.is_ok();
         }
     }
-    conn.close().await;
+    // After an abort of ours (a pause above all) the peer may still be sending: drain, so closing does not RST away the frame (Conn::close_draining).
+    if sent_abort { conn.close_draining().await; } else { conn.close().await; }
     r
 }
 

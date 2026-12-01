@@ -67,7 +67,10 @@ describe('wiring (Dashboard): locked rows ask for their epochs', () => {
         expect(dash).toContain("void channelKeyOpsRef.current.askForRowEpochs(evt.server_id, evt.channel_id, typeof evt.epoch === 'number' ? [evt.epoch] : undefined);");
     });
     it('an envelope that would not install re-asks for ITS epoch, not every epoch', () => {
-        expect(dash).toContain('maybeFileKeyRequest(serverId, env.channel_id, [env.epoch])');
+        // The pull lives in utils/channelKeyPull.ts (2026-11-28).
+        const pull = readFileSync(join(__dirname, 'channelKeyPull.ts'), 'utf8');
+        expect(pull).toContain('maybeFileKeyRequest(serverId, env.channel_id, [env.epoch])');
+        expect(pull).not.toMatch(/maybeFileKeyRequest\(serverId, env\.channel_id\);/);
         expect(dash).not.toMatch(/maybeFileKeyRequest\(serverId, env\.channel_id\);/);
     });
     it('a held-but-stale channel on entry asks for the epochs above what it holds', () => {

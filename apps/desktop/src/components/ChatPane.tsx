@@ -1,6 +1,10 @@
+import { groupPredecessor } from '../utils/messageGrouping';
 import secureLocalStore from '../utils/secureLocalStore';
 import { senderDisplayName } from '../utils/senderDisplayName';
 import { replyQuoteLine } from '../utils/replyQuoteLine';
+import { canReplyElsewhere as anyOtherWritableChannel, crossJumpFailureToast, crossQuoteView, replyModeFor, replySourceOf, replyWireFields, type PendingReply } from '../utils/crossChannelReply';
+import type { CrossReplyApi } from '../hooks/useCrossChannelReplies';
+import { CrossReplyChip, CrossReplyQuote } from './CrossChannelReply';
 import { hasConversationDeviceRoster } from '../utils/conversationDeviceRoster';
 import { attachmentToDeleteWithMessage } from '../utils/attachmentOnDelete';
 import { openExternalLink } from '../utils/openExternalLink';
@@ -17,6 +21,9 @@ import {
 } from '../utils/eggPools';
 import { MascotEmpty } from './MascotEmpty';
 import { MemoRow } from './MemoRow';
+import { LiveCallDuration } from './LiveCallDuration';
+import { useActiveCallStatusPoll } from '../hooks/useActiveCallStatusPoll';
+import { formatCallClock, mergeCallStatuses, type CallStatusEntry } from '../utils/callStatus';
 import { saveReceivedFile } from './executableDownloadGuard';
 import { MessageEmbed } from './embeds/MessageEmbed';
 // Sender-built link previews (docs/plans/embeds.md phase 3).
@@ -116,7 +123,7 @@ import { TrustBadge } from './TrustBadge';
 import type { SenderVerdict } from '../utils/senderTrust';
 import { UnverifiedDeviceBanner } from './UnverifiedDeviceBanner';
 import { encryptAndAddress } from '../utils/encryptAndAddress';
-import { guardDmRecipients } from '../utils/newDeviceHold';
+import { guardDmRecipients, callKeyRecipients } from '../utils/newDeviceHold';
 import { frankForSend, frankingHeaders, hashFileForCommitment, type ReportedMessageRef } from '../utils/franking';
 import {
     classifySubmit, decideViewportAction, correctedScrollTop,
@@ -1326,6 +1333,17 @@ interface ChatPaneProps {
     /** Server channels only: load the page around a message that isn't loaded
      *  (jump to a reply / pin / search hit). Resolves false if it can't be. */
     onLoadMessageContext?: (channelId: string, messageId: string) => Promise<boolean>;
+    /** Server channels only: the reply the user picked, held by Dashboard so it FOLLOWS them into other channels of the
+     *  same server (cross-channel replies, utils/crossChannelReply.ts). Absent = the pane keeps its own reply state
+     *  (DMs, harnesses), exactly as before. */
+    pendingReply?: PendingReply | null;
+    onPendingReplyChange?: (reply: PendingReply | null) => void;
+    /** Server channels only: resolve / open the originals of cross-channel replies (hooks/useCrossChannelReplies.ts). */
+    crossReplies?: CrossReplyApi;
+    /** Server channels only: a jump Dashboard queued for when this channel opens (the click on a cross-channel quote).
+     *  Consumed once (by `seq`); the page around the message is loaded first, then the row is centred and flashed. */
+    pendingJump?: { channelId: string; messageId: string; seq: number } | null;
+    onPendingJumpConsumed?: (seq: number) => void;
     bundleReady?: boolean;
     activeChat: { id: string, title?: string, type?: string, other_user_id?: string, avatar_url?: string };
     /** C2: contact userIds whose identity key changed since first-seen (unacknowledged). */
@@ -1541,7 +1559,10 @@ const QUICK_REACTION_EMOJIS = ['👍', '❤️', '😂', '🎉'];
 
 const NOOP_TYPING: (event: 'typing:start' | 'typing:stop', cid: string) => void = () => {};
 
-const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, keyChangedSenders, senderWarnings = {}, onKeyChangeResolved, messages, messagesFetching = false, onMessageSent, onAddToGroup, typingUsers, sendTypingEvent: sendTypingEventProp, activeCall, onCallChange, getCallKey, onStartingCallChange, chatSearch = '', friendRemovedEvent, onCloseChatRequest, notifPref = 'all', onSetNotifMode, retention, friendStatuses, pinnedMsgIds, onPinMessage, onUnpinMessage, serverSavedIds = [], onServerSaveMessage, onServerUnsaveMessage, pinnedSidebarExpanded, onTogglePinnedSidebar, onOpenPinnedCallOverlay, pinnedSearchQuery, jumpToMessageRef, onOpenProfile, avatarUpdatedEvent, activeChannel = null, emojisChangedEvent, serverChannels, serverCategories, onNavigateToChannel, onChannelMessageSent, onPatchSentMessage, memberRoleColors, serverMemberNicknames, channelMessageRetention, channelAttachmentRetention, convType, servers = [], onInviteJoin, onInviteCodeClick, channelPermissions, channelKeyMissing = false, channelKeyCoolingOff = false, onChannelKeyMissing, onRetryChannelKeys, historyGaps = NO_HISTORY_GAPS, historyStart = false, onFillHistoryGap, onLoadMessageContext, readReceipts = {}, sendReadReceipt, showReadReceipts = true, myUserId = '', onReport }) => {
+/** A reply whose original is in the channel it was posted in (or not a reply at all): today's quote. */
+const SAME_CHANNEL_REPLY = { kind: 'same' } as const;
+
+const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, keyChangedSenders, senderWarnings = {}, onKeyChangeResolved, messages, messagesFetching = false, onMessageSent, onAddToGroup, typingUsers, sendTypingEvent: sendTypingEventProp, activeCall, onCallChange, getCallKey, onStartingCallChange, chatSearch = '', friendRemovedEvent, onCloseChatRequest, notifPref = 'all', onSetNotifMode, retention, friendStatuses, pinnedMsgIds, onPinMessage, onUnpinMessage, serverSavedIds = [], onServerSaveMessage, onServerUnsaveMessage, pinnedSidebarExpanded, onTogglePinnedSidebar, onOpenPinnedCallOverlay, pinnedSearchQuery, jumpToMessageRef, onOpenProfile, avatarUpdatedEvent, activeChannel = null, emojisChangedEvent, serverChannels, serverCategories, onNavigateToChannel, onChannelMessageSent, onPatchSentMessage, memberRoleColors, serverMemberNicknames, channelMessageRetention, channelAttachmentRetention, convType, servers = [], onInviteJoin, onInviteCodeClick, channelPermissions, channelKeyMissing = false, channelKeyCoolingOff = false, onChannelKeyMissing, onRetryChannelKeys, historyGaps = NO_HISTORY_GAPS, historyStart = false, onFillHistoryGap, onLoadMessageContext, pendingReply, onPendingReplyChange, crossReplies, pendingJump, onPendingJumpConsumed, readReceipts = {}, sendReadReceipt, showReadReceipts = true, myUserId = '', onReport }) => {
     // Timestamps are formatted on render: re-render them when the Time format setting changes.
     useTimeFormatRevision();
     const { token, deviceId, user, userId: authUserId } = useAuth();
@@ -2580,10 +2601,42 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     const pickerJustClosedRef  = useRef(false);
     const [callDurations, setCallDurations] = useState<Record<string, { duration: number, active: boolean }>>({});
     const callDurationsRef = useRef<Record<string, { duration: number, active: boolean }>>({});
-    // Ticks every second while any call is active so live duration counters update.
-    const [callTick, setCallTick] = useState(0);
     const [editingId, setEditingId] = useState<string | null>(null);
-    const [replyingId, setReplyingId] = useState<string | null>(null);
+    // Reply state. In a server channel with Dashboard holding it (`onPendingReplyChange`), the picked reply FOLLOWS the
+    // user into the server's other channels (utils/crossChannelReply.ts): in its own channel it is today's reply
+    // (`replyingId`), anywhere else in the server it is a cross-channel reply (`crossReply`). DMs keep local state.
+    const [localReplyingId, setLocalReplyingId] = useState<string | null>(null);
+    const liftedReply = !!activeChannel && !!onPendingReplyChange;
+    const replyMode = liftedReply
+        ? replyModeFor(pendingReply, { serverId: activeChannel?.server_id, channelId: activeChannel?.channel_id })
+        : (localReplyingId ? { kind: 'same' as const, messageId: localReplyingId } : { kind: 'none' as const });
+    const replyingId = replyMode.kind === 'same' ? replyMode.messageId : null;
+    const crossReply = replyMode.kind === 'cross' ? replyMode.reply : null;
+    /** What a message sent now replies to (`reply_to_id` in the encrypted content), same-channel or not. */
+    const replyTargetId = replyingId ?? crossReply?.messageId ?? null;
+    /** The POST-body declaration of a cross-channel reply's source (never inside the content). */
+    const replyChannelField = crossReply ? { reply_to_channel_id: crossReply.channelId } : {};
+    const setReplyingId = (id: string | null) => {
+        if (!liftedReply) { setLocalReplyingId(id); return; }
+        if (id === null) { if (pendingReply) onPendingReplyChange?.(null); return; }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the loose message shape (see `messages`)
+        const target = messages.find((m: any) => m.id === id);
+        onPendingReplyChange?.({
+            serverId: activeChannel!.server_id,
+            channelId: activeChannel!.channel_id,
+            messageId: id,
+            // Chip text only — local UI state, never sent anywhere.
+            authorName: target ? senderDisplayName(target, {
+                inServerChannel: true, nicknames: serverMemberNicknames, userIdToUsername, deviceToUsername,
+                myUserId: user?.user_id, myUsername: user?.username, myDeviceIds,
+            }) : null,
+            snippet: target ? replyQuoteLine(target.content, c => previewSnippet(toPlainText(c.text), 120)) : '',
+        });
+    };
+    /** Reply is offered where the user can post — and, in a server channel where they cannot (an announcements
+     *  channel), whenever another text channel of the server takes posts: the reply follows them there. */
+    const canStartReply = canReplyHere
+        || (liftedReply && canComposeInThisChat && anyOtherWritableChannel(serverChannels, activeChannel?.channel_id));
     const [showEmojiPicker, setShowEmojiPicker] = useState<string | null>(null);
     const [reactionPickerAnchor, setReactionPickerAnchor] = useState<HTMLElement | null>(null);
     const [showInputEmojiPicker, setShowInputEmojiPicker] = useState(false);
@@ -2931,6 +2984,14 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the channel id only; activeChannel and syncRosterIdentities change identity per render, so re-running would refetch the roster on every render
     }, [token, activeChannel?.channel_id]);
 
+    const applyCallStatuses = useCallback((statuses: Record<string, CallStatusEntry>) => {
+        setCallDurations(prev => {
+            const next = mergeCallStatuses(prev, statuses);
+            if (next !== prev) callDurationsRef.current = next;
+            return next;
+        });
+    }, []);
+
     // Bulk fetch Call Durations for UI History rendering
     useEffect(() => {
         if (!token || !activeChat || messages.length === 0) return;
@@ -2952,27 +3013,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                     headers: { Authorization: `Bearer ${token}` }
                 });
                 
-                setCallDurations(prev => {
-                    const next = { ...prev };
-                    let changed = false;
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt
-                    for (const [id, status] of Object.entries(res.data as Record<string, any>)) {
-                        if (status.created_at) {
-                            const start = new Date(status.created_at).getTime();
-                            const end = status.ended_at ? new Date(status.ended_at).getTime() : Date.now();
-                            const duration = Math.floor((end - start) / 1000);
-                            
-                            if (!next[id] || next[id].duration !== duration || next[id].active !== status.active) {
-                                next[id] = { duration, active: status.active };
-                                changed = true;
-                            }
-                        }
-                    }
-                    if (changed) {
-                        callDurationsRef.current = next;
-                    }
-                    return changed ? next : prev;
-                });
+                applyCallStatuses(res.data);
             } catch {
                 // Silently fails polling
             }
@@ -2985,53 +3026,9 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [messages, token, activeChat?.id]);
 
-    // Live 1-second ticker for active call duration counters.
-    useEffect(() => {
-        const hasActive = Object.values(callDurations).some(d => d.active);
-        if (!hasActive) return;
-        const id = setInterval(() => setCallTick(t => t + 1), 1000);
-        return () => clearInterval(id);
-    }, [callDurations]);
-
-    // Poll the server every 3 s while any call is marked active so the UI
-    // transitions to "Call ended" in near-real-time without needing a page refresh.
-    useEffect(() => {
-        const activeIds = Object.entries(callDurations)
-            .filter(([, d]) => d.active)
-            .map(([id]) => id);
-        if (activeIds.length === 0 || !token) return;
-
-        const poll = async () => {
-            try {
-                const res = await axios.post(
-                    `${API_BASE}/calls/bulk_status`,
-                    { session_ids: activeIds },
-                    { headers: { Authorization: `Bearer ${token}` } }
-                );
-                setCallDurations(prev => {
-                    const next = { ...prev };
-                    let changed = false;
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt
-                    for (const [id, status] of Object.entries(res.data as Record<string, any>)) {
-                        if (status.created_at) {
-                            const start = new Date(status.created_at).getTime();
-                            const end   = status.ended_at ? new Date(status.ended_at).getTime() : Date.now();
-                            const dur   = Math.floor((end - start) / 1000);
-                            if (!next[id] || next[id].duration !== dur || next[id].active !== status.active) {
-                                next[id] = { duration: dur, active: status.active };
-                                changed = true;
-                            }
-                        }
-                    }
-                    if (changed) callDurationsRef.current = next;
-                    return changed ? next : prev;
-                });
-            } catch { /* silent */ }
-        };
-
-        const id = setInterval(poll, 3000);
-        return () => clearInterval(id);
-    }, [callDurations, token]);
+    // Poll the server while any call is marked active (the running clock itself
+    // is LiveCallDuration's).
+    useActiveCallStatusPoll(token, callDurationsRef, applyCallStatuses);
 
     // Call-key rotation used to live here (initiator-only, 10 minutes, tied to
     // this pane being mounted on the call's conversation). It moved to
@@ -4886,7 +4883,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
      * 429 the same way (deliveryQueue.withRateLimitRetry); `signal` lets the
      * caller abandon a stuck attempt on Retry.
      */
-    const sendClientContent = async (content: ClientContent, opts?: { bounded?: boolean; signal?: AbortSignal }) => {
+    const sendClientContent = async (content: ClientContent, opts?: { bounded?: boolean; signal?: AbortSignal; replyChannelId?: string }) => {
         if (!bundleReady) throw new Error('Your encryption keys are still syncing. Try again in a moment.');
         if (!content.client_msg_id) {
             content.client_msg_id = crypto.randomUUID();
@@ -4920,6 +4917,13 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             // the API can check STYLE_MESSAGES (the mentions_everyone pattern);
             // readers render the style only on a row the server accepted.
             if (cardStyledFlag(content)) body.styled = true;
+            // A cross-channel reply (a sticker picked while the reply follows the user) is declared for the server
+            // to check, exactly like a text one. Same-channel stickers keep today's body.
+            const replyTo = (content as { reply_to_id?: unknown }).reply_to_id;
+            if (opts?.replyChannelId && typeof replyTo === 'string') {
+                body.reply_to_id = replyTo;
+                body.reply_to_channel_id = opts.replyChannelId;
+            }
             if (content.type === 'edit' || content.type === 'delete' || content.type === 'reaction') {
                 body.action_type = content.type;
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped cast across a dynamic boundary (REST/WS payload, DOM, or third-party type gap)
@@ -4942,6 +4946,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                 // The server's time, so it sorts where everyone else sees it.
                 timestamp: resp.data?.created_at ? clampFutureTimestamp(String(resp.data.created_at)) : new Date().toISOString(),
                 conversation_id: channelId,
+                ...replyWireFields(resp.data),
             });
             return;
         }
@@ -5016,8 +5021,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             if (!asPersonal) throw new Error('That sticker could not be loaded. Try again.');
             ref = asPersonal;
         }
-        const replyTo = replyingId;
-        await sendClientContent(buildStickerContent(ref, replyTo) as ClientContent);
+        const replyTo = replyTargetId;
+        await sendClientContent(buildStickerContent(ref, replyTo) as ClientContent, crossReply ? { replyChannelId: crossReply.channelId } : undefined);
         if (replyTo) setReplyingId(null);
         rememberRecentSticker(pick.kind === 'personal'
             ? { source: 'personal', id: pick.entry.id, name: pick.entry.name }
@@ -5244,6 +5249,43 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         if (jumpToMessageRef) jumpToMessageRef.current = jumpToMessage;
     }, [jumpToMessage, jumpToMessageRef]);
 
+    // ── Cross-channel replies (utils/crossChannelReply.ts) ─────────────────────
+    /** Click on a cross-channel quote (or the chip's channel name): check the original is still there for this
+     *  reader, then open its channel at it (Dashboard queues the jump; this pane remounts there). The quote spins
+     *  meanwhile (`opening`); a failure says why. Rows reach it through `rowLive` (always the latest). */
+    const openCrossReply = (sourceChannelId: string, messageId: string) => {
+        void crossReplies?.open(sourceChannelId, messageId).then(res => {
+            if (res !== 'ok') toast.push({ kind: res === 'error' ? 'error' : 'info', ...crossJumpFailureToast(res) });
+        });
+    };
+    const retryCrossReply = (sourceChannelId: string, messageId: string) => crossReplies?.request(sourceChannelId, messageId);
+    // Resolve the originals this channel's cross-channel replies quote: one fetch per source channel, once each. A
+    // reply whose original the reader cannot see carries no channel and is never fetched.
+    useEffect(() => {
+        if (!crossReplies || !channelId) return;
+        for (const m of messages as Array<{ content?: { reply_to_id?: unknown }; reply_to_channel_id?: unknown; reply_unavailable?: unknown }>) {
+            const rid = m?.content?.reply_to_id;
+            if (typeof rid !== 'string') continue;
+            const src = replySourceOf(m, channelId);
+            if (src.kind !== 'cross') continue;
+            if (!(serverChannels ?? []).some(c => c.channel_id === src.channelId)) continue; // gone from the list: no access
+            if (crossReplies.lookup(src.channelId, rid).status === 'idle') crossReplies.request(src.channelId, rid);
+        }
+    }, [messages, crossReplies, channelId, serverChannels]);
+    // A jump Dashboard queued for this channel (the click on a cross-channel quote): load the page around the
+    // original (the same machinery a pin / search hit uses), then centre and flash it. Consumed once.
+    const consumedJumpRef = useRef<number | null>(null);
+    useEffect(() => {
+        if (!pendingJump || pendingJump.channelId !== channelId || consumedJumpRef.current === pendingJump.seq) return;
+        if (messagesFetching) return; // the channel's own first page first, so the landing scroll does not undo the jump
+        consumedJumpRef.current = pendingJump.seq;
+        onPendingJumpConsumed?.(pendingJump.seq);
+        const id = pendingJump.messageId;
+        const load = onLoadMessageContext && channelId ? onLoadMessageContext(channelId, id).catch(() => false) : Promise.resolve(false);
+        void load.then(() => jumpToMessage(id));
+        // jumpToMessage changes with `messages`; the seq guard above makes a re-run a no-op.
+    }, [pendingJump, channelId, messagesFetching, onLoadMessageContext, onPendingJumpConsumed, jumpToMessage]);
+
     // The page around a jumped-to message has landed: finish the jump.
     useEffect(() => {
         const id = pendingJumpRef.current;
@@ -5434,7 +5476,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
      *  open its text goes (it is not a draft) and the draft held for the edit
      *  comes back. */
     const beginReply = (id: string) => {
-        if (!canReplyHere) return;   // read-only channel: nothing to reply with
+        if (!canStartReply) return;   // nowhere to send a reply from here
         if (editingId) {
             setEditingId(null);
             setInputText(preEditDraftRef.current);
@@ -5444,7 +5486,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             setEditCardTouched(false);
         }
         setReplyingId(id);
-        setTimeout(() => inputRef.current?.focus(), 0);
+        if (canReplyHere) setTimeout(() => inputRef.current?.focus(), 0);
     };
 
     /** Abandon the in-progress edit, restore the pre-edit draft, refocus the composer. */
@@ -5471,7 +5513,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     useEscape(() => { setEmojiSuggestions([]); setEmojiQueryRange(null); }, emojiSuggestions.length > 0);
     // TASK 2: reply mode had no Escape-to-cancel before (Discord does this).
     // Doesn't touch the typed draft — only clears which message is quoted.
-    useEscape(() => setReplyingId(null), !!replyingId);
+    useEscape(() => { setReplyingId(null); setTimeout(() => inputRef.current?.focus(), 0); }, !!replyingId || !!crossReply);
 
     // ── Instant-send delivery (utils/pendingSend.ts, utils/deliveryQueue.ts) ──
     /** Recipient devices for a DM/group send, fresh from the server.
@@ -5500,7 +5542,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         recipientBundles.take(recipientBundleKey(deviceId, conversationId), () => fetchConversationDevices(conversationId))
             .then(devs => { guardDmRecipients(user?.user_id ?? '', conversationId, devs); return devs; });
 
-    type DeliveryJob = { kind: 'dm' | 'channel'; conversationId: string; serverId?: string; content: ClientContent };
+    /** `replyChannelId`: a cross-channel reply's source, declared in the POST body (never in the content). */
+    type DeliveryJob = { kind: 'dm' | 'channel'; conversationId: string; serverId?: string; content: ClientContent; replyChannelId?: string };
     /** One delivery lane per conversation, shared by every ChatPane mount. */
     const deliveryKey = (kind: 'dm' | 'channel', conversationId: string) => `${deviceId ?? ''}:${kind}:${conversationId}`;
 
@@ -5557,7 +5600,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         nonce_b64,
                         ciphertext_b64,
                         signature_b64,
-                        ...(c.reply_to_id ? { reply_to_id: c.reply_to_id } : {}),
+                        ...(c.reply_to_id ? { reply_to_id: c.reply_to_id, ...(job.replyChannelId ? { reply_to_channel_id: job.replyChannelId } : {}) } : {}),
                         ...(mentionsEveryone ? { mentions_everyone: true } : {}),
                         ...(containsUrl ? { contains_url: true } : {}),
                         ...(cardStyledFlag(c) ? { styled: true } : {}),
@@ -5624,7 +5667,9 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         clearCancelled(clientMsgId);
         sendClock.restart(clientMsgId);
         onPatchSentMessage?.(kind, conversationId, clientMsgId, { send_state: 'sending' });
-        enqueueDelivery({ kind, conversationId, serverId: activeChannel?.server_id, content });
+        // A cross-channel reply's own copy carries its source (set when it was sent), so a retry declares it again.
+        const replyChannelId = kind === 'channel' ? replyWireFields(msg as { reply_to_channel_id?: unknown }).reply_to_channel_id : undefined;
+        enqueueDelivery({ kind, conversationId, serverId: activeChannel?.server_id, content, ...(replyChannelId ? { replyChannelId } : {}) });
     };
 
     /** Delete a message that never reached anyone — local only, nothing to tell the server. */
@@ -5974,7 +6019,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                     if (!bareInviteCode) sentTextClientId = safeUUID;
                     const msgContent: ClientContent = bareInviteCode
                         ? { client_msg_id: safeUUID, type: 'server_invite', code: bareInviteCode }
-                        : { client_msg_id: safeUUID, type: 'text', text: wireText, ...(replyingId ? { reply_to_id: replyingId } : {}), ...(mentions.length > 0 ? { mentions } : {}), ...(channelRefs.length > 0 ? { channel_refs: channelRefs } : {}), ...fontField(composerFont), ...sizeField(sized.size), ...cardStyleSendField(outgoingCard), ...embedsField };
+                        : { client_msg_id: safeUUID, type: 'text', text: wireText, ...(replyTargetId ? { reply_to_id: replyTargetId } : {}), ...(mentions.length > 0 ? { mentions } : {}), ...(channelRefs.length > 0 ? { channel_refs: channelRefs } : {}), ...fontField(composerFont), ...sizeField(sized.size), ...cardStyleSendField(outgoingCard), ...embedsField };
                     // Big room + @everyone/@here (confirmed above): this row lands
                     // with an impact instead of the usual entrance.
                     if (bigRoomMass && mentionsEveryone) impactSlot.arm(ownRowKey(safeUUID));
@@ -5989,9 +6034,11 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                             timestamp: new Date().toISOString(),
                             conversation_id: activeChannel.channel_id,
                             send_state: 'sending',
+                            // The sender's own copy knows where its original lives (it was just picked there).
+                            ...replyChannelField,
                         });
                         releaseComposerEarly();
-                        enqueueDelivery({ kind: 'channel', conversationId: activeChannel.channel_id, serverId: activeChannel.server_id, content: msgContent });
+                        enqueueDelivery({ kind: 'channel', conversationId: activeChannel.channel_id, serverId: activeChannel.server_id, content: msgContent, replyChannelId: crossReply?.channelId });
                     } else {
                     const franked = await frankForSend(await serializeForSend(msgContent, personalEmojis().store), { contextKind: 'channel', contextId: activeChannel.channel_id, senderUserId: user?.user_id, senderDeviceId: deviceId });
                     const { epoch, nonce_b64, ciphertext_b64: channelCt, signature_b64 } =
@@ -6002,7 +6049,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         nonce_b64,
                         ciphertext_b64: channelCt,
                         signature_b64,
-                        ...(replyingId ? { reply_to_id: replyingId } : {}),
+                        ...(replyTargetId ? { reply_to_id: replyTargetId, ...replyChannelField } : {}),
                         ...(mentionsEveryone ? { mentions_everyone: true } : {}),
                         ...(containsUrl ? { contains_url: true } : {}),
                         ...(cardStyledFlag(msgContent) ? { styled: true } : {}),
@@ -6018,6 +6065,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         // The server's time, so it sorts where everyone else sees it.
                         timestamp: resp.data?.created_at ? clampFutureTimestamp(String(resp.data.created_at)) : new Date().toISOString(),
                         conversation_id: activeChannel.channel_id,
+                        ...replyWireFields(resp.data),
                     });
                     }
                 } else {
@@ -6286,24 +6334,29 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                     key_id: 'initial',
                     rotates_at: new Date(Date.now() + 10 * 60000).toISOString()
                 };
-                const callDevices = devicesRes.data as { device_id: string; spk_pub_b64: string }[];
-                guardDmRecipients(user!.user_id, activeChat.id, callDevices); // C-01: call keys follow the same hold
-                // RC-2: address exactly the devices that got wrapped.
-                const { ciphertext_b64, recipient_device_ids } = await encryptAndAddress(JSON.stringify(content), user!.user_id, callDevices, deviceId ?? undefined);
+                // C-01, call flavour: unverified new devices of a verified contact are left out of the
+                // broadcast, never fatal to the call (utils/newDeviceHold.callKeyRecipients).
+                const callDevices = callKeyRecipients(
+                    user!.user_id, activeChat.id, devicesRes.data as { device_id: string; spk_pub_b64: string }[],
+                ).send;
+                if (callDevices.length > 0) {
+                    // RC-2: address exactly the devices that got wrapped.
+                    const { ciphertext_b64, recipient_device_ids } = await encryptAndAddress(JSON.stringify(content), user!.user_id, callDevices, deviceId ?? undefined);
 
-                // 5. Post Envelope
-                await axios.post(`${API_BASE}/messages/send`, {
-                    conversation_id: activeChat.id,
-                    recipient_device_ids,
-                    envelope_type: 'signal_chat',
-                    ciphertext_b64,
-                    sent_at_client: new Date().toISOString()
-                }, {
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                        'x-device-id': deviceId
-                    }
-                });
+                    // 5. Post Envelope
+                    await axios.post(`${API_BASE}/messages/send`, {
+                        conversation_id: activeChat.id,
+                        recipient_device_ids,
+                        envelope_type: 'signal_chat',
+                        ciphertext_b64,
+                        sent_at_client: new Date().toISOString()
+                    }, {
+                        headers: {
+                            Authorization: `Bearer ${token}`,
+                            'x-device-id': deviceId
+                        }
+                    });
+                }
 
                 // Must be a UUID: the read-receipt effect sends whatever the
                 // LAST message's id is as `last_read_message_id`, and the WS
@@ -6657,7 +6710,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
 
         // ── Compose-adjacent actions ─────────────────────────────────────────
         const composeGroup: ContextMenuItem[] = [];
-        if (canReplyToMessage(gateCtx) && canReplyHere) {
+        if (canReplyToMessage(gateCtx) && canStartReply) {
             composeGroup.push({
                 icon: <Reply />, label: 'Reply',
                 onSelect: () => beginReply(msg.id),
@@ -6962,7 +7015,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     const rowLive = useLiveCallbacks({
         decryptManual, cancelDecrypt, retryDecrypt, ensureAttachmentCached,
         requestDelete, startEdit, beginReply, handleAddReaction, handleContextMenu, jumpToMessage, handleMentionClick,
-        openUndeliveredMenu, retrySend, discardUnsent, onNavigateToChannel, retryReaction,
+        openUndeliveredMenu, retrySend, discardUnsent, onNavigateToChannel, retryReaction, openCrossReply, retryCrossReply,
         onKeyChangeResolved, onPinMessage, onUnpinMessage, onServerSaveMessage, onServerUnsaveMessage,
         onOpenProfile, onInviteJoin, onInviteCodeClick, handleShareSafetyCodeBack, removeLinkEmbed,
         saveMessage: retention.saveMessage, unsaveMessage: retention.unsaveMessage,
@@ -7026,7 +7079,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         hasServerSave, hasServerUnsave, hasOpenProfile, hasInviteCodeClick, hasKeyChangeResolved,
         stRetentionShared, channelMessageRetention, channelAttachmentRetention, resolveEmoji,
         mentionedUserIsKnown, nowTick, linkChannels, hasNavigateToChannel, activeTheme,
-        importCollisionNames,
+        importCollisionNames, canStartReply,
     ];
     // Reply quotes: one id/client-id index per `messages` change instead of
     // two linear scans of the whole conversation per reply row per render.
@@ -7787,6 +7840,12 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         const replyTarget = replyToId
                             ? (replyLookup.byId.get(replyToId) || replyLookup.byClientId.get(replyToId))
                             : undefined;
+                        // Cross-channel reply (utils/crossChannelReply.ts): where its original lives, as the
+                        // server told THIS reader, and how far this device got resolving it.
+                        const replySrc = replyToId && isServerChannel ? replySourceOf(msg, channelId) : SAME_CHANNEL_REPLY;
+                        const crossLook = replySrc.kind === 'cross' && crossReplies ? crossReplies.lookup(replySrc.channelId, replyToId) : null;
+                        const crossSrcChannel = replySrc.kind === 'cross' ? (serverChannels ?? []).find(c => c.channel_id === replySrc.channelId) ?? null : null;
+                        const crossOpening = replySrc.kind === 'cross' && !!crossReplies?.opening.has(`${replySrc.channelId}:${replyToId}`);
                         const callId: string | undefined = msg.content?.type === 'call_key' ? msg.content.call_id : undefined;
                         const rowCall = callId ? callDurations[callId] : undefined;
                         const undelivered = isUndelivered(msg);
@@ -7799,7 +7858,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                             hoveredMsgId === msg.id, highlightedMsgId === msg.id,
                             showEmojiPicker === msg.id ? (reactionPickerAnchor ?? 'open') : null,
                             objectUrls[msg.id], decryptErrors[msg.id], decryptingIds[msg.id], manualDecryptIds.has(msg.id),
-                            replyTarget, rowCall, rowCall?.active ? callTick : 0, keyRun,
+                            replyTarget, rowCall, keyRun,
+                            replySrc.kind, crossLook?.status, crossLook?.target, crossSrcChannel, crossOpening,
                             settledSafetyCards.has(msg.id),
                             // This message's own saved / pinned / personal-save state.
                             rowSaveKey(rowSaveIndex, msg.id, msg.content?.type === 'attachment' ? msg.content.attachment_id : undefined),
@@ -8106,20 +8166,6 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                             const callId    = msg.content.call_id!;
                             const callState = callDurations[callId];
                             const active    = callState?.active ?? false;
-                            // Live duration: seconds since message timestamp for active calls.
-                            // callTick forces a re-render every second.
-                            void callTick;
-                            const liveSecs  = active
-                                ? Math.max(0, Math.floor((Date.now() - (Number.isFinite(msgMs) ? msgMs : Date.now())) / 1000))
-                                : (callState?.duration ?? 0);
-                            const fmtSecs   = (s: number) => {
-                                const h = Math.floor(s / 3600);
-                                const m = Math.floor((s % 3600) / 60);
-                                const sec = s % 60;
-                                return h > 0
-                                    ? `${h}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`
-                                    : `${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
-                            };
                             const callerName = isMe ? (user?.username ?? 'You') : ((msg.sender_user_id ? userIdToUsername[msg.sender_user_id] : deviceToUsername[msg.sender_device_id]) || 'Someone');
                             return (
                                 <React.Fragment key={rowKey}>
@@ -8136,13 +8182,14 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                 <>
                                                     <span>{callerName} started a call</span>
                                                     <span className="opacity-50">·</span>
-                                                    <span className="font-mono tabular-nums">{fmtSecs(liveSecs)}</span>
+                                                    {/* Seconds since the message's timestamp. */}
+                                                    <LiveCallDuration startMs={msgMs} />
                                                 </>
                                             ) : callState ? (
                                                 <>
                                                     <span>Call ended</span>
                                                     <span className="opacity-50">·</span>
-                                                    <span className="font-mono tabular-nums">{fmtSecs(liveSecs)}</span>
+                                                    <span className="font-mono tabular-nums">{formatCallClock(callState.duration)}</span>
                                                 </>
                                             ) : (
                                                 <span className="min-w-0 [overflow-wrap:anywhere]">{callerName} started a call</span>
@@ -8155,19 +8202,12 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                             );
                         }
 
-                        // Consecutive-message grouping: if the previous non-system message is from
-                        // the same sender within 30 minutes, hide the avatar/name/timestamp header.
-                        // A call_key bar is a hard visual break — the first message after a call
-                        // must always show the full header regardless of sender or timing.
-                        const prev = (() => {
-                            for (let i = index - 1; i >= 0; i--) {
-                                const p = displayMessages[i];
-                                if (p?.content?.type === 'system') continue;
-                                if (p?.content?.type === 'call_key') return null; // call bar breaks grouping
-                                return p;
-                            }
-                            return null;
-                        })();
+                        // Consecutive-message grouping: if the message directly above is from the
+                        // same sender within 30 minutes, hide the avatar/name/timestamp header.
+                        // A system row ("X joined the server", a call starting) or the call bar is a
+                        // hard visual break: the next message always shows its full header, so it
+                        // never looks like a headless line under the notice (utils/messageGrouping).
+                        const prev = groupPredecessor(displayMessages, index);
                         const prevMs = prev ? displayTimeMs(prev) : 0;
                         // Imported authors group by their own ref: two people imported
                         // by one device are two people, and never the importer.
@@ -8624,7 +8664,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                     {/* Like mobile (owner, 2026-11-16): who sent the original on
                                         top, then one line of it. No name while the original isn't
                                         loaded: "Original message" says nothing about who. */}
-                                    {msg.content?.reply_to_id && (() => {
+                                    {msg.content?.reply_to_id && replySrc.kind === 'same' && (() => {
                                         const replyLine = replyQuoteLine(replyTarget?.content, c => previewSnippet(toPlainText(c.text)));
                                         const replyWho = replyTarget ? senderDisplayName(replyTarget, nameCtx) : null;
                                         return (
@@ -8640,6 +8680,28 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                 )}
                                                 <span className="leading-snug text-cl-text truncate">{replyLine}</span>
                                             </div>
+                                        );
+                                    })()}
+                                    {msg.content?.reply_to_id && replySrc.kind !== 'same' && (() => {
+                                        // Cross-channel (or hidden) original: components/CrossChannelReply.tsx.
+                                        const target = crossLook?.target;
+                                        const view = crossQuoteView({
+                                            source: replySrc,
+                                            channel: crossSrcChannel,
+                                            status: crossLook?.status ?? 'idle',
+                                            opening: crossOpening,
+                                            target: target ?? null,
+                                            author: target ? senderDisplayName(target as Parameters<typeof senderDisplayName>[0], nameCtx) : null,
+                                            lineOf: c => replyQuoteLine(c as Parameters<typeof replyQuoteLine>[0], cc => previewSnippet(toPlainText(cc.text))),
+                                        });
+                                        if (!view) return null;
+                                        const srcId = replySrc.kind === 'cross' ? replySrc.channelId : '';
+                                        return (
+                                            <CrossReplyQuote
+                                                view={view}
+                                                onOpen={() => rowLive.openCrossReply(srcId, msg.content.reply_to_id)}
+                                                onRetry={() => rowLive.retryCrossReply(srcId, msg.content.reply_to_id)}
+                                            />
                                         );
                                     })()}
 
@@ -9067,7 +9129,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                 onClick={(e) => { setShowEmojiPicker(msg.id); setReactionPickerAnchor(e.currentTarget); }}
                                             />
                                         )}
-                                        {canReplyHere && (
+                                        {canStartReply && (
                                             <MsgBarBtn
                                                 icon={<Reply style={{ transform: 'translateY(-1px)' }} /* optical nudge: the short, bottom-heavy arrow reads ~1px low (owner 2026-11-16, measured) */ />}
                                                 label="Reply"
@@ -9339,7 +9401,23 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                 <ClButton variant="ghost" size="sm" onClick={cancelEdit} style={{ fontSize: 12 }}>✕ Cancel</ClButton>
                             </div>
                         )}
-                        {replyingId && (() => {
+                        {/* Cross-channel reply: the reply picked in another channel of this server follows the user here
+                            (utils/crossChannelReply.ts). Also drawn in the source channel itself when the user cannot post
+                            there (an announcements channel): the reply waits for a channel that takes it. */}
+                        {(crossReply || (replyingId && !canReplyHere && pendingReply)) && (() => {
+                            const r = (crossReply ?? pendingReply)!;
+                            const src = (serverChannels ?? []).find(c => c.channel_id === r.channelId);
+                            return (
+                                <CrossReplyChip
+                                    reply={r}
+                                    channelName={src ? `#${src.name}` : null}
+                                    canSendHere={!!crossReply && canReplyHere}
+                                    onCancel={() => { setReplyingId(null); if (canReplyHere) setTimeout(() => inputRef.current?.focus(), 0); }}
+                                    onJumpToSource={() => (crossReply ? openCrossReply(r.channelId, r.messageId) : jumpToMessage(r.messageId))}
+                                />
+                            );
+                        })()}
+                        {replyingId && canReplyHere && (() => {
                             const replyTarget = messages.find(m => m.id === replyingId);
                             const replyText   = previewSnippet(toPlainText(replyTarget?.content?.text)) || (replyTarget?.content?.type === 'attachment' ? safeDisplayFilename(replyTarget?.content?.filename) : 'Message');
                             return (
@@ -9686,7 +9764,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                 selectionStart: edSel.start,
                                                 selectionEnd: edSel.end,
                                                 isEditing: !!editingId,
-                                                isReplying: !!replyingId,
+                                                isReplying: !!replyTargetId,
                                                 hasOpenSuggestions: mentionSuggestions.length > 0 || emojiSuggestions.length > 0,
                                                 stagedFileCount: stagedFiles.length,
                                                 modifiers: {

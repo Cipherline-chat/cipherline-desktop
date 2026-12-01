@@ -464,3 +464,24 @@ async function receiveKeyRequest(alice: ReturnType<typeof makeAlice>, sender: { 
     const r = runRequest({ verdict, senderUserId: d.senderUserId, selfUserId: ALICE, senderDeviceId: d.senderDeviceId, directory }, { requesterIsMember: true });
     return { verdict, directory, ...r };
 }
+
+describe('decideKeyMaterialTrust — channel / guest / call keys share one rule (2026-12-01)', () => {
+    const base = { senderUserId: 'dawson', selfUserId: 'tayce', senderDeviceId: 'dev-new' } as const;
+    it("a verified contact's unverified device, published by the server for that device: accepted (warned), never dropped", async () => {
+        const { decideKeyMaterialTrust } = await import('./callKeyTrust');
+        expect(decideKeyMaterialTrust({ ...base, verdict: 'unrecognized_verified', directory: 'match' })).toBe('accept_warn');
+    });
+    it('ok / first_contact: accepted', async () => {
+        const { decideKeyMaterialTrust } = await import('./callKeyTrust');
+        expect(decideKeyMaterialTrust({ ...base, verdict: 'ok', directory: 'match' })).toBe('accept');
+        expect(decideKeyMaterialTrust({ ...base, verdict: 'first_contact', directory: 'unknown' })).toBe('accept');
+    });
+    it('forgery signals still refuse: a key the server does not publish, a changed key, no verdict, an unpublished device', async () => {
+        const { decideKeyMaterialTrust } = await import('./callKeyTrust');
+        expect(decideKeyMaterialTrust({ ...base, verdict: 'unattributed', directory: 'mismatch' })).toBe('reject');
+        expect(decideKeyMaterialTrust({ ...base, verdict: 'key_changed', directory: 'match' })).toBe('reject');
+        expect(decideKeyMaterialTrust({ ...base, verdict: null, directory: 'match' })).toBe('reject');
+        expect(decideKeyMaterialTrust({ ...base, verdict: 'unrecognized_verified', directory: 'unknown' })).toBe('reject');
+        expect(decideKeyMaterialTrust({ ...base, verdict: 'unrecognized_verified', senderDeviceId: '', directory: 'match' })).toBe('reject');
+    });
+});

@@ -13,7 +13,7 @@ const src = readFileSync(join(__dirname, 'AuthContext.tsx'), 'utf8');
 describe('AuthContext sign-out clears session media exactly once per exit path', () => {
     it('logout() and the rejected-refresh path each call dropSessionMedia, before clearing the stored session', () => {
         expect([...src.matchAll(/dropSessionMedia\(\);/g)].length).toBe(2);
-        const logout = src.slice(src.indexOf('const logout = ('));
+        const logout = src.slice(src.indexOf('const logout = useCallback('));
         expect(logout.indexOf('dropSessionMedia();')).toBeGreaterThan(-1);
         expect(logout.indexOf('dropSessionMedia();')).toBeLessThan(logout.indexOf("removeItem('cipherline_token')"));
         const refresh = src.slice(src.indexOf('Server said the refresh token is invalid'));

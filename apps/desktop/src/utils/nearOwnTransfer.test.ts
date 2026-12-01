@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { holderLabel, lookupHolderLabel, ownTransferCapable, pickRows, requestOwnTransfer, splitHolderLabel } from './nearOwnTransfer';
+import { OLDER_DEVICE_DAYS, holderLabel, lookupHolderLabel, ownTransferCapable, pickRows, requestOwnTransfer, splitHolderLabel } from './nearOwnTransfer';
 
 describe('requestOwnTransfer', () => {
     it('asks the chosen device, naming this one (the host never guesses it)', async () => {
@@ -50,7 +50,7 @@ describe('H2: the holder sheet names the asking device, sanitised', () => {
     });
     it('B3: a phone is pickable although the API says it is not connected; a disconnected desktop stays greyed', () => {
         const d = (id: string, platform: string, connected: boolean, seen = '2026-11-01') => ({ device_id: id, device_name: id, platform, connected, attentive: false, last_active_at: null, last_seen_at: seen });
-        const rows = pickRows([d('desk-off', 'linux', false, '2026-11-20'), d('phone-ios', 'ios', false), d('phone-and', 'android', false, '2026-11-10'), d('desk-on', 'windows', true), d('me', 'linux', true)], 'me');
+        const rows = pickRows([d('desk-off', 'linux', false, '2026-11-20'), d('phone-ios', 'ios', false), d('phone-and', 'android', false, '2026-11-10'), d('desk-on', 'windows', true), d('me', 'linux', true)], 'me', Date.parse('2026-11-12T00:00:00Z'));
         const by = Object.fromEntries(rows.map(r => [r.deviceId, r]));
         expect(by['phone-ios']).toMatchObject({ phone: true, online: false, selectable: true });
         expect(by['phone-and']).toMatchObject({ phone: true, online: false, selectable: true });
@@ -64,5 +64,29 @@ describe('H2: the holder sheet names the asking device, sanitised', () => {
         const rows = pickRows([{ device_id: 'x', device_name: evil, platform: 'android', connected: true, attentive: true, last_active_at: null, last_seen_at: '2026-11-01' }], 'me');
         expect(rows[0].name).not.toMatch(/[\u200b\u202e\u2066\u0000]/);
         expect(rows[0].name.length).toBeLessThanOrEqual(64);
+    });
+    describe('older phones are folded into "Older devices"', () => {
+        const NOW = Date.parse('2026-11-28T12:00:00Z');
+        const ago = (days: number) => new Date(NOW - days * 86_400_000).toISOString();
+        const d = (id: string, platform: string, connected: boolean, seen: string, name = id) => ({ device_id: id, device_name: name, platform, connected, attentive: false, last_active_at: null, last_seen_at: seen });
+        it('flags a phone not seen for more than 14 days, never one inside the window', () => {
+            expect(OLDER_DEVICE_DAYS).toBe(14);
+            const rows = pickRows([d('p13', 'ios', false, ago(13.9)), d('p14', 'ios', false, ago(14)), d('p15', 'android', false, ago(15)), d('p90', 'ios', false, ago(90))], 'me', NOW);
+            const by = Object.fromEntries(rows.map(r => [r.deviceId, r]));
+            expect(by.p13.older).toBe(false);
+            expect(by.p14.older).toBe(false);
+            expect(by.p15.older).toBe(true);
+            expect(by.p90.older).toBe(true);
+            expect(by.p15.selectable).toBe(true); // folded, still pickable
+        });
+        it('never folds a connected phone, a desktop, or a row with no usable date', () => {
+            const rows = pickRows([d('live', 'ios', true, ago(60)), d('desk', 'windows', false, ago(60)), d('nodate', 'android', false, ''), d('bad', 'android', false, 'not a date')], 'me', NOW);
+            expect(rows.map(r => r.older)).toEqual([false, false, false, false]);
+        });
+        it('sorts older rows last and puts the most recently seen same-name phone first', () => {
+            const rows = pickRows([d('old-a', 'ios', false, ago(40), 'iPhone'), d('new-a', 'ios', false, ago(2), 'iPhone'), d('mid-a', 'ios', false, ago(9), 'iPhone'), d('old-b', 'ios', false, ago(100), 'iPhone'), d('desk', 'windows', true, ago(0))], 'me', NOW);
+            expect(rows.map(r => r.deviceId)).toEqual(['desk', 'new-a', 'mid-a', 'old-a', 'old-b']);
+            expect(rows.filter(r => r.older).map(r => r.deviceId)).toEqual(['old-a', 'old-b']);
+        });
     });
 });

@@ -31,6 +31,9 @@
 
 import axios from 'axios';
 
+/** A hung ACK must not hold the pull latch; the envelopes are just redelivered. */
+export const ACK_TIMEOUT_MS = 20_000;
+
 export interface AckMessagesResult {
     ok: boolean;
     error?: unknown;
@@ -51,6 +54,7 @@ export async function ackMessageEnvelopes(
     try {
         await axios.post(`${apiBase}/messages/ack`, { envelope_ids: envelopeIds }, {
             headers: { Authorization: `Bearer ${token}`, 'x-device-id': deviceId },
+            timeout: ACK_TIMEOUT_MS,
         });
         return { ok: true };
     } catch (error) {

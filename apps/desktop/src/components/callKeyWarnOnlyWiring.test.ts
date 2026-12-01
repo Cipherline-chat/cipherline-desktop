@@ -81,12 +81,20 @@ describe('answering a call_key_request uses the same warn-only decision (owner 2
     });
 });
 
-describe('every other key-material path is unchanged (fail-closed actionFor)', () => {
+describe('every other key-material path uses the same rule (decideKeyMaterialTrust) — 2026-12-01', () => {
+    // Plain actionFor('key_material') refused a verified contact's unverified device, which silently dropped channel keys
+    // and stopped people posting until they re-verified (owner: verification never stops messaging).
     it('the huddle guest key', () => {
-        expect(dashboard).toContain("return !!verdict && actionFor(verdict, 'key_material') === 'accept';");
+        expect(dashboard).toContain('return decideKeyMaterialTrust({');
+        expect(dashboard).not.toContain("actionFor(verdict, 'key_material') === 'accept'");
     });
     it('channel keys', () => {
-        expect(dashboard).toContain("if (!ckVerdict || actionFor(ckVerdict, 'key_material') !== 'accept') {");
+        // The channel-key pull lives in utils/channelKeyPull.ts (moved out of Dashboard 2026-11-28).
+        const pull = readFileSync(join(__dirname, '..', 'utils', 'channelKeyPull.ts'), 'utf8');
+        expect(pull).toContain('const ckTrust = decideKeyMaterialTrust({');
+        expect(pull).not.toContain("actionFor(ckVerdict, 'key_material')");
+        expect(dashboard).toContain('pinAndDetect,');
+        expect(dashboard).toContain('directoryStatus: (uid, pub, dev) => deviceDirectory.status(uid, pub, dev),');
     });
     it('routeIncomingCallKey / routeIncomingKeyRequest are used once each (call_key / call_key_request only)', () => {
         expect(dashboard.match(/routeIncomingCallKey\(/g)?.length).toBe(1);

@@ -3,7 +3,7 @@ import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { createNearBridge, isAllowedApiBase, jwtSubject, NEAR_ACTIONS, NEAR_UNAVAILABLE, type NearBridgeDeps } from './near-bridge';
+import { createNearBridge, isAllowedApiBase, jwtSubject, normaliseTotpInput, NEAR_ACTIONS, NEAR_UNAVAILABLE, type NearBridgeDeps } from './near-bridge';
 import { attestGate } from './near-helper-client';
 import { createNearTrail } from './near-diag';
 
@@ -186,10 +186,10 @@ describe('near bridge: what the helper may ask main to do', () => {
 });
 
 describe('near bridge: the password gate', () => {
-    function gated(httpImpl?: NearBridgeDeps['http']) {
+    function gated(httpImpl?: NearBridgeDeps['http'], extra: Partial<NearBridgeDeps> = {}) {
         let release!: () => void;
         const open = new Promise<void>((r) => { release = r; });
-        const m = mk(httpImpl ? { http: httpImpl } : {}, { nearOwnDeliver: () => 'delivered', nearApprove: () => open.then(() => ({ result: 'approved', gate: 'password' })) });
+        const m = mk({ ...(httpImpl ? { http: httpImpl } : {}), ...extra }, { nearOwnDeliver: () => 'delivered', nearApprove: () => open.then(() => ({ result: 'approved', gate: 'password' })) });
         return { ...m, release };
     }
     const prompt = (m: { sent: Array<{ channel: string; payload: unknown }> }) => m.sent.filter((s) => s.channel === 'near:gate-prompt').map((s) => s.payload as { ticket: string; method: string; closed?: boolean });
@@ -260,6 +260,63 @@ describe('near bridge: the password gate', () => {
         expect(m.h.replies.find((x) => x.rid === 11)!.value).toEqual({ verdict: 'approved', method: 'totp' });
     });
 
+    it('a code typed the way the authenticator app shows it ("123 456", "123-456", with stray zero-width characters) reaches the server as six bare digits', async () => {
+        for (const typed of ['123 456', '123\u00a0456', ' 123-456 ', '\u200b123456\ufeff', '1 2 3 4 5 6']) {
+            const http = vi.fn(async (method: string) => (method === 'GET' ? { status: 200, body: { enabled: true, step_up_method: 'totp' } } : { status: 200, body: {} }));
+            const m = gated(http as never);
+            void begin(m);
+            await tick(); await tick(); await tick();
+            const [p] = prompt(m);
+            expect(await m.b.gateSubmit(p.ticket, typed)).toBe('ok');
+            expect(http).toHaveBeenLastCalledWith('POST', `${BASE}/v1/auth/2fa/verify-step-up`, expect.anything(), { code: '123456' });
+        }
+    });
+
+    it('a backup code keeps its dashes (the server normalises them) but loses stray whitespace', async () => {
+        expect(normaliseTotpInput(' abcd-efgh-jkmn-pqrs ')).toBe('abcd-efgh-jkmn-pqrs');
+        expect(normaliseTotpInput('abcd efgh jkmn pqrs')).toBe('abcdefghjkmnpqrs');
+        expect(normaliseTotpInput('123456')).toBe('123456');
+    });
+
+    it('the version and attestation headers go on BOTH step-up calls when the build supplies them', async () => {
+        const http = vi.fn(async (method: string) => (method === 'GET' ? { status: 200, body: { enabled: true, step_up_method: 'totp' } } : { status: 200, body: {} }));
+        const m = gated(http as never, { clientHeaders: () => ({ 'X-Cipherline-Version': '0.1.7', 'X-Cipherline-Attest': 'abc' }) });
+        void begin(m);
+        await tick(); await tick(); await tick();
+        const [p] = prompt(m);
+        await m.b.gateSubmit(p.ticket, '123456');
+        const sent = { 'X-Cipherline-Version': '0.1.7', 'X-Cipherline-Attest': 'abc', Authorization: `Bearer ${AUTH.accessToken}` };
+        expect(http).toHaveBeenCalledWith('GET', `${BASE}/v1/auth/2fa/totp/status`, sent);
+        expect(http).toHaveBeenLastCalledWith('POST', `${BASE}/v1/auth/2fa/verify-step-up`, sent, { code: '123456' });
+    });
+
+    it('a 426 or an attestation 401 is the BUILD being refused: it is reported as unavailable and never spends a try', async () => {
+        for (const refusal of [{ status: 426, body: { message: 'Upgrade Required', min_version: '9.9.9' } }, { status: 401, body: { code: 'attestation_required', message: 'Client attestation failed.' } }]) {
+            const http = vi.fn(async (method: string) => (method === 'GET' ? { status: 200, body: { enabled: true, step_up_method: 'totp' } } : refusal));
+            const m = gated(http as never);
+            void begin(m);
+            await tick(); await tick(); await tick();
+            const [p] = prompt(m);
+            for (let i = 0; i < 8; i++) expect(await m.b.gateSubmit(p.ticket, '123456')).toBe('unavailable'); // more than the five tries: still open
+            expect(m.h.replies.find((x) => x.rid === 11)).toBeUndefined();
+        }
+    });
+
+    it('an already-used code (the API labels it) is reported as code_used and never spends one of the five tries', async () => {
+        const used = { status: 401, body: { statusCode: 401, error: 'totp_code_already_used', message: 'That code was just used.' } };
+        let resp: { status: number; body: unknown } = used;
+        const http = vi.fn(async (method: string) => (method === 'GET' ? { status: 200, body: { enabled: true, step_up_method: 'totp' } } : resp));
+        const m = gated(http as never);
+        void begin(m);
+        await tick(); await tick(); await tick();
+        const [p] = prompt(m);
+        for (let i = 0; i < 9; i++) expect(await m.b.gateSubmit(p.ticket, '123456')).toBe('code_used'); // more than five: the sheet is still open
+        expect(m.h.replies.find((x) => x.rid === 11)).toBeUndefined();
+        resp = { status: 401, body: { message: 'Verification failed.' } }; // a plain wrong code still counts
+        for (let i = 0; i < 4; i++) expect(await m.b.gateSubmit(p.ticket, '000000')).toBe('rejected');
+        expect(await m.b.gateSubmit(p.ticket, '000000')).toBe('locked');
+    });
+
     it('a password approval carries no method', async () => {
         const http = vi.fn(async (method: string) => (method === 'GET' ? { status: 200, body: { step_up_method: 'password' } } : { status: 200, body: {} }));
         const m = gated(http as never);
@@ -314,6 +371,23 @@ describe('near bridge: the password gate', () => {
         await tick();
         expect(idle.h.replies.find((x) => x.rid === 1)!.value).toEqual({ verdict: 'declined' });
         expect(idle.http).not.toHaveBeenCalled();
+    });
+
+    it('the page that drives a transfer is gone (reload / renderer crash recovery): the helper session is cancelled and the open prompt closed; with no helper running nothing is spawned', async () => {
+        const idle = mk({}, { nearCancel: () => undefined });
+        expect(idle.b.rendererLost()).toBe(false); // no session: nothing to report
+        await tick();
+        expect(idle.h.calls.map((c: { action?: string }) => c.action)).not.toContain('nearCancel'); // never spawns / calls a helper that is not running
+
+        const m = gated(undefined, {});
+        void begin(m);
+        await tick(); await tick(); await tick();
+        expect(prompt(m).at(-1)).toMatchObject({ method: 'password' });
+        expect(m.b.rendererLost()).toBe(true); // a session was ended: main tells the person why
+        await tick(); await tick();
+        expect(m.h.replies.find((x) => x.rid === 11)!.value).toEqual({ verdict: 'declined' });
+        expect(prompt(m).at(-1)).toMatchObject({ closed: true });
+        expect(m.h.calls.map((c: { action?: string }) => c.action)).toContain('nearCancel');
     });
 
     it('"the PC said no" fix: a re-ask that REPLACES an undecided sheet keeps the step-up session for the new sheet', async () => {

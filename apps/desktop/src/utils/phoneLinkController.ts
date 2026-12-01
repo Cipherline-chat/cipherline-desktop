@@ -299,7 +299,7 @@ export class PhoneLinkController {
                 this.set({ phase: 'denied', deniedReason: 'locked', qrDataUrl: null, formError: null });
                 return;
             }
-            if (errorCode === LINK_ERR.CODE_MISMATCH || errorCode === LINK_ERR.TWO_FACTOR_INVALID
+            if (errorCode === LINK_ERR.CODE_MISMATCH || errorCode === LINK_ERR.TWO_FACTOR_INVALID || errorCode === LINK_ERR.TOTP_CODE_ALREADY_USED
                 || errorCode === LINK_ERR.TWO_FACTOR_REQUIRED || errorCode === LINK_ERR.CODE_REQUIRED) {
                 // Recoverable: back to the form with the server's own words.
                 const left = typeof res?.data?.attempts_left === 'number' ? res.data.attempts_left : null;

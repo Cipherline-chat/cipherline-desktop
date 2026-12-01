@@ -19,7 +19,7 @@ vi.mock('./thumb', async (orig) => {
     };
 });
 
-import { previewableUrls, prepareLinkEmbed, finalizeEmbeds, takeAndFinalize, minimalPrepared, type PreparedEmbed } from './prepare';
+import { previewableUrls, prepareLinkEmbed, finalizeEmbeds, takeAndFinalize, minimalPrepared, isPrepareFailed, prepareLinkOutcome, type PreparedEmbed } from './prepare';
 import { createThumbUploader } from './uploadThumb';
 import { embedUrlsOf } from '../formatting/plainText';
 
@@ -47,8 +47,8 @@ describe('prepareLinkEmbed', () => {
         expect(p?.embed).toEqual({ url: 'https://news.example/a', kind: 'card', title: 'T', site: 'S' });
         expect(p?.thumb?.width).toBe(640);
     });
-    it('a failed unfurl or a throw: the minimal card (site only); no bridge: nothing', async () => {
-        const minimal = { url: 'https://a.example/', embed: { url: 'https://a.example/', kind: 'card', site: 'a.example' } };
+    it('a failed unfurl or a throw: the minimal card (site only), marked transient (built again later); no bridge: nothing', async () => {
+        const minimal = { url: 'https://a.example/', embed: { url: 'https://a.example/', kind: 'card', site: 'a.example' }, transient: true };
         expect(await prepareLinkEmbed('https://a.example/', vi.fn(async () => ({ ok: false as const, reason: 'failed' })))).toEqual(minimal);
         expect(await prepareLinkEmbed('https://a.example/', vi.fn(async () => { throw new Error('x'); }))).toEqual(minimal);
         expect(await prepareLinkEmbed('https://a.example/', undefined)).toBeNull();
@@ -67,6 +67,24 @@ describe('prepareLinkEmbed', () => {
         }
         expect(minimalPrepared('https://www.nytimes.com/')?.embed).toEqual({ url: 'https://www.nytimes.com/', kind: 'card', site: 'nytimes.com' });
         expect(minimalPrepared('javascript:alert(1)')).toBeNull();
+    });
+    // 2026-11-28 (embed-reliability)
+    it('those links when the unfurl FAILED (or threw): PrepareFailed (worth asking again), never null; a definitive "local" stays null', async () => {
+        const u = 'https://www.tiktok.com/@scout2015/video/6718335390845095173';
+        expect(await prepareLinkOutcome(u, vi.fn(async () => ({ ok: false as const, reason: 'failed' })))).toEqual({ url: u, failed: true });
+        expect(await prepareLinkOutcome('https://vm.tiktok.com/ZMabcdEF/', vi.fn(async () => { throw new Error('ipc'); }))).toEqual({ url: 'https://vm.tiktok.com/ZMabcdEF/', failed: true });
+        expect(isPrepareFailed(await prepareLinkOutcome(u, vi.fn(async () => ({ ok: false as const, reason: 'local' }))))).toBe(false);
+        expect(isPrepareFailed(null)).toBe(false);
+        // The plain API (prepareLinkEmbed) still answers null for it.
+        expect(await prepareLinkEmbed(u, vi.fn(async () => ({ ok: false as const, reason: 'failed' })))).toBeNull();
+    });
+    it('main\'s `transient` (a card a passing failure degraded) is carried on the preview, never into the sent embed', async () => {
+        const u = 'https://www.tiktok.com/@scout2015/video/6718335390845095173';
+        const p = await prepareLinkEmbed(u, vi.fn(async () => ({ ok: true as const, embed: { url: u, kind: 'player', site: 'TikTok', title: 'TikTok video', player: { provider: 'tiktok', id: '6718335390845095173' } }, transient: true as const })), { designed: async () => null });
+        expect(p?.transient).toBe(true);
+        const sent = await finalizeEmbeds(u, [p!], null, 100);
+        expect(sent[0]).not.toHaveProperty('transient');
+        expect(sent[0]).toMatchObject({ kind: 'player', player: { provider: 'tiktok' } });
     });
     it('a card\'s icon is the site\'s favicon, re-encoded small (64 px); a post\'s author picture stays 128 px', async () => {
         thumbMock.next = { size: 500 };
@@ -120,10 +138,24 @@ describe('finalizeEmbeds', () => {
         const t0 = Date.now();
         const out = await takeAndFinalize(text, take, slowUpload, 600);
         const took = Date.now() - t0;
-        expect(take).toHaveBeenCalledWith(text, 600);
+        expect(take).toHaveBeenCalledWith(text, 600, expect.any(Function));
         expect(took).toBeLessThan(900); // 250 waiting + at most the 350 left (floor 300)
         expect(out).toEqual([{ url: 'https://a.example/2', kind: 'card', title: 'T' }]);
         expect(await takeAndFinalize(text, async () => [], slowUpload, 600)).toEqual([]);
+    });
+    // 2026-11-28 (embed-reliability): the owner's "TikToks won't load but if they do it again it will work".
+    it('takeAndFinalize: a link that goes out with NOTHING now but is still building (take\'s onLateOnly) is reported late with the rest', async () => {
+        const tt = 'https://www.tiktok.com/@scout2015/video/6718335390845095173';
+        const two = `${tt} https://a.example/2`;
+        const onLate = vi.fn();
+        const take = vi.fn(async (_t: string, _d: number, onLateOnly?: (u: string) => void) => { onLateOnly?.(tt); return [{ ...prep('https://a.example/2', 100), late: true as const }]; });
+        const out = await takeAndFinalize(two, take, null, 300, onLate);
+        expect(out.map((e) => e.url)).toEqual(['https://a.example/2']);
+        expect(onLate).toHaveBeenCalledWith(['https://a.example/2', tt]);
+        // Nothing at all to send now: still late.
+        const onLate2 = vi.fn();
+        expect(await takeAndFinalize(tt, async (_t, _d, onLateOnly) => { onLateOnly?.(tt); return []; }, null, 300, onLate2)).toEqual([]);
+        expect(onLate2).toHaveBeenCalledWith([tt]);
     });
     it('a preview whose link left the text is not sent', async () => {
         expect(await finalizeEmbeds('no links now', [prep('https://a.example/1', 100)], null, 100)).toEqual([]);

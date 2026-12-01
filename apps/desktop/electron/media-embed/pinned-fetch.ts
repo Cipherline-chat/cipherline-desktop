@@ -82,6 +82,13 @@ export interface OpenOptions {
     hostAllowed?: (hostname: string) => boolean;
     /** EMBED_FETCH_UA (default) or EMBED_PREVIEW_UA; never anything app-identifying. */
     userAgent?: typeof EMBED_FETCH_UA | typeof EMBED_PREVIEW_UA;
+    /**
+     * Stop BEFORE following a redirect to a URL this accepts: resolve with that
+     * URL as `finalUrl` (and the redirect's own, already drained response)
+     * without requesting it. A TikTok short link only needs to know where it
+     * leads, not what the page there says (2026-11-28: skips a ~1 s request).
+     */
+    stopBefore?: (nextUrl: string) => boolean;
 }
 
 export interface OpenedResponse {
@@ -129,6 +136,7 @@ export async function openPinned(rawUrl: string, opts: OpenOptions, deps: FetchD
             let next: string;
             try { next = new URL(loc, url).href; } catch { throw new Error('Bad redirect'); }
             url = assertHttpsUrlShape(next);
+            if (opts.stopBefore?.(url)) return { ...opened, finalUrl: url };
             continue;
         }
         return { ...opened, finalUrl: url };

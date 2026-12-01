@@ -414,6 +414,8 @@ declare global {
         getChannelKeyFingerprint: (channelId: string, epoch: number) => Promise<string | null>;
         listChannelEpochFingerprints: (channelId: string) => Promise<Record<number, string>>;
         discardChannelKey: (channelId: string, epoch: number) => Promise<void>;
+        /** Optional: absent on a main process that predates it. */
+        discardChannelKeyIfFingerprint?: (channelId: string, epoch: number, fingerprintB64: string) => Promise<boolean>;
         rotateChannelKey: (channelId: string, atEpoch?: number) => Promise<{ epoch: number; keyB64: string; rotatesAt: string }>;
         getLocalMasterKeyStatus: () => Promise<{ status: 'ok' | 'absent' | 'locked' }>;
         // NOTE: there is deliberately no `getLocalMasterKeyEx` here any more.
@@ -464,7 +466,7 @@ declare global {
         /** The SENDER's frame grab: a fresh, byte-budgeted clmedia:// URL for the video its unfurler found (clip page, post, direct video link). */
         registerThumbMedia?: (pageUrl: string, mediaUrl: string) => Promise<{ ok: true; src: string } | { ok: false }>;
         /** Sender-side link preview (electron/unfurl): a draft embed + preview image bytes, built on THIS device. */
-        unfurlLink?: (url: string) => Promise<{ ok: true; embed: Record<string, unknown>; image?: { bytes: Uint8Array; mime: string }; icon?: { bytes: Uint8Array; mime: string }; images?: { bytes: Uint8Array; mime: string }[]; snapshot?: true; snapshotable?: true; copy?: { mediaUrl: string; mime: string; bytes?: number } } | { ok: false; reason: string }>;
+        unfurlLink?: (url: string) => Promise<{ ok: true; embed: Record<string, unknown>; image?: { bytes: Uint8Array; mime: string }; icon?: { bytes: Uint8Array; mime: string }; images?: { bytes: Uint8Array; mime: string }[]; snapshot?: true; snapshotable?: true; copy?: { mediaUrl: string; mime: string; bytes?: number }; transient?: true } | { ok: false; reason: string }>;
         /** A snapshot of a page unfurlLink flagged `snapshot: true` (electron/unfurl/page-snapshot.ts). */
         snapshotPage?: (url: string, token: string) => Promise<{ ok: true; bytes: Uint8Array; mime: 'image/png'; width: number; height: number; ms: number } | { ok: false; reason: string }>;
         cancelPageSnapshot?: (token: string) => Promise<boolean>;
@@ -609,6 +611,8 @@ declare global {
         nearTransferResume?: () => Promise<void>;
         /** "Keep what arrived": a stopped receive's verified parts as a full-size sparse container file + the byte ranges that are real. */
         nearTransferKeepPartial?: () => Promise<import('./types/near').NearPartialFile>;
+        /** Sender: one `near:prepare` row in the report's perf log (sizes, counts and timings only). */
+        nearTrace?: (fields: Record<string, number | string>) => Promise<void>;
         /** `K_xfer` (standard base64) for the transfer container, released only after this device is approved (contract 11.15). */
         nearTransferKey?: () => Promise<Uint8Array | string>;
         /** Own-device transfer (contract 7): ask ANOTHER device of this account for its history. `ownDeviceId` = this device. */

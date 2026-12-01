@@ -5,7 +5,7 @@ vi.mock('axios', () => ({
     default: { post: vi.fn() },
 }));
 
-import { ackMessageEnvelopes } from './messageAck';
+import { ackMessageEnvelopes, ACK_TIMEOUT_MS } from './messageAck';
 
 const mockedPost = axios.post as unknown as ReturnType<typeof vi.fn>;
 
@@ -23,7 +23,8 @@ describe('ackMessageEnvelopes', () => {
         expect(mockedPost).toHaveBeenCalledWith(
             'http://api/messages/ack',
             { envelope_ids: ['e1', 'e2'] },
-            { headers: { Authorization: 'Bearer tok', 'x-device-id': 'dev1' } },
+            { headers: { Authorization: 'Bearer tok', 'x-device-id': 'dev1' },
+                timeout: ACK_TIMEOUT_MS },
         );
     });
 
@@ -61,5 +62,12 @@ describe('ackMessageEnvelopes', () => {
         const result = await ackMessageEnvelopes('http://api', ['e1'], 'tok', 'dev1');
         expect(result.ok).toBe(false);
         expect(result.error).toBe(httpError);
+    });
+
+    it('bounds the request so a hung ACK cannot hold the pull latch', async () => {
+        mockedPost.mockResolvedValueOnce({ data: {} });
+        await ackMessageEnvelopes('http://api', ['e1'], 'tok', 'dev1');
+        expect(mockedPost.mock.calls.at(-1)?.[2]).toMatchObject({ timeout: ACK_TIMEOUT_MS });
+        expect(ACK_TIMEOUT_MS).toBe(20_000);
     });
 });

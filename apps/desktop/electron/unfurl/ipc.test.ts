@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { createUnfurler, registerUnfurlIpc, SNAPSHOT_CANCEL_CHANNEL, SNAPSHOT_CHANNEL, SNAPSHOT_ELIGIBLE_TTL_MS, UNFURL_CHANNEL, MEDIA_COPY_CHANNEL, UNFURL_CONCURRENCY, UNFURL_CACHE_TTL_MS } from './ipc';
+import { createUnfurler, isCacheable, registerUnfurlIpc, SNAPSHOT_CANCEL_CHANNEL, SNAPSHOT_CHANNEL, SNAPSHOT_ELIGIBLE_TTL_MS, UNFURL_CHANNEL, MEDIA_COPY_CHANNEL, UNFURL_CONCURRENCY, UNFURL_CACHE_TTL_MS } from './ipc';
 import type { UnfurlResult } from './unfurl';
 import { registerSenderClipMedia } from '../media-embed/ipc';
 import { MediaRegistry } from '../media-embed/media-registry';
@@ -35,6 +35,28 @@ describe('createUnfurler', () => {
         expect(await f('https://a.example/')).toEqual({ ok: false, reason: 'failed' });
         expect(await f('https://a.example/')).toEqual({ ok: false, reason: 'failed' });
         expect(unfurl).toHaveBeenCalledTimes(2);
+    });
+
+    // 2026-11-28 (embed-reliability): a card degraded by a transient failure is not remembered as the answer.
+    it('a `transient` result is never cached (the next ask builds it again); a definitive one is', async () => {
+        let n = 0;
+        const unfurl = vi.fn(async (u: unknown): Promise<UnfurlResult> => (n++ === 0
+            ? { ok: true, embed: { url: String(u), kind: 'player', site: 'TikTok', title: 'TikTok video' }, transient: true }
+            : { ok: true, embed: { url: String(u), kind: 'player', site: 'TikTok', title: 'Real caption' }, image: { bytes: new Uint8Array([1]), mime: 'image/jpeg' } }));
+        const f = createUnfurler({ unfurl });
+        const first = await f('https://www.tiktok.com/@a/video/1234567890123');
+        expect(first.ok && first.transient).toBe(true);
+        const second = await f('https://www.tiktok.com/@a/video/1234567890123');
+        expect(second.ok && second.embed.title).toBe('Real caption');
+        await f('https://www.tiktok.com/@a/video/1234567890123');
+        expect(unfurl).toHaveBeenCalledTimes(2); // the good one IS cached
+    });
+    it('isCacheable: a definitive result yes; failed or transient no', () => {
+        expect(isCacheable({ ok: true, embed: { url: 'u', kind: 'card' } })).toBe(true);
+        expect(isCacheable({ ok: true, embed: { url: 'u', kind: 'card' }, transient: true })).toBe(false);
+        expect(isCacheable({ ok: false, reason: 'failed' })).toBe(false);
+        expect(isCacheable({ ok: false, reason: 'local' })).toBe(true);
+        expect(isCacheable({ ok: false, reason: 'invalid' })).toBe(true);
     });
 
     it(`runs at most ${UNFURL_CONCURRENCY} at once`, async () => {

@@ -59,8 +59,11 @@ export const OWN_LEDGER_PREFIX = 'kv_own_devices_v1_';
 
 /** Hard cap on stored records. A server that invents thousands of device ids
  *  must not be able to grow encrypted storage (and backups) without bound.
- *  An id beyond the cap is not stored, but the assessment still reports it,
- *  because an unrecorded device counts as unconfirmed. */
+ *  A full ledger makes room for a newly listed device by evicting records that
+ *  are GONE (oldest first; see `applyObservationDetailed`), and never anything
+ *  else. When nothing is evictable the new id is not stored, but the assessment
+ *  still reports it (an unrecorded device counts as unconfirmed) and the refusal
+ *  is counted (`getOwnLedgerCapDiagnostics`) instead of being silent. */
 export const MAX_OWN_DEVICES = 64;
 
 export type OwnDeviceStatus =
@@ -143,6 +146,42 @@ function cloneLedger(l: OwnLedger): OwnLedger {
     return { ...l, devices };
 }
 
+/** What `applyObservationDetailed` did beyond folding the listing in. */
+export interface ObservationOutcome {
+    /** The new ledger, or `null` when there is none and this listing may not create one. */
+    ledger: OwnLedger | null;
+    /** Gone records dropped to make room for a newly listed device, in eviction order. */
+    evicted: string[];
+    /** Listed devices that could NOT be recorded: the ledger is full and nothing is
+     *  evictable. Each is still reported as unconfirmed by `assessOwnDeviceSet`, but
+     *  has no record, so it raises no banner and its self-fan-out is refused. */
+    refusedAtCap: string[];
+}
+
+/**
+ * Order in which a full ledger gives up records to make room: ONLY records that
+ * are gone, never this device's own and never one the current listing names.
+ *
+ *   1. A gone `rejected` record goes LAST. It is the user's explicit "not mine",
+ *      and if it is dropped it returns as merely `pending`, which is no longer
+ *      refused as `unattributed`. Dropping everything else first keeps it longest.
+ *   2. Oldest `gone_at` first, then oldest `first_seen`, then id (deterministic).
+ */
+function evictionOrder(
+    devices: Record<string, OwnDeviceRecord>,
+    selfDeviceId: string,
+    listed: ReadonlySet<string>,
+): string[] {
+    return Object.entries(devices)
+        .filter(([id, rec]) => id !== selfDeviceId && !listed.has(id) && rec.gone_at !== undefined)
+        .sort(([ia, a], [ib, b]) =>
+            (a.status === 'rejected' ? 1 : 0) - (b.status === 'rejected' ? 1 : 0)
+            || (a.gone_at as number) - (b.gone_at as number)
+            || a.first_seen - b.first_seen
+            || (ia < ib ? -1 : ia > ib ? 1 : 0))
+        .map(([id]) => id);
+}
+
 /**
  * Fold one listing into the ledger. Pure: returns a new ledger, or `null` when
  * there is none and this listing is not allowed to create one.
@@ -154,30 +193,83 @@ export function applyObservation(
     complete: boolean,
     now: number,
 ): OwnLedger | null {
+    return applyObservationDetailed(ledger, self, rowsIn, complete, now).ledger;
+}
+
+/**
+ * `applyObservation` plus a report of what the cap did, so the caller can make
+ * it observable. Same rules, same result in `.ledger`.
+ *
+ * A full ledger (MAX_OWN_DEVICES) makes room for a newly listed device by
+ * evicting records that are GONE (see `evictionOrder`). Anything not gone is never
+ * evicted, so a full ledger of live devices behaves exactly as before: the new
+ * device is refused (fail closed), and now reported in `refusedAtCap`.
+ *
+ * An evicted device is forgotten entirely, so if it is listed again it is a
+ * brand-new id: `pending`, whatever it was before (the old vouch and the old pin
+ * do not survive eviction). That is the safe direction.
+ */
+export function applyObservationDetailed(
+    ledger: OwnLedger | null,
+    self: SelfIdentity,
+    rowsIn: readonly ListedDevice[] | null | undefined,
+    complete: boolean,
+    now: number,
+): ObservationOutcome {
     const rows = cleanRows(rowsIn);
-    if (!self?.deviceId || !self?.pub) return ledger ? cloneLedger(ledger) : null;
+    const evicted: string[] = [];
+    const refusedAtCap: string[] = [];
+    if (!self?.deviceId || !self?.pub) return { ledger: ledger ? cloneLedger(ledger) : null, evicted, refusedAtCap };
 
     let next: OwnLedger;
     if (!ledger) {
-        if (!complete) return null;
+        if (!complete) return { ledger: null, evicted, refusedAtCap };
         next = { v: 1, created_at: now, devices: {} };
         for (const r of rows) {
             if (r.device_id === self.deviceId) continue;
-            if (Object.keys(next.devices).length >= MAX_OWN_DEVICES) break;
+            // Nothing exists yet, so nothing is evictable.
+            if (Object.keys(next.devices).length >= MAX_OWN_DEVICES) { refusedAtCap.push(r.device_id); continue; }
             next.devices[r.device_id] = { pub: r.pub, status: 'baseline', first_seen: now, reviewed: false };
         }
     } else {
         next = cloneLedger(ledger);
+        const listed = new Set(rows.map(r => r.device_id));
+
+        // Pass 1: settle every EXISTING record against this listing BEFORE any
+        // eviction is decided. A record that is listed again has its stale gone
+        // mark cleared first; otherwise a new device sorting ahead of it in the
+        // listing could evict it (it still looks gone) and then re-add it as
+        // `pending`, silently turning a `rejected` device into a merely new one.
+        // The pub is NEVER updated here; a different pub is reported by
+        // `assessOwnDeviceSet`.
         for (const r of rows) {
             if (r.device_id === self.deviceId) continue;
             const rec = next.devices[r.device_id];
-            if (rec) {
-                // Reappeared: clear the gone mark. The pub is NEVER updated here;
-                // a different pub is reported by `assessOwnDeviceSet`.
-                if (rec.gone_at !== undefined) delete rec.gone_at;
-                continue;
+            if (rec && rec.gone_at !== undefined) delete rec.gone_at;
+        }
+        // A complete listing that omits a record marks it gone now, so a device
+        // replaced in the very pass that lists its replacement is evictable in it.
+        if (complete) {
+            for (const [id, rec] of Object.entries(next.devices)) {
+                if (id === self.deviceId || listed.has(id)) continue;
+                if (rec.gone_at === undefined) rec.gone_at = now;
             }
-            if (Object.keys(next.devices).length >= MAX_OWN_DEVICES) continue;
+        }
+
+        // Pass 2: record the devices this install has not seen before.
+        let queue: string[] | null = null;
+        for (const r of rows) {
+            if (r.device_id === self.deviceId) continue;
+            if (next.devices[r.device_id]) continue;
+            if (Object.keys(next.devices).length >= MAX_OWN_DEVICES) {
+                queue ??= evictionOrder(next.devices, self.deviceId, listed);
+                while (Object.keys(next.devices).length >= MAX_OWN_DEVICES && queue.length) {
+                    const victim = queue.shift() as string;
+                    delete next.devices[victim];
+                    evicted.push(victim);
+                }
+                if (Object.keys(next.devices).length >= MAX_OWN_DEVICES) { refusedAtCap.push(r.device_id); continue; }
+            }
             next.devices[r.device_id] = { pub: r.pub, status: 'pending', first_seen: now };
         }
     }
@@ -193,15 +285,7 @@ export function applyObservation(
         delete selfRec.gone_at;
         delete selfRec.reviewed;
     }
-
-    if (complete) {
-        const listed = new Set(rows.map(r => r.device_id));
-        for (const [id, rec] of Object.entries(next.devices)) {
-            if (id === self.deviceId || listed.has(id)) continue;
-            if (rec.gone_at === undefined) rec.gone_at = now;
-        }
-    }
-    return next;
+    return { ledger: next, evicted, refusedAtCap };
 }
 
 /**
@@ -396,6 +480,48 @@ function saveOwnLedger(myUserId: string, ledger: OwnLedger): void {
 /** Most recent listing per account, for `deriveAlerts`. Session memory only. */
 const latestRowsByUser = new Map<string, ListedDevice[]>();
 
+/** Upper bound on remembered refused ids per account. The server chooses the ids,
+ *  so the set that de-duplicates the counter must not grow with them. */
+const MAX_TRACKED_REFUSALS = 256;
+
+interface CapStats { evictedGone: number; refused: Set<string> }
+/** What the capacity rule did this session, per account. Session memory only:
+ *  counts, never persisted and never sent anywhere. */
+const capStatsByUser = new Map<string, CapStats>();
+
+export interface OwnLedgerCapDiagnostics {
+    /** Gone records dropped to make room for a newly listed device. */
+    evictedGone: number;
+    /** DISTINCT listed own devices that could not be recorded because the ledger
+     *  was full of records that are not gone. Non-zero means a real own device is
+     *  being refused with no banner. Saturates at MAX_TRACKED_REFUSALS. */
+    refusedAtCap: number;
+}
+
+/** Read the capacity counters for an account (zeros when there is nothing to say). */
+export function getOwnLedgerCapDiagnostics(myUserId: string): OwnLedgerCapDiagnostics {
+    const st = capStatsByUser.get(myUserId);
+    return { evictedGone: st?.evictedGone ?? 0, refusedAtCap: st?.refused.size ?? 0 };
+}
+
+function recordCapOutcome(myUserId: string, outcome: ObservationOutcome): void {
+    if (!outcome.evicted.length && !outcome.refusedAtCap.length) return;
+    let st = capStatsByUser.get(myUserId);
+    if (!st) { st = { evictedGone: 0, refused: new Set() }; capStatsByUser.set(myUserId, st); }
+    st.evictedGone += outcome.evicted.length;
+    let newlyRefused = 0;
+    for (const id of outcome.refusedAtCap) {
+        if (st.refused.has(id) || st.refused.size >= MAX_TRACKED_REFUSALS) continue;
+        st.refused.add(id);
+        newlyRefused++;
+    }
+    // Once per newly refused device, not once per directory fetch. Counts only:
+    // no device id goes into a log.
+    if (newlyRefused) {
+        console.warn(`[own-ledger] full (${MAX_OWN_DEVICES} records, none gone): ${newlyRefused} newly listed own device(s) not recorded; ${st.refused.size} refused this session`);
+    }
+}
+
 /**
  * Fold a listing of the user's own devices into the stored ledger.
  * No-op (returns false) while the account store is not ready.
@@ -425,7 +551,9 @@ export function observeOwnDevices(
         latestRowsByUser.set(myUserId, [...merged].map(([device_id, pub]) => ({ device_id, pub })));
     }
 
-    const next = applyObservation(current, self, cleaned, complete, now);
+    const outcome = applyObservationDetailed(current, self, cleaned, complete, now);
+    recordCapOutcome(myUserId, outcome);
+    const next = outcome.ledger;
     if (!next) return false;
     if (current && JSON.stringify(current) === JSON.stringify(next)) {
         notify(myUserId);
@@ -480,4 +608,5 @@ function notify(myUserId: string): void {
 /** Test seam / account-switch hygiene. Session state only; the store is untouched. */
 export function _resetSession(): void {
     latestRowsByUser.clear();
+    capStatsByUser.clear();
 }

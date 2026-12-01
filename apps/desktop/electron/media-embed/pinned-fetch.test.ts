@@ -127,4 +127,25 @@ describe('fetchTextPinned', () => {
     it('gives up at the deadline', async () => {
         await expect(fetchTextPinned('https://a.example/slow', { ...textOpts, timeoutMs: 100 }, localDeps())).rejects.toThrow(/timed out/);
     });
+
+    // 2026-11-28 (embed-reliability): a TikTok short link only needs to know where it leads.
+    it('stopBefore: resolves with the redirect target WITHOUT requesting it', async () => {
+        const deps = localDeps();
+        seen.length = 0;
+        const { res, req, finalUrl } = await openPinned('https://a.example/redirect', { maxRedirects: 3, headersTimeoutMs: 2000, stopBefore: (u) => u.endsWith('/page') }, deps);
+        res.resume(); req.destroy();
+        expect(finalUrl).toBe('https://pages.example/page');
+        expect(seen).toHaveLength(1); // only the redirect itself
+        expect(deps.resolved).toEqual(['a.example']); // the target was never even resolved
+    });
+    it('stopBefore that accepts nothing follows the chain as before', async () => {
+        const { res, req, finalUrl } = await openPinned('https://a.example/redirect', { maxRedirects: 3, headersTimeoutMs: 2000, stopBefore: () => false }, localDeps());
+        res.resume(); req.destroy();
+        expect(finalUrl).toBe('https://pages.example/page');
+        expect(res.statusCode).toBe(200);
+    });
+    it('stopBefore never lets a redirect to plain http or past the hop limit through', async () => {
+        await expect(openPinned('https://a.example/to-http', { maxRedirects: 3, headersTimeoutMs: 2000, stopBefore: () => true }, localDeps())).rejects.toThrow();
+        await expect(openPinned('https://a.example/loop', { maxRedirects: 0, headersTimeoutMs: 2000, stopBefore: () => true }, localDeps())).rejects.toThrow(/Too many redirects/);
+    });
 });

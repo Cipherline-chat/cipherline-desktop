@@ -52,8 +52,13 @@
  *     unchanged in `decideKeyRequestResponse`, and the answer is addressed only
  *     to the requester's devices that the CONVERSATION's server roster lists,
  *     so a non-member is never addressed at all.
- * `channel_key` and the huddle guest key keep `actionFor(..., 'key_material')`
- * unchanged; message (content) trust is untouched.
+ * `channel_key` and the huddle guest key use the SAME rule (`decideKeyMaterialTrust`)
+ * since 2026-12-01: they used to keep plain `actionFor(..., 'key_material')`, so a
+ * person who had verified a contact silently DROPPED every channel key that
+ * contact's other devices minted. Their channels stalled at "waiting for this
+ * channel's keys" and they could not post until they verified the new device
+ * (tester Tayce, 2026-11-30). Owner rule: verification never stops messaging.
+ * Message (content) trust is untouched.
  *
  * Pure; no ids are logged from here.
  */
@@ -205,4 +210,21 @@ export function callKeyWarningNotice(who: string, kind: CallKeyWarningKind = 're
         title: `${name} is calling from a new device you haven't verified`,
         body: `You verified ${name} before, but not this device. The call is encrypted, but that doesn't prove who is on the other end. Compare safety numbers to verify the device.`,
     };
+}
+
+/**
+ * The one trust rule for every piece of KEY MATERIAL (call keys, channel keys,
+ * huddle guest keys). Same decision as `decideCallKeyTrust`:
+ *   - `ok` / `first_contact`                         → accept
+ *   - `unrecognized_verified` (a verified contact's   → accept_warn, but ONLY when the
+ *     device you never verified)                         server's directory publishes exactly
+ *                                                       this key for this device ('match')
+ *   - `unattributed` (the server does not publish    → reject
+ *     this key) / `key_changed` (a known device now
+ *     shows another key) / anything else
+ * Verification state alone never refuses a key (owner rule 2026-11-30/12-01);
+ * the two forgery signals still do.
+ */
+export function decideKeyMaterialTrust(input: CallKeyTrustInput): CallKeyTrust {
+    return decideCallKeyTrust(input);
 }

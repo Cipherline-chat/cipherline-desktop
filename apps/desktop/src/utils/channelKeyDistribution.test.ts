@@ -30,6 +30,8 @@ import {
     normalizeRotationReason,
     coalesceRotationEvents,
     decideRotationAction,
+    channelCarriesSenderKeys,
+    resolveHiddenKeyedChannelKind,
     decideRotationScheduling,
     computeRotationEpoch,
     resolveRotationClaim,
@@ -590,6 +592,30 @@ describe('decideRotationAction', () => {
         }
     });
 
+    it('rotates the hidden mod_inbox key carrier (demoting a moderator must rotate the appeals drop-box key)', () => {
+        expect(decideRotationAction({ channelKind: 'mod_inbox', holdsLocalKey: true })).toBe('rotate');
+        expect(channelCarriesSenderKeys('mod_inbox')).toBe(true);
+    });
+
+    it('rotates the hidden policy channel (a removed member must stop reading later word-list saves)', () => {
+        expect(decideRotationAction({ channelKind: 'policy', holdsLocalKey: true })).toBe('rotate');
+        expect(channelCarriesSenderKeys('policy')).toBe(true);
+    });
+
+    it('resolves a hidden policy / mod_inbox channel the channel list never shows, instead of leaving it unknown', async () => {
+        const f = (mi: string | null, pol: string | null) => ({ modInboxChannelId: async () => mi, policyChannelId: async () => pol });
+        expect(await resolveHiddenKeyedChannelKind('P', f('M', 'P'))).toBe('policy');
+        expect(await resolveHiddenKeyedChannelKind('M', f('M', 'P'))).toBe('mod_inbox');
+        // Not a moderator (inbox 403s): the policy lookup must still run.
+        const notMod = { modInboxChannelId: async () => { throw new Error('403'); }, policyChannelId: async () => 'P' };
+        expect(await resolveHiddenKeyedChannelKind('P', notMod)).toBe('policy');
+        // A genuinely unknown channel stays unknown (skip_unknown_channel), also when both lookups fail.
+        expect(await resolveHiddenKeyedChannelKind('X', f('M', 'P'))).toBeNull();
+        const broken = { modInboxChannelId: async () => { throw new Error('x'); }, policyChannelId: async () => { throw new Error('y'); } };
+        expect(await resolveHiddenKeyedChannelKind('P', broken)).toBeNull();
+        expect(decideRotationAction({ channelKind: (await resolveHiddenKeyedChannelKind('P', f('M', 'P'))), holdsLocalKey: true })).toBe('rotate');
+    });
+
     it('skips a channel that is not in our loaded list', () => {
         // Either we cannot see it (access was removed from US) or the list is
         // still loading — another remaining holder covers it either way.
@@ -798,6 +824,15 @@ describe('canMintChannelKey — mirrors the server epoch write gate', () => {
         expect(canMintChannelKey('voice', P.VIEW | P.CONNECT)).toBe(true);
         expect(canMintChannelKey('huddle', P.VIEW | P.SEND)).toBe(false);
         expect(canMintChannelKey('huddle', P.CONNECT)).toBe(false);
+    });
+    it('mod_inbox: current inbox access (VIEW) is enough, SEND_MESSAGES is not required (D1)', () => {
+        expect(canMintChannelKey('mod_inbox', P.VIEW)).toBe(true);
+        expect(canMintChannelKey('mod_inbox', P.VIEW | P.SEND)).toBe(true);
+        expect(canMintChannelKey('mod_inbox', P.SEND)).toBe(false); // no inbox access: a demoted moderator
+        expect(canMintChannelKey('mod_inbox', 0n)).toBe(false);
+    });
+    it('policy still needs SEND_MESSAGES (unchanged)', () => {
+        expect(canMintChannelKey('policy', P.VIEW)).toBe(false);
     });
     it('unknown permissions fail open (server stays the authority)', () => {
         expect(canMintChannelKey('text', undefined)).toBe(true);

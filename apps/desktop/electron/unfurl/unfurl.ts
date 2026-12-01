@@ -97,9 +97,16 @@ import { unfurlSocial } from './social';
 import { isExpiringMediaUrl, isShortLoop, type MediaFacts } from './media-sniff';
 import { probeMedia, type ProbeResult } from './media-probe';
 import { isGifPageHost, isKlipyPageUrl, pageMedia } from './page-media';
+import { withRetry } from './retry';
 
 export const UNFURL_LIMITS = {
     timeoutMs: 4000,
+    /**
+     * A provider page that must arrive WHOLE: TikTok's video page is ~400 KB
+     * and its data script ends ~395 KB in (2026-11-28, measured live: first
+     * byte 0.6-1.5 s). 4 s for both needed >= ~150 KB/s; 6 s needs ~80 KB/s.
+     */
+    providerPageTimeoutMs: 6000,
     maxRedirects: 5,
     /** A provider page (Twitch, TikTok, a clip page) read up to here. */
     htmlMaxBytes: 512 * 1024,
@@ -187,6 +194,14 @@ export type UnfurlResult =
         snapshotable?: true;
         /** The sender may attach a copy of the media (an expiring link): see CopyOffer. */
         copy?: CopyOffer;
+        /**
+         * 2026-11-28 (embed-reliability): this card is DEGRADED by a transient
+         * failure (a request timed out / was reset / got a 5xx, 429 or a
+         * challenge page on its retry too) and has no picture. Not the answer:
+         * ipc.ts keeps it only briefly, the renderer rebuilds it on the next use
+         * and the composer offers Retry.
+         */
+        transient?: true;
     }
     | { ok: false; reason: 'invalid' | 'local' | 'empty' | 'failed' };
 
@@ -196,6 +211,8 @@ export interface UnfurlDeps {
     fetchDeps?: FetchDeps;
     /** Test seam: the pause before an adapter's retry. */
     sleep?: (ms: number) => Promise<void>;
+    /** Set by unfurlLink for its own run: a request failed transiently even on its retry (retry.ts). */
+    onTransient?: () => void;
 }
 
 /** A preview image under the rules above; throws on anything else. */
@@ -314,12 +331,16 @@ export type PageRead =
     | { ok: false; reachable: boolean; /** The link answered with an image / video instead of a page. */ media?: true };
 
 const isNetworkError = (e: unknown) => !(e instanceof HttpStatusError) && !(e instanceof Error && /content type/i.test(e.message));
+const pageAccept = 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1';
 
 /**
  * The page's head, read with the link-preview UA and, when that got nothing
  * (an error status, a bot wall, a page with no title / description /
  * picture), once more with the browser UA. A bot wall is never returned. An
- * unreachable host (DNS failure, refused by the guard, timeout) is not retried.
+ * unreachable host (DNS failure, refused by the guard) is not retried; a
+ * TRANSIENT failure (a timeout, a reset, a 5xx / 429: retry.ts) is tried once
+ * more with the same UA first (2026-11-28), and reported (deps.onTransient)
+ * when that fails too.
  */
 export async function readPage(url: string, deps: UnfurlDeps, hostAllowed?: (h: string) => boolean, usable?: (page: PageMeta) => boolean): Promise<PageRead> {
     let reachable = false;
@@ -327,8 +348,8 @@ export async function readPage(url: string, deps: UnfurlDeps, hostAllowed?: (h: 
     let bare: PageRead | null = null;
     for (const ua of [EMBED_PREVIEW_UA, EMBED_FETCH_UA] as const) {
         try {
-            const { text, finalUrl, status } = await fetchTextPinned(url, {
-                accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1',
+            const { text, finalUrl, status } = await withRetry(() => fetchTextPinned(url, {
+                accept: pageAccept,
                 allowedTypes: ['text/html', 'application/xhtml+xml'],
                 maxBytes: UNFURL_LIMITS.headMaxBytes,
                 timeoutMs: UNFURL_LIMITS.timeoutMs,
@@ -338,7 +359,7 @@ export async function readPage(url: string, deps: UnfurlDeps, hostAllowed?: (h: 
                 stopAt: bodyPictureStop(url),
                 userAgent: ua,
                 hostAllowed,
-            }, deps.fetchDeps);
+            }, deps.fetchDeps), { sleep: deps.sleep, onTransient: deps.onTransient });
             reachable = true;
             const page = parsePageMeta(text, finalUrl);
             page.image ??= bodyPicture(text, finalUrl);
@@ -358,8 +379,12 @@ export async function readPage(url: string, deps: UnfurlDeps, hostAllowed?: (h: 
 }
 
 async function fetchHtml(url: string, deps: UnfurlDeps, hostAllowed?: (h: string) => boolean): Promise<{ text: string; finalUrl: string }> {
+    return withRetry(() => fetchHtmlOnce(url, deps, hostAllowed), { sleep: deps.sleep, onTransient: deps.onTransient });
+}
+
+async function fetchHtmlOnce(url: string, deps: UnfurlDeps, hostAllowed?: (h: string) => boolean): Promise<{ text: string; finalUrl: string }> {
     const { text, finalUrl } = await fetchTextPinned(url, {
-        accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1',
+        accept: pageAccept,
         allowedTypes: ['text/html', 'application/xhtml+xml'],
         maxBytes: UNFURL_LIMITS.htmlMaxBytes,
         timeoutMs: UNFURL_LIMITS.timeoutMs,
@@ -612,7 +637,19 @@ export async function withPageFallback(href: string, r: OkResult, deps: UnfurlDe
 /** A provider page's result: the renderer may still snapshot it as a last resort. */
 const snapshotable = (r: OkResult): OkResult => ({ ...r, snapshotable: true });
 
+/**
+ * The link's preview (see the header). A result degraded by a transient
+ * failure, with no picture to show for it, comes back `transient: true`.
+ */
 export async function unfurlLink(raw: unknown, deps: UnfurlDeps = {}): Promise<UnfurlResult> {
+    let transient = false;
+    const own: UnfurlDeps = { ...deps, onTransient: () => { transient = true; deps.onTransient?.(); } };
+    const r = await unfurlOnce(raw, own);
+    if (!r.ok || !transient || r.image || r.images?.length) return r;
+    return { ...r, transient: true };
+}
+
+async function unfurlOnce(raw: unknown, deps: UnfurlDeps): Promise<UnfurlResult> {
     let href: string;
     try { href = assertHttpsUrlShape(raw); } catch { return { ok: false, reason: 'invalid' }; }
     const url = raw as string;
@@ -640,7 +677,9 @@ export async function unfurlLink(raw: unknown, deps: UnfurlDeps = {}): Promise<U
         fetchDeps: deps.fetchDeps,
         fetchImage: (u, hostAllowed, ua) => fetchImagePinned(u, deps, hostAllowed, ua),
         sleep: deps.sleep,
+        onTransient: deps.onTransient,
         timeoutMs: UNFURL_LIMITS.timeoutMs,
+        pageTimeoutMs: UNFURL_LIMITS.providerPageTimeoutMs,
         htmlMaxBytes: UNFURL_LIMITS.htmlMaxBytes,
         jsonMaxBytes: UNFURL_LIMITS.oembedMaxBytes,
     });

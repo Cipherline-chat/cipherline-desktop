@@ -1,6 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { fetchWithRetry, backoffDelay, defaultShouldRetry } from './fetchWithRetry';
 
+/** The top of the jitter range, so the schedule below is the plain exponential one. */
+const noJitter = () => 1;
+
 /** Records the delays asked for instead of actually waiting them out. */
 function fakeSleep() {
     const slept: number[] = [];
@@ -24,7 +27,7 @@ describe('fetchWithRetry', () => {
             .mockRejectedValueOnce(new Error('ECONNREFUSED'))
             .mockResolvedValue('ok');
         const { slept, sleep } = fakeSleep();
-        await expect(fetchWithRetry(fn, { sleep })).resolves.toBe('ok');
+        await expect(fetchWithRetry(fn, { sleep, random: noJitter })).resolves.toBe('ok');
         expect(fn).toHaveBeenCalledTimes(3);
         expect(slept).toEqual([500, 1000]);
     });
@@ -58,7 +61,7 @@ describe('fetchWithRetry', () => {
         const onRetry = vi.fn();
         const fn = vi.fn().mockRejectedValueOnce(new Error('x')).mockResolvedValue('ok');
         const { sleep } = fakeSleep();
-        await fetchWithRetry(fn, { sleep, onRetry });
+        await fetchWithRetry(fn, { sleep, onRetry, random: noJitter });
         expect(onRetry).toHaveBeenCalledTimes(1);
         expect(onRetry.mock.calls[0][1]).toBe(1);      // attempt number
         expect(onRetry.mock.calls[0][2]).toBe(500);    // delay
@@ -76,14 +79,52 @@ describe('fetchWithRetry', () => {
 
 describe('backoffDelay', () => {
     it('doubles each retry', () => {
-        expect(backoffDelay(1)).toBe(500);
-        expect(backoffDelay(2)).toBe(1000);
-        expect(backoffDelay(3)).toBe(2000);
+        expect(backoffDelay(1, 500, 4000, noJitter)).toBe(500);
+        expect(backoffDelay(2, 500, 4000, noJitter)).toBe(1000);
+        expect(backoffDelay(3, 500, 4000, noJitter)).toBe(2000);
     });
 
     it('caps so a long outage never schedules an absurd wait', () => {
-        expect(backoffDelay(10)).toBe(4000);
-        expect(backoffDelay(50, 500, 4000)).toBe(4000);
+        expect(backoffDelay(10, 500, 4000, noJitter)).toBe(4000);
+        expect(backoffDelay(50, 500, 4000, noJitter)).toBe(4000);
+    });
+
+    it('is jittered between half and all of the step', () => {
+        expect(backoffDelay(2, 500, 4000, () => 0)).toBe(500);
+        expect(backoffDelay(2, 500, 4000, () => 0.5)).toBe(750);
+        for (let i = 0; i < 200; i++) {
+            const d = backoffDelay(10);
+            expect(d).toBeGreaterThanOrEqual(2000);
+            expect(d).toBeLessThanOrEqual(4000);
+        }
+    });
+});
+
+describe('fetchWithRetry — Retry-After on 429', () => {
+    const throttled = (headers: Record<string, string>) => ({ response: { status: 429, headers } });
+    const delayFor = async (error: unknown) => {
+        const { slept, sleep } = fakeSleep();
+        const fn = vi.fn().mockRejectedValueOnce(error).mockResolvedValue('ok');
+        await fetchWithRetry(fn, { sleep, random: () => 0 });
+        return slept[0];
+    };
+
+    it('waits as long as the server asks', async () => {
+        expect(await delayFor(throttled({ 'retry-after': '10' }))).toBe(10_000);
+    });
+
+    it('reads the per-bucket header name', async () => {
+        expect(await delayFor(throttled({ 'retry-after-message': '3' }))).toBe(3_000);
+    });
+
+    it('never waits less than the backoff, nor more than a minute', async () => {
+        expect(await delayFor(throttled({ 'retry-after': '0' }))).toBe(250);
+        expect(await delayFor(throttled({ 'retry-after': '3600' }))).toBe(60_000);
+    });
+
+    it('falls back to the backoff without a header, and ignores it on other statuses', async () => {
+        expect(await delayFor(throttled({}))).toBe(250);
+        expect(await delayFor({ response: { status: 503, headers: { 'retry-after': '30' } } })).toBe(250);
     });
 });
 

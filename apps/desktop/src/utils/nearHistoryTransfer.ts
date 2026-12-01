@@ -186,20 +186,28 @@ export interface SendHistoryOptions {
     /** Drives a `ContainerWriter` into the sink (supplied by the caller). */
     writeContainer: (sink: ByteSink) => Promise<void>;
     onProgress?: (t: NearTransferStatus) => void;
+    /** The container is complete and handed to the host (its size in bytes). */
+    onBuilt?: (bytes: number) => void;
     signal?: AbortSignal;
 }
 
 export async function sendHistoryOverNear(opts: SendHistoryOptions): Promise<void> {
-    const { api, writeContainer, onProgress, signal } = opts;
+    const { api, writeContainer, onProgress, onBuilt, signal } = opts;
     if (!api.nearTransferSend) throw new NearTransferError('unavailable', 'Local transfer is not available in this build');
     if (signal?.aborted) throw abortError();
 
     const spool = await createNearSpoolSink(api, `near-history-${Date.now()}.enc`);
     let spooledPath: string | null = null;
     try {
-        await writeContainer(spool.sink);
-        const { path } = await spool.commit();
+        // Cancel is honoured while the container is still being built (it can take minutes on a big account): the next write refuses.
+        const guarded: ByteSink = {
+            write: async b => { if (signal?.aborted) throw abortError(); await spool.sink.write(b); },
+            writeAt: async (o, b) => { if (signal?.aborted) throw abortError(); await spool.sink.writeAt(o, b); },
+        };
+        await writeContainer(guarded);
+        const { path, size } = await spool.commit();
         spooledPath = path;
+        try { onBuilt?.(size); } catch { /* diagnostics only */ }
         if (signal?.aborted) throw abortError();
         await runToTerminal(api, () => api.nearTransferSend!({ path }), onProgress, signal);
     } catch (e) {

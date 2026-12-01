@@ -1,6 +1,11 @@
 /**
- * C-01 — hold a DM send to a VERIFIED contact while they have a device whose
- * identity key you never verified. Mirror of the phone's `new_device_hold.rs`.
+ * C-01 — WARN when a VERIFIED contact has a device whose identity key you never
+ * verified. Mirror of the phone's `new_device_hold.rs`.
+ *
+ * WARN ONLY. Owner rule 2026-11-30: "no verified contact thing should ever stop
+ * you from sending messages". This used to HOLD the send (throw before
+ * encrypting); a tester whose verified friend added a device could not DM them
+ * from any of his devices. Now the banner is raised and the message goes out.
  *
  * ── The rule ────────────────────────────────────────────────────────────────
  * The recipient list the server hands back for a DM is server-authored. A
@@ -10,8 +15,8 @@
  * at every listed device of the peer: if the contact has at least one
  * VERIFIED key (the verified set = the verified records of the pin store in
  * `keyVerification.ts`, encrypted at rest and per account) and a listed device
- * presents a key that is NOT in that set, the send is HELD (nothing is
- * encrypted or posted) and the contact's warning banner is raised.
+ * presents a key that is NOT in that set, the contact's warning banner is
+ * raised. The send is never held.
  *
  * Released by:
  *   - re-verify (the key joins the verified set; nothing to remember), or
@@ -121,22 +126,71 @@ export function heldKeys(myUserId: string, peerUserId: string, devices: readonly
 }
 
 /**
- * Call before encrypting a DM message or call key. No-op for anything that is
- * not a registered DM. Throws `NewDeviceHoldError` (and raises the banner)
- * when the send must be held.
+ * Call before encrypting a DM message. No-op for anything that is not a
+ * registered DM. Raises the contact's banner when a verified contact lists a
+ * device you never verified. NEVER throws and never holds the send (owner rule
+ * 2026-11-30); returns the unverified keys it warned about, for tests.
  */
 export function guardDmRecipients(
     myUserId: string,
     conversationId: string,
     devices: readonly HoldableDevice[] | null | undefined,
-): void {
+): string[] {
     const peer = dmPeers.get(conversationId);
-    if (!peer || !myUserId || !Array.isArray(devices)) return;
-    const held = heldKeys(myUserId, peer, devices);
-    if (!held.length) { heldNow.delete(peer); return; }
+    if (!peer || !myUserId || !Array.isArray(devices)) return [];
+    let held: string[];
+    try { held = heldKeys(myUserId, peer, devices); } catch { return []; }
+    if (!held.length) { heldNow.delete(peer); return []; }
     heldNow.set(peer, new Set(held));
-    try { onHoldListener?.(peer); } catch { /* the hold itself must still happen */ }
-    throw new NewDeviceHoldError(peer, held);
+    try { onHoldListener?.(peer); } catch { /* the banner is advisory */ }
+    return held;
+}
+
+/**
+ * The recipients of a CALL KEY (initial broadcast, solo mint, rotation, or the
+ * answer to a late joiner's request): never an abort.
+ *
+ * `guardDmRecipients` throws, which is right for a message (the user can read
+ * the banner and decide) and wrong for a call: nothing on the call path
+ * catches the throw into anything but "call failed" (the caller had already
+ * created the session), the mint/rotate/answer loops just retried it, and so a
+ * contact you had verified once could not call you at all until you re-verified
+ * every device, which is how a verified-once friend's call "did not work" on
+ * 2026-11-28. Owner decision 2026-11-25 ("warn only, like the phones") already
+ * says a call connects to a verified contact's unvouched device and says so.
+ *
+ * So a held device is SKIPPED, not fatal:
+ *   • proactive sends (initial broadcast, mint, rotation) leave it out. A device
+ *     the server merely LISTED never receives a call key it did not ask for, so
+ *     a listening ghost still gets nothing;
+ *   • the one device that explicitly asked (`allowDeviceId`: a `call_key_request`
+ *     that passed `decideCallKeyTrust`, i.e. the directory publishes that key
+ *     for that device) IS addressed, and the call panel warns about it.
+ * The hold banner is still raised, and the skipped count (never an id) is logged.
+ */
+export function callKeyRecipients<T extends HoldableDevice>(
+    myUserId: string,
+    conversationId: string,
+    devices: readonly T[] | null | undefined,
+    opts: { allowDeviceId?: string | null } = {},
+): { send: T[]; skipped: number } {
+    if (!Array.isArray(devices)) return { send: [], skipped: 0 };
+    const peer = dmPeers.get(conversationId);
+    if (!peer || !myUserId) return { send: [...devices], skipped: 0 };
+    const held = heldKeys(myUserId, peer, devices);
+    if (!held.length) { heldNow.delete(peer); return { send: [...devices], skipped: 0 }; }
+    heldNow.set(peer, new Set(held));
+    try { onHoldListener?.(peer); } catch { /* the banner is advisory */ }
+    const heldSet = new Set(held);
+    const send = devices.filter(d => {
+        if (d.user_id !== peer) return true;
+        const pub = devicePub(d);
+        if (!pub || !heldSet.has(pub)) return true;
+        return !!opts.allowDeviceId && d.device_id === opts.allowDeviceId;
+    });
+    const skipped = devices.length - send.length;
+    if (skipped) console.warn(`[CallKey] ${skipped} unverified device(s) of a verified contact left out of a call key broadcast`);
+    return { send, skipped };
 }
 
 /**

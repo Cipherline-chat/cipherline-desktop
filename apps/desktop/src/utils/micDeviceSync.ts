@@ -104,8 +104,8 @@ export interface RawCaptureTrackLike {
     getSettings: () => MediaTrackSettings;
     getConstraints?: () => MediaTrackConstraints;
     applyConstraints?: (c: MediaTrackConstraints) => Promise<void>;
-    addEventListener?: (type: 'ended' | 'mute', fn: () => void) => void;
-    removeEventListener?: (type: 'ended' | 'mute', fn: () => void) => void;
+    addEventListener?: (type: 'ended' | 'mute' | 'unmute', fn: () => void) => void;
+    removeEventListener?: (type: 'ended' | 'mute' | 'unmute', fn: () => void) => void;
 }
 
 /** The slice of livekit-client's LocalAudioTrack this module touches. */
@@ -205,6 +205,14 @@ export interface MicReacquireInput {
      *  change / setting change: don't retry it on a mere verification pass
      *  (that would loop restart → verify → restart). */
     suppressMismatch?: boolean;
+    /** A `track_muted` re-acquire already ran for the CURRENT mute episode and
+     *  the capture is still muted. Muted-after-reopen means the mute is
+     *  source-side (Windows mic mute, a hardware mute key/combo jack): another
+     *  restart can only reproduce it. Without this the loop is restart ->
+     *  LocalTrackRestarted -> verify() -> sync -> muted -> restart, ~3x/second
+     *  for as long as the mic stays muted. Cleared when a pass sees the
+     *  capture unmuted, or on a forced pass. */
+    mutedRecoveryTried?: boolean;
 }
 
 export interface MicReacquireDecision {
@@ -223,7 +231,7 @@ export function decideMicReacquire(i: MicReacquireInput): MicReacquireDecision {
     if (i.force) return yes(i.force);
     if (i.hasTrack && i.capture) {
         if (i.capture.readyState !== 'live') return yes('track_ended');
-        if (i.capture.muted) return yes('track_muted');
+        if (i.capture.muted && !i.mutedRecoveryTried) return yes('track_muted');
     }
     const followingDefault = i.desiredId === DEFAULT_AUDIO_INPUT_ID;
     if (followingDefault && i.setting && i.appliedId !== DEFAULT_AUDIO_INPUT_ID) {
@@ -423,6 +431,9 @@ export function createMicDeviceSync(deps: MicDeviceSyncDeps): MicDeviceSync {
     /** Target of the last failed re-acquire; cleared by a device change, a
      *  setting change, or a success. See MicReacquireInput.suppressMismatch. */
     let failedTarget: string | null = null;
+    /** True from a `track_muted` re-acquire until a pass sees the capture
+     *  unmuted. See MicReacquireInput.mutedRecoveryTried. */
+    let mutedRecoveryTried = false;
     const hint = () => deps.getSettingHint?.() ?? null;
     let busy = false;
     let pending = false;
@@ -444,6 +455,7 @@ export function createMicDeviceSync(deps: MicDeviceSyncDeps): MicDeviceSync {
         if (!watched) return;
         watched.track.removeEventListener?.('ended', watched.fn);
         watched.track.removeEventListener?.('mute', watched.fn);
+        watched.track.removeEventListener?.('unmute', watched.fn);
         watched = null;
     }
 
@@ -455,6 +467,9 @@ export function createMicDeviceSync(deps: MicDeviceSyncDeps): MicDeviceSync {
         const fn = () => debouncer.trigger();
         raw.addEventListener('ended', fn);
         raw.addEventListener('mute', fn);
+        // The user un-muting the OS mic is the signal that ends a mute episode
+        // (re-arms the one-shot recovery above).
+        raw.addEventListener('unmute', fn);
         watched = { track: raw, fn };
     }
 
@@ -547,7 +562,7 @@ export function createMicDeviceSync(deps: MicDeviceSyncDeps): MicDeviceSync {
         if (disposed) return;
         if (busy) { pending = true; return; }
         busy = true;
-        if (force) failedTarget = null;
+        if (force) { failedTarget = null; mutedRecoveryTried = false; }
         let reason: MicSwitchReason | null = null;
         let desired = DEFAULT_AUDIO_INPUT_ID;
         try {
@@ -577,6 +592,7 @@ export function createMicDeviceSync(deps: MicDeviceSyncDeps): MicDeviceSync {
             // (its capture ending usually comes first), the user is told once.
             const lostPick = !!setting && followingDefault && appliedId !== DEFAULT_AUDIO_INPUT_ID;
 
+            if (raw && !raw.muted) mutedRecoveryTried = false;
             const decision = decideMicReacquire({
                 force,
                 setting,
@@ -592,12 +608,14 @@ export function createMicDeviceSync(deps: MicDeviceSyncDeps): MicDeviceSync {
                 onRequested: landedOn(desired, activeId, inputs),
                 trackMuted: !!track?.isMuted,
                 suppressMismatch: failedTarget === desired,
+                mutedRecoveryTried,
             });
             if (!decision.reacquire) {
                 appliedId = desired;
                 return;
             }
             reason = decision.reason;
+            if (reason === 'track_muted') mutedRecoveryTried = true;
 
             const useExact = shouldUseExactConstraint(desired, inputs);
             const wasMuted = !!track?.isMuted;

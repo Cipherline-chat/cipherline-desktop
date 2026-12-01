@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -8,6 +8,8 @@ import {
     isKeyRefusalError,
     decideStandDownCheck,
 } from './channelKeyDistribution';
+import { runChannelKeyPull, type ChannelKeyPullDeps, type PulledDecrypt } from './channelKeyPull';
+import { HeldBackEnvelopes } from './channelKeyEnvelopes';
 
 /**
  * 2026-11-29 (prod): the owner's PC re-linked with its old own-device ledger,
@@ -79,14 +81,67 @@ describe('decideStandDownCheck with a refused key', () => {
     });
 });
 
+describe('runChannelKeyPull reports a refused key', () => {
+    const CH = 'c0000000-0000-4000-8000-000000000037';
+    const KEY = Buffer.alloc(32, 7).toString('base64');
+    function pullWith(verdict: string) {
+        const env = { envelope_id: 'e1', channel_id: CH, epoch: 37, ciphertext_b64: 'ct', sender_user_id: 'me' };
+        const onKeyRefused = vi.fn();
+        const setChannelKey = vi.fn(async () => 'stored');
+        const http = {
+            get: vi.fn(async (url: string) => (url.includes('/channel-keys/pending') ? { data: [env] } : { data: { epoch: 37 } })),
+            post: vi.fn(async () => ({ data: {} })),
+        };
+        const deps = {
+            token: 't', deviceId: 'pc', userId: 'me', http,
+            heldBack: new HeldBackEnvelopes<PulledDecrypt>(),
+            decryptMessage: async () => ({
+                contentJson: JSON.stringify({ type: 'channel_key', channel_id: CH, epoch: 37, key_b64: KEY, rotates_at: '2026-12-06T00:00:00Z' }),
+                senderUserId: 'me', senderPub: 'laptop-pub', senderDeviceId: 'laptop',
+            }),
+            setChannelKey,
+            listChannelEpochs: async () => [36],
+            ensureUserKnown: async () => undefined,
+            refreshOwnDevicesIfUnknown: async () => undefined,
+            pinAndDetect: () => verdict,
+            channelOf: () => ({ latest_epoch: 37, view_scope: 'all' as const }),
+            rosterFacts: () => null,
+            viewerFacts: () => null,
+            distributorRefreshCount: new Map(), refreshHeldAt: new Map(), heldConflicts: new Map(), envelopeFailureCount: new Map(),
+            arbitrationRound: () => async () => ({ fingerprint: null, consulted: true }),
+            arbitrationRetryInMs: () => 0,
+            followups: { isRefreshing: () => false, refreshedSince: () => false, request: () => {}, repullAfter: () => {} },
+            recordDelivery: () => undefined,
+            coolOff: () => {}, clearCoolOff: () => {}, onKeyStored: () => {}, onKeyDuplicate: () => {},
+            onKeyRefused,
+            maybeFileKeyRequest: () => undefined,
+            afterAck: () => {}, afterInstall: () => {},
+            log: { log: () => {}, warn: (...a: unknown[]) => { if (process.env.DBG) console.error('WARN', ...a); } },
+        } as unknown as ChannelKeyPullDeps;
+        return { deps, onKeyRefused, setChannelKey };
+    }
+
+    it('an unconfirmed own device\'s key (the 2026-11-29 case) is refused AND reported', async () => {
+        const { deps, onKeyRefused, setChannelKey } = pullWith('unrecognized_verified');
+        await runChannelKeyPull(deps, 's1');
+        expect(setChannelKey).not.toHaveBeenCalled();
+        expect(onKeyRefused).toHaveBeenCalledWith(CH, 37);
+    });
+
+    it('control: an accepted distributor installs and reports nothing', async () => {
+        const { deps, onKeyRefused, setChannelKey } = pullWith('ok');
+        await runChannelKeyPull(deps, 's1');
+        expect(setChannelKey).toHaveBeenCalled();
+        expect(onKeyRefused).not.toHaveBeenCalled();
+    });
+});
+
 describe('wiring: Dashboard never mints over a refused key', () => {
     const dash = readFileSync(join(__dirname, '../components/Dashboard.tsx'), 'utf8');
 
     it('the pull feeds the ledger', () => {
         expect(dash).toContain('const [refusedKeys] = useState(() => new RefusedKeyLedger());');
-        // main keeps the pull inline in Dashboard (no runChannelKeyPull / onKeyRefused dep):
-        // the failure path notes the refusal right where the envelope failure is logged.
-        expect(dash).toContain('if (isKeyRefusalError(e)) refusedKeys.note(env.channel_id, env.epoch);');
+        expect(dash).toContain('onKeyRefused: (cid, epoch) => refusedKeys.note(cid, epoch),');
         expect(dash).toMatch(/refusedKeys\.clear\(\); \}, \[userId,/);
     });
 

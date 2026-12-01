@@ -10,6 +10,7 @@
  */
 
 import { repositionByServerOrder } from './messageOrder';
+import { crossReplySendError } from './crossChannelReply';
 import { markDelivered } from './undeliveredSend';
 import { BACKLOG_FULL_REASON, isBacklogFullError } from './backlogFull';
 import { isNewDeviceHoldError } from './newDeviceHold';
@@ -154,6 +155,9 @@ export function isStaleEpochError(err: unknown): boolean {
 }
 
 export function sendFailureReason(err: unknown): string {
+    // A refused cross-channel reply says what happened to its original (utils/crossChannelReply.ts).
+    const crossReply = crossReplySendError(err);
+    if (crossReply) return crossReply;
     const status = (err as { response?: { status?: number } })?.response?.status;
     const msg = err instanceof Error ? err.message : String(err ?? '');
     if (/No channel key|Channel key for epoch/.test(msg)) return "This channel's key hasn't arrived yet";

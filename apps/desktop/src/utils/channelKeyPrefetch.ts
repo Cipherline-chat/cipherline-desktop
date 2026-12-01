@@ -67,6 +67,15 @@ export const KEY_ASK_WINDOW_MS = 60_000;
 /** Minimum spacing between two key-request POST starts (an ask burst is
  *  smooth, not simultaneous). */
 export const KEY_ASK_MIN_GAP_MS = 150;
+/**
+ * The BATCH route (POST /servers/:sid/key-requests) has its own, much tighter
+ * bucket: `keyRequestBatch`, 10 per 10 s per user. The 60/min model above let
+ * one batch start every 150 ms, so a sweep over eleven servers (one batch per
+ * server) tripped it in under two seconds (2026-11-28, staging .298: 11 hits
+ * → blocked). Batch starts are paced separately, under that bucket.
+ */
+export const KEY_REQUEST_BATCH_PACE_LIMIT = 8;
+export const KEY_REQUEST_BATCH_PACE_WINDOW_MS = 10_000;
 /** Cadence of the all-servers background re-evaluation (see Dashboard). */
 export const PREFETCH_TICK_MS = 5 * 60_000;
 /** A channel asked about inside this window is not asked again by an event
@@ -322,6 +331,7 @@ export function planKeyPrefetch(args: PlanArgs): PrefetchPlan {
  */
 export class KeyAskLimiter {
     private stamps: number[] = [];
+    private batchStamps: number[] = [];
     private readonly backoff: HandshakeBackoff;
     private readonly now: () => number;
 
@@ -341,6 +351,23 @@ export class KeyAskLimiter {
     record(now: number = this.now()): void {
         this.prune(now);
         this.stamps.push(now);
+    }
+
+    /** A BATCH POST is starting (it also records() like any request). */
+    recordBatch(now: number = this.now()): void {
+        this.pruneBatch(now);
+        this.batchStamps.push(now);
+    }
+
+    private pruneBatch(now: number): void {
+        while (this.batchStamps.length && now - this.batchStamps[0] >= KEY_REQUEST_BATCH_PACE_WINDOW_MS) this.batchStamps.shift();
+    }
+
+    /** How long until a BATCH POST may start under the batch route's own bucket (0 = now). */
+    batchWaitMs(now: number = this.now()): number {
+        this.pruneBatch(now);
+        if (this.batchStamps.length < KEY_REQUEST_BATCH_PACE_LIMIT) return 0;
+        return Math.max(1, this.batchStamps[0] + KEY_REQUEST_BATCH_PACE_WINDOW_MS - now);
     }
 
     /** The API answered 429 (optionally with its Retry-After). */
@@ -560,7 +587,14 @@ export class KeyAskQueue {
                 continue;
             }
             const item = this.next()!;
-            const wait = this.deps.limiter.waitMs(item.priority === 'forced', this.now());
+            let wait = this.deps.limiter.waitMs(item.priority === 'forced', this.now());
+            // This send would be a batch (another ask of the same server is
+            // queued): it must also fit the batch route's own bucket. Waiting
+            // lets more of that server's asks join the same call.
+            if (wait === 0 && this.deps.sendMany && !this.batchUnsupported
+                && [...this.items.values()].some(e => e !== item && e.serverId === item.serverId)) {
+                wait = this.deps.limiter.batchWaitMs(this.now());
+            }
             if (wait > 0) {
                 await this.sleep(Math.min(wait, KEY_ASK_QUEUE_SLEEP_SLICE_MS));
                 continue;
@@ -588,6 +622,8 @@ export class KeyAskQueue {
                     batch.push(e);
                 }
                 if (batch.length > 1) {
+                    // Stamped here, synchronously: the next loop turn must see it.
+                    this.deps.limiter.recordBatch(this.now());
                     const sendingMany = (async () => {
                         let outcomes: KeyAskOutcome[] | null;
                         try { outcomes = await this.deps.sendMany!(batch); } catch { outcomes = batch.map(() => 'failed' as const); }

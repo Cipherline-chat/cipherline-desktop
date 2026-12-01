@@ -24,11 +24,13 @@ import {
 } from '../utils/ownDeviceLedger';
 import type { SenderVerdict } from '../utils/senderTrust';
 import { dismissHeld } from '../utils/newDeviceHold';
+import { publishedDevicesFor } from '../utils/publishedDeviceSets';
 import {
     getDeviceVerification,
     markVerified,
     acknowledgeKeyChange,
     getKnownDevices,
+    activePins,
 } from '../utils/keyVerification';
 
 interface Props {
@@ -351,7 +353,9 @@ export const SafetyVerificationModal: React.FC<Props> = ({
          */
         const showPinnedVerifiedInstead = async (localPub: string | null): Promise<boolean> => {
             try {
-                const known = getKnownDevices(myUserId, remoteUserId);
+                // Devices the contact still has: the offline all-clear must count what the
+                // online one does, not every device id this client ever pinned.
+                const known = activePins(getKnownDevices(myUserId, remoteUserId), publishedDevicesFor(remoteUserId));
                 const pinned = Object.entries(known)
                     .map(([deviceId, rec]) => ({
                         deviceId, pub: rec.pub, verified: rec.verified, legacy: isLegacyVerified(rec),

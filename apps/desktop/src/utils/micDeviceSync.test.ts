@@ -220,6 +220,8 @@ class FakeOs {
     failNextGum = 0;
     /** A platform that ignores the processing constraints (flags stay at Chromium's ON defaults). */
     ignoreFlags = false;
+    /** Windows mic mute / a hardware mute key: every capture opened while it is on is born muted. */
+    hardMute = false;
     get defaultMic() { return this.mics.find(m => m.id === this.defaultId)!; }
     enumerate = async (): Promise<MediaDeviceInfo[]> => {
         const live = this.mics.filter(m => m.present);
@@ -230,6 +232,7 @@ class FakeOs {
     };
     getUserMedia(deviceId: unknown, constraints: MediaTrackConstraints = {}): FakeMst {
         const t = this.open(deviceId);
+        t.muted = this.hardMute;
         t.constraints = { ...constraints, deviceId: deviceId as ConstrainDOMString };
         if (!this.ignoreFlags) t.latchFlags();
         return t;
@@ -1077,5 +1080,78 @@ describe('the join opens the picked mic with {exact}', () => {
         const esm = readFileSync(join(dirname(req.resolve('livekit-client')), 'livekit-client.esm.mjs'), 'utf8');
         // createLocalTracks: "if the user passes a device id as a string, we default to exact match"
         expect(esm).toMatch(/internalOptions\.audio\.deviceId = \{\s*exact: deviceId\s*\}/);
+    });
+});
+
+describe('an OS / hardware-muted mic must not loop the capture restart (2026-11-27 toast spam)', () => {
+    beforeEach(() => { vi.useFakeTimers(); clearCallEvents(); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it('pure: track_muted is a one-shot per mute episode', () => {
+        const muted = { readyState: 'live', muted: true, groupId: 'g-a' };
+        expect(decideMicReacquire(base({ capture: muted })).reason).toBe('track_muted');
+        expect(decideMicReacquire(base({ capture: muted, mutedRecoveryTried: true })).reacquire).toBe(false);
+        // an ended capture is still always recovered, tried or not
+        expect(decideMicReacquire(base({ capture: { ...muted, readyState: 'ended' }, mutedRecoveryTried: true })).reason).toBe('track_ended');
+        // an explicit force still wins
+        expect(decideMicReacquire(base({ capture: muted, mutedRecoveryTried: true, force: 'setting_changed' })).reason).toBe('setting_changed');
+    });
+
+    it('a mic that stays muted after the re-open is restarted ONCE, not on every restart->verify->sync', async () => {
+        const { os, track, sync } = setup();
+        sync.setApplied('default');
+        await sync.seed();
+        os.hardMute = true;
+        track._mediaStreamTrack.muted = true;
+        track._mediaStreamTrack.fire('mute');
+        // SidebarConference's onRestarted re-runs watchCapture() + verify() after EVERY restart;
+        // model 20 such rounds plus the new capture's own mute event.
+        for (let i = 0; i < 20; i++) {
+            await settle();
+            sync.watchCapture();
+            sync.verify();
+            track._mediaStreamTrack.fire('mute');
+        }
+        await settle();
+        expect(track.restarts).toBe(1);
+        expect(os.gumCalls.length).toBe(2); // the join + the single recovery
+    });
+
+    it('un-muting re-arms the recovery: a LATER OS mute is handled again', async () => {
+        const { os, track, sync } = setup();
+        sync.setApplied('default');
+        await sync.seed();
+        os.hardMute = true;
+        track._mediaStreamTrack.muted = true;
+        track._mediaStreamTrack.fire('mute');
+        await settle();
+        expect(track.restarts).toBe(1);
+        // user un-mutes at the OS: capture reports unmuted, 'unmute' event
+        os.hardMute = false;
+        track._mediaStreamTrack.muted = false;
+        track._mediaStreamTrack.fire('unmute');
+        await settle();
+        expect(track.restarts).toBe(1);
+        // muted again later, source-side
+        track._mediaStreamTrack.muted = true;
+        track._mediaStreamTrack.fire('mute');
+        await settle();
+        expect(track.restarts).toBe(2);
+    });
+
+    it('a dead (ended) capture is still recovered while the OS mute is on', async () => {
+        const { os, track, sync } = setup();
+        sync.setApplied('default');
+        await sync.seed();
+        os.hardMute = true;
+        track._mediaStreamTrack.muted = true;
+        track._mediaStreamTrack.fire('mute');
+        await settle();
+        expect(track.restarts).toBe(1);
+        const cur = track._mediaStreamTrack;
+        cur.readyState = 'ended';
+        cur.fire('ended');
+        await settle();
+        expect(track.restarts).toBe(2);
     });
 });

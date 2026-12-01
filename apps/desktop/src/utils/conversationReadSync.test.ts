@@ -295,6 +295,6 @@ describe('wiring guards (Dashboard.tsx is not mountable under vitest, so scan th
     it('self-read events are a drained queue, not a single slot', () => {
         expect(rt).toContain('const [selfReadEvents, setSelfReadEvents] = useState<SelfReadEvent[]>([]);');
         expect(rt).not.toMatch(/useState<\{\s*conversation_id: string;\s*last_read_message_id/);
-        expect(dash).toMatch(/setSelfReadEvents\(\[\]\)/);
+        expect(dash).toMatch(/setSelfReadEvents\(prev => withoutHandledEvents\(prev, events\)\)/); // drained by identity, never setSelfReadEvents([])
     });
 });

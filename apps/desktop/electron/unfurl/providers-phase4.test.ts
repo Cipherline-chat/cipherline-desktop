@@ -51,6 +51,10 @@ describe('provider links', () => {
 
     it('TikTok: video links carry the id; short links do not', () => {
         expect(tikTokRefOf('https://www.tiktok.com/@scout2015/video/6718335390845095173')).toEqual({ id: '6718335390845095173', handle: 'scout2015', short: false });
+        expect(tikTokRefOf('https://www.tiktok.com/@/video/7431693183202888993?_r=1')).toEqual({ id: '7431693183202888993', handle: null, short: false });
+        expect(tikTokRefOf('https://www.tiktok.com/@/video/123')).toBeNull();
+        expect(tikTokRefOf('https://www.tiktok.com/@/photo/7431693183202888993')).toBeNull();
+        expect(tikTokRefOf('https://www.tiktok.com/@@/video/7431693183202888993')).toBeNull();
         expect(tikTokRefOf('https://vm.tiktok.com/ZMabcdEF/')).toEqual({ id: null, handle: null, short: true });
         expect(tikTokRefOf('https://www.tiktok.com/t/ZTabc123/')).toEqual({ id: null, handle: null, short: true });
         expect(tikTokRefOf('https://www.tiktok.com/@scout2015')).toBeNull();

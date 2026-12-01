@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, desktopCapturer, session, dialog, net, powerMonitor, shell, globalShortcut, Menu, MenuItem, clipboard, nativeImage, systemPreferences, screen, sharedTexture, powerSaveBlocker } from 'electron';
+import { app, BrowserWindow, Notification, ipcMain, desktopCapturer, session, dialog, net, powerMonitor, shell, globalShortcut, Menu, MenuItem, clipboard, nativeImage, systemPreferences, screen, sharedTexture, powerSaveBlocker } from 'electron';
 // clmedia:// (link-embed media streaming, electron/media-embed/media-protocol.ts).
 import { protocol } from 'electron';
 import {
@@ -173,7 +173,7 @@ import {
 import { setXdgAutostart, reconcileXdgAutostart } from './linux-autostart';
 import { ensureMainDesktopEntry, MAIN_DESKTOP_FILE } from './linux-identity';
 import { encryptForDevices, decryptWithRetainedSpks, encryptChannelMessage, decryptChannelMessage, flushReplayCache, type DevicePub } from './e2ee-engine';
-import { setChannelKey, getChannelKey, getLatestEpoch, getLatestEpochRotatesAt, isValidChannelId, listChannelEpochs, rotateChannelKey, pruneOldKeys, getChannelKeyFingerprint, listChannelEpochFingerprints, discardChannelKey, setProtectedEpochs } from './channel-keys';
+import { setChannelKey, getChannelKey, getLatestEpoch, getLatestEpochRotatesAt, isValidChannelId, listChannelEpochs, rotateChannelKey, pruneOldKeys, getChannelKeyFingerprint, listChannelEpochFingerprints, discardChannelKey, discardChannelKeyIfFingerprint, setProtectedEpochs } from './channel-keys';
 import { installerSplashHtml } from './installer-splash';
 import { shouldGiveUpOnCrashLoop } from './crashLoopPolicy';
 import { watchLinuxScreenLock } from './linux-screensaver';
@@ -295,6 +295,7 @@ import { UncleanLedgerStore, UNCLEAN_LEDGER_FILE, judgeUncleanExit, suppressedCo
 import { SessionLifecycle, crashRecordFor, type CrashEvent, type QuitTrigger } from './session-lifecycle';
 import { beginLinkSession, bindLinkSession, openActiveLinkSession, endLinkSession, sealLinkGrant, type LinkGrantPayload } from './link-grant';
 import { createNearBridge, NEAR_ACTIONS } from './near-bridge';
+import { sweepNearSpool } from './near-spool';
 import { createNearTrail } from './near-diag';
 import { resolveNearHelper } from './near-helper-path';
 import { resolveWinHelper } from './win-helper-path';
@@ -1216,6 +1217,8 @@ if (process.platform === 'linux') {
 }
 
 let mainWindow: BrowserWindow | null = null;
+/** Set once the near bridge exists: the page that drives an own-device transfer was reloaded or died (see `NearBridge.rendererLost`). */
+let nearRendererLost: (() => boolean) | null = null;
 
 // ── Interface size (Settings → Accessibility; electron/ui-scale.ts) ─────────
 // Main window only. Created on first use, after the SecureStore barrier (the
@@ -2135,6 +2138,8 @@ async function createWindow(csp: string, startHidden = false, unmapped = false) 
   // put the gaming-video priority boost back now rather than waiting for a
   // `call:set-media-active false` that will never come.
   mainWindow.webContents.on('did-navigate', () => syncCallPriority({ inCall: false, sharing: false, cameraLive: false }));
+  // a reloaded / recovered page has no transfer runner any more: end the engine's session instead of leaving the other device waiting
+  mainWindow.webContents.on('did-navigate', () => { try { nearRendererLost?.(); } catch { /* best effort */ } });
   // A reloaded page has no share: nothing may keep capturing audio for it.
   mainWindow.webContents.on('did-navigate', () => {
     captureConsent.endShare(mainContentsId);
@@ -2152,6 +2157,15 @@ async function createWindow(csp: string, startHidden = false, unmapped = false) 
     // Crash reporter: a pending record the reloaded renderer offers to send.
     // Recording only — the recovery behaviour below is unchanged.
     recordCrash({ source: 'render-process-gone', details });
+    // A transfer the page was driving ends NOW (not only when a reload navigates: the crash-loop guard below may not reload at all),
+    // so the other device is told at once instead of waiting out its own timeout.
+    try {
+      if (nearRendererLost?.() && !sessionLifecycle.isQuitting) {
+        // The recovery reload below comes back with no transfer UI, so say why it stopped. Nothing restarts the preparation by itself:
+        // a transfer begins only from the holder's own "Send history" click.
+        new Notification({ title: 'History transfer stopped', body: 'Cipherline ran out of memory while preparing your history. Nothing was changed. Start the transfer again from your other device.' }).show();
+      }
+    } catch { /* best effort */ }
 
     if (IS_SMOKE_TEST) return; // a dialog/reload loop would hang CI
     // Quitting: the renderer going away is the point — no reload, no dialog.
@@ -3826,6 +3840,16 @@ app.whenReady().then(async () => {
         platform: process.platform === 'darwin' ? 'mac' : process.platform === 'win32' ? 'windows' : 'linux',
       }),
       resolveReadable: (p) => rendererPath('backup-read', p),
+      // the same two headers the renderer's axios stamps on every call (`utils/httpBootstrap.ts`); `verify-step-up` is behind both guards
+      clientHeaders: () => {
+        const h: Record<string, string> = { 'X-Cipherline-Version': app.getVersion() };
+        if (ATTEST_SECRET) {
+          const ts = Math.floor(Date.now() / 1000).toString();
+          const sig = nodeCrypto.createHmac('sha256', ATTEST_SECRET).update(ts).digest('hex');
+          h['X-Cipherline-Attest'] = Buffer.from(`${ts}:${sig}`, 'utf8').toString('base64');
+        }
+        return h;
+      },
       http: async (method, url, headers, body) => {
         const res = await net.fetch(url, {
           method,
@@ -3847,7 +3871,12 @@ app.whenReady().then(async () => {
       ipcMain.handle(`near:${action}`, (_e, ...args: unknown[]) => nearBridge.invoke(action, args));
     }
     ipcMain.handle('near:gate-submit', (_e, ticket: unknown, value: unknown) => nearBridge.gateSubmit(ticket, value));
+    ipcMain.handle('near:trace', (_e, fields: unknown) => nearBridge.trace(fields));
     ipcMain.handle('near:gate-cancel', (_e, ticket: unknown) => nearBridge.gateCancel(ticket));
+    // The page that drives a transfer is gone (crash, reload): end the engine's session AND remove the half-built spool it left.
+    const nearSpoolDir = path.join(app.getPath('userData'), 'backup-staging');
+    nearRendererLost = () => { const ended = nearBridge.rendererLost(); void sweepNearSpool(nearSpoolDir); return ended; };
+    void sweepNearSpool(nearSpoolDir); // a crash that took the whole app down
     app.on('before-quit', () => nearBridge.shutdown());
   }
 
@@ -4107,6 +4136,16 @@ app.whenReady().then(async () => {
   ipcMain.handle('channel:discard-key', async (event, channelId: string, epoch: number) => {
     discardChannelKey(channelId, epoch);
     await secureStore.whenDurable();
+  });
+
+  // Atomic "discard only if it is still MY key" (rotation loser): see discardChannelKeyIfFingerprint.
+  ipcMain.handle('channel:discard-key-if-fingerprint', async (event, channelId: unknown, epoch: unknown, fingerprintB64: unknown) => {
+    if (typeof channelId !== 'string' || !isValidChannelId(channelId)) return false;
+    if (typeof epoch !== 'number' || !Number.isSafeInteger(epoch) || epoch < 1) return false;
+    if (typeof fingerprintB64 !== 'string' || fingerprintB64.length === 0 || fingerprintB64.length > 128) return false;
+    const discarded = discardChannelKeyIfFingerprint(channelId, epoch, fingerprintB64);
+    if (discarded) await secureStore.whenDurable();
+    return discarded;
   });
 
   /**

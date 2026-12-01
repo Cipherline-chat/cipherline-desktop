@@ -49,6 +49,14 @@ interface DeviceRecord {
     sv?: number;
     /** When the codes were last compared (ms). Drives the one-year re-check nudge. */
     verified_at?: number;
+    /**
+     * When the server's complete device listing for this contact last stopped
+     * naming this device (and this key). Set ONLY on a VERIFIED record: it keeps
+     * the vouch (so the F1 / new-device checks still know the contact has a
+     * verified key) while the badge stops counting a device that no longer
+     * exists. Cleared if the same key is listed again. See `reconcileWithPublished`.
+     */
+    gone_at?: number;
 }
 
 interface V2Store {
@@ -385,4 +393,93 @@ export function getStoredPub(myUserId: string, theirUserId: string, deviceId?: s
  *  to show one safety number per known device instead of just the first. */
 export function getKnownDevices(myUserId: string, theirUserId: string): Record<string, DeviceRecord> {
     return readStore(myUserId, theirUserId).devices;
+}
+
+/**
+ * Is this pin one of the devices the server currently lists for the contact?
+ * Listed = the device id is in the listing (even under a DIFFERENT key: that
+ * is a key change on a live device, and must stay visible as one) OR some
+ * listed device carries this exact pub (covers pub-bucket records pinned before
+ * `sd` existed, which are keyed `pub:...` rather than by device id).
+ */
+export function isPinListed(
+    deviceId: string,
+    rec: { pub: string },
+    published: Record<string, string>,
+): boolean {
+    if (Object.prototype.hasOwnProperty.call(published, deviceId)) return true;
+    for (const pub of Object.values(published)) if (pub === rec.pub) return true;
+    return false;
+}
+
+/**
+ * The pins that describe a device the contact still HAS: what the verification
+ * badge counts. Without a published listing yet (`null`) only the records
+ * already known to be gone are dropped. Pure; never writes.
+ */
+export function activePins<T extends { pub: string; gone_at?: number }>(
+    records: Record<string, T>,
+    published: Record<string, string> | null | undefined,
+): Record<string, T> {
+    const out: Record<string, T> = {};
+    for (const [id, rec] of Object.entries(records)) {
+        if (rec.gone_at !== undefined) {
+            // Gone, unless the listing shows it is back (same key, or same id).
+            if (!published || !isPinListed(id, rec, published)) continue;
+        } else if (published && !isPinListed(id, rec, published)) {
+            continue;
+        }
+        out[id] = rec;
+    }
+    return out;
+}
+
+/**
+ * Follow the server's COMPLETE active device list for a contact (the caller
+ * passes only listings that are complete per user; see `publishedDeviceSets`).
+ *
+ * The pin store is append-only by construction (one record per device id ever
+ * seen), so a contact who reinstalls, or re-registers the same machine, left a
+ * dead record behind for every old device id, and the badge counted them all:
+ * "5 of 14 devices verified" while the modal, which reads the live listing,
+ * showed 5.
+ *
+ *   • Not listed, never verified  -> DELETED. It vouches for nothing, and a
+ *     device that returns is simply first-contact again.
+ *   • Not listed, verified        -> KEPT, stamped `gone_at`. Deleting a vouch
+ *     because a server response stopped mentioning the key would let a hostile
+ *     server erase a contact's verified state just by unlisting the device and
+ *     listing its own: with no verified key left, the new-device hold and the
+ *     F1 check would both go quiet. The badge ignores gone records; the checks
+ *     still see them.
+ *   • Listed again with the same key -> `gone_at` cleared, verification intact.
+ *     Listed under the same id with a DIFFERENT key is untouched here: it is a
+ *     key change and the existing rules (`isKeyChanged`) own it.
+ *
+ * Never creates or upgrades a record, never sets `verified`: a server response
+ * can only lower what the badge counts, never seed or raise trust. An empty
+ * listing is not "no devices" and changes nothing.
+ */
+export function reconcileWithPublished(
+    myUserId: string,
+    theirUserId: string,
+    published: Record<string, string> | null | undefined,
+    now: number = Date.now(),
+): { removed: number; retired: number; revived: number } {
+    const result = { removed: 0, retired: 0, revived: 0 };
+    if (!published || !Object.keys(published).length) return result;
+    const store = readStore(myUserId, theirUserId);
+    for (const [id, rec] of Object.entries(store.devices)) {
+        if (isPinListed(id, rec, published)) {
+            if (rec.gone_at !== undefined) { delete rec.gone_at; result.revived++; }
+        } else if (!rec.verified) {
+            delete store.devices[id];
+            result.removed++;
+        } else if (rec.gone_at === undefined) {
+            rec.gone_at = now;
+            result.retired++;
+        }
+    }
+    if (result.removed || result.retired || result.revived) writeStore(myUserId, theirUserId, store);
+    return result;
 }

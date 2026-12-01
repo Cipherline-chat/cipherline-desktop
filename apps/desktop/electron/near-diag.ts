@@ -17,6 +17,7 @@
  *   approve result=approved|cancelled|failed / refuse / cancel
  *   capabilities usable=<0|1> peer_usable=<0|1> plan=... elig= wifi= eth= unk= filt= virt= vpn= unres=
  *   lan same_subnet=<0|1> dials=<n> result=<dial result> fail=<cause>
+ *   prepare stage=start|progress|done|failed|aborted msgs= msgs_total= atts= atts_total= left_out= bytes= ms= heap_mb=   (sender's container build; page-reported)
  *   transfer bytes= bytes_total= recs= recs_total= tries=
  *   outcome role= state= cause= code=
  * NEVER: an IP address, a MAC, an SSID, an adapter or device name, a user id, a token or any message content. Enforced twice: every field
@@ -57,7 +58,7 @@ const SCHEMA: Record<string, ReadonlySet<string> | 'int' | 'bool'> = {
     role: words('sender', 'receiver', 'none'),
     state: STATES,
     type: words('near_offer', 'near_answer'),
-    result: words('offer', 'replaced', 'busy', 'ignored', 'routed', 'approved', 'cancelled', 'failed', 'ok', 'wrong', 'locked', 'other', ...LAN_RESULTS),
+    result: words('offer', 'replaced', 'busy', 'ignored', 'routed', 'approved', 'cancelled', 'failed', 'ok', 'wrong', 'used', 'locked', 'other', ...LAN_RESULTS),
     method: words('password', 'totp'),
     verdict: words('approved', 'declined'),
     why: words('submit', 'timeout', 'cancel', 'session_end', 'no_binary', 'spawn_failed', 'not_ready', 'handshake'),
@@ -69,6 +70,8 @@ const SCHEMA: Record<string, ReadonlySet<string> | 'int' | 'bool'> = {
     exit: 'int',
     usable: 'bool', peer_usable: 'bool', same_subnet: 'bool',
     elig: 'int', wifi: 'int', eth: 'int', unk: 'int', filt: 'int', virt: 'int', vpn: 'int', unres: 'int',
+    stage: words('start', 'progress', 'done', 'failed', 'aborted'),
+    msgs: 'int', msgs_total: 'int', atts: 'int', atts_total: 'int', left_out: 'int', ms: 'int', heap_mb: 'int', recs_built: 'int',
     dials: 'int', bytes: 'int', bytes_total: 'int', recs: 'int', recs_total: 'int', tries: 'int',
 };
 /** Detail the freeze monitor accepts (`DETAIL_RE`) is checked again there; this is the budget we stay under. */
@@ -76,7 +79,7 @@ const MAX_DETAIL = 200;
 const STEPS = new Set([
     'helper_spawned', 'helper_ready', 'helper_exited', 'helper_unavailable', 'request', 'request_failed', 'offer_sent', 'answer_sent', 'offer_received', 'answer_received',
     'state', 'sheet_shown', 'prompt_shown', 'prompt_unavailable', 'password_result', 'prompt_closed', 'approve', 'refuse', 'cancel',
-    'capabilities', 'lan', 'transfer', 'outcome',
+    'capabilities', 'lan', 'transfer', 'outcome', 'prepare',
 ]);
 
 /** `k=v k=v` for the fields that pass their schema; '' when none. Exported for the tests. */

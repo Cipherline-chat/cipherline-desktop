@@ -80,6 +80,8 @@ vi.mock('../utils/keyVerification', () => ({
     },
     markVerified: (...a: unknown[]) => markVerified(...a),
     acknowledgeKeyChange: (...a: unknown[]) => acknowledgeKeyChange(...a),
+    // The real one filters to devices the contact still has; no listing is published in this suite.
+    activePins: <T,>(records: T) => records,
     getKnownDevices: () => Object.fromEntries(
         Object.entries(pinStore).map(([k, v]) => [k, { ...v, first_seen: 1, last_seen: 1 }]),
     ),

@@ -94,7 +94,26 @@ export interface PreparedEmbed {
     copy?: { blob: Blob; mime: string };
     /** How the copy went ('ok', 'too-large', 'failed', …). Dev / harness only. */
     copyResult?: string;
+    /**
+     * 2026-11-28 (embed-reliability): this preview is what was left after a
+     * TRANSIENT failure (main's unfurl failed / timed out, or came back
+     * `transient`: degraded, no picture). Not the answer: useComposerEmbeds
+     * builds it again on its next use after a short pause, and the composer
+     * offers Retry. Never sent.
+     */
+    transient?: true;
 }
+
+/**
+ * prepareLinkEmbed found NOTHING to show because of a transient failure, for a
+ * link whose reader-side embed is built from the link alone (TikTok, Twitch,
+ * YouTube, clips: minimalPrepared is null for them). Unlike `null` ("this link
+ * has no preview"), it is worth asking again: useComposerEmbeds shows a failed
+ * chip with Retry and does not remember it as the answer.
+ */
+export interface PrepareFailed { url: string; failed: true }
+export type PrepareOutcome = PreparedEmbed | PrepareFailed | null;
+export const isPrepareFailed = (o: PrepareOutcome | undefined): o is PrepareFailed => !!o && (o as PrepareFailed).failed === true;
 
 /**
  * The links of `text` that may get a sender-built preview, in order. Never a
@@ -166,13 +185,31 @@ async function minimalWithPicture(url: string, deps: PrepareDeps): Promise<Prepa
     return thumb ? { ...m, thumb } : m;
 }
 
-/** One link → a prepared preview, or null when there is nothing worth showing. Never throws. */
+/** A transient failure: the minimal card marked `transient` (worth building again), else PrepareFailed. */
+async function failedOutcome(url: string, deps: PrepareDeps): Promise<PreparedEmbed | PrepareFailed> {
+    const m = await minimalWithPicture(url, deps);
+    return m ? { ...m, transient: true } : { url, failed: true };
+}
+
+/** One link → a prepared preview, or null when there is nothing worth showing. Never throws. (prepareLinkOutcome without PrepareFailed.) */
 export async function prepareLinkEmbed(url: string, unfurl: UnfurlFn | undefined = typeof window !== 'undefined' ? window.electronAPI?.unfurlLink : undefined, deps: PrepareDeps = {}): Promise<PreparedEmbed | null> {
+    const o = await prepareLinkOutcome(url, unfurl, deps);
+    return isPrepareFailed(o) ? null : o;
+}
+
+/**
+ * One link → a prepared preview; null when there is nothing worth showing;
+ * PrepareFailed when there is nothing BECAUSE of a passing failure (main's
+ * unfurl threw or answered `failed`). What the composer uses
+ * (useComposerEmbeds). Never throws.
+ */
+export async function prepareLinkOutcome(url: string, unfurl: UnfurlFn | undefined = typeof window !== 'undefined' ? window.electronAPI?.unfurlLink : undefined, deps: PrepareDeps = {}): Promise<PrepareOutcome> {
     if (/^http:\/\//i.test(url)) return minimalWithPicture(url, deps);
     if (!unfurl) return null;
     let res: Awaited<ReturnType<NonNullable<UnfurlFn>>>;
-    try { res = await unfurl(url); } catch { return minimalWithPicture(url, deps); }
-    if (!res || !res.ok) return minimalWithPicture(url, deps);
+    try { res = await unfurl(url); } catch { return failedOutcome(url, deps); }
+    if (!res || (!res.ok && res.reason === 'failed')) return failedOutcome(url, deps);
+    if (!res.ok) return minimalWithPicture(url, deps);
     const draft = { ...res.embed, url };
     // Pictures are only ever ours (re-encoded here), never main's or a page's.
     for (const k of ['thumb', 'author_icon', 'images'] as const) delete (draft as Record<string, unknown>)[k];
@@ -202,7 +239,7 @@ export async function prepareLinkEmbed(url: string, unfurl: UnfurlFn | undefined
     const usable = thumb && !thumb.flat ? thumb : null;
     const media = embed.media;
     const frame = media && media.mime.startsWith('video/') ? { pageUrl: url, mediaUrl: media.url } : undefined;
-    const r = res as { snapshot?: unknown; snapshotable?: unknown; copy?: unknown };
+    const r = res as { snapshot?: unknown; snapshotable?: unknown; copy?: unknown; transient?: unknown };
     const snapshotOk = r.snapshot === true || r.snapshotable === true;
     // An expiring link: main offers a copy of the file (fetched in completePicture).
     const offer = r.copy && typeof r.copy === 'object' && typeof (r.copy as { mime?: unknown }).mime === 'string' && media
@@ -224,6 +261,7 @@ export async function prepareLinkEmbed(url: string, unfurl: UnfurlFn | undefined
         ...(pending ? { snapshot: 'pending' as const } : {}),
         ...(frame ? { frame } : {}),
         ...(snapshotOk ? { snapshotOk: true as const } : {}),
+        ...(r.transient === true ? { transient: true as const } : {}),
     };
 }
 
@@ -420,18 +458,26 @@ async function copyFileFor(p: PreparedEmbed, upload: ThumbUploader | null, budge
  * until `deadlineMs`), then finalized within what is left of the same budget
  * (at least 300 ms for the thumbnail uploads). The whole send waits at most
  * about `deadlineMs`.
+ *
+ * `take` reports through its third argument the links that go out with
+ * NOTHING now but whose preview is still building (2026-11-28,
+ * embed-reliability: a TikTok / YouTube / Twitch / clip link has no minimal
+ * card, so before this a slow unfurl sent the message without its preview and
+ * never attached it: the owner's "TikToks won't load, but if they do it again
+ * it will work"). They are late like the rest: `onLate` attaches them.
  */
 export async function takeAndFinalize(
     text: string,
-    take: (text: string, deadlineMs: number) => Promise<PreparedEmbed[]>,
+    take: (text: string, deadlineMs: number, onLateOnly?: (url: string) => void) => Promise<PreparedEmbed[]>,
     upload: ThumbUploader | null,
     deadlineMs: number,
     /** The links whose better preview is still coming (PreparedEmbed.late): the caller attaches it later. */
     onLate?: (urls: string[]) => void,
 ): Promise<LinkEmbed[]> {
     const t0 = Date.now();
-    const prepared = await take(text, deadlineMs);
-    const late = prepared.filter((p) => p.late).map((p) => p.url);
+    const lateOnly: string[] = [];
+    const prepared = await take(text, deadlineMs, (u) => { if (!lateOnly.includes(u)) lateOnly.push(u); });
+    const late = [...prepared.filter((p) => p.late).map((p) => p.url), ...lateOnly.filter((u) => !prepared.some((p) => p.url === u))];
     if (prepared.length === 0) { if (late.length) onLate?.(late); return []; }
     const built = await finalizeEmbeds(text, prepared, upload, Math.max(300, deadlineMs - (Date.now() - t0)));
     // A copy whose upload missed the deadline goes out with the link; its upload keeps

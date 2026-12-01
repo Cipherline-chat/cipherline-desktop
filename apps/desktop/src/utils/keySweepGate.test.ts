@@ -203,13 +203,18 @@ describe('Dashboard wiring', () => {
         expect(fn).toContain('keySweepLedger.tryBeginSweep(serverId, sweepMode');
         // the claim must come BEFORE the GET it guards
         expect(fn.indexOf('tryBeginSweep')).toBeLessThan(fn.indexOf('/key-epochs'));
+        // …and so must the account-wide key-epochs budget (shared with the pull's arbitration)
+        expect(fn.indexOf('keyEpochsGate.tryTake()')).toBeGreaterThan(fn.indexOf('tryBeginSweep'));
+        expect(fn.indexOf('keyEpochsGate.tryTake()')).toBeLessThan(fn.indexOf('/key-epochs'));
+        expect(fn).toContain('keyEpochsGate.onError(e);');
+        expect(fn).toContain('epochArbitration.noteRead(serverId, serverEpochs);');
         expect(fn).toContain('keySweepLedger.noteEvaluated(');
         expect(fn).toContain('keySweepLedger.endSweep(serverId, { ok: false })');
     });
 
     it('a key install re-arms the sweep', () => {
         const fn = slice('const pullChannelKeysOnce = useCallback', '// ── Channel key backfill protocol');
-        expect(fn).toContain('keySweepLedger.invalidate(serverId)');
+        expect(fn).toMatch(/afterInstall: \(sid, installedChannels\) => \{[\s\S]{0,300}if \(installedChannels\.size > 0\) keySweepLedger\.invalidate\(sid\);/);
     });
 
     it('the 75 s timer asks the back-off before re-checking a server', () => {

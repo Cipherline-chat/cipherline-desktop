@@ -118,8 +118,11 @@ describe('fileKeyRequest: one shared view of the bucket, and a refused ask is no
     });
 
     it('a genuine re-ask after an undecryptable envelope is still its own path: maybeFileKeyRequest, never the planner\'s ledger', () => {
-        const pull = body('const pullChannelKeysOnce = useCallback', '// ── Channel key backfill protocol');
-        expect(pull).toContain('void channelKeyOpsRef.current.maybeFileKeyRequest(serverId, env.channel_id, [env.epoch]);');
+        // The pull lives in utils/channelKeyPull.ts; Dashboard hands it maybeFileKeyRequest.
+        const pullSrc = readFileSync(join(__dirname, '..', 'utils', 'channelKeyPull.ts'), 'utf8');
+        expect(pullSrc).toContain('void d.maybeFileKeyRequest(serverId, env.channel_id, [env.epoch]);');
+        expect(body('const pullChannelKeysOnce = useCallback', 'const pullChannelKeys = useCallback'))
+            .toContain('maybeFileKeyRequest: (sid, cid, epochs) => channelKeyOpsRef.current.maybeFileKeyRequest(sid, cid, epochs),');
         const maybe = body('const maybeFileKeyRequest = useCallback', 'const requestMissingChannelKeys = useCallback');
         expect(maybe).toContain('await fileKeyRequest(serverId, channelId, epochs);');
         expect(maybe).not.toContain('keyPrefetchLedger');
@@ -206,7 +209,7 @@ describe('holder side: any online device answers, whatever it has open (idle, hi
 
     it('a server:key_requested push schedules a serve for that server unconditionally (own device excepted)', () => {
         const fn = body('A member device just asked for keys we may hold', '}, [keyRequestedEvents]);');
-        expect(fn).toContain('coalesceKeyRequestEvents(keyRequestedEvents, deviceId)');
+        expect(fn).toContain('coalesceKeyRequestEvents(handledRequests, deviceId)');
         expect(fn).toContain('void serveKeyRequests(serverId);');
         for (const word of ui) expect(fn, word).not.toContain(word);
     });

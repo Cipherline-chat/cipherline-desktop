@@ -11,6 +11,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { AddressInfo } from 'net';
 import { unfurlLink } from './unfurl';
+import { unfurlSocial } from './social';
 import type { FetchDeps, RequestFn } from '../media-embed/pinned-fetch';
 
 const fx = (n: string) => fs.readFileSync(path.join(__dirname, '__fixtures__', 'providers', n), 'utf8');
@@ -21,7 +22,9 @@ let server: http.Server;
 let port = 0;
 const hits: { host: string; path: string; headers: http.IncomingHttpHeaders }[] = [];
 /** Per-test switches. */
-const mode = { twitchShellFirst: 0, syndicationDown: false, redditJsonBlocked: true, tiktokOEmbedFull: false, oldRedditJson: false };
+const mode = { twitchShellFirst: 0, syndicationDown: false, redditJsonBlocked: true, tiktokOEmbedFull: false, tiktokWalled: false, oldRedditJson: false,
+    /** 2026-11-28: the video page answers 503 this many times first / a 200 challenge page (no data script) this many times first / 503 always. */
+    tiktokPage503: 0, tiktokChallenge: 0, tiktokPageDown: false };
 
 beforeAll(async () => {
     server = http.createServer((req, res) => {
@@ -49,10 +52,29 @@ beforeAll(async () => {
         }
         if (host === 'pbs.twimg.com') return img();
         if (host === 'www.tiktok.com' && u.pathname === '/oembed') {
+            // The live shape: oEmbed refuses a short link (400) but answers for the video's own address.
+            if (/vm\.tiktok\.com/.test(u.searchParams.get('url') ?? '')) return send('application/json', '{"message":"Something went wrong","code":400}', 400);
             if (mode.tiktokOEmbedFull) return send('application/json', JSON.stringify({ ...JSON.parse(fx('tiktok-oembed.json')), title: 'From oEmbed', author_name: 'Scout', author_url: 'https://www.tiktok.com/@scout2015', thumbnail_url: 'https://p16-sign.tiktokcdn-us.com/cover.jpeg' }));
             return send('application/json', fx('tiktok-oembed.json'));
         }
-        if (host === 'www.tiktok.com' && u.pathname.startsWith('/@scout2015/video/')) return send('text/html', fx('tiktok-page.html'));
+        // A slow line: the page up to just past its data script, then the rest never comes (until the client gives up).
+        if (host === 'www.tiktok.com' && u.pathname.startsWith('/@slowtail/video/')) {
+            const page = fx('tiktok-page.html');
+            const cut = page.indexOf('</script>', page.indexOf('__UNIVERSAL_DATA_FOR_REHYDRATION__')) + 9;
+            res.writeHead(200, { 'content-type': 'text/html' });
+            res.write(page.slice(0, cut + 50));
+            const t = setTimeout(() => res.end(page.slice(cut + 50)), 3000);
+            res.on('close', () => clearTimeout(t));
+            return;
+        }
+        if (host === 'www.tiktok.com' && u.pathname.startsWith('/@scout2015/video/')) {
+            if (mode.tiktokPageDown) return send('text/html', '<html>busy</html>', 503);
+            if (mode.tiktokPage503 > 0) { mode.tiktokPage503--; return send('text/html', '<html>busy</html>', 503); }
+            if (mode.tiktokChallenge > 0) { mode.tiktokChallenge--; return send('text/html', '<!DOCTYPE html><html><head><title>Verify</title></head><body><div id="tiktok-verify-ele"></div></body></html>'); }
+            return send('text/html', fx('tiktok-page.html'));
+        }
+        if (host === 'www.tiktok.com' && u.pathname.startsWith('/@/video/')) return mode.tiktokWalled ? send('text/html', '<html>Verify to continue</html>', 403) : send('text/html', fx('tiktok-page.html'));
+        if (host === 'vm.tiktok.com' && mode.tiktokWalled) { res.writeHead(302, { location: 'https://www.tiktok.com/@/video/6718335390845095173?_r=1&_d=x' }); res.end(); return; }
         if (host === 'vm.tiktok.com') { res.writeHead(301, { location: 'https://www.tiktok.com/@scout2015/video/6718335390845095173?_r=1' }); res.end(); return; }
         if (/tiktokcdn(-us)?\.com$/.test(host)) return img();
         if (host === 'www.reddit.com' && u.pathname === '/oembed') return send('application/json', fx('reddit-oembed.json'));
@@ -70,6 +92,8 @@ beforeAll(async () => {
             return req.headers['user-agent'] === 'WhatsApp/2' ? send('text/html', liveFx('reddit-post-page.html')) : send('text/html', liveFx('reddit-post-page-blocked.html'));
         }
         if (host.endsWith('redd.it')) return img();
+        // x.com's own page gives nothing (an error status; an unrouted 500 would be a TRANSIENT failure, retry.ts).
+        if (host === 'x.com' || host === 'twitter.com') return send('text/html', '<html><head></head><body></body></html>', 404);
         send('text/plain', 'not routed', 500);
     });
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
@@ -187,6 +211,75 @@ describe('TikTok', () => {
     it('a short link: the id comes from where it redirects', async () => {
         const r = await run('https://vm.tiktok.com/ZMabcdEF/');
         expect(r.ok && r.embed.player).toEqual({ provider: 'tiktok', id: '6718335390845095173' });
+    });
+    // Live 2026-11-28: a short link lands on /@/video/<id> (EMPTY handle); from a phone's network the page may be a wall. The id is in the URL.
+    it('a short link landing on /@/video/<id> keeps its player when the video page is walled (403)', async () => {
+        mode.tiktokWalled = true;
+        try {
+            const r = await run('https://vm.tiktok.com/ZMabcdEF/');
+            expect(r.ok && r.embed.kind).toBe('player');
+            expect(r.ok && r.embed.player).toEqual({ provider: 'tiktok', id: '6718335390845095173' });
+            // oEmbed was asked for the video's own address, never the short link.
+            expect(hits.some((h) => h.path.startsWith('/oembed') && decodeURIComponent(h.path).includes('/@/video/6718335390845095173'))).toBe(true);
+        } finally { mode.tiktokWalled = false; }
+    });
+
+    // ── 2026-11-28, embed-reliability ("TikToks won't load but if they do it again it will work") ──
+    it('a short link: the chain stops at the redirect that names the video (the landing page is read ONCE, by the page read, not also by the resolve)', async () => {
+        const r = await run('https://vm.tiktok.com/ZMabcdEF/');
+        expect(r.ok && r.embed.title).toBe('Scramble up ur name & I’ll try to guess it😍❤️');
+        expect(hits.filter((h) => h.host === 'www.tiktok.com' && h.path.startsWith('/@scout2015/video/'))).toHaveLength(1);
+    });
+    it('the video page answers 503 once: retried, the full card (not a bare one), not transient', async () => {
+        mode.tiktokPage503 = 1;
+        try {
+            const r = await run('https://www.tiktok.com/@scout2015/video/6718335390845095173');
+            expect(r.ok).toBe(true);
+            if (!r.ok) return;
+            expect(r.embed.title).toBe('Scramble up ur name & I’ll try to guess it😍❤️');
+            expect(r.image).toBeDefined();
+            expect(r.transient).toBeUndefined();
+            expect(hits.filter((h) => h.path.startsWith('/@scout2015/video/'))).toHaveLength(2);
+        } finally { mode.tiktokPage503 = 0; }
+    });
+    it('a 200 challenge page (no data script) first: asked once more, the real page fills the card', async () => {
+        mode.tiktokChallenge = 1;
+        try {
+            const r = await run('https://www.tiktok.com/@scout2015/video/6718335390845095173');
+            expect(r.ok && r.embed.author).toBe('Scout, Suki & Stella');
+            expect(r.ok && r.image).toBeDefined();
+            expect(r.ok && r.transient).toBeFalsy();
+        } finally { mode.tiktokChallenge = 0; }
+    });
+    it('the page down every time: still a playable player from the link, marked transient (not cached, Retry offered)', async () => {
+        mode.tiktokPageDown = true;
+        try {
+            const r = await run('https://www.tiktok.com/@scout2015/video/6718335390845095173');
+            expect(r.ok).toBe(true);
+            if (!r.ok) return;
+            expect(r.embed).toMatchObject({ kind: 'player', title: 'TikTok video', player: { provider: 'tiktok', id: '6718335390845095173' } });
+            expect(r.image).toBeUndefined();
+            expect(r.transient).toBe(true);
+        } finally { mode.tiktokPageDown = false; }
+    });
+    it('a slow line: the page is still arriving at its deadline, but its data script is in: used (before: the whole read was thrown away)', async () => {
+        hits.length = 0;
+        const d = deps();
+        const r = await unfurlSocial('https://www.tiktok.com/@slowtail/video/6718335390845095173', {
+            fetchDeps: d.fetchDeps, sleep: d.sleep, fetchImage: async () => ({ bytes: new Uint8Array([1]), mime: 'image/jpeg' }),
+            timeoutMs: 2000, pageTimeoutMs: 400, htmlMaxBytes: 512 * 1024, jsonMaxBytes: 64 * 1024,
+        });
+        expect(r?.embed).toMatchObject({ title: 'Scramble up ur name & I’ll try to guess it😍❤️', author: 'Scout, Suki & Stella' });
+        expect(r?.image).toBeDefined();
+        expect(hits.filter((h) => h.path.startsWith('/@slowtail/'))).toHaveLength(1); // no retry needed
+    });
+    it('a walled (403) short link is an ANSWER, not transient: no retry of the 403', async () => {
+        mode.tiktokWalled = true;
+        try {
+            const r = await run('https://vm.tiktok.com/ZMabcdEF/');
+            expect(r.ok && r.transient).toBeFalsy();
+            expect(hits.filter((h) => h.path.startsWith('/@/video/') && h.headers['user-agent'] !== 'WhatsApp/2').length).toBeLessThanOrEqual(2);
+        } finally { mode.tiktokWalled = false; }
     });
 });
 

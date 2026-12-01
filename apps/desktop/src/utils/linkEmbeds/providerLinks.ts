@@ -101,6 +101,8 @@ export function tikTokRefOf(raw: unknown): TikTokRef | null {
     if (TIKTOK_SHORT_HOSTS.has(host)) return s.length === 1 && /^[A-Za-z0-9]{5,16}$/.test(s[0]) ? { id: null, handle: null, short: true } : null;
     if (!TIKTOK_HOSTS.has(host)) return null;
     if (s[0] === 't' && s.length === 2 && /^[A-Za-z0-9]{5,16}$/.test(s[1])) return { id: null, handle: null, short: true };
+    // `/@/video/<id>` (an EMPTY handle) is where a short share link redirects to (seen live 2026-11-28).
+    if (s.length === 3 && s[0] === '@' && s[1] === 'video' && /^\d{10,25}$/.test(s[2])) return { id: s[2], handle: null, short: false };
     if (s.length === 3 && /^@[A-Za-z0-9_.]{1,30}$/.test(s[0]) && s[1] === 'video' && /^\d{10,25}$/.test(s[2])) {
         return { id: s[2], handle: s[0].slice(1), short: false };
     }

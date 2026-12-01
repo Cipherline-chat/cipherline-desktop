@@ -160,6 +160,18 @@ describe('PhoneLinkController', () => {
         });
     });
 
+    it('a genuine authenticator code whose step was already spent keeps the form open with the server\'s own words (it is not a dead end)', async () => {
+        await withTimers(async () => {
+            const approve = vi.fn().mockRejectedValueOnce(axiosError(403, { error: 'totp_code_already_used', message: 'That code was just used. Wait for the next code in your authenticator app.', attempts_left: 4 }));
+            const c = new PhoneLinkController(makeDeps({ pollInvite: vi.fn().mockResolvedValue(JOINED), approve }));
+            await c.begin();
+            await vi.advanceTimersByTimeAsync(POLL_MS);
+            await c.approve('654321', { totp_code: '424242' });
+            expect(c.getSnapshot().phase).toBe('joined');
+            expect(c.getSnapshot().formError).toContain('That code was just used');
+        });
+    });
+
     it('refuses to seal anything if the server answered with a v1 (tokens) shape — this desktop never handles another device\'s tokens', async () => {
         await withTimers(async () => {
             const deps = makeDeps({

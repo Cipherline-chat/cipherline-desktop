@@ -236,7 +236,7 @@ export function verdictMessage(verdict: SenderVerdict, displayName: string): str
         case 'unrecognized_verified':
             return `This came from a device of ${displayName} that you have not verified, even though you have verified them before. Verify their new safety number before trusting it.`;
         case 'new_device':
-            return `${displayName} has a new device you have not verified, even though you have verified them before. Nothing is sent to them until you review it: verify their new safety number, or dismiss this warning to send anyway.`;
+            return `${displayName} has a new device you have not verified, even though you have verified them before. Your messages still reach it. Verify their new safety number to be sure it is really theirs, or dismiss this warning.`;
         case 'unattributed':
             return `${displayName}'s account does not publish the key this was signed with. Treat it as unverified — it may not be from them at all.`;
         default:

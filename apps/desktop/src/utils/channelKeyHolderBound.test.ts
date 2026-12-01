@@ -71,6 +71,9 @@ describe('Dashboard applies the bound to row-driven asks (the one path with no a
         expect(m![0]).toContain('!!reg?.undistributed?.has(e)');
         expect(dash).toContain('undistributed: new Set(serverEpochList.filter(e => e.undistributed === true).map(e => e.epoch)),');
     });
+    it('the key pull follow-ups use the batched viewer read', () => {
+        expect(dash).toContain('refreshViewersMany: (sid, cids) => refreshChannelViewersBatch(sid, cids, tokenForKeyTrafficRef.current),');
+    });
     it('the registry and pin refs are fed from the repair sweep and refreshProtectedEpochs', () => {
         expect(dash).toContain('epochRegistryRef.current.set(c.channel_id');
         expect(dash).toContain('pinnedEpochsRef.current.set(channelId');

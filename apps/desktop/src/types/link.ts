@@ -134,5 +134,7 @@ export const LINK_ERR = {
     TWO_FACTOR_REQUIRED: 'link_2fa_required',
     TWO_FACTOR_INVALID: 'link_2fa_invalid',
     WRONG_ACCOUNT: 'link_wrong_account',
+    /** Not a `link_*` code: the shared TOTP helper's label for a genuine code whose step was already spent. */
+    TOTP_CODE_ALREADY_USED: 'totp_code_already_used',
     CLIENT_TOO_OLD: 'link_client_too_old',
 } as const;

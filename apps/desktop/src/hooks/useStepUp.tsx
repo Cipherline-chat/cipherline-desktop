@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
+import { secondsUntilNextTotpStep } from '../utils/totpStep';
 import { StepUpModal } from '../components/StepUpModal';
 import {
     fetchStepUpMethod, verifyStepUp, StepUpError, STEP_UP_TTL_MS, type StepUpMethod,
@@ -91,7 +92,9 @@ export function useStepUp(opts: UseStepUpOptions = {}): UseStepUp {
             await verifyStepUp(token, method, value);
         } catch (err) {
             const kind = err instanceof StepUpError ? err.kind : 'unavailable';
-            const error = kind === 'rejected'
+            const error = kind === 'code_used'
+                ? `That code was just used. Wait for the next code in your authenticator app (about ${secondsUntilNextTotpStep()} s).`
+                : kind === 'rejected'
                 ? (method === 'totp' ? "That code didn't work. Try again." : "That password didn't work. Try again.")
                 : kind === 'rate_limited'
                     ? 'Too many attempts. Wait a few minutes and try again.'

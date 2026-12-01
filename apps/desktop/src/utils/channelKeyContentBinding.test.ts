@@ -33,9 +33,9 @@ describe('channelKeyContentMatchesEnvelope', () => {
 
 describe('wiring', () => {
     it('pullChannelKeysOnce checks the binding before installing, via the bounded-failure path', () => {
-        const src = readFileSync(join(__dirname, '../components/Dashboard.tsx'), 'utf8');
-        const start = src.indexOf('const pullChannelKeysOnce = useCallback(');
-        const body = src.slice(start, src.indexOf('const [keyPullFlight]', start));
+        // The pull moved out of Dashboard into utils/channelKeyPull.ts (2026-11-28).
+        const src = readFileSync(join(__dirname, '../utils/channelKeyPull.ts'), 'utf8');
+        const body = src.slice(src.indexOf('export async function runChannelKeyPull('));
         const check = body.indexOf('channelKeyContentMatchesEnvelope(content, env)');
         expect(check).toBeGreaterThan(-1);
         expect(check).toBeLessThan(body.indexOf('setChannelKey('));

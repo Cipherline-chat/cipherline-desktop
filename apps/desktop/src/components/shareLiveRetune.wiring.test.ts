@@ -52,7 +52,9 @@ describe('one applier for every live-share quality change', () => {
         expect(ap).toMatch(/retuneScreenShareInPlace\(track, resolution, frameRate, \{\s*step: shareResStepRef\.current, captured, viaPortal: viaPortalRef\.current,\s*\.\.\.\(viaPortalRef\.current \? \{[^}]*restoreListed: restoreListedRef\.current,[\s\S]*?asked: portalAskedRef\.current,[\s\S]*?\} : \{\}\),\s*\}\);/);
         expect(ap).toContain('currentShareRef.current = next;');
         expect(ap).toContain('setCurrentShare(next);');
-        expect(ap).toContain('updateScreenShareSession(next.sourceId, { requestedFps: next.frameRate, resolution: next.resolution });');
+        expect(ap).toContain('updateScreenShareSession(next.sourceId, { requestedFps: next.frameRate, resolution: next.resolution, ...(captureFps ? { captureFps } : {}) });');
+        // The capture ask follows the retune (report ef7cf43e read "capture asked for 38" on a share retuned to 60).
+        expect(ap).toContain('const captureFps = viaPortalRef.current ? portalAskedRef.current?.fps : captureFrameRateFor(next.frameRate);');
         expect(ap).toContain('shareParamsCtxRef.current = { options: next, codec };');
         expect(ap).toContain("logCallEvent('share_codec', ev.codec);");
         expect(ap).toContain("logCallEvent('share_clamp', ev.clamp);");

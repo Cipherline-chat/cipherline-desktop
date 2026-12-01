@@ -7,6 +7,7 @@ import { httpStatusOf } from '../utils/betaDiagnostics/sanitize';
 import { ensureNetworkReady } from '../utils/networkReady';
 import { failureCauseOf } from '../utils/networkError';
 import { isReportableTopupFailure, makeCancellableSleep, runTopupWithRetry } from '../utils/prekeyTopup';
+import { startVisibleInterval } from '../utils/visibleInterval';
 
 /** Below this many one-time prekeys on the server, the pool is genuinely low (the client tops up at 50). */
 const BETA_PREKEYS_LOW = 20;
@@ -174,7 +175,11 @@ export function useKeyRotation(enabled = true) {
         };
 
         void check();
-        const timer = setInterval(() => { void check(); }, KEY_STATUS_POLL_MS);
+        // Hidden windows skip the poll (and catch up when shown), unless a
+        // top-up is owed. The triggers below still fire either way.
+        const stopPoll = startVisibleInterval(() => { void check(); }, KEY_STATUS_POLL_MS, {
+            runWhileHidden: () => owed.current,
+        });
         // G3: extra, locally-derived triggers — WS reconnect, an inbound DM
         // that used none of our one-time prekeys, a draining pool. Spaced and
         // deferred (never dropped); see utils/prekeyHealth.ts.
@@ -185,7 +190,7 @@ export function useKeyRotation(enabled = true) {
         window.addEventListener('online', onOnline);
         return () => {
             cancelled = true;
-            clearInterval(timer);
+            stopPoll();
             window.removeEventListener('online', onOnline);
             cancelAll();
             unsubscribe();

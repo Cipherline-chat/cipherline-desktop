@@ -22,7 +22,7 @@ export interface TransferBannerView {
     /** Success banners hide themselves after 8 s (spec section 2). */
     autoHideMs: number | null;
     dismissible: boolean;
-    kind: 'moving' | 'interrupted' | 'paused' | 'applying' | 'done' | 'partial' | 'stopped' | 'gave_up';
+    kind: 'preparing' | 'moving' | 'interrupted' | 'paused' | 'applying' | 'done' | 'partial' | 'stopped' | 'gave_up';
 }
 
 export const SUCCESS_BANNER_MS = 8000;
@@ -41,6 +41,10 @@ export interface TransferViewCtx {
     stopped?: boolean;
     /** We stopped it: the other device never came back (`InterruptWatch`). */
     gaveUp?: boolean;
+    /** Sender: the container is still being built (no byte can move before it is done). */
+    prep?: { messages: number; totalMessages: number } | null;
+    /** Sender: attachments this transfer does not carry (the container ran out of time); said on the success line. */
+    attachmentsLeftOut?: number;
 }
 
 /** B7: how long / how many reconnects a dropped transfer is waited for before it is called dead. The host retries on its own and
@@ -83,6 +87,20 @@ export function transferBannerView(snap: NearSnapshot, ctx: TransferViewCtx): Tr
     if (ctx.stopped) {
         return { tone: 'neutral', title: nt('e.stopped.t'), description: nt('e.stopped.s'), progress: null, actions: [], autoHideMs: null, dismissible: true, kind: 'stopped' };
     }
+    if (send && ctx.prep && phase !== 'done') {
+        const { messages, totalMessages } = ctx.prep;
+        const pct = totalMessages > 0 ? Math.min(99, Math.floor((messages / totalMessages) * 100)) : 0;
+        return {
+            tone: 'info',
+            title: nt('e.snd.t', { device: ctx.device }),
+            description: totalMessages > 0 ? nt('e.prep.s', { done: messages.toLocaleString('en-US'), total: totalMessages.toLocaleString('en-US') }) : '',
+            progress: { pct, state: messages > 0 ? 'moving' : 'preparing' },
+            actions: acts(['cancel']),
+            autoHideMs: null,
+            dismissible: false,
+            kind: 'preparing',
+        };
+    }
     if (snap.partial && !send && snap.state !== 'transferring') {
         const skipped = Math.max(0, snap.partial.recordsTotal - snap.partial.recordsHeld);
         return { tone: 'neutral', title: nt('e.partial.t'), description: nt('e.partial.s', { n: skipped, device: ctx.device }), progress: null, actions: [], autoHideMs: null, dismissible: true, kind: 'partial' };
@@ -91,7 +109,7 @@ export function transferBannerView(snap: NearSnapshot, ctx: TransferViewCtx): Tr
         if (!send && ctx.applying) {
             return { tone: 'info', title: nt('e.applying'), description: '', progress: null, actions: [], autoHideMs: null, dismissible: false, kind: 'applying' };
         }
-        const description = send ? '' : ctx.counts ? nt('e.done.s', { messages: ctx.counts.messages.toLocaleString('en-US'), attachments: ctx.counts.attachments.toLocaleString('en-US'), device: ctx.device }) : '';
+        const description = send ? (ctx.attachmentsLeftOut ? nt('e.snd.left', { n: ctx.attachmentsLeftOut.toLocaleString('en-US'), device: ctx.device }) : '') : ctx.counts ? nt('e.done.s', { messages: ctx.counts.messages.toLocaleString('en-US'), attachments: ctx.counts.attachments.toLocaleString('en-US'), device: ctx.device }) : '';
         return { tone: 'success', title: send ? nt('e.snd.done', { device: ctx.device }) : nt('e.done.t'), description, progress: null, actions: [], autoHideMs: SUCCESS_BANNER_MS, dismissible: true, kind: 'done' };
     }
     if (phase === 'paused') {

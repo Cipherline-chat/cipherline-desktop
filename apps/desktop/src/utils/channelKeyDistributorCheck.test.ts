@@ -81,10 +81,9 @@ describe('refresh bound', () => {
     });
 });
 
-describe('wiring (Dashboard pullChannelKeysOnce)', () => {
-    const src = readFileSync(join(__dirname, '../components/Dashboard.tsx'), 'utf8');
-    const start = src.indexOf('const pullChannelKeysOnce = useCallback(');
-    const body = src.slice(start, src.indexOf('const [keyPullFlight]', start));
+describe('wiring (the pull: utils/channelKeyPull.ts runChannelKeyPull)', () => {
+    const src = readFileSync(join(__dirname, '../utils/channelKeyPull.ts'), 'utf8');
+    const body = src.slice(src.indexOf('export async function runChannelKeyPull('));
 
     it('judges the distributor before installing a key', () => {
         const judge = body.indexOf('judgeKeyDistributor(');
@@ -97,7 +96,8 @@ describe('wiring (Dashboard pullChannelKeysOnce)', () => {
     it('a refresh leaves the envelope un-ACKed without counting a failure, then re-pulls', () => {
         const m = body.match(/verdict === 'refresh'[\s\S]*?continue;/);
         expect(m).not.toBeNull();
-        expect(m![0]).not.toMatch(/ackIds\.push|envelopeFailureCountRef/);
-        expect(body).toMatch(/refreshChannelViewers\([\s\S]{0,400}pullChannelKeys\(serverId\)/);
+        expect(m![0]).not.toMatch(/ackIds\.push|envelopeFailureCount/);
+        // The refresh and the single re-pull after it go through PullFollowups.
+        expect(body).toMatch(/d\.followups\.request\(serverId, \{ roster: refreshRosterAfter, channels: refreshViewersAfter \}\)/);
     });
 });

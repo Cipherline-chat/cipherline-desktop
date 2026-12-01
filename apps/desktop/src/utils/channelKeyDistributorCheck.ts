@@ -122,3 +122,20 @@ export function distributorRefreshKey(channelId: string, epoch: number, distribu
 export function resolveRefreshVerdict(refreshesSoFar: number): 'refresh' | 'unverified' {
     return refreshesSoFar < MAX_DISTRIBUTOR_REFRESHES ? 'refresh' : 'unverified';
 }
+
+/**
+ * For a 'refresh' verdict: WHICH cached data gave the stale negative — the
+ * roster (distributor missing from a stale member list), the channel's viewer
+ * set (missing from a stale viewer set), or both. Same rules as
+ * judgeKeyDistributor; the caller refreshes only that data and knows when a
+ * refresh already on its way covers the envelope.
+ */
+export function distributorRefreshNeeds(input: DistributorCheckInput): { roster: boolean; viewers: boolean } {
+    const who = input.distributorUserId;
+    if (!who || who === input.selfUserId || !input.channel) return { roster: false, viewers: false };
+    const roster = !!input.roster && !input.roster.fresh && !input.roster.memberIds.has(who);
+    const viewers = input.channel.view_scope === 'restricted'
+        && !!input.viewers && !!input.viewers.viewers && !input.viewers.fresh
+        && !input.viewers.viewers.all && !input.viewers.viewers.ids.has(who);
+    return { roster, viewers };
+}

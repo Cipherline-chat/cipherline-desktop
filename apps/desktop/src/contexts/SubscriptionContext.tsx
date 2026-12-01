@@ -25,6 +25,7 @@ import { secureLocalStore } from '../utils/secureLocalStore';
 import { observeProStatus, recordProPurchase } from '../utils/proCelebration';
 import { cancellationOutcome } from '../components/billing/cancellationOutcome';
 import { apiErrorMessage, yearlyOffered, type PaymentMethodView, type InvoiceView, type FounderStatus, type PlanIntervalStatus, type BillingInterval, type IntervalChangePreview, type IntervalChangeResult } from '@cipherline/shared';
+import { useVisibleInterval } from '../hooks/useVisibleInterval';
 
 /** How long the in-app checkout stays mounted under the Pro celebration's veil
  *  (the veil fades in over 420 ms; see styles/pro-celebration.css). */
@@ -227,11 +228,8 @@ export const SubscriptionProvider: React.FC<{ children: ReactNode }> = ({ childr
 
     // Periodic refresh so the trial countdown updates and the read-only flip
     // happens promptly without a reload. Every 5 minutes.
-    useEffect(() => {
-        if (!isAuthenticated) return;
-        const t = setInterval(() => { refreshQuietly(); }, 5 * 60_000);
-        return () => clearInterval(t);
-    }, [isAuthenticated, refreshQuietly]);
+    // Skipped while the window is hidden; caught up when it is shown again.
+    useVisibleInterval(() => refreshQuietly(), 5 * 60_000, { enabled: isAuthenticated });
 
     // The realtime gateway emits `subscription_required` when it rejects a
     // write-like event from a lapsed account — re-fetch so the UI reflects

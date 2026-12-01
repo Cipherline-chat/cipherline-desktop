@@ -21,8 +21,13 @@ import { messageSizeOf, sizeField } from '../formatting/messageSize';
 import type { PreparedEmbed, ThumbUploader } from './prepare';
 import { isCopyPending } from './mediaCopy';
 
-/** After this long from the send, a late preview is given up on. */
-export const LATE_EMBED_WAIT_MS = 10_000;
+/**
+ * After this long from the send, a late preview is given up on. 15 s
+ * (2026-11-28, was 10 s): a provider unfurl that needed its one retry
+ * (electron/unfurl/retry.ts) or TikTok's whole ~400 KB page on a slow line
+ * still lands inside it. Equal to useComposerEmbeds LATE_HOLD_MS.
+ */
+export const LATE_EMBED_WAIT_MS = 15_000;
 /** Uploading the late picture (encrypted, like any thumbnail) may take this much on top. */
 export const LATE_EMBED_UPLOAD_MS = 5_000;
 /**

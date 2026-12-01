@@ -877,7 +877,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
         ipcRenderer.invoke('embed:register-thumb-media', pageUrl, mediaUrl),
     // Sender-side link preview (electron/unfurl): THIS device visits a link the
     // user is about to send; returns a draft embed + the preview image's bytes.
-    unfurlLink: (url: string): Promise<{ ok: true; embed: Record<string, unknown>; image?: { bytes: Uint8Array; mime: string }; icon?: { bytes: Uint8Array; mime: string }; images?: { bytes: Uint8Array; mime: string }[]; snapshot?: true; snapshotable?: true; copy?: { mediaUrl: string; mime: string; bytes?: number } } | { ok: false; reason: string }> =>
+    unfurlLink: (url: string): Promise<{ ok: true; embed: Record<string, unknown>; image?: { bytes: Uint8Array; mime: string }; icon?: { bytes: Uint8Array; mime: string }; images?: { bytes: Uint8Array; mime: string }[]; snapshot?: true; snapshotable?: true; copy?: { mediaUrl: string; mime: string; bytes?: number }; transient?: true } | { ok: false; reason: string }> =>
         ipcRenderer.invoke('embed:unfurl', url),
     // A page the unfurler read fine but that has no picture: main takes a
     // snapshot of it in a locked-down hidden window (electron/unfurl/page-snapshot.ts).
@@ -1114,6 +1114,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
      */
     discardChannelKey: (channelId: string, epoch: number): Promise<void> =>
         ipcRenderer.invoke('channel:discard-key', channelId, epoch),
+
+    /**
+     * Discard an epoch key only if it still has this fingerprint, atomically in
+     * main (a rotation loser removing its own mint, never a winner's key that
+     * was installed over it meanwhile). Resolves true when something was removed.
+     */
+    discardChannelKeyIfFingerprint: (channelId: string, epoch: number, fingerprintB64: string): Promise<boolean> =>
+        ipcRenderer.invoke('channel:discard-key-if-fingerprint', channelId, epoch, fingerprintB64),
 
     /**
      * Generate a new channel key epoch (for the rotation actor — typically the
@@ -1480,6 +1488,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     },
     nearTransferKey: (): Promise<unknown> => ipcRenderer.invoke('near:nearTransferKey'),
     nearTransferKeepPartial: (): Promise<unknown> => ipcRenderer.invoke('near:nearTransferKeepPartial'),
+    nearTrace: (fields: Record<string, number | string>): Promise<void> => ipcRenderer.invoke('near:trace', fields),
     // The holder's approval gate on a computer without a fingerprint / face sign-in (Linux, Windows, a Mac without Touch ID):
     // main asks the page for the account secret, the page hands the typed value back, and MAIN verifies it with the server
     // (the verdict never comes from here).

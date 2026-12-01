@@ -36,6 +36,13 @@ import {
     MAX_CHANNELS,
     MAX_TOTAL_IDS,
     __resetChannelViewerCache,
+    VIEWER_PACE_LIMIT,
+    __setViewerPaceLimit,
+    VIEWER_PACE_WINDOW_MS,
+    refreshChannelViewersBatch,
+    parseViewersBatchResponse,
+    VIEWERS_BATCH_MAX,
+    BATCH_UNSUPPORTED_RETRY_MS,
     type ChannelViewers,
     type ChannelViewerEntry,
 } from './channelViewerCache';
@@ -57,6 +64,7 @@ const release = async () => { holds.splice(0).forEach(r => r()); await new Promi
 beforeEach(() => {
     __resetRosterCache();
     __resetChannelViewerCache();
+    __setViewerPaceLimit(10_000);   // pacing has its own describe below
     axiosGet.mockReset();
     answers.clear();
     holds.length = 0;
@@ -428,5 +436,134 @@ describe('wiring (source)', () => {
     it('memory-only: the module never touches storage', () => {
         const src = read('utils/channelViewerCache.ts');
         expect(src).not.toMatch(/localStorage|secureLocalStore|indexedDB|writeFile/);
+    });
+});
+
+describe('client-side pacing (server bucket: 20 per 10 s)', () => {
+    it('a burst of forced refreshes across many channels never sends more than the pace allows per window; none are dropped', async () => {
+        vi.useFakeTimers();
+        __setViewerPaceLimit(VIEWER_PACE_LIMIT);
+        const ids = Array.from({ length: 30 }, (_, i) => `c${i}`);
+        ids.forEach(id => serve(id, { all: true }));
+        const all = Promise.all(ids.map(id => refreshChannelViewers('s1', id, TOKEN, { force: true })));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(calls()).toBe(VIEWER_PACE_LIMIT);
+        expect(VIEWER_PACE_LIMIT).toBeLessThan(20);
+        await vi.advanceTimersByTimeAsync(VIEWER_PACE_WINDOW_MS - 1);
+        expect(calls()).toBe(VIEWER_PACE_LIMIT);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(calls()).toBe(30);
+        const out = await all;
+        expect(out.every(v => v && (v as { all: boolean }).all === true)).toBe(true);
+        vi.useRealTimers();
+    });
+});
+
+// ── Batched read: GET /servers/:sid/channel-viewers?ids= ─────────────────────
+
+describe('refreshChannelViewersBatch', () => {
+    /** Route the axios mock: batch URL -> `batch(ids)`, single URL -> the canned answers above. */
+    function routeBatch(batch: (ids: string[]) => unknown | Promise<unknown>) {
+        const singleImpl = axiosGet.getMockImplementation()!;
+        axiosGet.mockImplementation(async (url: string, cfg?: { params?: { ids?: string } }) => {
+            if (/\/servers\/[^/]+\/channel-viewers$/.test(url)) {
+                const r = await batch(String(cfg?.params?.ids ?? '').split(','));
+                if (r instanceof Error) throw r;
+                return { data: JSON.parse(JSON.stringify(r)) };
+            }
+            return singleImpl(url);
+        });
+    }
+    const batchCalls = () => axiosGet.mock.calls.filter(c => String(c[0]).endsWith('/channel-viewers'));
+    const missing = (status: number) => Object.assign(new Error(String(status)), { response: { status } });
+
+    it('one request for several channels; answers are cached exactly like the single read', async () => {
+        routeBatch(() => ({ viewers: { a: { all: false, user_ids: ['u1', 'u2'] }, b: { all: true } }, refused: [] }));
+        const out = await refreshChannelViewersBatch('S', ['a', 'b'], TOKEN);
+        expect(batchCalls()).toHaveLength(1);
+        expect(calls()).toBe(1); // that ONE call, and no single-route calls
+        expect(out.map(r => r.status)).toEqual(['fulfilled', 'fulfilled']);
+        const a = peekChannelViewers('a')!;
+        expect(a.serverId).toBe('S');
+        expect(a.viewers && !a.viewers.all && [...a.viewers.ids].sort()).toEqual(['u1', 'u2']);
+        expect(peekChannelViewers('b')!.viewers).toEqual({ all: true });
+        expect(isChannelViewersFresh('a')).toBe(true);
+    });
+
+    it('a refused id rejects for that channel only (the single route\'s 403); others still land', async () => {
+        routeBatch(() => ({ viewers: { a: { all: true } }, refused: ['x'] }));
+        const out = await refreshChannelViewersBatch('S', ['a', 'x'], TOKEN);
+        expect(out[0].status).toBe('fulfilled');
+        expect(out[1].status).toBe('rejected');
+        expect(peekChannelViewers('x')).toEqual({ serverId: 'S', viewers: null, stale: false }); // degrade, don't spin
+    });
+
+    it('splits more than VIEWERS_BATCH_MAX channels into chunks', async () => {
+        const ids = Array.from({ length: VIEWERS_BATCH_MAX + 3 }, (_, i) => `c${i}`);
+        routeBatch((asked) => ({ viewers: Object.fromEntries(asked.map(c => [c, { all: true }])), refused: [] }));
+        const out = await refreshChannelViewersBatch('S', ids, TOKEN);
+        expect(batchCalls().map(c => String((c[1] as any).params.ids).split(',').length)).toEqual([VIEWERS_BATCH_MAX, 3]);
+        expect(out.every(r => r.status === 'fulfilled')).toBe(true);
+    });
+
+    it('an API without the route (404) falls back to the single route, and does not retry the batch for a while', async () => {
+        let t = 1_000;
+        routeBatch(() => missing(404));
+        serve('a', { all: true }); serve('b', { all: true });
+        const out = await refreshChannelViewersBatch('S', ['a', 'b'], TOKEN, () => t);
+        expect(out.map(r => r.status)).toEqual(['fulfilled', 'fulfilled']);
+        expect(batchCalls()).toHaveLength(1);
+        expect(calls('a') + calls('b')).toBe(2); // the single route answered
+        await refreshChannelViewersBatch('S', ['a'], TOKEN, () => t);
+        expect(batchCalls()).toHaveLength(1); // not re-tried
+        t += BATCH_UNSUPPORTED_RETRY_MS;
+        await refreshChannelViewersBatch('S', ['a'], TOKEN, () => t);
+        expect(batchCalls()).toHaveLength(2); // tried again later
+    });
+
+    it('a throttled batch rejects every channel with the error itself (Retry-After reaches the caller) and keeps cached answers', async () => {
+        serve('a', { all: false, user_ids: ['u1'] });
+        await refreshChannelViewers('S', 'a', TOKEN);
+        const err = Object.assign(new Error('429'), { response: { status: 429, headers: { 'retry-after': '7' } } });
+        routeBatch(() => err);
+        const out = await refreshChannelViewersBatch('S', ['a', 'b'], TOKEN);
+        expect(out.every(r => r.status === 'rejected' && r.reason === err)).toBe(true);
+        expect(peekChannelViewers('a')!.viewers).not.toBeNull(); // SWR
+        expect(calls('a')).toBe(1); // no single-route fallback on a 429
+    });
+
+    it('invalidated mid-flight: the answer is stored but stays stale', async () => {
+        let release!: () => void;
+        routeBatch(() => new Promise(r => { release = () => r({ viewers: { a: { all: true } }, refused: [] }); }));
+        const p = refreshChannelViewersBatch('S', ['a'], TOKEN);
+        await new Promise(r => setTimeout(r, 0));
+        invalidateServerChannelViewers('S');
+        release();
+        await p;
+        expect(peekChannelViewers('a')!.stale).toBe(true);
+    });
+
+    it('an account change mid-flight stores nothing', async () => {
+        let release!: () => void;
+        routeBatch(() => new Promise(r => { release = () => r({ viewers: { a: { all: true } }, refused: [] }); }));
+        const p = refreshChannelViewersBatch('S', ['a'], TOKEN);
+        await new Promise(r => setTimeout(r, 0));
+        clearChannelViewerCache();
+        release();
+        const out = await p;
+        expect(out).toEqual([{ status: 'fulfilled', value: null }]);
+        expect(peekChannelViewers('a')).toBeNull();
+    });
+
+    it('rejects a malformed batch body as a whole', () => {
+        expect(() => parseViewersBatchResponse({ viewers: [], refused: [] })).toThrow();
+        expect(() => parseViewersBatchResponse({ viewers: {} })).toThrow();
+        expect(() => parseViewersBatchResponse({ viewers: { a: { all: 'yes' } }, refused: [] })).toThrow();
+        expect(parseViewersBatchResponse({ viewers: { a: { all: true } }, refused: ['b'] }).refused).toEqual(new Set(['b']));
+    });
+
+    it('VIEWERS_BATCH_MAX equals the shared contract constant', () => {
+        const shared = readFileSync(resolve(__dirname, '../../../../packages/shared/channel-keys.ts'), 'utf8');
+        expect(shared).toContain(`export const CHANNEL_VIEWERS_BATCH_MAX = ${VIEWERS_BATCH_MAX};`);
     });
 });

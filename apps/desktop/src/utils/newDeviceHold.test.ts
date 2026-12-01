@@ -27,77 +27,87 @@ beforeEach(() => {
     hold.registerDm(DM, PEER);
 });
 
-describe('C-01 new-device hold (DM, verified contact)', () => {
+describe('C-01 new-device warning (DM, verified contact) — warn only, never blocks a send', () => {
     it('does nothing for an unverified contact', () => {
         kv.recordFirstSeen(ME, PEER, 'A', 'dA');
-        expect(() => hold.guardDmRecipients(ME, DM, [dev('dA', 'A'), dev('dB', 'B')])).not.toThrow();
+        expect(hold.guardDmRecipients(ME, DM, [dev('dA', 'A'), dev('dB', 'B')])).toEqual([]);
     });
 
     it('does nothing when every listed device is verified', () => {
         kv.markVerified(ME, PEER, 'A', 'dA');
-        expect(() => hold.guardDmRecipients(ME, DM, [dev('dA', 'A')])).not.toThrow();
+        expect(hold.guardDmRecipients(ME, DM, [dev('dA', 'A')])).toEqual([]);
     });
 
-    it('holds when a verified contact lists a device whose key was never verified, and raises the banner', () => {
+    it('WARNS (never holds) when a verified contact lists a device whose key was never verified, and raises the banner', () => {
         kv.markVerified(ME, PEER, 'A', 'dA');
         const raised: string[] = [];
         hold.setHoldListener(p => raised.push(p));
-        let err: unknown;
-        try { hold.guardDmRecipients(ME, DM, [dev('dA', 'A'), dev('dB', 'B')]); } catch (e) { err = e; }
-        expect(hold.isNewDeviceHoldError(err)).toBe(true);
-        expect((err as { heldPubs: string[] }).heldPubs).toEqual(['B']);
+        // Warn only (owner rule 2026-11-30): never throws, so the send goes out.
+        let warned: string[] = [];
+        expect(() => { warned = hold.guardDmRecipients(ME, DM, [dev('dA', 'A'), dev('dB', 'B')]); }).not.toThrow();
+        expect(warned).toEqual(['B']);
         expect(raised).toEqual([PEER]);
     });
 
-    it('is released by re-verifying the new device', () => {
+    it('the warning is cleared by re-verifying the new device', () => {
         kv.markVerified(ME, PEER, 'A', 'dA');
         const devices = [dev('dA', 'A'), dev('dB', 'B')];
-        expect(() => hold.guardDmRecipients(ME, DM, devices)).toThrow();
+        expect(hold.guardDmRecipients(ME, DM, devices)).not.toEqual([]);
         kv.markVerified(ME, PEER, 'B', 'dB');
-        expect(() => hold.guardDmRecipients(ME, DM, devices)).not.toThrow();
+        expect(hold.guardDmRecipients(ME, DM, devices)).toEqual([]);
     });
 
-    it('is released by Dismiss for exactly that key; a third device holds again', () => {
+    it('Dismiss clears exactly that key; a third device warns again', () => {
         kv.markVerified(ME, PEER, 'A', 'dA');
-        expect(() => hold.guardDmRecipients(ME, DM, [dev('dA', 'A'), dev('dB', 'B')])).toThrow();
+        expect(hold.guardDmRecipients(ME, DM, [dev('dA', 'A'), dev('dB', 'B')])).not.toEqual([]);
         hold.dismissHeld(ME, PEER);
-        expect(() => hold.guardDmRecipients(ME, DM, [dev('dA', 'A'), dev('dB', 'B')])).not.toThrow();
+        expect(hold.guardDmRecipients(ME, DM, [dev('dA', 'A'), dev('dB', 'B')])).toEqual([]);
         // third device: a new key, a new question
-        let err: unknown;
-        try { hold.guardDmRecipients(ME, DM, [dev('dA', 'A'), dev('dB', 'B'), dev('dC', 'C')]); } catch (e) { err = e; }
-        expect((err as { heldPubs: string[] }).heldPubs).toEqual(['C']);
+        expect(hold.guardDmRecipients(ME, DM, [dev('dA', 'A'), dev('dB', 'B'), dev('dC', 'C')])).toEqual(['C']);
     });
 
-    it('never holds a group or an unregistered conversation, even with the same roster', () => {
+    it('never warns for a group or an unregistered conversation, even with the same roster', () => {
         kv.markVerified(ME, PEER, 'A', 'dA');
         const roster = [dev('dA', 'A'), dev('dB', 'B')];
-        expect(() => hold.guardDmRecipients(ME, GROUP, roster)).not.toThrow();
+        expect(hold.guardDmRecipients(ME, GROUP, roster)).toEqual([]);
         hold.registerDm(GROUP, undefined); // a group has no dm peer
-        expect(() => hold.guardDmRecipients(ME, GROUP, roster)).not.toThrow();
+        expect(hold.guardDmRecipients(ME, GROUP, roster)).toEqual([]);
     });
 
     it('ignores other users\' devices in the roster (own devices, other members)', () => {
         kv.markVerified(ME, PEER, 'A', 'dA');
-        expect(() => hold.guardDmRecipients(ME, DM, [dev('dA', 'A'), dev('mine2', 'M', ME)])).not.toThrow();
+        expect(hold.guardDmRecipients(ME, DM, [dev('dA', 'A'), dev('mine2', 'M', ME)])).toEqual([]);
     });
 
     it('survives a restart: the verified set and the Dismiss answer both come back from the encrypted store', () => {
         kv.markVerified(ME, PEER, 'A', 'dA');
         const roster = [dev('dA', 'A'), dev('dB', 'B')];
-        expect(() => hold.guardDmRecipients(ME, DM, roster)).toThrow();
+        expect(hold.guardDmRecipients(ME, DM, roster)).not.toEqual([]);
         hold.dismissHeld(ME, PEER);
         // "restart": all module/session state is gone, only the store remains
         hold._reset();
         hold.registerDm(DM, PEER);
-        expect(() => hold.guardDmRecipients(ME, DM, roster)).not.toThrow(); // answer persisted
-        expect(() => hold.guardDmRecipients(ME, DM, [...roster, dev('dC', 'C')])).toThrow(); // verified set persisted, C unanswered
+        expect(hold.guardDmRecipients(ME, DM, roster)).toEqual([]); // answer persisted
+        expect(hold.guardDmRecipients(ME, DM, [...roster, dev('dC', 'C')])).not.toEqual([]); // verified set persisted, C unanswered
     });
 
-    it('a restart without a Dismiss still holds (nothing was answered)', () => {
+    it('a restart without a Dismiss still warns (nothing was answered)', () => {
         kv.markVerified(ME, PEER, 'A', 'dA');
         const roster = [dev('dA', 'A'), dev('dB', 'B')];
         hold._reset();
         hold.registerDm(DM, PEER);
-        expect(() => hold.guardDmRecipients(ME, DM, roster)).toThrow();
+        expect(hold.guardDmRecipients(ME, DM, roster)).not.toEqual([]);
+    });
+});
+
+describe('owner rule 2026-11-30: a verified-contact check never stops a send', () => {
+    it('guardDmRecipients never throws for any combination of verified / unverified / dismissed devices', () => {
+        kv.markVerified(ME, PEER, 'A', 'dA');
+        const rosters = [[dev('dA', 'A')], [dev('dA', 'A'), dev('dB', 'B')], [dev('dB', 'B')], [dev('dX', 'X'), dev('dY', 'Y')]];
+        for (const r of rosters) {
+            expect(() => hold.guardDmRecipients(ME, DM, r)).not.toThrow();
+            hold.dismissHeld(ME, PEER);
+            expect(() => hold.guardDmRecipients(ME, DM, [...r, dev('dZ', 'Z')])).not.toThrow();
+        }
     });
 });

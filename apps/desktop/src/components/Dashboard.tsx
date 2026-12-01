@@ -125,7 +125,9 @@ import { planServerPurge, type ServerPurgeResult, type StorageChannel } from '..
 import type { ServerStorageData } from './ServerStorageSection';
 import { foldChannelHistory, isUndecryptablePlaceholder, deletedChannelTargetIds, editedContent, applyChannelEditDelete, findChannelActionTarget, sameChannelAuthor } from '../utils/channelHistoryMerge';
 import { classifyChannelDecryptFailure, resetReportedChannelFailures, channelPlaceholderContent, placeholderRetryable, placeholderWantsKey, isChannelTombstone } from '../utils/channelDecryptFailure';
-import { ackInBatches, decideReplayEnvelope, HeldBackEnvelopes, isEnvelopeReplay, orderEnvelopesForInstall } from '../utils/channelKeyEnvelopes';
+import { HeldBackEnvelopes } from '../utils/channelKeyEnvelopes';
+import { runChannelKeyPull } from '../utils/channelKeyPull';
+import { RouteGate, EpochArbitrationCache, PullFollowups, PullSpacer, KEY_EPOCHS_PACE_LIMIT, KEY_EPOCHS_PACE_WINDOW_MS, type KeyEpochsRow } from '../utils/channelKeyPullTraffic';
 import { beginChannelOpen, beginChannelPageDecrypt, noteChannelKeyReceived, noteKeyRequestAcked, noteNewestKeyPending, resetKeyWaitSignals } from '../utils/channelKeyWait';
 import { splitReusableChannelRows } from '../utils/channelRowReuse';
 import { isRawSystemRow, isMemberEventContent, memberEventFromHistory, memberEventFromLive, memberEventFromLegacy, addMemberEventRow, addEphemeralMemberEventRow, dropShadowedEphemeralRows, decideChannelSystemRow, memberEventIsMine } from '../utils/systemMessages';
@@ -135,6 +137,8 @@ import {
 } from '../utils/channelHistoryCoverage';
 import { findOrphanActions, addOrphans, readyOrphans, applyOrphans } from '../utils/channelOrphanActions';
 import type { ChannelRow, ServerWindow } from '../utils/channelHistoryMerge';
+import { replyWireFields, shouldKeepPendingReply, type PendingReply } from '../utils/crossChannelReply';
+import { useCrossChannelReplies } from '../hooks/useCrossChannelReplies';
 import { channelNavigationFor, revealChannelRow } from '../utils/channelRefs';
 import { isChannelAgeGated, isAgeGateError } from '../utils/channelModeration';
 import { AgeGatePane } from './server/AgeGatePane';
@@ -151,7 +155,7 @@ import { KeySweepLedger, RecheckBackoff } from '../utils/keySweepGate';
 import { serveKeyRequestsPass, runMemberJoinDistribution, joinCheckRows, pickServeJitterMs, walkOffsetFor, type PendingKeyRequest, type DeviceBundle } from '../utils/keyServePass';
 import { KeyReaskScheduler, ReaskBudget, ReaskTargets, runReaskTick, type ReaskTickResult } from '../utils/keyReask';
 import { planKeyPrefetch, PrefetchLedger, KeyAskLimiter, KeyAskQueue, noteKeyRequestError, requestEpochList, askableEpochRange, refineQueuedAsk, PREFETCH_TICK_MS, type KeyAskOutcome, type QueuedAsk } from '../utils/channelKeyPrefetch';
-import { computeUnmintedChannels, splitMissingKeyChannels, canMintChannelKey, decideChannelEntryAction, shouldMintAfterKeyRequest, buildChannelKeyContent, channelKeyContentMatchesEnvelope, channelKeyInstallProblem, needsRegistryEpochCheck, epochWithinRegistry, pickJitterMs, resolveEpochClaim, resolveEpochDivergence, computeMissingEpochsForChannel, epochPastHolderBound, decideGapReask, rowAskEpochs, decideStandDownCheck, isRetryableEpochRecordError, RefusedKeyLedger, isKeyRefusalError, ROTATION_STAND_DOWN_ROTATE_AFTER_MS, type GapAsk, coalesceKeyRequestEvents, coalesceEnvelopesReadyEvents, decideEnvelopesReadyAction, channelEpochKey, shouldGiveUpOnChannelKey, computeCoolOffUntil, isCoolingOff, planFallbackRotations, channelCarriesSenderKeys, coalesceRotationEvents, epochReasonForRotationSignal, decideRotationAction, decideRotationScheduling, computeRotationEpoch, mergeEpochAtSignal, rotationAlreadyDone, ROTATION_STAND_DOWN_VERIFY_MS, resolveRotationClaim, normalizeRotationReason, isEpochDueForPeriodicRotation, shouldVerifyAfterStandDown, PERIODIC_ROTATION_SWEEP_MS, PERIODIC_ROTATION_FIRST_SWEEP_MS, PERIODIC_ROTATION_MAX_PER_SWEEP, type ServerEpochInfo } from '../utils/channelKeyDistribution';
+import { computeUnmintedChannels, splitMissingKeyChannels, canMintChannelKey, decideChannelEntryAction, shouldMintAfterKeyRequest, buildChannelKeyContent, pickJitterMs, resolveEpochClaim, resolveEpochDivergence, computeMissingEpochsForChannel, epochPastHolderBound, decideGapReask, rowAskEpochs, decideStandDownCheck, isRetryableEpochRecordError, RefusedKeyLedger, ROTATION_STAND_DOWN_ROTATE_AFTER_MS, type GapAsk, coalesceKeyRequestEvents, coalesceEnvelopesReadyEvents, decideEnvelopesReadyAction, computeCoolOffUntil, isCoolingOff, planFallbackRotations, channelCarriesSenderKeys, coalesceRotationEvents, epochReasonForRotationSignal, decideRotationAction, decideRotationScheduling, computeRotationEpoch, mergeEpochAtSignal, rotationAlreadyDone, ROTATION_STAND_DOWN_VERIFY_MS, resolveRotationClaim, normalizeRotationReason, isEpochDueForPeriodicRotation, shouldVerifyAfterStandDown, PERIODIC_ROTATION_SWEEP_MS, PERIODIC_ROTATION_FIRST_SWEEP_MS, PERIODIC_ROTATION_MAX_PER_SWEEP, type ServerEpochInfo, withoutHandledEvents, shouldDiscardLosingRotationKey, loserStillNeedsWinnerKey, ROTATION_LOSER_ASK_DELAY_MS } from '../utils/channelKeyDistribution';
 import { DeviceApprovalHost } from './DeviceApprovalHost';
 import { StaleDevicesHost } from './StaleDevicesHost';
 import { ShortcutsSheetHost } from './ShortcutsSheet';
@@ -327,8 +331,7 @@ import { deriveServerCallPresence, summarizeCallRoster, mergeVoiceUserName, merg
 import { rememberUserName, rememberUserAvatarId, rememberUserBannerId } from '../utils/peerIdentityCache';
 import { leaveServerOptimistic, assertLeaveCommitted, describeLeaveError } from '../utils/leaveServerOptimistic';
 import { invalidateRoster, invalidateAllRosters, dropRoster, patchRosterUser, refreshRoster, peekRoster, isRosterFresh } from '../utils/serverRosterCache';
-import { invalidateServerChannelViewers, invalidateAllChannelViewers, dropServerChannelViewers, peekChannelViewers, isChannelViewersFresh, refreshChannelViewers } from '../utils/channelViewerCache';
-import { judgeKeyDistributor, resolveRefreshVerdict, distributorRefreshKey, isHistoricalEpoch, type DistributorVerdict } from '../utils/channelKeyDistributorCheck';
+import { invalidateServerChannelViewers, invalidateAllChannelViewers, dropServerChannelViewers, peekChannelViewers, isChannelViewersFresh, refreshChannelViewers, refreshChannelViewersBatch } from '../utils/channelViewerCache';
 import { resolveNotification, decideChannelMessage, type NotifDecision } from '../utils/notificationDecision';
 import { decideDmReactionAlert, reactionAlertKey, rememberAlerted, reactionTargetPreview, reactionToastBody } from '../utils/dmReactionAlert';
 import { ChannelMuteProvider, useChannelMuteState } from '../contexts/ChannelMuteContext';
@@ -346,11 +349,11 @@ import { apiUrl } from '../utils/apiPath';
 import { recordFirstSeen, getStoredPub } from '../utils/keyVerification';
 import { deriveContactTrust, type ContactTrust } from '../utils/contactTrust';
 import { TrustBadge } from './TrustBadge';
-import { evaluateSender, actionFor, isWarnable, hasUnverifiedDeviceWarning, type SenderVerdict } from '../utils/senderTrust';
+import { evaluateSender, isWarnable, hasUnverifiedDeviceWarning, type SenderVerdict } from '../utils/senderTrust';
 import { evaluateSelfSender, selfContentRefused } from '../utils/selfSenderTrust';
 import { CallKeyStore } from '../utils/callKeyStore';
 import { CallKeyRefusals, callKeyRefusalNotice, shouldRerequestAfterResolve } from '../utils/callKeyRefusal';
-import { CallKeyWarnings, callKeyWarningNotice, routeIncomingCallKey, routeIncomingKeyRequest } from '../utils/callKeyTrust';
+import { CallKeyWarnings, callKeyWarningNotice, routeIncomingCallKey, routeIncomingKeyRequest, decideKeyMaterialTrust } from '../utils/callKeyTrust';
 import { epochForKey } from '../utils/e2eeKeyRing';
 import { useCallKeySharing } from '../hooks/useCallKeySharing';
 import { CALL_KEY_ID_SHARE } from '../utils/callKeyShare';
@@ -358,7 +361,7 @@ import { loadWarnings, raiseWarning, resolveWarning, snapshotWarnings } from '..
 import * as directoryKeyWatch from '../utils/directoryKeyWatch';
 import * as ownDeviceLedger from '../utils/ownDeviceLedger';
 import * as publishedDeviceSets from '../utils/publishedDeviceSets';
-import { contactTrustDevices } from '../utils/contactBadgeDevices';
+import { contactTrustDevices, reconcileObservedPins } from '../utils/contactBadgeDevices';
 import { OwnDeviceAlert, type OwnDeviceName, type OwnDeviceRemoval } from './OwnDeviceAlert';
 import * as deviceDirectory from '../utils/deviceDirectory';
 import { bindSender, parseEnvelopeContent, ROSTER_REFRESH_MIN_MS, SENDER_BINDING_MAX_HOLD_MS } from '../utils/senderBinding';
@@ -370,6 +373,12 @@ import { ensureNetworkReady, isLikelyOnline } from '../utils/networkReady';
 import { failureCauseOf } from '../utils/networkError';
 import { createPullGate, createWakeResync, runPaced, type PullGate } from '../utils/resumeSequencing';
 import { ackMessageEnvelopes } from '../utils/messageAck';
+import { createWatchdogLatch, type LatchLease, type WatchdogLatch } from '../utils/watchdogLatch';
+import { startVisibleInterval } from '../utils/visibleInterval';
+import { presenceUserKey } from '../utils/presenceKey';
+import { isPullDue, PULL_TICK_MS } from '../utils/pullCadence';
+import { createPersistFailureTracker, UNPERSISTED_DM_CAP } from '../utils/dmUnpersisted';
+import { useSnapshotPersist } from '../hooks/useSnapshotPersist';
 import { encryptAndAddress } from '../utils/encryptAndAddress';
 import * as newDeviceHold from '../utils/newDeviceHold';
 import { decideRecoveryMint, recoveryEpochs } from '../utils/recoveryDistribution';
@@ -467,6 +476,10 @@ interface RawChannelRow {
     import_id?: unknown;
     import_author_id?: unknown;
     import_claimed_user_id?: unknown;
+    // Cross-channel reply (utils/crossChannelReply.ts), filtered per reader by
+    // the server: the source channel, or "you can't see the original".
+    reply_to_channel_id?: unknown;
+    reply_unavailable?: unknown;
 }
 
 /**
@@ -503,6 +516,10 @@ interface StoredChannelMsg {
     /** The server's import mark: the ONLY thing that lets a row show an imported
      *  author (utils/importedAuthor.ts). Set from the history row, never from content. */
     import_mark?: ImportMark;
+    /** Cross-channel reply: where the original lives, as the server told THIS
+     *  reader (utils/crossChannelReply.ts). Read off the row, never from content. */
+    reply_to_channel_id?: string;
+    reply_unavailable?: true;
 }
 
 // isUndecryptablePlaceholder and the channel-history fold now live together in
@@ -795,6 +812,11 @@ const DmAvatarBadge: React.FC<{
     );
 };
 
+/** DM delivery: how long a pull request may hang, and how long a whole pull may
+ *  go without progress before its latch is released. */
+const PULL_TIMEOUT_MS = 20_000;
+const PULL_STALL_MS = 60_000;
+
 const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLinkInviteArrival, onDeepLinkConsumed }) => {
     const { logout, token, deviceId, userId, user, refreshAccessToken, refreshProfile } = useAuth();
     // Stable alias for the signed-in account's id: several callbacks below take a
@@ -847,6 +869,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
      * the same stance secureLocalStore.setItem already takes while locked.
      */
     const homePersistReadyRef = useRef(!secureLocalStore.isLocked());
+    const canPersistBadges = useCallback(() => homePersistReadyRef.current, []);
     /** Set once the cache-restore effect has run — see the hidden-conversations
      *  persist effect for why that one can't use an empty-value guard. */
     const hiddenRestoredRef = useRef(false);
@@ -1092,7 +1115,11 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     useEffect(() => {
         const eject = deviceDirectory.installDirectoryCapture(axios, (entries, fullUserId, url) => {
             const me = myUserIdRef.current;
-            publishedDeviceSets.observePublished(entries, fullUserId, url, me);
+            const observedUsers = publishedDeviceSets.observePublished(entries, fullUserId, url, me);
+            // Follow the server's active list: forget unverified pins for devices it no
+            // longer lists and stop counting verified ones (utils/keyVerification.ts).
+            // Not before the account's store is readable (a cold read is empty).
+            if (observedUsers.length && me && secureLocalStore.isAccountReady(me)) reconcileObservedPins(me, observedUsers);
             const own = ownDeviceLedger.ownRowsFromDirectory(entries, fullUserId, url, me);
             if (own && myDeviceIdRef.current && localIdentityPubRef.current) {
                 // No-op until the account's store is ready (see ownDeviceLedger).
@@ -1917,18 +1944,24 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                     key_id: 'initial',
                     rotates_at: new Date(Date.now() + 10 * 60000).toISOString()
                 };
-                const callDevices = devicesRes.data as { device_id: string; spk_pub_b64: string }[];
-                newDeviceHold.guardDmRecipients(userId!, convId, callDevices); // C-01
-                // RC-2: address exactly the devices that got wrapped.
-                const { ciphertext_b64, recipient_device_ids } = await encryptAndAddress(JSON.stringify(content), userId!, callDevices, deviceId ?? undefined);
+                // C-01, call flavour: an unverified new device of a verified contact is left out of this
+                // broadcast (it can still ask for the key and be answered with a warning); it never
+                // aborts the call. See newDeviceHold.callKeyRecipients.
+                const callDevices = newDeviceHold.callKeyRecipients(
+                    userId!, convId, devicesRes.data as { device_id: string; spk_pub_b64: string }[],
+                ).send;
+                if (callDevices.length > 0) {
+                    // RC-2: address exactly the devices that got wrapped.
+                    const { ciphertext_b64, recipient_device_ids } = await encryptAndAddress(JSON.stringify(content), userId!, callDevices, deviceId ?? undefined);
 
-                await axios.post(`${API_BASE}/messages/send`, {
-                    conversation_id: convId,
-                    recipient_device_ids,
-                    envelope_type: 'signal_chat',
-                    ciphertext_b64,
-                    sent_at_client: new Date().toISOString()
-                }, { headers: { Authorization: `Bearer ${token}`, 'x-device-id': deviceId } });
+                    await axios.post(`${API_BASE}/messages/send`, {
+                        conversation_id: convId,
+                        recipient_device_ids,
+                        envelope_type: 'signal_chat',
+                        ciphertext_b64,
+                        sent_at_client: new Date().toISOString()
+                    }, { headers: { Authorization: `Bearer ${token}`, 'x-device-id': deviceId } });
+                }
             } else {
                 console.log(`[Dashboard] startGlobalCall merged into existing session ${initRes.data.session_id} — skipping call_key broadcast.`);
             }
@@ -2862,14 +2895,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     // Unlike the message caches these DO persist an empty map, because
     // "everything is read" is a real, reachable state that must survive a
     // restart; the ready-ref is what protects against the clobber case.
-    useEffect(() => {
-        if (!userId || !homePersistReadyRef.current) return;
-        try { secureLocalStore.setItem(`cipherline_channel_unread_${userId}`, JSON.stringify(channelUnreadCounts)); } catch { /* quota — non-fatal */ }
-    }, [channelUnreadCounts, userId]);
-    useEffect(() => {
-        if (!userId || !homePersistReadyRef.current) return;
-        try { secureLocalStore.setItem(`cipherline_channel_mentions_${userId}`, JSON.stringify(channelMentionCounts)); } catch { /* quota — non-fatal */ }
-    }, [channelMentionCounts, userId]);
+    useSnapshotPersist(userId ? `cipherline_channel_unread_${userId}` : null, channelUnreadCounts, canPersistBadges);
+    useSnapshotPersist(userId ? `cipherline_channel_mentions_${userId}` : null, channelMentionCounts, canPersistBadges);
 
     // Per-server role IDs for the current user — needed by handleChannelMessage to
     // decide whether a role-mention ping should trigger a notification badge/sound.
@@ -3188,6 +3215,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     const lastDisconnectTimeRef = useRef<number>(0);
     const [callParticipantCount, setCallParticipantCount] = useState<number>(0);
 
+    const refreshCallStatusRef = useRef<() => void>(() => {});
+
     useEffect(() => {
         if (!activeChat || !token) {
             setActiveChatCallStatus(null);
@@ -3197,7 +3226,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         const fetchStatus = async () => {
             try {
                 const res = await axios.get(apiUrl`/calls/conversation/${activeChat.id}/active`, {
-                    headers: { Authorization: `Bearer ${token}` }
+                    headers: { Authorization: `Bearer ${token}` },
+                    timeout: 10000,
                 });
                 if (active) {
                     if (Date.now() - lastDisconnectTimeRef.current < 20000) {
@@ -3212,11 +3242,14 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 if (active) setActiveChatCallStatus(null);
             }
         };
-        fetchStatus();
-        const interval = setInterval(fetchStatus, 3000);
+        // Polled only while the window is visible; refreshed on becoming
+        // visible and on call events (see refreshCallStatusRef below).
+        refreshCallStatusRef.current = () => { if (!document.hidden) void fetchStatus(); };
+        const stopPoll = startVisibleInterval(() => { void fetchStatus(); }, 3000, { immediate: true, onVisible: 'always' });
         return () => {
             active = false;
-            clearInterval(interval);
+            refreshCallStatusRef.current = () => {};
+            stopPoll();
         };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- poll is keyed on the conversation id; the activeChat object changes identity on unrelated updates and would restart the 3s call-status poll
     }, [activeChat?.id, token]);
@@ -3538,22 +3571,15 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     // starts {} and this effect immediately writes {} back over the stored
     // value — turning a transient read miss into permanent loss. Same reason
     // the home-screen state above is guarded; see that comment.
-    useEffect(() => {
-        if (!userId || !homePersistReadyRef.current) return;
-        try { secureLocalStore.setItem(`cipherline_unread_${userId}`, JSON.stringify(unreadCounts)); } catch { /* persisting a UI preference is best-effort; a failed write must not break the UI */ }
-    }, [unreadCounts, userId]);
-    useEffect(() => {
-        if (!userId || !homePersistReadyRef.current) return;
-        try { secureLocalStore.setItem(`cipherline_mentions_${userId}`, JSON.stringify(mentionCounts)); } catch { /* persisting a UI preference is best-effort; a failed write must not break the UI */ }
-    }, [mentionCounts, userId]);
+    // Writes are coalesced (useSnapshotPersist), so a burst of messages
+    // serialises each map once, with a flush on hide/quit/unmount.
+    useSnapshotPersist(userId ? `cipherline_unread_${userId}` : null, unreadCounts, canPersistBadges);
+    useSnapshotPersist(userId ? `cipherline_mentions_${userId}` : null, mentionCounts, canPersistBadges);
     // unreadFriends was never persisted at all — a restart with a pending,
     // unopened friend request silently reset the Friends rail badge to 0
     // even though channelUnreadCounts/channelMentionCounts already survived
     // restarts. Same write-through pattern as those two.
-    useEffect(() => {
-        if (!userId || !homePersistReadyRef.current) return;
-        try { secureLocalStore.setItem(`cipherline_unread_friends_${userId}`, JSON.stringify(unreadFriends)); } catch { /* persisting a UI preference is best-effort; a failed write must not break the UI */ }
-    }, [unreadFriends, userId]);
+    useSnapshotPersist(userId ? `cipherline_unread_friends_${userId}` : null, unreadFriends, canPersistBadges);
 
     // Ref for DND check in playNotification - updated after useUserStatus hook is set up below
     const myStatusRef = useRef<string>('online');
@@ -3759,8 +3785,20 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     // the in-flight run loops once more when it finishes. Dropping it outright
     // would lose the ping for a message that landed after the current GET had
     // already returned, stranding it until the next 5 s tick.
-    const pullInFlightRef = React.useRef(false);
-    const pullAgainRef = React.useRef(false);
+    // The latch releases itself if a pull makes no progress for 60 s
+    // (utils/watchdogLatch.ts), so one hung await cannot stop all delivery.
+    // `busyEnvelopeIdsRef` keeps the replacement pull off whatever the stuck
+    // one is still holding: a second decrypt would be a REPLAY.
+    const pullLatchRef = React.useRef<WatchdogLatch | null>(null);
+    if (!pullLatchRef.current) {
+        pullLatchRef.current = createWatchdogLatch({
+            stallMs: PULL_STALL_MS,
+            onStall: () => console.warn('[DM pull] no progress — releasing the latch'),
+        });
+    }
+    const busyEnvelopeIdsRef = React.useRef<Set<string>>(new Set());
+    const persistFailureRef = React.useRef(createPersistFailureTracker());
+    const lastPullAtRef = React.useRef(0);
 
     // Hoist pullMessages so it can be called both by the WS push AND the polling interval
     // Reaction alerts already raised (utils/dmReactionAlert.ts): in memory only,
@@ -3768,13 +3806,18 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     // targeted, so clicking its toast can jump there.
     const alertedReactionsRef = React.useRef<Set<string>>(new Set());
     const pendingReactionJumpRef = React.useRef<Map<string, string>>(new Map());
-    const pullMessagesOnce = React.useCallback(() => trackActivity('dm:pull', async () => {
+    const pullMessagesOnce = React.useCallback((lease: LatchLease) => trackActivity('dm:pull', async () => {
         if (!token || !deviceId || !userId) return;
         if (!dmHistoryLoadedRef.current) return; // see dmHistoryLoadedRef
+        // Envelopes this run is working on (see busyEnvelopeIdsRef).
+        const claimed: string[] = [];
         try {
+            lastPullAtRef.current = Date.now();
             const res = await axios.get(`${API_BASE}/messages/pull`, {
-                headers: { Authorization: `Bearer ${token}`, 'x-device-id': deviceId }
+                headers: { Authorization: `Bearer ${token}`, 'x-device-id': deviceId },
+                timeout: PULL_TIMEOUT_MS,
             });
+            lease.progress();
             // Any queued pin ops from our other devices have now been delivered,
             // so the retention sweep is safe to run. Set on a successful pull
             // even when it's empty — empty means there was nothing waiting.
@@ -3821,6 +3864,17 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                     // never decrypt it twice (see unpersistedDmRef).
                     const carried = unpersistedDmRef.current.get(env.envelope_id);
                     if (carried) { toStore.push(carried); continue; }
+
+                    // Superseded by the watchdog: finish what is held, take nothing new.
+                    if (!lease.isCurrent()) break;
+                    lease.progress();
+                    // Another (stuck) run is still working on this one.
+                    if (busyEnvelopeIdsRef.current.has(env.envelope_id)) continue;
+                    // The store keeps failing: leave further envelopes on the
+                    // server, undecrypted (utils/dmUnpersisted.ts).
+                    if (unpersistedDmRef.current.size + toStore.length >= UNPERSISTED_DM_CAP) continue;
+                    busyEnvelopeIdsRef.current.add(env.envelope_id);
+                    claimed.push(env.envelope_id);
 
                     let decryptResult: { contentJson: string; senderPub?: string; senderUserId?: string; senderDeviceId?: string; usedOneTimePrekey?: boolean; boundConversationId?: string };
                     // Held by an earlier pass for sender binding: already decrypted
@@ -3896,7 +3950,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                             refreshRoster: id => {
                                 let p = rosterRefreshInFlightRef.current.get(id);
                                 if (!p) {
-                                    p = axios.get(apiUrl`/conversations/${id}/devices`, { headers: { Authorization: `Bearer ${token}`, 'x-device-id': deviceId } })
+                                    p = axios.get(apiUrl`/conversations/${id}/devices`, { headers: { Authorization: `Bearer ${token}`, 'x-device-id': deviceId }, timeout: PULL_TIMEOUT_MS })
                                         .then(() => true, () => false)
                                         .finally(() => { rosterRefreshInFlightRef.current.delete(id); });
                                     rosterRefreshInFlightRef.current.set(id, p);
@@ -4305,6 +4359,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 // whose messages are durably on disk. A failed persist leaves
                 // them on the server, carried here in decrypted form, and the
                 // next pull stores them again before acking.
+                lease.progress();
                 const commit = await commitPulledBatch({
                     toStore,
                     ackOnly,
@@ -4331,7 +4386,17 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 }
                 for (const s of commit.stored) unpersistedDmRef.current.delete(s.envelopeId);
                 for (const c of commit.carry) unpersistedDmRef.current.set(c.envelopeId, c);
+                lease.progress();
+                if (!commit.persistError && toStore.length > 0) persistFailureRef.current.succeeded();
                 if (commit.persistError) {
+                    if (persistFailureRef.current.failed()) {
+                        toast.push({
+                            kind: 'error',
+                            title: "Can't save new messages",
+                            message: 'Cipherline keeps failing to save messages on this device. Check that there is free disk space.',
+                            durationMs: 0,
+                        });
+                    }
                     recordDelivery('message_persist', commit.persistError, { envelope_ids: commit.carry.map(c => c.envelopeId).join(',') });
                     console.error('Failed to store pulled messages — leaving them on the server (will retry next poll):', commit.persistError);
                 }
@@ -4680,26 +4745,20 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
             if (online || cause !== 'network') {
                 reportBeta('msg_fetch_gap', { stage: 'pull', online, cause, ...(pullStatus !== undefined ? { status: pullStatus } : {}) });
             }
+        } finally {
+            for (const id of claimed) busyEnvelopeIdsRef.current.delete(id);
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchIdentityKeys, notify and pinAndDetect are per-render closures; adding them would rebuild this poll callback (and its dependents) on every render
     }), [token, deviceId, effNotifPrefs, userId]);
 
     /** Serialised entry point — this is what the WS push and the poll call.
-     *  See pullInFlightRef above for why concurrent pulls are not merely
+     *  See pullLatchRef above for why concurrent pulls are not merely
      *  wasteful but actively destructive. */
     const pullMessagesRef = React.useRef<(() => Promise<void>) | null>(null);
-    const pullSerialised = React.useCallback(async () => {
-        if (pullInFlightRef.current) { pullAgainRef.current = true; return; }
-        pullInFlightRef.current = true;
-        try {
-            do {
-                pullAgainRef.current = false;
-                await pullMessagesOnce();
-            } while (pullAgainRef.current);
-        } finally {
-            pullInFlightRef.current = false;
-        }
-    }, [pullMessagesOnce]);
+    const pullSerialised = React.useCallback(
+        () => pullLatchRef.current!.request(pullMessagesOnce),
+        [pullMessagesOnce],
+    );
     // Offline gate in front of the serialised pull (utils/resumeSequencing.ts
     // createPullGate): while the OS reports no network the pull is SKIPPED and
     // remembered, then run the instant the `online` event fires - so a wake into
@@ -4714,7 +4773,11 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     }
     const pullMessages = React.useCallback(() => pullGateRef.current!.request(), [pullSerialised]); // eslint-disable-line react-hooks/exhaustive-deps -- identity must track pullSerialised (it restarts the 5 s poll effect exactly as before)
     useEffect(() => {
-        const onOnline = () => { void pullGateRef.current?.onOnline().catch(() => {}); };
+        // Always pull when the network returns (request() also settles an owed one).
+        const onOnline = () => {
+            const owed = pullGateRef.current?.owed;
+            void (owed ? pullGateRef.current?.onOnline() : pullGateRef.current?.request())?.catch(() => {});
+        };
         window.addEventListener('online', onOnline);
         return () => window.removeEventListener('online', onOnline);
     }, []);
@@ -5906,6 +5969,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                     timestamp: evt.created_at,
                     conversation_id: evt.channel_id,
                     ...(liveFranking ? { franking: liveFranking } : {}),
+                    ...replyWireFields(evt),
                 };
                 // Our own instantly-shown message: its server echo hands the
                 // local row the real id instead of adding a second copy.
@@ -6073,6 +6137,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                     sender_user_id: evt.sender_user_id,
                     timestamp: evt.created_at,
                     conversation_id: evt.channel_id,
+                    ...replyWireFields(evt),
                 };
                 const merged = [...existing, placeholder].sort(
                     (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
@@ -6171,7 +6236,10 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         });
     }, []);
 
-    const { typingUsers, sendTypingEvent, clearTypingUsers, readReceipts, sendReadReceipt, selfReadEvents, setSelfReadEvents, deviceLinkedEvent, friendRemovedEvent, friendAcceptedEvent, friendRequestEvent, sendPresenceIdle, sendPresenceGame, sendPresenceGameDetail, callEndedEvent, soloKickEvent, answeredElsewhereEvent, groupMemberAddedEvent, groupUpdatedEvent, avatarUpdatedEvent, cosmeticsUpdatedEvent, usernameUpdatedEvent, voiceStateEvent, huddleSpawnEvent, huddleDestroyEvent, huddleRenameEvent, huddleParticipantEvent, huddleForceMoveEvent, guestKeyEvents, setGuestKeyEvents, guestKeyRequestEvents, setGuestKeyRequestEvents, huddleForceDisconnectEvent, serverRemovedEvent, serverMemberJoinedEvents, setServerMemberJoinedEvents, permissionsChangedEvent, channelsChangedEvent, serverUpdatedEvent, serverMembersChangedEvent, channelPinsChangedEvent, channelImportEvent, importReportedEvent, importClaimEvent, discordClaimsEvent, emojisChangedEvent, serverGraceStatusEvent, channelKeyEnvelopesReadyEvents, setChannelKeyEnvelopesReadyEvents, channelReadEvents, setChannelReadEvents, keyRequestedEvents, setKeyRequestedEvents, channelKeyRotationEvents, setChannelKeyRotationEvents, wsConnectCount, sendCallMediaReport } = useRealtime(token, pullMessages, handleChannelMessage, deviceId, userId, handleChannelSystemMessage, handleLegacySystemEvent);
+    const { typingUsers, sendTypingEvent, clearTypingUsers, readReceipts, sendReadReceipt, selfReadEvents, setSelfReadEvents, deviceLinkedEvent, friendRemovedEvent, friendAcceptedEvent, friendRequestEvent, sendPresenceIdle, sendPresenceGame, sendPresenceGameDetail, callEndedEvent, soloKickEvent, answeredElsewhereEvent, groupMemberAddedEvent, groupUpdatedEvent, avatarUpdatedEvent, cosmeticsUpdatedEvent, usernameUpdatedEvent, voiceStateEvent, huddleSpawnEvent, huddleDestroyEvent, huddleRenameEvent, huddleParticipantEvent, huddleForceMoveEvent, guestKeyEvents, setGuestKeyEvents, guestKeyRequestEvents, setGuestKeyRequestEvents, huddleForceDisconnectEvent, serverRemovedEvent, serverMemberJoinedEvents, setServerMemberJoinedEvents, permissionsChangedEvent, channelsChangedEvent, serverUpdatedEvent, serverMembersChangedEvent, channelPinsChangedEvent, channelImportEvent, importReportedEvent, importClaimEvent, discordClaimsEvent, emojisChangedEvent, serverGraceStatusEvent, channelKeyEnvelopesReadyEvents, setChannelKeyEnvelopesReadyEvents, channelReadEvents, setChannelReadEvents, keyRequestedEvents, setKeyRequestedEvents, channelKeyRotationEvents, setChannelKeyRotationEvents, wsConnectCount, sendCallMediaReport, getWsHealth } = useRealtime(token, pullMessages, handleChannelMessage, deviceId, userId, handleChannelSystemMessage, handleLegacySystemEvent);
+
+    // A call changed: refresh the open chat's call banner without waiting for its poll.
+    useEffect(() => { refreshCallStatusRef.current(); }, [callEndedEvent, soloKickEvent, answeredElsewhereEvent, globalIncomingCall?.session_id]);
 
     // ── Ghost-device fix: own-device alarm (docs/ghost-device.md §2.5) ───────
     // A COMPLETE listing of this account's devices at boot and on every
@@ -7672,6 +7740,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         // (dmHistoryLoadedRef) and drop the previous account's carried batch.
         dmHistoryLoadedRef.current = false;
         unpersistedDmRef.current.clear();
+        persistFailureRef.current.succeeded();
         // The previous account's read cursors must not leak into this one.
         dmReadCursorsRef.current = {};
         dmReadSeededForRef.current = null;
@@ -7795,13 +7864,11 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     // failed/offline fetch), never "the user has no conversations", so it
     // must not overwrite a good cache. Leaving every conversation is rare and
     // self-corrects on the next successful non-empty fetch.
-    useEffect(() => {
-        if (!userId) return;
-        if (conversations.length === 0) return;
-        try {
-            secureLocalStore.setItem(`cipherline_convs_${userId}`, JSON.stringify(conversations));
-        } catch { /* quota / serialization — non-fatal */ }
-    }, [conversations, userId]);
+    // Coalesced; its default empty-value skip is that guard.
+    useCoalescedPersist(
+        userId ? `cipherline_convs_${userId}` : null,
+        conversations as unknown as Record<string, unknown>,
+    );
 
     // Persist message state sequentially. We persist even when the state is
     // empty (e.g. after a sweep wipes the last conversation) so a stale
@@ -7897,38 +7964,31 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         } catch { /* quota / serialization — non-fatal */ }
     }, [localChannelPins, userId, savesRestored]);
 
-    // Background auto-polling for real-time Redis presence TTL indicators 
+    // Background auto-polling for real-time Redis presence TTL indicators.
+    // Keyed on WHO is listed, not the conversations array, which changes
+    // identity on unrelated updates. Skipped while hidden.
+    const presenceIds = useMemo(() => presenceUserKey(conversations), [conversations]);
     useEffect(() => {
-        let presenceInterval: ReturnType<typeof setInterval>;
-
-        if (token && conversations.length > 0) {
-            const fetchPresence = async () => {
-                const userIds = conversations
-                    .filter(c => c.other_user_id)
-                    .map(c => c.other_user_id);
-
-                if (userIds.length === 0) return;
-
-                try {
-                    const res = await axios.get(`${API_BASE}/gateway/presence`, {
-                        // axios keeps ',' literal in params, so the URL is unchanged for UUID lists
-                        params: { user_ids: userIds.join(',') },
-                        headers: { Authorization: `Bearer ${token}` }
-                    });
-                    setPresence(res.data);
-                } catch (err) {
-                    console.error('Failed to poll presence', err);
-                }
-            };
-
-            fetchPresence();
-            // 30 s — WS user:status_changed events deliver realtime presence;
-            // this poll is only reconciliation for missed events.
-            presenceInterval = setInterval(fetchPresence, 30000);
-        }
-
-        return () => clearInterval(presenceInterval);
-    }, [token, conversations]);
+        if (!token || !presenceIds) return;
+        let active = true;
+        const fetchPresence = async () => {
+            try {
+                const res = await axios.get(`${API_BASE}/gateway/presence`, {
+                    // axios keeps ',' literal in params, so the URL is unchanged for UUID lists
+                    params: { user_ids: presenceIds },
+                    headers: { Authorization: `Bearer ${token}` },
+                    timeout: 20000,
+                });
+                if (active) setPresence(res.data);
+            } catch (err) {
+                console.error('Failed to poll presence', err);
+            }
+        };
+        // 30 s — WS user:status_changed events deliver realtime presence;
+        // this poll is only reconciliation for missed events.
+        const stopPoll = startVisibleInterval(() => { void fetchPresence(); }, 30000, { immediate: true, onVisible: 'always' });
+        return () => { active = false; stopPoll(); };
+    }, [token, presenceIds]);
 
     // Hardening follow-up: removed a dead "M11: silent background vault sync"
     // effect that lived here — it read secureLocalStore key
@@ -8636,9 +8696,19 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     useEffect(() => {
         if (!token || !deviceId) return;
         pullMessages(); // pull immediately on mount
-        const interval = setInterval(pullMessages, 5000); // fallback poll every 5s
-        return () => clearInterval(interval);
-    }, [token, deviceId, pullMessages]);
+        // Fallback poll: 5 s while the socket is in doubt, 15 s while it is
+        // healthy (utils/pullCadence.ts). Runs while hidden too — this is
+        // message delivery.
+        const interval = setInterval(() => {
+            if (isPullDue(Date.now(), lastPullAtRef.current, getWsHealth())) pullMessages();
+        }, PULL_TICK_MS);
+        const onVisible = () => { if (!document.hidden) pullMessages(); };
+        document.addEventListener('visibilitychange', onVisible);
+        return () => {
+            clearInterval(interval);
+            document.removeEventListener('visibilitychange', onVisible);
+        };
+    }, [token, deviceId, pullMessages, getWsHealth]);
 
     /**
      * Push a pin/unpin to this user's OTHER devices.
@@ -8986,7 +9056,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     useEffect(() => {
         if (selfReadEvents.length === 0) return;
         const events = selfReadEvents;
-        setSelfReadEvents([]);
+        // Drain only what this pass handled: an event appended before this clear lands must survive for the next pass.
+        setSelfReadEvents(prev => withoutHandledEvents(prev, events));
         const ids = events.map(e => e.conversation_id);
         dmReadCursorsRef.current = mergeReadCursors(dmReadCursorsRef.current, cursorsFromSelfReads(events));
         setUnreadCounts(prev => clearCounts(prev, ids));
@@ -9007,8 +9078,9 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     // React batch. Multi-device audit 2026-10-03, utils/channelReadSync.ts.
     useEffect(() => {
         if (channelReadEvents.length === 0) return;
-        const ids = channelReadEvents.map(e => e.channel_id);
-        setChannelReadEvents([]);
+        const handledReads = channelReadEvents;
+        const ids = handledReads.map(e => e.channel_id);
+        setChannelReadEvents(prev => withoutHandledEvents(prev, handledReads));
         setChannelUnreadCounts(prev => clearCounts(prev, ids));
         setChannelMentionCounts(prev => clearCounts(prev, ids));
     }, [channelReadEvents, setChannelReadEvents]);
@@ -9237,6 +9309,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 conversation_id: channelId,
                 ...(rowFranking && !problem ? { franking: rowFranking } : {}),
                 ...(importMark ? { import_mark: importMark } : {}),
+                ...replyWireFields(m),
             };
         } catch (err) {
             // G4: replayed / mis-bound / malformed — drop the row outright
@@ -9257,6 +9330,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 sender_user_id: m.sender_user_id ?? null,
                 timestamp: m.created_at,
                 conversation_id: channelId,
+                ...replyWireFields(m),
             };
         }
     }, [userId, pinAndDetect, selfChannelRowContradicted, channelFailureContext]);
@@ -10442,7 +10516,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     useEffect(() => {
         if (guestKeyRequestEvents.length === 0) return;
         const batch = guestKeyRequestEvents;
-        setGuestKeyRequestEvents([]);
+        setGuestKeyRequestEvents(prev => withoutHandledEvents(prev, batch));
         const seen = new Set<string>();
         for (const r of batch) {
             const k = `${r.call_id}|${r.guest_user_id}`;
@@ -10460,7 +10534,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         // until we are in the guest call (this re-runs when we are).
         if (guestKeyEvents.length === 0 || !activeGuestCall || !deviceId || !window.electronAPI) return;
         const batch = guestKeyEvents;
-        setGuestKeyEvents([]);
+        setGuestKeyEvents(prev => withoutHandledEvents(prev, batch));
         const guestOf = { callId: activeGuestCall.callId, channelId: activeGuestCall.huddleId };
         void (async () => {
             for (const ev of batch) {
@@ -10473,7 +10547,11 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                         }
                         await refreshOwnDevicesIfUnknown(dd.senderUserId, dd.senderPub, dd.senderDeviceId);
                         const verdict = pinAndDetect(dd.senderUserId, dd.senderPub, dd.senderDeviceId);
-                        return !!verdict && actionFor(verdict, 'key_material') === 'accept';
+                        // Same rule as channel and call keys: verification state alone never refuses a key.
+                        return decideKeyMaterialTrust({
+                            verdict, senderUserId: dd.senderUserId, selfUserId: userId, senderDeviceId: dd.senderDeviceId,
+                            directory: dd.senderUserId && dd.senderPub ? deviceDirectory.status(dd.senderUserId, dd.senderPub, dd.senderDeviceId ?? undefined) : 'unknown',
+                        }) !== 'reject';
                     },
                 });
                 if (key) {
@@ -10550,382 +10628,111 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     // pullChannelKeys: fetches pending channel key envelopes from the server for
     // a given server's channels, decrypts them in the main process, and stores
     // them locally. Called after joining a server and on dashboard mount.
+    // The pull itself is utils/channelKeyPull.ts (runChannelKeyPull); this
+    // supplies its effects. Its request discipline (utils/channelKeyPullTraffic.ts):
+    // one key-epochs budget shared by the pull's conflict arbitration and the
+    // repair sweep, arbitration answers shared across pulls, and the
+    // distributor check's refresh-then-re-pull coalesced per server.
+    const tokenForKeyTrafficRef = useRef(token);
+    useEffect(() => { tokenForKeyTrafficRef.current = token; }, [token]);
+    const [keyEpochsGate] = useState(() => new RouteGate({ limit: KEY_EPOCHS_PACE_LIMIT, windowMs: KEY_EPOCHS_PACE_WINDOW_MS }));
+    const [epochArbitration] = useState(() => new EpochArbitrationCache({
+        gate: keyEpochsGate,
+        fetch: async (sid) => {
+            const r = await axios.get(apiUrl`/servers/${sid}/key-epochs`, {
+                headers: { Authorization: `Bearer ${tokenForKeyTrafficRef.current}` },
+            });
+            return (r.data ?? []) as KeyEpochsRow[];
+        },
+    }));
+    // Set below, once pullChannelKeys exists (the follow-up re-pull goes through it).
+    const keyPullRepullRef = useRef<(serverId: string) => Promise<void>>(async () => {});
+    const [keyPullFollowups] = useState(() => new PullFollowups({
+        refreshRoster: (sid) => refreshRoster(sid, tokenForKeyTrafficRef.current, { force: true }),
+        refreshViewers: (sid, cid) => refreshChannelViewers(sid, cid, tokenForKeyTrafficRef.current, { force: true }),
+        // One batched read per round (GET /servers/:sid/channel-viewers?ids=, own API bucket),
+        // falling back to the paced single route on an API without it.
+        refreshViewersMany: (sid, cids) => refreshChannelViewersBatch(sid, cids, tokenForKeyTrafficRef.current),
+        repull: (sid) => keyPullRepullRef.current(sid),
+    }));
+    useEffect(() => { epochArbitration.clear(); keyPullFollowups.clear(); }, [userId, epochArbitration, keyPullFollowups]);
     const pullChannelKeysOnce = useCallback(async (serverId: string) => {
         if (!token || !deviceId) return;
-        try {
-            const res = await axios.get(apiUrl`/servers/${serverId}/channel-keys/pending`, {
-                headers: { Authorization: `Bearer ${token}`, 'x-device-id': deviceId }
-            });
-            const envelopes: Array<{
-                envelope_id: string;
-                channel_id: string;
-                epoch: number;
-                ciphertext_b64: string;
-                sender_user_id: string;
-            }> = res.data ?? [];
-            if (!envelopes.length) return;
-
-            const ackIds: string[] = [];
-            // Arbitrated fingerprints for this server, fetched at most once per
-            // pull and only when a conflict actually shows up.
-            let arbitrated: Map<string, string | null> | null = null;
-            const arbitratedFingerprint = async (channelId: string, epoch: number): Promise<string | null> => {
-                if (!arbitrated) {
-                    arbitrated = new Map();
-                    try {
-                        const r = await axios.get(apiUrl`/servers/${serverId}/key-epochs`, {
-                            headers: { Authorization: `Bearer ${token}` },
-                        });
-                        for (const c of (r.data ?? []) as { channel_id: string; epochs: ServerEpochInfo[] }[]) {
-                            for (const e of c.epochs) arbitrated.set(`${c.channel_id}:${e.epoch}`, e.fingerprint_b64);
-                        }
-                    } catch { /* leave empty — conflict stays unresolved this round */ }
+        await runChannelKeyPull({
+            token,
+            deviceId,
+            userId,
+            http: axios,
+            heldBack: heldBackKeysRef.current,
+            decryptMessage: (ct, dev) => window.electronAPI!.decryptMessage(ct, dev),
+            setChannelKey: (cid, epoch, keyB64, rotatesAt, winner) => (winner === undefined
+                ? window.electronAPI!.setChannelKey(cid, epoch, keyB64, rotatesAt)
+                : window.electronAPI!.setChannelKey(cid, epoch, keyB64, rotatesAt, winner)),
+            listChannelEpochs: window.electronAPI?.listChannelEpochs
+                ? (cid) => window.electronAPI!.listChannelEpochs(cid)
+                : undefined,
+            ensureUserKnown: (uid) => deviceDirectory.ensureUser(uid, fetchIdentityKeys),
+            refreshOwnDevicesIfUnknown,
+            pinAndDetect,
+            directoryStatus: (uid, pub, dev) => deviceDirectory.status(uid, pub, dev),
+            channelOf: (sid, cid) => (serverChannelsRef.current[sid] ?? []).find(c => c.channel_id === cid) ?? null,
+            rosterFacts: (sid) => {
+                const r = peekRoster(sid);
+                return r ? { memberIds: new Set(r.members.map(m => m.user_id)), fresh: isRosterFresh(sid) } : null;
+            },
+            viewerFacts: (sid, cid) => {
+                const e = peekChannelViewers(cid);
+                return e && e.serverId === sid
+                    ? { viewers: e.viewers, fresh: isChannelViewersFresh(cid) }
+                    : null;
+            },
+            distributorRefreshCount: distributorRefreshCountRef.current,
+            refreshHeldAt: distributorRefreshHeldAtRef.current,
+            heldConflicts: heldConflictEnvelopesRef.current,
+            envelopeFailureCount: envelopeFailureCountRef.current,
+            arbitrationRound: (sid) => epochArbitration.round(sid),
+            arbitrationRetryInMs: (sid) => epochArbitration.retryInMs(sid),
+            followups: keyPullFollowups,
+            onKeyRefused: (cid, epoch) => refusedKeys.note(cid, epoch),
+            recordDelivery,
+            coolOff: (cid) => {
+                const until = nextCoolOffUntil(cid);
+                setChannelKeyCoolOff(prev => ({ ...prev, [cid]: until }));
+            },
+            clearCoolOff: (cid) => setChannelKeyCoolOff(prev => {
+                if (!(cid in prev)) return prev;
+                const next = { ...prev };
+                delete next[cid];
+                return next;
+            }),
+            onKeyStored: (cid) => {
+                noteChannelKeyReceived(cid);
+                channelKeyGiveUpsRef.current.delete(cid);
+            },
+            // A copy of a key already held: no banner change, but a holder DID
+            // answer, so the beta "key request unanswered" wait is over.
+            onKeyDuplicate: (cid) => noteBetaKeyReceived(cid),
+            maybeFileKeyRequest: (sid, cid, epochs) => channelKeyOpsRef.current.maybeFileKeyRequest(sid, cid, epochs),
+            // Keys were just installed: count / notify whatever was waiting
+            // on them — a background channel's @mention above all
+            // (utils/channelMentionRecovery.ts). Not awaited: callers wait
+            // for the KEYS, not for this.
+            afterAck: (sid) => { void recoverChannelMentionsRef.current(sid).catch(() => {}); },
+            afterInstall: (sid, installedChannels) => {
+                // A newly installed key changes what this device holds: the next sweep of
+                // this server must not wait out its rate-limit gap.
+                if (installedChannels.size > 0) keySweepLedger.invalidate(sid);
+                // A request this device answered with what it held is still open,
+                // and we just installed a newer key for its channel (we were still
+                // receiving a rotation, or our own keys): serve again — the pass
+                // re-checks it (keyServePass answeredHeldMax), the ledger skips
+                // what already went out, and first-responder-wins still applies.
+                const waitingOnUs = answeredOpenChannelsRef.current.get(sid);
+                if (waitingOnUs && [...installedChannels].some(cid => waitingOnUs.has(cid))) {
+                    keyResumeTimers.schedule(`serve:${sid}`, pickServeJitterMs(), () => { void serveKeyRequestsRef.current(sid); });
                 }
-                return arbitrated.get(`${channelId}:${epoch}`) ?? null;
-            };
-
-            // F6: the server's registered latest epoch per channel, read at most
-            // once per pull and only for an epoch above the cached channel list.
-            const registeredLatest = new Map<string, number | null>();
-            const registeredLatestEpoch = async (channelId: string): Promise<number | null> => {
-                if (!registeredLatest.has(channelId)) {
-                    try {
-                        const r = await axios.get(apiUrl`/channels/${channelId}/epoch`, {
-                            headers: { Authorization: `Bearer ${token}` },
-                        });
-                        const n = Number(r.data?.epoch ?? 0);
-                        registeredLatest.set(channelId, Number.isSafeInteger(n) && n >= 0 ? n : null);
-                    } catch {
-                        registeredLatest.set(channelId, null);
-                    }
-                }
-                return registeredLatest.get(channelId) ?? null;
-            };
-
-            // Distributor authorization (utils/channelKeyDistributorCheck.ts):
-            // defence in depth on top of the API's own sender check, from
-            // cached data only. The roster's member set is built once per pull.
-            let rosterIds: { memberIds: Set<string>; fresh: boolean } | null | undefined;
-            const rosterFacts = () => {
-                if (rosterIds === undefined) {
-                    const r = peekRoster(serverId);
-                    rosterIds = r ? { memberIds: new Set(r.members.map(m => m.user_id)), fresh: isRosterFresh(serverId) } : null;
-                }
-                return rosterIds;
-            };
-            let refreshRosterAfter = false;
-            const refreshViewersAfter = new Set<string>();
-
-            // Epochs this device holds, per channel, looked up lazily and only for a REPLAY.
-            const heldEpochsByChannel = new Map<string, Set<number>>();
-            // Channels that gained a NEW key in this pull (see the serve re-run below).
-            const installedChannels = new Set<string>();
-            const postAcks = (batch: string[]) => axios.post(
-                apiUrl`/servers/${serverId}/channel-keys/ack`,
-                { envelope_ids: batch },
-                { headers: { Authorization: `Bearer ${token}` } }
-            );
-            // Every channel's newest epoch first, acked before any history, so
-            // each request closes as soon as the channel is usable and the
-            // holders that have not answered it yet stand down
-            // (orderEnvelopesForInstall).
-            const { ordered, newestCount } = orderEnvelopesForInstall(envelopes);
-            let ackedEarly = false;
-            for (let envIdx = 0; envIdx < ordered.length; envIdx++) {
-                const env = ordered[envIdx];
-                if (envIdx === newestCount && ackIds.length) {
-                    await ackInBatches(ackIds.splice(0, ackIds.length), postAcks);
-                    ackedEarly = true;
-                }
-                try {
-                    // An envelope held back by an earlier pass was ALREADY decrypted (which
-                    // spent its ephemeral key), so decrypting it again would be a REPLAY.
-                    // Reuse that result — only for this exact ciphertext, once.
-                    const heldDecrypt = heldBackKeysRef.current.take(env.envelope_id, env.ciphertext_b64, Date.now());
-                    const decrypted = heldDecrypt ?? await window.electronAPI!.decryptMessage(env.ciphertext_b64, deviceId);
-                    const { contentJson: ckContentJson, senderUserId: ckSenderUserId, senderPub: ckSenderPub, senderDeviceId: ckSenderDeviceId } = decrypted;
-                    // F1: channel_key is key material — warm the directory before
-                    // judging it, for the same reason as call_key above. The
-                    // distributor is already known to the server here (it routed the
-                    // handshake), so this costs no sealed-sender property.
-                    if (ckSenderUserId && ckSenderUserId !== userId) {
-                        await deviceDirectory.ensureUser(ckSenderUserId, fetchIdentityKeys);
-                    }
-                    await refreshOwnDevicesIfUnknown(ckSenderUserId, ckSenderPub, ckSenderDeviceId);
-                    // C2 + F1: pin the key distributor's identity (TOFU) / flag a change.
-                    const ckVerdict = pinAndDetect(ckSenderUserId, ckSenderPub, ckSenderDeviceId);
-                    const content = JSON.parse(ckContentJson);
-                    if (content?.type === 'channel_key' && content.key_b64) {
-                        // The key is filed under the envelope's (server-supplied)
-                        // channel/epoch; the encrypted content must say the same.
-                        if (!channelKeyContentMatchesEnvelope(content, env)) {
-                            throw new Error('[E2EE:KEY_ENVELOPE_MISMATCH] channel key content does not match its envelope');
-                        }
-                        // R3 / RC-7: refuse an epoch key from a distributor whose identity
-                        // doesn't match the pinned TOFU record for THAT DEVICE — a swapped
-                        // distributor key lets the server poison the channel's symmetric key
-                        // (read/forge). First-contact for this device (no pin yet) is allowed,
-                        // and critically so is ANY other device of an already-known distributor
-                        // (ckSenderDeviceId unknown to the pin store) — every device has its own
-                        // identity key by design, and treating that as a "change" here is exactly
-                        // what left multi-device accounts permanently stuck on "waiting for
-                        // channel keys": the distributor answering a request was never
-                        // guaranteed to be the same device whose key got pinned first.
-                        // Throwing routes to the catch below, which ACKs to avoid replay.
-                        //
-                        // F1: the pinned-pub comparison this replaced was open to the
-                        // same forgery as the call_key gate — an unknown device id made
-                        // `pinned` null and the epoch key was installed unconditionally,
-                        // which hands a forger the channel's symmetric key and with it
-                        // the ability to READ and FORGE every message in that epoch.
-                        // Fail closed on any verdict that is not 'ok'/'first_contact'.
-                        // F1: this includes keys "from myself" — they must come from
-                        // one of my known devices (utils/selfSenderTrust.ts).
-                        if (!ckVerdict || actionFor(ckVerdict, 'key_material') !== 'accept') {
-                            throw new Error(`[E2EE:KEY_DISTRIBUTOR_REJECTED] epoch key rejected: distributor identity not attributable (${ckVerdict})`);
-                        }
-                        // The distributor must be a current member who can see
-                        // this channel. Missing data installs (the server already
-                        // checked); a negative from possibly-stale data refreshes
-                        // and re-pulls WITHOUT counting a failure; only a negative
-                        // from fresh data rejects, through the bounded-failure
-                        // path below, which also re-asks the channel's holders.
-                        const ckChannel = (serverChannelsRef.current[serverId] ?? []).find(c => c.channel_id === env.channel_id) ?? null;
-                        let verdict: DistributorVerdict = judgeKeyDistributor({
-                            distributorUserId: ckSenderUserId,
-                            selfUserId: userId,
-                            channel: ckChannel,
-                            historicalEpoch: isHistoricalEpoch(env.epoch, ckChannel?.latest_epoch),
-                            roster: rosterFacts(),
-                            viewers: (() => {
-                                const e = peekChannelViewers(env.channel_id);
-                                return e && e.serverId === serverId
-                                    ? { viewers: e.viewers, fresh: isChannelViewersFresh(env.channel_id) }
-                                    : null;
-                            })(),
-                        });
-                        const refreshKey = ckSenderUserId ? distributorRefreshKey(env.channel_id, env.epoch, ckSenderUserId) : '';
-                        if (verdict === 'refresh') {
-                            const n = distributorRefreshCountRef.current.get(refreshKey) ?? 0;
-                            verdict = resolveRefreshVerdict(n);
-                            if (verdict === 'refresh') {
-                                distributorRefreshCountRef.current.set(refreshKey, n + 1);
-                                refreshRosterAfter = true;
-                                refreshViewersAfter.add(env.channel_id);
-                                heldBackKeysRef.current.hold(env.envelope_id, env.ciphertext_b64, decrypted, Date.now());
-                                continue;
-                            }
-                        }
-                        if (verdict === 'reject') {
-                            throw new Error('[E2EE:KEY_DISTRIBUTOR_NOT_AUTHORIZED] epoch key rejected: distributor is not a current viewer of this channel');
-                        }
-                        if (refreshKey) distributorRefreshCountRef.current.delete(refreshKey);
-                        // F6: shape (channel id, epoch range, 32-byte key), then an
-                        // epoch above the cached registry is checked against a fresh
-                        // read of it. A refusal takes the bounded-failure path below.
-                        const installProblem = channelKeyInstallProblem(content, env);
-                        if (installProblem) throw new Error(`[E2EE:KEY_MALFORMED] channel key refused: ${installProblem}`);
-                        if (needsRegistryEpochCheck(env.epoch, ckChannel?.latest_epoch)) {
-                            const registered = await registeredLatestEpoch(env.channel_id);
-                            if (registered === null || !epochWithinRegistry(env.epoch, registered)) {
-                                throw new Error(`[E2EE:EPOCH_IMPLAUSIBLE] epoch ${env.epoch} is ahead of the server's registered latest (${registered ?? 'unknown'})`);
-                            }
-                        }
-                        const rotatesAt = content.rotates_at
-                            ? content.rotates_at
-                            : new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString();
-                        let stored = await window.electronAPI!.setChannelKey(env.channel_id, env.epoch, content.key_b64, rotatesAt);
-                        if (stored === 'conflict') {
-                            // We hold a DIFFERENT key for this epoch. Ask the server
-                            // who won arbitration and, if this envelope carries the
-                            // winner, install it over ours.
-                            //
-                            // Previously this just logged and fell through to the ACK
-                            // below, which soft-deleted the winner's envelope server
-                            // side while never storing the key — so the only copy
-                            // could be destroyed. Recovery leaned entirely on the
-                            // repair sweep, and on a two-member server whose winner
-                            // went offline right after distributing, that epoch's
-                            // history was gone for good.
-                            const winner = await arbitratedFingerprint(env.channel_id, env.epoch);
-                            if (winner) {
-                                stored = await window.electronAPI!.setChannelKey(
-                                    env.channel_id, env.epoch, content.key_b64, rotatesAt, winner,
-                                );
-                            }
-                        }
-                        if (stored === 'conflict') {
-                            // Either the server has no arbitrated fingerprint yet or
-                            // OUR key is the winner. Leave the envelope unacked so a
-                            // later pull can install it if the repair sweep decides we
-                            // lost; the poison bound below stops it replaying forever.
-                            // Phase 4c: keyed on (channel, epoch), not envelope_id —
-                            // now that submitHandshake upserts (RC-8), envelope_id is
-                            // stable across redistribution too, but the natural key is
-                            // what this counter is conceptually about either way.
-                            const key = channelEpochKey(env.channel_id, env.epoch);
-                            const n = (envelopeFailureCountRef.current.get(key) ?? 0) + 1;
-                            envelopeFailureCountRef.current.set(key, n);
-                            console.warn(`[Channels] Epoch ${env.epoch} conflict for channel ${env.channel_id} — unresolved (attempt ${n})`);
-                            recordDelivery('channel_key_decrypt', new Error('[E2EE:EPOCH_CONFLICT] held a different key for this epoch; arbitration did not pick this envelope'), {
-                                envelope_id: env.envelope_id, channel_id: env.channel_id, epoch: env.epoch, attempt: n,
-                            });
-                            if (shouldGiveUpOnChannelKey(n)) {
-                                ackIds.push(env.envelope_id);
-                                envelopeFailureCountRef.current.delete(key);
-                                const until = nextCoolOffUntil(env.channel_id);
-                                setChannelKeyCoolOff(prev => ({ ...prev, [env.channel_id]: until }));
-                            } else {
-                                // Left for a later pull — which must not have to decrypt it again.
-                                heldBackKeysRef.current.hold(env.envelope_id, env.ciphertext_b64, decrypted, Date.now());
-                            }
-                            continue;
-                        }
-                        console.log(`[Channels] Received epoch ${env.epoch} key for channel ${env.channel_id} (${stored})`);
-                        // Only a NEW key is progress. A 'duplicate' (a copy of
-                        // a key already held — several holders answer one ask)
-                        // changes nothing on screen, and noting it flipped the
-                        // key-wait banner off and on again for every copy
-                        // (2026-10-20: "kept appearing over and over").
-                        if (stored === 'stored') {
-                            noteChannelKeyReceived(env.channel_id);
-                            installedChannels.add(env.channel_id);
-                            channelKeyGiveUpsRef.current.delete(env.channel_id);
-                        } else {
-                            // A copy of a key already held: no banner change, but a holder DID
-                            // answer, so the beta "key request unanswered" wait is over.
-                            noteBetaKeyReceived(env.channel_id);
-                        }
-                    }
-                    ackIds.push(env.envelope_id);
-                    envelopeFailureCountRef.current.delete(channelEpochKey(env.channel_id, env.epoch));
-                    // A successful install clears any prior give-up cool-off for
-                    // this channel — whatever was wrong resolved itself (a fresh
-                    // redistribution, a TOFU pin clearing, etc).
-                    setChannelKeyCoolOff(prev => {
-                        if (!(env.channel_id in prev)) return prev;
-                        const next = { ...prev };
-                        delete next[env.channel_id];
-                        return next;
-                    });
-                } catch (e) {
-                    // REPLAY: this very envelope was decrypted before (its ephemeral key is
-                    // spent), so no number of retries can open it. Ack it now — acking only
-                    // stops the server serving dead ciphertext, it accepts no key — instead of
-                    // burning three pulls and a fresh key request on it. If the epoch is NOT
-                    // held after all (the first install never happened), that is a real
-                    // loss: report it and ask the holders again.
-                    if (isEnvelopeReplay(e)) {
-                        let heldEpochs = heldEpochsByChannel.get(env.channel_id);
-                        if (!heldEpochs) {
-                            heldEpochs = new Set<number>((await window.electronAPI?.listChannelEpochs?.(env.channel_id).catch(() => [] as number[])) ?? []);
-                            heldEpochsByChannel.set(env.channel_id, heldEpochs);
-                        }
-                        const replayKey = channelEpochKey(env.channel_id, env.epoch);
-                        const priorFailures = envelopeFailureCountRef.current.get(replayKey) ?? 0;
-                        const replay = decideReplayEnvelope(heldEpochs.has(env.epoch), priorFailures);
-                        ackIds.push(env.envelope_id);
-                        heldBackKeysRef.current.drop(env.envelope_id);
-                        if (replay.report) {
-                            recordDelivery('channel_key_decrypt', e, { envelope_id: env.envelope_id, channel_id: env.channel_id, epoch: env.epoch });
-                            console.warn('[Channels] Key envelope replayed but the epoch is not held:', env.channel_id, env.epoch);
-                        }
-                        if (replay.continuesFailure) {
-                            // The same refused envelope seen again: it counts toward the give-up
-                            // bound instead of resetting it (see decideReplayEnvelope).
-                            const n = priorFailures + 1;
-                            if (shouldGiveUpOnChannelKey(n)) {
-                                envelopeFailureCountRef.current.delete(replayKey);
-                                const until = nextCoolOffUntil(env.channel_id);
-                                setChannelKeyCoolOff(prev => ({ ...prev, [env.channel_id]: until }));
-                            } else {
-                                envelopeFailureCountRef.current.set(replayKey, n);
-                                void channelKeyOpsRef.current.maybeFileKeyRequest(serverId, env.channel_id, [env.epoch]);
-                            }
-                            continue;
-                        }
-                        envelopeFailureCountRef.current.delete(replayKey);
-                        if (replay.reask) void channelKeyOpsRef.current.maybeFileKeyRequest(serverId, env.channel_id, [env.epoch]);
-                        continue;
-                    }
-                    recordDelivery('channel_key_decrypt', e, { envelope_id: env.envelope_id, channel_id: env.channel_id, epoch: env.epoch });
-                    console.warn('[Channels] Failed to process key envelope:', e);
-                    // Remembered so a stand-down / recovery never mints a replacement
-                    // for a key we were handed and refused (RefusedKeyLedger).
-                    if (isKeyRefusalError(e)) refusedKeys.note(env.channel_id, env.epoch);
-                    // Poison-envelope bound: ACKing on the FIRST failure (the old
-                    // behavior) permanently destroyed a key that merely hit a
-                    // transient decrypt error (e.g. a distributor's identity not
-                    // pinned yet racing this pull). Never ACKing at all replays
-                    // the same broken envelope forever if it's genuinely
-                    // corrupted. Retry up to CHANNEL_KEY_RETRY_LIMIT pulls before
-                    // giving up and entering a cool-off — a fresh
-                    // request/re-distribution can still resolve it after that,
-                    // just not on every single pull in the meantime.
-                    const key = channelEpochKey(env.channel_id, env.epoch);
-                    const failCount = (envelopeFailureCountRef.current.get(key) ?? 0) + 1;
-                    if (shouldGiveUpOnChannelKey(failCount)) {
-                        ackIds.push(env.envelope_id);
-                        envelopeFailureCountRef.current.delete(key);
-                        const until = nextCoolOffUntil(env.channel_id);
-                        setChannelKeyCoolOff(prev => ({ ...prev, [env.channel_id]: until }));
-                    } else {
-                        envelopeFailureCountRef.current.set(key, failCount);
-                        // Say so: re-ask NOW (60 s per-channel dedup) instead of
-                        // waiting for some unrelated trigger. The usual cause is
-                        // an envelope wrapped to a bundle this device no longer
-                        // has; a holder answering the re-ask wraps to the CURRENT
-                        // bundle and the API replaces the unusable envelope. A
-                        // device that could not decrypt its call channel's newest
-                        // epoch and did not ask again is how participants ended up
-                        // on different epochs (2026-10-09: no audio, no video).
-                        void channelKeyOpsRef.current.maybeFileKeyRequest(serverId, env.channel_id, [env.epoch]);
-                    }
-                }
-            }
-
-            if (refreshRosterAfter || refreshViewersAfter.size) {
-                // Some envelope was held back on possibly-stale data: refresh
-                // exactly that data, then pull again (bounded per channel,
-                // epoch and distributor by MAX_DISTRIBUTOR_REFRESHES).
-                const sid = serverId;
-                const tok = token;
-                void Promise.allSettled([
-                    refreshRosterAfter ? refreshRoster(sid, tok, { force: true }) : Promise.resolve(null),
-                    ...[...refreshViewersAfter].map(cid => refreshChannelViewers(sid, cid, tok, { force: true })),
-                ]).then(() => pullChannelKeys(serverId));
-            }
-
-            if (ackIds.length || ackedEarly) {
-                // In batches the API accepts (200). One POST of the whole list 400'd as
-                // soon as a pull held more than 200 envelopes, acked NOTHING, and the
-                // entire backlog came back on every following pull. A failed batch stays
-                // unacked and is retried by the next pull; the others still land.
-                await ackInBatches(ackIds, postAcks);
-                // Keys were just installed: count / notify whatever was waiting
-                // on them — a background channel's @mention above all
-                // (utils/channelMentionRecovery.ts). Not awaited: callers wait
-                // for the KEYS, not for this.
-                void recoverChannelMentionsRef.current(serverId).catch(() => {});
-            }
-
-            // A request this device answered with what it held is still open,
-            // and we just installed a newer key for its channel (we were still
-            // receiving a rotation, or our own keys): serve again — the pass
-            // re-checks it (keyServePass answeredHeldMax), the ledger skips
-            // what already went out, and first-responder-wins still applies.
-            // A newly installed key changes what this device holds: the next sweep of
-            // this server must not wait out its rate-limit gap.
-            if (installedChannels.size > 0) keySweepLedger.invalidate(serverId);
-            const waitingOnUs = answeredOpenChannelsRef.current.get(serverId);
-            if (waitingOnUs && [...installedChannels].some(cid => waitingOnUs.has(cid))) {
-                keyResumeTimers.schedule(`serve:${serverId}`, pickServeJitterMs(), () => { void serveKeyRequestsRef.current(serverId); });
-            }
-        } catch (e) {
-            // Non-fatal — new members will get keys on next pullChannelKeys call
-            console.warn('[Channels] pullChannelKeys failed:', e);
-            recordDelivery('channel_key_pull', e, { server_id: serverId });
-        }
+            },
+        }, serverId);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchIdentityKeys, pinAndDetect and userId are read from the current render; adding the per-render closures would rebuild this callback on every render
     }, [token, deviceId]);
     // One pull per server at a time, and a trigger that lands mid-pull gets
@@ -10946,10 +10753,17 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     // trailing re-pull for anything that arrived mid-pull, and every
     // caller awaits the run that covers its trigger.
     const [keyPullFlight] = useState(() => new SingleFlight());
+    // …and consecutive pulls of one server start >= 1 s apart, so a burst's
+    // pushes (one per envelope post) share pulls (utils/channelKeyPullTraffic.ts).
+    const [keyPullSpacer] = useState(() => new PullSpacer());
     const pullChannelKeys = useCallback(
-        (serverId: string): Promise<void> => keyPullFlight.run(serverId, () => pullChannelKeysOnce(serverId)),
-        [keyPullFlight, pullChannelKeysOnce],
+        (serverId: string): Promise<void> => keyPullFlight.run(serverId, async () => {
+            await keyPullSpacer.wait(serverId);
+            await pullChannelKeysOnce(serverId);
+        }),
+        [keyPullFlight, keyPullSpacer, pullChannelKeysOnce],
     );
+    useEffect(() => { keyPullRepullRef.current = pullChannelKeys; }, [pullChannelKeys]);
 
     // ── Channel key backfill protocol ────────────────────────────────────────
     // Persistent key-requests + on-demand distribution. Pure decision logic
@@ -11028,11 +10842,19 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     // Per-(channel,epoch,distributor) count of refresh-and-re-pull rounds a
     // key envelope was held back for (utils/channelKeyDistributorCheck.ts).
     const distributorRefreshCountRef = useRef<Map<string, number>>(new Map());
+    // Per-(channel, epoch, distributor): when the envelope was held for the refresh round it waits on.
+    // The re-pull judges against the data of a round that STARTED after this (PullFollowups.refreshedSince),
+    // not against wall-clock freshness - see utils/channelKeyPull.ts.
+    const distributorRefreshHeldAtRef = useRef<Map<string, number>>(new Map());
+    // envelope_id -> when it was held back on an unresolved epoch conflict (its REPLAY is re-asked, not acked silently).
+    const heldConflictEnvelopesRef = useRef<Map<string, number>>(new Map());
     // Envelopes decrypted but not yet installed (distributor data stale, epoch
     // conflict unresolved). A decrypt consumes the envelope's one-time
     // ephemeral key, so the follow-up pull would otherwise hit REPLAY and the
     // key would be lost. See utils/channelKeyEnvelopes.ts. Memory only.
-    const heldBackKeysRef = useRef(new HeldBackEnvelopes<{ contentJson: string; senderPub?: string; senderUserId?: string; senderDeviceId?: string }>());
+    // 400 entries: a key burst into a server with many channels holds one per channel per distributor
+    // (the default 100 evicted live holds mid-burst). Same 5 min lifetime.
+    const heldBackKeysRef = useRef(new HeldBackEnvelopes<{ contentJson: string; senderPub?: string; senderUserId?: string; senderDeviceId?: string }>(5 * 60_000, 400));
     // channel_ids with at least one undecryptable message (live or history)
     // — read by the retry timer below so history gets periodic recovery
     // attempts too, not just a one-shot request at the moment of failure.
@@ -11130,7 +10952,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     // The key-wait layer's signals (request acked / key received) belong to
     // the signed-in account — keyed on the user, not the token, which rotates
     // on every refresh mid-wait.
-    useEffect(() => { resetKeyWaitSignals(); keyReaskScheduler.disarmAll(); keyReaskTargets.clear(); gapAskRef.current.clear(); distributorRefreshCountRef.current.clear(); keySweepLedger.clear(); keyRecheckBackoff.clear(); keyAskQueue.clear(); keyPrefetchLedger.clear(); }, [userId, keyReaskScheduler, keyReaskTargets, keyAskQueue, keyPrefetchLedger, keySweepLedger, keyRecheckBackoff]);
+    useEffect(() => { resetKeyWaitSignals(); keyReaskScheduler.disarmAll(); keyReaskTargets.clear(); gapAskRef.current.clear(); distributorRefreshCountRef.current.clear(); distributorRefreshHeldAtRef.current.clear(); heldConflictEnvelopesRef.current.clear(); heldBackKeysRef.current.clear(); keyResumeTimers.clearAll(); keySweepLedger.clear(); keyRecheckBackoff.clear(); keyAskQueue.clear(); keyPrefetchLedger.clear(); }, [userId, keyReaskScheduler, keyReaskTargets, keyAskQueue, keyPrefetchLedger, keySweepLedger, keyRecheckBackoff, keyResumeTimers]);
     // Decrypted-but-deferred key envelopes and the once-per-message failure report
     // belong to the signed-in account too.
     useEffect(() => { heldBackKeysRef.current.clear(); resetReportedChannelFailures(); }, [userId]);
@@ -11731,12 +11553,28 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
             // reads and changes rarely: rate-limited per server (keySweepGate), and
             // re-armed when a key is installed.
             if (!keySweepLedger.tryBeginSweep(serverId, sweepMode, Date.now())) return;
+            // One key-epochs budget for the whole account (the API's bucket is per user
+            // and per route, across every server), shared with the pull's conflict
+            // arbitration (utils/channelKeyPullTraffic.ts). Out of budget, or inside a
+            // 429 back-off: no read now, and the sweep is not marked done, so a later
+            // trigger runs it - instead of every trigger re-reading straight into the
+            // block, which is what a failed read used to cause.
+            if (!keyEpochsGate.tryTake()) { keySweepLedger.endSweep(serverId, { ok: false }); return; }
             let sweepGap = false;
             try {
-                const epochsRes = await axios.get(apiUrl`/servers/${serverId}/key-epochs`, {
-                    headers: { Authorization: `Bearer ${token}` },
-                });
-                const serverEpochs: { channel_id: string; epochs: ServerEpochInfo[] }[] = epochsRes.data ?? [];
+                let epochsRes: { data: unknown };
+                try {
+                    epochsRes = await axios.get(apiUrl`/servers/${serverId}/key-epochs`, {
+                        headers: { Authorization: `Bearer ${token}` },
+                    });
+                    keyEpochsGate.onSuccess();
+                } catch (e) {
+                    keyEpochsGate.onError(e);
+                    throw e;
+                }
+                const serverEpochs: { channel_id: string; epochs: ServerEpochInfo[] }[] = (epochsRes.data as { channel_id: string; epochs: ServerEpochInfo[] }[] | null) ?? [];
+                // Pulls in the next moments resolve epoch conflicts from this answer.
+                epochArbitration.noteRead(serverId, serverEpochs);
                 const serverByChannel = new Map(serverEpochs.map(e => [e.channel_id, e.epochs]));
 
                 for (const c of channels) {
@@ -11808,7 +11646,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         } catch (e) {
             console.warn('[Channels] requestMissingChannelKeys failed:', e);
         }
-    }, [token, deviceId, pullChannelKeys, mayMintChannelKey, markStaleLatest, keyPrefetchLedger, keyAskQueue, keySweepLedger]);
+    }, [token, deviceId, pullChannelKeys, mayMintChannelKey, markStaleLatest, keyPrefetchLedger, keyAskQueue, keySweepLedger, keyEpochsGate, epochArbitration]);
 
     /**
      * RC-10 / Phase 6: fetch this server's pinned-epoch set and tell the main
@@ -12364,16 +12202,42 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 // Unlike the bootstrap mint we always DISCARD here: the previous
                 // epoch is still valid and still in use by everyone, so keeping
                 // an unregistered/losing higher epoch would only make us publish
-                // under material nobody else can obtain.
-                await window.electronAPI?.discardChannelKey(channelId, epoch);
+                // under material nobody else can obtain. But only OUR mint: if the
+                // winner's envelope already arrived, the pull installed the winner's
+                // key over ours, and deleting the slot would delete THAT
+                // (utils/channelKeyDistribution shouldDiscardLosingRotationKey).
+                // Atomic in main where available (no window between the check and the delete).
+                if (window.electronAPI?.discardChannelKeyIfFingerprint) {
+                    await window.electronAPI.discardChannelKeyIfFingerprint(channelId, epoch, localFingerprint).catch(() => false);
+                } else {
+                    const heldFp = await window.electronAPI?.getChannelKeyFingerprint(channelId, epoch).catch(() => null) ?? null;
+                    if (shouldDiscardLosingRotationKey(heldFp, localFingerprint)) {
+                        await window.electronAPI?.discardChannelKey(channelId, epoch);
+                    }
+                }
                 if (outcome === 'discard_and_request') {
                     // Another remaining holder won the race — their epoch is the
-                    // real one; ask for it. We keep decrypting under the old
-                    // epoch until it lands, so nothing is gated meanwhile.
-                    console.log(`[Channels] Lost rotation race for ${channelId} epoch ${epoch} — requesting the winner's key`);
-                    // Only the winner's epoch is missing: name it (an ask that
-                    // names nothing gets every epoch from every holder).
-                    await fileKeyRequest(serverId, channelId, [epoch]);
+                    // real one. The winner is already distributing it to every
+                    // remaining viewer, us included, so wait for that first and
+                    // ask only if it has not arrived: an ask filed at once was
+                    // answered by a routed holder before the winner's paced
+                    // distribution got here, a second copy per channel per loser
+                    // (2026-11-28 storm). We keep decrypting under the old epoch
+                    // meanwhile, so nothing is gated.
+                    const winnerFp = claim?.fingerprint_b64 ?? null;
+                    console.log(`[Channels] Lost rotation race for ${channelId} epoch ${epoch} — waiting for the winner's key`);
+                    // keyResumeTimers: cleared on sign-out / account switch, so this can
+                    // never file a request under the next account.
+                    keyResumeTimers.schedule(`rotation-ask:${channelId}:${epoch}`, ROTATION_LOSER_ASK_DELAY_MS, () => {
+                        void (async () => {
+                            const nowHeld = await window.electronAPI?.getChannelKeyFingerprint(channelId, epoch).catch(() => null) ?? null;
+                            if (!loserStillNeedsWinnerKey(nowHeld, winnerFp)) return;
+                            console.log(`[Channels] Winner's epoch ${epoch} for ${channelId} not received — requesting it`);
+                            // Only the winner's epoch is missing: name it (an ask that
+                            // names nothing gets every epoch from every holder).
+                            await channelKeyOpsRef.current.fileKeyRequest(serverId, channelId, [epoch]);
+                        })().catch(() => { /* the repair sweep still covers it */ });
+                    });
                 } else {
                     console.warn(`[Channels] Could not register rotated epoch ${epoch} for ${channelId} — discarded; previous key stays in use`);
                 }
@@ -12408,7 +12272,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 rotationOpsRef.current.schedule(followup.serverId, channelId, followup.reason);
             }
         }
-    }, [token, deviceId, distributeChannelKeys, fileKeyRequest, mayMintChannelKey, refusedKeys]);
+    }, [token, deviceId, distributeChannelKeys, fileKeyRequest, mayMintChannelKey, refusedKeys, keyResumeTimers]);
 
     /** Jitter-schedule at most one rotation per channel. Every remaining holder
      *  receives the same event in the same instant, so without the jitter they
@@ -12446,14 +12310,18 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     // for no extra security.
     useEffect(() => {
         if (channelKeyRotationEvents.length === 0) return;
-        for (const evt of coalesceRotationEvents(channelKeyRotationEvents)) {
+        const handled = channelKeyRotationEvents;
+        for (const evt of coalesceRotationEvents(handled)) {
             const pending = rotationSignalEpochRef.current;
             pending.set(evt.channel_id, pending.has(evt.channel_id)
                 ? mergeEpochAtSignal(pending.get(evt.channel_id), evt.epoch_at_signal)
                 : evt.epoch_at_signal);
             scheduleCallsChannelRotation(evt.server_id, evt.channel_id, evt.reason);
         }
-        setChannelKeyRotationEvents([]);
+        // Remove only what THIS pass handled. An unconditional clear also wiped a signal that landed between this render and the
+        // effect: React queues that signal's append BEFORE this clear, so the clear erased it unhandled (two channels signalled
+        // back to back lost the second rotation).
+        setChannelKeyRotationEvents(prev => withoutHandledEvents(prev, handled));
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [channelKeyRotationEvents]);
 
@@ -12644,7 +12512,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     // re-list is what stops the late ones, and a joiner is waiting on it.
     useEffect(() => {
         if (keyRequestedEvents.length === 0) return;
-        for (const serverId of coalesceKeyRequestEvents(keyRequestedEvents, deviceId)) {
+        const handledRequests = keyRequestedEvents;
+        for (const serverId of coalesceKeyRequestEvents(handledRequests, deviceId)) {
             if (keyRequestServeTimersRef.current.has(serverId)) continue;
             const t = setTimeout(() => {
                 keyRequestServeTimersRef.current.delete(serverId);
@@ -12652,7 +12521,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
             }, pickServeJitterMs());
             keyRequestServeTimersRef.current.set(serverId, t);
         }
-        setKeyRequestedEvents([]);
+        setKeyRequestedEvents(prev => withoutHandledEvents(prev, handledRequests));
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [keyRequestedEvents]);
 
@@ -12799,6 +12668,39 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
             toast.push({ kind: 'error', title: 'Reply not sent', message: describeQuickReplyError(e) });
         }
     }, [token, deviceId, userId, toast, handleOptimisticMessage]);
+
+    // ── Cross-channel replies (utils/crossChannelReply.ts) ─────────────────────
+    // The picked reply lives HERE, above the (remounting) chat pane, so it follows
+    // the user into the server's other channels; leaving the server cancels it.
+    const [pendingReply, setPendingReply] = useState<PendingReply | null>(null);
+    useEffect(() => {
+        if (pendingReply && !shouldKeepPendingReply(pendingReply, {
+            tab: activeTab, serverId: activeServerView?.serverId, channelServerId: activeChannel?.server_id ?? null, dmOpen: !!activeChat,
+        })) setPendingReply(null);
+    }, [pendingReply, activeTab, activeServerView, activeChannel, activeChat]);
+    /** A jump queued for when its channel opens (the click on a cross-channel quote). */
+    const [pendingChannelJump, setPendingChannelJump] = useState<{ channelId: string; messageId: string; seq: number } | null>(null);
+    const jumpSeqRef = useRef(0);
+    const crossReplies = useCrossChannelReplies({
+        // The existing by-id history read, permission-checked by the server like any other.
+        fetchRows: (channelId, ids) => getChannelRows(channelId, { ids: ids.join(','), limit: Math.max(1, ids.length) }),
+        ingest: async (channelId, rows) => {
+            const { kept, purgedIds } = await ingestChannelRows(serverIdOfChannel(channelId), channelId, rows as RawChannelRow[]);
+            return kept.filter(m => !purgedIds.has(m.id)).map(m => m.id);
+        },
+        threadOf: channelId => channelMessages[channelId],
+        channelKnown: channelId => !!serverIdOfChannel(channelId),
+        navigate: (channelId, messageId) => {
+            const sid = serverIdOfChannel(channelId);
+            const ch = sid ? (serverChannelsRef.current[sid] ?? []).find(c => c.channel_id === channelId) : undefined;
+            if (!ch) return;
+            setPendingChannelJump({ channelId, messageId, seq: ++jumpSeqRef.current });
+            void handleSelectChannel(ch as ChannelInfo);
+        },
+    });
+    const consumePendingChannelJump = useCallback((seq: number) => {
+        setPendingChannelJump(j => (j && j.seq === seq ? null : j));
+    }, []);
 
     const openFromNotification = useCallback((convId: string) => {
         // Try DM/group first.
@@ -12970,7 +12872,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     useEffect(() => {
         if (serverMemberJoinedEvents.length === 0) return;
         const batch = serverMemberJoinedEvents;
-        setServerMemberJoinedEvents([]);
+        setServerMemberJoinedEvents(prev => withoutHandledEvents(prev, batch));
         if (!token || !userId || !deviceId) return;
         const seenJoins = new Set<string>();
         for (const { server_id, user_id: newUserId } of batch) {
@@ -13132,8 +13034,9 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     // refresh through the history-only path so no key request is re-filed.
     useEffect(() => {
         if (channelKeyEnvelopesReadyEvents.length === 0) return;
-        const { serverIds, channelIds } = coalesceEnvelopesReadyEvents(channelKeyEnvelopesReadyEvents);
-        setChannelKeyEnvelopesReadyEvents([]);
+        const handledReady = channelKeyEnvelopesReadyEvents;
+        const { serverIds, channelIds } = coalesceEnvelopesReadyEvents(handledReady);
+        setChannelKeyEnvelopesReadyEvents(prev => withoutHandledEvents(prev, handledReady));
         (async () => {
             // Snapshot which channels we held a key for BEFORE pulling, so we
             // can tell "this device just gained a key" (worth re-reading
@@ -16997,6 +16900,11 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                 historyStart={reachesHistoryStart(channelCoverage[activeChannel.channel_id])}
                                                 onFillHistoryGap={fillChannelHistoryGap}
                                                 onLoadMessageContext={loadChannelMessageContext}
+                                                pendingReply={pendingReply}
+                                                onPendingReplyChange={setPendingReply}
+                                                crossReplies={crossReplies}
+                                                pendingJump={pendingChannelJump}
+                                                onPendingJumpConsumed={consumePendingChannelJump}
                                                 onChannelKeyMissing={(serverId, channelId) => {
                                                     setAwaitingChannelKeys(prev => ({ ...prev, [channelId]: true }));
                                                     void channelKeyOpsRef.current.maybeFileKeyRequest(serverId, channelId);
