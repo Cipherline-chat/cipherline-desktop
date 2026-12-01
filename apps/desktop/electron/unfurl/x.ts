@@ -176,6 +176,18 @@ function decodeEntities(s: string): string {
 }
 
 /**
+ * Drop markup until none is left: one pass over `<scr<b>ipt>` leaves `<script>` behind. A raw `<` that survives is
+ * a tag fragment (real text in oEmbed HTML arrives as `&lt;`, decoded only AFTER this), so it goes too; a raw `>` is
+ * ordinary text in HTML and stays.
+ */
+function stripTags(html: string): string {
+    let prev: string;
+    let out = html;
+    do { prev = out; out = out.replace(/<[^<>]*>/g, ''); } while (out !== prev);
+    return out.replace(/</g, '');
+}
+
+/**
  * publish.x.com oEmbed → name, handle and text (the first <p> of the
  * blockquote, tags dropped). Only ever turned into plain text here.
  */
@@ -188,6 +200,6 @@ export function parseXOEmbed(body: string): { name: string; handle: string; text
     try { handle = new URL(str(j.author_url) ?? '').pathname.split('/').filter(Boolean)[0]; } catch { /* none */ }
     if (!name || !handle || !/^[A-Za-z0-9_]{1,15}$/.test(handle)) return null;
     const p = /<p\b[^>]*>([\s\S]*?)<\/p>/i.exec(str(j.html) ?? '')?.[1] ?? '';
-    const text = decodeEntities(p.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '')).replace(/https?:\/\/t\.co\/[A-Za-z0-9]+/g, '').trim();
+    const text = decodeEntities(stripTags(p.replace(/<br\s*\/?>/gi, '\n'))).replace(/https?:\/\/t\.co\/[A-Za-z0-9]+/g, '').trim();
     return { name, handle, text };
 }

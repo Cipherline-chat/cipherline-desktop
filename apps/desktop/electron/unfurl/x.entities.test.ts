@@ -16,4 +16,12 @@ describe('X oEmbed text decodes entities exactly once', () => {
     it('an unknown entity is left as written', () => {
         expect(parseXOEmbed(oembed('<blockquote><p>x &nbsp; y</p></blockquote>'))?.text).toBe('x &nbsp; y');
     });
+    it('nested tag fragments cannot rebuild a tag (one strip pass would leave <script>)', () => {
+        const text = parseXOEmbed(oembed('<blockquote><p>hi <scr<b>ipt>alert(1)</scr</b>ipt> there</p></blockquote>'))?.text ?? '';
+        expect(text).not.toContain('<');
+        expect(text).toBe('hi alert(1) there');
+    });
+    it('a raw > in the text is kept, and an escaped < still decodes', () => {
+        expect(parseXOEmbed(oembed('<blockquote><p>a > b &lt;3</p></blockquote>'))?.text).toBe('a > b <3');
+    });
 });

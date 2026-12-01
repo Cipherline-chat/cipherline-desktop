@@ -1,0 +1,8 @@
+# Known advisories that do not affect the shipped app, each with the reason and a date to look again.
+# osv-scanner (and OpenSSF Scorecard's Vulnerabilities check) read the config next to each lockfile, so each Rust
+# lockfile carries its own copy of the entries that apply to it. Everything not listed here is meant to be fixed.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0620"
+ignoreUntil = 2027-03-01
+reason = "curve25519-dalek 4.1.x (near-engine / near-helper, local-network history transfer): only the AVX-512 backend miscomputes, and on 4.1.x it is selected only when built with NIGHTLY Rust. All builds install and use stable Rust. The fix is the 5.x major line (with the ed25519/x25519 crates); tracked."
