@@ -5,6 +5,7 @@ import { BACKUP_RESTORED_EVENT } from '../services/backupRegistry';
 import {
     buildLocalState, cardStyleMetaKey, metaFromState, parseStyleMeta, serializeStyleMeta, stampLocalEdit, type LocalEditKind,
 } from '../utils/cardStyleSync';
+import { randomHex } from '../utils/randomId';
 
 /**
  * Message card style preferences (packages/shared/card-style.ts).
@@ -120,7 +121,7 @@ function writeLibrary(userId: string, items: LibraryCardStyle[], edit?: { kind: 
 }
 
 function newId(): string {
-    try { return crypto.randomUUID(); } catch { return `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`; }
+    try { return crypto.randomUUID(); } catch { return `s${Date.now().toString(36)}${randomHex(4)}`; }
 }
 
 /**

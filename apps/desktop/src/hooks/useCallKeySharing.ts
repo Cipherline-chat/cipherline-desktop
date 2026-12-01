@@ -26,6 +26,7 @@ import {
     responseJitterMs,
     shouldMintSoloKey,
 } from '../utils/callKeyShare';
+import { randomHex } from '../utils/randomId';
 
 /**
  * Call-key sharing for DM / group calls (see utils/callKeyShare.ts for the
@@ -104,7 +105,7 @@ const ROTATION_RETRY_BACKOFF_MS = 30_000;
 /** After a rotation the store refused (or at the epoch ceiling): wait a full rotation interval, not a tick. */
 const ROTATION_STALL_BACKOFF_MS = CALL_KEY_ROTATION_MS;
 
-const newId = () => (typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `ck-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+const newId = () => (typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `ck-${Date.now()}-${randomHex(8)}`);
 
 /**
  * Encrypt `content` for the conversation's devices — all of them, or only one

@@ -48,6 +48,17 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: none
+          # Test files, fixtures and the dev-only harness never ship in the app: their alerts (URL-substring checks in
+          # assertions, mock servers, test regexes) are noise that buries real findings. Shipped code is still analysed.
+          config: |
+            paths-ignore:
+              - '**/*.test.ts'
+              - '**/*.test.tsx'
+              - '**/*.spec.ts'
+              - '**/__fixtures__/**'
+              - '**/__tests__/**'
+              - 'apps/desktop/harness/**'
+              - 'apps/desktop/e2e/**'
 
       - name: Analyze
         uses: github/codeql-action/analyze@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
