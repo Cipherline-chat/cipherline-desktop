@@ -86,7 +86,8 @@ rather than hiding anything it could read.
 - **[cipherline.chat/security](https://cipherline.chat/security)** — what each
   client encrypts today and what our server can still see.
 - **[cipherline-mobile](https://github.com/Cipherline-chat/cipherline-mobile)** —
-  the mobile client's repo (closed beta); its source isn't published there yet.
+  source of the iPhone and Android apps (Apache-2.0). Get them on the
+  [App Store](https://apps.apple.com/us/app/cipherline/id6817891453) and [Google Play](https://play.google.com/store/apps/details?id=chat.cipherline.app).
 
 ---
 
