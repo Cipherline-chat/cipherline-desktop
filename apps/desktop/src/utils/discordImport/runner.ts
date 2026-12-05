@@ -41,9 +41,13 @@ export const IMPORT_ROLE_ICON_GAP_MS = 2_100;
  * is honoured through retry-after like the emoji loop.
  */
 export const IMPORT_STICKER_GAP_MS = 1_050;
+/** Why an emoji / sticker the on-device explicit-image check refused is not in the report's "added" count. */
+export const EXPLICIT_SKIP_REASON = 'Looks explicit, so it was not copied';
 import { isEmojiCountLimitError, isStorageQuotaError } from '../serverStorageCopy';
 import { EMOJI_MAX_BYTES } from '../imageUploadValidation';
 import type { GuildImportRequest, GuildImportResponse, GuildSnapshot, MemberGrantsResult } from './types';
+import { planModeration } from './moderationPlan';
+import { applyModeration, type ModerationApplyDeps, type ModerationApplyResult } from './moderationApply';
 
 export interface EncryptedUpload { attachmentId: string; keyB64: string; nonceB64: string }
 
@@ -59,6 +63,16 @@ export interface RunnerDeps {
     setRoleIcon?(serverId: string, roleId: string, blob: Blob, mime: string, signal?: AbortSignal): Promise<void>;
     /** Create one server sticker from its bytes (the import route); absent: an older host, stickers are reported. */
     createSticker?(serverId: string, input: { bytes: Uint8Array; name: string; description?: string; tags?: string[]; signal?: AbortSignal }): Promise<{ sticker_id: string; name: string }>;
+    /**
+     * The on-device explicit-image check for a copied emoji or sticker (they are shown to the whole server): true = leave it out. Absent: an
+     * older host, nothing is checked. A check that cannot run answers false (the import carries on).
+     */
+    isExplicitAsset?(blob: Blob): Promise<boolean>;
+    /**
+     * The I/O for carrying Discord's moderation (AutoMod filters, verification, image filter, alerts channel) over: signing the filters needs
+     * THIS device (moderationIo.ts). Absent: an older host, and the moderation is reported as not copied.
+     */
+    moderationDeps?(serverId: string): ModerationApplyDeps;
     sleep?(ms: number): Promise<void>;
 }
 
@@ -90,10 +104,12 @@ export interface RunState {
     roleIconDone?: Set<number>;
     /** Discord sticker id -> the server sticker created for it (a retry skips it; the history import references it). */
     stickerRefs?: Record<string, { id: string; name: string }>;
+    /** What the moderation step did (a retry redoes only a part that failed). */
+    moderation?: ModerationApplyResult;
 }
 export const newRunState = (): RunState => ({ emojiDone: new Set(), roleIconDone: new Set() });
 
-export type ProgressStep = 'images' | 'server' | 'roleIcons' | 'emojis' | 'stickers' | 'done';
+export type ProgressStep = 'images' | 'server' | 'roleIcons' | 'moderation' | 'emojis' | 'stickers' | 'done';
 export interface Progress { step: ProgressStep; done: number; total: number; label: string }
 
 export interface SkippedEmoji { name: string; reason: string }
@@ -112,6 +128,8 @@ export interface RunReport {
     roleIconsAdded?: number;
     /** Server stickers created from the guild's stickers. */
     stickersAdded?: number;
+    /** Discord's moderation (AutoMod filters, safety settings) as carried over; its lines are also in `notes`. */
+    moderation?: ModerationApplyResult;
     stickersSkipped?: SkippedEmoji[];
 }
 
@@ -187,6 +205,7 @@ export async function runStructureImport(
                 const img = await deps.fetchImage({ kind });
                 if (!img.ok) { notes.push(`The ${kind} could not be copied: ${img.message}`); continue; }
                 const prepared = await deps.prepareImage(b64ToBlob(img.dataB64, img.mime), kind);
+                if (await deps.isExplicitAsset?.(prepared.blob)) { notes.push(`The ${kind} was not copied: it looks explicit, and server images are seen by everyone.`); continue; }
                 state[kind] = await deps.upload(prepared.blob, prepared.mime, { signal });
             } catch (err) {
                 if (signal.aborted) throw new ImportAborted();
@@ -274,6 +293,7 @@ export async function runStructureImport(
                     const img = await deps.fetchImage({ kind: 'role_icon', role: n });
                     if (!img.ok) { notes.push(`The icon of “${roleName(n)}” could not be copied: ${img.message}`); continue; }
                     const blob = b64ToBlob(img.dataB64, img.mime);
+                    if (await deps.isExplicitAsset?.(blob)) { notes.push(`The icon of “${roleName(n)}” was not copied: it looks explicit.`); continue; }
                     let attempts = 0;
                     for (;;) {
                         try { await setIcon(serverId, roleId, blob, img.mime, signal); break; }
@@ -290,6 +310,40 @@ export async function runStructureImport(
                     notes.push(`The icon of “${roleName(n)}” could not be copied (${messageOf(err)}). You can add it in Server Settings, Roles.`);
                 }
                 if (i < iconRoles.length) await sleep(IMPORT_ROLE_ICON_GAP_MS);
+            }
+        }
+    }
+
+    // ── 2c. Moderation: AutoMod filters (signed on this device), image filter, verification, alerts channel ──
+    {
+        const plan = planModeration(input.snapshot);
+        const hasWork = plan.rules.length > 0 || !!plan.media || !!plan.safetySettings || !!plan.modLogChannelRef || !!plan.defaultTimeoutSecs;
+        if (hasWork && !report.cancelled && !signal.aborted) {
+            if (!deps.moderationDeps) {
+                notes.push('Your Discord moderation settings could not be copied by this version of Cipherline. Set them up under Server settings, Rules, Safety and Moderation.');
+            } else if (!state.moderation || state.moderation.rules === 'failed' || state.moderation.safety === 'failed') {
+                onProgress({ step: 'moderation', done: 0, total: 1, label: 'Copying moderation settings' });
+                state.moderation = await applyModeration({
+                    serverId, plan, refs: { roleRefs: state.roleRefs, channelRefs: state.channelRefs }, deps: deps.moderationDeps(serverId),
+                });
+            }
+        }
+        const modRes = state.moderation;
+        if (modRes) {
+            report.moderation = modRes;
+            for (const n of modRes.notes) if (!notes.includes(n)) notes.push(n);
+        }
+        // AutoMod that could not be READ (the bot lacks Manage Server): say how to fix it.
+        for (const n of input.snapshot.notMapped) {
+            if (n.item !== 'AutoMod rules') continue;
+            const line = `${n.item}: ${n.reason}`;
+            if (!notes.includes(line)) notes.push(line);
+        }
+        // What did not come over (or came over differently), once, in the report as in the preview.
+        if (hasWork || plan.notMapped.length > 0) {
+            for (const n of [...plan.notMapped, ...(modRes?.notMapped ?? [])]) {
+                const line = `${n.item}: ${n.reason}`;
+                if (!notes.includes(line)) notes.push(line);
             }
         }
     }
@@ -321,6 +375,7 @@ export async function runStructureImport(
                 if (!img.ok) { report.emojisSkipped.push({ name: e.name, reason: img.message }); continue; }
                 const blob = b64ToBlob(img.dataB64, img.mime);
                 if (blob.size > EMOJI_MAX_BYTES) { report.emojisSkipped.push({ name: e.name, reason: 'Image is over the size limit' }); continue; }
+                if (await deps.isExplicitAsset?.(blob)) { report.emojisSkipped.push({ name: e.name, reason: EXPLICIT_SKIP_REASON }); continue; }
                 let attempts = 0;
                 for (;;) {
                     try {
@@ -371,6 +426,7 @@ export async function runStructureImport(
                     const bin = atob(img.dataB64);
                     const bytes = new Uint8Array(bin.length);
                     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                    if (await deps.isExplicitAsset?.(new Blob([bytes as BlobPart], { type: img.mime }))) { report.stickersSkipped.push({ name: st.name, reason: EXPLICIT_SKIP_REASON }); continue; }
                     let attempts = 0;
                     for (;;) {
                         try {

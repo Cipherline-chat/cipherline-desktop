@@ -1,9 +1,10 @@
-import React, { useId, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
 import { createServerStickerFromBytes } from '../../utils/stickers/createServerSticker';
+import { assertIdentityImageAllowed, sharedAssetLooksExplicit } from '../../utils/explicitBlur/sharedAssetGate';
 import axios from 'axios';
 import { SERVER_NAME_MAX_GRAPHEMES } from '@cipherline/shared';
 import { nameCounter, serverNameDraftError, SERVER_NAME_INPUT_MAX_UNITS } from '../../utils/serverRoleNames';
-import { ChevronRight, Download, Server, Bot } from 'lucide-react';
+import { ChevronRight, Download, Server, Bot, ArrowLeft } from 'lucide-react';
 import { ClModal, ClButton, ClInput } from '../cl';
 import { useModalExit } from '../../hooks/useModalExit';
 import { useAttachments } from '../../hooks/useAttachments';
@@ -11,8 +12,15 @@ import { DiscordTemplateImport } from './DiscordTemplateImport';
 import { DiscordGuildImport, type DiscordGuildImportHost } from './DiscordGuildImport';
 import { createDiscordHistoryHost } from '../../utils/discordImport/history/host';
 import { isRunningPhase, useImportJob } from '../../utils/discordImport/backgroundImport';
+import { deviceModerationDeps } from '../../utils/discordImport/moderationIo';
 import { getDiscordImportApi, type GuildImportRequest, type GuildImportResponse, type GuildPreview } from '../../utils/discordImport/types';
 import { apiUrl } from '../../utils/apiPath';
+import { BLUEPRINT_FEATURES_DESKTOP, visibleTemplates, type TemplateEntry } from '@cipherline/shared';
+import type { BlueprintApi, CreateResult } from '../../utils/blueprint/blueprintApi';
+import type { ClientStepsOutcome } from '../../utils/blueprint/clientSteps';
+import { TemplateGallery, type GalleryChoice } from './templates/TemplateGallery';
+import { DISCORD_IMPORT_SUB, DISCORD_TEMPLATE_SUB } from './templates/galleryCopy';
+import { TemplateCreate } from './templates/TemplateCreate';
 import { DialogHeader, DialogBody, DialogFooter, DialogError } from '../dialog/DialogFrame';
 import { DialogForm, DialogField, DialogStack } from '../dialog/DialogExtras';
 import { BusyLabel } from '../dialog/BusyLabel';
@@ -51,16 +59,28 @@ interface Props {
     token?: string | null;
     /** Open straight into the import flow (tests / deep links). */
     initialMode?: 'scratch' | 'discord' | 'discord-guild';
+    /**
+     * Server templates (docs/plans/mcp-and-templates.md 5.3). When BOTH are given, the dialog opens on a gallery of starter cards (Blank server, the templates
+     * that are live, the Discord imports) instead of the bare name form. A template whose features are not live on this API is not offered at all.
+     */
+    blueprintApi?: BlueprintApi;
+    /** Called once the server exists: the host opens it and runs the device half (signed filters, cards). Resolves with what happened. */
+    onCreatedFromTemplate?: (result: CreateResult) => Promise<ClientStepsOutcome | null>;
+    /** Harness / tests: start on this template's preview. */
+    initialTemplateId?: string;
 }
 
 export const CreateServerModal: React.FC<Props> = ({
     onClose, onCreateServer, onPreviewTemplate, onImportTemplate, onUploadIcon, onPreviewGuild, onImportGuild, onOpenImportedServer, historyDeps, token = null, initialMode = 'scratch',
+    blueprintApi, onCreatedFromTemplate, initialTemplateId,
 }) => {
     const { uploadEncryptedFile } = useAttachments(token);
     // Encrypted upload — the same primitive and file name Server Settings uses
     // for a server icon; the import request then carries the key/nonce exactly
     // like PATCH /servers/:id does.
-    const uploadIcon = onUploadIcon ?? (token ? (blob: Blob) => uploadEncryptedFile(blob, `server-icon.${imageUploadExt(imageUploadType(blob))}`, imageUploadType(blob)) : undefined);
+    const rawUploadIcon = onUploadIcon ?? (token ? (blob: Blob) => uploadEncryptedFile(blob, `server-icon.${imageUploadExt(imageUploadType(blob))}`, imageUploadType(blob)) : undefined);
+    // On-device check (utils/explicitBlur): an explicit server icon is refused before it is uploaded. Local only.
+    const uploadIcon = rawUploadIcon ? async (blob: Blob) => { await assertIdentityImageAllowed(blob); return rawUploadIcon(blob); } : undefined;
     const { closing, handleClose } = useModalExit(onClose, 260);
     const nameId = useId();
     const [name, setName] = useState('');
@@ -90,6 +110,8 @@ export const CreateServerModal: React.FC<Props> = ({
                 }
             },
             upload: (blob, mime, o) => uploadEncryptedFile(blob, 'discord-import', mime, undefined, o?.signal, o?.serverId),
+            // Emojis and stickers are shown to the whole server: the runner leaves out any the on-device explicit-image check refuses.
+            isExplicitAsset: (blob) => sharedAssetLooksExplicit(blob),
             // A role's icon picture (Discord role icon): the same two calls as
             // Server Settings > Roles > Role Icon (RoleIconPicker): an encrypted
             // 'role_icon' upload, then PUT .../icon, which the API resizes and
@@ -100,6 +122,8 @@ export const CreateServerModal: React.FC<Props> = ({
                 const made = await createServerStickerFromBytes({ serverId: sid, bytes: s.bytes, name: s.name, description: s.description, tags: s.tags, token, via: 'import', signal: s.signal });
                 return { sticker_id: made.sticker_id, name: made.name };
             },
+            // Discord's AutoMod filters, image filter and safety settings: this device signs the filters (moderationIo.ts).
+            moderationDeps: (sid) => deviceModerationDeps({ serverId: sid, token, userId: historyDeps?.userId ?? null, deviceId: historyDeps?.deviceId ?? null }),
             setRoleIcon: async (sid, roleId, blob, mime, signal) => {
                 const up = await uploadEncryptedFile(blob, '', mime, undefined, signal, sid, 'role_icon');
                 await axios.put(apiUrl`/servers/${sid}/roles/${roleId}/icon`,
@@ -107,7 +131,7 @@ export const CreateServerModal: React.FC<Props> = ({
             },
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps -- uploadEncryptedFile is recreated each render but only closes over `token`
-    }, [token, onPreviewGuild, onImportGuild]);
+    }, [token, onPreviewGuild, onImportGuild, historyDeps?.userId, historyDeps?.deviceId]);
     const canImportGuild = !!discordApi && !!guildHost;
     /** One import at a time: while one runs, this choice opens its progress instead of a new wizard. */
     const importJob = useImportJob();
@@ -115,9 +139,30 @@ export const CreateServerModal: React.FC<Props> = ({
     const historyHost = useMemo(() => (token && historyDeps && discordApi?.history
         ? createDiscordHistoryHost({ token, userId: historyDeps.userId, deviceId: historyDeps.deviceId, maxFileBytes: historyDeps.maxFileBytes, prepareChannelKeys: historyDeps.prepareChannelKeys })
         : undefined), [token, historyDeps, discordApi]);
-    const [mode, setMode] = useState<'scratch' | 'discord' | 'discord-guild'>(
-        initialMode === 'discord-guild' ? (canImportGuild ? 'discord-guild' : 'scratch') : canImport ? initialMode : 'scratch',
+    const galleryEnabled = !!blueprintApi && !!onCreatedFromTemplate;
+    const [live, setLive] = useState<readonly string[] | null>(null);
+    useEffect(() => {
+        if (!blueprintApi) return;
+        let off = false;
+        void blueprintApi.capabilities().then((c) => { if (!off) setLive(c ? c.live.filter((t) => (BLUEPRINT_FEATURES_DESKTOP as readonly string[]).includes(t)) : []); });
+        return () => { off = true; };
+    }, [blueprintApi]);
+    // Hide, don't grey out (decision 10): only templates whose every feature is live here, and only once the API has answered.
+    const templates = useMemo<TemplateEntry[]>(() => (live ? visibleTemplates(live) : []), [live]);
+    const [mode, setMode] = useState<'gallery' | 'template' | 'scratch' | 'discord' | 'discord-guild'>(
+        initialTemplateId && galleryEnabled ? 'template'
+            : initialMode === 'scratch' && galleryEnabled ? 'gallery'
+                : initialMode === 'discord-guild' ? (canImportGuild ? 'discord-guild' : 'scratch') : canImport ? initialMode : 'scratch',
     );
+    const [templateId, setTemplateId] = useState<string | null>(initialTemplateId ?? null);
+    const backMode = galleryEnabled ? 'gallery' : 'scratch';
+    const chooseStart = (c: GalleryChoice) => {
+        setError(null);
+        if (c.kind === 'blank') setMode('scratch');
+        else if (c.kind === 'template') { setTemplateId(c.id); setMode('template'); }
+        else if (c.kind === 'discord-template') setMode('discord');
+        else if (c.kind === 'discord-guild') setMode('discord-guild');
+    };
 
     const handleSubmit = async () => {
         if (loading || !name.trim()) return;
@@ -139,21 +184,37 @@ export const CreateServerModal: React.FC<Props> = ({
 
     const importing = mode === 'discord' && canImport;
     const importingGuild = mode === 'discord-guild' && canImportGuild;
+    const inGallery = mode === 'gallery' && galleryEnabled;
+    const chosenTemplate = mode === 'template' && galleryEnabled ? (visibleTemplatesFor(templateId, templates, initialTemplateId)) : null;
 
     return (
         <ClModal
             open={!closing}
             onClose={handleClose}
-            width={importing || importingGuild ? 600 : 440}
-            label={importingGuild ? 'Import from Discord' : importing ? 'Import a Discord template' : 'Create a Server'}
+            width={chosenTemplate ? 920 : inGallery ? 780 : importing || importingGuild ? 600 : 440}
+            label={importingGuild ? 'Import from Discord' : importing ? 'Import a Discord template' : chosenTemplate ? `Create a server from ${chosenTemplate.title}` : 'Create a Server'}
             cardClassName="dlg-card dlg-card--srv"
         >
-            {importingGuild ? (
+            {inGallery ? (
+                <>
+                    <DialogHeader icon={<Server size={18} strokeWidth={2.2} />} title="Create a Server" subtitle="Pick a starting point. Everything can be changed later." />
+                    <DialogBody>
+                        <TemplateGallery
+                            templates={templates} mode="create" onChoose={chooseStart} canImportDiscordTemplate={canImport} canImportDiscordGuild={canImportGuild}
+                            discordSub={importRunning && importJob ? `Importing ${importJob.serverName} now (${importJob.percent}%)` : undefined}
+                            emptyNote={live === null ? 'Checking which templates are available…' : undefined}
+                        />
+                    </DialogBody>
+                    <DialogFooter hint="Free for every account."><ClButton type="button" variant="ghost" size="sm" onClick={handleClose}>Cancel</ClButton></DialogFooter>
+                </>
+            ) : chosenTemplate ? (
+                <TemplateCreate entry={chosenTemplate} api={blueprintApi!} onBack={() => setMode('gallery')} onClose={handleClose} onCreated={onCreatedFromTemplate!} />
+            ) : importingGuild ? (
                 <DiscordGuildImport
                     api={discordApi!}
                     host={guildHost!}
                     history={historyHost}
-                    onBack={() => setMode('scratch')}
+                    onBack={() => setMode(backMode)}
                     onClose={handleClose}
                     onOpenServer={async (id, n) => { await onOpenImportedServer?.(id, n); handleClose(); }}
                     onOpenExternal={(url) => { openExternalLink(url, { source: 'app' }); }}
@@ -163,7 +224,7 @@ export const CreateServerModal: React.FC<Props> = ({
                     onPreview={onPreviewTemplate!}
                     onUploadIcon={uploadIcon}
                     onImport={async (req) => { await onImportTemplate!(req); handleClose(); }}
-                    onBack={() => setMode('scratch')}
+                    onBack={() => setMode(backMode)}
                 />
             ) : (
                 <>
@@ -187,7 +248,7 @@ export const CreateServerModal: React.FC<Props> = ({
                                         aria-invalid={error || serverNameDraftError(name) ? true : undefined}
                                     />
                                 </DialogField>
-                                {canImport && (
+                                {canImport && !galleryEnabled && (
                                     <button
                                         type="button"
                                         className="dlg-choice"
@@ -196,12 +257,12 @@ export const CreateServerModal: React.FC<Props> = ({
                                         <span className="dlg-choice-ico" aria-hidden="true"><Download size={16} /></span>
                                         <span className="dlg-choice-text">
                                             <span className="dlg-choice-title">Import from a Discord template</span>
-                                            <span className="dlg-choice-sub">Paste a discord.new link to copy its channels, roles and permissions</span>
+                                            <span className="dlg-choice-sub">{DISCORD_TEMPLATE_SUB}</span>
                                         </span>
                                         <ChevronRight size={16} className="dlg-choice-chev" aria-hidden="true" />
                                     </button>
                                 )}
-                                {canImportGuild && (
+                                {canImportGuild && !galleryEnabled && (
                                     <button
                                         type="button"
                                         className="dlg-choice"
@@ -210,11 +271,11 @@ export const CreateServerModal: React.FC<Props> = ({
                                     >
                                         <span className="dlg-choice-ico" aria-hidden="true"><Bot size={16} /></span>
                                         <span className="dlg-choice-text">
-                                            <span className="dlg-choice-title">Import from a Discord server</span>
+                                            <span className="dlg-choice-title">Import from Discord</span>
                                             <span className="dlg-choice-sub">
                                                 {importRunning && importJob
                                                     ? `Importing ${importJob.serverName} now (${importJob.percent}%): open to see its progress`
-                                                    : 'Use a read-only bot you create to copy a server you run: roles, channels, permissions, icon and emojis'}
+                                                    : DISCORD_IMPORT_SUB}
                                             </span>
                                         </span>
                                         <ChevronRight size={16} className="dlg-choice-chev" aria-hidden="true" />
@@ -224,6 +285,7 @@ export const CreateServerModal: React.FC<Props> = ({
                         </DialogBody>
                         {error && <DialogError>{error}</DialogError>}
                         <DialogFooter hint={loading ? 'Creating your server…' : undefined}>
+                            {galleryEnabled && <ClButton type="button" variant="ghost" size="sm" onClick={() => { setMode('gallery'); setError(null); }}><ArrowLeft size={14} aria-hidden="true" style={{ marginRight: 4 }} />Back</ClButton>}
                             <ClButton type="button" variant="ghost" size="sm" onClick={handleClose}>Cancel</ClButton>
                             <ClButton type="submit" size="sm" disabled={!name.trim()} className={loading ? 'dlg-busy' : undefined}>
                                 <BusyLabel busy={loading}>Create server</BusyLabel>
@@ -235,5 +297,11 @@ export const CreateServerModal: React.FC<Props> = ({
         </ClModal>
     );
 };
+
+/** The chosen template, found among the visible ones; a harness may name one before the API has answered. */
+function visibleTemplatesFor(id: string | null, shown: TemplateEntry[], fallbackId?: string): TemplateEntry | null {
+    const want = id ?? fallbackId ?? null;
+    return want ? shown.find((t) => t.id === want) ?? null : null;
+}
 
 export default CreateServerModal;

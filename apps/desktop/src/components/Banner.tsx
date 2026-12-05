@@ -131,7 +131,9 @@ export const Banner: React.FC<BannerProps> = ({
                     src={bannerUrl!}
                     alt=""
                     className="cipherline-banner-img"
-                    style={fades ? { opacity: loadedUrl === bannerUrl ? 1 : 0, transition: 'opacity .2s ease' } : undefined}
+                    style={{
+                        ...(fades ? { opacity: loadedUrl === bannerUrl ? 1 : 0, transition: 'opacity .2s ease' } : undefined),
+                    }}
                     onLoad={fades ? () => setLoadedUrl(bannerUrl) : undefined}
                     onError={() => {
                         if (src) return;

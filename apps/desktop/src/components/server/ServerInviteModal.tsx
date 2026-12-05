@@ -31,6 +31,8 @@
  */
 
 import React, { useState, useEffect, useCallback, useId, useMemo, useRef } from 'react';
+import { joinView, type JoinView } from '../../utils/modState/joinStates';
+import { JoinStateCard } from '../modstate/MemberStateViews';
 import axios from 'axios';
 import { Copy, Check, Link, UserPlus, Sparkles, Settings2 } from 'lucide-react';
 import { apiUrl } from '../../utils/apiPath';
@@ -171,6 +173,12 @@ export const ServerInviteModal: React.FC<Props> = ({
     const [working, setWorking]   = useState(false);
     const [copied, setCopied]     = useState(false);
     const [error, setError]       = useState<string | null>(null);
+    /** `INVITES_PAUSED` / `INVITES_MODS_ONLY`: a calm state instead of a bare error (SPEC 9.3 row 7a). */
+    const [inviteView, setInviteView] = useState<JoinView | null>(null);
+    const serverNameRef = useRef(server.name);
+    useEffect(() => { serverNameRef.current = server.name; });
+    const explain = useCallback((e: { response?: { data?: Record<string, unknown> } } | undefined): JoinView | null =>
+        joinView({ code: typeof e?.response?.data?.code === 'string' ? e.response.data.code : null, data: e?.response?.data }, serverNameRef.current, Date.now()), []);
     const [showOptions, setShowOptions] = useState(false);
     const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const copyRef = useRef<HTMLSpanElement>(null);
@@ -266,7 +274,10 @@ export const ServerInviteModal: React.FC<Props> = ({
                 if (!cancelled && made) { ownInviteRef.current = made; setInvite(made); }
             // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
             } catch (e: any) {
-                if (!cancelled) setError(e?.response?.data?.message ?? 'Could not create an invite link.');
+                if (!cancelled) {
+                    const v = explain(e);
+                    if (v) setInviteView(v); else setError(e?.response?.data?.message ?? 'Could not create an invite link.');
+                }
             } finally {
                 if (!cancelled) { settle(); setLoading(false); }
             }
@@ -301,12 +312,13 @@ export const ServerInviteModal: React.FC<Props> = ({
         } catch (e: any) {
             if (mountedRef.current) {
                 setRegenFailed(true);
-                setError(e?.response?.data?.message ?? 'Could not update the invite link.');
+                const v = explain(e);
+                if (v) setInviteView(v); else setError(e?.response?.data?.message ?? 'Could not update the invite link.');
             }
         } finally {
             if (mountedRef.current) setWorking(false);
         }
-    }, [create, revoke]);
+    }, [create, revoke, explain]);
     const enqueueRegen = useCallback(() => {
         regenChain.current = regenChain.current.then(runRegen, runRegen);
     }, [runRegen]);
@@ -503,7 +515,8 @@ export const ServerInviteModal: React.FC<Props> = ({
                     <div className="dlg-help">Past and active invites live in Server Settings → Invites.</div>
                 </DialogStack>
             </DialogBody>
-            {error && (
+            {inviteView && <div style={{ padding: '0 20px 12px' }}><JoinStateCard view={inviteView} testId="ms-invite-state" /></div>}
+            {error && !inviteView && (
                 <DialogError>
                     {error}
                     {regenFailed && <> <DialogLinkButton onClick={enqueueRegen}>Try again</DialogLinkButton></>}

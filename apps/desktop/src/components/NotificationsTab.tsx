@@ -26,6 +26,15 @@ const reveal = {
     transition: { duration: 0.22, ease: [0.16, 1, 0.3, 1] as const },
 };
 
+/** `reveal` for a block that holds a slider: it clips only while the height animates, then lets the
+ *  slider's value bubble (which sits above the track) draw outside the box instead of being cut off. */
+const revealUnclipped = {
+    initial:    { height: 0, opacity: 0, overflow: 'hidden' },
+    animate:    { height: 'auto' as const, opacity: 1, transitionEnd: { overflow: 'visible' } },
+    exit:       { height: 0, opacity: 0, overflow: 'hidden' },
+    transition: reveal.transition,
+};
+
 const PREVIEW_OPTIONS: ClSelectOption<string>[] = [
     { value: 'full',        label: 'Full message' },
     { value: 'sender_only', label: 'Sender name only' },
@@ -196,9 +205,9 @@ export const NotificationsTab: React.FC = () => {
 
                 <AnimatePresence initial={false}>
                     {prefs.sounds_enabled && (
-                        <motion.div {...reveal} className="overflow-hidden">
+                        <motion.div {...revealUnclipped}>
                             <div className="px-4 pb-3 pt-0.5">
-                                <div className="flex items-center gap-3 rounded-xl px-3.5 py-3" style={{ background: 'rgb(var(--cl-shade-rgb) / .2)', border: '1px solid var(--cl-border)' }}>
+                                <div className="flex items-center gap-3 rounded-xl px-3.5 pb-3 pt-4" style={{ background: 'rgb(var(--cl-shade-rgb) / .2)', border: '1px solid var(--cl-border)' }}>
                                     <VolumeX size={13} style={{ color: 'var(--cl-faint)', flexShrink: 0 }} />
                                     <div style={{ flex: 1 }}>
                                         <ClSlider

@@ -83,6 +83,9 @@ import {
     prepareOneStepSubscription,
     renewalConsentAdvertised,
     renewalConsentPayload,
+    withdrawalConsentPayload,
+    WITHDRAWAL_CONSENT_REQUIRED_CODE,
+    WITHDRAWAL_CONSENT_STALE_CODE,
     intervalPeriod,
     type BillingInterval,
     type CheckoutConfig,
@@ -101,6 +104,7 @@ import { getTheme } from '../../theme/engine';
 import { DESKTOP_PAYMENT_ELEMENT_OPTIONS, desktopPaymentMethodTypes } from './checkoutPaymentMethods';
 import { CheckoutShell, CheckoutSummary } from './CheckoutLayout';
 import { RenewalConsent } from './RenewalConsent';
+import { WithdrawalConsent } from './WithdrawalConsent';
 import { IntervalPicker } from './IntervalPicker';
 import { checkoutIntervals, quoteFor, type IntervalPrices } from './planInterval';
 import { useCheckoutWide } from './useCheckoutLayout';
@@ -137,6 +141,9 @@ interface Mounted {
      *  Only then are the disclosure + checkbox shown and `consent` sent: an older
      *  API rejects the unknown field with a 400. */
     consentRequired: boolean;
+    /** checkout-config said the buyer looks EEA/UK: show the withdrawal box up
+     *  front. (A billing address there can still bring it up at subscribe.) */
+    withdrawalConsent: boolean;
 }
 
 export const InAppCheckout: React.FC<InAppCheckoutProps> = ({ context, onSuccess, onClose, authToken, inline }) => {
@@ -181,6 +188,7 @@ export const InAppCheckout: React.FC<InAppCheckoutProps> = ({ context, onSuccess
                     currency,
                     prices,
                     consentRequired,
+                    withdrawalConsent: cfg.withdrawal_consent === true,
                     options: {
                         // Deferred intent: Elements first, subscription second.
                         mode: 'subscription',
@@ -225,6 +233,7 @@ export const InAppCheckout: React.FC<InAppCheckoutProps> = ({ context, onSuccess
             <CheckoutForm
                 context={context} onSuccess={onSuccess} onClose={onClose} token={token}
                 amount={mounted.amount} currency={mounted.currency} prices={mounted.prices} consentRequired={mounted.consentRequired}
+                withdrawalConsent={mounted.withdrawalConsent}
                 inline={inline} onBusyChange={onBusyChange} onEscape={inline ? undefined : requestClose}
             />
         </Elements>
@@ -334,12 +343,14 @@ const CheckoutForm: React.FC<{
     currency: string;
     prices: IntervalPrices;
     consentRequired: boolean;
+    /** Start with the EEA/UK withdrawal box shown (checkout-config). */
+    withdrawalConsent: boolean;
     inline?: boolean;
     /** Tells the host a charge is in flight (so a stray Esc can't abandon it). */
     onBusyChange?: (busy: boolean) => void;
     /** Stripe's iframe swallows keydown, so it reports Escape through this. */
     onEscape?: () => void;
-}> = ({ onSuccess, onClose, token, amount: monthlyAmount, currency: monthlyCurrency, prices, consentRequired, inline, onBusyChange, onEscape }) => {
+}> = ({ onSuccess, onClose, token, amount: monthlyAmount, currency: monthlyCurrency, prices, consentRequired, withdrawalConsent, inline, onBusyChange, onEscape }) => {
     const stripe = useStripe();
     const elements = useElements();
     const reduced = useReducedMotion();
@@ -374,6 +385,12 @@ const CheckoutForm: React.FC<{
     /** The auto-renewal consent box. Starts UNCHECKED, always: Pay stays disabled
      *  until it is ticked. (The server refuses a subscription without it too.) */
     const [consented, setConsented] = useState(false);
+    /** EEA/UK only: the withdrawal box. Shown up front when checkout-config said
+     *  so, or once the server answers WITHDRAWAL_CONSENT_REQUIRED (an EU/UK
+     *  billing address on a non-EU IP). Starts UNCHECKED; never per interval. */
+    const [withdrawalShown, setWithdrawalShown] = useState(withdrawalConsent);
+    const [withdrawalChecked, setWithdrawalChecked] = useState(false);
+    const withdrawalBlocks = withdrawalShown && !withdrawalChecked;
     const [elementReady, setElementReady] = useState(false);
     const [complete, setComplete] = useState(false);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -531,7 +548,7 @@ const CheckoutForm: React.FC<{
 
     /** Steps 1–4: validate, tokenise, let the server tax it, then charge or ask. */
     const submit = useCallback(async () => {
-        if (!stripe || !elements || (consentRequired && !consented) || phase === 'preparing' || phase === 'processing') return;
+        if (!stripe || !elements || (consentRequired && !consented) || withdrawalBlocks || phase === 'preparing' || phase === 'processing') return;
         setPhase('preparing');
         setErrorMsg(null);
         const out = await prepareOneStepSubscription({
@@ -549,6 +566,8 @@ const CheckoutForm: React.FC<{
                     // server refuses a mismatch as renewal_consent_stale).
                     ...(interval === 'year' ? { interval } : {}),
                     ...(consentRequired ? { consent: renewalConsentPayload({ priceMinor: amount, currency, interval }) } : {}),
+                    // EEA/UK: the express request, only when the box was shown and ticked.
+                    ...(withdrawalShown && withdrawalChecked ? { withdrawal_consent: withdrawalConsentPayload() } : {}),
                 },
                 { headers: authHeaders },
             )).data,
@@ -560,7 +579,14 @@ const CheckoutForm: React.FC<{
             // Raw message: it is either Stripe's own field validation or the
             // API's wording (e.g. "Enter your country and ZIP..."), both already
             // user-facing. friendlyError only knows card-decline strings.
-            if (out.code === CONSENT_STALE_CODE) {
+            if (out.code === WITHDRAWAL_CONSENT_REQUIRED_CODE || out.code === WITHDRAWAL_CONSENT_STALE_CODE) {
+                // The server says this buyer is EEA/UK (e.g. by billing
+                // address): show the box, unticked, and ask for it. Nothing
+                // was created or charged.
+                setWithdrawalShown(true);
+                setWithdrawalChecked(false);
+                setErrorMsg(out.message);
+            } else if (out.code === CONSENT_STALE_CODE) {
                 // The price or wording moved while this was open. Make the
                 // customer look again rather than re-sending a consent to
                 // terms they can no longer see.
@@ -579,7 +605,7 @@ const CheckoutForm: React.FC<{
             return;
         }
         await charge(out.result);
-    }, [stripe, elements, consented, consentRequired, phase, authHeaders, amount, currency, interval, quoteAmount, preview, charge]);
+    }, [stripe, elements, consented, consentRequired, withdrawalShown, withdrawalChecked, withdrawalBlocks, phase, authHeaders, amount, currency, interval, quoteAmount, preview, charge]);
 
     /** Confirm click on the tax step. */
     const confirmTotal = useCallback(async () => {
@@ -717,6 +743,13 @@ const CheckoutForm: React.FC<{
                 />
             ) : null}
 
+            {withdrawalShown ? (
+                <WithdrawalConsent
+                    checked={withdrawalChecked} onChange={setWithdrawalChecked}
+                    disabled={busy || phase === 'confirm'}
+                />
+            ) : null}
+
             {preview && phase !== 'confirm' && (
                 <p className="text-[13.5px] font-bold text-cl-text text-center mb-2.5" data-testid="total-today">
                     {formatPreviewTotalLine(preview)}
@@ -749,7 +782,7 @@ const CheckoutForm: React.FC<{
                     fullWidth
                     size="lg"
                     onClick={() => { void submit(); }}
-                    disabled={!stripe || !elementReady || (consentRequired && !consented) || (!complete && phase === 'ready')}
+                    disabled={!stripe || !elementReady || (consentRequired && !consented) || withdrawalBlocks || (!complete && phase === 'ready')}
                     loading={busy}
                 >
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>

@@ -1,0 +1,228 @@
+/**
+ * The pure model behind the "Review changes" window for an AI-proposed change set (docs/plans/mod-phase5c-mcp.md): reads the dry-run payload the
+ * renderer produced (utils/mcpAssistant/batchOps.ts `batch.plan`, relayed by main) DEFENSIVELY (every field is checked, nothing is trusted to be
+ * the right type) and decides when Apply may be enabled.
+ *
+ * Apply is enabled only when ALL of: the window has been visible for a second (a stray Enter cannot approve), the window is focused, every red
+ * row is ticked, the plan can be applied, and nothing is busy. The click itself must also be a trusted user event (checked in the component).
+ */
+import type { Op, Plan } from '@cipherline/shared';
+import { PART_COPY, reviewModel, reviewSummary, type ReviewModel } from '../../utils/blueprint/templateApplyModel';
+import { BATCH_GROUPS, isBatchGroup, type BatchGroup } from '../../utils/mcpAssistant/batch';
+import type { McpReview } from '../../utils/mcpAssistant/types';
+
+export const APPLY_DELAY_MS = 1000;
+
+export interface ReviewFilterRow { text: string; kind: 'add' | 'change' | 'remove'; red: boolean }
+export interface ReviewSummaryView { chips: string[]; protection: string; channels: string[]; roles: string[]; filters: string[]; steps: string[] }
+export interface ChangeReviewView {
+    id: string;
+    fingerprint: string;
+    client: string;
+    code: string;
+    serverName: string | null;
+    newServerName: string | null;
+    title: string;
+    note: string | null;
+    canApply: boolean;
+    problems: string[];
+    plan: ReviewModel | null;
+    summary: ReviewSummaryView | null;
+    filters: ReviewFilterRow[];
+    words: { added: string[]; removed: string[]; totalAfter: number; mode: 'add' | 'replace' } | null;
+    lockdown: { action: 'start' | 'end'; text: string } | null;
+    dangerous: string[];
+    warnings: string[];
+    changes: number;
+    /** The raw dry-run plan, kept so a left-out group can be taken out of the diff that is shown. */
+    rawPlan: Plan | null;
+    /** The group each `dangerous` entry belongs to (same order), or null when the payload did not say (then it is always required). */
+    dangerousGroups: Array<BatchGroup | null>;
+    /** The things in this change set a person can leave out, in a fixed order. Empty when there is nothing to choose (one group, or a new server). */
+    groups: ReviewGroup[];
+    headline: string;
+    summaryLine: string;
+    replanned: boolean;
+    expiresAt: number;
+}
+
+const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {});
+const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const strs = (v: unknown, max = 100): string[] => arr(v).filter((x): x is string => typeof x === 'string').slice(0, max);
+const str = (v: unknown, max = 300): string | null => (typeof v === 'string' ? v.slice(0, max) : null);
+
+export function viewOf(r: McpReview): ChangeReviewView {
+    const p = rec(r.payload);
+    const plan = p.plan && typeof p.plan === 'object' && Array.isArray((p.plan as Plan).ops) ? (p.plan as Plan) : null;
+    const title = str(p.title, 160) ?? 'Changes proposed by an AI assistant';
+    const model = plan ? reviewModel(plan, title) : null;
+    const s = p.summary && typeof p.summary === 'object' && !Array.isArray(p.summary) ? rec(p.summary) : null;
+    const summary: ReviewSummaryView | null = s ? {
+        chips: strs(s.chips, 12),
+        protection: str(rec(s.protection).label, 80) ?? '',
+        channels: arr(s.groups).flatMap((g) => arr(rec(g).channels).map((c) => `${rec(c).kind === 'huddle' ? 'Call channel ' : '#'}${str(rec(c).name, 100) ?? ''}`)).slice(0, 80),
+        roles: arr(s.roles).map((x) => str(rec(x).name, 100) ?? '').filter(Boolean).slice(0, 40),
+        filters: arr(s.filters).map((x) => str(rec(x).label, 100) ?? '').filter(Boolean).slice(0, 20),
+        steps: arr(s.steps).map((x) => str(rec(x).label, 160) ?? '').filter(Boolean).slice(0, 20),
+    } : null;
+    const filters: ReviewFilterRow[] = arr(p.filters).flatMap((f) => {
+        const o = rec(f);
+        const text = str(o.text, 300);
+        const kind: ReviewFilterRow['kind'] | null = o.kind === 'add' || o.kind === 'change' || o.kind === 'remove' ? o.kind : null;
+        return text && kind ? [{ text, kind, red: o.red === true }] : [];
+    }).slice(0, 50);
+    const w = p.words && typeof p.words === 'object' && !Array.isArray(p.words) ? rec(p.words) : null;
+    const lk = p.lockdown && typeof p.lockdown === 'object' && !Array.isArray(p.lockdown) ? rec(p.lockdown) : null;
+    const changes = typeof p.changes === 'number' && Number.isFinite(p.changes) ? Math.max(0, Math.floor(p.changes)) : (model ? model.adds.length + model.changes.length : 0);
+    const serverName = str(p.server_name, 100);
+    const newServerName = str(p.new_server_name, 100);
+    const where = newServerName ? `a new server called ${newServerName}` : serverName ?? 'your server';
+    return {
+        id: r.change_set_id, fingerprint: r.fingerprint, client: r.client, code: r.code, serverName, newServerName, title, note: r.note,
+        canApply: p.can_apply === true, problems: strs(p.problems, 40), plan: model, summary, filters,
+        words: w ? { added: strs(w.added, 1000), removed: strs(w.removed, 1000), totalAfter: typeof w.total_after === 'number' ? w.total_after : 0, mode: w.mode === 'replace' ? 'replace' : 'add' } : null,
+        lockdown: lk && (lk.action === 'start' || lk.action === 'end') ? { action: lk.action, text: str(lk.text, 80) ?? '' } : null,
+        dangerous: strs(p.dangerous, 30), warnings: strs(p.warnings, 20), changes, rawPlan: plan,
+        dangerousGroups: dangerousGroupsOf(p),
+        groups: groupsOf(p, plan, filters, lk, r.new_server),
+        headline: `${r.client} wants to make ${changes} change${changes === 1 ? '' : 's'} to ${where}`,
+        summaryLine: model ? reviewSummary(model) : '',
+        replanned: r.replanned, expiresAt: r.expires_at,
+    };
+}
+
+export interface ApplyGate {
+    visibleForMs: number; focused: boolean;
+    /** How many of the REQUIRED red items are ticked (red items of a left-out group are not required, see `requiredReds`). */
+    ticked: number; busy: boolean;
+    /** How many red items must be ticked. Defaults to every red item of the review. */
+    required?: number;
+}
+
+/** Why Apply is disabled right now (shown as the footer hint), or null when it may be pressed. */
+export function applyBlockedReason(v: ChangeReviewView, g: ApplyGate): string | null {
+    if (g.busy) return 'Working…';
+    if (!v.canApply) return 'This can’t be applied as it is.';
+    if (g.visibleForMs < APPLY_DELAY_MS) return 'Take a moment to read it.';
+    if (!g.focused) return 'Click this window to continue.';
+    const need = g.required ?? v.dangerous.length;
+    if (g.ticked < need) return `Tick the ${need - g.ticked} red item${need - g.ticked === 1 ? '' : 's'} to confirm you have read them.`;
+    return null;
+}
+
+/** An approval click only counts when the browser says a person made it (not a script), by mouse or by keyboard. */
+export const isTrustedClick = (e: { isTrusted?: boolean }): boolean => e.isTrusted === true;
+
+// ── "Leave this out": apply some groups of a change set, not all of them ─────────────────────────────────────────────
+
+/**
+ * A group is one of the six blueprint parts the apply API takes in `parts` (structure, safety, rules, moderation, welcome, automations), or one of the two
+ * device-side steps that are not parts (the message filters and the lockdown). Leaving a group out means it is not sent: the apply request carries `parts`
+ * without it, no filters patch and no lockdown (utils/mcpAssistant/batchOps.ts `batch.apply`). At least one group must stay.
+ */
+export type ReviewGroupId = BatchGroup;
+export interface ReviewGroup { id: ReviewGroupId; label: string; hint: string; changes: number; red: number }
+
+const DEVICE_COPY: Record<'filters' | 'lockdown', { label: string; hint: string }> = {
+    filters: { label: 'Message filters and blocked words', hint: 'Filters every member’s app checks, and any words the assistant added. This device signs them.' },
+    lockdown: { label: 'Lockdown', hint: 'Starts or ends a lockdown right after everything else.' },
+};
+const copyOf = (id: ReviewGroupId): { label: string; hint: string } => (id === 'filters' || id === 'lockdown' ? DEVICE_COPY[id] : PART_COPY[id]);
+
+/** Which group a planned change belongs to (null: it belongs to none, so it is always shown and cannot be left out). */
+export function opGroup(o: Op): ReviewGroupId | null {
+    switch (o.op) {
+        case 'create_role': case 'update_role': case 'set_everyone_permissions': case 'create_category': case 'create_channel': case 'update_channel': case 'set_overrides': return 'structure';
+        case 'set_safety': return 'safety';
+        case 'set_moderation': case 'set_logs': return 'moderation';
+        case 'publish_rules': return 'rules';
+        case 'create_automation': case 'create_role_menu': case 'set_sticky_roles': case 'set_activity': return 'automations';
+        case 'set_welcome': case 'set_onboarding': case 'post_info_card': return 'welcome';
+        case 'conflict': return o.kind === 'welcome' ? 'welcome' : o.kind === 'moderation' ? 'moderation' : 'structure';
+        case 'blocked': return null;
+    }
+}
+
+/** A conflict or a blocked row is not a change (an assistant's batch keeps yours, and a blocked row stops the apply), so it never counts. */
+const countsAsChange = (o: Op): boolean => o.op !== 'conflict' && o.op !== 'blocked';
+
+function dangerousGroupsOf(p: Record<string, unknown>): Array<BatchGroup | null> {
+    const n = strs(p.dangerous, 30).length;
+    const raw = arr(p.dangerous_groups);
+    return Array.from({ length: n }, (_, i) => (raw.length === n && isBatchGroup(raw[i]) ? raw[i] as BatchGroup : null));
+}
+
+function groupsOf(p: Record<string, unknown>, plan: Plan | null, filters: ReviewFilterRow[], lockdown: Record<string, unknown> | null, newServer: boolean): ReviewGroup[] {
+    if (newServer) return []; // a new server is created from a template as ONE thing
+    const counts = new Map<ReviewGroupId, number>();
+    for (const o of plan?.ops ?? []) { const g = opGroup(o); if (g && countsAsChange(o)) counts.set(g, (counts.get(g) ?? 0) + 1); }
+    const words = p.words && typeof p.words === 'object' ? rec(p.words) : null;
+    const wordCount = words ? arr(words.added).length + arr(words.removed).length : 0;
+    if (filters.length > 0 || wordCount > 0) counts.set('filters', Math.max(filters.length, 1));
+    if (lockdown && (lockdown.action === 'start' || lockdown.action === 'end')) counts.set('lockdown', 1);
+    const red = new Map<ReviewGroupId, number>();
+    for (const g of dangerousGroupsOf(p)) if (g) red.set(g, (red.get(g) ?? 0) + 1);
+    const groups = BATCH_GROUPS.filter((g) => (counts.get(g) ?? 0) > 0).map((id): ReviewGroup => ({ id, ...copyOf(id), changes: counts.get(id) ?? 0, red: red.get(id) ?? 0 }));
+    return groups.length >= 2 ? groups : [];
+}
+
+/** Flip one group. Refuses to leave out the LAST remaining group (there must be something to apply) and ignores a group the review does not have. */
+export function toggleLeftOut(left: ReadonlySet<ReviewGroupId>, id: ReviewGroupId, groups: readonly ReviewGroup[]): Set<ReviewGroupId> {
+    const next = new Set(left);
+    if (!groups.some((g) => g.id === id)) return next;
+    if (next.has(id)) { next.delete(id); return next; }
+    const remaining = groups.filter((g) => !next.has(g.id) && g.id !== id).length;
+    if (remaining < 1) return next;
+    next.add(id);
+    return next;
+}
+/** Only groups this review actually has, so a stale choice (a re-plan removed a group) never leaks into the apply; never all of them. */
+export const effectiveLeftOut = (left: ReadonlySet<ReviewGroupId>, groups: readonly ReviewGroup[]): Set<ReviewGroupId> => {
+    const have = new Set(groups.map((g) => g.id));
+    const out = new Set([...left].filter((g) => have.has(g)));
+    return out.size >= groups.length ? new Set() : out;
+};
+/** The ids sent with the approval, in the fixed group order. Empty when nothing is left out. */
+export const leaveOutIds = (left: ReadonlySet<ReviewGroupId>, groups: readonly ReviewGroup[]): ReviewGroupId[] => groups.filter((g) => left.has(g.id)).map((g) => g.id);
+
+export interface ApplyCount { applied: number; total: number; changes: number; leftOut: number }
+/** "Apply N of M groups", and how many changes are left after the groups that were left out. */
+export function applyCount(v: Pick<ChangeReviewView, 'groups' | 'changes'>, left: ReadonlySet<ReviewGroupId>): ApplyCount {
+    const out = v.groups.filter((g) => left.has(g.id));
+    const dropped = out.reduce((n, g) => n + g.changes, 0);
+    return { applied: v.groups.length - out.length, total: v.groups.length, changes: Math.max(0, v.changes - dropped), leftOut: out.length };
+}
+/** Indices (into `dangerous`) of the red items still required: those of a left-out group are not applied, so they need no tick. */
+export function requiredReds(v: Pick<ChangeReviewView, 'dangerous' | 'dangerousGroups'>, left: ReadonlySet<ReviewGroupId>): number[] {
+    return v.dangerous.map((_, i) => i).filter((i) => { const g = v.dangerousGroups[i]; return !g || !left.has(g); });
+}
+export const tickedRequired = (required: readonly number[], ticks: ReadonlySet<number>): number => required.filter((i) => ticks.has(i)).length;
+
+/** The plan as it will be applied: a left-out group's changes are not shown, so the list on screen is exactly what happens. */
+export function planModelFor(v: Pick<ChangeReviewView, 'rawPlan' | 'title'>, left: ReadonlySet<ReviewGroupId>): ReviewModel | null {
+    if (!v.rawPlan) return null;
+    if (left.size === 0) return reviewModel(v.rawPlan, v.title);
+    return reviewModel({ ...v.rawPlan, ops: v.rawPlan.ops.filter((o) => { const g = opGroup(o); return !g || !left.has(g); }) }, v.title);
+}
+
+export function headlineFor(v: Pick<ChangeReviewView, 'client' | 'serverName' | 'newServerName' | 'groups' | 'changes'>, left: ReadonlySet<ReviewGroupId>): string {
+    const where = v.newServerName ? `a new server called ${v.newServerName}` : v.serverName ?? 'your server';
+    const n = applyCount(v, left).changes;
+    return `${v.client} wants to make ${n} change${n === 1 ? '' : 's'} to ${where}`;
+}
+
+/** The Apply button's label: "Apply" for the whole set, "Apply 2 of 3 groups" when something is left out. */
+export function applyLabel(v: Pick<ChangeReviewView, 'groups' | 'changes'>, left: ReadonlySet<ReviewGroupId>): string {
+    const c = applyCount(v, left);
+    return c.leftOut === 0 ? 'Apply' : `Apply ${c.applied} of ${c.total} groups`;
+}
+
+/** Plain warnings about a choice. Groups can refer to each other (a welcome card posts in a channel the structure group adds); the apply checks it and applies nothing if it does not hold. */
+export function leaveOutNotes(left: ReadonlySet<ReviewGroupId>, groups: readonly ReviewGroup[]): string[] {
+    const notes: string[] = [];
+    const kept = groups.filter((g) => !left.has(g.id)).map((g) => g.id);
+    if (left.has('structure') && kept.some((g) => g === 'welcome' || g === 'automations' || g === 'rules' || g === 'moderation')) {
+        notes.push('The groups you keep may use channels or roles that “Channels and roles” would have added. If they do, Cipherline will say so and apply nothing.');
+    }
+    return notes;
+}

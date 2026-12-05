@@ -177,7 +177,9 @@ describe('honest placeholders, tombstones, stale-epoch sends (owner report 2026-
     });
 
     it('re-tries skip withheld-by-permission rows; saved-row key requests only for missing keys', () => {
-        expect(dash).toContain('.filter((m: StoredChannelMsg) => placeholderRetryable(m) && !purged.has(m.id)');
+        // the candidate filter moved to utils/channelKeyHeal.ts (2026-12-03); Dashboard's heal uses it
+        expect(readFileSync(join(__dirname, 'channelKeyHeal.ts'), 'utf8')).toContain('!isUndecryptablePlaceholder(m) || !placeholderRetryable(m)');
+        expect(dash).toContain('healCandidateIds(channelMessagesRef.current[channelId] ?? [], { held, purged, skip })');
         expect(dash).toContain('undecryptable += kept.filter(placeholderWantsKey).length;');
     });
 

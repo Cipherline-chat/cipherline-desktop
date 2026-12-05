@@ -158,7 +158,7 @@ describe('triggers: every server, whatever is open', () => {
     });
 
     it('a permission change re-plans the server (a VIEW grant makes channels plannable at once)', () => {
-        const fn = body('Handle server:permissions_changed', '}, [permissionsChangedEvent]);');
+        const fn = body('Handle server:permissions_changed', '}, [permissionsChangedEvent, permissionsCoalescer]);');
         expect(fn).toContain('void requestMissingChannelKeys(server_id);');
     });
 
@@ -168,9 +168,10 @@ describe('triggers: every server, whatever is open', () => {
     });
 
     it('joining a server by invite re-plans it now and again after the join distribution had time to land', () => {
-        const fn = body('Pull any channel keys that existing members have already', 'Modal calls its own onClose() after this resolves');
-        expect(fn).toContain('void requestMissingChannelKeys(result.server_id);');
-        expect(fn).toContain('setTimeout(() => void requestMissingChannelKeys(result.server_id), 3000);');
+        // ONE join dialog since 2026-12-02 (the rail's + opens it too), so one join handler: InvitePreviewModal's onJoin.
+        const fn = body('THE join dialog: an invite link', 'setShowJoinServerModal(false);');
+        expect(fn).toContain('void requestMissingChannelKeys(serverId);');
+        expect(fn).toContain('setTimeout(() => void requestMissingChannelKeys(serverId), 3000);');
     });
 
     it('opening a server from the rail re-plans it too (the open server is never the ONLY one covered)', () => {

@@ -35,6 +35,13 @@ export function parseKeyringAction(input: unknown): { action: KeyringAction } | 
 /** Whatever the renderer sends is allowed at most this often: a relaunch is not a toy. */
 export const KEYRING_RETRY_COOLDOWN_MS = 3_000;
 
+/**
+ * The loop guards of the automatic relaunches: keyring-autoretry.ts's
+ * AUTO_RETRY_ARG and oscrypt-duplicate-repair.ts's OSCRYPT_REPAIR_RELAUNCH_ARG
+ * (literals here so this file stays import-free).
+ */
+const LOOP_GUARD_ARGS: ReadonlySet<string> = new Set(['--keyring-auto-retry', '--oscrypt-repair-relaunch']);
+
 export interface RelaunchOptions {
     execPath?: string;
     args: string[];
@@ -50,7 +57,7 @@ export interface RelaunchOptions {
 export function relaunchOptions(env: { APPIMAGE?: string }, argv: readonly string[], extraArgs: readonly string[] = []): RelaunchOptions {
     // The loop-guard flag of an automatic relaunch is dropped here: a relaunch
     // the person asks for (or a fresh automatic one) must start clean.
-    const args = [...argv.slice(1).filter(a => a !== '--keyring-auto-retry'), ...extraArgs];
+    const args = [...argv.slice(1).filter(a => !LOOP_GUARD_ARGS.has(a)), ...extraArgs];
     const appImage = typeof env.APPIMAGE === 'string' && env.APPIMAGE.startsWith('/') ? env.APPIMAGE : null;
     return appImage ? { execPath: appImage, args } : { args };
 }

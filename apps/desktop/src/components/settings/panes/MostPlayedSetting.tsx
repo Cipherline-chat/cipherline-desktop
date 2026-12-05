@@ -37,7 +37,7 @@ export const MostPlayedSetting: React.FC = () => {
 
     return (
         <SettingsDisclosure
-            id="personalize.activity" variant="card" title="Most played"
+            id="personalize.activity" variant="card" title="Most played" defaultOpen
             summary={on ? 'Most played shown to friends' : 'Most played is private'}
             labels={['Most played this week', 'Show my most played games to friends']}
         >

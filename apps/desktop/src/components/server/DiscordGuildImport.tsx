@@ -18,6 +18,7 @@ import {
 } from '../../utils/discordImport/steps';
 import type { DiscordHistoryHost } from '../../utils/discordImport/history/host';
 import { getImportJob, importJobRunning, startCopyJob, startImportJob } from '../../utils/discordImport/backgroundImport';
+import { planModeration } from '../../utils/discordImport/moderationPlan';
 import { DiscordImportProgressView } from './discordImport/DiscordImportProgressView';
 import { CopyMapStep } from './discordImport/CopyMapStep';
 import { autoMatch, copyPlan, copyable, mentionRefs, retarget, sourceKeysOf, type CopyRow, type CopyTargetChannel } from '../../utils/discordImport/copyMapping';
@@ -43,6 +44,10 @@ export interface DiscordGuildImportHost {
     setRoleIcon?(serverId: string, roleId: string, blob: Blob, mime: string, signal?: AbortSignal): Promise<void>;
     /** Create a server sticker from a Discord sticker's bytes (absent: stickers are reported, not copied). */
     createSticker?: RunnerDeps['createSticker'];
+    /** On-device explicit-image check for copied emojis / stickers (absent: nothing is checked). */
+    isExplicitAsset?: RunnerDeps['isExplicitAsset'];
+    /** The device I/O for carrying Discord's moderation over (signed filters, safety settings). Absent: it is reported, not copied. */
+    moderationDeps?: RunnerDeps['moderationDeps'];
 }
 
 export interface DiscordGuildImportProps {
@@ -489,7 +494,8 @@ export const DiscordGuildImport: React.FC<DiscordGuildImportProps> = ({
                             {!bot && (
                                 <>
                                     <DialogNote tone="info" icon={<ShieldCheck size={15} aria-hidden="true" />}>
-                                        Cipherline copies your Discord server through a bot that you create. The bot’s token stays on this
+                                        Cipherline copies your Discord server through a bot that you create: channels, roles, permissions, emojis,
+                                        stickers, messages and your moderation setup (AutoMod and safety settings). The bot’s token stays on this
                                         computer and is never sent to Cipherline. Use a bot, never your own Discord login.
                                     </DialogNote>
                                     <VideoLink href={video} onOpen={onOpenExternal} />
@@ -659,8 +665,9 @@ export const DiscordGuildImport: React.FC<DiscordGuildImportProps> = ({
                                 </GuideStep>
                             </ol>
                             <DialogNote tone="info" icon={<ShieldCheck size={15} aria-hidden="true" />}>
-                                <b>Why Administrator?</b> The import copies everything: every channel (private ones too), roles and each
-                                member’s permissions. Discord only shows a bot all of that when it is an Administrator. Cipherline only{' '}
+                                <b>Why Administrator?</b> The import copies everything: every channel (private ones too), roles, each
+                                member’s permissions and your AutoMod and safety settings (reading AutoMod needs Manage Server, which Administrator
+                                includes). Discord only shows a bot all of that when it is an Administrator. Cipherline only{' '}
                                 <b>reads</b> through it: it never posts, edits, deletes or changes anything on Discord. The token never leaves
                                 this computer. When you are done, you can kick the bot and reset its token.
                             </DialogNote>
@@ -724,7 +731,7 @@ export const DiscordGuildImport: React.FC<DiscordGuildImportProps> = ({
                                 {picked?.admin === false && (
                                     <DialogNote tone="warn" icon={<AlertTriangle size={15} aria-hidden="true" />} data-testid="not-admin">
                                         {botName} is in <b>{picked.name}</b> without Administrator, so it can’t see private channels or their
-                                        messages. Open the invite link again, pick the same server and approve it; Discord updates the bot. {openInvite}
+                                        messages, and it may not be able to read your AutoMod rules (that needs Manage Server). Open the invite link again, pick the same server and approve it; Discord updates the bot. {openInvite}
                                     </DialogNote>
                                 )}
                             </section>
@@ -829,7 +836,9 @@ export const DiscordGuildImport: React.FC<DiscordGuildImportProps> = ({
     // ── Step 4: preview ──────────────────────────────────────────────────
     if (step === 'preview' && preview && snapshot) {
         const bp = preview.blueprint;
-        const notMapped = [...snapshot.notMapped, ...bp.skipped];
+        // Discord's moderation (AutoMod, verification, image filter, alerts): what becomes what, and everything that does not come over exactly.
+        const modPlan = planModeration(snapshot);
+        const notMapped = [...snapshot.notMapped, ...modPlan.notMapped, ...bp.skipped];
         return (
             <>
                 {header}
@@ -855,6 +864,14 @@ export const DiscordGuildImport: React.FC<DiscordGuildImportProps> = ({
                                     {' · '}{snapshot.counts.emojis} emoji{snapshot.counts.emojis === 1 ? '' : 's'}
                                 </span>
                             </div>
+                            {(modPlan.rules.length > 0 || !!modPlan.media || !!modPlan.safetySettings) && (
+                                <div className="dlg-help" data-testid="preview-moderation">
+                                    Your moderation setup comes over too. {modPlan.rules.length > 0 && <>Your AutoMod rules become {modPlan.rules.length} message filter{modPlan.rules.length === 1 ? '' : 's'} that run on each member’s device (your word lists stay encrypted). </>}
+                                    {modPlan.media && <>Explicit images are blurred for everyone. </>}
+                                    {modPlan.safetySettings && <>Join and raid settings follow your Discord setup. </>}
+                                    Anything that doesn’t carry over exactly is under “What won’t come over”.
+                                </div>
+                            )}
                             <div className="grid gap-3 sm:grid-cols-[1.4fr_1fr]">
                                 <section aria-label="Channels" className="rounded-xl bg-cl-sink/60 border border-cl-border p-3 max-h-[200px] overflow-y-auto">
                                     <ChannelTree preview={preview} />
@@ -976,16 +993,17 @@ export const DiscordGuildImport: React.FC<DiscordGuildImportProps> = ({
                         <DialogStack>
                             <ul className="m-0 pl-4 text-[13px] leading-[1.55] text-cl-muted space-y-1" aria-label="What will happen">
                                 <li>A <b className="text-cl-text">new Cipherline server</b> called <b className="text-cl-text">{name.trim()}</b> is created, and you own it.</li>
-                                <li>Its roles, categories, channels and permissions are copied from <b className="text-cl-text">{snapshot.guild.name}</b>.</li>
+                                <li>Its roles, categories, channels, permissions, emojis and stickers are copied from <b className="text-cl-text">{snapshot.guild.name}</b>.</li>
+                                <li>Your moderation setup comes too: AutoMod word and pattern filters, mention and spam limits, a name filter, the explicit-image setting, and verification and raid settings. What doesn’t carry over exactly is listed on the last step.</li>
                                 <li>Your Discord server is <b className="text-cl-text">not changed</b>. The bot only reads.</li>
                                 {historyOn ? (
                                     <>
                                         <li>Recent messages and every pin from <b className="text-cl-text">{historyPick.size} channel{historyPick.size === 1 ? '' : 's'}</b> are
                                             copied under each person’s name and picture, encrypted on this computer before they are sent.</li>
-                                        <li>Members are not copied. People join with an invite.</li>
+                                        <li>Members are not copied. People join with an invite. Bans apply when that person links their Discord account.</li>
                                     </>
                                 ) : (
-                                    <li>No messages, files or members are copied. People join with an invite.</li>
+                                    <li>No messages, files or members are copied. People join with an invite. Bans apply when that person links their Discord account.</li>
                                 )}
                             </ul>
                             <ClCheckbox className="text-left" checked={consent} onChange={v => { setConsent(v); setError(null); }} label={CONSENT_TEXT} />

@@ -19,6 +19,14 @@ export default defineConfig({
         // and does not get a suite — the split is deliberate.
         include: ['src/**/*.test.ts', 'electron/**/*.test.ts'],
         setupFiles: ['./vitest.setup.ts'],
+        env: {
+            // SecureStore's Linux duplicate-key repair (electron/oscrypt-duplicate-repair.ts)
+            // talks to the REAL session bus by default, and this box has one (with
+            // a real keyring behind it). A suite that mocks safeStorage as
+            // gnome_libsecret must never reach it: off for every suite, and the
+            // suites that test the repair turn it back on with an injected fake.
+            CIPHERLINE_OSCRYPT_REPAIR: 'off',
+        },
     },
     resolve: {
         alias: {

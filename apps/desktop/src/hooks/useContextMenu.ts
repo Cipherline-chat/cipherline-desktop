@@ -31,6 +31,7 @@ import { ContextMenu, type ContextMenuItem } from '../components/primitives/Cont
 interface OpenArgs {
     items: ContextMenuItem[];
     title?: string;
+    width?: number;
 }
 
 interface UseContextMenu {
@@ -41,6 +42,8 @@ interface UseContextMenu {
         e: React.MouseEvent | { clientX: number; clientY: number },
         items: ContextMenuItem[],
         title?: string,
+        /** Menu width in px, when the default (220) is too narrow for the longest label. */
+        width?: number,
     ) => void;
     /** Replace the items in an already-open menu (e.g. optimistic checkbox flip). */
     updateItems: (items: ContextMenuItem[]) => void;
@@ -52,7 +55,7 @@ interface UseContextMenu {
 export function useContextMenu(): UseContextMenu {
     const [state, setState] = React.useState<{ x: number; y: number } & OpenArgs | null>(null);
 
-    const open: UseContextMenu['open'] = (e, items, title) => {
+    const open: UseContextMenu['open'] = (e, items, title, width) => {
         if ('preventDefault' in e) {
             e.preventDefault();
             e.stopPropagation();
@@ -61,7 +64,7 @@ export function useContextMenu(): UseContextMenu {
         window.dispatchEvent(new Event('close-all-popovers'));
         const x = 'clientX' in e ? e.clientX : (e as { clientX: number }).clientX;
         const y = 'clientY' in e ? e.clientY : (e as { clientY: number }).clientY;
-        setState({ x, y, items, title });
+        setState({ x, y, items, title, width });
     };
 
     const close = React.useCallback(() => setState(null), []);
@@ -85,6 +88,7 @@ export function useContextMenu(): UseContextMenu {
             items: state.items,
             onClose: close,
             title: state.title,
+            width: state.width,
         })
         : null;
 

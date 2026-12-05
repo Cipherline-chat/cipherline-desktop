@@ -506,8 +506,14 @@ export function refineQueuedAsk(
 /** Most asks one batch call carries (the API's KEY_REQUEST_BATCH_MAX). */
 export const KEY_ASK_BATCH_MAX = 100;
 
+/** How long an ask that is on its way out still counts as queued (`KeyAskQueue.has`). Longer than any real POST, short enough that a
+ *  request that never settles stops hiding its channel from the sweep within a minute. */
+export const KEY_ASK_IN_FLIGHT_HOLD_MS = 60_000;
+
 export class KeyAskQueue {
     private readonly items = new Map<string, QueueEntry>();
+    /** Channels whose ask has left `items` and is being checked or POSTed right now, with when it left. */
+    private readonly sending = new Map<string, number>();
     /** The API answered the batch route with 404/405: one ask per call. */
     private batchUnsupported = false;
     private seq = 0;
@@ -529,8 +535,13 @@ export class KeyAskQueue {
         return this.items.size;
     }
 
+    /** Waiting OR on its way out. An ask in flight counts: a second sweep that starts while the POST is under way
+     *  must not file the same channel again (that was ten parallel sweeps = ten POSTs for one burst of role changes). */
     has(channelId: string): boolean {
-        return this.items.has(channelId);
+        if (this.items.has(channelId)) return true;
+        // Capped: a POST that never settles (no axios timeout; a half-open socket) must not hide the channel from every later sweep.
+        const since = this.sending.get(channelId);
+        return since !== undefined && this.now() - since < KEY_ASK_IN_FLIGHT_HOLD_MS;
     }
 
     /** Add an ask; one entry per channel (a second ask merges: best priority,
@@ -553,6 +564,7 @@ export class KeyAskQueue {
     /** Drop everything (sign-out / account switch). In-flight work finishes. */
     clear(): void {
         this.items.clear();
+        this.sending.clear();
         this.epochGen += 1;
     }
 
@@ -600,8 +612,9 @@ export class KeyAskQueue {
                 continue;
             }
             this.items.delete(item.channelId);
+            this.sending.set(item.channelId, this.now());
             try {
-                if (this.deps.stillWanted && !(await this.deps.stillWanted(item))) continue;
+                if (this.deps.stillWanted && !(await this.deps.stillWanted(item))) { this.sending.delete(item.channelId); continue; }
             } catch { /* ask anyway */ }
             if (this.deps.sendMany && !this.batchUnsupported) {
                 // Everything else queued for this server goes in the same call,
@@ -616,8 +629,9 @@ export class KeyAskQueue {
                 for (const e of rest) {
                     if (batch.length >= KEY_ASK_BATCH_MAX) break;
                     this.items.delete(e.channelId);
+                    this.sending.set(e.channelId, this.now());
                     try {
-                        if (this.deps.stillWanted && !(await this.deps.stillWanted(e))) continue;
+                        if (this.deps.stillWanted && !(await this.deps.stillWanted(e))) { this.sending.delete(e.channelId); continue; }
                     } catch { /* ask anyway */ }
                     batch.push(e);
                 }
@@ -627,6 +641,7 @@ export class KeyAskQueue {
                     const sendingMany = (async () => {
                         let outcomes: KeyAskOutcome[] | null;
                         try { outcomes = await this.deps.sendMany!(batch); } catch { outcomes = batch.map(() => 'failed' as const); }
+                        for (const e of batch) this.sending.delete(e.channelId);
                         if (gen !== this.epochGen) return;
                         if (outcomes === null) {
                             // No batch route on this API: put them back, one per call from now on.
@@ -652,6 +667,7 @@ export class KeyAskQueue {
             const sending = (async () => {
                 let outcome: KeyAskOutcome;
                 try { outcome = await this.deps.send(item); } catch { outcome = 'failed'; }
+                this.sending.delete(item.channelId);
                 if (outcome === 'throttled' && gen === this.epochGen) {
                     // The API refused it: it goes BACK, it is not lost. (send() may
                     // already have re-enqueued it as forced; enqueue merges.)

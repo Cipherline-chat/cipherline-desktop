@@ -120,6 +120,8 @@ interface ContextMenuProps {
     items: ContextMenuItem[];
     onClose: () => void;
     title?: string;
+    /** Menu width in px (default MENU_WIDTH). For menus whose longest label needs more than the right-click default. */
+    width?: number;
 }
 
 const MENU_MIN_HEIGHT = 40;
@@ -131,12 +133,13 @@ const EXIT_MS = 120;
 function calcMenuPos(
     anchor: { x: number; y: number },
     height: number,
+    width: number = MENU_WIDTH,
 ): { top: number; left: number } {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     let left = anchor.x;
     let top  = anchor.y;
-    if (left + MENU_WIDTH > vw - VIEWPORT_MARGIN) left = Math.max(VIEWPORT_MARGIN, anchor.x - MENU_WIDTH);
+    if (left + width > vw - VIEWPORT_MARGIN) left = Math.max(VIEWPORT_MARGIN, anchor.x - width);
     if (top  + height    > vh - VIEWPORT_MARGIN)  top  = Math.max(VIEWPORT_MARGIN, anchor.y - height);
     return { top, left };
 }
@@ -428,12 +431,12 @@ const PanelFlyout: React.FC<FlyoutCommonProps & {
 
 // ─── Main menu ───────────────────────────────────────────────────────────────
 
-export const ContextMenu: React.FC<ContextMenuProps> = ({ anchor, items, onClose, title }) => {
+export const ContextMenu: React.FC<ContextMenuProps> = ({ anchor, items, onClose, title, width = MENU_WIDTH }) => {
     const mainRef    = React.useRef<HTMLDivElement>(null);
     const subMenuRef = React.useRef<HTMLDivElement>(null);
 
     const [pos, setPos] = React.useState<{ top: number; left: number }>(() =>
-        calcMenuPos(anchor, MENU_MIN_HEIGHT),
+        calcMenuPos(anchor, MENU_MIN_HEIGHT, width),
     );
     const [openSubmenuIdx, setOpenSubmenuIdx] = React.useState<number | null>(null);
     const [submenuRowTop,  setSubmenuRowTop]  = React.useState<number | null>(null);
@@ -603,10 +606,10 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ anchor, items, onClose
         if (!mainRef.current) return;
         const realH = mainRef.current.offsetHeight;
         setPos(prev => {
-            const next = calcMenuPos(anchor, realH);
+            const next = calcMenuPos(anchor, realH, width);
             return prev.top === next.top && prev.left === next.left ? prev : next;
         });
-    }, [anchor]);
+    }, [anchor, width]);
 
     // Auto-focus first non-disabled item on open.
     React.useEffect(() => {
@@ -720,7 +723,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ anchor, items, onClose
             role="menu"
             aria-orientation="vertical"
             className={`ctxm${exiting ? ' exit' : ''}`}
-            style={{ position: 'fixed', top: pos.top, left: pos.left, width: MENU_WIDTH, maxWidth: '90vw', zIndex: 10009 }}
+            style={{ position: 'fixed', top: pos.top, left: pos.left, width, maxWidth: '90vw', zIndex: 10009 }}
             onContextMenu={(e) => e.preventDefault()}
             onMouseMove={onMenuMouseMove}
             onKeyDown={(e) => {

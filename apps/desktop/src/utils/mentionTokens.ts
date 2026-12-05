@@ -379,10 +379,17 @@ export function messageTextMentionsRole(text: string, myRoleIds: ReadonlySet<str
  * live `channel:message_new` path, the boot/reconnect mention reconcile and
  * the late-key recovery, which used to carry their own copies of the same OR.
  *
- * A direct ping is a `<@u:ME:…>` token, `@everyone` / `@here` (in the text, or
- * the row's `mentions_everyone` flag), or a `<@r:ROLE:…>` token for a role the
+ * A direct ping is a `<@u:ME:…>` token, an `@everyone` / `@here` the row's
+ * `mentions_everyone` flag vouches for, or a `<@r:ROLE:…>` token for a role the
  * viewer holds in that server. User KEYWORDS are not here on purpose:
  * notificationDecision.resolveNotification folds them in for every surface.
+ *
+ * `@everyone` / `@here` count ONLY through the flag, never through the text:
+ * the server accepts `mentions_everyone: true` only from a sender holding
+ * MENTION_EVERYONE in that channel, while the text is whatever the sender's
+ * app wrote. An honest app always sends the two together; a modified one
+ * could write "@everyone" into the ciphertext and ping the whole server.
+ * (DMs and groups have no such permission and keep the text test.)
  */
 export function channelTextMentionsViewer(p: {
     text: string;
@@ -391,7 +398,7 @@ export function channelTextMentionsViewer(p: {
     myRoleIds: ReadonlySet<string>;
 }): boolean {
     if (!p.userId) return false;
-    return messageTextMentionsUser(p.text, p.userId)
-        || !!p.mentionsEveryone
+    return (typeof p.text === 'string' && p.text.includes(`<@u:${p.userId}:`))
+        || p.mentionsEveryone === true
         || messageTextMentionsRole(p.text, p.myRoleIds);
 }

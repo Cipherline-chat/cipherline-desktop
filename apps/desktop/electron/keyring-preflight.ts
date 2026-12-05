@@ -26,6 +26,12 @@ import {
 export interface PreflightHandle {
     dispose?: () => void;
     refused?: boolean;
+    /**
+     * The probe KNOWS a wallet password dialog is coming. SecureStore then
+     * waits longer for Chromium's async key provider (oscrypt-settle.ts),
+     * which may be the client that dialog belongs to.
+     */
+    promptExpected?: boolean;
 }
 
 export interface PreflightDeps {
@@ -85,7 +91,7 @@ export async function keyringPreflight(backend: string, deps: PreflightDeps): Pr
                 }
                 log(`[keyring] keyring creation by another client: ${r} after ${Date.now() - t1} ms`);
             }
-            return { dispose };
+            return { dispose, promptExpected: true };
         }
 
         case 'create-wallet': {

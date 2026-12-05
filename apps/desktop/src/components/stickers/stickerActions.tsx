@@ -31,6 +31,7 @@ export async function saveBytesToMyStickers(bytes: Uint8Array, name: string, pus
         message: res.error === 'full' ? `My stickers is full (${PERSONAL_STICKER_LIBRARY_MAX} max). Remove one in Settings > Activity & Style first.`
             : res.error === 'too_large' ? 'That sticker is too large to save.'
             : res.error === 'signed_out' ? 'Sign in to save stickers.'
+            : res.error === 'explicit' ? 'That sticker looks explicit, so it was not added.'
             : 'That sticker could not be saved.',
     });
     return false;

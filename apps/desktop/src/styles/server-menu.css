@@ -1,0 +1,60 @@
+/* The server menu and its member pages (UX round 2026-12-02): the server NAME as the menu's button, the pages' shared frame
+   (Server guide, Roles, Leaderboard & my activity), and the one-line stand-in for a channel's pinned card in the timeline.
+   Tokens only; nothing here defines a colour. */
+
+/* ── The server name: a button that opens the server menu ─────────────────────────────────────────── */
+.srv-menu-trigger { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-width: 0; margin: 0 0 0 -6px; padding: 2px 6px; border: 0; border-radius: 9px; background: none; color: var(--cl-text); font-size: 18px; font-weight: 600; line-height: 1.25; text-align: left; cursor: pointer; }
+.srv-menu-trigger:hover, .srv-menu-trigger[aria-expanded='true'] { background: rgb(var(--cl-shade-rgb) / .35); }
+.srv-menu-trigger:focus-visible { outline: 2px solid var(--cl-lume); outline-offset: 1px; }
+.srv-menu-trigger { align-items: flex-end; }
+/* The name may take two lines (the header now holds only the shield), then ends in an ellipsis; the button's tooltip has the full name. */
+.srv-menu-name { min-width: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.srv-menu-trigger .srv-menu-chev { margin-bottom: 3px; }
+.srv-menu-chev { flex: none; color: var(--cl-muted); transition: transform .15s ease; }
+.srv-menu-chev[data-open] { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .srv-menu-chev { transition: none; } }
+
+/* ── A page's frame (inside ClModal's card) ───────────────────────────────────────────────────────── */
+.spg { display: flex; flex-direction: column; min-height: 0; max-height: 85vh; }
+.spg-head { display: flex; align-items: center; gap: 12px; padding: 20px 20px 14px; flex: none; }
+.spg-icon { width: 40px; height: 40px; border-radius: 12px; font-size: 14px; flex: none; }
+.spg-titles { flex: 1; min-width: 0; }
+.spg-title { margin: 0; font-family: var(--cl-font-display); font-weight: 600; font-size: 18px; line-height: 1.2; color: var(--cl-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; outline: none; }
+.spg-sub { margin-top: 2px; font-size: 12px; color: var(--cl-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spg-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 20px 20px; display: flex; flex-direction: column; gap: 14px; }
+.spg-text { margin: 0; font-size: 13px; line-height: 1.5; color: var(--cl-muted); overflow-wrap: anywhere; }
+
+/* Sections (the guide) */
+.spg-guide { display: flex; flex-direction: column; gap: 18px; }
+.spg-sec { display: flex; flex-direction: column; gap: 10px; min-width: 0; scroll-margin-top: 8px; }
+.spg-h-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.spg-h { margin: 0; font-size: 11.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--cl-faint); outline: none; }
+.spg-h:focus-visible { outline: 2px solid var(--cl-lume); outline-offset: 2px; border-radius: 4px; }
+.spg-sec .icard { max-width: none; }
+.spg-sec .ms-status { height: 26px; font-size: 12px; }
+.spg-agree { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 14px; background: var(--cl-lume-tint); }
+.spg-agree-note { flex: 1 1 220px; font-size: 12.5px; font-weight: 600; color: var(--cl-muted); }
+.spg-agree-err { flex: 1 1 220px; font-size: 12.5px; font-weight: 700; color: var(--cl-flash-text, var(--cl-text)); }
+.spg-agreed { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 700; color: var(--cl-lume-text); }
+
+/* Where to start */
+.spg-start { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-radius: 14px; background: var(--cl-surface); box-shadow: inset 0 0 0 1px var(--cl-border); overflow: hidden; }
+.spg-start li + li { border-top: 1px solid var(--cl-border); }
+.spg-start-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 14px; border: 0; background: none; color: var(--cl-text); font: inherit; font-size: 13.5px; font-weight: 700; text-align: left; cursor: pointer; }
+.spg-start-row:hover { background: var(--cl-overlay-hover); }
+.spg-start-row:focus-visible { outline: 2px solid var(--cl-lume); outline-offset: -2px; }
+.spg-start-row > svg:first-child { color: var(--cl-faint); flex: none; }
+.spg-start-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spg-start-go { color: var(--cl-faint); flex: none; }
+
+/* Roles */
+.spg-roles { display: flex; flex-direction: column; gap: 12px; }
+.spg-roles-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; align-items: start; }
+.spg-role-menu { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.spg-role-where { padding: 0 4px; font-size: 11.5px; font-weight: 700; color: var(--cl-faint); }
+
+/* ── The pinned card's message in the timeline: one quiet line (the strip shows the card itself) ──── */
+.pcs { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 5px 10px; border-radius: 10px; background: var(--cl-surface); box-shadow: inset 0 0 0 1px var(--cl-border); font-size: 12.5px; color: var(--cl-muted); }
+.pcs > svg { flex: none; color: var(--cl-faint); }
+.pcs-title { font-weight: 800; color: var(--cl-text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pcs-where { flex: none; }

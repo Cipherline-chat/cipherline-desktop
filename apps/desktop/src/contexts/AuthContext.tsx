@@ -10,7 +10,7 @@ import { dropSessionMedia } from '../utils/sessionMedia';
 import { clearRosterCache } from '../utils/serverRosterCache';
 import { clearCallEvents } from '../utils/callEventLog';
 import { clearDesktopSourceCache } from '../utils/desktopSourceCache';
-import { settleBootRefresh, BOOT_REFRESH_WAIT_MS, isRefreshRejection } from '../utils/bootRefresh';
+import { settleBootRefresh, BOOT_REFRESH_WAIT_MS, isRefreshRejection, REFRESH_REQUEST_TIMEOUT_MS } from '../utils/bootRefresh';
 
 interface AuthState {
     isAuthenticated: boolean;
@@ -147,7 +147,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             const storedRefresh = secureLocalStore.getItem('cipherline_refresh_token');
             if (!storedRefresh) return null;
             try {
-                // 15s timeout so a captive portal / hung TCP can't leave the boot
+                // 40s timeout (not shorter: the server rotates BEFORE it replies, so an early abort + retry reads as reuse). A captive portal / hung TCP can't leave the boot
                 // sequence waiting forever — this call gates `initializing`, and
                 // without a timeout a socket that opens but never responds traps
                 // the user on the loading skeleton with no way forward. A refresh
@@ -156,12 +156,36 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 // the existing token). Scoped to this request only — a global
                 // axios timeout could clip legitimately-slow calls (avatar blob
                 // fetches, large history pulls).
-                const res = await axios.post(`${API_BASE}/auth/refresh`, { refresh_token: storedRefresh }, { timeout: 15000 });
+                const res = await axios.post(`${API_BASE}/auth/refresh`, { refresh_token: storedRefresh }, { timeout: REFRESH_REQUEST_TIMEOUT_MS });
                 const { access_token, refresh_token } = res.data;
+                // The session changed while the request was in flight (sign-out,
+                // a new sign-in, a password-change pair from updateTokens). The
+                // newer state is authoritative: writing this older family over it
+                // would resurrect a signed-out session or clobber the live pair.
+                const nowStored = secureLocalStore.getItem('cipherline_refresh_token');
+                if (nowStored !== storedRefresh) {
+                    return nowStored ? secureLocalStore.getItem('cipherline_token') : null;
+                }
                 // CRIT-10: Persist the rotated refresh token so it can be used next time.
                 secureLocalStore.setItem('cipherline_token', access_token);
                 if (refresh_token) secureLocalStore.setItem('cipherline_refresh_token', refresh_token);
-                setAuthState(prev => ({ ...prev, token: access_token }));
+                // The server has already killed the OLD refresh token. If the app
+                // quits or crashes before the new one reaches disk, the next launch
+                // presents the dead one, which the server reads as token theft and
+                // answers by signing out EVERY device on the account. So wait until
+                // it is durable before handing the token to anyone.
+                try { await secureLocalStore.flushDurable?.(['cipherline_token', 'cipherline_refresh_token']); }
+                catch (e) { console.warn('[AuthContext] rotated tokens not confirmed durable yet', e); }
+                // Boot may have given up waiting (BOOT_REFRESH_MAX_WAIT_MS) and shown
+                // the sign-in screen while this request kept running: adopt the
+                // result and restore the session rather than discarding it.
+                const uid = secureLocalStore.getItem('cipherline_user_id');
+                const did = secureLocalStore.getItem('cipherline_device_id');
+                setAuthState(prev => prev.isAuthenticated || !uid || !did
+                    ? { ...prev, token: access_token }
+                    : { isAuthenticated: true, token: access_token, userId: uid, deviceId: did,
+                        user: { user_id: uid, username: '', email: null, discriminator: null, bio: null, avatar_url: null, banner_url: null },
+                        logoutReason: null });
                 return access_token;
             } catch (err) {
                 // Only force-logout when the server explicitly rejects the refresh
@@ -183,6 +207,15 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 if (!isRefreshRejection(axios.isAxiosError(err) ? err.response?.status : undefined)) {
                     console.warn('[AuthContext] Token refresh failed (server error) — keeping existing session');
                     return null;
+                }
+
+                // A rejection of a token that is no longer the stored one says
+                // nothing about the session: something else replaced the pair
+                // while this request was in flight (password change on this
+                // device, a fresh sign-in). Never sign out over that.
+                const nowStored = secureLocalStore.getItem('cipherline_refresh_token');
+                if (nowStored && nowStored !== storedRefresh) {
+                    return secureLocalStore.getItem('cipherline_token');
                 }
 
                 // Server said the refresh token is invalid — force re-login.
@@ -348,6 +381,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         clearRosterCache(); // other people's member lists never outlive the session
         clearCallEvents(); // the in-memory call event log never outlives a session
         clearDesktopSourceCache(); // share-picker previews are pictures of the user's screen
+        // "Connect an AI assistant" turns itself off on sign-out (closes the endpoint, deletes the key file, drops sessions).
+        try { void window.aiAssistant?.signedOut().catch(() => undefined); } catch { /* no bridge on this build */ }
         secureLocalStore.removeItem('cipherline_token');
         secureLocalStore.removeItem('cipherline_refresh_token');
         secureLocalStore.removeItem('cipherline_user_id');

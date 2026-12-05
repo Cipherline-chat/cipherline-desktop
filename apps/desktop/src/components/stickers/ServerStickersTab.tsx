@@ -25,6 +25,7 @@ import { BulkEmojiDialog } from '../emoji/BulkEmojiDialog';
 import { useServerStickers, type ServerSticker } from '../../utils/stickers/serverStickers';
 import { StickerImage } from './StickerImage';
 import { formatBytes } from '@cipherline/shared';
+import { assertSharedAssetAllowed } from '../../utils/explicitBlur/sharedAssetGate';
 
 const NAME_HELP = 'Names may only use letters, numbers and underscores - no spaces or dashes (2-32 characters).';
 
@@ -93,6 +94,8 @@ export function ServerStickersTab({ server, token, canManage }: { server: Server
         if (!d) return;
         setUploading(true);
         try {
+            // On-device explicit-image check, before anything is uploaded: a sticker is shown to the whole server.
+            await assertSharedAssetAllowed(pending.file, 'sticker');
             const { attachmentId, keyB64, nonceB64 } = await uploadEncryptedFile(
                 pending.file, pending.file.name, pending.file.type, undefined, undefined, server.server_id,
             );
@@ -231,6 +234,7 @@ export function ServerStickersTab({ server, token, canManage }: { server: Server
                     }}
                     errorMessage={errorMessage}
                     upload={async (row, signal) => {
+                        await assertSharedAssetAllowed(row.file, 'sticker');
                         const { attachmentId, keyB64, nonceB64 } = await uploadEncryptedFile(
                             row.file, row.file.name, row.file.type, undefined, signal, server.server_id,
                         );

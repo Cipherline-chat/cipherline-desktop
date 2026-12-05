@@ -416,7 +416,7 @@ export class KvCrypto {
         const iv = buf.subarray(1, 1 + IV_LEN);
         const ct = buf.subarray(1 + IV_LEN, buf.length - GCM_TAG_LEN);
         const gcmTag = buf.subarray(buf.length - GCM_TAG_LEN);
-        const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+        const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv, { authTagLength: GCM_TAG_LEN });
         if (tag === TAG_WRAPPED_BOUND) decipher.setAAD(kvRecordAad(owner, name));
         decipher.setAuthTag(gcmTag);
         return Buffer.concat([decipher.update(ct), decipher.final()]).toString('utf8');

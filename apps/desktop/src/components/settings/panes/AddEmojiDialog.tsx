@@ -8,6 +8,7 @@ import type { FrameMode } from '../../../utils/personalEmoji/process/geometry';
 import { PERSONAL_EMOJI_LIBRARY_MAX, isPersonalEmojiName, suggestEmojiName } from '../../../utils/personalEmoji/token';
 import { sanitizeEmojiNameInput } from '../../../utils/emojiNames';
 import type { EmojiEntry } from '../../../utils/personalEmoji/library';
+import { explicitAssetRefusal } from '../../../utils/explicitBlur/sharedAssets';
 
 /**
  * Add a picture as a personal emoji. The file is shrunk to 128 px, stills to
@@ -84,6 +85,7 @@ export const AddEmojiDialog: React.FC<Props> = ({ file, onClose, onAdded, overla
         } else {
             setAddError(res.error === 'full' ? `You can have ${PERSONAL_EMOJI_LIBRARY_MAX} emojis. Remove one first.`
                 : res.error === 'duplicate_name' ? 'You already have an emoji with that name.'
+                : res.error === 'explicit' ? explicitAssetRefusal([file.name], 'emoji')
                 : 'That emoji could not be saved. Try again.');
         }
     };

@@ -103,6 +103,31 @@ describe('startCamera — capture at the camera\'s best native mode, ladder from
         expect(layerSizes(o)).toEqual(['640x360', '1280x720']);
     });
 
+    it('a recent 0xC000001D renderer crash (main: camera:hw-crash-strike) keeps the camera on VP8 even with a hardware H.264 encoder and a negotiated H.265', async () => {
+        const w = globalThis as unknown as { window?: unknown };
+        const prev = w.window;
+        const modes = [{ width: 1920, height: 1080, frameRate: 30 }, { width: 1280, height: 720, frameRate: 30 }];
+        try {
+            w.window = { electronAPI: { cameraHwCrashStrike: async () => true } };
+            const lp = fakeParticipant(fakeCamera(modes));
+            await startCamera(lp, { tier: 'auto', codec: hwH264, log: quiet, watchHardware: false, hevc: true });
+            expect(lp.published[0].opts.videoCodec).toBe('vp8');
+            expect(hasHwCameraFailed()).toBe(true);
+            // control: same inputs, no strike -> hardware H.264 is chosen (the test would pass vacuously if hwH264 never won)
+            __resetCameraPublishForTests();
+            w.window = { electronAPI: { cameraHwCrashStrike: async () => false } };
+            const lp2 = fakeParticipant(fakeCamera(modes));
+            await startCamera(lp2, { tier: 'auto', codec: hwH264, log: quiet, watchHardware: false });
+            expect(lp2.published[0].opts.videoCodec).toBe('h264');
+            // a bridge that throws or is missing never blocks the camera
+            __resetCameraPublishForTests();
+            w.window = { electronAPI: { cameraHwCrashStrike: async () => { throw new Error('ipc'); } } };
+            const lp3 = fakeParticipant(fakeCamera(modes));
+            await startCamera(lp3, { tier: 'auto', codec: hwH264, log: quiet, watchHardware: false });
+            expect(lp3.published[0].opts.videoCodec).toBe('h264');
+        } finally { w.window = prev; }
+    });
+
     it('Auto WITHOUT a hardware encoder caps at 1080p (software 1440p VP8 ≈ 4.7 cores)', async () => {
         const cam = fakeCamera([{ width: 2560, height: 1440, frameRate: 30 }, { width: 1920, height: 1080, frameRate: 30 }]);
         const lp = fakeParticipant(cam);

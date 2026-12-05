@@ -276,12 +276,12 @@
 :where(:root[data-scheme="light"]) .clt.on .knob {
     background: var(--cl-text)
 }
-:where(:root[data-scheme="light"]) .clb--danger.dis .cap {
+:where(:root[data-scheme="light"]) .cl-kit.clb--danger.dis .cap {
     background-color: rgb(var(--cl-flash-rgb) / .08);
     box-shadow: inset 0 0 0 1.5px rgb(var(--cl-flash-rgb) / .22),inset 0 3px 7px rgb(var(--cl-shade-rgb) / .45);
     color: rgb(var(--cl-flash-text-rgb) / .45)
 }
-:where(:root[data-scheme="light"]) .clb--ok.dis .cap {
+:where(:root[data-scheme="light"]) .cl-kit.clb--ok.dis .cap {
     background-color: rgb(var(--cl-ok-rgb) / .08);
     box-shadow: inset 0 0 0 1.5px rgb(var(--cl-ok-rgb) / .22),inset 0 3px 7px rgb(var(--cl-shade-rgb) / .45);
     color: rgb(var(--cl-ok-text-rgb) / .45)

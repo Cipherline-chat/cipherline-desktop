@@ -127,8 +127,10 @@ describe('enqueueDelivery — delivery behind the feed', () => {
     it('Retry re-sends the SAME content (same client_msg_id, so receivers dedupe a copy that did land)', () => {
         const retry = src.slice(src.indexOf('const retrySend = '), src.indexOf('const discardUnsent = '));
         expect(retry).toContain("{ send_state: 'sending' }");
-        // Same content; a cross-channel reply also re-declares its source (read off its own copy, never the content).
-        expect(retry).toContain('enqueueDelivery({ kind, conversationId, serverId: activeChannel?.server_id, content, ...(replyChannelId ? { replyChannelId } : {}) });');
+        // Same content; a cross-channel reply also re-declares its source (read off its own copy, never the content). A channel text message
+        // is checked against the rules again first and declares the version that checked it (rulesVersion); the content is never rebuilt.
+        expect(retry).toContain('enqueueDelivery({ kind, conversationId, serverId: activeChannel?.server_id, content, ...(replyChannelId ? { replyChannelId } : {}), ...(rulesVersion !== undefined ? { rulesVersion } : {}) });');
+        expect(retry).not.toMatch(/content\s*=\s*\{/);
     });
 
     it('the step timings are recorded for the Performance log', () => {

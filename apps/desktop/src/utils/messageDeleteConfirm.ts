@@ -102,6 +102,8 @@ export interface DeleteCopyContext {
     isOwnMessage: boolean;
     /** A client-only line (join/leave) removed from THIS user's view, not deleted for everyone. */
     localOnly?: boolean;
+    /** A moderator removing someone else's message in a channel where moderators keep a copy: how many days the copy is kept. */
+    keepsCopyDays?: number | null;
 }
 
 /**
@@ -122,6 +124,7 @@ export function buildDeleteConfirmCopy(ctx: DeleteCopyContext): DeleteConfirmCop
     return {
         title: ctx.isOwnMessage ? 'Delete this message?' : 'Delete this message as a moderator?',
         confirmLabel: 'Delete',
-        hint: 'Shift-click to skip',
+        // Said to the moderator before they act, not only to members in the channel chip: a copy goes to the mod log.
+        hint: !ctx.isOwnMessage && ctx.keepsCopyDays ? `A copy stays in the mod log for ${ctx.keepsCopyDays} days · Shift-click to skip` : 'Shift-click to skip',
     };
 }

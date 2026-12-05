@@ -1,0 +1,73 @@
+/* ============================================================================
+   Levels and activity (components/server/community/ActivityPanel.tsx, MemberActivityCard.tsx). Builds on mod-kit.css
+   and mod-community.css. Tokens only (var(--cl-*)).
+   ============================================================================ */
+
+.mca{display:flex;flex-direction:column;gap:12px;min-width:0}
+.mca-sub{margin:4px 0 -2px;font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--cl-faint)}
+.mca-live{margin:0;font-size:13px;font-weight:700;line-height:1.45;color:var(--cl-muted)}
+.mca-err{margin:0;font-size:12.5px;font-weight:700;line-height:1.4;color:var(--cl-flash-text)}
+.mca-ok{margin:0;font-size:12.5px;font-weight:700;line-height:1.4;color:var(--cl-lume-text)}
+.mca-hint{margin:0;font-size:12.5px;font-weight:600;line-height:1.45;color:var(--cl-faint)}
+
+/* Level list */
+.mca-levels{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;border-radius:14px;background:var(--cl-surface);box-shadow:inset 0 0 0 1px var(--cl-border);overflow:hidden}
+.mca-level{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--cl-border);min-width:0;flex-wrap:wrap}
+.mca-level:first-child{border-top:0}
+.mca-level-main{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:3px}
+.mca-level-top{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+.mca-level-name{font-size:14px;font-weight:800;color:var(--cl-text);overflow-wrap:anywhere}
+.mca-level-state{font-size:12.5px;font-weight:600;line-height:1.4;color:var(--cl-muted)}
+.mca-level-ctl{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+
+/* Add / change a level */
+.mca-form{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:14px;background:var(--cl-surface);box-shadow:inset 0 0 0 1px var(--cl-border)}
+.mca-form-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--cl-muted)}
+.mca-pair{display:inline-flex;align-items:center;gap:8px;flex-wrap:nowrap;min-width:0;max-width:100%}
+.mca-word{flex:none;white-space:nowrap}
+.mca-pair .sel{min-width:0;flex:0 1 auto}
+.mca-at{width:96px;height:34px;padding:0 10px;border-radius:10px;border:0;background:var(--cl-sink);box-shadow:inset 0 0 0 1px var(--cl-border);color:var(--cl-text);font:inherit;font-size:13.5px;font-weight:700}
+.mca-at:focus-visible{outline:2px solid var(--cl-lume);outline-offset:2px}
+.mca-at[aria-invalid="true"]{box-shadow:inset 0 0 0 1.5px var(--cl-flash)}
+.mca-form-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px}
+.mca-form-foot .mca-err{margin-right:auto}
+.mca-sim{margin:0;padding:8px 10px;border-radius:10px;background:var(--cl-lume-tint);color:var(--cl-lume-text);font-size:12.5px;font-weight:700;line-height:1.4}
+.mca-sim.is-bad{background:var(--cl-flash-tint);color:var(--cl-flash-text)}
+
+/* Channel picker rows (menu body) */
+.mca-pick-empty{padding:10px 12px;font-size:12.5px;font-weight:600;color:var(--cl-faint)}
+
+/* Member card */
+.mca-card{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:16px;background:var(--cl-surface);box-shadow:inset 0 0 0 1px var(--cl-border);min-width:0}
+.mca-card-title{margin:0;font-size:15px;font-weight:800;color:var(--cl-text)}
+.mca-prog{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.mca-prog-item{display:flex;flex-direction:column;gap:6px;min-width:0}
+.mca-prog-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.mca-prog-total{font-size:14px;font-weight:800;color:var(--cl-text)}
+.mca-prog-words{font-size:12.5px;font-weight:600;line-height:1.45;color:var(--cl-muted)}
+.mca-bar{height:8px;border-radius:999px;background:var(--cl-sink);overflow:hidden}
+.mca-bar-fill{height:100%;border-radius:999px;background:var(--cl-lume)}
+.mca-reached{display:flex;flex-wrap:wrap;gap:6px}
+
+/* Leaderboard */
+.mca-board{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;border-radius:14px;background:var(--cl-surface);box-shadow:inset 0 0 0 1px var(--cl-border);overflow:hidden}
+.mca-board-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--cl-border)}
+.mca-board-row:first-child{border-top:0}
+.mca-board-row.is-me{background:var(--cl-lume-tint)}
+.mca-rank{font-size:13px;font-weight:800;color:var(--cl-faint);text-align:right}
+.mca-who{font-size:13.5px;font-weight:800;color:var(--cl-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mca-nums{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:2px 12px;font-size:12px;font-weight:700;color:var(--cl-muted)}
+@container (max-width:420px){
+  .mca-board-row{grid-template-columns:28px minmax(0,1fr)}
+  .mca-nums{grid-column:2;justify-content:flex-start}
+}
+.mca{container-type:inline-size}
+
+/* Milestones (the member page "Leaderboard & my activity"): what each milestone gives, reached ones ticked. */
+.mca-miles{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;border-radius:14px;background:var(--cl-surface);box-shadow:inset 0 0 0 1px var(--cl-border);overflow:hidden}
+.mca-mile{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--cl-border);font-size:13px;min-width:0;flex-wrap:wrap}
+.mca-mile:first-child{border-top:0}
+.mca-mile-ico{flex:none;width:24px;height:24px;border-radius:8px;display:grid;place-items:center;background:var(--cl-sink);color:var(--cl-faint)}
+.mca-mile.is-reached .mca-mile-ico{background:var(--cl-lume-tint);color:var(--cl-lume-text)}
+.mca-mile-at{flex:none;font-weight:800;color:var(--cl-text);white-space:nowrap}
+.mca-mile-what{flex:1 1 160px;min-width:0;font-weight:600;color:var(--cl-muted);overflow-wrap:anywhere}

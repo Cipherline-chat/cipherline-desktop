@@ -377,24 +377,25 @@ describe('unsaved-changes guard dialog (useUnsavedChangesGuard)', () => {
         expect(dialog()).toBeNull();
     });
 
-    it('dirty: asks first; Cancel keeps the changes, "Discard changes" runs the action and clears dirty', async () => {
+    it('dirty: asks first; Keep editing (focused) keeps the changes, Discard runs the action and clears dirty', async () => {
         await render(React.createElement(Probe));
         act(() => api.setDirty(true));
         const action = vi.fn();
         act(() => api.guard(action));
         await wait(200);
         expect(action).not.toHaveBeenCalled();
-        expect(dialog()?.querySelector('h2')?.textContent).toBe('Unsaved changes');
+        expect(dialog()?.querySelector('h2')?.textContent).toBe('You have unsaved changes');
         expect(dialog()?.textContent).toContain('Your profile changes haven');
-        expect(document.activeElement).toBe(btn(/^Cancel$/));
-        await click(btn(/^Cancel$/));
+        expect(document.activeElement).toBe(btn(/^Keep editing$/));
+        expect(btn(/^Save$/)).toBeFalsy(); // no one-step save registered
+        await click(btn(/^Keep editing$/));
         await wait(300);
         expect(action).not.toHaveBeenCalled();
         expect(api.dirty).toBe(true);
 
         act(() => api.guard(action));
         await wait(100);
-        await click(btn(/^Discard changes$/));
+        await click(btn(/^Discard$/));
         await wait(300);
         expect(action).toHaveBeenCalledTimes(1);
         expect(api.dirty).toBe(false);

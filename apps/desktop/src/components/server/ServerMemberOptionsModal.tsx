@@ -1,14 +1,12 @@
 /**
- * ServerMemberOptionsModal — per-member server preferences.
+ * ServerMemberOptionsModal — per-member server preferences, one page at a time.
  *
- * Available to every member (no special permissions required):
- *   • Notifications  — All / Mentions Only / Off for this server
- *   • My Nickname    — set or clear a server-scoped display name
- *   • Retention      — how long channel messages / attachments stay on this device
- *   • Local Storage  — read-only view of how much local space this server uses
- *
- * Server managers see the same modal; a separate "Manage Server" button
- * (handled by the parent) opens the full admin settings.
+ * Available to every member (no special permissions required). Each page is its
+ * own row of the server menu (the server name; UX round 2026-12-02, which retired
+ * the sliders button and its three tabs):
+ *   • Notifications    — All / Mentions Only / Off for this server
+ *   • My profile here  — set or clear a server-scoped display name (was "Identity")
+ *   • Storage          — retention on this device + how much local space this server uses
  */
 
 import secureLocalStore from '../../utils/secureLocalStore';
@@ -20,8 +18,8 @@ import { apiUrl } from '../../utils/apiPath';
 import type { ServerInfo } from '../../hooks/useServers';
 import type { AttachmentRetention, MessageRetention } from '../../hooks/useRetentionPolicy';
 import { ATTACHMENT_RETENTION_LABELS, MESSAGE_RETENTION_LABELS } from '../../hooks/useRetentionPolicy';
-import { ClModal, ClButton, ClInput, ClSelect, ClSegment } from '../cl';
-import { ServerIcon } from './ServerIcon';
+import { ClButton, ClInput, ClSelect } from '../cl';
+import { ServerPageShell } from './menu/ServerPageShell';
 import { EncryptedAvatar } from '../EncryptedAvatar';
 import { useAuth } from '../../contexts/AuthContext';
 import { useModalExit } from '../../hooks/useModalExit';
@@ -64,6 +62,8 @@ function loadRetention(userId: string, serverId: string, fallback: PerServerRete
 
 interface Props {
     server: ServerInfo;
+    /** Which page of your settings for this server to show (one per server-menu row). */
+    page: MemberOptionsTab;
     userId: string;
     token: string | null;
     notifMode: NotifMode;
@@ -110,19 +110,22 @@ const NOTIF_OPTIONS: { mode: NotifMode; icon: React.ReactNode; label: string; su
  */
 const sectionLabel = 'text-[10px] font-mono font-semibold uppercase tracking-widest text-cl-faint mb-2';
 
-type TabKey = 'notifications' | 'identity' | 'storage';
+export type MemberOptionsTab = 'notifications' | 'identity' | 'storage';
 
-const TAB_OPTIONS: { value: TabKey; label: string }[] = [
-    { value: 'notifications', label: 'Notifications' },
-    { value: 'identity', label: 'Identity' },
-    { value: 'storage', label: 'Storage' },
-];
+/** The page titles, worded like the server menu rows that open them. */
+// eslint-disable-next-line react-refresh/only-export-components -- co-located constant; splitting the file would only affect dev Fast Refresh
+export const MEMBER_OPTIONS_TITLE: Record<MemberOptionsTab, string> = {
+    notifications: 'Notifications',
+    identity: 'My profile here',
+    storage: 'Storage',
+};
 
 /** Shared card chrome for the retention / usage rows. */
 const cardCls = 'rounded-xl bg-white/[0.03] border border-cl-border/30';
 
 export const ServerMemberOptionsModal: React.FC<Props> = ({
     server,
+    page,
     userId,
     token,
     notifMode,
@@ -138,8 +141,7 @@ export const ServerMemberOptionsModal: React.FC<Props> = ({
     const { closing, handleClose } = useModalExit(onClose, 260);
     const { user } = useAuth();
 
-    // Notifications first — it's the reason people open this panel most often.
-    const [tab, setTab] = useState<TabKey>('notifications');
+    const tab = page;
 
     // ── Nickname ──────────────────────────────────────────────────────────────
     const [nickname, setNickname] = useState('');
@@ -278,48 +280,19 @@ export const ServerMemberOptionsModal: React.FC<Props> = ({
     );
 
     return (
-        <ClModal
+        <ServerPageShell
             open={!closing}
+            server={server}
+            token={token}
+            title={MEMBER_OPTIONS_TITLE[tab]}
+            pageKey={tab}
             onClose={handleClose}
-            width={448}
-            cardStyle={{ padding: 0, maxHeight: '85vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+            testId={`server-page-${tab}`}
+            subtitle={`${server.name} · only you see this`}
         >
-            {/* ── Header — the server's own identity, not a generic glyph ────── */}
-            <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-4 shrink-0">
-                <div className="flex items-center gap-3 min-w-0">
-                    <ServerIcon
-                        serverId={server.server_id}
-                        name={server.name}
-                        attachmentId={server.icon_attachment}
-                        keyB64={server.icon_key_b64}
-                        nonceB64={server.icon_nonce_b64}
-                        token={token}
-                        className="w-10 h-10 rounded-xl text-[14px] shrink-0"
-                    />
-                    <div className="min-w-0">
-                        <h2 className="font-display font-semibold text-[16px] text-cl-text leading-tight mt-0 mb-0 truncate">
-                            {server.name}
-                        </h2>
-                        <div className="text-[11px] text-cl-faint leading-tight mt-0.5">
-                            Your settings — only you see these
-                        </div>
-                    </div>
-                </div>
-                <ClButton icon onClick={handleClose} variant="ghost" size="sm" tooltip="Close">
-                    <X size={15} />
-                </ClButton>
-            </div>
-
-            {/* Tabs — the old single-scroll stack made this panel taller than the
-                viewport; splitting it means no section needs scrolling. */}
-            <div className="px-5 shrink-0">
-                <ClSegment options={TAB_OPTIONS} value={tab} onChange={setTab} className="seg--fill" />
-            </div>
-
-            {/* Body sizes to its tab — a shared minHeight left a block of dead
-                space under the shortest tab, which is worse than the card
-                resizing on a tab switch. */}
-            <div className="px-5 pt-4 pb-5 overflow-y-auto custom-scrollbar min-h-0">
+            {/* The same pop-up as Server guide / Roles / Leaderboard (ServerPageShell): frame, header, size. One page per
+                server-menu row, so no section needs scrolling and there is no tab strip to learn. */}
+            <div>
 
                 {/* ── Notifications ──────────────────────────────────────────── */}
                 {tab === 'notifications' && (
@@ -370,7 +343,7 @@ export const ServerMemberOptionsModal: React.FC<Props> = ({
                     </div>
                 )}
 
-                {/* ── Identity ───────────────────────────────────────────────── */}
+                {/* ── My profile here (was "Identity") ───────────────────────── */}
                 {tab === 'identity' && (
                     <div className="fade-enter">
                         {/* Live preview — a real message row, not an approximation of
@@ -599,7 +572,7 @@ export const ServerMemberOptionsModal: React.FC<Props> = ({
                     </div>
                 )}
             </div>
-        </ClModal>
+        </ServerPageShell>
     );
 };
 

@@ -40,6 +40,7 @@ const FIXTURES: Record<string, Record<string, unknown>> = {
     'text (empty)': { client_msg_id: UUID, type: 'text', text: '' },
     'text (at receive cap)': { client_msg_id: UUID, type: 'text', text: 'x'.repeat(MAX_RECEIVED_TEXT_LENGTH) },
     'server_invite': { client_msg_id: UUID, type: 'server_invite', code: 'aB3dE5fG' },
+    'card': { client_msg_id: UUID, type: 'card', card: { title: 'Server rules', body: 'Be kind.', buttons: [{ kind: 'link', label: 'Read more', url: 'https://example.com/rules' }] }, fallback_text: 'Server rules' },
     // desktop Dashboard sendGiftCardToFriend (gift id ONLY)
     'pro_gift': { client_msg_id: UUID, type: 'pro_gift', gift_id: UUID2 },
     // desktop ChatPane attachment send

@@ -103,10 +103,10 @@ export interface ChannelKeyPullDeps {
         repullAfter: (serverId: string, delayMs: number) => void;
     };
     recordDelivery: (kind: 'channel_key_decrypt' | 'channel_key_pull', error: unknown, meta: Record<string, string | number | undefined>) => unknown;
-    /** Give up on a channel for now: enter its (growing) cool-off. */
-    coolOff: (channelId: string) => void;
-    /** A key installed for this channel: drop any cool-off. */
-    clearCoolOff: (channelId: string) => void;
+    /** Give up on one (channel, epoch) for now: enter its (growing) cool-off. */
+    coolOff: (channelId: string, epoch: number) => void;
+    /** A key installed for this (channel, epoch): drop its cool-off. */
+    clearCoolOff: (channelId: string, epoch: number) => void;
     /** A NEW key was stored for this channel. */
     onKeyStored: (channelId: string) => void;
     /** A copy of a key already held arrived (a holder answered). */
@@ -117,8 +117,8 @@ export interface ChannelKeyPullDeps {
     maybeFileKeyRequest: (serverId: string, channelId: string, epochs?: number[]) => unknown;
     /** Something was ACKed (keys may have been installed). */
     afterAck: (serverId: string) => void;
-    /** The pull finished; `installed` = channels that gained a NEW key. */
-    afterInstall: (serverId: string, installed: ReadonlySet<string>) => void;
+    /** The pull finished; `installed` = channels that gained a NEW key, `installedEpochs` = which epochs. */
+    afterInstall: (serverId: string, installed: ReadonlySet<string>, installedEpochs: ReadonlyMap<string, ReadonlySet<number>>) => void;
     now?: () => number;
     log?: Pick<Console, 'log' | 'warn'>;
 }
@@ -194,6 +194,7 @@ export async function runChannelKeyPull(d: ChannelKeyPullDeps, serverId: string)
         const heldEpochsByChannel = new Map<string, Set<number>>();
         // Channels that gained a NEW key in this pull (see the serve re-run below).
         const installedChannels = new Set<string>();
+        const installedEpochs = new Map<string, Set<number>>();
         const postAcks = (batch: string[]) => d.http.post(
             apiUrl`/servers/${serverId}/channel-keys/ack`,
             { envelope_ids: batch },
@@ -394,7 +395,7 @@ export async function runChannelKeyPull(d: ChannelKeyPullDeps, serverId: string)
                             ackIds.push(env.envelope_id);
                             d.heldConflicts.delete(env.envelope_id);
                             d.envelopeFailureCount.delete(key);
-                            d.coolOff(env.channel_id);
+                            d.coolOff(env.channel_id, env.epoch);
                         } else {
                             // Left for a later pull — which must not have to decrypt it again.
                             // That pull is scheduled (below): with arbitration reads spaced
@@ -414,6 +415,9 @@ export async function runChannelKeyPull(d: ChannelKeyPullDeps, serverId: string)
                     if (stored === 'stored') {
                         d.onKeyStored(env.channel_id);
                         installedChannels.add(env.channel_id);
+                        const eps = installedEpochs.get(env.channel_id) ?? new Set<number>();
+                        eps.add(env.epoch);
+                        installedEpochs.set(env.channel_id, eps);
                     } else {
                         d.onKeyDuplicate(env.channel_id);
                     }
@@ -423,7 +427,7 @@ export async function runChannelKeyPull(d: ChannelKeyPullDeps, serverId: string)
                 d.envelopeFailureCount.delete(channelEpochKey(env.channel_id, env.epoch));
                 // A successful install clears any prior give-up cool-off for
                 // this channel — whatever was wrong resolved itself.
-                d.clearCoolOff(env.channel_id);
+                d.clearCoolOff(env.channel_id, env.epoch);
             } catch (e) {
                 // REPLAY: this very envelope was decrypted before (its ephemeral key is
                 // spent), so no number of retries can open it. Ack it now — acking only
@@ -456,7 +460,7 @@ export async function runChannelKeyPull(d: ChannelKeyPullDeps, serverId: string)
                         const n = priorFailures + 1;
                         if (shouldGiveUpOnChannelKey(n)) {
                             d.envelopeFailureCount.delete(replayKey);
-                            d.coolOff(env.channel_id);
+                            d.coolOff(env.channel_id, env.epoch);
                         } else {
                             d.envelopeFailureCount.set(replayKey, n);
                             void d.maybeFileKeyRequest(serverId, env.channel_id, [env.epoch]);
@@ -481,7 +485,7 @@ export async function runChannelKeyPull(d: ChannelKeyPullDeps, serverId: string)
                 if (shouldGiveUpOnChannelKey(failCount)) {
                     ackIds.push(env.envelope_id);
                     d.envelopeFailureCount.delete(key);
-                    d.coolOff(env.channel_id);
+                    d.coolOff(env.channel_id, env.epoch);
                 } else {
                     d.envelopeFailureCount.set(key, failCount);
                     // Re-ask NOW (60 s per-channel dedup): a holder answering wraps
@@ -508,7 +512,7 @@ export async function runChannelKeyPull(d: ChannelKeyPullDeps, serverId: string)
             await ackInBatches(ackIds, postAcks);
             d.afterAck(serverId);
         }
-        d.afterInstall(serverId, installedChannels);
+        d.afterInstall(serverId, installedChannels, installedEpochs);
     } catch (e) {
         // Non-fatal — new members will get keys on the next pull.
         log.warn('[Channels] pullChannelKeys failed:', e);

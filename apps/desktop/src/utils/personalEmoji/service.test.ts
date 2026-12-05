@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { PersonalEmojis } from './service';
 import { CACHE_MAX_ENTRIES, emojiFileName, emojiKeyKey, openBytes, type StoreIO } from './store';
 import { personalEmojiIdFromBytes } from './token';
@@ -180,5 +180,40 @@ describe('cache bounds', () => {
         // Evicted files and keys are really gone.
         expect(f.files.size).toBe(CACHE_MAX_ENTRIES + 1);
         expect([...f.kv.keys()].filter(k => k.startsWith('cipherline_emoji_key_u1_')).length).toBe(CACHE_MAX_ENTRIES + 1);
+    });
+});
+
+describe('PersonalEmojis: the explicit-image gate (shared assets are not added when explicit)', () => {
+    it('a refused picture is not stored, not listed, and reports "explicit"', async () => {
+        const f = fakeIO();
+        const gate = vi.fn(async () => true);
+        const pe = new PersonalEmojis(f.io, undefined, undefined, gate);
+        expect(await pe.add(png(7), 'spicy')).toEqual({ ok: false, error: 'explicit' });
+        expect(gate).toHaveBeenCalledTimes(1);
+        expect(pe.load().entries).toHaveLength(0);
+        expect(f.files.size).toBe(0);
+    });
+    it('a clear picture is added; the gate is told the sniffed mime', async () => {
+        const f = fakeIO();
+        const gate = vi.fn(async (_b: Uint8Array, _m: string) => false);
+        const pe = new PersonalEmojis(f.io, undefined, undefined, gate);
+        expect(await pe.add(png(8), 'fine')).toMatchObject({ ok: true });
+        expect(gate.mock.calls[0][1]).toBe('image/png');
+    });
+    it('the same picture already in the library is not re-checked', async () => {
+        const f = fakeIO();
+        const gate = vi.fn(async () => false);
+        const pe = new PersonalEmojis(f.io, undefined, undefined, gate);
+        await pe.add(png(9), 'one');
+        await pe.add(png(9), 'two');
+        expect(gate).toHaveBeenCalledTimes(1);
+    });
+    it('an unrelated refusal (bad name) never runs the model', async () => {
+        const f = fakeIO();
+        const gate = vi.fn(async () => false);
+        const pe = new PersonalEmojis(f.io, undefined, undefined, gate);
+        await pe.add(png(1), 'dup');
+        expect(await pe.add(png(2), 'dup')).toEqual({ ok: false, error: 'duplicate_name' });
+        expect(gate).toHaveBeenCalledTimes(1);
     });
 });

@@ -10,6 +10,7 @@ import ScreenLockSettings from './ScreenLockSettings';
 import TrustedWebsitesSettings from './TrustedWebsitesSettings';
 import { useGifSettings } from '../hooks/useGifSettings';
 import { klipyConfigured, KLIPY_NOTICE_TEXT } from '../utils/klipy';
+import ExplicitBlurSettings from './explicit/ExplicitBlurSettings';
 
 const IMAGE_AUTO_LOAD_OPTIONS: ClSelectOption<ImageAutoLoadMode>[] = [
     { value: 'known', label: 'Known hosts only (recommended)' },
@@ -182,6 +183,9 @@ const PrivacySettings: React.FC<PrivacySettingsProps> = ({ privacy, screenLock, 
                     </div>
                 </div>
             </div>
+
+            {/* On-device comfort filter: blur explicit images until tapped. Nothing is ever reported. */}
+            <ExplicitBlurSettings />
 
             <TrustedWebsitesSettings />
 

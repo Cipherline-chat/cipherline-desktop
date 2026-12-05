@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { KEYRING_ACTION_CHANNEL, KEYRING_STATUS_CHANNEL, parseKeyringAction, relaunchOptions } from './keyring-ipc';
+import { AUTO_RETRY_ARG } from './keyring-autoretry';
+import { OSCRYPT_REPAIR_RELAUNCH_ARG } from './oscrypt-duplicate-repair';
 
 describe('parseKeyringAction: strict, never coerced', () => {
     it('accepts exactly { action: "retry" }', () => {
@@ -47,6 +49,12 @@ describe('relaunchOptions', () => {
     it('a relative or empty $APPIMAGE is ignored', () => {
         expect(relaunchOptions({ APPIMAGE: 'Cipherline.AppImage' }, ['x'])).toEqual({ args: [] });
         expect(relaunchOptions({ APPIMAGE: '' }, ['x'])).toEqual({ args: [] });
+    });
+
+    it('drops BOTH automatic-relaunch loop guards from argv (the exported constants, so the literals cannot drift), keeps extras', () => {
+        const argv = ['/opt/Cipherline/cipherline', AUTO_RETRY_ARG, '--foo', OSCRYPT_REPAIR_RELAUNCH_ARG];
+        expect(relaunchOptions({}, argv)).toEqual({ args: ['--foo'] });
+        expect(relaunchOptions({}, argv, [OSCRYPT_REPAIR_RELAUNCH_ARG])).toEqual({ args: ['--foo', OSCRYPT_REPAIR_RELAUNCH_ARG] });
     });
 });
 

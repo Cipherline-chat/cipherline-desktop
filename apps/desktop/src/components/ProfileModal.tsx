@@ -12,8 +12,8 @@ import { useEscape } from '../hooks/useEscape';
 import { formatLastSeen } from '../utils/formatLastSeen';
 import { isFriendsOnly } from '../utils/profileVisibility';
 import { getVerificationState } from '../utils/keyVerification';
-import { fetchProfile as fetchProfileCached, peekProfile, __profilePrefetchTuning, type PublicProfile } from '../utils/profileCache';
-import { lookupUserAvatarId, lookupUserBannerId } from '../utils/peerIdentityCache';
+import { fetchProfile as fetchProfileCached, profileErrorText, peekProfile, __profilePrefetchTuning, type PublicProfile } from '../utils/profileCache';
+import { lookupUserAvatarId, lookupUserBannerId, lookupUserName } from '../utils/peerIdentityCache';
 import { roleColorHexFromInt } from '../utils/roleColor';
 import { roleIconOf, roleSwatchBackground } from '../utils/roleStyle';
 import { RoleIconBadge } from './server/roles/RoleIconBadge';
@@ -349,10 +349,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         try {
             const fresh = await fetchProfileCached(userId, token, { maxAgeMs: __profilePrefetchTuning.FRESH_MS });
             setProfile(fresh);
-        } catch {
+        } catch (e) {
             // A cached card stays up on a failed revalidation; only a card
             // with nothing to show reports the error.
-            if (!cached) setError('Could not load profile.');
+            if (!cached) setError(profileErrorText(e));
         } finally {
             setLoading(false);
         }
@@ -404,6 +404,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     const onMobile = !isOwnProfile && liveEntry.status !== 'offline' && !!liveEntry.on_mobile;
 
     const displayName = profile?.username || '';
+    // A name for the failure state: the roster / id cache knows many people the profile route cannot be asked about right now.
+    const knownName = displayName || lookupUserName(userId);
 
     const assignedRoles = React.useMemo(() => {
         if (!effectiveServerRoles || !effectiveMemberRoleIds) return [];
@@ -479,7 +481,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     const [shareOpen, setShareOpen] = useState(false);
 
     // Presence + custom status (the game is the activity row below it).
-    const presenceNode = profile ? <ProfilePresence entry={liveEntry} userId={userId} onMobile={onMobile} lastSeen={lastSeen} /> : null;
+    const presenceNode = (profile || isOwnProfile || friendStatuses[userId]) ? <ProfilePresence entry={liveEntry} userId={userId} onMobile={onMobile} lastSeen={lastSeen} /> : null;
 
     const nicknameSection = profile && serverId ? (
         <ProfileCardSection title="Server nickname" testId="profile-nickname">
@@ -733,6 +735,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                             loading={loading}
                             error={error}
                             onRetry={() => void fetchProfile()}
+                            fallbackName={knownName}
                             presence={presenceNode}
                             activities={activities}
                             avatarBadge={avatarBadge}
@@ -759,6 +762,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                         loading={loading}
                         error={error}
                         onRetry={() => void fetchProfile()}
+                        fallbackName={knownName}
                         presence={presenceNode}
                         activities={activities}
                         connections={connections}

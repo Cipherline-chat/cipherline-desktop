@@ -24,7 +24,8 @@ import { Permissions, hasPermission } from '@cipherline/shared';
  */
 
 export type ServerSettingsTab =
-    | 'overview' | 'storage' | 'roles' | 'members' | 'invites' | 'bans' | 'audit' | 'emojis' | 'stickers';
+    | 'overview' | 'storage' | 'roles' | 'members' | 'invites' | 'audit' | 'emojis' | 'stickers' | 'moderation' | 'safety' | 'rules'
+    | 'welcome' | 'automations' | 'insights';
 
 /**
  * Which tabs this permission set can act in.
@@ -60,8 +61,40 @@ export function serverSettingsTabVisibility(
             || has(Permissions.MANAGE_NICKNAMES)
             || has(Permissions.MANAGE_ROLES),
         invites:  all || has(Permissions.MANAGE_SERVER),
-        bans:     all || has(Permissions.BAN_MEMBERS),
+        // (No Bans tab: banned members are a filter chip inside Members, moderation UX decision UX-1. BAN_MEMBERS opens Members.)
+        // Moderation desk (reports, bulk ban, purge). Mirrors the API's report-reading bar
+        // (ServerReportsService REPORT_MOD_BITS: KICK / BAN / MANAGE_MESSAGES); each action inside
+        // is still gated by its own permission server-side.
+        moderation: all
+            || has(Permissions.KICK_MEMBERS)
+            || has(Permissions.BAN_MEMBERS)
+            || has(Permissions.MANAGE_MESSAGES),
+        // Safety (Protection level, lockdown, join approvals, recovery). Settings need MANAGE_SERVER; a
+        // moderator with kick / ban still gets the reduced view (lockdown + waiting list), which is
+        // what the API lets them do (SafetyService: lockdown = MANAGE_SERVER | KICK | BAN, joins = MANAGE_SERVER | KICK).
+        safety:   all
+            || has(Permissions.MANAGE_SERVER)
+            || has(Permissions.KICK_MEMBERS)
+            || has(Permissions.BAN_MEMBERS),
+        // Rules (automatic rules, the rules text, the accept-to-chat gate; moderation Phase 3b). Publishing a rule set needs the
+        // manager right (API: rules-permissions.ts maps MANAGE_SAFETY / MANAGE_AUTOMATIONS onto MANAGE_SERVER for now).
+        rules:    all || has(Permissions.MANAGE_SERVER),
         audit:    all || has(Permissions.VIEW_AUDIT_LOG),
+        // Insights (the aggregate activity heatmap): the same read-only oversight bit as the audit log, exactly the API's gate
+        // (ActivityHeatmapService INSIGHTS_READ_BIT = VIEW_AUDIT_LOG; owner and ADMINISTRATOR hold every bit).
+        insights: all || has(Permissions.VIEW_AUDIT_LOG),
+        // Community (welcome, starting / sticky roles, role menus). Managers only: the API maps the automation rights onto owner /
+        // ADMINISTRATOR / MANAGE_SERVER (`canManageAutomations`, docs/plans/mod-automations-api.md section 1).
+        welcome:  all || has(Permissions.MANAGE_SERVER),
+        // Automations: managers change them; moderators (kick, ban or delete others' messages, the mod inbox's bar) get a view-only page,
+        // exactly the API's `canViewAutomations` (owner decision, gallery problem 14).
+        automations: all
+            || has(Permissions.MANAGE_SERVER)
+            || has(Permissions.KICK_MEMBERS)
+            || has(Permissions.BAN_MEMBERS)
+            || has(Permissions.MANAGE_MESSAGES),
+        // (No "My activity" tab: every member's own counts, milestones and the leaderboard are the server menu's "Leaderboard & my
+        // activity" page, not a settings page. UX round 2026-12-02.)
         emojis:   all || has(Permissions.MANAGE_EMOJIS),
         // Stickers share the emoji permission ("Manage emojis & stickers").
         stickers: all || has(Permissions.MANAGE_EMOJIS),

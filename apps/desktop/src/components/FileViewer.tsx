@@ -5,6 +5,8 @@ import { useGifFavorite } from '../hooks/useGifFavorite';
 import { sanitizeMime } from '../utils/crypto';
 import { ImageLightbox } from './ImageLightbox';
 import { GifPlayer } from './GifPlayer';
+import { ExplicitGuard } from './explicit/ExplicitMedia';
+import type { ExplicitLabel } from '@cipherline/shared';
 import { acquireMediaThumb, peekMediaThumb, putMediaThumb, releaseMediaThumb, type MediaThumb } from '../utils/decryptedMediaCache';
 import { ClButton } from './cl';
 import { hasTransparentPixel, mayHaveAlpha, pickThumbEncoding, thumbPreservesAlpha } from '../utils/imageThumbEncoding';
@@ -20,6 +22,10 @@ interface FileViewerProps {
     objectUrl: string | null;
     filename: string;
     mime: string;
+    /** The SENDER's explicit-image label from the message content (explicit-label.ts); the viewer never classifies. */
+    explicitLabel?: ExplicitLabel | null;
+    /** Stable identity for tap-to-show (the message id). */
+    explicitKey?: string | null;
 }
 
 // ── Image thumbnail ──────────────────────────────────────────────────────────
@@ -228,7 +234,7 @@ function SheetTable({ rows, totalRows, totalCols }: {
 }
 
 // ── Component ────────────────────────────────────────────────────────────────
-const FileViewer: React.FC<FileViewerProps> = ({ objectUrl, filename: rawFilename, mime: rawMime }) => {
+const FileViewer: React.FC<FileViewerProps> = ({ objectUrl, filename: rawFilename, mime: rawMime, explicitLabel = null, explicitKey = null }) => {
     // Both come from the sender's message. The content boundary refuses a
     // non-string, but a row stored before it existed must not throw here.
     // Bidi / control characters are stripped: "a\u202Etxt.exe" must not
@@ -475,6 +481,8 @@ const FileViewer: React.FC<FileViewerProps> = ({ objectUrl, filename: rawFilenam
                 <div style={{ display: 'inline-block', maxWidth: '320px', position: 'relative' }}
                      className="gif-msg-wrapper"
                      onClick={(e) => { e.stopPropagation(); setShowLightbox(true); }}>
+                    {/* Explicit-image filter (utils/explicitBlur): acts on the SENDER's label only, blur or block by the viewer's setting. */}
+                    <ExplicitGuard label={explicitLabel} cacheKey={explicitKey ?? filename} surface="media" noun="image" style={{ borderRadius: '12px' }}>
                     {isGif ? (
                         /* Animated GIF — use GifPlayer so playback respects
                            window-focus and the autoPlayGifs preference. */
@@ -489,6 +497,7 @@ const FileViewer: React.FC<FileViewerProps> = ({ objectUrl, filename: rawFilenam
                             style={{ display: 'block', width: 'auto', height: 'auto', maxWidth: '320px', maxHeight: '320px', borderRadius: '12px', cursor: 'zoom-in', ...(thumbBox ?? {}) }}
                             onLoad={e => e.currentTarget.dispatchEvent(new CustomEvent('cipherline:content-loaded', { bubbles: true }))} />
                     )}
+                    </ExplicitGuard>
                     {/* Save-to-GIF-library button — GIFs only. Plain <button>,
                         not ClButton — ClButton's `style` prop lands on the
                         outer wrapper span, not the inner .cap that actually

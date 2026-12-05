@@ -39,7 +39,17 @@ export interface ChannelRow {
     send_error?: string;
     /** Message franking: what lets a report of this row be verified (utils/franking.ts). */
     franking?: StoredFranking;
+    /**
+     * The server row of the edit whose text this row now shows, and when it was sent. Server rules (hooks/useReceiverRules.ts) flag THAT
+     * row, so a moderator's automod device fetches and checks the row that actually holds the text; and an edit counts as "live" from
+     * when it was made, not when the message it edits was.
+     */
+    last_edit_id?: string;
+    last_edit_at?: string;
 }
+
+/** The slice of the server's import mark the merge reads. */
+interface ImportMarkLike { import_author_id?: string; claimed_user_id?: string | null }
 
 interface EditContent { type: 'edit'; target_id: string; text: string; channel_refs?: unknown }
 interface DeleteContent { type: 'delete'; target_id: string }
@@ -124,6 +134,7 @@ export function applyChannelEditDelete<T extends ChannelRow>(thread: T[], action
             content,
             ...(unmarked ? {} : { edited: true }),
             ...frankingFieldsAfterEdit(action),
+            ...(typeof action.id === 'string' && action.id ? { last_edit_id: action.id, last_edit_at: action.timestamp } : {}),
         } as T;
     } else {
         next.splice(idx, 1);
@@ -395,6 +406,20 @@ export function foldChannelHistory(
             // decrypt" placeholder and this copy decrypted, upgrade it in place.
             const idx = folded.findIndex(t => t.id === m.id);
             if (idx !== -1 && isUndecryptablePlaceholder(folded[idx])) folded[idx] = m;
+            else if (idx !== -1) {
+                // An imported row's CLAIM lives on the server's mark, which changes
+                // after the row is cached (someone claims or unclaims the author, or
+                // an auto-claim lands while this device was closed). Take the fresh
+                // claimant, or the claimant keeps seeing their own message as an
+                // unclaimed Discord author with no Delete. Only the claimant moves:
+                // the author/import ids and the content stay what was verified.
+                const fresh = (m as { import_mark?: ImportMarkLike }).import_mark;
+                const have = (folded[idx] as { import_mark?: ImportMarkLike }).import_mark;
+                if (fresh && have && fresh.import_author_id === have.import_author_id
+                    && (fresh.claimed_user_id ?? null) !== (have.claimed_user_id ?? null)) {
+                    folded[idx] = { ...folded[idx], import_mark: { ...have, claimed_user_id: fresh.claimed_user_id ?? null } } as ChannelRow;
+                }
+            }
         }
     }
 

@@ -1,0 +1,206 @@
+/* ============================================================================
+   Mod inbox (components/modinbox/*). docs/design/moderation-ux/SPEC.md 5.9.
+   A full pane laid over the server's channel list + chat. Three columns: filter rail, list, detail.
+   Under 1100 px the rail collapses to icons; under 1240 px Warn + Time out fold into one "Moderate" menu.
+   Tokens only (--cl-*), so dark and light both work. Prefix `mi-`.
+   ============================================================================ */
+
+/* z-index 60: must out-rank ChatPane's composer wrapper (`absolute bottom-4 ... z-50`, ChatPane.tsx). Neither the
+   chat column nor <main> is a stacking context, so both compete in the same one and 30 let the composer paint over
+   the detail pane's action bar. modInbox.wiring.test.ts pins this. */
+.mi{position:absolute;inset:0;z-index:60;display:grid;grid-template-columns:200px minmax(280px,340px) minmax(0,1fr);
+  background:var(--cl-abyss);color:var(--cl-text);font-family:var(--cl-font-body,'Nunito',sans-serif);min-height:0;min-width:0}
+
+/* Filter rail */
+.mi-rail{background:var(--cl-deep);border-right:1px solid var(--cl-border);padding:12px 8px;display:flex;flex-direction:column;gap:2px;overflow-y:auto;min-width:0;min-height:0}
+.mi-f{display:flex;align-items:center;gap:9px;width:100%;padding:7px 10px;border:0;border-radius:10px;background:none;
+  font:inherit;font-size:13.5px;font-weight:700;color:var(--cl-muted);cursor:pointer;text-align:left}
+.mi-f:hover{background:var(--cl-overlay-hover);color:var(--cl-text)}
+.mi-f.is-on{background:var(--cl-lume-tint);color:var(--cl-lume-text)}
+.mi-f:focus-visible{outline:2px solid var(--cl-lume);outline-offset:1px}
+.mi-f-ico{flex:none;display:inline-flex}
+.mi-f-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mi-f-n{margin-left:auto;font-family:var(--cl-font-mono,'JetBrains Mono',monospace);font-size:11.5px;font-variant-numeric:tabular-nums}
+.mi-rail-sep{height:1px;margin:10px 4px;background:var(--cl-border)}
+.mi-legend{margin-top:auto;padding:14px 8px 4px;display:flex;flex-wrap:wrap;gap:6px 8px;font-size:11.5px;font-weight:700;color:var(--cl-faint)}
+.mi-legend span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.mi kbd{font:inherit;font-family:var(--cl-font-mono,'JetBrains Mono',monospace);font-size:10.5px;font-weight:800;min-width:18px;padding:1px 5px;border-radius:5px;
+  text-align:center;color:var(--cl-muted);background:var(--cl-surface);box-shadow:inset 0 0 0 1px var(--cl-border)}
+
+/* List */
+.mi-list-col{border-right:1px solid var(--cl-border);display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--cl-abyss)}
+.mi-list{list-style:none;margin:0;padding:0;overflow-y:auto;flex:1;min-height:0;overscroll-behavior:contain}
+.mi-row{display:flex;gap:12px;align-items:flex-start;width:100%;padding:12px 14px;border:0;border-bottom:1px solid var(--cl-border);border-left:3px solid transparent;
+  background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.mi-item:hover .mi-row{background:var(--cl-overlay-hover)}
+.mi-row:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--cl-lume)}
+.mi-item.is-checked .mi-row{background:rgb(var(--cl-lume-rgb) / .07)}
+.mi-row.is-selected{background:var(--cl-lume-tint);border-left-color:var(--cl-lume)}
+.mi-av{flex:none;width:36px;height:36px;border-radius:50%;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;
+  background:var(--cl-surface);color:var(--cl-lume-text);box-shadow:inset 0 0 0 1px var(--cl-border)}
+.mi-av img{width:100%;height:100%;object-fit:cover}
+.mi-av.is-lg{width:44px;height:44px}
+.mi-row-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.mi-row-top{display:flex;align-items:baseline;gap:8px}
+.mi-row-title{flex:1;min-width:0;font-size:14.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mi-row-age{flex:none;font-size:12px;font-weight:700;color:var(--cl-faint);font-variant-numeric:tabular-nums}
+.mi-row-sub{font-size:13px;font-weight:600;color:var(--cl-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mi-row-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:3px}
+.mi-tag{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px;border-radius:7px;font-size:11.5px;font-weight:800;white-space:nowrap;max-width:100%}
+.mi-tag.is-report{background:var(--cl-flash-tint);color:var(--cl-flash-text)}
+.mi-tag.is-filter{background:rgb(var(--cl-glow-rgb,255 201 77) / .16);color:var(--cl-glow-text)}
+.mi-tag.is-join{background:var(--cl-lume-tint);color:var(--cl-lume-text)}
+.mi-tag.is-safety{background:var(--cl-flash-tint);color:var(--cl-flash-text)}
+.mi-tag.is-claim{background:var(--cl-surface);color:var(--cl-muted);box-shadow:inset 0 0 0 1px var(--cl-border)}
+.mi-tag.is-done{background:var(--cl-overlay-hover);color:var(--cl-muted)}
+.mi-list-more{padding:10px 14px;font-size:12px;font-weight:700;color:var(--cl-faint);text-align:center}
+
+/* Email-style rows (INBOX-EMAIL-SPEC, owner 2026-12-03). At rest: avatar, title, age, a line, the kind tag. Unread = a heavier title,
+   the age in aqua and an aqua dot in the left margin. On hover or keyboard focus the avatar becomes a checkbox and a small toolbar
+   (the message hover toolbar's vocabulary: deep panel, flat 28px icons, flash only on the destructive one) floats at the right,
+   below the title line so the name and age are never covered or squeezed. Checking any row shows every row's checkbox. */
+.mi-item{position:relative}
+.mi-item.is-unread .mi-row-title{font-weight:800}
+.mi-item.is-unread .mi-row-age{color:var(--cl-lume-text);font-weight:800}
+.mi-dot{position:absolute;left:6px;top:18px;width:8px;height:8px;border-radius:50%;background:var(--cl-lume);pointer-events:none}
+.mi-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.mi .mi-item .mi-check{position:absolute;left:24px;top:19px}
+.mi-item .mi-row .mi-av{transition:opacity .12s ease}
+.mi-check,.mi-acts{opacity:0;pointer-events:none;transition:opacity .12s ease}
+.mi-item.is-selectable:hover .mi-check,.mi-item.is-selectable:has(:focus-visible) .mi-check,.mi-list.is-selecting .mi-check{opacity:1;pointer-events:auto}
+.mi-item.is-selectable:hover .mi-row .mi-av,.mi-item.is-selectable:has(:focus-visible) .mi-row .mi-av,.mi-list.is-selecting .mi-row .mi-av{opacity:0}
+.mi-acts{position:absolute;right:10px;top:34px;z-index:1;display:flex;align-items:center;gap:2px;padding:3px;border-radius:12px;
+  background:var(--cl-deep);border:1px solid var(--cl-border);box-shadow:0 6px 18px rgb(var(--cl-shade-rgb) / .32)}
+.mi-item:hover .mi-acts,.mi-item:has(:focus-visible) .mi-acts{opacity:1;pointer-events:auto}
+.mi-act:disabled{opacity:.45;cursor:default}
+.mi-act:disabled:hover{background:none;color:var(--cl-muted)}
+
+/* Above the list: "3 unread" + Mark all read; the bulk bar while rows are checked. Same height in both, so nothing jumps. */
+.mi-lhead{flex:none;display:flex;align-items:center;gap:6px;min-height:44px;padding:4px 8px 4px 14px;border-bottom:1px solid var(--cl-border);background:var(--cl-abyss);min-width:0}
+.mi-lhead.is-bulk{background:var(--cl-lume-tint);padding-left:10px}
+.mi-lhead-n{min-width:0;font-size:12.5px;font-weight:800;color:var(--cl-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.mi-lhead-n.is-zero{color:var(--cl-faint);font-weight:700}
+.mi-lhead-spacer{flex:1;min-width:0}
+.mi-lhead-sep{flex:none;width:1px;height:18px;margin:0 2px;background:var(--cl-border)}
+.mi-lhead .msgbar-btn{flex:none}
+.mi-lhead .msgbar-btn:disabled{opacity:.4;cursor:default;background:none;color:var(--cl-muted)}
+.mi-lhead .mi-check-all{flex:none;margin-right:4px}
+.mi-lhead-btn{flex:none}
+@media (prefers-reduced-motion:reduce){ .mi-check,.mi-acts,.mi-item .mi-row .mi-av{transition:none} }
+@media (forced-colors:active){
+  .mi-dot{forced-color-adjust:none;background:Highlight}
+  .mi-acts{border-color:CanvasText}
+}
+
+/* States */
+.mi-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:32px 24px;text-align:center;min-height:0}
+.mi-state-ico{width:48px;height:48px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--cl-lume-tint);color:var(--cl-lume-text)}
+.mi-state.is-error .mi-state-ico{background:var(--cl-flash-tint);color:var(--cl-flash-text)}
+.mi-state h3{margin:0;font-family:var(--cl-font-display,'Fredoka',sans-serif);font-size:16px;font-weight:600}
+.mi-state p{margin:0;max-width:34ch;font-size:13px;font-weight:600;color:var(--cl-muted);line-height:1.45}
+.mi-skel{list-style:none;margin:0;padding:0}
+.mi-skel li{display:flex;gap:12px;align-items:center;padding:14px;border-bottom:1px solid var(--cl-border)}
+.mi-skel-av{width:36px;height:36px;border-radius:50%;background:var(--cl-surface);flex:none}
+.mi-skel-lines{flex:1;display:flex;flex-direction:column;gap:8px}
+.mi-skel-lines span{display:block;height:11px;border-radius:6px;background:var(--cl-surface)}
+.mi-skel-lines span:first-child{width:46%}
+.mi-skel-lines span:last-child{width:72%}
+@media (prefers-reduced-motion:no-preference){
+  .mi-skel-av,.mi-skel-lines span{animation:mi-pulse 1.4s ease-in-out infinite}
+  @keyframes mi-pulse{50%{opacity:.5}}
+}
+.mi-banner{display:flex;align-items:center;gap:10px;padding:8px 14px;font-size:12.5px;font-weight:700;color:var(--cl-flash-text);background:var(--cl-flash-tint);border-bottom:1px solid var(--cl-border)}
+.mi-banner button{margin-left:auto}
+
+/* Detail */
+.mi-detail{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--cl-abyss)}
+.mi-d-head{display:flex;align-items:center;gap:14px;padding:16px 20px;border-bottom:1px solid var(--cl-border);flex:none}
+.mi-d-head-text{flex:1;min-width:0}
+.mi-d-title{margin:0;font-family:var(--cl-font-display,'Fredoka',sans-serif);font-size:17px;font-weight:600;overflow-wrap:anywhere}
+.mi-d-meta{margin:2px 0 0;font-size:13px;font-weight:600;color:var(--cl-muted);overflow-wrap:anywhere}
+.mi-d-meta strong{color:var(--cl-text);font-weight:800}
+.mi-d-scroll{flex:1;min-height:0;overflow-y:auto;padding:18px 20px;display:flex;flex-direction:column;gap:14px;overscroll-behavior:contain}
+.mi-d-inner{width:100%;max-width:820px;display:flex;flex-direction:column;gap:14px}
+.mi-card{border-radius:14px;background:var(--cl-deep);box-shadow:inset 0 0 0 1px var(--cl-border);padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.mi-card-k{margin:0;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--cl-faint)}
+.mi-card p{margin:0;font-size:14px;font-weight:600;line-height:1.5;color:var(--cl-text);overflow-wrap:anywhere}
+.mi-card p.is-muted{color:var(--cl-muted);font-size:13px}
+.mi-link{align-self:flex-start;display:inline-flex;align-items:center;gap:4px;border:0;background:none;padding:2px 0;font:inherit;font-size:13px;font-weight:800;color:var(--cl-lume-text);cursor:pointer;border-radius:6px}
+.mi-link:hover{text-decoration:underline}
+.mi-link:focus-visible{outline:2px solid var(--cl-lume);outline-offset:2px}
+.mi-prof{display:flex;gap:14px;align-items:center}
+.mi-prof-name{font-size:16px;font-weight:800}
+.mi-prof-sub{font-size:13px;font-weight:600;color:var(--cl-muted)}
+.mi-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
+.mi-chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 10px;border-radius:8px;font-size:12px;font-weight:800;color:var(--cl-text);background:var(--cl-surface)}
+.mi-chip.is-warn{background:rgb(var(--cl-glow-rgb,255 201 77) / .16);color:var(--cl-glow-text)}
+.mi-hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.mi-hist li{display:flex;gap:8px;align-items:baseline;font-size:13px;font-weight:600;color:var(--cl-muted)}
+.mi-hist strong{color:var(--cl-text);font-weight:800}
+.mi-case{font-family:var(--cl-font-mono,'JetBrains Mono',monospace);font-size:12px;font-weight:800;color:var(--cl-lume-text)}
+.mi-people{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.mi-person{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:var(--cl-surface);flex-wrap:wrap}
+.mi-person-text{flex:1;min-width:180px}
+.mi-person-name{font-size:14px;font-weight:800}
+.mi-person-why{font-size:12.5px;font-weight:600;color:var(--cl-muted);overflow-wrap:anywhere}
+.mi-person-actions{display:flex;gap:8px;margin-left:auto}
+.mi-bulk{display:flex;gap:8px;flex-wrap:wrap}
+
+/* Action bar */
+.mi-bar{flex:none;display:flex;align-items:center;gap:8px;padding:12px 20px;border-top:1px solid var(--cl-border);background:var(--cl-abyss);flex-wrap:wrap}
+.mi-bar-spacer{flex:1;min-width:0}
+.mi-bar button[data-mi-danger]{box-shadow:inset 0 0 0 1.5px rgb(var(--cl-flash-rgb) / .55)}
+.mi-narrow-only{display:none}
+
+@media (max-width:1240px){
+  .mi{grid-template-columns:176px minmax(260px,300px) minmax(0,1fr)}
+  .mi-wide-only{display:none !important}
+  .mi-narrow-only{display:inline-flex}
+}
+@media (max-width:1100px){
+  .mi{grid-template-columns:56px minmax(260px,300px) minmax(0,1fr)}
+  .mi-rail{padding:12px 6px;align-items:center}
+  .mi-f-label,.mi-legend,.mi-rail-extra-label{display:none}
+  .mi-f{justify-content:center;padding:8px;position:relative}
+  .mi-f-n{position:absolute;top:0;right:0;margin:0;padding:0 4px;border-radius:8px;font-size:10px;background:var(--cl-lume);color:var(--cl-on-lume)}
+}
+
+/* Buttons (native, tokens only) */
+.mi-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 14px;border:0;border-radius:11px;cursor:pointer;font:inherit;font-size:13.5px;font-weight:800;white-space:nowrap;color:var(--cl-text);background:var(--cl-surface);box-shadow:inset 0 0 0 1px var(--cl-border)}
+.mi-btn:hover{background:var(--cl-raise)}
+.mi-btn:focus-visible{outline:2px solid var(--cl-lume);outline-offset:2px}
+.mi-btn[disabled]{opacity:.5;cursor:not-allowed}
+.mi-btn.is-sm{height:30px;padding:0 11px;font-size:13px;border-radius:9px}
+.mi-btn.is-primary{background:var(--cl-lume);color:var(--cl-on-lume);box-shadow:none}
+.mi-btn.is-primary:hover{filter:brightness(1.08)}
+.mi-btn.is-quiet{background:none;box-shadow:none;color:var(--cl-muted)}
+.mi-btn.is-quiet:hover{background:var(--cl-overlay-hover);color:var(--cl-text)}
+.mi-btn.is-danger{background:none;color:var(--cl-flash-text);box-shadow:inset 0 0 0 1.5px rgb(var(--cl-flash-rgb) / .55)}
+.mi-btn.is-danger:hover{background:var(--cl-flash-tint)}
+.mi-f-n[data-zero="1"]{opacity:.55}
+@media (max-width:1100px){.mi-f-n[data-zero="1"]{display:none}}
+
+/* Header shield button + count badge (ServerChannelList) */
+.mi-shield{position:relative}
+.mi-shield-badge{position:absolute;top:-3px;right:-5px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;color:var(--cl-on-flash,var(--cl-text));background:var(--cl-flash);box-shadow:0 0 0 2px var(--cl-deep)}
+/* During a lockdown the one shield wears a red ring (owner's UX round 2026-12-02: one entry point; the old separate red lock button is gone). */
+.msgbar-btn.mi-shield.is-lockdown-ring{color:var(--cl-flash-text);box-shadow:0 0 0 2px var(--cl-flash)}
+.msgbar-btn.mi-shield.is-lockdown-ring:hover{background:var(--cl-flash-tint);color:var(--cl-flash-text)}
+@media (forced-colors:active){ .msgbar-btn.mi-shield.is-lockdown-ring{outline:2px solid Highlight;box-shadow:none} }
+
+/* Appeals (components/modinbox/AppealPane.tsx): aqua tag, amber notes, neutral quotes. A moderator's answer to an appeal is never styled as danger. */
+.mi-tag.is-appeal{background:var(--cl-lume-tint);color:var(--cl-lume-text)}
+.mi-appeal-quote{margin:0;padding:12px 14px;border-radius:12px;background:var(--cl-surface);box-shadow:inset 0 0 0 1px var(--cl-border);font-size:14px;line-height:1.55;color:var(--cl-text);white-space:pre-wrap;overflow-wrap:anywhere;max-height:34vh;overflow:auto}
+.mi-appeal-quote.is-answer{background:var(--cl-lume-tint);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cl-lume) 36%,var(--cl-border))}
+.mi-appeal-quote.is-answer>span{display:block;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--cl-lume-text);margin-bottom:4px}
+.mi-appeal-priv{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:12px;color:var(--cl-muted)}
+.mi-appeal-note{margin:0;padding:9px 11px;border-radius:10px;font-size:13px;line-height:1.5;color:var(--cl-muted);background:var(--cl-surface)}
+.mi-appeal-note.is-wait{color:var(--cl-glow-text);background:color-mix(in srgb,var(--cl-glow) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cl-glow) 38%,var(--cl-border))}
+.mi-appeal-l{font-size:12px;font-weight:800;color:var(--cl-text)}
+.mi-appeal-ta{width:100%;box-sizing:border-box;resize:vertical;min-height:72px;max-height:30vh;border-radius:12px;border:1.5px solid var(--cl-border);background:var(--cl-surface);color:var(--cl-text);padding:9px 11px;font:inherit;font-size:13.5px;line-height:1.5}
+.mi-appeal-ta:focus-visible{outline:2px solid var(--cl-lume);outline-offset:1px}
+.mi-appeal-acts{display:flex;gap:8px;flex-wrap:wrap}
+/* Automod line (moderation 5.3): this device's opt-in + who is running it. Wraps under the text at narrow widths. */
+.mi-automod{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 14px;font-size:12.5px;color:var(--cl-muted);border-bottom:1px solid var(--cl-border);min-width:0}
+.mi-automod-text{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+.mi-automod-ctl{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--cl-text);white-space:nowrap}

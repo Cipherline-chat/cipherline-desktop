@@ -242,7 +242,7 @@ export function openLinkGrant(
 
     let plaintext: Buffer;
     try {
-        const decipher = crypto.createDecipheriv('aes-256-gcm', key, nonce);
+        const decipher = crypto.createDecipheriv('aes-256-gcm', key, nonce, { authTagLength: 16 });
         decipher.setAuthTag(ct.subarray(ct.length - 16));
         decipher.setAAD(aadFor(expectedLinkId));
         plaintext = Buffer.concat([decipher.update(ct.subarray(0, ct.length - 16)), decipher.final()]);

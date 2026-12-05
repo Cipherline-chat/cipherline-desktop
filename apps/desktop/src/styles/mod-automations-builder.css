@@ -1,0 +1,166 @@
+/* Automations: the When / If / Then builder, recipe cards' answers, Simulate results, run-log filters. Tokens only (see mod-kit.css, mod-community.css). */
+.mab{display:flex;flex-direction:column;gap:16px;min-width:0}
+.mab-top{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.mab-top .mk-link{display:inline-flex;align-items:center;gap:6px;padding-left:0}
+.mab-title{margin:0;font-size:18px;font-weight:800;color:var(--cl-text)}
+.mab-namerow{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:12px}
+.mab-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.mab-flabel{font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--cl-faint)}
+.mab-text,.mab-cron,.mab-tz{width:100%;min-width:0}
+.mab-num{width:110px;min-width:0}
+.mab-time{width:130px}
+.mab-sel,.mab-kind,.mab-add{min-width:0;width:100%;max-width:340px}
+.mab-unit{width:130px;min-width:120px;flex:none}
+.mab-sentence{margin:0;display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:14px;background:var(--cl-lume-tint);color:var(--cl-text);font-size:14px;font-weight:700;line-height:1.5;overflow-wrap:anywhere}
+.mab-sentence-k{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--cl-lume-text)}
+.mab-sec{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:16px;background:var(--cl-surface);box-shadow:inset 0 0 0 1px var(--cl-border);min-width:0}
+.mab-sec-h{margin:0;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--cl-lume-text)}
+.mab-opt{margin-left:6px;font-size:11.5px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--cl-faint)}
+/* A step is a row of its section (a divider above it), not a tinted panel inside the panel: same surface as every other settings pane. */
+.mab-step{display:flex;flex-direction:column;gap:8px;padding:12px 0 4px;border-top:1px solid var(--cl-border);min-width:0}
+.mab-sec-h + .mab-step{border-top:0;padding-top:4px}
+.mab-step-top{display:flex;align-items:center;gap:10px;min-width:0}
+.mab-step-top .mab-kind{flex:1}
+.mab-fields{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-start}
+.mab-fields .mab-field{flex:1 1 200px}
+.mab-fields .mab-field.is-cron{flex-basis:100%}
+.mab-dur{display:inline-flex;align-items:center;gap:8px}
+.mab-sched{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.mab-sched .mab-cron{flex:1 1 220px}
+.mab-sched .mab-tz{flex:1 1 200px}
+.mab-blocked{color:var(--cl-glow-text)}
+.mab-moderow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.mab-enabled{display:inline-flex;align-items:center;gap:10px}
+.mab-raw{margin:0;padding:12px;border-radius:12px;background:var(--cl-overlay-hover);color:var(--cl-muted);font:12px/1.5 var(--cl-font-mono,monospace);max-height:320px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.mab-raw:focus-visible{outline:2px solid var(--cl-lume);outline-offset:2px}
+
+/* Simulate */
+.mab-sim{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:12px;background:var(--cl-lume-tint);color:var(--cl-lume-text);font-size:13px;font-weight:700;line-height:1.45}
+.mab-sim.is-bad{background:var(--cl-flash-tint);color:var(--cl-flash-text)}
+.mab-sim-head{display:flex;align-items:center;gap:8px}
+.mab-sim-line{display:flex;align-items:center;gap:6px;margin:0}
+.mab-sim-foot{margin:0;font-size:12px;font-weight:600;color:var(--cl-muted)}
+.mab-runs{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:2px;font-weight:600;color:var(--cl-text)}
+
+/* Recipes */
+.mab-need{display:flex;flex-direction:column;gap:4px;min-width:0}
+.mab-card-links{display:inline-flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
+
+/* Yours and Activity */
+.mab-listhead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mab-empty-actions{display:inline-flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.mab-filters{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.mab-fsel{width:220px;max-width:100%}
+
+@media (max-width:760px){
+  .mab-namerow{grid-template-columns:minmax(0,1fr)}
+  .mab-sel,.mab-kind,.mab-add{max-width:none}
+}
+
+/* 2026-11-28 once-over: a recipe shows its questions only when opened, and an open card never stretches the one beside it. */
+.mcm-card.is-open{box-shadow:inset 0 0 0 1.5px var(--cl-lume)}
+.mcm-needs{flex:1;min-width:0}
+.mab-adv{display:flex;flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap;margin-top:4px;padding:14px 16px;border-radius:16px;background:var(--cl-surface);box-shadow:inset 0 0 0 1px var(--cl-border)}
+.mab-adv-text{display:flex;flex-direction:column;gap:2px;flex:1 1 260px;min-width:0}
+.mab-adv-text strong{font-size:14px;font-weight:800;color:var(--cl-text)}
+/* Notice wording, scheduled-message picker, alert label */
+.mab-wording{display:flex;flex-direction:column;gap:8px;min-width:0;width:100%}
+.mab-wording-vars{display:flex;flex-wrap:wrap;gap:6px}
+.mab-wording-foot{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}
+.mab-wording-foot em{font-style:normal;color:var(--cl-text)}
+.mab-sched-pick{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.mab-slug{display:flex;flex-direction:column;gap:4px;min-width:0}
+.mab-fields .mab-field.is-wording,.mab-fields .mab-field.is-scheduled{flex-basis:100%}
+.mab-newsched{max-height:min(82vh,820px);overflow:auto;padding:4px}
+.mab-num-unit{display:inline-flex;align-items:center;gap:8px}
+.mab-blocked-note{margin:0}
+
+/* Step fields: a grid whose fields share their rows (label, control, hint) through subgrid, so every control in a row sits on the
+   same line however long its label or hint is (a wrapped "(optional)" label used to push its box below its neighbours'). */
+.mab-fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));column-gap:16px;row-gap:12px;align-items:start}
+.mab-fields .mab-field{display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:6px;align-content:start}
+.mab-fields .mab-field > *:only-child{grid-row:2}
+.mab-fields .mab-field.is-cron,.mab-fields .mab-field.is-wording,.mab-fields .mab-field.is-scheduled,.mab-fields .mab-field.is-toggle{grid-column:1 / -1}
+.mab-fields .mab-flabel{align-self:end}
+.mab-dur{display:flex;width:100%;min-width:0}
+.mab-dur .mab-num{flex:1 1 auto;width:auto;min-width:76px}
+.mab-num-unit{display:flex;width:100%;min-width:0;gap:8px}
+.mab-num-unit .mab-num{flex:1 1 auto;width:auto;min-width:76px}
+.mab-dur .mab-num,.mab-num-unit .mab-num{min-width:88px}
+.mab-dur .mab-unit{width:120px;min-width:112px}
+.mab-step-top .mk-iconbtn{width:var(--cl-ctl-h,42px);height:var(--cl-ctl-h,42px);flex:none}
+
+/* Recipe grid (owner: "this grid has multiple heights it looks bad"): every card in a row is the same height, the title block is two
+   lines tall and the description three, so descriptions, the "Runs on" line and the footer sit at the same height across a row; the
+   footer (state text left, one button right) is pinned to the bottom. An opened card spans the whole row instead of stretching the card
+   beside it. Equal row and column gaps. */
+.mcm-grid{gap:12px;align-items:stretch;grid-auto-flow:row dense}
+.mcm-grid > .mcm-card{height:100%}
+.mcm-grid > .mcm-card.is-open{grid-column:1 / -1;height:auto}
+.mcm-grid .mcm-card-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-height:calc(2 * 1.3em)}
+.mcm-grid .mcm-card-body{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;min-height:calc(3 * 1.45em)}
+.mcm-grid > .mcm-card.is-open .mcm-card-title,.mcm-grid > .mcm-card.is-open .mcm-card-body{-webkit-line-clamp:unset;min-height:0}
+.mcm-grid .mcm-card-foot{margin-top:auto;padding-top:8px;flex-wrap:nowrap}
+.mcm-grid .mcm-card.is-open .mcm-card-foot{flex-wrap:wrap}
+.mcm-close{margin-right:auto}
+.mcm-cards > .mk-card .mk-link{margin-top:auto}
+.mcm-grid .mcm-card:not(.is-open) .mcm-needs{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.mcm-grid > .mcm-card.is-open .mab-need{max-width:440px}
+
+/* Automations v2 (2026-12-03): several triggers, All / Any groups with "doesn't", If / Otherwise. Built for a narrow pane (1000x720 with
+   the channel and member lists open): everything wraps, nothing scrolls sideways, nesting costs one indent per level and no more. */
+.mab-or{align-self:flex-start;padding:2px 10px;border-radius:999px;background:var(--cl-overlay-hover);color:var(--cl-muted);font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.mab-addrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-width:0}
+.mab-addrow .mab-add{flex:1 1 200px;max-width:340px}
+.mab-limit{flex:1 1 200px;min-width:0}
+.mab-group{display:flex;flex-direction:column;gap:8px;min-width:0}
+.mab-group.is-sub{padding:10px 12px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--cl-border);background:var(--cl-overlay-hover)}
+.mab-group.is-sub > .mab-step:first-of-type{border-top:0}
+.mab-group-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-width:0}
+.mab-group-name{font-size:12px;font-weight:800;color:var(--cl-text)}
+.mab-group-head .mk-iconbtn{margin-left:auto}
+.mab-mode,.mab-sense{display:flex;min-width:0;max-width:100%}
+.mab-move{display:inline-flex;gap:2px;flex:none}
+.mab-step-top{flex-wrap:wrap}
+.mab-step-top .mab-kind{flex:1 1 200px}
+.mab-note{margin:0;color:var(--cl-text)}
+.mab-odd{flex:1 1 auto;min-width:0;font-weight:700;color:var(--cl-text);overflow-wrap:anywhere}
+.mab-steps{display:flex;flex-direction:column;gap:8px;min-width:0}
+.mab-empty{margin:0}
+.mab-if{display:flex;flex-direction:column;gap:10px;min-width:0;padding:10px 0 10px 12px;border-left:3px solid var(--cl-lume);border-top:1px solid var(--cl-border)}
+.mab-if-top{display:flex;align-items:center;gap:8px;min-width:0}
+.mab-if-name{flex:1 1 auto;min-width:0;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--cl-lume-text)}
+.mab-branch{display:flex;flex-direction:column;gap:6px;min-width:0;padding-left:10px;border-left:1px dashed var(--cl-border)}
+.mab-branch-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px}
+.mab-branch-h{font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--cl-faint)}
+.mab-branch .mab-if{border-top:0;padding-top:4px}
+.mab-days{display:flex;flex-wrap:wrap;gap:6px}
+.mab-day{min-width:44px;height:32px;padding:0 10px;border:0;border-radius:999px;background:var(--cl-overlay-hover);color:var(--cl-muted);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+.mab-day.is-on{background:var(--cl-lume-tint);color:var(--cl-lume-text);box-shadow:inset 0 0 0 1.5px var(--cl-lume)}
+.mab-day:focus-visible{outline:2px solid var(--cl-lume);outline-offset:2px}
+.mab-days.is-invalid .mab-day{box-shadow:inset 0 0 0 1px var(--cl-flash-text)}
+.mab-kinds{display:flex;flex-direction:column;gap:6px;min-width:0}
+.mab-fields .mab-field.is-days,.mab-fields .mab-field.is-kinds{grid-column:1 / -1}
+.mab-fix{margin-left:4px;padding:0}
+.mab-sim-sec{display:flex;flex-direction:column;gap:4px;padding-top:6px;border-top:1px solid var(--cl-border)}
+.mab-sim-h{margin:0;font-size:12.5px;font-weight:800;color:var(--cl-text)}
+.mab-try-closed{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.mab-try-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;align-items:start}
+.mab-try-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.mab-try-note{display:flex;align-items:flex-start;gap:6px;margin:0}
+.mab-plan{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:2px;font-weight:600;color:var(--cl-text);overflow-wrap:anywhere}
+.mab-plan .is-no{color:var(--cl-muted)}
+
+/* 2026-12-03 re-test: with the channel and member lists open the builder is ~450px wide, and the kit's one-line select text (nowrap + ellipsis) shrank a channel
+   name to "g…". In the builder a select or a pick button WRAPS its text and keeps a readable minimum width, so a name is never cut to a letter. */
+.mab .sel{min-width:min(100%,140px)}
+.mab .selt>span{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;text-align:left}
+.mab .mk-pill{height:auto;min-height:34px;padding-top:6px;padding-bottom:6px;min-width:min(100%,140px)}
+.mab .mk-pill-text{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;text-align:left}
+.mab-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* A moderator's view-only builder (owner decision, gallery problem 14). The fieldset is the read-only switch; it must not change layout. */
+.mab-body{display:contents;border:0;margin:0;padding:0;min-inline-size:0}
+.mab-viewonly{margin-left:8px;vertical-align:middle}
+.mab.is-readonly .mab-addrow,.mab.is-readonly .mab-move,.mab.is-readonly .mk-iconbtn[title="Remove"],.mab.is-readonly .mab-branch-head .mk-link,.mab.is-readonly .mab-fix{display:none}
+.mab.is-readonly :disabled{cursor:default}

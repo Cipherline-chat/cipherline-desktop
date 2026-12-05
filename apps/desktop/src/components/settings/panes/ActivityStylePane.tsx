@@ -10,8 +10,10 @@ import '../../../styles/settings-ui.css';
  * one section (owner, 2026-10-28: "put Personalize and Connections together
  * and name it something better"). Two groups, each under its own heading:
  *
- *  - Activity: what friends can see you up to. Listening / watching status and
- *    the Spotify showcase (ConnectionsPane), and your most played games.
+ *  - Activity: what friends can see you up to. Your most played games come
+ *    first (owner, 2026-12-04), then listening / watching status and the
+ *    Spotify showcase (ConnectionsPane). Every card starts expanded; a row you
+ *    closed yourself stays closed (settingsDisclosureStore remembers it).
  *    Everything here is OFF until you turn it on.
  *  - Style: things that are yours alone. My Emojis, and how you look and sound
  *    in a call (speaking ring, entrance sound).
@@ -28,8 +30,8 @@ export const ActivityStylePane: React.FC = () => (
                 <h2 id="as-activity-h">Activity</h2>
                 <p>What friends can see you up to. Nothing is shared until you turn it on.</p>
             </header>
-            <ConnectionsPane />
             <MostPlayedSetting />
+            <ConnectionsPane />
         </section>
 
         <section className="as-group" aria-labelledby="as-style-h" data-testid="as-group-style">

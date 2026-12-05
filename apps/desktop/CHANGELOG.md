@@ -22,6 +22,36 @@ bakes it in at build time and shows it as the "What's new in X.Y.Z" dialog on th
 
 ### Security
 
+## [0.1.10] - 2026-12-05
+
+### What's new
+
+- **Channels unlock faster and more reliably.** When a server changes a channel's key, your app waits for the copy already on its way instead of asking again, asks once per server, slows down when the server is busy, and repairs missing keys after an update.
+- **Moderation for server owners.** Server rules that members accept, one Moderation screen with an inbox and a live view, timeouts, bans and appeals, word filters, and Lockdown mode for raids.
+- **Automations.** "When this happens, do that" rules with several triggers, conditions and If / Otherwise steps. Try one on a member before you turn it on.
+- **Welcome cards.** Join and leave messages show the member's picture; click one to open their profile.
+- **New server menu.** Click the server name for the Server guide, Roles, Leaderboard and My activity.
+- **Security fixes.** Several components are updated with published security fixes.
+
+### Changes
+
+- Fewer surprise sign-outs: a newer sign-in is never overwritten by an older one.
+- Subscribers in the EU, EEA and UK can withdraw from a new subscription within 14 days in Settings > Subscription.
+- Imported Discord messages deleted by the person who claimed them disappear on every device.
+- @everyone and @here only ping where the server allows them.
+- A kick or ban keeps a running timeout.
+- Linux: repairs keyrings that held two keys, and waits for the system key provider before reading secrets.
+- Link previews from X show text exactly as written, and a hostile page can no longer stall a link preview.
+- Every generated ID comes from the system's cryptographic random generator, even on old WebView builds.
+
+### Security
+
+Version 0.1.9 was never published, so its fixes reach users for the first time in this release:
+
+- GHSA-ghv9-86vm-4v8m: cross-spawn command injection on Windows when spawning batch files (cross-spawn 7.1.0; build tooling).
+- GHSA-2rq8-3rm6-2w8f, GHSA-qhgm-jj2j-75wj: React Router denial of service and prototype pollution (react-router 7.18.7).
+- RUSTSEC-2026-0592: url stack overflow on nested blob: URLs, in the local-network history-transfer helper (url 2.5.9).
+
 ## [0.1.9] - 2026-12-01
 
 ### What's new

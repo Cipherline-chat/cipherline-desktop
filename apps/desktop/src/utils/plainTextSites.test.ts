@@ -26,6 +26,10 @@ const RAW_TEXT_SITES: { file: string; line: string; why: string }[] = [
     // ── kept raw on purpose ─────────────────────────────────────────────────
     { file: 'components/ChatPane.tsx', line: "const rawText = msg.content.text || '';", why: 'opening an EDIT: the composer shows the raw syntax' },
     { file: 'components/ChatPane.tsx', line: "? (msg.content?.text ?? '')", why: 'Report Message evidence: the exact text, as sent' },
+    { file: 'hooks/useReceiverRules.ts', line: "if (msg.content?.type !== 'text' || typeof msg.content.text !== 'string') return null;", why: 'receiver-side rule check: a decision, never displayed' },
+    { file: 'hooks/useReceiverRules.ts', line: "{ text: msg.content.text, ...(mentions ? { mentions } : {}) },", why: 'handed to the rule runtime, which matches on raw text; the verdict is shown, not the text' },
+    { file: 'hooks/useReceiverRules.ts', line: "v.text !== msg.content.text", why: 'cache key: an edit changes the text, so the remembered verdict is judged again; compared, never displayed' },
+    { file: 'hooks/useReceiverRules.ts', line: "v = { version: state.version, text: msg.content.text, hidden:", why: 'the cache key above, stored with the verdict; never displayed' },
     // ── decisions, never displayed ──────────────────────────────────────────
     { file: 'components/ChatPane.tsx', line: "const msgText = msg.content?.type === 'text' ? (msg.content.text ?? '') : '';", why: 'mention highlight test' },
     { file: 'components/ChatPane.tsx', line: "messageTextMatches(m.content.text, chatSearch)", why: 'search match; messageTextMatches strips formatting' },

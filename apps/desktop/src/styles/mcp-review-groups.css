@@ -1,0 +1,19 @@
+/* ============================================================================
+   "Leave this out" in the AI-change review window (components/mcp/AiChangeReview.tsx). Builds on templates.css (.tpl-*).
+   Tokens only (var(--cl-*)).
+   ============================================================================ */
+
+.mrg{margin-bottom:12px}
+.mrg-intro{margin:2px 0 8px;font-size:12.5px;font-weight:600;line-height:1.45;color:var(--cl-muted)}
+.mrg-row{display:flex;align-items:center;gap:12px}
+.mrg-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.mrg-label{font-size:13.5px;font-weight:800;color:var(--cl-text)}
+.mrg-meta{font-size:12px;font-weight:700;color:var(--cl-muted)}
+.mrg-hint{font-size:12px;font-weight:600;line-height:1.4;color:var(--cl-faint)}
+.mrg-left-out .mrg-label,.mrg-left-out .mrg-meta,.mrg-left-out .mrg-hint{color:var(--cl-faint);text-decoration:line-through}
+.mrg-left-out .tpl-row-text b{text-decoration:none}
+.mrg-btn{flex:none;height:30px;padding:0 12px;border:0;border-radius:999px;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;color:var(--cl-text);background:var(--cl-overlay-hover);box-shadow:inset 0 0 0 1px var(--cl-border)}
+.mrg-btn:hover:not(:disabled){background:var(--cl-overlay-press)}
+.mrg-btn:focus-visible{outline:2px solid var(--cl-lume);outline-offset:2px}
+.mrg-btn.is-on{background:rgb(var(--cl-glow-rgb, 255 201 77) / .16);color:var(--cl-glow-text);box-shadow:inset 0 0 0 1.5px var(--cl-glow)}
+.mrg-btn:disabled{color:var(--cl-faint);cursor:default}

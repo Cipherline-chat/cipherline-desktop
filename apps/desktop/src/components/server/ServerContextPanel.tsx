@@ -15,7 +15,7 @@ import { getGroupRowPosition, getGroupRowRoundingClass, type GroupRowPosition } 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import axios from 'axios';
-import { Minus, Volume2, MoreVertical, ChevronDown, ChevronRight, User, MessageSquare, PhoneCall, UserMinus, UserPlus, Ban, Flag, Link as LinkIcon, LogOut, Radio, Edit3, Folder, Plus, Pencil, Trash2, Crown, Shield, VolumeX, Gavel, Lock, Pin, X, Search, MicOff, VideoOff, MonitorOff, HeadphoneOff, PencilOff, PenLine, PhoneOff, Music } from 'lucide-react';
+import { Minus, Volume2, MoreVertical, ChevronDown, ChevronRight, User, MessageSquare, PhoneCall, UserMinus, UserPlus, Ban, Flag, Link as LinkIcon, LogOut, Radio, Edit3, Folder, Plus, Pencil, Trash2, Crown, Shield, VolumeX, Gavel, Clock, History, Lock, Pin, X, Search, MicOff, VideoOff, MonitorOff, HeadphoneOff, PencilOff, PenLine, PhoneOff, Music } from 'lucide-react';
 import {
     annotationStore, ownedGrantTracks, selectCanGrantAnnotation, selectGrantTarget, isScreenShareTrack,
 } from '../../utils/annotationStore';
@@ -69,7 +69,8 @@ import { ChannelSettingsDialog, type ChannelOptimism } from './ChannelSettingsDi
 import { ConfirmDialog, type ConfirmOptions } from '../primitives/ConfirmDialog';
 import { RenameCallDialog, NicknameDialog } from './ServerTextPromptDialogs';
 import { callNameDraftError, cleanCallName } from '../../utils/callName';
-import { MemberActionDialog, type MemberActionKind } from './MemberActionDialog';
+import { ModerateMemberDialog } from './moderate/ModerateMemberDialog';
+import type { ModAction } from './moderate/moderateModel';
 import {
     canOfferDisconnect, disconnectConfirmCopy, disconnectErrorToast, hasManageCallMembers, hasModerateCallMedia,
     requestDisconnect, type DisconnectTarget,
@@ -358,6 +359,8 @@ interface Props {
      * pre-existing errors.
      */
     onReport?: (uid: string, username: string) => void;
+    /** "Mod history" in the member menu: open the audit log filtered to this member. */
+    onOpenModHistory?: (memberId: string) => void;
     /** Called when the user clicks Join / switch on a voice channel. */
     onJoinVoiceChannel?: (channel: ChannelInfo) => void;
     /** Called when the user clicks a Huddle button — spawns a fresh call. */
@@ -457,6 +460,7 @@ export const ServerContextPanel: React.FC<Props> = ({
     onStartCall,
     onBlock,
     onReport,
+    onOpenModHistory,
     onJoinVoiceChannel,
     onSpawnHuddleCall,
     onJoinExistingHuddleCall,
@@ -614,7 +618,7 @@ export const ServerContextPanel: React.FC<Props> = ({
     const [categoryDelete, setCategoryDelete] = useState<{ cat: CategoryInfo; contents: CategoryContents } | null>(null);
     /** Kick / ban awaiting confirmation (its own dialog — it names the server and explains the consequence). */
     const [memberAction, setMemberAction] = useState<{
-        kind: MemberActionKind; userId: string; displayName: string; avatarUrl: string | null; onConfirm: () => void;
+        action: ModAction; userId: string; displayName: string; avatarUrl: string | null;
     } | null>(null);
     /** Nickname-change dialog target. Null = closed. */
     const [nicknameDialog, setNicknameDialog] = useState<{ userId: string; currentNickname: string | null; displayName: string } | null>(null);
@@ -686,6 +690,10 @@ export const ServerContextPanel: React.FC<Props> = ({
     );
     const canBan = !!userId && (
         hasPermission(myPermissions, Permissions.BAN_MEMBERS) ||
+        hasPermission(myPermissions, Permissions.ADMINISTRATOR)
+    );
+    const canTimeout = !!userId && (
+        hasPermission(myPermissions, Permissions.MUTE_MEMBERS) ||
         hasPermission(myPermissions, Permissions.ADMINISTRATOR)
     );
     const canChangeOwnNick = !!userId && (
@@ -1770,32 +1778,34 @@ export const ServerContextPanel: React.FC<Props> = ({
                     },
                 },
             ] : []),
-            ...((canKick || canBan) && !isSelf && !isOwner ? [
+            // ── Moderate: one section, one dialog (Warn / Time out / Kick / Ban), then history ──
+            ...((canKick || canBan || canTimeout) && !isSelf && !isOwner ? [
                 { divider: true as const },
+                { custom: <div className="mk-menu-label" role="presentation">Moderate</div> },
+                // Warn is always offered to MUTE_MEMBERS holders (the dialog explains if the server has no cases table yet).
+                ...(canTimeout ? [{
+                    icon: <Flag />, label: 'Warn…',
+                    onSelect: () => setMemberAction({ action: 'warn', userId: m.user_id, displayName, avatarUrl: m.avatar_url ?? null }),
+                }] : []),
+                ...(canTimeout ? [{
+                    icon: <Clock />, label: 'Time out…',
+                    onSelect: () => setMemberAction({ action: 'timeout', userId: m.user_id, displayName, avatarUrl: m.avatar_url ?? null }),
+                }] : []),
                 ...(canKick ? [{
                     icon: <Gavel />,
-                    label: `Kick ${displayName}`,
+                    label: `Kick ${displayName}…`,
                     danger: true,
-                    onSelect: () => setMemberAction({
-                        kind: 'kick', userId: m.user_id, displayName, avatarUrl: m.avatar_url ?? null,
-                        onConfirm: async () => {
-                            try { await axios.post(apiUrl`/servers/${server.server_id}/members/${m.user_id}/kick`, {}, { headers: { Authorization: `Bearer ${token}` } }); loadMembers(); }
-                            catch { /* non-fatal */ }
-                        },
-                    }),
+                    onSelect: () => setMemberAction({ action: 'kick', userId: m.user_id, displayName, avatarUrl: m.avatar_url ?? null }),
                 }] : []),
                 ...(canBan ? [{
                     icon: <Ban />,
-                    label: `Ban ${displayName}`,
+                    label: `Ban ${displayName}…`,
                     danger: true,
-                    onSelect: () => setMemberAction({
-                        kind: 'ban', userId: m.user_id, displayName, avatarUrl: m.avatar_url ?? null,
-                        onConfirm: async () => {
-                            // Moment after a successful ban: your first ever (ledger: once). The fact only — never who.
-                            try { await axios.post(apiUrl`/servers/${server.server_id}/members/${m.user_id}/ban`, {}, { headers: { Authorization: `Bearer ${token}` } }); loadMembers(); requestMoment('first-ban'); }
-                            catch { /* non-fatal */ }
-                        },
-                    }),
+                    onSelect: () => setMemberAction({ action: 'ban', userId: m.user_id, displayName, avatarUrl: m.avatar_url ?? null }),
+                }] : []),
+                ...(onOpenModHistory ? [{
+                    icon: <History />, label: 'Mod history',
+                    onSelect: () => onOpenModHistory(m.user_id),
                 }] : []),
             ] : []),
         ];
@@ -3131,14 +3141,22 @@ export const ServerContextPanel: React.FC<Props> = ({
             />
 
             {memberAction && (
-                <MemberActionDialog
-                    kind={memberAction.kind}
+                <ModerateMemberDialog
+                    action={memberAction.action}
+                    serverId={server.server_id}
                     serverName={server.name}
                     memberId={memberAction.userId}
                     memberName={memberAction.displayName}
                     avatarUrl={memberAction.avatarUrl}
                     token={token}
-                    onConfirm={memberAction.onConfirm}
+                    myPermissions={myPermissions}
+                    isOwner={server.owner_user_id === userId}
+                    onDone={(r) => {
+                        loadMembers();
+                        // Moment after a successful ban: your first ever (ledger: once). The fact only, never who.
+                        if (r.action === 'ban') requestMoment('first-ban');
+                    }}
+                    onOpenHistory={onOpenModHistory}
                     onClose={() => setMemberAction(null)}
                 />
             )}

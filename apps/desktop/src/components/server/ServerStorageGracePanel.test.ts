@@ -75,6 +75,7 @@ describe('ServerStorageGraceCard', () => {
 describe('wiring into Server Settings and Dashboard', () => {
     const here = dirname(fileURLToPath(import.meta.url));
     const modal = readFileSync(join(here, 'ServerSettingsModal.tsx'), 'utf8');
+    const members = readFileSync(join(here, 'members', 'ServerMembersPage.tsx'), 'utf8');
     const dash = readFileSync(join(here, '..', 'Dashboard.tsx'), 'utf8');
 
     it('Server Settings has a Storage tab holding the grace panel and the meter', () => {
@@ -88,12 +89,15 @@ describe('wiring into Server Settings and Dashboard', () => {
         expect(modal).toContain("(tabRequest?.tab === 'members' && !!tabRequest.proOnly)");
         expect(modal).toContain('storageStatus.transfer?.pro_member_ids');
         expect(modal).toContain('proMemberIds={proMemberIds} proOnly={membersProOnly} onProOnlyChange={setMembersProOnly}');
-        expect(modal).toContain("'No members have Pro yet.'");
+        expect(members).toContain("'No members have Pro yet. Transferring to a member on the free plan keeps the storage countdown running.'");
+        expect(members).toContain('const proSet = useMemo(() => (proMemberIds ? new Set(proMemberIds) : null), [proMemberIds]);');
+        const model = readFileSync(join(here, 'members', 'memberListModel.ts'), 'utf8');
+        expect(model).toContain('if (f.proOnly && !ctx.proSet?.has(m.user_id)) continue;');
     });
 
     it('the transfer dialog no longer says everything already saved is kept', () => {
-        expect(modal).not.toContain('anything already saved is kept');
-        expect(modal).toContain('{transferStorageNote()}');
+        for (const s of [modal, members]) expect(s).not.toContain('anything already saved is kept');
+        expect(members).toContain('{transferStorageNote()}');
     });
 
     it('Dashboard mounts the banner for the server being shown and routes its CTAs into Server Settings', () => {

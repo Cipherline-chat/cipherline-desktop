@@ -1,3 +1,5 @@
+import { estimateDeliveryMs, youngEpochWindowMs } from './channelKeyDistribution';
+
 /**
  * C-07 guard (mirror of the phones' `key_fallback.rs`): what a RECOVERY
  * rotation may push, and to whom.
@@ -72,4 +74,48 @@ export function decideRecoveryMint<T extends RecoveryRecipient>(
     if (recipients.length === 0) return { mint: true, recipients: [] };
     const pinned = pinnedRecoveryRecipients(recipients, pinnedPub);
     return pinned.length ? { mint: true, recipients: pinned } : { mint: false, why: 'no_pinned_recipient' };
+}
+
+/**
+ * Whether a recovery mint must NOT happen because the channel still has a usable holder, decided
+ * BEFORE the recipient preflight and the mint (2026-12-04/05: 27 recovery mints in 10 min on a
+ * 578-member server, each reaching only its pinned devices, drove new asks from 56/min to 1,011/min;
+ * the newest epoch was held by 10-25 online members the whole time).
+ *
+ * The server's `GET /servers/:sid/key-epochs` is what the client has. Its `undistributed` flag on
+ * the NEWEST epoch is the server's own "no device was ever handed this" verdict, so:
+ *  - list unreadable -> hold (cannot tell; the channel stays gated and keeps asking);
+ *  - nothing registered -> mint is fine (nothing can be orphaned);
+ *  - newest epoch flagged undistributed -> mint is fine (no holder exists);
+ *  - newest epoch younger than a paced delivery to the whole server (x2, and at least the
+ *    young-epoch window) -> hold: the minter's push is still reaching devices;
+ *  - otherwise, another member of the server is online -> hold: the newest epoch was handed out and
+ *    they can serve it (the ask this device already filed reaches them);
+ *  - otherwise nobody else is online -> no usable holder -> mint is fine.
+ */
+export interface RecoveryEpochView { epoch: number; created_at: string; undistributed?: boolean }
+
+export type RecoveryHold =
+    | { hold: false }
+    | { hold: true; why: 'epochs_unknown' | 'delivery_in_progress' | 'held_by_others' };
+
+export function recoveryDeliveryWindowMs(deviceCount: number | null | undefined): number {
+    return Math.max(youngEpochWindowMs(deviceCount), 2 * estimateDeliveryMs(deviceCount) + 60_000);
+}
+
+export function decideRecoveryHold(p: {
+    epochs: readonly RecoveryEpochView[] | null | undefined;
+    nowMs: number;
+    othersOnline: boolean;
+    deviceCount?: number | null;
+}): RecoveryHold {
+    if (!Array.isArray(p.epochs)) return { hold: true, why: 'epochs_unknown' };
+    if (p.epochs.length === 0) return { hold: false };
+    const newest = p.epochs.reduce((a, b) => (b.epoch > a.epoch ? b : a));
+    if (newest.undistributed === true) return { hold: false };
+    const createdAt = Date.parse(newest.created_at);
+    if (Number.isFinite(createdAt) && p.nowMs - createdAt < recoveryDeliveryWindowMs(p.deviceCount)) {
+        return { hold: true, why: 'delivery_in_progress' };
+    }
+    return p.othersOnline ? { hold: true, why: 'held_by_others' } : { hold: false };
 }

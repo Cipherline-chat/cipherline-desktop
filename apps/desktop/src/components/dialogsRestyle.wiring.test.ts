@@ -91,15 +91,21 @@ describe('no native dialogs left in the renderer', () => {
 
 describe('server settings', () => {
     const modal = read('server', 'ServerSettingsModal.tsx');
+    // Transfer ownership and the member dialogs moved with the Members page (components/server/members, 2026-12-04).
+    const members = read('server', 'members', 'ServerMembersPage.tsx');
 
     it('delete server and transfer ownership use PasswordConfirmDialog; the bare ClModal cards are gone', () => {
-        expect(modal.match(/<PasswordConfirmDialog/g)?.length).toBe(2);
-        expect(modal).not.toContain('<ClModal');
-        expect(modal).not.toContain("cardStyle={{ padding: 0, overflow: 'hidden' }}");
+        expect(modal.match(/<PasswordConfirmDialog/g)?.length).toBe(1);
+        expect(members.match(/<PasswordConfirmDialog/g)?.length).toBe(1);
+        for (const s of [modal, members]) {
+            expect(s).not.toContain('<ClModal');
+            expect(s).not.toContain("cardStyle={{ padding: 0, overflow: 'hidden' }}");
+        }
     });
 
-    it('the kick / ban dialog is NOT nested inside another modal (it never rendered there)', () => {
-        const at = modal.indexOf('<MemberActionDialog');
+    it('the Moderate dialog is NOT nested inside another modal (it never rendered there)', () => {
+        const modal = members;
+        const at = modal.indexOf('<ModerateMemberDialog');
         expect(at).toBeGreaterThan(-1);
         // Everything between the previous top-level JSX comment and the dialog must not open a PasswordConfirmDialog/ClModal.
         const before = modal.slice(Math.max(0, at - 400), at);

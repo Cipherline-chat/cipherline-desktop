@@ -1,0 +1,669 @@
+{
+  "schema": "cipherline.blueprint/v1",
+  "meta": {
+    "title": "Private community",
+    "description": "An invite-only community. Only moderators hand out invites, every request to join waits for a moderator, and only established accounts get in. Newcomers can post links and files after 3 days, and members who are banned or timed out can appeal privately to the moderators.",
+    "template": {
+      "id": "private-community",
+      "version": "1.0.0"
+    },
+    "features": [
+      "structure@1",
+      "safety@1",
+      "mod@1",
+      "rules@1",
+      "logs@1",
+      "info_cards@1"
+    ]
+  },
+  "server": {
+    "name": "Private community",
+    "description": "Invite-only: every new member is approved by a moderator.",
+    "default_notification_level": "mentions",
+    "system_channel": "c:welcome"
+  },
+  "structure": {
+    "everyone_permissions": [
+      "VIEW_CHANNEL",
+      "SEND_MESSAGES",
+      "READ_MESSAGE_HISTORY",
+      "ADD_REACTIONS",
+      "EMBED_LINKS",
+      "ATTACH_FILES",
+      "CHANGE_NICKNAME",
+      "CONNECT",
+      "START_CALLS",
+      "SPEAK",
+      "VIDEO",
+      "ANNOTATE",
+      "SCREEN_SHARE"
+    ],
+    "roles": [
+      {
+        "ref": "r:admin",
+        "name": "Admin",
+        "color": "#e5484d",
+        "hoisted": true,
+        "mentionable": false,
+        "permissions": [
+          "MANAGE_SERVER",
+          "MANAGE_ROLES",
+          "MANAGE_CHANNELS",
+          "MENTION_EVERYONE",
+          "STYLE_MESSAGES",
+          "MANAGE_EMOJIS",
+          "SAVE_MESSAGES",
+          "CREATE_INVITE",
+          "KICK_MEMBERS",
+          "BAN_MEMBERS",
+          "MUTE_MEMBERS",
+          "MANAGE_MESSAGES",
+          "MANAGE_NICKNAMES",
+          "VIEW_AUDIT_LOG",
+          "MODERATE_CALL_MEDIA",
+          "MANAGE_CALL_MEMBERS",
+          "CONNECT",
+          "START_CALLS",
+          "SPEAK",
+          "VIDEO",
+          "SCREEN_SHARE",
+          "ANNOTATE",
+          "PRIORITY_SPEAKER"
+        ],
+        "position": 9000
+      },
+      {
+        "ref": "r:mods",
+        "name": "Mods",
+        "color": "#3b82f6",
+        "hoisted": true,
+        "mentionable": false,
+        "permissions": [
+          "KICK_MEMBERS",
+          "BAN_MEMBERS",
+          "MUTE_MEMBERS",
+          "MANAGE_MESSAGES",
+          "MANAGE_NICKNAMES",
+          "VIEW_AUDIT_LOG",
+          "MODERATE_CALL_MEDIA",
+          "MANAGE_CALL_MEMBERS",
+          "CREATE_INVITE",
+          "CONNECT",
+          "START_CALLS",
+          "SPEAK",
+          "VIDEO",
+          "SCREEN_SHARE",
+          "ANNOTATE",
+          "PRIORITY_SPEAKER"
+        ],
+        "position": 8000
+      },
+      {
+        "ref": "r:trusted",
+        "name": "Trusted",
+        "color": "#22c55e",
+        "hoisted": true,
+        "mentionable": false,
+        "permissions": [],
+        "position": 3000
+      }
+    ],
+    "categories": [
+      {
+        "ref": "k:start-here",
+        "name": "START HERE",
+        "kind": "text",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "k:community",
+        "name": "COMMUNITY",
+        "kind": "text",
+        "position": 2000,
+        "overrides": []
+      },
+      {
+        "ref": "k:voice",
+        "name": "VOICE",
+        "kind": "huddle",
+        "position": 3000,
+        "overrides": []
+      },
+      {
+        "ref": "k:staff",
+        "name": "STAFF",
+        "kind": "text",
+        "position": 4000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "VIEW_CHANNEL"
+            ]
+          },
+          {
+            "subject": "r:mods",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:admin",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      }
+    ],
+    "channels": [
+      {
+        "ref": "c:welcome",
+        "name": "welcome",
+        "kind": "text",
+        "category": "k:start-here",
+        "position": 1000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "SEND_MESSAGES"
+            ]
+          },
+          {
+            "subject": "r:admin",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:mods",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:rules",
+        "name": "rules",
+        "kind": "text",
+        "category": "k:start-here",
+        "position": 2000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "SEND_MESSAGES"
+            ]
+          },
+          {
+            "subject": "r:admin",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:mods",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:announcements",
+        "name": "announcements",
+        "kind": "text",
+        "category": "k:start-here",
+        "position": 3000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "SEND_MESSAGES"
+            ]
+          },
+          {
+            "subject": "r:admin",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:mods",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:general",
+        "name": "general",
+        "kind": "text",
+        "category": "k:community",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "c:introductions",
+        "name": "introductions",
+        "kind": "text",
+        "category": "k:community",
+        "position": 2000,
+        "overrides": []
+      },
+      {
+        "ref": "c:media",
+        "name": "media",
+        "kind": "text",
+        "category": "k:community",
+        "position": 3000,
+        "overrides": []
+      },
+      {
+        "ref": "c:off-topic",
+        "name": "off-topic",
+        "kind": "text",
+        "category": "k:community",
+        "position": 4000,
+        "overrides": []
+      },
+      {
+        "ref": "c:lounge",
+        "name": "Lounge",
+        "kind": "huddle",
+        "category": "k:voice",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "c:hangout",
+        "name": "Hangout",
+        "kind": "huddle",
+        "category": "k:voice",
+        "position": 2000,
+        "overrides": []
+      },
+      {
+        "ref": "c:mod-chat",
+        "name": "mod-chat",
+        "kind": "text",
+        "category": "k:staff",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "c:mod-log",
+        "name": "mod-log",
+        "kind": "text",
+        "category": "k:staff",
+        "position": 2000,
+        "overrides": []
+      }
+    ]
+  },
+  "safety": {
+    "level": "strict",
+    "overrides": {
+      "join": {
+        "approval": "always"
+      },
+      "dm": {
+        "friend_request_min_days": 7
+      }
+    },
+    "server_kind": "community",
+    "rules": [
+      {
+        "title": "What’s shared here stays here",
+        "detail": "Don’t post screenshots or messages outside the community without permission."
+      },
+      {
+        "title": "Be kind and respectful",
+        "detail": "No harassment, hate speech or personal attacks."
+      },
+      {
+        "title": "No spam, advertising or invite links"
+      },
+      {
+        "title": "Keep it safe for work"
+      },
+      {
+        "title": "Invites go through the moderators",
+        "detail": "Ask a moderator if you’d like to bring someone in."
+      },
+      {
+        "title": "Mods have the final say"
+      }
+    ],
+    "rules_gate": true
+  },
+  "moderation": {
+    "ladder": {
+      "enabled": true,
+      "warn_expiry_days": 90,
+      "steps": [
+        {
+          "count": 2,
+          "within_days": 30,
+          "action": "timeout",
+          "duration_s": 3600
+        },
+        {
+          "count": 3,
+          "within_days": 30,
+          "action": "timeout",
+          "duration_s": 86400
+        },
+        {
+          "count": 5,
+          "within_days": 90,
+          "action": "ban",
+          "duration_s": 2592000
+        }
+      ]
+    },
+    "protected_roles": {
+      "all": [
+        "r:admin",
+        "r:mods"
+      ]
+    },
+    "mod_settings": {
+      "require_reason": true,
+      "appeals": true,
+      "confirm_recent_minutes": 10,
+      "default_timeout_s": 3600,
+      "ban_cleanup_default_s": null,
+      "reasons": [
+        {
+          "name": "Spam",
+          "text": "Spam or unwanted advertising."
+        },
+        {
+          "name": "Harassment",
+          "text": "Harassing or attacking another member."
+        },
+        {
+          "name": "Hate speech",
+          "text": "Slurs or hateful content about who someone is."
+        },
+        {
+          "name": "Not safe for work",
+          "text": "Explicit or graphic content."
+        },
+        {
+          "name": "Off-topic",
+          "text": "Posting in the wrong channel after a reminder."
+        }
+      ]
+    },
+    "spam": {
+      "flood": {
+        "enabled": true,
+        "messages": 6,
+        "window_s": 10,
+        "action": "timeout",
+        "timeout_s": 600,
+        "test_only": true
+      },
+      "reaction_spam": {
+        "enabled": true,
+        "reactions": 15,
+        "window_s": 10,
+        "action": "alert",
+        "timeout_s": 60,
+        "test_only": false
+      }
+    }
+  },
+  "rules": {
+    "rules": [
+      {
+        "id": "preset.invite_links",
+        "name": "Block invite links",
+        "category": "protect",
+        "kind": "links",
+        "params": {
+          "mode": "deny",
+          "block_invites": true
+        },
+        "actions": [
+          {
+            "type": "block"
+          },
+          {
+            "type": "flag"
+          }
+        ]
+      },
+      {
+        "id": "preset.scam_links",
+        "name": "Block known scam and phishing links",
+        "category": "protect",
+        "kind": "links",
+        "params": {
+          "mode": "deny",
+          "lists": [
+            "preset.scam_domains"
+          ]
+        },
+        "actions": [
+          {
+            "type": "block"
+          },
+          {
+            "type": "flag"
+          }
+        ]
+      },
+      {
+        "id": "preset.risky_files",
+        "name": "Block risky files",
+        "category": "protect",
+        "kind": "attachments",
+        "params": {
+          "deny_ext": [
+            "exe",
+            "msi",
+            "bat",
+            "cmd",
+            "com",
+            "scr",
+            "pif",
+            "cpl",
+            "lnk",
+            "reg",
+            "hta",
+            "vbs",
+            "vbe",
+            "js",
+            "jse",
+            "wsf",
+            "wsh",
+            "ps1",
+            "jar",
+            "apk",
+            "dmg",
+            "pkg",
+            "app"
+          ]
+        },
+        "actions": [
+          {
+            "type": "block"
+          },
+          {
+            "type": "flag"
+          }
+        ]
+      },
+      {
+        "id": "preset.slurs",
+        "name": "Block slurs",
+        "category": "protect",
+        "kind": "keywords",
+        "params": {
+          "lists": [
+            "preset.slurs"
+          ],
+          "leet": true,
+          "whole_word": true,
+          "norm": [
+            "stretch",
+            "spaced"
+          ]
+        },
+        "actions": [
+          {
+            "type": "block"
+          },
+          {
+            "type": "flag"
+          }
+        ]
+      },
+      {
+        "id": "preset.mention_spam",
+        "name": "Limit mentions",
+        "category": "protect",
+        "kind": "mentions",
+        "params": {
+          "max": 5
+        },
+        "actions": [
+          {
+            "type": "block"
+          }
+        ]
+      },
+      {
+        "id": "preset.repeat_spam",
+        "name": "Block repeated messages",
+        "category": "protect",
+        "kind": "duplicate",
+        "params": {
+          "count": 3,
+          "window_secs": 60,
+          "min_chars": 4
+        },
+        "actions": [
+          {
+            "type": "block"
+          }
+        ]
+      },
+      {
+        "id": "rule.links_new_members",
+        "name": "Hold links from newcomers",
+        "category": "protect",
+        "kind": "links",
+        "params": {
+          "mode": "allow",
+          "domains": []
+        },
+        "scope": {
+          "channels": "exclude",
+          "channel_ids": [
+            "c:general"
+          ]
+        },
+        "exempt_roles": [
+          "r:trusted"
+        ],
+        "conditions": [
+          {
+            "type": "member_age",
+            "op": "lt",
+            "secs": 259200
+          }
+        ],
+        "actions": [
+          {
+            "type": "block"
+          }
+        ],
+        "explanation": "Links unlock after 3 days in the server, or sooner if a moderator makes you Trusted."
+      },
+      {
+        "id": "rule.files_new_members",
+        "name": "Hold files from newcomers",
+        "category": "protect",
+        "kind": "attachments",
+        "params": {
+          "block_all": true
+        },
+        "exempt_roles": [
+          "r:trusted"
+        ],
+        "conditions": [
+          {
+            "type": "member_age",
+            "op": "lt",
+            "secs": 259200
+          }
+        ],
+        "actions": [
+          {
+            "type": "block"
+          }
+        ],
+        "explanation": "Files unlock after 3 days in the server, or sooner if a moderator makes you Trusted."
+      }
+    ],
+    "lists": [
+      {
+        "id": "preset.scam_domains",
+        "name": "Known scam sites",
+        "kind": "domains",
+        "source": "preset"
+      },
+      {
+        "id": "preset.slurs",
+        "name": "Slurs",
+        "kind": "keywords",
+        "source": "preset"
+      }
+    ]
+  },
+  "logs": {
+    "mod_log_channel": "c:mod-log",
+    "categories": {
+      "moderation": true,
+      "invites": true,
+      "safety": true,
+      "settings": true
+    },
+    "include_automated": true
+  },
+  "info_cards": [
+    {
+      "ref": "i:welcome",
+      "channel": "c:welcome",
+      "pin": "top",
+      "card": {
+        "title": "Welcome in",
+        "body": "You were approved by a moderator. Read #rules, then introduce yourself in #introductions. Links and files unlock after 3 days.",
+        "color": "#22c55e"
+      },
+      "fallback_text": "Welcome in\nYou were approved by a moderator. Read #rules, then introduce yourself in #introductions. Links and files unlock after 3 days."
+    }
+  ]
+}

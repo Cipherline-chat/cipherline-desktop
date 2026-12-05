@@ -50,11 +50,13 @@ describe('ReportModal', () => {
         expect([...document.querySelectorAll('.dlg-foot-actions button')].map(b => b.textContent?.trim())).toEqual(['Cancel', 'Submit report']);
     });
 
-    it('keeps the encryption / false-report disclosure', async () => {
+    it('shows ONE short privacy line (the false-report warning), not the two long notes, and no raw checkbox inputs', async () => {
         await mount();
-        const t = document.querySelector('.dlg-note')?.textContent ?? '';
-        expect(t).toMatch(/end-to-end encrypted/);
-        expect(t).toMatch(/False reports/);
+        const notes = document.querySelectorAll('.dlg-note');
+        expect(notes).toHaveLength(1);
+        expect(notes[0].textContent).toMatch(/False reports/);
+        expect((notes[0].textContent ?? '').length).toBeLessThan(100);
+        expect(document.querySelector('input[type="checkbox"]')).toBeNull();
     });
 
     it('Submit is disabled until a reason is chosen, and nothing is posted', async () => {

@@ -16,7 +16,8 @@ import React from 'react';
 import axios from 'axios';
 import { CreateServerModal } from '../src/components/server/CreateServerModal';
 import { createDiscordImportHandlers } from '../electron/discord-import/ipc';
-import { MOCK_GUILD_ID, mockApp, mockChannels, mockGuild, mockGuildList, mockMe } from '../electron/discord-import/__fixtures__/mock-guild';
+import { MOCK_GUILD_ID, mockApp, mockBans, mockChannels, mockGuild, mockGuildList, mockMe, mockMembers } from '../electron/discord-import/__fixtures__/mock-guild';
+import { mockAutomodRules, mockModerationGuildFields } from '../electron/discord-import/__fixtures__/mock-automod';
 // The REAL Cipherline API mapper, so the preview is exactly what the API would answer.
 import { parseDiscordTemplate } from '../../api/src/servers/discord-template/discord-template.parse';
 import { templateToBlueprint } from '../../api/src/servers/discord-template/discord-template.mapper';
@@ -70,8 +71,12 @@ const fakeFetch = async (url: string, init: any) => {
     if (path === '/users/@me') return json(200, mockMe());
     if (path === '/oauth2/applications/@me') return json(200, mockApp());
     if (path.startsWith('/users/@me/guilds')) return json(200, q.get('guilds') === 'none' ? [] : mockGuildList());
-    if (path === `/guilds/${MOCK_GUILD_ID}`) return json(200, mockGuild());
+    if (path === `/guilds/${MOCK_GUILD_ID}`) return json(200, { ...mockGuild(), ...mockModerationGuildFields() });
+    if (path === `/guilds/${MOCK_GUILD_ID}/auto-moderation/rules`) return q.get('automod') === 'forbidden' ? json(403, { code: 50013, message: 'Missing Permissions' }) : json(200, mockAutomodRules().filter(r => (r as any).name !== 'Bad names'));
     if (path === `/guilds/${MOCK_GUILD_ID}/channels`) return json(200, mockChannels());
+    if (path.startsWith(`/guilds/${MOCK_GUILD_ID}/members?`)) return json(200, path.endsWith('after=0') ? mockMembers() : []);
+    if (path.startsWith(`/guilds/${MOCK_GUILD_ID}/bans?`)) return json(200, path.endsWith('after=0') ? mockBans() : []);
+    if (path === `/guilds/${MOCK_GUILD_ID}/stickers`) return json(200, []);
     return json(404, { code: 10004 });
 };
 
@@ -138,7 +143,7 @@ createRoot(document.getElementById('root')!).render(
                 note('import-guild', Object.keys(req).join(','));
                 if (q.get('run') === 'hang') return new Promise(() => {});
                 await wait(900);
-                return { server_id: 'srv-1', name: req.name };
+                return { server_id: 'srv-1', name: req.name, role_refs: { 'r:2': 'role-mod', 'r:3': 'role-owner' }, channel_refs: { 'c:4': 'chan-modchat', 'c:8': 'chan-general' } } as any;
             }}
             onOpenImportedServer={async (id, n) => { note('open-server', id, n); }}
         />

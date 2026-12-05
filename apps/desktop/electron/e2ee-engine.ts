@@ -333,7 +333,7 @@ function aesDecrypt(key: Buffer, bundle: Buffer): Buffer {
     const iv  = bundle.subarray(0, 12);
     const tag = bundle.subarray(12, 28);
     const ct  = bundle.subarray(28);
-    const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv, { authTagLength: 16 });
     decipher.setAuthTag(tag);
     return Buffer.concat([decipher.update(ct), decipher.final()]);
 }
@@ -813,7 +813,7 @@ function _decryptV3(
     const ctBody = ctFull.subarray(0, ctFull.length - 16);
     const ctTag  = ctFull.subarray(ctFull.length - 16);
 
-    const dc = crypto.createDecipheriv('aes-256-gcm', contentKey, iv);
+    const dc = crypto.createDecipheriv('aes-256-gcm', contentKey, iv, { authTagLength: 16 });
     dc.setAuthTag(ctTag);
     dc.setAAD(aad);
     let plaintext: Buffer;
@@ -1133,7 +1133,7 @@ export function decryptChannelMessage(params: {
     const ctBody = ciphertextBuf.subarray(0, ciphertextBuf.length - 16);
     const ctTag  = ciphertextBuf.subarray(ciphertextBuf.length - 16);
 
-    const decipher = crypto.createDecipheriv('aes-256-gcm', key, nonce);
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, nonce, { authTagLength: 16 });
     decipher.setAuthTag(ctTag);
     const plaintext = Buffer.concat([decipher.update(ctBody), decipher.final()]).toString('utf8');
 

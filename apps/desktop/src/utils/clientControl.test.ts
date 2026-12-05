@@ -146,7 +146,8 @@ describe('formatEta', () => {
 });
 
 describe('isRefreshRejection — only a verdict on the token signs out', () => {
-    it.each([[400, true], [401, true], [403, true], [429, false], [500, false], [502, false], [503, false], [undefined, false]])(
+    // Only 401 is the server's verdict on the token; a 400/403 comes from a proxy, WAF or captive portal (utils/bootRefresh.ts).
+    it.each([[400, false], [401, true], [403, false], [429, false], [500, false], [502, false], [503, false], [undefined, false]])(
         '%s → %s', (status, want) => {
             expect(isRefreshRejection(status as number | undefined)).toBe(want);
         },

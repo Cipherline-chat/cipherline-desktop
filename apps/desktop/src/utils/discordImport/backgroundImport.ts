@@ -48,6 +48,8 @@ export interface ImportJobHost {
     upload(blob: Blob, mime: string, opts?: { serverId?: string; signal?: AbortSignal }): Promise<EncryptedUpload>;
     setRoleIcon?(serverId: string, roleId: string, blob: Blob, mime: string, signal?: AbortSignal): Promise<void>;
     createSticker?: RunnerDeps['createSticker'];
+    isExplicitAsset?: RunnerDeps['isExplicitAsset'];
+    moderationDeps?: RunnerDeps['moderationDeps'];
 }
 
 export interface ImportJobInput {
@@ -264,6 +266,8 @@ async function structurePhase(c: Ctx): Promise<void> {
         createEmoji: input.host.createEmoji,
         ...(input.host.setRoleIcon ? { setRoleIcon: input.host.setRoleIcon } : {}),
         ...(input.host.createSticker ? { createSticker: input.host.createSticker } : {}),
+        ...(input.host.isExplicitAsset ? { isExplicitAsset: input.host.isExplicitAsset } : {}),
+        ...(input.host.moderationDeps ? { moderationDeps: input.host.moderationDeps } : {}),
     };
     try {
         const rep = await runStructureImport(deps, {

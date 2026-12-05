@@ -11,6 +11,13 @@ import {
 } from './keyring-prompt';
 import { freezeMonitor } from './freeze-monitor';
 import { decideSmokeTestMode } from './smoke-mode';
+import { asyncSettleBudgetMs, settleAsyncKeyProvider, shouldSettleAsyncKeyProvider, type AsyncSettleResult } from './oscrypt-settle';
+import {
+    describeRepairOutcome, repairOsCryptDuplicates, shouldRepairOsCrypt, OSCRYPT_REPAIR_CALL_MS,
+    type RepairOutcome, type RepairPhase,
+} from './oscrypt-duplicate-repair';
+import { isV11Blob } from './oscrypt-v11';
+import { openSecretService, type SecretItemsKeyring } from './secret-service-client';
 import { deriveRecoveryApprovalKeypair, type RecoveryApprovalKeypair } from './device-approval-keys';
 import {
     type EncryptedEntry, encryptEntry, decryptEntry, migrateEntriesToBound, WRITE_BOUND_RECORDS,
@@ -187,10 +194,16 @@ async function parseEnvelope(raw: Buffer, stats: { offThread: boolean }): Promis
     return parseEnvelopeOnThisThread(raw);
 }
 
-/** What the Linux keyring hook may hand back (see keyring-preflight.ts): a disposer, or a disposer plus "the wallet was refused". */
+/**
+ * What the Linux keyring hook may hand back (see keyring-preflight.ts): a
+ * disposer, or a disposer plus "the wallet was refused" and "a password dialog
+ * is coming" (which lengthens the wait for Chromium's async key provider,
+ * oscrypt-settle.ts).
+ */
+export type KeyringProbeResult = { dispose?: () => void; refused?: boolean; promptExpected?: boolean };
 export type KeyringProbeHook = (backend: string) =>
-    Promise<(() => void) | { dispose?: () => void; refused?: boolean } | void>
-    | (() => void) | { dispose?: () => void; refused?: boolean } | void;
+    Promise<(() => void) | KeyringProbeResult | void>
+    | (() => void) | KeyringProbeResult | void;
 
 export type SecureStoreStatus = 'uninitialized' | 'ok' | 'locked';
 
@@ -234,6 +247,14 @@ export class SecureStore {
     // The wallet was refused and no key file existed: nothing has been stored
     // or lost yet, and (deliberately) nothing was generated either.
     private _firstRunDenied = false;
+    // Linux + Secret Service: how the wait for Chromium's async key provider
+    // ended (oscrypt-settle.ts). null when it was not waited for.
+    private _asyncKeyProvider: AsyncSettleResult | null = null;
+    // Linux + Secret Service: what the duplicate-key repair did
+    // (oscrypt-duplicate-repair.ts) before the first safeStorage call, and
+    // after safeStorage failed to unwrap store.key. null = did not run.
+    private _osCryptRepair: { before: RepairOutcome | null; afterFailure: RepairOutcome | null } = { before: null, afterFailure: null };
+    private osCryptKeyringOpener: (() => Promise<SecretItemsKeyring>) | null = null;
     private probeHook: KeyringProbeHook | null = null;
     private readonly now: () => number;
 
@@ -260,6 +281,16 @@ export class SecureStore {
     /** What the system wallet did (see keyring-prompt.ts). Enums and flags only. */
     /** The Chromium secret-store backend the first safeStorage call used (Linux), for the wallet watcher. */
     keyringBackend(): string | null { return this._keyringBackend; }
+
+    /** Linux + Secret Service: how the wait for Chromium's async key provider
+     *  ended (oscrypt-settle.ts); null when it was not waited for. */
+    asyncKeyProviderSettle(): AsyncSettleResult | null { return this._asyncKeyProvider; }
+
+    /** Linux + Secret Service: what the duplicate-key repair did (oscrypt-duplicate-repair.ts). */
+    osCryptRepair(): { before: RepairOutcome | null; afterFailure: RepairOutcome | null } { return { ...this._osCryptRepair }; }
+
+    /** Test seam: the keyring the duplicate-key repair talks to (default: the session bus). */
+    setOsCryptKeyringOpener(open: (() => Promise<SecretItemsKeyring>) | null): void { this.osCryptKeyringOpener = open; }
 
     keyringStatus(): KeyringStatus {
         return buildKeyringStatus({
@@ -394,6 +425,7 @@ export class SecureStore {
         const linuxBackend = selectedLinuxBackend();
         let endProbe: (() => void) | void = undefined;
         let refused = false;
+        let promptExpected = false;
         if (process.platform === 'linux' && isKeyringBackend(linuxBackend)) {
             // Awaited: the notice window must have PAINTED before the thread
             // blocks, or it never gets its first frame (measured: an unpainted
@@ -401,8 +433,36 @@ export class SecureStore {
             try {
                 const h = await this.probeHook?.(linuxBackend as string);
                 if (typeof h === 'function') endProbe = h;
-                else if (h) { endProbe = h.dispose; refused = h.refused === true; }
+                else if (h) { endProbe = h.dispose; refused = h.refused === true; promptExpected = h.promptExpected === true; }
             } catch { /* a notice must never stop the store opening */ }
+        }
+        // Linux + Secret Service: Chromium's async key provider and the sync
+        // call below each create the app's keyring key when none exists, and
+        // racing they create TWO; a later launch that gets the other one
+        // cannot unwrap store.key ("locked"). Let the async one finish first,
+        // so the sync call finds its key. Bounded; on timeout, as before.
+        // oscrypt-settle.ts has the measurement. Inside the notice window (if
+        // any): the provider may be the one showing the password dialog.
+        if (!refused && shouldSettleAsyncKeyProvider(process.platform, linuxBackend)) {
+            const settleStartedAt = this.now();
+            const asyncApi = (safeStorage as unknown as { isAsyncEncryptionAvailable?: () => Promise<boolean> }).isAsyncEncryptionAvailable;
+            const settled = await settleAsyncKeyProvider(
+                typeof asyncApi === 'function' ? () => asyncApi.call(safeStorage) : null,
+                asyncSettleBudgetMs(promptExpected),
+            );
+            this._asyncKeyProvider = settled;
+            console.log(`[SecureStore] async key provider ${settled} after ${this.now() - settleStartedAt} ms, before the first safeStorage call`);
+        }
+        // Linux + Secret Service: a keyring that ALREADY holds two or more of
+        // this app's os_crypt keys (the race above, from before it was fixed)
+        // opens the store or not depending on which one it returns first, and
+        // that order changes across keyring restarts. Before the sync client
+        // fetches (and caches) one: set aside every item that cannot unwrap
+        // store.key, so the one that can is the only one it finds. Reads
+        // secrets only when there are two or more; never deletes, never
+        // writes store.key; no candidate = nothing touched.
+        if (!refused && shouldRepairOsCrypt(process.platform, linuxBackend, process.env)) {
+            this._osCryptRepair.before = await this.repairOsCryptDuplicateKeys('before-first-call');
         }
         const probeStartedAt = this.now();
         let canWrap: boolean;
@@ -520,6 +580,14 @@ export class SecureStore {
                     keyHex = decrypted;
                 } catch (e) {
                     console.error('[SecureStore] master key could not be unlocked — entering locked state', e);
+                    // The keyring may have been locked until this very call (so
+                    // the pass above could not read secrets), and safeStorage has
+                    // now cached the item it got for the life of this process.
+                    // Repair what we can; main.ts relaunches ONCE if anything was
+                    // set aside, so the next process fetches the right item.
+                    if (shouldRepairOsCrypt(process.platform, linuxBackend, process.env)) {
+                        this._osCryptRepair.afterFailure = await this.repairOsCryptDuplicateKeys('after-unlock-failure');
+                    }
                     this.masterKey = null;
                     this._status = 'locked';
                     return;
@@ -564,6 +632,48 @@ export class SecureStore {
             await this.whenDurable();
         }
         this.migrateToBoundEntries();
+    }
+
+    /**
+     * Does this master key (64 lowercase hex characters) open the vault? The
+     * same AES-GCM test recoverWithKey uses, on up to three entries (one bad
+     * entry must not make the right key look wrong; a wrong key opens none).
+     * An empty vault has nothing to test, so the shape is all there is.
+     */
+    private keyOpensVault(hex: string): boolean {
+        if (!PLAINTEXT_HEX.test(hex)) return false;
+        const names = Object.keys(this.data);
+        if (names.length === 0) return true;
+        const key = Buffer.from(hex, 'hex');
+        try {
+            for (const name of names.slice(0, 3)) {
+                try { decryptEntry(key, name, this.data[name]); return true; } catch { /* next entry */ }
+            }
+            return false;
+        } finally {
+            key.fill(0);
+        }
+    }
+
+    /** oscrypt-duplicate-repair.ts against store.key as it is on disk. null = not applicable (no v11 key file). Never throws. */
+    private async repairOsCryptDuplicateKeys(phase: RepairPhase): Promise<RepairOutcome | null> {
+        let wrapped: Buffer | null;
+        try { wrapped = await readFileIfPresent(this.keyPath); } catch { return null; }
+        if (wrapped === null || !isV11Blob(wrapped)) return null;
+        const uid = typeof process.getuid === 'function' ? process.getuid() : -1;
+        // The default opener is the REAL session bus: never from a unit test,
+        // even one that turned the repair on (vitest.config.ts has it off).
+        if (!this.osCryptKeyringOpener && (uid < 0 || process.env.VITEST)) return null;
+        const startedAt = this.now();
+        const outcome = await repairOsCryptDuplicates({
+            app: app.getName(),
+            phase,
+            wrappedKey: wrapped,
+            validateKeyHex: (hex) => this.keyOpensVault(hex),
+            openKeyring: this.osCryptKeyringOpener ?? (() => openSecretService({ uid, timeoutMs: OSCRYPT_REPAIR_CALL_MS })),
+        });
+        console.log(`[SecureStore] os_crypt duplicate-key check (${phase}): ${describeRepairOutcome(outcome)} after ${this.now() - startedAt} ms`);
+        return outcome;
     }
 
     /**

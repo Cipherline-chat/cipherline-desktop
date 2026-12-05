@@ -1,0 +1,81 @@
+/* Member join / leave rows as a welcome card (components/MemberWelcomeRow.tsx).
+   Tokens only, so every theme (Dark, Light, Midnight, high contrast, custom)
+   colours it: --cl-bright-rgb flips to ink on a light scheme, and lume text
+   uses --cl-lume-text (the darker teal on Light). Sizes follow Accessibility >
+   Message text size like every other row (--cl-msg-text-scale). */
+
+.cl-welcome {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: fit-content;
+  max-width: min(100%, 560px);
+  padding: 9px 16px 9px 10px;
+  border-radius: 14px;
+  border: 1px solid rgb(var(--cl-bright-rgb) / .07);
+  background: rgb(var(--cl-bright-rgb) / .025);
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.cl-welcome:hover { background: rgb(var(--cl-bright-rgb) / .04); }
+
+.cl-welcome--join {
+  border-color: rgb(var(--cl-lume-rgb) / .22);
+  background: rgb(var(--cl-lume-rgb) / .07);
+}
+.cl-welcome--join:hover { background: rgb(var(--cl-lume-rgb) / .1); }
+
+/* A deleted account: the quiet neutral card even for a join (nobody to greet). */
+.cl-welcome--gone.cl-welcome--join { border-color: rgb(var(--cl-bright-rgb) / .07); background: rgb(var(--cl-bright-rgb) / .025); }
+.cl-welcome--gone.cl-welcome--join:hover { background: rgb(var(--cl-bright-rgb) / .04); }
+.cl-welcome--gone .cl-welcome__line { color: var(--cl-muted); }
+
+/* The avatar box: just the picture (no decoration, no ring, no badge; owner 2026-12-04). */
+.cl-welcome__av {
+  position: relative;
+  flex: none;
+  width: calc(40px * var(--cl-msg-text-scale, 1));
+  height: calc(40px * var(--cl-msg-text-scale, 1));
+}
+
+.cl-welcome__body { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+
+.cl-welcome__eyebrow {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: calc(10.5px * var(--cl-msg-text-scale, 1));
+  line-height: 1.3;
+  color: var(--cl-faint);
+  white-space: nowrap;
+}
+.cl-welcome__tag { font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
+.cl-welcome--join:not(.cl-welcome--gone) .cl-welcome__tag { color: var(--cl-lume-text); }
+.cl-welcome__time { font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
+
+.cl-welcome__line {
+  font-size: calc(14.5px * var(--cl-msg-text-scale, 1));
+  line-height: 1.35;
+  color: var(--cl-text);
+  overflow-wrap: anywhere;
+}
+.cl-welcome--leave .cl-welcome__line { color: var(--cl-muted); }
+
+.cl-welcome__name {
+  font: inherit;
+  font-weight: 800;
+  color: var(--cl-text);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: default;
+}
+button.cl-welcome__name, .cl-welcome--opens { cursor: pointer; }
+button.cl-welcome__name:hover { text-decoration: underline; text-underline-offset: 2px; }
+button.cl-welcome__name:focus-visible { outline: 2px solid var(--cl-lume-text); outline-offset: 2px; border-radius: 4px; }
+
+/* Light: the join card wants a slightly firmer edge on cream. */
+:root[data-scheme="light"] .cl-welcome--join:not(.cl-welcome--gone) { border-color: rgb(var(--cl-lume-text-rgb) / .28); }
+
+@media (prefers-reduced-motion: reduce) {
+  .cl-welcome { transition: none; }
+}

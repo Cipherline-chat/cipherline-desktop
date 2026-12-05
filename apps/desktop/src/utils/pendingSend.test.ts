@@ -125,3 +125,14 @@ describe('sendFailureReason / isUnconfirmedSend', () => {
         expect(isUnconfirmedSend(row('a', { send_state: 'failed' }))).toBe(true);
     });
 });
+
+describe('sendFailureReason: a server rule or the lockdown says WHICH, never a bare "no permission"', () => {
+    const refused = (status: number, code: string) => Object.assign(new Error('x'), { response: { status, data: { code } } });
+    it('names each refusal', () => {
+        expect(sendFailureReason(refused(403, 'LOCKDOWN_STAFF_ONLY'))).toBe('Only staff can chat while this server is locked down');
+        expect(sendFailureReason(refused(403, 'RULES_NOT_ACCEPTED'))).toBe("Accept this server's rules to chat");
+        expect(sendFailureReason(refused(409, 'RULESET_STALE'))).toBe('The server rules just changed. Retry to check it again');
+        expect(sendFailureReason(refused(412, 'RULESET_ENGINE_TOO_OLD'))).toBe('Update Cipherline to chat in this channel');
+        expect(sendFailureReason(refused(403, 'SOMETHING_ELSE'))).toBe("You don't have permission to send here");
+    });
+});

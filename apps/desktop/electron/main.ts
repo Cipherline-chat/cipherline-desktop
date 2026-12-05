@@ -1,4 +1,7 @@
-import { app, BrowserWindow, Notification, ipcMain, desktopCapturer, session, dialog, net, powerMonitor, shell, globalShortcut, Menu, MenuItem, clipboard, nativeImage, systemPreferences, screen, sharedTexture, powerSaveBlocker } from 'electron';
+// MUST stay the first import: it names the app before anything can resolve a path, which is what fixes the
+// userData folder (electron/app-identity.ts; the 2026-12-02 "desktop" folder incident).
+import './app-identity-init';
+import { app, crashReporter, BrowserWindow, Notification, ipcMain, desktopCapturer, session, dialog, net, powerMonitor, shell, globalShortcut, Menu, MenuItem, clipboard, nativeImage, systemPreferences, screen, sharedTexture, powerSaveBlocker } from 'electron';
 // clmedia:// (link-embed media streaming, electron/media-embed/media-protocol.ts).
 import { protocol } from 'electron';
 import {
@@ -24,6 +27,7 @@ import { execFile, spawn as spawnChild } from 'child_process';
 import { collectAudioOutputFacts } from './audio-output-facts';
 import * as os from 'os';
 import * as nodeCrypto from 'crypto';
+import { signRuleSetBytes } from './ruleset-sign';
 import { getLocalIdentityPub, migrateSpkPubIfMissing, ensureSignalIdentity, signIdentityMessage, generateRotationBundle, lowestHeldOtpId, type StatusAwareRotationOptions } from './signal-identity';
 import { SpkCandidateOrder } from './spk-candidates';
 import { MediaSessionReader } from './media-session';
@@ -41,6 +45,7 @@ import { keyringPreflight } from './keyring-preflight';
 import { busctlExec } from './keyring-bus';
 import { probeWallet } from './keyring-probe';
 import { AUTO_RETRY_ARG, shouldWatchWallet, startWalletWatcher, type WalletWatcher } from './keyring-autoretry';
+import { OSCRYPT_REPAIR_RELAUNCH_ARG, shouldRelaunchAfterOsCryptRepair } from './oscrypt-duplicate-repair';
 import { keyringNoticeGuard } from './keyring-notice-guard';
 import { clearMarker, readBootId, readMarker, shouldPreannounce, writeMarker } from './keyring-marker';
 import { registerDiscordImportIpc } from './discord-import/ipc';
@@ -176,6 +181,8 @@ import { encryptForDevices, decryptWithRetainedSpks, encryptChannelMessage, decr
 import { setChannelKey, getChannelKey, getLatestEpoch, getLatestEpochRotatesAt, isValidChannelId, listChannelEpochs, rotateChannelKey, pruneOldKeys, getChannelKeyFingerprint, listChannelEpochFingerprints, discardChannelKey, discardChannelKeyIfFingerprint, setProtectedEpochs } from './channel-keys';
 import { installerSplashHtml } from './installer-splash';
 import { shouldGiveUpOnCrashLoop } from './crashLoopPolicy';
+import { CrashStrikeStore } from './crash-strike';
+import { newestDumpSignature, pruneDumps } from './crash-dumps';
 import { watchLinuxScreenLock } from './linux-screensaver';
 import { showAndFocusWindow } from './window-focus';
 import {
@@ -211,7 +218,8 @@ import {
   type UpdateFileInfo as UpdateFileInfoT,
 } from './updater-state';
 import { UpdateCheckScheduler, type CheckReason } from './update-check-scheduler';
-import { UpdateInstallCoordinator, INSTALL_ATTEMPT_FILE } from './update-install';
+import { UpdateInstallCoordinator, INSTALL_ATTEMPT_FILE, INSTALL_WATCHDOG_MS } from './update-install';
+import { UpdateQuitGate, canStartInstall, closeMayBeVetoed } from './update-quit';
 import { ApplyingUpdatePopup } from './update-applying';
 import { openApplyingUpdateWindow } from './applying-update-window';
 import { createAuthenticodeVerifier } from './authenticode-verify';
@@ -298,6 +306,7 @@ import { createNearBridge, NEAR_ACTIONS } from './near-bridge';
 import { sweepNearSpool } from './near-spool';
 import { createNearTrail } from './near-diag';
 import { resolveNearHelper } from './near-helper-path';
+import { registerMcpIpc } from './mcp/mcp-ipc';
 import { resolveWinHelper } from './win-helper-path';
 import { WinHelperClient } from './win-helper';
 import { setWinHelperBinary, setWinSys, winHelperBinary, winSys } from './win-sys';
@@ -533,6 +542,15 @@ const recordCrash = (event: CrashEvent): void => {
 /** This instance is THE live one: judge the previous session, arm ours. */
 // Prompt rate limit + counts of suppressed unclean exits (electron/unclean-exit-ledger.ts):
 // a tiny plain JSON in userData, only timestamps / counts / class names.
+// Renderer 0xC000001D containment (electron/crash-strike.ts) + local-only minidumps
+// (electron/crash-dumps.ts): Crashpad writes dumps under crashDumps and NOTHING uploads them.
+const crashStrike = new CrashStrikeStore(fs, () => path.join(app.getPath('userData'), 'camera-hw-crash-strike.json'), SESSION_MARKER_ENABLED);
+if (SESSION_MARKER_ENABLED) {
+  try {
+    crashReporter.start({ uploadToServer: false, submitURL: '', compress: true, ignoreSystemCrashHandler: false });
+    pruneDumps(fs, app.getPath('crashDumps'), Date.now(), path.join);
+  } catch (e) { console.error('[Main] crashReporter unavailable:', e); }
+}
 const uncleanLedger = new UncleanLedgerStore(fs, () => path.join(app.getPath('userData'), UNCLEAN_LEDGER_FILE), SESSION_MARKER_ENABLED);
 const startSessionMarker = (): void => {
   try {
@@ -715,12 +733,10 @@ if (devUrl) {
   app.commandLine.appendSwitch('unsafely-treat-insecure-origin-as-secure', devUrl);
 }
 
-// Ensure OS notifications attribute to "Cipherline" rather than "Electron"
-// (dev) and group correctly in the Windows Action Center.
-app.setName('Cipherline');
-if (process.platform === 'win32') {
-  app.setAppUserModelId('com.cipherline.desktop');
-}
+// The app's name ("Cipherline") and Windows AppUserModelId are set by the FIRST import,
+// ./app-identity-init. They can't be set here: anything above this line that resolves a path
+// (crashReporter.start, app.getPath) would already have fixed userData under the package
+// name "desktop".
 
 // Suppress Chromium-native error spam.
 //
@@ -1354,6 +1370,8 @@ setTrayQuitConfirm(() => discordImportQuitGuard.confirmQuit());
 let trayHiddenAt = 0;
 let onWindowReopened: ((hiddenForMs: number) => void) | null = null;
 const isQuittingRef = { value: false };
+// An update install owns the next quit (update-quit.ts): no close handler may veto it.
+const updateQuit = new UpdateQuitGate();
 function setIsQuitting(v: boolean) { isQuitting = v; isQuittingRef.value = v; }
 
 // Current tray menu state — kept in sync by IPC pushes from the renderer.
@@ -1729,8 +1747,11 @@ async function createWindow(csp: string, startHidden = false, unmapped = false) 
     // Only hide when a tray icon really exists — otherwise (tray creation
     // failed, or the store was unreadable at boot so no tray was made) the
     // window would vanish with no way back but relaunching.
-    const hidesToTray = shouldHideToTrayOnClose({ isQuitting, minimizeToTray, trayExists: getTray() !== null });
-    if (hidesToTray) {
+    const vetoable = closeMayBeVetoed({ updateQuitActive: updateQuit.active, isQuitting });
+    const hidesToTray = vetoable && shouldHideToTrayOnClose({ isQuitting, minimizeToTray, trayExists: getTray() !== null });
+    if (!vetoable) {
+      // Quitting (for an update or otherwise): the close goes through; never hide or ask.
+    } else if (hidesToTray) {
       e.preventDefault();
       mainWindow?.hide();
       trayHiddenAt = Date.now();
@@ -2157,6 +2178,19 @@ async function createWindow(csp: string, startHidden = false, unmapped = false) 
     // Crash reporter: a pending record the reloaded renderer offers to send.
     // Recording only — the recovery behaviour below is unchanged.
     recordCrash({ source: 'render-process-gone', details });
+    // 0xC000001D: stop the camera from picking a hardware codec again (renderer asks via camera:hw-crash-strike),
+    // and attach the minidump's code/module/offset to the perf log once Crashpad has written it.
+    try {
+      crashStrike.note(details.exitCode, Date.now());
+      if (SESSION_MARKER_ENABLED) {
+        const crashedAt = Date.now() - 5_000;
+        setTimeout(() => {
+          const sig = newestDumpSignature(fs, path.join(app.getPath('crashDumps'), 'reports'), crashedAt, path.join)
+            ?? newestDumpSignature(fs, app.getPath('crashDumps'), crashedAt, path.join);
+          freezeMonitor.event('crash:dump', 0, sig ?? 'none');
+        }, 4_000).unref?.();
+      }
+    } catch { /* diagnostics only */ }
     // A transfer the page was driving ends NOW (not only when a reload navigates: the crash-loop guard below may not reload at all),
     // so the other device is told at once instead of waiting out its own timeout.
     try {
@@ -3131,6 +3165,20 @@ app.whenReady().then(async () => {
   storeReady
     .then(() => {
       console.log('[Main] secureStore initialized');
+      // Linux + Secret Service: safeStorage could not unwrap store.key, and the
+      // duplicate-key repair (oscrypt-duplicate-repair.ts) then set aside the
+      // keyring item(s) that cannot. safeStorage cached the wrong item for the
+      // life of THIS process, so open again, once (the flag stops a second
+      // relaunch); the next process finds only the item that opens the store.
+      if (shouldRelaunchAfterOsCryptRepair({
+        platform: process.platform, afterFailure: secureStore.osCryptRepair().afterFailure,
+        storeStatus: secureStore.status(), argv: process.argv,
+      })) {
+        console.log('[keyring] a duplicate keyring key that cannot open this store was set aside: relaunching once to open it');
+        app.relaunch(relaunchOptions(process.env, process.argv, [OSCRYPT_REPAIR_RELAUNCH_ARG]));
+        app.quit();
+        return;
+      }
       // Linux wallet: remember that this boot's wallet answered (or forget it
       // when it did not), so the next launch knows whether to announce the prompt.
       if (process.platform === 'linux' && !IS_SMOKE_TEST) {
@@ -3683,6 +3731,19 @@ app.whenReady().then(async () => {
       return res.ok ? { identityPub: res.identityPub, sig: res.sig } : null;
     } catch (e) {
       console.error('[link-approval-sign] failed', e);
+      return null;
+    }
+  });
+
+  /** Sign a server rule set (moderation Phase 3b). Only bytes carrying the rule-set domain prefix are signed
+   *  (electron/ruleset-sign.ts); only the signature and the PUBLIC identity key leave main. */
+  ipcMain.handle('crypto:ruleset-sign', async (_event, bytesB64: unknown) => {
+    try {
+      await ensureSignalIdentity();
+      const res = signRuleSetBytes(bytesB64, { getIdentityPub: getLocalIdentityPub, signMessage: signIdentityMessage });
+      return res.ok ? { identityPub: res.identityPub, sig: res.sig } : null;
+    } catch (e) {
+      console.error('[ruleset-sign] failed', e);
       return null;
     }
   });
@@ -6753,6 +6814,7 @@ app.whenReady().then(async () => {
       captureLogMaxBytes: CAPTURE_LOG_MAX_BYTES,
     };
   };
+  ipcMain.handle('camera:hw-crash-strike', () => crashStrike.active(Date.now()));
   ipcMain.handle('app:get-startup-flags', () => startupFlagsState());
   // NVIDIA VA-API driver prompt (nvidia-vaapi-install.ts). Both handlers take NO renderer input on purpose:
   // the package is chosen here from /etc/os-release, never from the renderer. Always a fresh probe, so a
@@ -6893,6 +6955,7 @@ app.whenReady().then(async () => {
     if (UPDATER_ENABLED && updateState.phase === 'ready') {
       console.log('[Main/Updater] relaunch requested with an update downloaded — installing it');
       beginQuit('relaunch');
+      updateQuit.begin();
       installRequested = true;
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.hide();
       // No popup: the app closes, the installer runs, and it reopens itself
@@ -7359,7 +7422,7 @@ app.whenReady().then(async () => {
     fs,
     attemptPath: () => path.join(app.getPath('userData'), INSTALL_ATTEMPT_FILE),
     beginQuit: (trigger) => beginQuit(trigger),
-    markInstallRequested: () => { installRequested = true; },
+    markInstallRequested: () => { installRequested = true; updateQuit.begin(); },
     // Nothing is shown while the update installs: the app just closes and the
     // installer reopens it on the new version (forceRunAfter). Owner 2026-11-19:
     // "what about just opening it after it was closed?" - no popup, no splash,
@@ -7590,6 +7653,7 @@ app.whenReady().then(async () => {
         // hidden for it — bring it back and offer Retry (which re-downloads,
         // covering a missing or damaged installer file).
         installRequested = false;
+        updateQuit.cancel();
         setIsQuitting(false);
         // The quit is off: re-arm the unclean-exit marker and crash capture.
         sessionLifecycle.cancelQuit();
@@ -7755,6 +7819,16 @@ app.whenReady().then(async () => {
     // Only meaningful in a real install; no-op in dev and under the smoke test.
     if (!UPDATER_ENABLED) return;
     configureUpdater();
+    // Nothing downloaded yet: do NOT hide the window and call quitAndInstall.
+    // On macOS electron-updater would queue a listener and wait, leaving a
+    // hidden app that never quits (update-quit.ts). The renderer only offers
+    // this when the phase is 'ready'; this is the server-side-of-the-bridge check.
+    if (!canStartInstall(updateState.phase)) {
+      console.warn(`[Main/Updater] quit-and-install ignored: no downloaded update (phase=${updateState.phase})`);
+      return;
+    }
+    // Explicit "quitting for update": no close handler may hide / veto it.
+    updateQuit.begin();
     // Mark quitting so window-all-closed lets the app fully exit on macOS
     // (the default darwin behaviour keeps the process alive after all windows
     // close, which causes quitAndInstall to appear frozen — windows disappear
@@ -7777,6 +7851,15 @@ app.whenReady().then(async () => {
     // the renderer is blocked waiting for the IPC reply while the main process
     // is waiting for windows to close.
     applyingUpdate.install(() => autoUpdater.quitAndInstall(false, true));
+    // macOS only: Squirrel.Mac may never take over (it applies on a real quit).
+    // If we are still here after the window, bring the app back with Retry
+    // instead of leaving a hidden process (the error listener does the restore).
+    if (process.platform === 'darwin') {
+      const t = setTimeout(() => {
+        if (installRequested) autoUpdater.emit('error', new Error('the update installer did not take over in time'));
+      }, INSTALL_WATCHDOG_MS);
+      t.unref?.();
+    }
   });
   ipcMain.handle('updater:get-channel', () => {
     return readChannel();
@@ -8163,6 +8246,29 @@ app.whenReady().then(async () => {
   });
   app.on('before-quit', () => { void rpcGate.setEnabled(false); });
 
+  // "Connect an AI assistant" (MCP bridge; docs/plans/mod-phase5b-mcp.md). OFF BY DEFAULT: nothing listens and no key file
+  // exists until the user turns it on in Settings → Advanced. The endpoint is a per-user named pipe / 0600 unix socket (never
+  // TCP), authenticated by a per-turn-on key; main never makes API calls for it (the renderer is the executor, with the user's
+  // own session) and never holds the JWT. Changes are drafts the user approves in the app (Phase 5c). Not started in the CI smoke test.
+  const mcpService = registerMcpIpc({
+    ipcMain,
+    getWebContents: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null),
+    userDataDir: USER_DATA_DIR,
+    platform: process.platform,
+    appVersion: app.getVersion(),
+    isPackaged: IS_PACKAGED,
+    resourcesPath: process.resourcesPath,
+    env: process.env,
+    homeDir: os.homedir(),
+    store: secureStore,
+    log: (line) => console.log(line),
+    disabled: IS_SMOKE_TEST,
+  });
+  if (mcpService) {
+    storeReady.then(() => mcpService.start()).catch((e) => console.error('[Main] MCP bridge did not start:', (e as Error)?.message));
+    app.on('before-quit', () => { void mcpService.stop(); });
+  }
+
   const runGameCheck = () => freezeMonitor.track('game:detect', runGameCheckOnce);
   const runGameCheckOnce = async () => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
@@ -8536,7 +8642,7 @@ app.on('window-all-closed', () => {
   // auto-update install triggered via `quitAndInstall`). Without this check
   // `quitAndInstall` closes all windows but the process never exits, so the
   // new version never launches — the app appears frozen.
-  if (process.platform !== 'darwin' || isQuitting) {
+  if (process.platform !== 'darwin' || isQuitting || updateQuit.active) {
     app.quit();
   }
 });

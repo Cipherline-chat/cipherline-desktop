@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** The "Import from a Discord server" card in Create a Server: only in the desktop app, only when wired. */
+/** The "Import from Discord" card in Create a Server: only in the desktop app, only when wired. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -53,7 +53,8 @@ describe('Import from a Discord server entry', () => {
         (window as unknown as W).electronAPI = { discordImport: bridge, openExternal: vi.fn() };
         mount({ onPreviewGuild: vi.fn(), onImportGuild: vi.fn() });
         expect(card()).not.toBeNull();
-        expect(card()!.textContent).toContain('Import from a Discord server');
+        expect(card()!.textContent).toContain('Import from Discord');
+        expect(card()!.textContent).toContain('recent messages, roles, channels, emojis, stickers, AutoMod and moderation settings');
         await act(async () => { card()!.click(); });
         expect(document.body.textContent).toContain('Import from Discord');
         expect(document.body.textContent).toContain('Create the bot');

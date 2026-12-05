@@ -128,7 +128,7 @@ describe('2026-10-20: the key-loading view on every open, and the fallback', () 
     });
     it('the banner\'s "Ask again" files a request, pulls, and re-reads the open channel', () => {
         const fn = between(dash, 'onRetryChannelKeys={(serverId, channelId) => {', 'onReport=');
-        const ask = fn.indexOf('channelKeyOpsRef.current.fileKeyRequest(serverId, channelId)');
+        const ask = fn.indexOf('channelKeyOpsRef.current.fileKeyRequest(serverId, channelId,'); // names the on-screen epochs (2026-12-03)
         const pull = fn.indexOf('channelKeyOpsRef.current.pullChannelKeys(serverId)');
         const reread = fn.indexOf('refreshChannelHistoryRef.current(serverId, channelId)');
         expect(ask).toBeGreaterThan(-1);

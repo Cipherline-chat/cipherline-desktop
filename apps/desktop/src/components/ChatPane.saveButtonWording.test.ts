@@ -29,7 +29,7 @@ describe('the personal "Save for me" hover-toolbar button', () => {
     // file, so a match elsewhere (e.g. the context menu's own copy of this
     // wording) can't accidentally satisfy these assertions.
     const start = src.indexOf('{/* Save / unsave — text, invite, and attachment messages.');
-    const end = src.indexOf('{isMe && msg.content?.type', start);
+    const end = src.indexOf('{isMe && !modPause && msg.content?.type', start); // Edit is hidden during a timeout (modPause)
     const block = src.slice(start, end);
 
     it('meta: found the button block', () => {

@@ -4,6 +4,7 @@ import { API_BASE } from '../constants';
 import { apiUrl } from '../utils/apiPath';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
+import { useIdentityImageGate } from './explicit/useIdentityImageGate';
 import { useAttachments } from '../hooks/useAttachments';
 import { useAvatarBroadcast } from '../hooks/useAvatarBroadcast';
 import { saveAvatarKey } from '../utils/avatarKeyStore';
@@ -52,6 +53,7 @@ const MAX_GROUP_PICKS = GROUP_MAX_MEMBERS - 1;
 export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ onClose, onGroupCreated, preSelectedUsers, onOpenDm }) => {
     const { token, deviceId, userId } = useAuth();
     const toast = useToast();
+    const identityImageAllowed = useIdentityImageGate();
     const { uploadEncryptedFile } = useAttachments(token);
     const { broadcastGroupAvatarKey } = useAvatarBroadcast(token, userId);
     const { closing, handleClose } = useModalExit(onClose, 260);
@@ -101,8 +103,10 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ onClose, onG
         setCropFile(result.file);
     };
 
-    const handleCropped = (blob: Blob) => {
+    const handleCropped = async (blob: Blob) => {
         setCropFile(null);
+        // On-device check (utils/explicitBlur): an explicit group picture is refused. Local only.
+        if (!(await identityImageAllowed(blob))) return;
         setAvatarBlob(blob);
         setAvatarPreview(prev => { if (prev) URL.revokeObjectURL(prev); return URL.createObjectURL(blob); });
     };

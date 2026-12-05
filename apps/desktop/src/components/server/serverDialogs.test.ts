@@ -22,7 +22,7 @@ window.matchMedia = ((q: string) => ({
 })) as unknown as typeof window.matchMedia;
 Element.prototype.scrollIntoView = function () {};
 
-const axiosMock = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), isAxiosError: (e: unknown) => !!(e as { isAxiosError?: boolean })?.isAxiosError }));
+const axiosMock = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), delete: vi.fn(), isAxiosError: (e: unknown) => !!(e as { isAxiosError?: boolean })?.isAxiosError }));
 vi.mock('axios', () => ({ default: axiosMock, ...axiosMock }));
 vi.mock('../../hooks/useAttachments', () => ({ useAttachments: () => ({ uploadEncryptedFile: vi.fn() }) }));
 vi.mock('../../hooks/useEncryptedAvatar', () => ({ useEncryptedAvatar: () => null, avatarUrlMime: () => null }));
@@ -35,7 +35,10 @@ vi.mock('../../utils/firstWeekNudgeStore', () => ({ nudges: nudge }));
 vi.mock('../../contexts/ToastContext', () => ({ useToast: () => ({ push: vi.fn() }) }));
 
 const { CreateServerModal } = await import('./CreateServerModal');
-const { JoinServerModal, InvitePreviewModal } = await import('./JoinServerModal');
+const { InvitePreviewModal } = await import('./JoinServerModal');
+const { waitingStore } = await import('../../utils/modState/waitingStore');
+const { JOIN_DECISION_EVENT } = await import('../../utils/safety');
+const { RULES_GATE_FOOT } = await import('../../utils/modState/copy');
 const { ServerInviteModal, REGEN_DEBOUNCE_MS } = await import('./ServerInviteModal');
 
 let root: Root;
@@ -44,6 +47,8 @@ beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     axiosMock.get.mockReset();
     axiosMock.post.mockReset();
+    axiosMock.delete.mockReset().mockResolvedValue({});
+    waitingStore.reset();
     clip.write.mockReset().mockResolvedValue(undefined);
     nudge.notify.mockReset();
     previewState.value = { state: 'valid', preview: null, reload: vi.fn() };
@@ -208,84 +213,105 @@ describe('CreateServerModal', () => {
     });
 });
 
-/* ───────────────────────────── Join a Server ───────────────────────────── */
+/* ─────────────── Join a Server (the rail's +): the SAME dialog, link first ─────────────── */
 
-describe('JoinServerModal', () => {
+describe('InvitePreviewModal opened from + (no code yet)', () => {
     const onClose = vi.fn();
-    const onJoinServer = vi.fn();
-    beforeEach(() => { onClose.mockReset(); onJoinServer.mockReset().mockResolvedValue(undefined); });
+    const onJoin = vi.fn();
+    const PREVIEW = {
+        server_id: 's-1', server_name: 'Game night', server_description: 'Weekly board games.',
+        server_icon: null, server_icon_key_b64: null, server_icon_nonce_b64: null, member_count: 1204, expires_at: null,
+    };
+    beforeEach(() => { onClose.mockReset(); onJoin.mockReset(); previewState.value = { state: 'valid', preview: PREVIEW, reload: vi.fn() }; });
     const mount = async () => {
-        act(() => root.render(React.createElement(JoinServerModal, { onClose, onJoinServer })));
+        act(() => root.render(React.createElement(InvitePreviewModal, { token: 'tok', servers: [], onJoin, onClose })));
         await settle();
     };
 
-    it('is a framed dialog: footer = Cancel + Join server, field focused, nothing to send yet', async () => {
+    it('asks for the link first: framed dialog, Cancel + Continue, field focused, nothing sent for a blank link', async () => {
         await mount();
         expect(frame()).toEqual({ card: true, title: 'Join a Server', icon: true, footer: true, headerClose: false });
-        expect(footerLabels()).toEqual(['Cancel', 'Join server']);
+        expect(footerLabels()).toEqual(['Cancel', 'Continue']);
         expect(document.activeElement).toBe(field());
         expect(primary().disabled).toBe(true);
         await submit();
         type(field(), '   ');
         await submit();
-        expect(onJoinServer).not.toHaveBeenCalled();
+        expect(document.querySelector('.dlg-title')?.textContent).toBe('Join a Server');
+        expect(axiosMock.post).not.toHaveBeenCalled();
     });
 
     it.each([
         ['a plain code', 'AbCd1234', 'AbCd1234'],
         ['a web link', ' https://cipherline.chat/invite/AbCd_1234-x ', 'AbCd_1234-x'],
         ['a deep link', 'cipherline://invite/Zz99', 'Zz99'],
-    ])('parses %s to its code, joins once, then closes', async (_n, input, expected) => {
+    ])('%s: Continue shows the designed preview (the invite-link dialog), and Join accepts that code', async (_n, input, expected) => {
         await mount();
         type(field(), input);
         await submit();
-        expect(onJoinServer).toHaveBeenCalledTimes(1);
-        expect(onJoinServer).toHaveBeenCalledWith(expected);
-        act(() => { vi.advanceTimersByTime(400); });
-        expect(onClose).toHaveBeenCalledTimes(1);
+        expect(document.querySelector('.dlg-title')?.textContent).toBe("You've been invited");
+        expect(text()).toContain('Game night');
+        expect(text()).toContain('1,204 members');
+        expect(footerLabels()).toEqual(['Back', 'Join server']);
+        expect(axiosMock.post).not.toHaveBeenCalled(); // never joins blind: the preview comes first
+        axiosMock.post.mockResolvedValue({});
+        await submit();
+        expect(String(axiosMock.post.mock.calls[0][0])).toContain(`/invites/${expected}/accept`);
+        expect(onJoin).toHaveBeenCalledWith('s-1', 'Game night');
     });
 
-    it.each([
-        ['You are banned from this server', 'user is banned', 'You are banned from this server'],
-        ['an expired invite', 'invite expired', 'This invite has expired or reached its usage limit'],
-        ['an exhausted invite', 'uses exhausted', 'This invite has expired or reached its usage limit'],
-        ['any other message', 'Server is full', 'Server is full'],
-    ])('maps a refusal (%s) to its copy and stays open', async (_n, apiMsg, shown) => {
-        onJoinServer.mockRejectedValueOnce({ response: { data: { message: apiMsg } } });
+    it('something that is not an invite stays on the link step with a plain sentence', async () => {
+        await mount();
+        type(field(), 'not an invite!');
+        await submit();
+        expect(document.querySelector('.dlg-title')?.textContent).toBe('Join a Server');
+        expect(alertText()).toBe('That doesn’t look like an invite link or code.');
+        expect(field().getAttribute('aria-invalid')).toBe('true');
+    });
+
+    it('Back returns to the link with what was typed', async () => {
         await mount();
         type(field(), 'AbCd1234');
         await submit();
-        expect(alertText()).toBe(shown);
-        expect(onClose).not.toHaveBeenCalled();
+        await click(footerButtons()[0]);
+        expect(document.querySelector('.dlg-title')?.textContent).toBe('Join a Server');
+        expect(field().value).toBe('AbCd1234');
     });
 
-    it('falls back to "Invalid invite code" when the failure carries no message', async () => {
-        onJoinServer.mockRejectedValueOnce(new Error('offline'));
+    it('an expired invite offers Close and "Use a different link"', async () => {
+        previewState.value = { state: 'invalid', preview: null, reload: vi.fn() };
         await mount();
         type(field(), 'AbCd1234');
         await submit();
-        expect(alertText()).toBe('Invalid invite code');
+        expect(text()).toContain('Invite expired');
+        expect(footerLabels()).toEqual(['Close', 'Use a different link']);
+        await click(primary());
+        expect(document.querySelector('.dlg-title')?.textContent).toBe('Join a Server');
     });
 
-    it('while joining: a second submit is ignored and the primary keeps its label with a spinner', async () => {
-        onJoinServer.mockReturnValue(new Promise(() => {}));
+    it('account too new (screen 31): the calm card, never a red error, and no Join', async () => {
+        axiosMock.post.mockRejectedValue({ response: { status: 403, data: { code: 'JOIN_ACCOUNT_TOO_NEW', qualifies_at: new Date(Date.now() + 86_400_000).toISOString() } } });
         await mount();
         type(field(), 'AbCd1234');
         await submit();
         await submit();
-        expect(onJoinServer).toHaveBeenCalledTimes(1);
-        expect(primary().textContent?.trim()).toBe('Join server');
-        expect(primary().querySelector('.dlg-spin')).not.toBeNull();
-        expect(document.querySelector('.ldots')).toBeNull();
+        expect(document.querySelector('[data-testid="ms-join-state"]')?.getAttribute('data-code')).toBe('JOIN_ACCOUNT_TOO_NEW');
+        expect(text()).toContain('Your account is a little too new for Game night');
+        expect(alertText()).toBeNull();
+        expect(footerLabels()).toEqual(['Close', 'Remind me then']);
     });
 
-    it('Escape closes without joining', async () => {
+    it('waiting for approval (screen 33): the waiting card, Join gone, and the rail tile appears at once', async () => {
+        axiosMock.post.mockRejectedValue({ response: { status: 403, data: { code: 'JOIN_PENDING_APPROVAL', request_id: 'req-1', server_id: 's-1', server_name: 'Game night' } } });
         await mount();
         type(field(), 'AbCd1234');
-        await escape();
-        act(() => { vi.advanceTimersByTime(400); });
-        expect(onClose).toHaveBeenCalledTimes(1);
-        expect(onJoinServer).not.toHaveBeenCalled();
+        await submit();
+        await submit();
+        expect(document.querySelector('[data-testid="join-waiting"]')).not.toBeNull();
+        expect(document.querySelector('.dlg-title')?.textContent).toBe('You’re in the waiting room');
+        expect(footerLabels()).toEqual(['Cancel my request', 'Close']);
+        expect(alertText()).toBeNull();
+        expect(waitingStore.get()).toEqual([expect.objectContaining({ id: 'req-1', serverId: 's-1', serverName: 'Game night' })]);
     });
 });
 
@@ -405,6 +431,139 @@ describe('InvitePreviewModal', () => {
         act(() => { vi.advanceTimersByTime(400); });
         expect(onClose).toHaveBeenCalledTimes(1);
         expect(axiosMock.post).not.toHaveBeenCalled();
+    });
+
+    it('the server\'s banner sits above the server (screen 03), and only when it has one', async () => {
+        ready();
+        await mount();
+        expect(document.querySelector('[data-testid="invite-banner"]')).toBeNull();
+        previewState.value = { state: 'valid', preview: { ...PREVIEW, server_banner: 'att-b', server_banner_key_b64: 'k', server_banner_nonce_b64: 'n' }, reload: vi.fn() };
+        await mount();
+        const banner = document.querySelector<HTMLElement>('[data-testid="invite-banner"]');
+        expect(banner).not.toBeNull();
+        expect(banner!.style.aspectRatio).toBe('1200 / 480');
+        // The banner comes before the server row, inside the same card.
+        expect(banner!.compareDocumentPosition(document.querySelector('.dlg-srv')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    /* waiting (screens 33-35) */
+
+    it('the waiting card has no subtitle and its whole text, ending in a full stop, not a cut-off "carry on.…" (screen 34)', async () => {
+        ready();
+        axiosMock.post.mockRejectedValue({ response: { status: 403, data: { code: 'JOIN_PENDING_APPROVAL', request_id: 'req-1', server_id: 's-1', server_name: 'Game night' } } });
+        await mount();
+        await submit();
+        const card = document.querySelector('[data-testid="join-waiting"]')!;
+        expect(document.querySelector('.dlg-subtitle')).toBeNull();
+        expect(card.textContent).toContain('so feel free to close this and carry on.');
+        expect(card.textContent).toContain('Requests expire after 7 days.');
+        expect(card.querySelector('.dlg-srv-desc')).toBeNull(); // the 3-line clamp that cut it off
+        act(() => { vi.advanceTimersByTime(120); });
+        expect(document.activeElement).toBe(primary()); // Close
+    });
+
+    it('an invite to a server you are already waiting on opens on the waiting card: Join is never pressable', async () => {
+        ready();
+        waitingStore.set([{ id: 'req-9', serverId: 's-1', serverName: 'Game night', since: null }]);
+        await mount();
+        expect(document.querySelector('[data-testid="join-waiting"]')).not.toBeNull();
+        expect(footerLabels()).toEqual(['Cancel my request', 'Close']);
+        expect(document.querySelector('form')).toBeNull();
+        expect(axiosMock.post).not.toHaveBeenCalled();
+    });
+
+    it('Cancel my request withdraws it, drops the rail tile and closes', async () => {
+        ready();
+        waitingStore.set([{ id: 'req-9', serverId: 's-1', serverName: 'Game night', since: null }]);
+        await mount();
+        await click(footerButtons()[0]);
+        expect(String(axiosMock.delete.mock.calls[0][0])).toContain('/join-requests/req-9');
+        expect(waitingStore.get()).toEqual([]);
+        act(() => { vi.advanceTimersByTime(400); });
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('approval while the card is open lets you in', async () => {
+        ready();
+        waitingStore.set([{ id: 'req-9', serverId: 's-1', serverName: 'Game night', since: null }]);
+        await mount();
+        await act(async () => { window.dispatchEvent(new CustomEvent(JOIN_DECISION_EVENT, { detail: { server_id: 's-1', request_id: 'req-9', decision: 'approved' } })); });
+        await flush();
+        expect(onJoin).toHaveBeenCalledWith('s-1', 'Game night');
+    });
+
+    /* rules (screen 08): right after Join, before the join questions */
+
+    const RULES = { gate: true, accepted: false, rules_version: 2, rules: [{ title: 'Be respectful', detail: 'No harassment.' }, { title: 'No spam' }] };
+
+    it('a server that asks members to agree to its rules shows them right after Join, before opening the server', async () => {
+        ready();
+        axiosMock.post.mockResolvedValue({});
+        axiosMock.get.mockResolvedValue({ data: RULES });
+        await mount();
+        await submit();
+        expect(String(axiosMock.get.mock.calls[0][0])).toContain('/servers/s-1/rules');
+        expect(onJoin).not.toHaveBeenCalled(); // the server (and its join questions) opens after this step
+        expect(document.querySelector('.dlg-title')?.textContent).toBe('Before you chat in Game night');
+        expect(document.querySelectorAll('[data-testid="join-rules"] li')).toHaveLength(2);
+        expect(text()).toContain('No harassment.');
+        expect(document.querySelector('.dlg-body')!.textContent).toContain(RULES_GATE_FOOT); // the server's own rules copy, under the list
+        expect(footerLabels()).toEqual(['Not now', 'I’ll follow these rules']);
+        act(() => { vi.advanceTimersByTime(120); });
+        expect(document.activeElement).toBe(primary());
+        axiosMock.post.mockReset().mockResolvedValue({ data: { accepted_version: 2 } });
+        await submit();
+        expect(String(axiosMock.post.mock.calls[0][0])).toContain('/servers/s-1/rules/accept');
+        expect(onJoin).toHaveBeenCalledWith('s-1', 'Game night');
+    });
+
+    it('"Not now" (and Escape) lets you in without agreeing: reading never needs it', async () => {
+        ready();
+        axiosMock.post.mockResolvedValue({});
+        axiosMock.get.mockResolvedValue({ data: RULES });
+        await mount();
+        await submit();
+        axiosMock.post.mockReset();
+        await click(footerButtons()[0]);
+        expect(onJoin).toHaveBeenCalledWith('s-1', 'Game night');
+        expect(axiosMock.post).not.toHaveBeenCalled();
+        onJoin.mockReset();
+        await escape();
+        expect(onJoin).toHaveBeenCalledWith('s-1', 'Game night');
+    });
+
+    it('a failed agree says so and keeps you on the step', async () => {
+        ready();
+        axiosMock.post.mockResolvedValue({});
+        axiosMock.get.mockResolvedValue({ data: RULES });
+        await mount();
+        await submit();
+        axiosMock.post.mockReset().mockRejectedValue({ response: { status: 500 } });
+        await submit();
+        expect(alertText()).toBe('Couldn’t record that. Try again.');
+        expect(onJoin).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['the server does not ask', { ...RULES, gate: false }],
+        ['you already agreed', { ...RULES, accepted: true }],
+    ])('no rules step when %s', async (_n, data) => {
+        ready();
+        axiosMock.post.mockResolvedValue({});
+        axiosMock.get.mockResolvedValue({ data });
+        await mount();
+        await submit();
+        expect(onJoin).toHaveBeenCalledWith('s-1', 'Game night');
+        expect(document.querySelector('[data-testid="join-rules"]')).toBeNull();
+    });
+
+    it('the rules lookup failing never blocks the join (the server is the gate)', async () => {
+        ready();
+        axiosMock.post.mockResolvedValue({});
+        axiosMock.get.mockRejectedValue({ response: { status: 503 } });
+        await mount();
+        await submit();
+        expect(onJoin).toHaveBeenCalledWith('s-1', 'Game night');
     });
 });
 

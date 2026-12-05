@@ -27,6 +27,8 @@ export default defineConfig({
     { find: /^(\.\.?\/)+(utils\/)?secureLocalStore$/, replacement: stubs },
     { find: /^(\.\.?\/)+hooks\/useEncryptedAvatar$/, replacement: path.resolve(__dirname, 'dialogs-restyle-avatar-stub.ts') },
     { find: /^(\.\.?\/)+hooks\/useAttachments$/, replacement: path.resolve(__dirname, 'server-dialogs-attachments-stub.ts') },
+    { find: /^(\.\.?\/)+utils\/discordImport\/moderationIo$/, replacement: path.resolve(__dirname, 'discord-import-moderation-stub.ts') },
+    { find: /^crypto$/, replacement: path.resolve(__dirname, 'discord-import-crypto-stub.ts') },
     { find: '@cipherline/shared', replacement: process.env.SHARED_INDEX ?? path.resolve(app, '..', '..', 'packages', 'shared', 'index.ts') },
   ] },
 })

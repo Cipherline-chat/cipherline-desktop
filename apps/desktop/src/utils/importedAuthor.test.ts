@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ImportedFrom } from '@cipherline/shared';
-import { authorGroupKey, displayTimeMs, importedAuthorView, importedHue, importedInitials, importedNameOf } from './importedAuthor';
+import { authorGroupKey, displayTimeMs, importedAuthorView, importedHue, importedInitials, importedNameOf, isClaimantOfImportedRow } from './importedAuthor';
 import { senderDisplayName } from './senderDisplayName';
 import { isEditableOwnMessage } from './editLastMessage';
 import { applyChannelEditDelete } from './channelHistoryMerge';
@@ -89,5 +89,22 @@ describe('wiring (source level: ChatPane and Dashboard have no render harness)',
         expect(dash).toContain('const importMark = importMarkOf(m);');
         expect(dash).toContain('gateImportedFrom(gateCardStyleByFlag(parsedContent, { isServerChannel: true, styledFlag: m.styled }), importMark)');
         expect(dash).toContain('gateImportedFrom(gateCardStyleByFlag(parsedContent, { isServerChannel: true, styledFlag: evt.styled }), null)');
+    });
+});
+
+describe('isClaimantOfImportedRow: who owns an imported row for deletion', () => {
+    const ME = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const claimedRow = (by: string | null) => row({ import_mark: { import_id: IID, import_author_id: REF, claimed_user_id: by } });
+    it('the verified claimant owns it even though the importer sent it', () => {
+        expect(isClaimantOfImportedRow(claimedRow(ME), ME)).toBe(true);
+    });
+    it('NEGATIVE CONTROLS: someone else, an unclaimed row, a forged (unmarked) row, no viewer', () => {
+        expect(isClaimantOfImportedRow(claimedRow(ME), IMPORTER)).toBe(false);
+        expect(isClaimantOfImportedRow(claimedRow(null), ME)).toBe(false);
+        expect(isClaimantOfImportedRow(row({ import_mark: undefined }), ME)).toBe(false);
+        expect(isClaimantOfImportedRow(claimedRow(ME), null)).toBe(false);
+    });
+    it('the importer who is ALSO the claimant owns it (and is the real sender too)', () => {
+        expect(isClaimantOfImportedRow(claimedRow(IMPORTER), IMPORTER)).toBe(true);
     });
 });

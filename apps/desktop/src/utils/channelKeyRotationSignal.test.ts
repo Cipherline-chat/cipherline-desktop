@@ -125,11 +125,11 @@ describe('wiring', () => {
         const fn = dash.slice(dash.indexOf('const rotateCallsChannelKey = useCallback('));
         const branch = fn.slice(fn.indexOf('if (rotationAlreadyDone(serverLatest, epochAtSignal)) {'));
         const body = branch.slice(0, branch.indexOf('const target = computeRotationEpoch('));
-        expect(body).toContain('}, ROTATION_STAND_DOWN_VERIFY_MS);');
-        // The check itself is decideStandDownCheck now (utils/channelKeyStandDown.test.ts pins its wiring):
-        // holding the epoch ends it, otherwise ask, and rotate only at the final check.
+        expect(body).toContain('}, standDownMs.verifyMs);');
+        // Holding the rotator's epoch ends it (after the inbox-only idempotent drop-box publish; see inboxRotation.wiring.test.ts).
+        expect(body).toMatch(/if \(held != null && held >= serverLatest\) \{[\s\S]*?return;\s*\}/);
+        // The check itself is decideStandDownCheck (utils/channelKeyStandDown.test.ts pins its wiring).
         expect(body).toContain('decideStandDownCheck({ held, expectedEpoch: serverLatest');
-        expect(body).toContain("if (next === 'done') return;");
         expect(body).toContain('rotationOpsRef.current.schedule(serverId, channelId, reason);');
         // …answering "as of" the epoch it waited for, so the others stand down again.
         expect(body).toMatch(/mergeEpochAtSignal\(pending\.get\(channelId\), serverLatest\) : serverLatest/);

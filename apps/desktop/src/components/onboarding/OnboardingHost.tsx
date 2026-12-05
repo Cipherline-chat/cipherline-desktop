@@ -5,6 +5,7 @@ import { useAttachments } from '../../hooks/useAttachments';
 import { useAvatarBroadcast } from '../../hooks/useAvatarBroadcast';
 import { useSubscription } from '../../contexts/SubscriptionContext';
 import { uploadAvatarBlob } from '../../utils/avatarUpload';
+import { assertIdentityImageAllowed } from '../../utils/explicitBlur/sharedAssetGate';
 import { noteProfileEdited } from '../../utils/profileCache';
 import { saveAvatarKey } from '../../utils/avatarKeyStore';
 import { referralRedeemedBus } from '../../utils/referralEvents';
@@ -65,12 +66,17 @@ export const OnboardingHost: React.FC<OnboardingHostProps> = (p) => {
     }, [authHeaders, refreshProfile, userId]);
 
     const uploadAvatar = useCallback(
-        (blob: Blob) => uploadAvatarBlob(blob, { uploadEncryptedFile, broadcastProfileAvatarKey }),
+        async (blob: Blob) => {
+            // On-device check (utils/explicitBlur): an explicit profile picture is refused (the setup step shows the message). Local only.
+            await assertIdentityImageAllowed(blob);
+            return uploadAvatarBlob(blob, { uploadEncryptedFile, broadcastProfileAvatarKey });
+        },
         [uploadEncryptedFile, broadcastProfileAvatarKey],
     );
 
     // Same path as Settings → Profile (ProfilePane.handleSaveProfile).
     const uploadBanner = useCallback(async (blob: Blob) => {
+        await assertIdentityImageAllowed(blob);
         const { attachmentId, keyB64, nonceB64 } = await uploadEncryptedFile(blob, 'banner.jpg', 'image/jpeg');
         await saveAvatarKey(attachmentId, keyB64, nonceB64);
         await broadcastProfileAvatarKey(attachmentId, keyB64, nonceB64);

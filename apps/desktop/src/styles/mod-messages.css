@@ -1,0 +1,53 @@
+/* Messages builder, scheduled list and the channel info strip. Tokens only. */
+.mmsg{display:flex;flex-direction:column;gap:14px;min-width:0}
+.mmsg-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.mmsg-spacer{flex:1}
+.mmsg-wide{grid-column:1 / -1}
+.mmsg-fields{grid-template-columns:minmax(0,1fr)}
+.mmsg-dim{color:var(--cl-faint)}
+.mmsg-bad,.mmsg-row-sub.mmsg-bad{color:var(--cl-flash-text)}
+.mmsg-uses{display:flex;flex-wrap:wrap;gap:8px}
+.mmsg-savename{flex:1;min-width:160px;margin-right:auto}
+.mmsg-savename .inp{width:100%;min-width:0;box-sizing:border-box}
+.mmsg-btnrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) auto;gap:8px;align-items:center;min-width:0}
+.mmsg-btnrow .inp{width:100%;min-width:0;box-sizing:border-box}
+@container (max-width:520px){ .mmsg-btnrow{grid-template-columns:minmax(0,1fr) auto} .mmsg-btnrow > :nth-child(2){grid-column:1 / -1;grid-row:2} }
+.mmsg-swatches{display:flex;flex-wrap:wrap;gap:10px}
+.mmsg-swatch{width:28px;height:28px;border-radius:999px;border:0;cursor:pointer;background:var(--sw,var(--cl-lume));box-shadow:inset 0 0 0 1px var(--cl-border)}
+.mmsg-swatch[data-on="true"]{box-shadow:0 0 0 2px var(--cl-surface),0 0 0 4px var(--cl-text)}
+.mmsg-swatch:focus-visible{outline:2px solid var(--cl-lume);outline-offset:3px}
+.mmsg-dlg{display:flex;flex-direction:column;gap:12px;padding:20px;min-width:0;max-height:min(80vh,640px);overflow:auto}
+.mmsg-next{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:14px;background:var(--cl-overlay-hover);min-width:0}
+.mmsg-rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.mmsg-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:14px;background:var(--cl-surface);box-shadow:inset 0 0 0 1px var(--cl-border);min-width:0}
+.mmsg-row[data-low="true"]{box-shadow:inset 0 0 0 1.5px var(--cl-flash-text)}
+.mmsg-row-main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 220px}
+.mmsg-row-title{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:800;color:var(--cl-text);overflow-wrap:anywhere}
+.mmsg-row-sub{font-size:12.5px;font-weight:600;color:var(--cl-muted);overflow-wrap:anywhere}
+.mmsg-row-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+
+/* Channel info strip */
+.cis{display:flex;flex-direction:column;gap:0;flex:none;margin:8px 12px 0;border-radius:14px;background:var(--cl-surface);box-shadow:inset 0 0 0 1px var(--cl-border);min-width:0}
+.cis[data-position="bottom"]{margin:0 12px 8px}
+.cis-toggle{display:flex;align-items:center;gap:8px;width:100%;padding:8px 12px;border:0;border-radius:14px;background:none;cursor:pointer;color:var(--cl-text);font:inherit;font-size:13px;font-weight:800;text-align:left}
+.cis-toggle:hover{background:var(--cl-overlay-hover)}
+.cis-toggle:focus-visible{outline:2px solid var(--cl-lume);outline-offset:-2px}
+.cis-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cis-chev{flex:none;color:var(--cl-faint);transition:transform .15s ease}
+.cis-chev[data-open="true"]{transform:rotate(180deg)}
+@media (prefers-reduced-motion:reduce){.cis-chev{transition:none}}
+.cis-body{display:flex;flex-direction:column;gap:8px;padding:0 12px 12px;max-height:40vh;overflow:auto}
+.cis-body .icard{max-width:none}
+.cis-actions{display:flex;justify-content:flex-end}
+.cis-note{margin:0;font-size:12.5px;font-weight:600;color:var(--cl-muted)}
+.cis-link{border:0;background:none;padding:0;font:inherit;font-weight:800;color:var(--cl-lume-text);cursor:pointer}
+.cis-link:hover{text-decoration:underline}
+.cis-skel{height:56px;border-radius:10px;background:var(--cl-overlay-hover)}
+@media (prefers-reduced-motion:no-preference){.cis-skel{animation:mmsg-pulse 1.4s ease-in-out infinite}@keyframes mmsg-pulse{50%{opacity:.5}}}
+.mmsg-pic{display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-width:0}
+.mmsg-pic-name{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--cl-text);min-width:0}
+.mmsg-pic-meta{color:var(--cl-muted);font-variant-numeric:tabular-nums}
+.mmsg-pic-err{display:flex;align-items:flex-start;gap:6px}
+.mmsg-pic-err svg{flex:none;margin-top:2px}
+/* The dialog scrolls as one (max-height above); its buttons stay in view at the bottom, so Schedule is never below the fold at 1000x720. */
+.mmsg-dlg > .mcb-actions{position:sticky;bottom:0;z-index:1;margin:4px -20px -20px;padding:12px 20px;background:var(--deep);border-top:1px solid var(--cl-border)}

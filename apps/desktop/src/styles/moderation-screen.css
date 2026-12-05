@@ -1,0 +1,46 @@
+/* The Moderation screen (components/moderation/ModerationScreen.tsx): the Mod inbox and Lockdown mode as ONE pane with two tabs, laid
+   over the open server's channel list + chat. Tokens only; both themes. z-index out-ranks the channel composer's wrapper (z-50 in
+   ChatPane), so the message box can never show through the Live tab (mark 39). Guarded by ModerationScreen.render.test.ts. */
+
+.mod-screen{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;min-width:0;min-height:0;
+  background:var(--cl-abyss);color:var(--cl-text);font-family:var(--cl-font-body,'Nunito',sans-serif)}
+
+/* Header: shield, title, the two tabs, Lock down, close. */
+.mod-screen-head{flex:none;display:flex;align-items:center;gap:12px;min-width:0;padding:8px 10px 8px 14px;
+  border-bottom:1px solid var(--cl-border);background:var(--cl-deep)}
+.mod-screen-ico{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:8px;color:var(--cl-lume-text);background:var(--cl-lume-tint)}
+.mod-screen[data-lockdown="on"] .mod-screen-ico{color:var(--cl-on-flash);background:var(--cl-flash)}
+.mod-screen-title{margin:0;flex:0 1 auto;min-width:0;max-width:340px;font-family:var(--cl-font-display,'Fredoka',sans-serif);font-size:16px;font-weight:600;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mod-screen-srv{color:var(--cl-muted);font-weight:500}
+
+.mod-screen-tabs{flex:none;display:flex;gap:2px;padding:3px;border-radius:11px;background:var(--cl-sink);box-shadow:inset 0 0 0 1px var(--cl-border)}
+.mod-screen-tab{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 13px;border:0;border-radius:8px;background:none;cursor:pointer;
+  font:inherit;font-size:13px;font-weight:800;color:var(--cl-muted);white-space:nowrap}
+.mod-screen-tab:hover{color:var(--cl-text);background:var(--cl-overlay-hover)}
+.mod-screen-tab.is-on{color:var(--cl-lume-text);background:var(--cl-lume-tint);box-shadow:inset 0 0 0 1px rgb(var(--cl-lume-rgb) / .4)}
+.mod-screen-tab:focus-visible{outline:2px solid var(--cl-lume);outline-offset:1px}
+.mod-screen-count{min-width:18px;height:18px;padding:0 5px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;
+  font-size:10.5px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;color:var(--cl-on-flash);background:var(--cl-flash)}
+.mod-screen-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--cl-flash)}
+
+.mod-screen-actions{margin-left:auto;flex:none;display:flex;align-items:center;gap:6px}
+.mod-screen-x{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:0;border-radius:8px;background:none;color:var(--cl-faint);cursor:pointer}
+.mod-screen-x:hover{background:var(--cl-overlay-hover);color:var(--cl-text)}
+.mod-screen-x:focus-visible{outline:2px solid var(--cl-lume);outline-offset:1px}
+
+/* The lockdown bar: full width under the header, on both tabs (the chat's red bar, re-seated). */
+.ld-bar.mod-screen-ldbar{flex:none;margin:0;border-radius:0;box-shadow:inset 0 -1px 0 rgb(var(--cl-flash-rgb) / .5)}
+
+/* Body: each tab fills it; a tab that was shown once stays mounted, hidden. */
+.mod-screen-body{flex:1;min-width:0;min-height:0;position:relative}
+.mod-screen-panel{position:absolute;inset:0;min-width:0;min-height:0}
+.mod-screen-panel[hidden]{display:none}
+
+/* The app's minimum window (1000 px) leaves this pane ~650 px: the server name gives way first. */
+@media (max-width:1180px){ .mod-screen-srv{display:none} }
+
+@media (forced-colors:active){
+  .mod-screen-tab.is-on{outline:2px solid Highlight}
+  .mod-screen-count,.mod-screen-dot{forced-color-adjust:none}
+}

@@ -44,7 +44,14 @@ import type { CallMediaReport, ChannelSystemMessageEvent } from '@cipherline/sha
 import { jitteredDelay, outageDialDelayMs } from '../utils/netJitter';
 import type { WsHealth } from '../utils/pullCadence';
 import { APP_RESUMED_EVENT, WS_CLOSE_APP_SUSPENDED, dispatchSuspended, toNotice } from '../utils/clientControl';
-import { parseEpochAtSignal } from '../utils/channelKeyDistribution';
+import { parseEpochAtSignal, refineRotationReason } from '../utils/channelKeyDistribution';
+import { MESSAGES_REDACTED_EVENT, SERVER_ROSTER_EVENT, MOD_REPORT_EVENT, MOD_INBOX_EVENT, MOD_CASE_EVENT, parseMessagesRedacted, parseModReport, parseModInbox, parseModCase, AUTOMATION_NOTICE_EVENT, AUTOMATION_PAUSED_EVENT, SCHEDULE_REFILL_EVENT, parseAutomationNotice, parseAutomationPaused, parseScheduleRefill } from '../utils/modEvents';
+import {
+    LOCKDOWN_EVENT, SAFETY_ALERT_EVENT, JOIN_DECISION_EVENT, SAFETY_CHANGED_EVENT,
+    parseLockdown, parseSafetyAlert, parseJoinDecision,
+} from '../utils/safety';
+import { MEMBER_ACTIONED_EVENT, MEMBER_WARNED_EVENT, parseMemberActioned, parseMemberWarned } from '../utils/modState/memberState';
+import { AUTOMOD_PENDING_EVENT, RULESET_EVENT, parseAutomodPending, parseRulesetEvent } from '../utils/rules/rulesEvents';
 import { applyListeningEvent, applyWatchingEvent } from '../utils/integrations/listening';
 import { parseGuestKeyEvent, parseGuestKeyRequestEvent, type GuestKeyEvent, type GuestKeyRequestEvent } from '../utils/guestCallKey';
 import { readTheme } from '../utils/profileTheme';
@@ -52,6 +59,7 @@ import type { CosmeticOptions } from '../utils/profileCosmetics';
 import { netTiming } from '../utils/netTiming';
 import { DISCORD_LINK_CHANGED_EVENT } from '../utils/discordLinkEvents';
 import { sessionRevokedMessage } from '../utils/sessionRevoked';
+import { tapRaidJoin, tapRaidRosterChanged } from '../components/modmode/raidTap';
 
 /** Matches the application-defined close code in the gateway. */
 const WS_CLOSE_UPGRADE_REQUIRED = 4426;
@@ -495,7 +503,7 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
         | { kind: 'progress'; server_id: string; channel_id: string; ts: number }
         // Either a whole import (`import_id`) or one imported author's rows
         // (`import_author_id`: the claimant deleted them, phase 3).
-        | { kind: 'removed'; server_id: string; channel_id: string; import_id?: string; import_author_id?: string; ts: number }
+        | { kind: 'removed'; server_id: string; channel_id: string; import_id?: string; import_author_id?: string; deleted_at?: number; ts: number }
         | null
     >(null);
     /** `import:message_reported` — to the IMPORTER only: a message they imported
@@ -1212,6 +1220,8 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
                         });
                     }
                     if (msg.event === 'server:member_joined') {
+                        tapRaidJoin(msg.data?.server_id, msg.data?.user_id); // live raid view: no-op unless open for this server
+                        if (typeof msg.data?.server_id === 'string') window.dispatchEvent(new CustomEvent(SERVER_ROSTER_EVENT, { detail: { server_id: msg.data.server_id } }));
                         setServerMemberJoinedEvents(prev => [...prev, {
                             server_id: msg.data.server_id,
                             user_id: msg.data.user_id,
@@ -1235,6 +1245,8 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
                         });
                     }
                     if (msg.event === 'server:members_changed') {
+                        tapRaidRosterChanged(msg.data?.server_id);
+                        if (typeof msg.data?.server_id === 'string') window.dispatchEvent(new CustomEvent(SERVER_ROSTER_EVENT, { detail: { server_id: msg.data.server_id } }));
                         setServerMembersChangedEvent({
                             server_id: msg.data.server_id,
                             ts: Date.now(),
@@ -1266,6 +1278,7 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
                             kind: 'removed', server_id: String(msg.data.server_id ?? ''), channel_id: msg.data.channel_id,
                             ...(typeof msg.data.import_id === 'string' ? { import_id: msg.data.import_id } : {}),
                             ...(typeof msg.data.import_author_id === 'string' ? { import_author_id: msg.data.import_author_id } : {}),
+                            ...(Number.isFinite(Date.parse(String(msg.data.deleted_at))) ? { deleted_at: Date.parse(String(msg.data.deleted_at)) } : {}),
                             ts: Date.now(),
                         });
                     }
@@ -1336,12 +1349,96 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
                             ts: Date.now(),
                         }].slice(-EVENT_QUEUE_CAP));
                     }
+                    // Moderator delete-for-everyone (ban clean-up / purge): ids only. Dashboard drops them from
+                    // its message state (utils/modEvents.ts).
+                    if (msg.event === 'channel:messages_redacted') {
+                        const detail = parseMessagesRedacted(msg.data);
+                        if (detail) window.dispatchEvent(new CustomEvent(MESSAGES_REDACTED_EVENT, { detail }));
+                    }
+                    // A member reported something to this server's moderators (sent only to moderators).
+                    if (msg.event === 'server:mod_report') {
+                        const detail = parseModReport(msg.data);
+                        if (detail) window.dispatchEvent(new CustomEvent(MOD_REPORT_EVENT, { detail }));
+                    }
+                    // Mod inbox pokes (moderators only): an automation's "Tell mods", and a moderation case opened / changed.
+                    if (msg.event === 'server:mod_inbox') {
+                        const detail = parseModInbox(msg.data);
+                        if (detail) window.dispatchEvent(new CustomEvent(MOD_INBOX_EVENT, { detail }));
+                    }
+                    // Server Automations (ids only; the words are rendered here from E2EE templates): a welcome / level-up / call-ping notice,
+                    // an automation that paused itself (managers), a recurring message running low (managers' devices top it up).
+                    if (msg.event === 'server:automation_notice') {
+                        const detail = parseAutomationNotice(msg.data);
+                        if (detail) window.dispatchEvent(new CustomEvent(AUTOMATION_NOTICE_EVENT, { detail }));
+                    }
+                    if (msg.event === 'server:automation_paused') {
+                        const detail = parseAutomationPaused(msg.data);
+                        if (detail) window.dispatchEvent(new CustomEvent(AUTOMATION_PAUSED_EVENT, { detail }));
+                    }
+                    if (msg.event === 'server:schedule_refill') {
+                        const detail = parseScheduleRefill(msg.data);
+                        if (detail) window.dispatchEvent(new CustomEvent(SCHEDULE_REFILL_EVENT, { detail }));
+                    }
+                    if (msg.event === 'server:case') {
+                        const detail = parseModCase(msg.data);
+                        if (detail) window.dispatchEvent(new CustomEvent(MOD_CASE_EVENT, { detail }));
+                    }
+                    // Moderation Phase 2 (protection). Window events, like the two above (utils/safety.ts):
+                    //   server:lockdown        every member: banner on / off
+                    //   server:safety_alert    moderators: raid detected, lockdown started, someone waiting to join
+                    //   server:join_decision   the applicant: approved or declined
+                    //   server:safety_changed  managers: another manager edited the settings, refetch
+                    //   server:antinuke_alert  the owner and trusted admins: a moderator went over a limit
+                    // Moderation Phase 3b (rules): a moderator saved a new signed rule set. A POLL TRIGGER (ids and numbers
+                    // only): RulesHost refetches after a random 0-10 s so a large server does not stampede the API.
+                    if (msg.event === 'server:ruleset') {
+                        const detail = parseRulesetEvent(msg.data);
+                        if (detail) window.dispatchEvent(new CustomEvent(RULESET_EVENT, { detail }));
+                    }
+                    // Moderation 5.3 (automod on moderators' devices): a new flag is waiting. A POLL TRIGGER ({server_id} only, sent to
+                    // the moderators who switched automod on): the verifier host claims the work (utils/rules/automodVerifierHost.ts).
+                    if (msg.event === 'server:automod_pending') {
+                        const detail = parseAutomodPending(msg.data);
+                        if (detail) window.dispatchEvent(new CustomEvent(AUTOMOD_PENDING_EVENT, { detail }));
+                    }
+                    // The member experience (SPEC section 9): what moderation did to ME. Sent only to me. Validated here, then
+                    // published on the window bus for MemberStateHost (components/modstate), which owns every consequence.
+                    if (msg.event === 'member:actioned') {
+                        const detail = parseMemberActioned(msg.data);
+                        if (detail) window.dispatchEvent(new CustomEvent(MEMBER_ACTIONED_EVENT, { detail }));
+                    }
+                    if (msg.event === 'member:warned') {
+                        const detail = parseMemberWarned(msg.data);
+                        if (detail) window.dispatchEvent(new CustomEvent(MEMBER_WARNED_EVENT, { detail }));
+                    }
+                    if (msg.event === 'server:lockdown') {
+                        const detail = parseLockdown(msg.data);
+                        if (detail) window.dispatchEvent(new CustomEvent(LOCKDOWN_EVENT, { detail }));
+                    }
+                    if (msg.event === 'server:safety_alert') {
+                        const detail = parseSafetyAlert(msg.data);
+                        if (detail) window.dispatchEvent(new CustomEvent(SAFETY_ALERT_EVENT, { detail }));
+                    }
+                    if (msg.event === 'server:join_decision') {
+                        const detail = parseJoinDecision(msg.data);
+                        if (detail) window.dispatchEvent(new CustomEvent(JOIN_DECISION_EVENT, { detail }));
+                    }
+                    if (msg.event === 'server:safety_changed') {
+                        const detail = parseSafetyAlert({ ...(msg.data ?? {}), kind: 'settings_changed' });
+                        if (detail) window.dispatchEvent(new CustomEvent(SAFETY_CHANGED_EVENT, { detail }));
+                    }
+                    if (msg.event === 'server:antinuke_alert') {
+                        const d = msg.data ?? {};
+                        if (typeof d.server_id === 'string') window.dispatchEvent(new CustomEvent(SAFETY_ALERT_EVENT, { detail: { server_id: d.server_id, kind: 'antinuke', action: String(d.action ?? ''), blocked: !!d.blocked } }));
+                    }
                     if (msg.event === 'server:channel_key_rotation_needed') {
                         const epochAtSignal = parseEpochAtSignal(msg.data.epoch_at_signal);
                         setChannelKeyRotationEvents(prev => [...prev, {
                             server_id:  msg.data.server_id,
                             channel_id: msg.data.channel_id,
-                            reason:     msg.data.reason,
+                            // A kick / ban is told apart from a voluntary leave (API: `cause`), so the epoch is
+                            // RECORDED as member_kicked / member_banned instead of collapsing to member_left.
+                            reason:     refineRotationReason(msg.data.reason, msg.data.cause),
                             ...(epochAtSignal !== undefined ? { epoch_at_signal: epochAtSignal } : {}),
                             ts: Date.now(),
                         }].slice(-EVENT_QUEUE_CAP));

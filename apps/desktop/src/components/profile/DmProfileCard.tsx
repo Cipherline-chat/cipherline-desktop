@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FriendStatusEntry } from '../../hooks/useUserStatus';
 import { useProfileActivity } from '../../hooks/useProfileActivity';
-import { fetchProfile as fetchProfileCached, peekProfile, __profilePrefetchTuning, type PublicProfile } from '../../utils/profileCache';
-import { lookupUserBannerId } from '../../utils/peerIdentityCache';
+import { fetchProfile as fetchProfileCached, profileErrorText, peekProfile, __profilePrefetchTuning, type PublicProfile } from '../../utils/profileCache';
+import { lookupUserBannerId, lookupUserName } from '../../utils/peerIdentityCache';
 import { formatLastSeen } from '../../utils/formatLastSeen';
 import { anniversaryYearsFor } from '../../utils/profileMoments';
 import { isFriendsOnly } from '../../utils/profileVisibility';
@@ -54,8 +54,8 @@ export const DmProfileCard: React.FC<{
         setError(null);
         try {
             setProfile(await fetchProfileCached(userId, token, { maxAgeMs: __profilePrefetchTuning.FRESH_MS }));
-        } catch {
-            if (!cached) setError('Could not load profile.');
+        } catch (e) {
+            if (!cached) setError(profileErrorText(e));
         } finally {
             setLoading(false);
         }
@@ -99,7 +99,8 @@ export const DmProfileCard: React.FC<{
             loading={loading}
             error={error}
             onRetry={() => void load()}
-            presence={profile ? <ProfilePresence entry={entry} userId={userId} onMobile={onMobile} lastSeen={lastSeen} /> : null}
+            fallbackName={fallbackName || lookupUserName(userId)}
+            presence={profile || status ? <ProfilePresence entry={entry} userId={userId} onMobile={onMobile} lastSeen={lastSeen} /> : null}
             activities={activities}
             avatarBadge={!loading && <ProfileAvatarBadge entry={entry} onMobile={onMobile} />}
             brief

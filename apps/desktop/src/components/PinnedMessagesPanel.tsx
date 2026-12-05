@@ -431,7 +431,7 @@ const PinnedMessagesPanel: React.FC<PinnedMessagesPanelProps> = ({
                                             onClick={() => {
                                                 const snippet = textContent
                                                     ?? (filename ? `[Attachment: ${filename}, sent ${ts}]` : undefined);
-                                                onReport(msg.sender_user_id, senderName, snippet, { content: msg.content, franking: msg.franking, sender_user_id: msg.sender_user_id, attachmentUrl: objUrl ?? null });
+                                                onReport(msg.sender_user_id, senderName, snippet, { content: msg.content, franking: msg.franking, sender_user_id: msg.sender_user_id, attachmentUrl: objUrl ?? null, id: msg.id });
                                             }}
                                             tooltip="Report"
                                         >

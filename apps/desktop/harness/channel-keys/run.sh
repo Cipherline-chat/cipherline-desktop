@@ -17,7 +17,18 @@
 # Results: out/summary-<mode>.jsonl (pass/fail per scenario), out/results-<mode>.jsonl
 # (every run), out/run.out, out/logs/. `CKH_KEEP_STACK=1` leaves the containers up.
 # Knobs: CKH_HOLDERS (15), CKH_CHANNELS (20), CKH_EPOCHS (15), CKH_OBSERVE_MS (100000),
-# CKH_REPLICAS (1; 2 = two API processes per mode).
+# CKH_REPLICAS (1; 2 = two API processes per mode), CKH_AWAY_MS (150000; asker-offline only).
+#
+# `all` = the six join scenarios plus `unopenable-copy` (the 2026-10-09 outage
+# case). `asker-offline` (prod's load pattern) runs by name only and one mode at
+# a time (`run.sh before asker-offline 1`, then `after`): both APIs share one
+# Redis and would take each other's reminders.
+#
+# The key load cut (apps/api/src/servers/key-untried.ts) is OFF unless the
+# switch is given. To run the `after` API with both rules on:
+#   KEY_UNTRIED_CONFIG='{"skip":"on","hide":"on","servers":"*","since":"2026-01-01T00:00:00Z"}' run.sh both all 2
+# The harness API runs in development mode, which creates the stamp columns and
+# the index from the entity, so the collected stamp is always on for `after`.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WHICH="${1:-after}"; SCEN="${2:-all}"; RUNS="${3:-5}"

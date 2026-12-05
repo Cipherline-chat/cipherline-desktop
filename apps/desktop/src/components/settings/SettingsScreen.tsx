@@ -8,7 +8,7 @@ import { useEggCalendar } from '../../hooks/useEasterEggs';
 import { revealSetting } from './revealSetting';
 import { ProfilePane } from './panes/ProfilePane';
 import { resolveSettingsTarget, type SettingsTarget } from './paneAliases';
-import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
+import { UnsavedChangesContext, useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
 import { useEscape } from '../../hooks/useEscape';
 import { setOccluded } from '../../utils/idleMotion';
 import { endSettingsThemePreview } from '../../theme/engine';
@@ -299,6 +299,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             className={windowed ? `sd-veil${closing ? ' sd-closing' : ''}` : undefined}
             onClick={windowed ? (e) => { if (e.target === e.currentTarget) requestClose(); } : undefined}
         >
+            <UnsavedChangesContext.Provider value={unsaved.context}>
             <div className={`sd-root${windowed ? ' sd-win' : ''}${arrived ? ' sd-arrived' : ''}${closing ? ' sd-closing' : ''}${isAbyss ? ' sd-z-abyss' : ''}`}>
                 <SeaBackdrop zone={zone} />
 
@@ -367,6 +368,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 </div>
                 {unsaved.dialog}
             </div>
+            </UnsavedChangesContext.Provider>
         </div>
     );
 };

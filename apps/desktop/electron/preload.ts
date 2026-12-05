@@ -713,6 +713,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     perfBreadcrumb: (name: string, detail: string): void => {
         ipcRenderer.send('perf:breadcrumb', String(name).slice(0, 48), String(detail).slice(0, 240));
     },
+    /** True when a renderer died with 0xC000001D recently (electron/crash-strike.ts): the camera stays off hardware codecs. */
+    cameraHwCrashStrike: (): Promise<boolean> => ipcRenderer.invoke('camera:hw-crash-strike'),
     /** "Run a 60-second freeze capture": main lowers its stall threshold to
      *  100 ms and samples process CPU/memory every 2 s for `ms`. */
     perfStartCapture: (ms?: number): Promise<void> => ipcRenderer.invoke('perf:start-capture', ms),
@@ -1427,6 +1429,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
         userId: string, approverDeviceId: string, linkId: string, newIdentityKeyB64: string | null, ts: number,
     ): Promise<{ identityPub: string; sig: string } | null> =>
         ipcRenderer.invoke('crypto:link-approval-sign', userId, approverDeviceId, linkId, newIdentityKeyB64, ts),
+    /** Sign the exact bytes the rules engine's `signingBytes()` produced for a server rule set (moderation Phase 3b).
+     *  Main refuses anything without the rule-set domain prefix. Returns the signature + this device's PUBLIC identity key. */
+    signRuleSet: (bytesB64: string): Promise<{ identityPub: string; sig: string } | null> =>
+        ipcRenderer.invoke('crypto:ruleset-sign', bytesB64),
     getRecoveryCommitment: (userId: string, deviceId: string, ts: number): Promise<{ recoveryPub: string; identityPub: string; sig: string } | null> =>
         ipcRenderer.invoke('crypto:recovery-commitment', userId, deviceId, ts),
     proveRecoveryKey: (
@@ -1576,3 +1582,38 @@ contextBridge.exposeInMainWorld('audioEngine', {
 });
 ipcRenderer.on('audio-engine:port', (e) => { window.postMessage({ kind: 'cl:audio-engine-port' }, '*', [...e.ports]); });
 ipcRenderer.on('audio-engine:exit', (_e, x) => { window.postMessage({ kind: 'cl:audio-engine-exit', reason: typeof x?.reason === 'string' ? x.reason.slice(0, 40) : 'exit' }, '*'); });
+
+// "Connect an AI assistant" (MCP bridge, electron/mcp/*; docs/plans/mod-phase5b-mcp.md). The page can turn the feature on and off,
+// answer a connection prompt, decide a change-set review (Apply / Reject: main only accepts the exact fingerprint the review showed), and run the
+// ops main asks it to (the renderer is the executor: main never holds the JWT). Writes reach the API only after the user's Apply click.
+// Every call is origin-checked by installIpcSenderGuard and argument-validated in main (electron/mcp/mcp-ipc-args.ts).
+contextBridge.exposeInMainWorld('aiAssistant', {
+    getState: (): Promise<unknown> => ipcRenderer.invoke('mcp:get-state'),
+    setEnabled: (enabled: boolean, userId: string): Promise<unknown> => ipcRenderer.invoke('mcp:set-enabled', enabled, userId),
+    bindAccount: (userId: string): Promise<unknown> => ipcRenderer.invoke('mcp:bind-account', userId),
+    signedOut: (): Promise<unknown> => ipcRenderer.invoke('mcp:signed-out'),
+    decide: (id: number, decision: 'allow' | 'remember' | 'deny'): Promise<boolean> => ipcRenderer.invoke('mcp:decide', id, decision),
+    getReviews: (): Promise<unknown> => ipcRenderer.invoke('mcp:get-reviews'),
+    decideChangeSet: (id: string, decision: 'approve' | 'reject', fingerprint: string, reason?: string, leaveOut?: string[]): Promise<unknown> => ipcRenderer.invoke('mcp:decide-change-set', id, decision, fingerprint, reason ?? null, leaveOut ?? []),
+    decideConsent: (id: number, decision: 'allow' | 'deny'): Promise<boolean> => ipcRenderer.invoke('mcp:decide-consent', id, decision),
+    forget: (name: string): Promise<unknown> => ipcRenderer.invoke('mcp:forget', name),
+    writeClaudeConfig: (): Promise<unknown> => ipcRenderer.invoke('mcp:write-claude-config'),
+    disconnect: (id: number | 'all'): Promise<number> => ipcRenderer.invoke('mcp:disconnect', id),
+    setNoAiChanges: (serverId: string, blocked: boolean): Promise<unknown> => ipcRenderer.invoke('mcp:set-no-ai-changes', serverId, blocked),
+    execResult: (requestId: string, envelope: unknown): Promise<boolean> => ipcRenderer.invoke('mcp:exec-result', requestId, envelope),
+    onState: (cb: (s: unknown) => void): (() => void) => {
+        const h = (_e: unknown, s: unknown) => cb(s);
+        ipcRenderer.on('mcp:state', h);
+        return () => { ipcRenderer.removeListener('mcp:state', h); };
+    },
+    onReviews: (cb: (reviews: unknown[]) => void): (() => void) => {
+        const h = (_e: unknown, r: unknown) => cb(Array.isArray(r) ? r : []);
+        ipcRenderer.on('mcp:reviews', h);
+        return () => { ipcRenderer.removeListener('mcp:reviews', h); };
+    },
+    onExec: (cb: (req: { request_id: string; op: string; args: Record<string, unknown> }) => void): (() => void) => {
+        const h = (_e: unknown, req: { request_id: string; op: string; args: Record<string, unknown> }) => cb(req);
+        ipcRenderer.on('mcp:exec', h);
+        return () => { ipcRenderer.removeListener('mcp:exec', h); };
+    },
+});

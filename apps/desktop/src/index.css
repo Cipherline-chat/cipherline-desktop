@@ -2072,6 +2072,17 @@ button,.cl-btn,.cl-toggle,.cl-check,.cl-radio,.cl-seg,.cl-selt,.cl-selm,.cl-pill
   letter-spacing: .02em;
   font-variant-numeric: tabular-nums;
 }
+/* Moderator-copy disclosure chip (ModCopyChip): the full sentence where the header has room, a short form on narrow windows, always one line. */
+.mc-chip { cursor: pointer; max-width: 100%; min-width: 0; white-space: nowrap; }
+.mc-chip-long, .mc-chip-short { overflow: hidden; text-overflow: ellipsis; }
+.mc-chip-short { display: none; }
+/* Channel header: the NAME wins. The chips drop to their icon below 1700px wide and never go under 24px, so the name keeps its room; the full text stays the accessible name and tooltip. */
+.cl-chan-headname { flex: 0 1 auto; min-width: 6ch; } /* a plain length: a percentage here is ignored when the header is sized from its content */
+.cl-chan-hchip { flex: 0 0 auto; min-width: 24px; overflow: hidden; border-radius: 999px; }
+.cl-chan-hchip .mc-chip { max-width: none; }
+.cl-chan-hchip button:focus-visible { outline-offset: -2px; }
+@media (max-width: 1699px) { .mc-chip-long, .mc-chip-short, .cl-chan-hlabel { display: none; } }
+.mc-chip:focus-visible { outline: 2px solid var(--cl-glow-text); outline-offset: 2px; }
 .cl-chan-topic {
   display: block;
   max-width: 100%;

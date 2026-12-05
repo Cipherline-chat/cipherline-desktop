@@ -49,6 +49,7 @@ function hasRealName(user: OnboardingUser | null): boolean {
     return !TEMP_NAME_RE.test(user.username);
 }
 
+import { isExplicitImageError } from '../../../utils/explicitBlur/sharedAssetGate';
 function apiMessage(e: unknown): string | null {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const m = (e as any)?.response?.data?.message;
@@ -273,7 +274,7 @@ export const ProfileStep: React.FC<StepProps> = ({ deps, flow, setFlow, reducedM
             });
             onNext();
         } catch (e) {
-            if (mounted.current) setSaveError(apiMessage(e) || 'Couldn’t save your profile. Check your connection and try again.');
+            if (mounted.current) setSaveError(apiMessage(e) || (isExplicitImageError(e) ? e.message : 'Couldn’t save your profile. Check your connection and try again.'));
         } finally {
             if (mounted.current) setBusy(false);
         }

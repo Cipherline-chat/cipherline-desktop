@@ -22,20 +22,39 @@ import { setErrorTap } from '../diagnostics/recentErrors';
 import { webrtcRing } from '../diagnostics/webrtcRing';
 import { getScreenShareSession } from '../screenShareDiagnostics';
 import { enumish } from './sanitize';
+import type { SenderVerdict } from '../senderTrust';
 import { isBetaActive, reportBeta } from './reporter';
 import { getActiveCallSummary } from './callSession';
 
 /** A renderer stall at least this long is an app_freeze (the perf log keeps everything ≥ 200 ms). */
 export const APP_FREEZE_MS = 1_000;
 
+/**
+ * The sender-trust verdicts a refused channel key can carry (utils/senderTrust.ts SenderVerdict),
+ * plus 'none' for "no verdict at all". Closed set: the verdict is read back out of the refusal's
+ * message by exact match, so nothing else in that message can leave the device through it.
+ */
+const KEY_REJECTION_VERDICTS = ['ok', 'first_contact', 'key_changed', 'unrecognized_verified', 'new_device', 'unattributed'] as const satisfies readonly SenderVerdict[];
+
+/** Which verdict made channelKeyPull refuse a distributor's key: "...(<verdict>)", or 'none'. */
+export function keyRejectionVerdict(message: string | undefined): (typeof KEY_REJECTION_VERDICTS)[number] | 'none' {
+    const m = /\(([a-z_]+)\)$/.exec((message ?? '').trim());
+    const v = m?.[1];
+    return (KEY_REJECTION_VERDICTS as readonly string[]).includes(v ?? '') ? v as (typeof KEY_REJECTION_VERDICTS)[number] : 'none';
+}
+
 /** Delivery-diagnostics failure → beta event. Exported for tests. */
-export function deliveryEntryToBeta(entry: Pick<DiagnosticEntry, 'kind' | 'code' | 'ctx'>): { kind: Parameters<typeof reportBeta>[0]; detail: Record<string, unknown> } | null {
+export function deliveryEntryToBeta(entry: Pick<DiagnosticEntry, 'kind' | 'code' | 'ctx'> & { message?: string }): { kind: Parameters<typeof reportBeta>[0]; detail: Record<string, unknown> } | null {
     const code = enumish(entry.code);
     const status = typeof entry.ctx?.status === 'number' ? entry.ctx.status : undefined;
     const base = { ...(code ? { code } : {}), ...(status !== undefined ? { status } : {}) };
     switch (entry.kind) {
         case 'message_decrypt': return { kind: 'key_decrypt_failed', detail: { scope: 'dm', ...base } };
-        case 'channel_key_decrypt': return { kind: 'key_decrypt_failed', detail: { scope: 'channel_key', ...base } };
+        case 'channel_key_decrypt': return {
+            kind: 'key_decrypt_failed',
+            // A distributor refusal also says WHICH identity/pin verdict caused it (closed set above).
+            detail: { scope: 'channel_key', ...base, ...(code === 'KEY_DISTRIBUTOR_REJECTED' ? { verdict: keyRejectionVerdict(entry.message) } : {}) },
+        };
         case 'message_process': {
             // A message that decrypted but could not be shown or applied
             // (utils/unshowableContent.ts): counted by reason + content type

@@ -1,4 +1,6 @@
 import { useSpeakerPromotion } from '../hooks/useSpeakerPromotion';
+import { ListeningOnlyPill } from './modstate/ListeningOnly';
+import { useListeningOnlyUntil } from '../hooks/useListeningOnlyUntil';
 import { useEchoDetection } from '../hooks/useEchoDetection';
 import { ECHO_PROMPT_COPY } from '../utils/echoPrompt';
 import { applyPromotion as applyPromotionShared } from '../utils/overflowPriority';
@@ -300,6 +302,8 @@ interface SidebarConferenceProps {
      *  permission" cue instead of a control that silently fails to unmute.
      *  Undefined for DM/group calls (no per-channel permission concept). */
     channelPermissions?: bigint;
+    /** The server this call belongs to (null for a DM / group call): lets the call say "Listening only until..." while I am timed out there. */
+    callServerId?: string | null;
     /** Small in-call encryption indicator (amber warning only — the steady-
      *  state "Encrypted" pill was removed 2026-09-08, see the render site
      *  below; the Huddle channel row now carries that). CallPane only ever
@@ -438,7 +442,7 @@ function cameraGpuVendors(): Promise<readonly { vendor: string }[] | null> {
 
 export const SidebarConference = ({
     token, onLeave, onInactivityWarning, localAvatarUrl, activeChatAvatarUrl, activeChatUserId, activeChatTitle, sessionId, isGroup, noRinging, isHuddle, onFocusedStreamChange, voice, memberRoleColors,
-    memberAvatarMap, canServerMute, onServerMuteTrack, channelPermissions, encryptionIndicatorMode, unencryptedIdentities,
+    memberAvatarMap, canServerMute, onServerMuteTrack, channelPermissions, callServerId, encryptionIndicatorMode, unencryptedIdentities,
     initialMuted, initialDeafened, instantEnter,
 }: SidebarConferenceProps) => {
     // ── In-call permission flags (P13) ──────────────────────────────────────
@@ -448,6 +452,7 @@ export const SidebarConference = ({
     // permissive (true) when channelPermissions is undefined — either we're in
     // a DM/group call or per-channel perms haven't loaded yet; LiveKit is the
     // safety net.
+    const listeningOnlyUntil = useListeningOnlyUntil(callServerId);
     const canSpeak       = channelPermissions === undefined
                            || !!(channelPermissions & Permissions.SPEAK);
     const canVideo       = channelPermissions === undefined
@@ -7690,6 +7695,7 @@ export const SidebarConference = ({
                             <CallEncryptionIndicator mode="degraded" />
                         ) : null}
                         {localServerMutedAudio && <ServerMutedNotice selfMuted={selfMutedChoice} />}
+                        {listeningOnlyUntil !== null && <ListeningOnlyPill until={listeningOnlyUntil} />}
                         <ControlBar
                             localParticipant={localParticipant}
                             isLocalDeafened={isDeafenedForUi}
@@ -7716,6 +7722,7 @@ export const SidebarConference = ({
                             canSpeak={canSpeak}
                             canVideo={canVideo}
                             canScreenShare={canScreenShare}
+                            timeoutUntil={listeningOnlyUntil}
                             serverMutedAudio={localServerMutedAudio}
                             selfMutedChoice={selfMutedChoice}
                             serverMutedVideo={localServerMutedVideo}

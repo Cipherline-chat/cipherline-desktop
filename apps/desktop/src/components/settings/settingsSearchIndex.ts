@@ -159,6 +159,7 @@ export const SETTINGS_INDEX: Record<PaneId, SettingsIndexEntry[]> = {
     ],
     advanced: [
         { label: 'Update channel', keywords: ['staging', 'stable', 'beta', 'version'] },
+        { label: 'Connect an AI assistant', keywords: ['ai', 'assistant', 'claude', 'mcp', 'chatgpt', 'llm', 'model context protocol', 'ai access', 'no ai changes', 'bridge'] },
         { label: 'Report a problem', keywords: ['bug', 'bug report', 'feedback', 'support', 'help', 'crash', 'issue', 'diagnostics', 'fps', 'lag'] },
         { label: 'Automatically send crash reports', keywords: ['crash reports', 'telemetry', 'auto send'] },
         { label: 'Delivery diagnostics', keywords: ['debug', 'message delivery', 'logs'] },

@@ -13,7 +13,7 @@ import { fileURLToPath } from 'url';
  * loading (see the Electron `page-title-updated` docs), so even a correct
  * `title` option on `mainWindow` was overwritten the moment the renderer
  * painted. `app.setName('Cipherline')` and `app.setAppUserModelId(...)`
- * (both present and correct in `main.ts`) govern OS notification attribution
+ * (both correct, applied by `electron/app-identity-init.ts`) govern OS notification attribution
  * and Windows taskbar grouping / jump-list identity respectively — NEITHER
  * one feeds the per-window title text a user hovers over.
  *
@@ -27,6 +27,7 @@ const MAIN_TS = path.resolve(here, '..', '..', 'electron', 'main.ts');
 const INDEX_HTML = path.resolve(here, '..', '..', 'index.html');
 const PACKAGE_JSON = path.resolve(here, '..', '..', 'package.json');
 const ANNOTATION_OVERLAY_TS = path.resolve(here, '..', '..', 'electron', 'annotation-overlay.ts');
+const APP_IDENTITY_TS = path.resolve(here, '..', '..', 'electron', 'app-identity.ts');
 
 /** The source text of the `new BrowserWindow({...})` call whose opening line
  * contains `marker` (e.g. an adjacent variable assignment or comment), found
@@ -108,22 +109,29 @@ describe('the app window is titled "Cipherline", not the npm workspace name', ()
         // These govern OS notification attribution and Windows taskbar
         // GROUPING/jump-list identity — a separate mechanism from the window
         // title text, and a separate bug if missing or mismatched.
-        expect(main).toMatch(/app\.setName\('Cipherline'\)/);
-        expect(main).toMatch(/app\.setAppUserModelId\('com\.cipherline\.desktop'\)/);
+        //
+        // Since 2026-12-02 both are applied by `electron/app-identity-init.ts`,
+        // which is main.ts's FIRST import, not inline in main.ts. Naming the app
+        // ~200 lines in let the crash reporter fix the userData folder as
+        // "desktop" first (0.1.10-staging.310). `electron/app-identity.test.ts`
+        // pins the import order; this checks the values and that the init runs
+        // before the app is ready.
+        const identity = fs.readFileSync(APP_IDENTITY_TS, 'utf8');
+        expect(identity).toMatch(/APP_NAME = 'Cipherline'/);
+        expect(identity).toMatch(/APP_USER_MODEL_ID = 'com\.cipherline\.desktop'/);
+        expect(identity).toMatch(/app\.setName\(APP_NAME\)/);
+        expect(identity).toMatch(/app\.setAppUserModelId\(APP_USER_MODEL_ID\)/);
 
-        const setNameIdx = main.indexOf("app.setName('Cipherline')");
-        const setAumidIdx = main.indexOf("app.setAppUserModelId('com.cipherline.desktop')");
+        const initImportIdx = main.indexOf("import './app-identity-init';");
         // `app.whenReady()` also appears inside earlier comments referencing
         // it, so anchor on the actual call site (`.then(` immediately after)
         // rather than the first textual occurrence.
         const whenReadyIdx = main.indexOf('app.whenReady().then(');
-        expect(setNameIdx).toBeGreaterThan(-1);
-        expect(setAumidIdx).toBeGreaterThan(-1);
+        expect(initImportIdx).toBeGreaterThan(-1);
         expect(whenReadyIdx).toBeGreaterThan(-1);
         // AppUserModelId must be set before the app is ready on Windows, or
         // the OS may have already bucketed the process under a default id.
-        expect(setNameIdx).toBeLessThan(whenReadyIdx);
-        expect(setAumidIdx).toBeLessThan(whenReadyIdx);
+        expect(initImportIdx).toBeLessThan(whenReadyIdx);
     });
 
     it('package.json build.productName is "Cipherline" (top-level "name" is the npm workspace id and must stay "desktop"; there is no top-level "productName")', () => {

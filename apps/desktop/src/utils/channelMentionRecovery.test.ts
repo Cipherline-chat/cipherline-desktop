@@ -186,13 +186,17 @@ describe('REGRESSION — owner report 2026-10-11: @mention on an @mentions-only 
 });
 
 describe('decision table: notification level × mention type × channel active/inactive × key available/late', () => {
-    type Kind = 'plain' | 'user-me' | 'user-other' | 'everyone-text' | 'here-text' | 'everyone-flag' | 'role-mine' | 'role-not-mine';
+    type Kind = 'plain' | 'user-me' | 'user-other' | 'everyone-text' | 'here-text' | 'everyone-forged' | 'here-forged' | 'everyone-flag' | 'role-mine' | 'role-not-mine';
     const bodies: Record<Kind, { text: string; flag?: boolean; mention: boolean }> = {
         'plain':          { text: 'just chatting', mention: false },
         'user-me':        { text: MENTION_ME, mention: true },
         'user-other':     { text: `<@u:${OTHER}:them> hi`, mention: false },
-        'everyone-text':  { text: '@everyone standup', mention: true },
-        'here-text':      { text: '@here standup', mention: true },
+        // An honest app sends the text together with the server-checked flag.
+        'everyone-text':  { text: '@everyone standup', flag: true, mention: true },
+        'here-text':      { text: '@here standup', flag: true, mention: true },
+        // A modified app writes the text without the flag (the server refuses the flag without MENTION_EVERYONE): no ping.
+        'everyone-forged': { text: '@everyone standup', mention: false },
+        'here-forged':    { text: '@here standup', mention: false },
         'everyone-flag':  { text: 'standup', flag: true, mention: true },
         'role-mine':      { text: `<@r:${MY_ROLE}:mods> ping`, mention: true },
         'role-not-mine':  { text: `<@r:${NOT_MY_ROLE}:admins> ping`, mention: false },

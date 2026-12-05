@@ -113,6 +113,8 @@ describe('foldChannelHistory', () => {
         expect(ids(out)).toEqual(['a']);
         expect(textOf(out, 'a')).toBe('after');
         expect(out[0].edited).toBe(true);
+        // Server rules flag the row that holds the text: the edit's own row (hooks/useReceiverRules.ts).
+        expect(out[0]).toMatchObject({ last_edit_id: 'e1', last_edit_at: new Date(5 * 60_000).toISOString() });
     });
 
     it('applies a delete and drops the delete envelope', () => {
@@ -631,5 +633,25 @@ describe('instant send: the server copy of our own pending row', () => {
         expect(out).toHaveLength(2);
         expect(out.map(m => m.id)).toEqual(['m1', 'srv-7']);
         expect(out[1].send_state).toBeUndefined();
+    });
+});
+
+describe('foldChannelHistory — imported row claim refresh', () => {
+    const marked = (claimed: string | null, author = 'a1'): ChannelRow => ({
+        ...msg('imp', 1),
+        import_mark: { import_id: 'i1', import_author_id: author, claimed_user_id: claimed },
+    } as ChannelRow);
+    const claimantOf = (rows: ChannelRow[]) => (rows.find(r => r.id === 'imp') as { import_mark?: { claimed_user_id?: string | null } }).import_mark?.claimed_user_id;
+
+    it('takes a claim made after the row was cached (the claimant can then delete it)', () => {
+        expect(claimantOf(foldChannelHistory([marked(null)], [marked('me')]))).toBe('me');
+    });
+    it('drops a claim that was released', () => {
+        expect(claimantOf(foldChannelHistory([marked('me')], [marked(null)]))).toBeNull();
+    });
+    it('never moves a row to a different author or onto an unmarked cached row', () => {
+        expect(claimantOf(foldChannelHistory([marked(null, 'a1')], [marked('me', 'a2')]))).toBeNull();
+        const plain = foldChannelHistory([msg('imp', 1)], [marked('me')]);
+        expect((plain[0] as { import_mark?: unknown }).import_mark).toBeUndefined();
     });
 });

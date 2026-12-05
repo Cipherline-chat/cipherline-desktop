@@ -109,3 +109,17 @@ describe('buildDeleteConfirmCopy - client-only lines', () => {
         expect(buildDeleteConfirmCopy({ isOwnMessage: true }).title).toBe('Delete this message?');
     });
 });
+
+describe('buildDeleteConfirmCopy - moderator copy of removed messages (D4)', () => {
+    it('tells a moderator, before they act, that a copy is kept and for how long', () => {
+        const c = buildDeleteConfirmCopy({ isOwnMessage: false, keepsCopyDays: 30 });
+        expect(c.hint).toMatch(/copy stays in the mod log for 30 days/);
+        expect(c.hint).toMatch(/shift/i); // the bypass tip is still there
+    });
+    it('never says it on your OWN delete, even if a stale value is passed (a member\'s own delete is never copied)', () => {
+        expect(buildDeleteConfirmCopy({ isOwnMessage: true, keepsCopyDays: 30 }).hint).toBe('Shift-click to skip');
+    });
+    it('control: no copy kept (not covered / null / 0) leaves the original hint', () => {
+        for (const v of [undefined, null, 0]) expect(buildDeleteConfirmCopy({ isOwnMessage: false, keepsCopyDays: v }).hint).toBe('Shift-click to skip');
+    });
+});

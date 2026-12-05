@@ -305,6 +305,8 @@ interface CallPaneProps {
      *  Forwarded to SidebarConference → ControlBar so SPEAK / VIDEO / SCREEN_SHARE
      *  controls are pre-disabled when denied. Undefined for DM/group calls. */
     channelPermissions?: bigint;
+    /** The server this call belongs to (null for DM / group calls): lets the call say "Listening only until..." while timed out there. */
+    callServerId?: string | null;
     /** Small in-call encryption indicator, forwarded to SidebarConference.
      *  CallPane only ever mounts once a real key is in hand (Dashboard's mount
      *  gate refuses an empty one), so this is always 'connected' or 'degraded'
@@ -654,6 +656,7 @@ export const CallPane = ({
     onServerMuteTrack,
     isActive = true,
     channelPermissions,
+    callServerId,
     encryptionIndicatorMode,
     onRemoteEncryptionChange,
     failureTitle,
@@ -1366,6 +1369,7 @@ export const CallPane = ({
                         onServerMuteTrack={onServerMuteTrack ? stableOnServerMuteTrack : undefined}
                         isActive={isActive}
                         channelPermissions={channelPermissions}
+                        callServerId={callServerId}
                         encryptionIndicatorMode={encryptionIndicatorMode}
                         unencryptedIdentities={remoteEncryption.unencryptedIdentities}
                     />}
@@ -1440,7 +1444,7 @@ export const HANDOVER_MIC_WAIT_MS = 1000;
  *  it through its own hooks (useParticipants, contexts), unaffected. */
 const MemoSidebarConference = React.memo(SidebarConference);
 
-const CallSidebarPortal = ({ apiToken, onLeave, onInactivityWarning, localAvatarUrl, activeChatAvatarUrl, activeChatUserId, activeChatTitle, sessionId, isGroup, noRinging, isHuddle, onFocusedStreamChange, voice, memberRoleColors, memberAvatarMap, canServerMute, onServerMuteTrack, isActive, channelPermissions, encryptionIndicatorMode, unencryptedIdentities, initialMuted, initialDeafened, instantEnter, onSeedConsumed }: { initialMuted?: boolean, initialDeafened?: boolean, instantEnter?: boolean, onSeedConsumed?: () => void, apiToken: string, onLeave: (wasLastPerson?: boolean, deliberate?: boolean) => void, onInactivityWarning?: (active: boolean) => void, localAvatarUrl?: string, activeChatAvatarUrl?: string, activeChatUserId?: string, activeChatTitle?: string, sessionId?: string, isGroup?: boolean, noRinging?: boolean, isHuddle?: boolean, onFocusedStreamChange?: (active: boolean) => void, voice?: VoiceSettingsHook, memberRoleColors?: Record<string, string | null>, memberAvatarMap?: Record<string, string | null>, canServerMute?: boolean, onServerMuteTrack?: (targetUserId: string, trackType: 'audio' | 'video' | 'screenshare' | 'deafen', muted: boolean) => void, isActive?: boolean, channelPermissions?: bigint, encryptionIndicatorMode: Extract<CallEncryptionIndicatorMode, 'connected' | 'degraded'>, unencryptedIdentities?: string[] }) => {
+const CallSidebarPortal = ({ apiToken, onLeave, onInactivityWarning, localAvatarUrl, activeChatAvatarUrl, activeChatUserId, activeChatTitle, sessionId, isGroup, noRinging, isHuddle, onFocusedStreamChange, voice, memberRoleColors, memberAvatarMap, canServerMute, onServerMuteTrack, isActive, channelPermissions, callServerId, encryptionIndicatorMode, unencryptedIdentities, initialMuted, initialDeafened, instantEnter, onSeedConsumed }: { initialMuted?: boolean, initialDeafened?: boolean, instantEnter?: boolean, onSeedConsumed?: () => void, apiToken: string, onLeave: (wasLastPerson?: boolean, deliberate?: boolean) => void, onInactivityWarning?: (active: boolean) => void, localAvatarUrl?: string, activeChatAvatarUrl?: string, activeChatUserId?: string, activeChatTitle?: string, sessionId?: string, isGroup?: boolean, noRinging?: boolean, isHuddle?: boolean, onFocusedStreamChange?: (active: boolean) => void, voice?: VoiceSettingsHook, memberRoleColors?: Record<string, string | null>, memberAvatarMap?: Record<string, string | null>, canServerMute?: boolean, onServerMuteTrack?: (targetUserId: string, trackType: 'audio' | 'video' | 'screenshare' | 'deafen', muted: boolean) => void, isActive?: boolean, channelPermissions?: bigint, callServerId?: string | null, encryptionIndicatorMode: Extract<CallEncryptionIndicatorMode, 'connected' | 'degraded'>, unencryptedIdentities?: string[] }) => {
     // Track the portal target via state so we re-render when it appears in
     // the DOM. We poll briefly with rAF until the target appears, then watch
     // for its removal via a MutationObserver on document.body.
@@ -1531,6 +1535,7 @@ const CallSidebarPortal = ({ apiToken, onLeave, onInactivityWarning, localAvatar
             canServerMute={canServerMute}
             onServerMuteTrack={onServerMuteTrack}
             channelPermissions={channelPermissions}
+            callServerId={callServerId}
             encryptionIndicatorMode={encryptionIndicatorMode}
             unencryptedIdentities={unencryptedIdentities}
             initialMuted={initialMuted}

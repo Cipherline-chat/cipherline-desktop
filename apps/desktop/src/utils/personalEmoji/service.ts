@@ -21,6 +21,7 @@ import {
     renameEntry, restoreEntry, sanitizeLibrary, type EmojiEntry, type EmojiLibState, type LibraryError,
 } from './library';
 import { EmojiBlobStore, emojiFileName, type StoreIO } from './store';
+import { sharedAssetLooksExplicit } from '../explicitBlur/sharedAssetGate';
 import {
     PERSONAL_BLOB_MAX_BYTES, PERSONAL_EMOJI_MAX_BYTES, isAnimatedImage, personalEmojiIdFromBytes, sniffImageMime,
 } from './token';
@@ -43,7 +44,14 @@ export type LibraryChangeOrigin = 'local' | 'sync';
 
 export type AddResult =
     | { ok: true; entry: EmojiEntry; alreadyHad: boolean }
-    | { ok: false; error: LibraryError | 'too_large' | 'not_an_image' | 'signed_out' };
+    | { ok: false; error: LibraryError | 'too_large' | 'not_an_image' | 'signed_out' | 'explicit' };
+
+/**
+ * Decides whether finished image bytes may be ADDED to a library. True = refuse. The real instances use the on-device explicit-image check
+ * (explicitBlur/sharedAssetGate.ts): a personal emoji / sticker is sent to other people, so an explicit one is not added, whatever the owner's own
+ * blur setting is. Tests build instances without one.
+ */
+export type AssetGate = (bytes: Uint8Array, mime: string) => Promise<boolean>;
 
 export class PersonalEmojis {
     readonly store: EmojiBlobStore;
@@ -52,9 +60,12 @@ export class PersonalEmojis {
     private readonly io: StoreIO;
     readonly profile: LibraryProfile;
 
-    constructor(io: StoreIO, profile: LibraryProfile = EMOJI_LIBRARY_PROFILE, store?: EmojiBlobStore) {
+    private readonly gate: AssetGate | null;
+
+    constructor(io: StoreIO, profile: LibraryProfile = EMOJI_LIBRARY_PROFILE, store?: EmojiBlobStore, gate: AssetGate | null = null) {
         this.io = io;
         this.profile = profile;
+        this.gate = gate;
         this.store = store ?? new EmojiBlobStore(io, () => new Set(this.load().entries.map(e => e.id)));
     }
 
@@ -108,6 +119,8 @@ export class PersonalEmojis {
         // Reject BEFORE writing the file when the library would refuse it.
         const res = addEntry(state, { id, name, mime, animated, size: bytes.length }, this.io.now());
         if (!res.ok) return res;
+        // Shared asset: explicit pictures are refused (fails open when the check cannot run; the viewer-side blur still applies).
+        if (this.gate && await this.gate(bytes, mime)) return { ok: false, error: 'explicit' };
         await this.store.put(id, bytes, { mime, animated, name });
         if (!this.store.has(id)) return { ok: false, error: 'signed_out' };
         this.save(res.state);
@@ -202,8 +215,9 @@ function build(): { emojis: PersonalEmojis; stickers: PersonalEmojis } {
         ...(libs.emojis?.load().entries ?? []).map(e => e.id),
         ...(libs.stickers?.load().entries ?? []).map(e => e.id),
     ]));
-    libs.emojis = new PersonalEmojis(io, EMOJI_LIBRARY_PROFILE, store);
-    libs.stickers = new PersonalEmojis(io, STICKER_LIBRARY_PROFILE, store);
+    const gate: AssetGate = (bytes, mime) => sharedAssetLooksExplicit(new Blob([bytes as BlobPart], { type: mime }));
+    libs.emojis = new PersonalEmojis(io, EMOJI_LIBRARY_PROFILE, store, gate);
+    libs.stickers = new PersonalEmojis(io, STICKER_LIBRARY_PROFILE, store, gate);
     return { emojis: libs.emojis, stickers: libs.stickers };
 }
 

@@ -43,6 +43,10 @@ describe('cards render in the message row only', () => {
             'components/ChatPane.tsx',
             'components/composer/FormatToolbar.tsx',
             'components/messageCard/CardStyleEditor.tsx',
+            // Info cards (claude/mod-ux-once-over, owner 2026-11-28 "custom look for ... the rules"): InfoCard.style, re-validated by
+            // every reader, drawn inside MessageCard's contained box. InfoCardView is used by the chat row, the card builder's preview and
+            // the channel info strip (the pinned info card), so a styled info card is styled in those three places only.
+            'components/messageCard/InfoCardView.tsx',
             'components/settings/panes/MessageStylesSettings.tsx',
             'utils/cardStyle/cardStyleReact.ts', // defines resolveMessageCard
         ]);

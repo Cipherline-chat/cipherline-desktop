@@ -1,0 +1,529 @@
+{
+  "schema": "cipherline.blueprint/v1",
+  "meta": {
+    "title": "Study group",
+    "description": "Everyone is approved by a teacher, friend requests between members wait three days, and students pick their section when they join.",
+    "template": {
+      "id": "study",
+      "version": "1.0.0"
+    },
+    "features": [
+      "structure@1",
+      "safety@1",
+      "mod@1",
+      "rules@1",
+      "welcome@1",
+      "onboarding@1",
+      "logs@1"
+    ]
+  },
+  "server": {
+    "name": "Study group",
+    "description": "A class or study group with sections, help channels and a known roster.",
+    "default_notification_level": "mentions",
+    "system_channel": "c:announcements"
+  },
+  "structure": {
+    "everyone_permissions": [
+      "VIEW_CHANNEL",
+      "SEND_MESSAGES",
+      "READ_MESSAGE_HISTORY",
+      "ADD_REACTIONS",
+      "EMBED_LINKS",
+      "ATTACH_FILES",
+      "CHANGE_NICKNAME",
+      "CONNECT",
+      "START_CALLS",
+      "SPEAK",
+      "VIDEO",
+      "ANNOTATE",
+      "SCREEN_SHARE"
+    ],
+    "roles": [
+      {
+        "ref": "r:teacher",
+        "name": "Teacher",
+        "color": "#e5484d",
+        "hoisted": true,
+        "mentionable": false,
+        "permissions": [
+          "MANAGE_CHANNELS",
+          "MENTION_EVERYONE",
+          "STYLE_MESSAGES",
+          "PRIORITY_SPEAKER",
+          "CREATE_INVITE",
+          "KICK_MEMBERS",
+          "BAN_MEMBERS",
+          "MUTE_MEMBERS",
+          "MANAGE_MESSAGES",
+          "MANAGE_NICKNAMES",
+          "VIEW_AUDIT_LOG",
+          "MODERATE_CALL_MEDIA",
+          "MANAGE_CALL_MEMBERS"
+        ],
+        "position": 9000
+      },
+      {
+        "ref": "r:helper",
+        "name": "Helper",
+        "color": "#3b82f6",
+        "hoisted": true,
+        "mentionable": false,
+        "permissions": [
+          "MANAGE_MESSAGES",
+          "MUTE_MEMBERS",
+          "PRIORITY_SPEAKER",
+          "MODERATE_CALL_MEDIA",
+          "MANAGE_CALL_MEMBERS"
+        ],
+        "position": 7000
+      },
+      {
+        "ref": "r:student",
+        "name": "Student",
+        "color": "#22c55e",
+        "hoisted": true,
+        "mentionable": false,
+        "permissions": [],
+        "position": 3000
+      },
+      {
+        "ref": "r:section-a",
+        "name": "Section A",
+        "color": "#0ea5e9",
+        "hoisted": false,
+        "mentionable": false,
+        "permissions": [],
+        "position": 2200
+      },
+      {
+        "ref": "r:section-b",
+        "name": "Section B",
+        "color": "#8b5cf6",
+        "hoisted": false,
+        "mentionable": false,
+        "permissions": [],
+        "position": 2100
+      },
+      {
+        "ref": "r:section-c",
+        "name": "Section C",
+        "color": "#f97316",
+        "hoisted": false,
+        "mentionable": false,
+        "permissions": [],
+        "position": 2000
+      },
+      {
+        "ref": "r:alumni",
+        "name": "Alumni",
+        "color": "#94a3b8",
+        "hoisted": false,
+        "mentionable": false,
+        "permissions": [],
+        "position": 1000
+      }
+    ],
+    "categories": [
+      {
+        "ref": "k:info",
+        "name": "INFO",
+        "kind": "text",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "k:study",
+        "name": "STUDY",
+        "kind": "text",
+        "position": 2000,
+        "overrides": []
+      },
+      {
+        "ref": "k:voice",
+        "name": "VOICE",
+        "kind": "huddle",
+        "position": 3000,
+        "overrides": []
+      },
+      {
+        "ref": "k:staff",
+        "name": "STAFF",
+        "kind": "text",
+        "position": 4000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "VIEW_CHANNEL"
+            ]
+          },
+          {
+            "subject": "r:teacher",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:helper",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      }
+    ],
+    "channels": [
+      {
+        "ref": "c:announcements",
+        "name": "announcements",
+        "kind": "text",
+        "category": "k:info",
+        "position": 1000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "SEND_MESSAGES"
+            ]
+          },
+          {
+            "subject": "r:teacher",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:helper",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:rules",
+        "name": "rules",
+        "kind": "text",
+        "category": "k:info",
+        "position": 2000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "SEND_MESSAGES"
+            ]
+          },
+          {
+            "subject": "r:teacher",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:resources",
+        "name": "resources",
+        "kind": "text",
+        "category": "k:info",
+        "position": 3000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "SEND_MESSAGES"
+            ]
+          },
+          {
+            "subject": "r:teacher",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:helper",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:general",
+        "name": "general",
+        "kind": "text",
+        "category": "k:study",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "c:homework-help",
+        "name": "homework-help",
+        "kind": "text",
+        "category": "k:study",
+        "position": 2000,
+        "overrides": []
+      },
+      {
+        "ref": "c:exam-prep",
+        "name": "exam-prep",
+        "kind": "text",
+        "category": "k:study",
+        "position": 3000,
+        "overrides": []
+      },
+      {
+        "ref": "c:off-topic",
+        "name": "off-topic",
+        "kind": "text",
+        "category": "k:study",
+        "position": 4000,
+        "overrides": []
+      },
+      {
+        "ref": "c:study-room-1",
+        "name": "Study room 1",
+        "kind": "huddle",
+        "category": "k:voice",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "c:study-room-2",
+        "name": "Study room 2",
+        "kind": "huddle",
+        "category": "k:voice",
+        "position": 2000,
+        "overrides": []
+      },
+      {
+        "ref": "c:office-hours",
+        "name": "Office hours",
+        "kind": "huddle",
+        "category": "k:voice",
+        "position": 3000,
+        "overrides": [
+          {
+            "subject": "r:teacher",
+            "allow": [
+              "PRIORITY_SPEAKER"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:helper",
+            "allow": [
+              "PRIORITY_SPEAKER"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:staff",
+        "name": "staff",
+        "kind": "text",
+        "category": "k:staff",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "c:mod-log",
+        "name": "mod-log",
+        "kind": "text",
+        "category": "k:staff",
+        "position": 2000,
+        "overrides": []
+      }
+    ]
+  },
+  "safety": {
+    "level": "balanced",
+    "overrides": {
+      "join": {
+        "approval": "always"
+      },
+      "dm": {
+        "friend_request_min_days": 3
+      }
+    },
+    "server_kind": "community",
+    "rules": [
+      {
+        "title": "Be kind"
+      },
+      {
+        "title": "Help, don’t hand over answers"
+      },
+      {
+        "title": "No sharing other people’s work or information"
+      },
+      {
+        "title": "Stay on topic in the study channels"
+      }
+    ],
+    "rules_gate": true
+  },
+  "moderation": {
+    "ladder": {
+      "enabled": true,
+      "warn_expiry_days": 90,
+      "steps": [
+        {
+          "count": 3,
+          "within_days": 30,
+          "action": "timeout",
+          "duration_s": 3600
+        },
+        {
+          "count": 5,
+          "within_days": 30,
+          "action": "timeout",
+          "duration_s": 86400
+        },
+        {
+          "count": 7,
+          "within_days": 90,
+          "action": "ban",
+          "duration_s": 604800
+        }
+      ]
+    },
+    "protected_roles": {
+      "all": [
+        "r:teacher"
+      ]
+    }
+  },
+  "rules": {
+    "rules": [
+      {
+        "id": "preset.invite_links",
+        "name": "Block invite links",
+        "category": "protect",
+        "kind": "links",
+        "params": {
+          "mode": "deny",
+          "block_invites": true
+        },
+        "actions": [
+          {
+            "type": "block"
+          },
+          {
+            "type": "flag"
+          }
+        ]
+      },
+      {
+        "id": "preset.scam_links",
+        "name": "Block known scam and phishing links",
+        "category": "protect",
+        "kind": "links",
+        "params": {
+          "mode": "deny",
+          "lists": [
+            "preset.scam_domains"
+          ]
+        },
+        "actions": [
+          {
+            "type": "block"
+          },
+          {
+            "type": "flag"
+          }
+        ]
+      },
+      {
+        "id": "preset.mention_spam",
+        "name": "Limit mentions",
+        "category": "protect",
+        "kind": "mentions",
+        "params": {
+          "max": 5
+        },
+        "actions": [
+          {
+            "type": "block"
+          }
+        ],
+        "mode": "test"
+      }
+    ],
+    "lists": [
+      {
+        "id": "preset.scam_domains",
+        "name": "Known scam sites",
+        "kind": "domains",
+        "source": "preset"
+      }
+    ]
+  },
+  "welcome": {
+    "channel": "c:announcements",
+    "card_text": "Welcome to the class. Tell us your section and start in #general.",
+    "notice": true,
+    "starting_roles": [
+      "r:student"
+    ],
+    "after": "gates",
+    "onboarding": {
+      "enabled": true,
+      "questions": [
+        {
+          "id": "section",
+          "title": "Which section are you in?",
+          "multiple": false,
+          "required": true,
+          "options": [
+            {
+              "id": "a",
+              "label": "Section A",
+              "role_ids": [
+                "r:section-a"
+              ]
+            },
+            {
+              "id": "b",
+              "label": "Section B",
+              "role_ids": [
+                "r:section-b"
+              ]
+            },
+            {
+              "id": "c",
+              "label": "Section C",
+              "role_ids": [
+                "r:section-c"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "logs": {
+    "mod_log_channel": "c:mod-log",
+    "categories": {
+      "moderation": true,
+      "invites": false,
+      "safety": true
+    },
+    "include_automated": true
+  }
+}

@@ -151,6 +151,31 @@ describe.skipIf(process.platform === 'win32')('the sh wrapper with real processe
         expect(await waitFor(() => !alive(gdbusPid))).toBe(true);
     });
 
+    it('SIGTERM right after the first gdbus starts (before the rest of the script ran) still takes it down', async () => {
+        // The race the public CI hit: the signal lands between a gdbus launch and the line after it. A pause
+        // injected right after the first launch makes that window deterministic: with the traps set at the
+        // end of the script (the old order) this gdbus was orphaned every time.
+        const { env, pidFile } = makeFakeGdbus();
+        const lines = SCREENSAVER_WATCH_SCRIPT.split('\n');
+        const first = lines.findIndex((l) => l.startsWith('gdbus monitor'));
+        expect(first).toBeGreaterThan(0);
+        lines.splice(first + 2, 0, 'sleep 3'); // after `g=$!`
+        const sh = spawn('/bin/sh', ['-c', lines.join('\n')], { stdio: ['pipe', 'pipe', 'ignore'], env });
+        procs.push(sh);
+        expect(await waitFor(() => fs.existsSync(pidFile))).toBe(true);
+        const gdbusPid = readPid(pidFile);
+        sh.kill('SIGTERM');
+        expect(await waitFor(() => !alive(gdbusPid))).toBe(true);
+    });
+
+    it('the traps come before anything is started (order guard)', () => {
+        const lines = SCREENSAVER_WATCH_SCRIPT.split('\n');
+        const firstStart = lines.findIndex((l) => /&\s*$/.test(l));
+        const traps = lines.map((l, i) => (l.startsWith('trap ') ? i : -1)).filter((i) => i >= 0);
+        expect(traps).toHaveLength(2);
+        for (const i of traps) expect(i).toBeLessThan(firstStart);
+    });
+
     it('NEGATIVE CONTROL: gdbus spawned directly (the old code) survives its parent abandoning it', async () => {
         const { env, pidFile } = makeFakeGdbus();
         const g = spawn('gdbus', ['monitor', '--session', '--dest', 'org.freedesktop.ScreenSaver'], { stdio: ['ignore', 'pipe', 'ignore'], env });

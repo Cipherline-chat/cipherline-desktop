@@ -8,6 +8,8 @@ interface ClToggleProps {
     disabled?: boolean;
     className?: string;
     'aria-label'?: string;
+    'aria-describedby'?: string;
+    title?: string;
 }
 
 /** Flips within this window keep the streak alive (catalog: 6 in 3s). */

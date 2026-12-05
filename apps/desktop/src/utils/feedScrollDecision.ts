@@ -221,6 +221,7 @@ export function countsAsUnseen(row: UnseenRow, isMine: boolean): boolean {
         case 'klipy_gif':
         case 'server_invite':
         case 'pro_gift':
+        case 'card':
         case 'system':
             return true;
         default:

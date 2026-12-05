@@ -1,0 +1,43 @@
+{
+  "description": "Link rules: invite links, deny list, allow-only channels, IDN, folding of look-alike hosts, emails and file names that are not links.",
+  "rule_set": {
+    "schema": "cipherline.ruleset/v1", "server_id": "srv-1", "version": 1, "prev_hash": null, "min_engine": 1,
+    "signer": { "user_id": "alice", "device_id": "a1" }, "created_at": 1800000000,
+    "lists": [],
+    "rules": [
+      { "id": "l1", "name": "No invite links", "kind": "links", "params": { "mode": "deny", "block_invites": true, "allow_invite_codes": ["ownserver"] }, "actions": [{ "type": "block" }], "explanation": "Ask a mod if you want to share a server." },
+      { "id": "l2", "name": "Bad domains", "kind": "links", "params": { "mode": "deny", "domains": ["evil.com", "bad.example.org"] }, "actions": [{ "type": "block" }] },
+      { "id": "l3", "name": "International hosts", "kind": "links", "params": { "mode": "deny", "block_idn": true }, "actions": [{ "type": "flag" }] },
+      { "id": "l4", "name": "Approved links only", "kind": "links", "scope": { "channels": "include", "channel_ids": ["c-allowonly"] }, "params": { "mode": "allow", "domains": ["cipherline.chat", "wikipedia.org"] }, "actions": [{ "type": "block" }] }
+    ]
+  },
+  "defaults": { "context": { "channel_id": "c-1", "now": 1800000100, "author": { "user_id": "u1", "roles": [] } } },
+  "cases": [
+    { "name": "discord.gg invite", "mode": "pre_send", "message": { "text": "join discord.gg/abc123" },
+      "expect": { "outcome": "block", "reason": { "rule_id": "l1", "default_text": "Invite links to other servers aren't allowed here.", "explanation": "Ask a mod if you want to share a server." }, "hits": [{ "rule_id": "l1", "detail": "invite" }] } },
+    { "name": "discord.com/invite with scheme", "mode": "pre_send", "message": { "text": "https://discord.com/invite/XyZ" }, "expect": { "outcome": "block" } },
+    { "name": "the allowed invite code passes", "mode": "pre_send", "message": { "text": "discord.gg/ownserver" }, "expect": { "outcome": "allow", "hits": [] } },
+    { "name": "another discord URL is not an invite", "mode": "pre_send", "message": { "text": "https://discord.com/channels/1/2" }, "expect": { "outcome": "allow" } },
+    { "name": "telegram join link", "mode": "pre_send", "message": { "text": "t.me/+abcdef" }, "expect": { "outcome": "block" } },
+    { "name": "a plain telegram profile is not an invite", "mode": "pre_send", "message": { "text": "t.me/durov" }, "expect": { "outcome": "allow" } },
+    { "name": "look-alike host (Cyrillic i) folds to the real one", "mode": "pre_send", "message": { "text": "https://dіscord.gg/abc" }, "expect": { "outcome": "block", "reason": { "rule_id": "l1" } } },
+    { "name": "denied domain, bare", "mode": "pre_send", "message": { "text": "visit evil.com now" },
+      "expect": { "outcome": "block", "reason": { "rule_id": "l2", "default_text": "Links to that site aren't allowed here." }, "hits": [{ "rule_id": "l2", "detail": "denied_domain" }] } },
+    { "name": "denied domain, subdomain and upper case", "mode": "pre_send", "message": { "text": "HTTPS://Cdn.EVIL.com/x" }, "expect": { "outcome": "block" } },
+    { "name": "a different domain that merely ends the same is fine", "mode": "pre_send", "message": { "text": "notevil.com" }, "expect": { "outcome": "allow" } },
+    { "name": "in brackets and at the end of a sentence", "mode": "pre_send", "message": { "text": "(see evil.com). Thanks" }, "expect": { "outcome": "block" } },
+    { "name": "port and path", "mode": "pre_send", "message": { "text": "http://evil.com:8080/a/b?c=d#e" }, "expect": { "outcome": "block" } },
+    { "name": "userinfo trick: the real host is after the @", "mode": "pre_send", "message": { "text": "http://discord.com@evil.com/login" }, "expect": { "outcome": "block", "reason": { "rule_id": "l2" } } },
+    { "name": "an email address is not a link", "mode": "pre_send", "message": { "text": "mail me at someone@evil.com please" }, "expect": { "outcome": "allow" } },
+    { "name": "file names and versions are not links", "mode": "pre_send", "message": { "text": "open notes.txt, v1.2.3 and e.g. index.html" }, "expect": { "outcome": "allow" } },
+    { "name": "an unrelated link is fine in a normal channel", "mode": "pre_send", "message": { "text": "https://example.net/page" }, "expect": { "outcome": "allow", "hits": [] } },
+    { "name": "two hits: the first rule is the reason", "mode": "pre_send", "message": { "text": "discord.gg/x and evil.com" }, "expect": { "outcome": "block", "reason": { "rule_id": "l1" }, "hits": [{ "rule_id": "l1" }, { "rule_id": "l2" }] } },
+    { "name": "allow-only channel blocks other sites", "mode": "pre_send", "context": { "channel_id": "c-allowonly" }, "message": { "text": "https://example.net/page" },
+      "expect": { "outcome": "block", "reason": { "rule_id": "l4", "default_text": "Links aren't allowed here." } } },
+    { "name": "allow-only channel allows listed sites and subdomains", "mode": "pre_send", "context": { "channel_id": "c-allowonly" }, "message": { "text": "https://en.wikipedia.org/wiki/Rust and www.cipherline.chat" }, "expect": { "outcome": "allow" } },
+    { "name": "allow-only channel allows no-link messages", "mode": "pre_send", "context": { "channel_id": "c-allowonly" }, "message": { "text": "hello" }, "expect": { "outcome": "allow" } },
+    { "name": "internationalised host is flagged, not blocked", "mode": "pre_send", "message": { "text": "see https://日本.example/x" }, "expect": { "outcome": "flag", "hits": [{ "rule_id": "l3", "detail": "idn_link" }] } },
+    { "name": "receivers hide a denied link and alert", "mode": "on_receipt", "message": { "text": "evil.com" }, "expect": { "outcome": "hide", "alert": true, "reason": { "rule_id": "l2" } } },
+    { "name": "span of the link in the original text", "mode": "pre_send", "message": { "text": "go evil.com now" }, "expect": { "hits": [{ "rule_id": "l2", "spans": [[3, 11]] }] } }
+  ]
+}

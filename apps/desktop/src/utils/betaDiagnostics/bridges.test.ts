@@ -21,6 +21,12 @@ describe('bridge mappings', () => {
     it('delivery diagnostics → key / message kinds', () => {
         expect(deliveryEntryToBeta({ kind: 'message_decrypt', code: 'BAD_MAC', ctx: {} })).toEqual({ kind: 'key_decrypt_failed', detail: { scope: 'dm', code: 'BAD_MAC' } });
         expect(deliveryEntryToBeta({ kind: 'channel_key_decrypt', code: 'HTTP_500', ctx: { status: 500 } })).toEqual({ kind: 'key_decrypt_failed', detail: { scope: 'channel_key', code: 'HTTP_500', status: 500 } });
+        // A distributor refusal names the verdict (closed set); anything else in the message never leaves.
+        const rej = (message: string) => deliveryEntryToBeta({ kind: 'channel_key_decrypt', code: 'KEY_DISTRIBUTOR_REJECTED', ctx: {}, message })?.detail;
+        expect(rej('[E2EE:KEY_DISTRIBUTOR_REJECTED] epoch key rejected: distributor identity not attributable (key_changed)')).toEqual({ scope: 'channel_key', code: 'KEY_DISTRIBUTOR_REJECTED', verdict: 'key_changed' });
+        expect(rej('[E2EE:KEY_DISTRIBUTOR_REJECTED] rejected (null)')?.verdict).toBe('none');
+        expect(rej('[E2EE:KEY_DISTRIBUTOR_REJECTED] rejected (alice_secret)')?.verdict).toBe('none');
+        expect(deliveryEntryToBeta({ kind: 'channel_key_decrypt', code: 'EPOCH_CONFLICT', ctx: {}, message: 'x (key_changed)' })?.detail).not.toHaveProperty('verdict');
         expect(deliveryEntryToBeta({ kind: 'message_ack', code: 'UNKNOWN', ctx: {} })?.kind).toBe('msg_fetch_gap');
         expect(deliveryEntryToBeta({ kind: 'message_encrypt', code: 'X', ctx: {} })?.kind).toBe('msg_send_failed');
         expect(deliveryEntryToBeta({ kind: 'channel_key_distribute', code: 'X', ctx: {} })).toBeNull();

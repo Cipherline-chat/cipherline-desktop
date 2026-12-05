@@ -36,6 +36,8 @@ import * as crypto from 'node:crypto';
 export const WRITE_BOUND_RECORDS = false;
 
 const ALG = 'aes-256-gcm';
+/** The only tag length ever written. Node would otherwise accept tags as short as 4 bytes. */
+const GCM_TAG_LEN = 16;
 
 /** AAD for a SecureStore entry. JSON array encoding keeps (domain, name) unambiguous. */
 export function secureStoreEntryAad(name: string): Buffer {
@@ -73,9 +75,11 @@ export function encryptEntry(masterKey: Buffer, name: string, plaintext: string,
 
 /** Decrypt either format. A bound entry only opens under the name it was sealed for. */
 export function decryptEntry(masterKey: Buffer, name: string, entry: EncryptedEntry): string {
-    const decipher = crypto.createDecipheriv(ALG, masterKey, Buffer.from(entry.iv, 'base64'));
+    const authTag = Buffer.from(entry.authTag, 'base64');
+    if (authTag.length !== GCM_TAG_LEN) throw new Error(`entry auth tag is not ${GCM_TAG_LEN} bytes`);
+    const decipher = crypto.createDecipheriv(ALG, masterKey, Buffer.from(entry.iv, 'base64'), { authTagLength: GCM_TAG_LEN });
     if (isBoundEntry(entry)) decipher.setAAD(secureStoreEntryAad(name));
-    decipher.setAuthTag(Buffer.from(entry.authTag, 'base64'));
+    decipher.setAuthTag(authTag);
     let plaintext = decipher.update(entry.ciphertext, 'base64', 'utf8');
     plaintext += decipher.final('utf8');
     return plaintext;

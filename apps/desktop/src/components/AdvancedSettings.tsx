@@ -15,6 +15,7 @@ import { ClButton, ClToggle, ClModal, ClConfirm } from './cl';
 import { ClBanner } from './ClBanner';
 import { StagingPasswordForm } from './StagingPasswordForm';
 import { ReportProblemCard } from './diagnostics/ReportProblemCard';
+import { AiAssistantSettings } from './settings/AiAssistantSettings';
 import { SettingsDisclosure } from './settings/SettingsDisclosure';
 import { VersionTapEgg } from './settings/VersionTapEgg';
 import { OptionCard } from './settings/OptionCard';
@@ -258,6 +259,8 @@ export const AdvancedSettings: React.FC = () => {
                 }
                 confirmLabel="Lock again"
             />
+
+            <AiAssistantSettings />
 
             <ReportProblemCard />
 

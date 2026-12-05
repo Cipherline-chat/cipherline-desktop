@@ -37,6 +37,8 @@ vi.mock('./secureLocalStore', () => {
 
 import {
     fetchProfile,
+    fetchProfileForDisplay,
+    profileErrorText,
     peekProfile,
     primeProfile,
     isProfileFresh,
@@ -127,6 +129,40 @@ describe('profile cache', () => {
         axiosGet.mockImplementation(async () => ({ data: profile('someone-else') }));
         await expect(fetchProfile('u1', TOKEN)).rejects.toThrow();
         expect(peekProfile('u1')).toBeNull();
+    });
+
+    it('an account the server has no row for (200 with an empty body) is "gone", not a generic failure', async () => {
+        // GET /auth/users/:id answers 200 + NO BODY for an id with no user row.
+        axiosGet.mockImplementation(async () => ({ data: '' }));
+        const err = await fetchProfile('u1', TOKEN).catch(e => e);
+        expect(profileErrorText(err)).toBe('This account no longer exists.');
+        expect(peekProfile('u1')).toBeNull();
+    });
+
+    it('a 404 is "gone" too', async () => {
+        axiosGet.mockRejectedValue({ isAxiosError: true, response: { status: 404 } });
+        expect(profileErrorText(await fetchProfile('u1', TOKEN).catch(e => e))).toBe('This account no longer exists.');
+    });
+
+    it('a 429 is retried after the wait instead of surfacing an error box', async () => {
+        axiosGet.mockRejectedValueOnce({ isAxiosError: true, response: { status: 429, headers: { 'retry-after': '1' } } });
+        const p = fetchProfile('u1', TOKEN);
+        await vi.advanceTimersByTimeAsync(T.RETRY_429_MS + 1500);
+        expect((await p).user_id).toBe('u1');
+        expect(profileCalls()).toBe(2);
+    });
+
+    it('a 429 that never clears gives a "busy" message after the retries', async () => {
+        axiosGet.mockRejectedValue({ isAxiosError: true, response: { status: 429, headers: {} } });
+        const p = fetchProfile('u1', TOKEN).catch(e => e);
+        await vi.advanceTimersByTimeAsync(20_000);
+        expect(profileErrorText(await p)).toMatch(/too many|moment/i);
+        expect(profileCalls()).toBe(1 + T.RETRY_429_MAX);
+    });
+
+    it('anything else keeps the generic text', async () => {
+        axiosGet.mockRejectedValue(new Error('500'));
+        expect(profileErrorText(await fetchProfile('u1', TOKEN).catch(e => e))).toBe('Could not load profile.');
     });
 
     it('is per VIEWER: an account switch drops it, and a late answer for the old account is discarded', async () => {
@@ -220,5 +256,112 @@ describe('profile prefetch', () => {
         // The bucket is untouched: a cold user still gets a bet.
         await prefetchProfileMedia('cold', TOKEN);
         expect(profileCalls()).toBe(1);
+    });
+});
+
+describe('background lookups (the chat name resolver) share one budget', () => {
+    const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+
+    it('leaves headroom under the server 60/min for user-opened cards', () => {
+        // First minute worst case: the burst plus one token per refill.
+        const firstMinute = T.PREFETCH_BURST + Math.floor(60_000 / T.PREFETCH_REFILL_MS);
+        expect(firstMinute).toBeLessThanOrEqual(40);
+    });
+
+    it('a resolved sender is already cached for the card, and shares the dedupe', async () => {
+        holdResponses();
+        const a = fetchProfileForDisplay('u1', TOKEN);
+        const b = fetchProfileForDisplay('u1', TOKEN);
+        const open = fetchProfile('u1', TOKEN);
+        await settle();
+        expect(profileCalls()).toBe(1);
+        await releaseAll();
+        expect((await a).username).toBe('n-u1');
+        await b; await open;
+        expect(peekProfile('u1')?.username).toBe('n-u1');
+        // The card's open with a fresh-age allowance needs no request.
+        axiosGet.mockClear();
+        await fetchProfile('u1', TOKEN, { maxAgeMs: T.FRESH_MS });
+        expect(axiosGet).not.toHaveBeenCalled();
+    });
+
+    it('caps concurrency and spends at most the burst before waiting for refills', async () => {
+        holdResponses();
+        const jobs = Array.from({ length: 30 }, (_, i) => fetchProfileForDisplay(`u${i}`, TOKEN).catch(() => null));
+        await settle();
+        expect(profileCalls()).toBe(T.MAX_CONCURRENT_PREFETCH);
+        // Drain: everything up to the burst goes out, then it stops.
+        for (let i = 0; i < 40; i++) { await releaseAll(); await settle(); }
+        expect(profileCalls()).toBe(T.PREFETCH_BURST);
+        await vi.advanceTimersByTimeAsync(T.PREFETCH_REFILL_MS * 3);
+        for (let i = 0; i < 10; i++) { await releaseAll(); await settle(); }
+        expect(profileCalls()).toBe(T.PREFETCH_BURST + 3);
+        void jobs;
+    });
+
+    it('shares the bucket with the hover prefetch', async () => {
+        for (let i = 0; i < T.PREFETCH_BURST; i++) await prefetchProfileMedia(`h${i}`, TOKEN);
+        axiosGet.mockClear();
+        void fetchProfileForDisplay('late', TOKEN);
+        await settle();
+        expect(axiosGet).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(T.PREFETCH_REFILL_MS + 10);
+        expect(profileCalls()).toBe(1);
+    });
+
+    it('a 429 pauses ALL background lookups for Retry-After, but not an open', async () => {
+        axiosGet.mockRejectedValueOnce({ isAxiosError: true, response: { status: 429, headers: { 'retry-after': '20' } } });
+        const first = fetchProfileForDisplay('u1', TOKEN).catch(e => e);
+        await settle();
+        const err = await first;
+        expect(err).toMatchObject({ reason: 'busy' });
+        expect(profileCalls()).toBe(1); // one attempt, no retry loop
+        axiosGet.mockClear();
+        void fetchProfileForDisplay('u2', TOKEN);
+        await prefetchProfileMedia('u3', TOKEN); // hover bet is dropped while paused
+        await vi.advanceTimersByTimeAsync(19_000);
+        expect(axiosGet).not.toHaveBeenCalled();
+        // A user-initiated open is NOT held back.
+        await fetchProfile('open', TOKEN);
+        expect(profileCalls()).toBe(1);
+        await vi.advanceTimersByTimeAsync(1_100);
+        expect(profileCalls()).toBe(2); // u2 resumes after the pause
+        expect(peekProfile('u2')?.username).toBe('n-u2');
+    });
+
+    it('a huge Retry-After is capped at BG_PAUSE_MAX_MS', async () => {
+        axiosGet.mockRejectedValueOnce({ isAxiosError: true, response: { status: 429, headers: { 'retry-after': '99999' } } });
+        await fetchProfileForDisplay('u1', TOKEN).catch(() => null);
+        axiosGet.mockClear();
+        void fetchProfileForDisplay('u2', TOKEN);
+        await vi.advanceTimersByTimeAsync(T.BG_PAUSE_MAX_MS + 100);
+        expect(profileCalls()).toBe(1);
+    });
+
+    it('a user open that hits 429 also pauses the background lane', async () => {
+        axiosGet.mockRejectedValueOnce({ isAxiosError: true, response: { status: 429, headers: { 'retry-after': '3' } } });
+        const open = fetchProfile('u1', TOKEN);
+        await vi.advanceTimersByTimeAsync(3_100);
+        await open;
+        axiosGet.mockClear();
+        // Pause was 3 s from the 429; it has passed, so lookups flow again.
+        await fetchProfileForDisplay('u2', TOKEN);
+        expect(profileCalls()).toBe(1);
+    });
+
+    it('a missing account is "gone" (final); a 5xx is a plain transient error', async () => {
+        axiosGet.mockRejectedValueOnce({ isAxiosError: true, response: { status: 404 } });
+        expect(await fetchProfileForDisplay('u1', TOKEN).catch(e => e)).toMatchObject({ reason: 'gone' });
+        axiosGet.mockRejectedValueOnce({ isAxiosError: true, response: { status: 503 } });
+        const e = await fetchProfileForDisplay('u2', TOKEN).catch(x => x);
+        expect(e).not.toHaveProperty('reason');
+    });
+
+    it('an open arriving while the background request was refused as busy runs its own request', async () => {
+        axiosGet.mockRejectedValueOnce({ isAxiosError: true, response: { status: 429, headers: {} } });
+        void fetchProfileForDisplay('u1', TOKEN).catch(() => null);
+        await settle();
+        // (the background failure already cleared in-flight; the open simply asks)
+        expect((await fetchProfile('u1', TOKEN)).user_id).toBe('u1');
     });
 });

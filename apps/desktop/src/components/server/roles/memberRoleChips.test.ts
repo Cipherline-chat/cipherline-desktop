@@ -31,16 +31,18 @@ describe('memberRoleChips', () => {
 // Owner, 2026-11-16: "the ability to change roles on people from the members
 // view in server settings". Wiring: the tab opens the shared role picker.
 describe('Server Settings → Members: Roles', () => {
-    const src = readFileSync(resolve(__dirname, '../ServerSettingsModal.tsx'), 'utf8');
-    const tab = src.slice(src.indexOf('function MembersTab('), src.indexOf('// ── Invites Tab') > 0 ? src.indexOf('// ── Invites Tab') : undefined);
+    // The tab became its own page (components/server/members, 2026-12-04).
+    const tab = readFileSync(resolve(__dirname, '../members/ServerMembersPage.tsx'), 'utf8');
+    const row = readFileSync(resolve(__dirname, '../members/MemberRow.tsx'), 'utf8');
     it('opens the shared role picker for the row member, gated on canAssignRoles', () => {
-        expect(tab).toContain('const canAssignRoles = !!rolePicker?.canAssignRoles(server.server_id);');
-        expect(tab).toMatch(/\{canAssignRoles && muteTarget !== m\.user_id && \(\s*<ClButton[\s\S]{0,200}?onClick=\{e => openRoles\(m, e\)\}/);
-        expect(tab).toMatch(/rolePicker\.open\(\{\s*serverId: server\.server_id,\s*userId: m\.user_id,/);
+        expect(tab).toContain('const canAssignRoles = !!rolePicker?.canAssignRoles(sid);');
+        expect(tab).toContain('canRoles={canAssignRoles}');
+        expect(row).toMatch(/\{p\.canRoles && \(\s*<button[\s\S]{0,400}?p\.onRoles\(m, e\.currentTarget\)/);
+        expect(tab).toMatch(/\{canAssignRoles && <ClMenuItem[\s\S]{0,160}?openRoles\(m, el\)/);
+        expect(tab).toMatch(/rolePicker\.open\(\{\s*serverId: sid,\s*userId: m\.user_id,/);
     });
     it('shows the member\'s role chips, optimistic via useMemberRoleIds', () => {
-        expect(tab).toContain('<MemberRoleChipRow serverId={server.server_id} userId={m.user_id} token={token} />');
-        const row = readFileSync(resolve(__dirname, 'MemberRoleChipRow.tsx'), 'utf8');
-        expect(row).toContain('useMemberRoleIds(serverId, userId)');
+        expect(row).toContain('useMemberRoleIds(p.serverId, m.user_id, m.role_ids)');
+        expect(row).toContain('memberRoleChips(p.roles, roleIds, 2)');
     });
 });

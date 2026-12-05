@@ -60,6 +60,11 @@ export const KV_RULES: KvRule[] = [
     { pattern: 'cipherline_channel_notif_prefs_{uid}',  match: 'exact',  include: true,  why: 'Per-channel notification overrides' },
     { pattern: 'cipherline_mutes_{uid}',                match: 'exact',  include: true,  why: 'Mutes of channels, categories, servers, DMs and group chats (utils/muteSync.ts, v2: stamped entries + tombstones; also synced live through the `mutes` slot); lapsed entries become tombstones on read' },
     { pattern: 'cipherline_home_pins_{uid}',            match: 'exact',  include: true,  why: 'Home-screen pins' },
+    // Messages builder (Automations -> Messages): the author's own saved card drafts and the source card of each message/series THEY scheduled. Both are
+    // the author's plain words, so they go only into the ENCRYPTED backup. The scheduled-source copy is what lets a restored device top a repeating
+    // message up (server:schedule_refill); without it the series just runs down its prepared queue.
+    { pattern: 'cipherline_card_drafts_{uid}',          match: 'exact',  include: true,  why: 'Messages builder: saved card drafts (local-only, author’s own text)' },
+    { pattern: 'cipherline_sched_src_{uid}_',           match: 'prefix', include: true,  why: 'Source card of each scheduled / repeating message this account scheduled, keyed by scheduled or series id; needed to seal refills' },
     // Voice & Video settings remembered per microphone / speaker
     // (utils/audioDeviceProfiles.ts). Included: profiles are keyed by the
     // device's LABEL, not its per-machine id, so restoring onto a new PC gives
@@ -80,6 +85,8 @@ export const KV_RULES: KvRule[] = [
     // 'online' / 'offline' — nothing about who is in a group.
     { pattern: 'cipherline_member_groups_collapsed_{uid}_', match: 'prefix', include: true, why: 'Collapsed member-list groups (role / Online / Offline), one list per server' },
     { pattern: 'cipherline_member_list_hidden_{uid}',   match: 'exact',  include: false, why: 'Legacy: the member-list hide switch was removed; the key is no longer read, so it must not travel' },
+    { pattern: 'cipherline_safety_checklist_hidden_{uid}_', match: 'prefix', include: false, why: 'Safety home: the "Finish setting up" card was hidden for one server; a per-device nuisance flag, and the card re-derives from real data anyway' },
+    { pattern: 'cipherline_slur_prompt_dismissed_{uid}_', match: 'prefix', include: false, why: 'Safety: "Not now" on the "Recommended: turn on the slur filter" prompt for one server; a per-device nuisance flag, and the prompt re-derives from the server\'s level and rules' },
     { pattern: 'cipherline_ignored_{uid}_',             match: 'prefix', include: true,  why: 'Ignored/blocked server members (safety)' },
     // ── Excluded: TRUST state never travels in a backup or history transfer (F2) ──
     // Safety-number pins, unresolved sender warnings and the own-device ledger
@@ -105,6 +112,8 @@ export const KV_RULES: KvRule[] = [
     { pattern: 'cipherline_privacy_settings',           match: 'exact',  include: true,  why: 'Privacy toggles (incl. Generate link previews and Show embeds: portable privacy preferences)' },
     { pattern: 'cipherline_screenlock_settings',        match: 'exact',  include: true,  why: 'Screen-lock PIN verifier (user-set)' },
     { pattern: 'cipherline_gif_settings',               match: 'exact',  include: true,  why: 'GIF picker prefs incl. the KLIPY opt-in (a preference, not media)' },
+    { pattern: 'cipherline_explicit_blur_settings',    match: 'exact',  include: true,  why: 'Explicit images: mode, profile-image toggle, sensitivity, blur or block (a preference; the on-device filter never stores or reports any verdict)' },
+    { pattern: 'cipherline_explicit_blur_unavailable_notice', match: 'exact',  include: false, why: 'Device-local flag: the one-time blur-not-working notice was shown. Per-device by nature, never travels' },
     // Included, unlike the F2 trust state above (safety-number pins, identity
     // warnings, own-device ledger): those are CRYPTOGRAPHIC trust a vault must
     // never vouch for. This is a UX preference the user ticked ("don't ask me
@@ -361,6 +370,7 @@ export const KV_RULES: KvRule[] = [
     { pattern: 'cipherline_custom_themes_sync_view_{uid}', match: 'exact', include: false, why: 'Custom-themes sync bookkeeping (what this DEVICE knows about the themes slot, for anti-entropy — device-specific, must not restore)' },
     { pattern: 'cipherline_saves_sync_view_{uid}',      match: 'exact',  include: false, why: 'Saves-sync bookkeeping (what this DEVICE knows about the personal_saves slot — device-specific, must not restore)' },
     { pattern: 'cipherline_local_channel_pin_ledger_{uid}', match: 'exact', include: false, why: 'Channel-save sync bookkeeping (LWW ledger; the saves themselves are vault.localChannelPins)' },
+    { pattern: 'cipherline_import_removals_{uid}',    match: 'exact',  include: false, why: 'Pending "imported rows were deleted" notices (opaque import / author ids + time): device-local bookkeeping, re-derived from GET imports/removed and applied to the cache on hydrate (utils/importRemovals.ts)' },
     { pattern: 'cipherline_last_activity_{uid}',        match: 'exact',  include: false, why: 'Derived from history' },
     { pattern: 'cipherline_last_dm_{uid}',              match: 'exact',  include: false, why: 'Navigation state' },
     { pattern: 'cipherline_last_group_{uid}',           match: 'exact',  include: false, why: 'Navigation state' },
@@ -472,7 +482,22 @@ export const KV_RULES: KvRule[] = [
     { pattern: 'cl_attr_clipboard_checked_v1',         match: 'exact',  include: false, why: 'Install-local "first-launch clipboard hand-off already checked" flag' },
     { pattern: 'cl_referrer_{uid}',                     match: 'exact',  include: false, why: 'One-shot friend-request offer; who-invited-whom metadata must not travel in a file' },
     { pattern: 'cl_hx_{uid}',                           match: 'exact',  include: false, why: 'One-shot' },
-    { pattern: 'sent_avatar_',                          match: 'prefix', include: false, why: 'Legacy marker' },
+    // Server rules cache (moderation Phase 3b, utils/rules/rulesRegistry.ts): the server's SIGNED rule set + its decrypted custom
+    // lists, one entry per server, re-verified on every load. Excluded: it is fully re-fetchable from the server (the signed document)
+    // and the policy channel (the lists), and a restore must never plant a rule set that skips a fresh signer check.
+    { pattern: 'cl_automod_verifier_servers_v1',        match: 'exact',  include: false, why: 'Which servers THIS device runs automod for; a per-device opt-in the server also records, never carried to another device' },
+    { pattern: 'cl_rules_cache_v1_',                    match: 'prefix', include: false, why: 'Cache of a server’s signed rule set + decrypted custom lists; re-fetched and re-verified from the server, never restored' },
+    // Appeal reply keys (utils/modAppeals/appealFlow.ts): a 32-byte key per appeal that only lets THIS device read the moderators' answer. Secret
+    // key material with a 30-day life: excluded (a restore that lost it only loses the sealed reply, never the appeal itself).
+    { pattern: 'cl_appeal_rk_v1_',                      match: 'prefix', include: false, why: 'Per-appeal reply key (key material, short-lived); never backed up' },
+    // Mod mode "Watch this wave" (components/modmode/raidWatch.ts): accounts a moderator flagged from a join wave, kept 30 days on
+    // THIS device. Excluded: a moderator's local suspicion list about other people is not account data and must not travel in a file.
+    { pattern: 'cl_raid_waves_v1_',                     match: 'prefix', include: false, why: 'Raid view watched join waves (30-day, device-local moderator judgement about other accounts)' },
+    // Mod inbox read / unread (components/modinbox/useInboxReadState.ts, INBOX-EMAIL-SPEC rule 1): `{ itemKey: readAtMs }` per account and
+    // server, on THIS device only (not synced, never sent to the server). Excluded: short-lived triage state about report / alert ids, pruned
+    // as items close; a restore simply shows the open items as unread, which is the safe direction.
+    { pattern: 'cl_mi_read_v1_',                        match: 'prefix', include: false, why: 'Mod inbox read / unread marks (device-local triage state about open moderation items, pruned as they close)' },
+    { pattern: 'sent_avatar_',                         match: 'prefix', include: false, why: 'Legacy marker' },
     { pattern: 'kv_verify_',                            match: 'prefix', include: false, why: 'Legacy v1 verification keys (v2 above is included)' },
     { pattern: 'cipherline_rcv_jwk_',                   match: 'prefix', include: false, why: 'Dead key' },
 ];
@@ -489,6 +514,9 @@ export const SECURE_STORE_EXCLUDED = [
     '__canary__', 'identity_priv', 'identity_pub', 'registration_id', 'signed_prekey_', 'otp_',
     'needs_bundle_reupload', '__eph_replay__', 'channel_keys:', 'protected_epochs:', 'avatar_key:',
     'backup_derived_keys', 'drive_backup_password', 'oauth:google:', 'loginItemDefaultApplied',
+    // "Connect an AI assistant" (electron/mcp/mcp-ipc.ts): whether AI access is ON, which account turned it on and the per-server "no AI
+    // changes" list. Machine-local and a security setting: restoring a backup must never turn assistant access on, or off, elsewhere.
+    'mcp_assistant',
     // Excluded on purpose, and it is a security exclusion rather than a size
     // one. Restoring it would let a backup file silently move a machine onto
     // the staging update channel — autoDownload and autoInstallOnAppQuit are

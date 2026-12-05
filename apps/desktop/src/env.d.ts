@@ -69,6 +69,7 @@ declare global {
         perfClear?: () => Promise<void>;
         /** Call-engine breadcrumb kept by main (survives a renderer crash). */
         perfBreadcrumb?: (name: string, detail: string) => void;
+        cameraHwCrashStrike?: () => Promise<boolean>;
         /** Lower main's stall threshold to 100 ms and sample per-process
          *  CPU/memory every 2 s for `ms` (default 60 s). */
         perfStartCapture?: (ms?: number) => Promise<void>;
@@ -561,6 +562,8 @@ declare global {
             userId: string, approverDeviceId: string, linkId: string, newIdentityKeyB64: string | null, ts: number,
         ) => Promise<{ identityPub: string; sig: string } | null>;
         /** The public half of this device's recovery-derived keypair, signed by its identity key. */
+        /** Sign the bytes the rules engine's `signingBytes()` produced for a server rule set (moderation Phase 3b); main refuses anything without the rule-set domain prefix. */
+        signRuleSet?: (bytesB64: string) => Promise<{ identityPub: string; sig: string } | null>;
         getRecoveryCommitment?: (userId: string, deviceId: string, ts: number) => Promise<{ recoveryPub: string; identityPub: string; sig: string } | null>;
         /** Derive from a TYPED recovery key and sign the approval proof; the key is never stored. */
         proveRecoveryKey?: (
@@ -681,6 +684,8 @@ declare global {
         electronAPI?: ElectronAPI;
         /** Linux hardware screen share bridge (electron/preload.ts); absent elsewhere. Off unless switched on (utils/nativeSharePrefs.ts). */
         nativeShare?: import('./utils/nativeShareApi').NativeShareApi;
+        /** "Connect an AI assistant" bridge (electron/mcp/*, electron/preload.ts); desktop only, off by default. */
+        aiAssistant?: import('./utils/mcpAssistant/types').AiAssistantApi;
         /** Native Strong noise suppression bridge (electron/preload.ts); the utility-process engine is optional (utils/clAudioNative.ts). */
         audioEngine?: import('./utils/clAudioNativeApi').AudioEngineApi;
     }

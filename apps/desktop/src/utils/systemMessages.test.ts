@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { FORMER_MEMBER_NAME } from '@cipherline/shared';
+import { DELETED_USER_NAME, FORMER_MEMBER_NAME } from '@cipherline/shared';
 import {
     MEMBER_EVENT_KIND, isRawSystemRow, memberEventFromHistory, memberEventFromLive, isMemberEventContent,
-    memberEventText, memberEventUserIds, addMemberEventRow, memberEventIsMine, decideChannelSystemRow,
+    memberEventText, addMemberEventRow, memberEventIsMine, decideChannelSystemRow,
     memberEventFromLegacy, addEphemeralMemberEventRow, dropShadowedEphemeralRows, isEphemeralMemberEventId,
-    EPHEMERAL_MEMBER_EVENT_PREFIX,
+    EPHEMERAL_MEMBER_EVENT_PREFIX, memberEventName, memberEventPersonFrom, memberEventIdsToResolve,
     type MemberEventContent,
 } from './systemMessages';
 import { foldChannelHistory, isUndecryptablePlaceholder, type ChannelRow } from './channelHistoryMerge';
@@ -43,12 +43,63 @@ describe('history row -> local member-event row', () => {
         expect(memberEventText(row.content, id => (id === NEWBIE ? 'newbie_renamed' : undefined))).toBe('newbie_renamed joined the server.');
     });
 
-    it('an unknown or deleted user reads "A former member" - never a raw id', () => {
+    it('an id nobody can resolve reads "A former member"; a deleted account (null id) reads "Deleted user" - never a raw id', () => {
         const unknownId = memberEventFromHistory(CH, rawJoin())!;
         expect(memberEventText(unknownId.content, () => undefined)).toBe(`${FORMER_MEMBER_NAME} joined the server.`);
         const erased = memberEventFromHistory(CH, rawJoin({ system_subject_user_id: null }))!;
-        expect(memberEventText(erased.content, nameOf)).toBe('A former member joined the server.');
+        expect(memberEventText(erased.content, nameOf)).toBe(`${DELETED_USER_NAME} joined the server.`);
         expect(memberEventText(erased.content, nameOf)).not.toContain(NEWBIE);
+    });
+
+    // Owner, 2026-12-04: "I often see 'a former member' has joined or left the server". Rows carry ids only, the
+    // name came from the CURRENT member list, and a welcome channel is mostly people who have since left. The server
+    // now serves who each id is; the row must keep it and the text must use it.
+    const MIRA = { user_id: NEWBIE, username: 'mira', discriminator: 7, avatar_url: 'att-mira', avatar_decoration: 'halo', profile_theme: { primary: '#112233', accent: '#445566' }, cosmetic_options: { d: { h: 3 } } };
+
+    it('someone who has since LEFT (not in the member list) is named from the identity the server served', () => {
+        const left = memberEventFromHistory(CH, rawJoin({ system_event: 'member_leave', system_subject: MIRA }))!;
+        expect(memberEventText(left.content, () => undefined)).toBe('mira left the server.');
+        expect(memberEventName(left.content, 'subject', () => undefined)).toBe('mira');
+        expect(left.content.subject).toEqual(MIRA);
+        const joined = memberEventFromHistory(CH, rawJoin({ system_subject: MIRA }))!;
+        expect(memberEventText(joined.content, () => undefined)).toBe('mira joined the server.');
+    });
+
+    it('the live event carries the identity too', () => {
+        const row = memberEventFromLive({
+            channel_id: CH, server_id: 's', message_id: 'live-1', kind: 'system', system_event: 'member_join',
+            system_subject_user_id: NEWBIE, system_actor_user_id: null, created_at: '2026-10-13T10:00:00.000Z', system_subject: MIRA,
+        })!;
+        expect(memberEventText(row.content, () => undefined)).toBe('mira joined the server.');
+        expect(row.content.subject?.avatar_url).toBe('att-mira');
+    });
+
+    it('the CURRENT name this client knows still wins over the served one (a rename after the page loaded)', () => {
+        const row = memberEventFromHistory(CH, rawJoin({ system_subject: MIRA }))!;
+        expect(memberEventText(row.content, id => (id === NEWBIE ? 'mira_renamed' : undefined))).toBe('mira_renamed joined the server.');
+    });
+
+    it('a served identity is validated: another id, no username or bad fields are dropped, never trusted', () => {
+        expect(memberEventPersonFrom({ ...MIRA, user_id: 'someone-else' }, NEWBIE)).toBeNull();
+        expect(memberEventPersonFrom({ ...MIRA, username: '   ' }, NEWBIE)).toBeNull();
+        expect(memberEventPersonFrom(MIRA, null)).toBeNull();
+        expect(memberEventPersonFrom('mira', NEWBIE)).toBeNull();
+        expect(memberEventPersonFrom(undefined, NEWBIE)).toBeUndefined();
+        const odd = memberEventPersonFrom({ ...MIRA, discriminator: '7', avatar_url: 42, profile_theme: { primary: 'red', accent: '#445566' }, cosmetic_options: [1] }, NEWBIE)!;
+        expect(odd).toMatchObject({ username: 'mira', discriminator: null, avatar_url: null, profile_theme: null, cosmetic_options: null });
+        expect(memberEventPersonFrom({ ...MIRA, username: 'x'.repeat(500) }, NEWBIE)!.username).toHaveLength(64);
+        // A row whose identity names another user keeps its id and falls back exactly as before.
+        const row = memberEventFromHistory(CH, rawJoin({ system_subject: { ...MIRA, user_id: 'someone-else' } }))!;
+        expect(row.content.subject).toBeNull();
+        expect(memberEventText(row.content, () => undefined)).toBe(`${FORMER_MEMBER_NAME} joined the server.`);
+    });
+
+    it('only ids the server did NOT identify are left for the client to look up (no throttled per-user fetch for them)', () => {
+        const served = memberEventFromHistory(CH, rawJoin({ system_event: 'member_ban', system_actor_user_id: MOD, system_subject: MIRA, system_actor: null }))!;
+        expect(memberEventIdsToResolve(served.content)).toEqual([MOD]);
+        const olderServer = memberEventFromHistory(CH, rawJoin({ system_event: 'member_ban', system_actor_user_id: MOD }))!;
+        expect('subject' in olderServer.content).toBe(false);
+        expect(memberEventIdsToResolve(olderServer.content)).toEqual([NEWBIE, MOD]);
     });
 
     it.each([
@@ -63,12 +114,6 @@ describe('history row -> local member-event row', () => {
     it('a kick whose moderator is unknown/erased still reads naturally', () => {
         const row = memberEventFromHistory(CH, rawJoin({ system_event: 'member_kick', system_actor_user_id: null }))!;
         expect(memberEventText(row.content, nameOf)).toBe('newbie was kicked by a moderator.');
-    });
-
-    it('names the roster must resolve are listed (subject and moderator, no blanks)', () => {
-        const row = memberEventFromHistory(CH, rawJoin({ system_event: 'member_ban', system_actor_user_id: MOD }))!;
-        expect(memberEventUserIds(row.content)).toEqual([NEWBIE, MOD]);
-        expect(memberEventUserIds(memberEventFromHistory(CH, rawJoin({ system_subject_user_id: null }))!.content)).toEqual([]);
     });
 
     it('malformed rows are dropped, never coerced (negative controls)', () => {

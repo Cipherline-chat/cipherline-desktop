@@ -270,7 +270,7 @@ const UNUSED_THEME_TOKENS = [
     // Light-theme slice: the dot / overlay / pure tokens are used through Tailwind classes or as
     // whole colours (statusDotColor), so their -rgb channels or plain forms have no reader yet.
     '--cl-dnd-dot-rgb', '--cl-dot-hole-rgb', '--cl-idle-dot-rgb', '--cl-offline-dot-rgb', '--cl-ok-dot-rgb',
-    '--cl-overlay-hover', '--cl-overlay-press', '--cl-pure-black', '--cl-shade',
+    '--cl-pure-black', '--cl-shade',
     '--cl-code-add-rgb', '--cl-code-del-rgb', '--cl-code-kw-rgb', '--cl-code-lit-rgb', '--cl-code-num-rgb', '--cl-code-str-rgb',
     '--cl-code-text-rgb', '--cl-code-type-rgb',
     // Keys' colours are whole colours (an SVG stroke / fill), never channels.

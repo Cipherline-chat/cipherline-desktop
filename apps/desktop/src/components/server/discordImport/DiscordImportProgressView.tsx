@@ -187,6 +187,8 @@ export const DiscordImportProgressView: React.FC<DiscordImportProgressViewProps>
                             {job.emojiTotal > 0 && job.includeEmojis && <li>{report.emojisAdded} of {job.emojiTotal} emojis added</li>}
                             {!!report.roleIconsAdded && <li>{report.roleIconsAdded} role icon{report.roleIconsAdded === 1 ? '' : 's'} copied</li>}
                             {job.stickerTotal > 0 && job.includeStickers && <li data-testid="done-stickers">{report.stickersAdded ?? 0} of {job.stickerTotal} stickers added</li>}
+                            {report.moderation && report.moderation.filtersPublished > 0 && <li data-testid="done-moderation">{report.moderation.filtersPublished} message filter{report.moderation.filtersPublished === 1 ? '' : 's'} copied from AutoMod</li>}
+                            {report.moderation && report.moderation.safety === 'done' && <li data-testid="done-moderation-settings">Join, raid and moderator settings copied</li>}
                         </ul>
                         )}
                         {report.notes.length > 0 && (

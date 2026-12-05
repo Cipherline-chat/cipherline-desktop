@@ -29,6 +29,7 @@ import { PRO_TAG_FEATURE_TITLE } from '../../utils/discriminatorField';
 import { FounderCancelPrompt } from './FounderCancelPrompt';
 import { FounderStatusPanel } from './FounderStatusPanel';
 import { IntervalSwitch } from './IntervalSwitch';
+import { WithdrawContract } from './WithdrawContract';
 import { canSwitchInterval, currentInterval, planNameWithInterval, yearlyUpsellLabel } from './planInterval';
 import { GiftsSection } from './gifts/GiftsSection';
 
@@ -494,6 +495,17 @@ export const BillingTab: React.FC = () => {
                         </ClButton>
                     )}
                 </div>
+
+                {/* EEA/UK statutory withdrawal, only while the server says the
+                    14-day period is open (Terms §7.7). Separate from Cancel:
+                    it ends Pro now and refunds the unused part. */}
+                {status.withdrawal_available_until && !isComp && (
+                    <WithdrawContract
+                        until={status.withdrawal_available_until}
+                        token={token}
+                        onWithdrawn={() => { refresh().catch(() => { /* status error is shown */ }); }}
+                    />
+                )}
 
                 {/* Monthly <-> yearly: only for an active paid plan with no scheduled cancel. */}
                 {showSwitch && (

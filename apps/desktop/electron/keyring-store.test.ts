@@ -143,9 +143,13 @@ describe('ordering: the notice is PRESENTED before safeStorage is called', () =>
         useTimers();
         store.setKeyringProbeHook(b => keyringPreflight(b, deps({ exec: bus(KW_LOCKED), showNotice: fakeNotice(500) })));
         const p = store.initialize();
-        // Real I/O runs first; step the fake clock a little at a time.
-        for (let i = 0; i < 20 && !events.includes('notice:create:unlock:immediate'); i++) {
-            await vi.advanceTimersByTimeAsync(10);
+        // Real I/O runs first. Wait for it in REAL time (an iteration cap made this fail on a loaded CI runner: the
+        // store's file I/O had not finished after 20 event-loop turns, so the notice did not exist yet). The fake
+        // clock only gets the same small head start as before (20 x 10 ms, well under the 500 ms the notice takes),
+        // so a slow disk can never carry it past the "still being presented" window.
+        const deadline = Date.now() + 30_000;
+        for (let i = 0; !events.includes('notice:create:unlock:immediate') && Date.now() < deadline; i++) {
+            if (i < 20) await vi.advanceTimersByTimeAsync(10);
             await new Promise<void>(r => setImmediate(r));
         }
         await vi.advanceTimersByTimeAsync(300);

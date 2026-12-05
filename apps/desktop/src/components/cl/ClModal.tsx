@@ -15,6 +15,10 @@ interface ClModalProps {
     /** Accessible label for the dialog (announced by screen readers). If omitted the
      *  dialog is unlabelled — supply one when the content doesn't include an h1–h6. */
     label?: string;
+    /** Where focus lands when the dialog opens (default: the first focusable child). Give a heading with tabIndex={-1} when the first
+     *  focusable child is a header button: focusing it from the keyboard shows its tooltip, and that tooltip then takes the first Escape
+     *  (owner, 2026-12-03, Server guide). */
+    initialFocusRef?: React.RefObject<HTMLElement | null>;
 }
 
 const FOCUSABLE = [
@@ -31,11 +35,11 @@ const FOCUSABLE = [
  * springs in on translateY (no scale — text stays crisp). Closes on Escape and
  * overlay click; mounts briefly past close for the exit transition.
  *
- * A11y: traps Tab/Shift+Tab inside the dialog, auto-focuses the first focusable
- * child on open, and restores focus to the opener on close.
+ * A11y: traps Tab/Shift+Tab inside the dialog, auto-focuses `initialFocusRef` or
+ * the first focusable child on open, and restores focus to the opener on close.
  */
 export const ClModal: React.FC<ClModalProps> = ({
-    open, onClose, children, width, closeOnOverlay = true, cardClassName, cardStyle, overlayStyle, label,
+    open, onClose, children, width, closeOnOverlay = true, cardClassName, cardStyle, overlayStyle, label, initialFocusRef,
 }) => {
     const [mounted, setMounted] = useState(open);
     const [shown, setShown] = useState(false);
@@ -50,8 +54,8 @@ export const ClModal: React.FC<ClModalProps> = ({
             setMounted(true);
             const r = requestAnimationFrame(() => {
                 setShown(true);
-                // Auto-focus first focusable element inside the dialog.
-                const first = cardRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE)[0];
+                // Auto-focus the requested element, else the first focusable element inside the dialog.
+                const first = initialFocusRef?.current ?? cardRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE)[0];
                 first?.focus();
             });
             return () => cancelAnimationFrame(r);
@@ -65,7 +69,7 @@ export const ClModal: React.FC<ClModalProps> = ({
         }
         const t = setTimeout(() => setMounted(false), 260);
         return () => clearTimeout(t);
-    }, [open]);
+    }, [open, initialFocusRef]);
 
     // Escape through the shared stack — migrated here ONCE so every ClModal
     // consumer (there are many) gets stack-owned Escape for free instead of

@@ -49,6 +49,12 @@ import type { Readable, Writable } from 'stream';
  */
 export const SCREENSAVER_WATCH_SCRIPT = [
   'command -v gdbus >/dev/null 2>&1 || exit 0',
+  // Traps FIRST, before anything is started: a SIGTERM that lands between a gdbus launch and a later
+  // trap line killed the shell with no EXIT trap and orphaned that gdbus (public-repo CI 2026-11-29,
+  // "SIGTERM to the wrapper ... also takes gdbus down"). $g / $c are read when the trap RUNS, so it kills
+  // whatever has been started by then (unquoted: an unset one expands to nothing).
+  `trap 'kill $g $c 2>/dev/null' EXIT`,
+  `trap 'exit 0' INT TERM HUP`,
   'exec 3<&0',
   // Three sources, any of which may be absent (an unowned name makes that gdbus exit at once, harmlessly):
   // freedesktop ScreenSaver (KDE, Cinnamon, MATE, XFCE...), GNOME's own org.gnome.ScreenSaver (same
@@ -63,8 +69,6 @@ export const SCREENSAVER_WATCH_SCRIPT = [
   'cat <&3 >/dev/null 3<&- &',
   'c=$!',
   'exec 3<&-',
-  `trap 'kill $g "$c" 2>/dev/null' EXIT`,
-  `trap 'exit 0' INT TERM HUP`,
   'wait "$c"',
 ].join('\n');
 

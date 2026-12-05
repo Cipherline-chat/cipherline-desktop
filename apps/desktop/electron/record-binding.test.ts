@@ -47,6 +47,21 @@ describe('SecureStore entries', () => {
         expect(decryptEntry(KEY, 'identity_priv', e)).toBe('identity-secret');
     });
 
+    it.each([4, 8, 12, 15])('rejects a genuine tag truncated to %i bytes (legacy and bound)', (len) => {
+        for (const bind of [false, true]) {
+            const e = encryptEntry(KEY, 'identity_priv', 'identity-secret', bind);
+            const authTag = Buffer.from(e.authTag, 'base64').subarray(0, len).toString('base64');
+            expect(() => decryptEntry(KEY, 'identity_priv', { ...e, authTag })).toThrow('auth tag is not 16 bytes');
+        }
+    });
+
+    it('rejects an over-long tag, and still opens the untouched entry', () => {
+        const e = encryptEntry(KEY, 'identity_priv', 'identity-secret', false);
+        const authTag = Buffer.concat([Buffer.from(e.authTag, 'base64'), Buffer.alloc(1)]).toString('base64');
+        expect(() => decryptEntry(KEY, 'identity_priv', { ...e, authTag })).toThrow('auth tag is not 16 bytes');
+        expect(decryptEntry(KEY, 'identity_priv', e)).toBe('identity-secret');
+    });
+
     it('unbound writes are byte-format identical to the legacy writer (phase 1 changes nothing on disk)', () => {
         const e = encryptEntry(KEY, 'x', 'v', false);
         expect(Object.keys(e).sort()).toEqual(['authTag', 'ciphertext', 'iv']);

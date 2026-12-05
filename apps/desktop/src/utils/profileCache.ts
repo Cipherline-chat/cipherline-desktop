@@ -138,13 +138,47 @@ const MAX_ENTRIES = 300;
 /** Pointer rest before a hover counts as intent. */
 const HOVER_DWELL_MS = 120;
 const MAX_CONCURRENT_PREFETCH = 2;
-const PREFETCH_BURST = 6;
-const PREFETCH_REFILL_MS = 2_500;
+/**
+ * ONE budget for every BACKGROUND profile read (the hover prefetch and the
+ * chat's lazy name resolver). `GET /auth/users/:id` is throttled at 60/min per
+ * account, counted per route, and a user-opened card must always fit under it:
+ * burst 10 + 30/min sustained = at most 40 in the first minute, so >= 20/min
+ * stay free for opens. The resolver used to fire one un-throttled request per
+ * unknown name and spent the whole 60/min, so the card the owner then opened
+ * got a 429 ("Could not load profile").
+ */
+const PREFETCH_BURST = 10;
+const PREFETCH_REFILL_MS = 2_000;
+/** Pause of ALL background lookups after any 429 when the server sends no Retry-After. */
+const BG_PAUSE_DEFAULT_MS = 10_000;
+const BG_PAUSE_MAX_MS = 60_000;
+/** Resolver lookups waiting for a slot; beyond this a lookup is refused as busy (the caller retries later). */
+const BG_QUEUE_MAX = 200;
 
 /** Exported for tests — the numbers are the contract. */
 export const __profilePrefetchTuning = {
     FRESH_MS, MAX_ENTRIES, HOVER_DWELL_MS, MAX_CONCURRENT_PREFETCH, PREFETCH_BURST, PREFETCH_REFILL_MS,
+    BG_PAUSE_DEFAULT_MS, BG_PAUSE_MAX_MS, BG_QUEUE_MAX,
+    RETRY_429_MS: 1_200, RETRY_429_MAX: 2,
 } as const;
+
+/** Why a profile could not be had: the account is gone, or the route is momentarily rate-limited. */
+export class ProfileUnavailableError extends Error {
+    readonly reason: 'gone' | 'busy';
+    constructor(reason: 'gone' | 'busy') { super(`profile unavailable: ${reason}`); this.reason = reason; }
+}
+
+/** The line a profile card shows for a failed load. */
+export function profileErrorText(e: unknown): string {
+    if (e instanceof ProfileUnavailableError) {
+        return e.reason === 'gone' ? 'This account no longer exists.' : 'Too many lookups at once. Give it a moment and try again.';
+    }
+    return 'Could not load profile.';
+}
+
+const httpStatus = (e: unknown): number | null =>
+    (e as { response?: { status?: number } } | null)?.response?.status ?? null;
+const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
 interface Entry { profile: PublicProfile; fetchedAt: number }
 
@@ -155,6 +189,22 @@ let viewer: string | null = null;
 let generation = 0;
 let activePrefetches = 0;
 let prefetchBudget = new TokenBucket(PREFETCH_BURST, PREFETCH_REFILL_MS);
+/** Background lane (resolver) lookups on the wire right now; shares MAX_CONCURRENT_PREFETCH with hover bets. */
+let activeDisplay = 0;
+/** Ids whose in-flight request belongs to the background lane (a failed 'busy' one is re-run by an open). */
+const displayInflight = new Set<string>();
+interface DisplayJob { userId: string; token: string; gen: number; resolve: (p: PublicProfile) => void; reject: (e: unknown) => void }
+const displayQueue = new Map<string, DisplayJob>();
+let bgPausedUntil = 0;
+let pumpTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** A 429 on the profile route: hold every background lookup (not opens) for Retry-After. */
+function noteRateLimited(e: unknown): void {
+    const ra = Number((e as { response?: { headers?: Record<string, string> } } | null)?.response?.headers?.['retry-after']);
+    const ms = Number.isFinite(ra) && ra > 0 ? ra * 1000 : BG_PAUSE_DEFAULT_MS;
+    bgPausedUntil = Math.max(bgPausedUntil, Date.now() + Math.min(ms, BG_PAUSE_MAX_MS));
+}
+const bgPaused = (): boolean => Date.now() < bgPausedUntil;
 
 /**
  * Scope the cache to the signed-in account. A different viewer (or none)
@@ -167,6 +217,8 @@ export function bindProfileCacheViewer(userId: string | null | undefined): void 
     generation++;
     cache.clear();
     inflight.clear();
+    for (const j of displayQueue.values()) j.reject(new Error('profile cache rebound'));
+    displayQueue.clear();
 }
 
 /** The cached profile (any age), or null. Synchronous — for first paint. */
@@ -248,21 +300,101 @@ export function fetchProfile(
     const cached = cache.get(userId);
     if (cached && maxAgeMs > 0 && Date.now() - cached.fetchedAt < maxAgeMs) return Promise.resolve(cached.profile);
     const pending = inflight.get(userId);
-    if (pending) return pending;
+    if (pending) {
+        // Joined a background request that was refused as rate-limited: an open is
+        // demand, so run its own (retrying) request instead of inheriting the failure.
+        if (displayInflight.has(userId)) {
+            return pending.catch((e) => (e instanceof ProfileUnavailableError && e.reason === 'busy'
+                ? fetchProfile(userId, token, opts) : Promise.reject(e)));
+        }
+        return pending;
+    }
     const gen = generation;
-    const p = axios
-        .get(apiUrl`/auth/users/${userId}`, { headers: { Authorization: `Bearer ${token}` } })
-        .then(res => {
-            const profile = res.data as PublicProfile;
-            if (!profile || typeof profile !== 'object' || profile.user_id !== userId) {
-                throw new Error('unexpected profile response');
-            }
-            if (gen === generation) store(profile);
-            return profile;
-        })
+    const p: Promise<PublicProfile> = requestProfile(userId, token, gen, __profilePrefetchTuning.RETRY_429_MAX)
         .finally(() => { if (inflight.get(userId) === p) inflight.delete(userId); });
     inflight.set(userId, p);
     return p;
+}
+
+async function requestProfile(userId: string, token: string, gen: number, retries429: number): Promise<PublicProfile> {
+    for (let attempt = 0; ; attempt++) {
+        try {
+            const res = await axios.get(apiUrl`/auth/users/${userId}`, { headers: { Authorization: `Bearer ${token}` } });
+            const profile = res.data as PublicProfile;
+            // The server answers 200 with NO body for an id that has no user row.
+            if (!profile || typeof profile !== 'object') throw new ProfileUnavailableError('gone');
+            if (profile.user_id !== userId) throw new Error('unexpected profile response');
+            if (gen === generation) store(profile);
+            return profile;
+        } catch (e) {
+            const status = httpStatus(e);
+            if (status === 404) throw new ProfileUnavailableError('gone');
+            if (status === 429) {
+                noteRateLimited(e);
+                // The route is 60/min per account. Wait out the window rather than show an error box.
+                if (attempt >= retries429) throw new ProfileUnavailableError('busy');
+                const ra = Number((e as { response?: { headers?: Record<string, string> } }).response?.headers?.['retry-after']);
+                await sleep(Number.isFinite(ra) && ra > 0 ? Math.min(ra, 5) * 1000 : __profilePrefetchTuning.RETRY_429_MS * (attempt + 1));
+                continue;
+            }
+            throw e;
+        }
+    }
+}
+
+/**
+ * BACKGROUND profile read for chat display (the lazy name resolver): same
+ * cache and in-flight dedupe as `fetchProfile`, so a resolved sender is already
+ * cached when their card opens. Unlike an open it is queued behind the shared
+ * background budget (PREFETCH_BURST / PREFETCH_REFILL_MS), shares the
+ * MAX_CONCURRENT_PREFETCH cap with hover bets, makes ONE attempt (no 429 retry
+ * loop; the caller backs off) and is held entirely while a 429 pause is on.
+ * Rejects `ProfileUnavailableError('gone')` for a missing account (final),
+ * `'busy'` for a 429 or a full queue, anything else for a transient failure.
+ */
+export function fetchProfileForDisplay(userId: string, token: string): Promise<PublicProfile> {
+    if (userId === '__system__') return Promise.reject(new ProfileUnavailableError('gone'));
+    const cached = cache.get(userId);
+    if (cached) return Promise.resolve(cached.profile);
+    const pending = inflight.get(userId);
+    if (pending) return pending;
+    const queued = displayQueue.get(userId);
+    if (queued) return new Promise((resolve, reject) => { const { resolve: r0, reject: j0 } = queued; queued.resolve = (v) => { r0(v); resolve(v); }; queued.reject = (e) => { j0(e); reject(e); }; });
+    if (displayQueue.size >= BG_QUEUE_MAX) return Promise.reject(new ProfileUnavailableError('busy'));
+    return new Promise<PublicProfile>((resolve, reject) => {
+        displayQueue.set(userId, { userId, token, gen: generation, resolve, reject });
+        pumpDisplayQueue();
+    });
+}
+
+function pumpDisplayQueue(): void {
+    if (pumpTimer) { clearTimeout(pumpTimer); pumpTimer = null; }
+    const wake = (ms: number) => { pumpTimer = setTimeout(() => { pumpTimer = null; pumpDisplayQueue(); }, ms + 5); };
+    while (displayQueue.size > 0) {
+        if (bgPaused()) return wake(bgPausedUntil - Date.now());
+        if (activePrefetches + activeDisplay >= MAX_CONCURRENT_PREFETCH) return; // a finishing lookup pumps again
+        const job = displayQueue.values().next().value as DisplayJob;
+        const hit = cache.get(job.userId);
+        if (hit) { displayQueue.delete(job.userId); job.resolve(hit.profile); continue; } // an open got there first
+        if (inflight.has(job.userId)) { // join an open's request rather than ask twice
+            displayQueue.delete(job.userId);
+            inflight.get(job.userId)!.then(job.resolve, job.reject);
+            continue;
+        }
+        if (!prefetchBudget.tryTake()) return wake(PREFETCH_REFILL_MS);
+        displayQueue.delete(job.userId);
+        activeDisplay++;
+        displayInflight.add(job.userId);
+        const p: Promise<PublicProfile> = requestProfile(job.userId, job.token, job.gen, 0)
+            .finally(() => {
+                if (inflight.get(job.userId) === p) inflight.delete(job.userId);
+                displayInflight.delete(job.userId);
+                activeDisplay--;
+                pumpDisplayQueue();
+            });
+        inflight.set(job.userId, p);
+        p.then(job.resolve, job.reject);
+    }
 }
 
 /** Start (or join) the image loads for a profile. Foreground lane: someone is pointing at it. */
@@ -289,7 +421,8 @@ export async function prefetchProfileMedia(userId: string, token: string, demand
     if (!userId || !token) return;
     if (fullyWarm(userId)) return;
     if (!demand) {
-        if (activePrefetches >= MAX_CONCURRENT_PREFETCH) return;
+        if (bgPaused()) return;
+        if (activePrefetches + activeDisplay >= MAX_CONCURRENT_PREFETCH) return;
         if (!prefetchBudget.tryTake()) return;
     }
     activePrefetches += demand ? 0 : 1;
@@ -315,6 +448,7 @@ export async function prefetchProfileMedia(userId: string, token: string, demand
         await Promise.allSettled([early, late]);
     } finally {
         activePrefetches -= demand ? 0 : 1;
+        if (!demand) pumpDisplayQueue();
     }
 }
 
@@ -343,6 +477,11 @@ export function __resetProfileCache(): void {
     viewer = null;
     generation++;
     activePrefetches = 0;
+    activeDisplay = 0;
+    displayInflight.clear();
+    displayQueue.clear();
+    bgPausedUntil = 0;
+    if (pumpTimer) { clearTimeout(pumpTimer); pumpTimer = null; }
     prefetchBudget = new TokenBucket(PREFETCH_BURST, PREFETCH_REFILL_MS);
 }
 

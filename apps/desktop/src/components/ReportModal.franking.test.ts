@@ -12,6 +12,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { setImmediate as realTick } from 'node:timers/promises';
 import { frankForSend, ingestInboundFranking, type ReportedMessageRef } from '../utils/franking';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -67,6 +68,16 @@ async function mount(props: Record<string, unknown> = {}) {
     });
     await act(async () => { vi.advanceTimersByTime(80); });
     await act(async () => { await Promise.resolve(); });
+    // The franking check is real, asynchronous WebCrypto (it runs on the thread pool, not in the microtask queue), so a
+    // fixed number of microtask flushes only covers it on a fast machine: on a loaded CI runner the dialog was still on
+    // "Checking the message..." and every assertion about the verified message saw nothing. Wait for it to finish, in
+    // real time (setImmediate/Date are faked in this file; the hrtime clock is not).
+    if (props.message) {
+        const t0 = process.hrtime.bigint();
+        while (document.body.textContent?.includes('Checking the message') && process.hrtime.bigint() - t0 < 30_000_000_000n) {
+            await act(async () => { await realTick(); });
+        }
+    }
 }
 async function pickReason(label = 'Harassment') {
     await act(async () => { (document.querySelector('button.selt') as HTMLButtonElement).click(); });
@@ -307,7 +318,7 @@ describe('the decrypted image of a verified attachment message', () => {
         stubFetch();
         post.mockImplementation(async (url: string) => (String(url).endsWith('/reports') ? { data: { id: 'rep-9', evidence: 'verified' } } : { data: {} }));
         await mount({ message: await attachmentMessage() });
-        await act(async () => { (document.querySelector('[data-testid="report-include-file"]') as HTMLInputElement).click(); });
+        await act(async () => { (document.querySelector('[data-testid="report-include-file"] button[role="checkbox"]') as HTMLButtonElement).click(); });
         await pickReason();
         await submit();
         expect(evidenceCalls()).toHaveLength(0);

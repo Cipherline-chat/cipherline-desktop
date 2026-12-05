@@ -422,6 +422,12 @@ export interface ReportedMessageRef {
     sender_user_id?: string | null;
     /** A `blob:` URL of the decrypted attachment, when this device has loaded it. */
     attachmentUrl?: string | null;
+    /** Server-channel context, set only for a message read in a server channel: lets the report ALSO go to
+     *  that server's moderators (metadata only: ids + category). Absent for DMs and groups. */
+    id?: string | null;
+    serverId?: string | null;
+    channelId?: string | null;
+    serverName?: string | null;
 }
 
 export type FrankedReportResult =

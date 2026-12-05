@@ -1,0 +1,172 @@
+/* Server Settings → Members (components/server/members/ServerMembersPage.tsx).
+   The page fills the settings pane: toolbar and filters on top, then one card whose list scrolls on its own (virtualized),
+   with the selection bar pinned to the card's foot. Colours are theme tokens only, so every theme is covered. */
+
+.smp{display:flex;flex-direction:column;gap:12px;min-height:0;flex:1}
+
+/* ── Top: view switch + page actions ───────────────────────────────────────── */
+.smp-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.smp-top .seg{flex:none}
+.smp-top-spacer{flex:1}
+.smp-viewcount{margin-left:6px;font-weight:800;opacity:.75;font-variant-numeric:tabular-nums}
+
+/* ── Toolbar: search + sort ────────────────────────────────────────────────── */
+.smp-toolbar{display:flex;align-items:center;gap:8px}
+.smp-search{flex:1;min-width:0;position:relative}
+.smp-search .srch{width:100%}
+.smp-search-x{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:24px;height:24px;border-radius:8px;border:0;background:transparent;color:var(--cl-faint);display:grid;place-items:center;cursor:pointer}
+.smp-search-x:hover{background:var(--cl-overlay-hover);color:var(--cl-text)}
+.smp-search-x:focus-visible{outline:2px solid var(--cl-lume);outline-offset:1px}
+
+/* ── Filter pills ──────────────────────────────────────────────────────────── */
+.smp-filters{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.smp-filters .mk-pill{height:30px;padding:0 11px;font-size:12.5px}
+.smp-pill-count{font-weight:800;opacity:.7;font-variant-numeric:tabular-nums}
+.smp-clear{border:0;background:transparent;color:var(--cl-lume-text);font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;padding:4px 6px;border-radius:8px}
+.smp-clear:hover{text-decoration:underline}
+.smp-clear:focus-visible{outline:2px solid var(--cl-lume);outline-offset:1px}
+
+/* ── The list card ─────────────────────────────────────────────────────────── */
+.smp-card{
+  position:relative;display:flex;flex-direction:column;min-height:260px;flex:1;
+  border-radius:14px;background:var(--cl-surface);box-shadow:inset 0 0 0 1px var(--cl-border);overflow:hidden;
+  container-type:inline-size;
+}
+.smp-row,.smp-head{
+  display:grid;align-items:center;column-gap:12px;padding:0 10px 0 12px;
+  grid-template-columns:22px minmax(0,1fr) minmax(0,190px) 92px 74px;
+}
+.smp.no-select .smp-row,.smp.no-select .smp-head{grid-template-columns:minmax(0,1fr) minmax(0,190px) 92px 74px}
+.smp.no-select .smp-cell-check{display:none}
+@container (max-width:600px){
+  .smp-row,.smp-head{grid-template-columns:22px minmax(0,1fr) 84px 74px}
+  .smp.no-select .smp-row,.smp.no-select .smp-head{grid-template-columns:minmax(0,1fr) 84px 74px}
+  .smp-cell-roles{display:none}
+  .smp-name-roles{display:flex}
+}
+
+.smp-head{
+  height:38px;flex:none;border-bottom:1px solid var(--cl-border);
+  font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--cl-faint);
+}
+.smp-head-count{text-transform:none;letter-spacing:0;font-size:12px;font-weight:700;color:var(--cl-muted);margin-left:8px;font-variant-numeric:tabular-nums}
+.smp-head .smp-cell-joined{text-align:left}
+
+.smp-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;outline:none;position:relative}
+.smp-scroll:focus-visible{outline:none}
+
+.smp-row{height:56px;cursor:pointer;position:relative;border-bottom:1px solid color-mix(in srgb, var(--cl-border) 55%, transparent)}
+.smp-row:hover{background:var(--cl-overlay-hover)}
+.smp-row.is-selected{background:var(--cl-lume-tint)}
+.smp-row.is-selected:hover{background:color-mix(in srgb, var(--cl-lume-tint) 80%, var(--cl-overlay-hover))}
+.smp-row.is-focused::before{content:'';position:absolute;inset:3px 4px;border-radius:10px;box-shadow:inset 0 0 0 2px var(--cl-lume);pointer-events:none}
+.smp-scroll:not(:focus-visible) .smp-row.is-focused::before{display:none}
+.smp-row.is-busy{opacity:.55}
+
+.smp-cell-check{display:flex;align-items:center;justify-content:center}
+.smp-check{width:18px;height:18px;border-radius:6px;border:0;padding:0;cursor:pointer;display:grid;place-items:center;
+  background:var(--cl-sink, var(--cl-deep));box-shadow:inset 0 0 0 1.5px var(--cl-border-strong);color:var(--cl-on-lume)}
+.smp-check:hover{box-shadow:inset 0 0 0 1.5px var(--cl-lume)}
+.smp-check.on,.smp-check.mixed{background:var(--cl-lume);box-shadow:none}
+.smp-check:focus-visible{outline:2px solid var(--cl-lume);outline-offset:2px}
+.smp-check[disabled]{opacity:.35;cursor:not-allowed}
+
+.smp-who{display:flex;align-items:center;gap:11px;min-width:0}
+.smp-av{position:relative;width:34px;height:34px;flex:none}
+.smp-av > :first-child{width:34px;height:34px}
+.smp-av-dot{position:absolute;right:-2px;bottom:-2px;padding:2px;border-radius:50%;background:var(--cl-surface);display:flex;line-height:0}
+.smp-row.is-selected .smp-av-dot{background:color-mix(in srgb, var(--cl-surface) 70%, var(--cl-lume))}
+.smp-names{min-width:0;display:flex;flex-direction:column;gap:2px}
+.smp-line1{display:flex;align-items:center;gap:6px;min-width:0}
+.smp-name{font-size:14px;font-weight:800;color:var(--cl-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.smp-line2{display:flex;align-items:center;gap:6px;min-width:0;font-size:12px;font-weight:600;color:var(--cl-faint)}
+.smp-handle{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 0 auto;max-width:100%}
+.smp-name-roles{display:none;gap:4px;min-width:0;overflow:hidden}
+
+.smp-tag{display:inline-flex;align-items:center;gap:4px;flex:none;height:18px;padding:0 7px;border-radius:999px;font-size:10.5px;font-weight:800;white-space:nowrap}
+.smp-tag.owner{color:var(--cl-flash-text);background:var(--cl-flash-tint)}
+.smp-tag.you{color:var(--cl-muted);background:var(--cl-raise)}
+.smp-tag.timeout{color:var(--cl-flash-text);background:var(--cl-flash-tint)}
+.smp-tag.pro{color:var(--cl-lume-text);background:var(--cl-lume-tint)}
+.smp-tag.imported{color:var(--cl-muted);background:transparent;padding:0;height:auto;font-weight:700;font-size:12px;display:block;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.smp-sep{opacity:.5}
+
+.smp-cell-roles{display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden}
+.smp-role{display:inline-flex;align-items:center;gap:5px;min-width:0;max-width:120px;height:22px;padding:0 8px;border-radius:999px;
+  background:var(--cl-raise);box-shadow:inset 0 0 0 1px var(--cl-border);font-size:11.5px;font-weight:700;color:var(--cl-muted);flex:none}
+.smp-role-dot{width:8px;height:8px;border-radius:50%;flex:none}
+.smp-role-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.smp-role-more{flex:none;font-size:11.5px;font-weight:800;color:var(--cl-faint)}
+.smp-none{font-size:12px;color:var(--cl-faint);font-weight:600}
+
+.smp-cell-joined{font-size:12.5px;font-weight:700;color:var(--cl-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+
+.smp-cell-act{display:flex;align-items:center;justify-content:flex-end;gap:2px}
+.smp-icobtn{width:32px;height:32px;border-radius:10px;border:0;background:transparent;color:var(--cl-faint);display:grid;place-items:center;cursor:pointer;flex:none}
+.smp-icobtn:hover,.smp-icobtn.is-open{background:var(--cl-raise);color:var(--cl-text)}
+.smp-icobtn:focus-visible{outline:2px solid var(--cl-lume);outline-offset:1px}
+.smp-row:not(:hover):not(.is-focused) .smp-icobtn.is-quiet:not(.is-open){opacity:0}
+.smp-icobtn.is-quiet:focus-visible{opacity:1}
+
+/* ── States ────────────────────────────────────────────────────────────────── */
+.smp-skel{height:56px;display:flex;align-items:center;gap:12px;padding:0 12px;border-bottom:1px solid color-mix(in srgb, var(--cl-border) 55%, transparent)}
+.smp-skel i{display:block;border-radius:8px;background:var(--cl-raise);animation:smp-pulse 1.3s ease-in-out infinite}
+@keyframes smp-pulse{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.smp-skel i{animation:none}}
+.smp-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:32px 20px;text-align:center}
+.smp-state-ico{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--cl-raise);color:var(--cl-muted)}
+.smp-state-title{margin:0;font-size:15px;font-weight:800;color:var(--cl-text)}
+.smp-state-text{margin:0;max-width:380px;font-size:13px;font-weight:600;color:var(--cl-muted);line-height:1.45}
+.smp-state.is-error .smp-state-ico{background:var(--cl-flash-tint);color:var(--cl-flash-text)}
+
+/* ── Selection bar (pinned to the card's foot) ─────────────────────────────── */
+.smp-bulk{
+  flex:none;display:flex;align-items:center;gap:6px;padding:8px 10px 8px 14px;flex-wrap:wrap;
+  border-top:1px solid var(--cl-border);background:color-mix(in srgb, var(--cl-surface) 82%, var(--cl-lume));
+}
+.smp-bulk-count{font-size:13px;font-weight:800;color:var(--cl-text);margin-right:4px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.smp-bulk-all{border:0;background:transparent;color:var(--cl-lume-text);font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;padding:4px 6px;border-radius:8px;white-space:nowrap}
+.smp-bulk-all:hover{text-decoration:underline}
+.smp-bulk-spacer{flex:1}
+.smp-bulk-btn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:10px;border:0;cursor:pointer;font:inherit;font-size:12.5px;font-weight:800;
+  background:var(--cl-raise);color:var(--cl-text);box-shadow:inset 0 0 0 1px var(--cl-border);white-space:nowrap}
+.smp-bulk-btn:hover{box-shadow:inset 0 0 0 1px var(--cl-border-strong)}
+.smp-bulk-btn.is-danger{color:var(--cl-flash-text)}
+.smp-bulk-btn.is-danger:hover{background:var(--cl-flash-tint);box-shadow:inset 0 0 0 1px var(--cl-flash)}
+.smp-bulk-btn:focus-visible{outline:2px solid var(--cl-lume);outline-offset:2px}
+.smp-bulk-btn[disabled]{opacity:.45;cursor:not-allowed}
+.smp-bulk-x{width:30px;height:30px;border-radius:10px;border:0;background:transparent;color:var(--cl-muted);display:grid;place-items:center;cursor:pointer}
+.smp-bulk-x:hover{background:var(--cl-overlay-hover);color:var(--cl-text)}
+.smp-bulk-x:focus-visible{outline:2px solid var(--cl-lume);outline-offset:1px}
+
+/* ── Pro note + banned view ────────────────────────────────────────────────── */
+.smp-pro{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;border-radius:12px;padding:8px 12px;
+  background:rgb(var(--cl-lume-rgb) / .06);box-shadow:inset 0 0 0 1px rgb(var(--cl-lume-rgb) / .2)}
+.smp-pro p{margin:0;font-size:12px;color:var(--cl-muted);line-height:1.4;flex:1;min-width:220px}
+.smp-bans{flex:1;min-height:0;overflow-y:auto}
+
+/* ── Keyboard help (footer of the card head) ───────────────────────────────── */
+.smp-kbd{font-size:11px;font-weight:700;color:var(--cl-faint)}
+.smp-kbd kbd{font:inherit;padding:1px 5px;border-radius:5px;background:var(--cl-raise);box-shadow:inset 0 -1px 0 var(--cl-border)}
+
+/* ── Bulk dialog (BulkMembersDialog) ───────────────────────────────────────── */
+.smpb-who{display:flex;align-items:center;gap:10px;min-width:0}
+.smpb-stack{display:flex;flex:none}
+.smpb-av{width:28px;height:28px;border-radius:50%;box-shadow:0 0 0 2px var(--cl-surface);overflow:hidden;display:block}
+.smpb-av + .smpb-av{margin-left:-8px}
+.smpb-av > *{width:28px;height:28px}
+.smpb-names{font-size:13px;font-weight:700;color:var(--cl-text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.smpb-sum{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;color:var(--cl-muted)}
+.smpb-sum .is-ok{color:var(--cl-ok-text)}
+.smpb-sum .is-bad{color:var(--cl-flash-text)}
+
+/* The sort pill always has a value; it is not a filter, so it never takes the "active filter" lume. */
+.smp-sort{display:contents}
+.smp-sort .mk-pill.is-active{background:var(--cl-surface);color:var(--cl-text);box-shadow:inset 0 0 0 1px var(--cl-border)}
+.smp-sort .mk-pill.is-active:hover{background:var(--cl-raise)}
+
+/* Bulk roles menu: add / remove toggle above the role list. */
+.smp-rolemode{display:flex;gap:4px;padding:4px;margin:2px 2px 6px;border-radius:10px;background:var(--cl-sink, var(--cl-deep))}
+.smp-rolemode button{flex:1;height:28px;border:0;border-radius:8px;background:transparent;color:var(--cl-muted);font:inherit;font-size:12.5px;font-weight:800;cursor:pointer}
+.smp-rolemode button.is-on{background:var(--cl-raise);color:var(--cl-text);box-shadow:inset 0 0 0 1px var(--cl-border)}
+.smp-rolemode button:focus-visible{outline:2px solid var(--cl-lume);outline-offset:1px}

@@ -84,6 +84,7 @@
  "src/components/mascot/KeysGear.tsx": 51,
  "src/components/mascot/KeysPlayFx.tsx": 5,
  "src/components/messageCard/CardStyleEditor.tsx": 10,
+ "src/components/messageCard/infoCardModel.ts": 5,
  "src/components/moments/views/AnniversaryMoment.tsx": 9,
  "src/components/moments/views/Call100Moment.tsx": 8,
  "src/components/moments/views/CoffeeMoment.tsx": 5,

@@ -1,3 +1,4 @@
+import { acceptWithGates } from '../utils/safety';
 import { shareInflight } from '../utils/inflightShare';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
@@ -68,6 +69,8 @@ export interface ServerInfo {
      *  Overview): 'on' | 'no_animation' | 'off'. Absent / null = 'on'
      *  (older API, or never changed). Clients honour it in channels only. */
     message_styles?: import('@cipherline/shared').ServerMessageStyles | null;
+    /** What kind of pause the caller is under here (timeout / hold / quarantine), told to THEM only. Raw wire value; parsed by utils/modState/memberState.ts. */
+    restriction?: unknown;
     /** LEGACY. Used to mark a server in a 60-day lapsed-owner deletion grace
      *  period. That policy was retired 2026-10-04 (every plan may own servers);
      *  the API now always sends null and nothing renders it. */
@@ -814,14 +817,21 @@ export function useServers(token: string | null, userId?: string | null, deviceI
     const joinServer = useCallback(async (code: string): Promise<{ server_id: string } | null> => {
         if (!token) return null;
         try {
-            const res = await axios.post(
-                apiUrl`/invites/${code}/accept`,
-                {},
-                { headers: { Authorization: `Bearer ${token}` } },
+            // Through the server's join gates: a puzzle is solved off-thread, a queued join is reported
+            // as an error carrying the plain message (the invite prompt shows the full waiting screen).
+            const outcome = await acceptWithGates(
+                (body) => axios.post(apiUrl`/invites/${code}/accept`, body, { headers: { Authorization: `Bearer ${token}` } }),
+                window.electronAPI?.solvePow,
             );
+            if (outcome.kind !== 'joined') {
+                const message = outcome.kind === 'pending'
+                    ? `Your request to join ${outcome.serverName ?? 'this server'} was sent. A moderator needs to approve it; we will tell you when they do.`
+                    : outcome.message;
+                throw Object.assign(new Error(message), { response: { data: { message } } });
+            }
             // Reload servers list so the new server appears in the rail
             await loadServers();
-            return res.data;
+            return outcome.data as { server_id: string };
         } catch (err) {
             console.error('[useServers] joinServer failed:', err);
             throw err;

@@ -1,0 +1,137 @@
+{
+  "schema": "cipherline.blueprint/v1",
+  "meta": {
+    "title": "Friends hangout",
+    "description": "Almost nothing to set up. Phishing links are blocked, because that is how a hacked friend’s account spreads.",
+    "template": {
+      "id": "friends",
+      "version": "1.0.0"
+    },
+    "features": [
+      "structure@1",
+      "safety@1",
+      "rules@1"
+    ]
+  },
+  "server": {
+    "name": "Friends hangout",
+    "description": "No fuss: a few channels for you and your friends.",
+    "default_notification_level": "mentions",
+    "system_channel": "c:general"
+  },
+  "structure": {
+    "everyone_permissions": [
+      "VIEW_CHANNEL",
+      "SEND_MESSAGES",
+      "READ_MESSAGE_HISTORY",
+      "ADD_REACTIONS",
+      "EMBED_LINKS",
+      "ATTACH_FILES",
+      "CHANGE_NICKNAME",
+      "CONNECT",
+      "START_CALLS",
+      "SPEAK",
+      "VIDEO",
+      "ANNOTATE",
+      "SCREEN_SHARE",
+      "CREATE_INVITE"
+    ],
+    "roles": [],
+    "categories": [
+      {
+        "ref": "k:text",
+        "name": "TEXT",
+        "kind": "text",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "k:voice",
+        "name": "VOICE",
+        "kind": "huddle",
+        "position": 2000,
+        "overrides": []
+      }
+    ],
+    "channels": [
+      {
+        "ref": "c:general",
+        "name": "general",
+        "kind": "text",
+        "category": "k:text",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "c:memes",
+        "name": "memes",
+        "kind": "text",
+        "category": "k:text",
+        "position": 2000,
+        "overrides": []
+      },
+      {
+        "ref": "c:plans",
+        "name": "plans",
+        "kind": "text",
+        "category": "k:text",
+        "position": 3000,
+        "overrides": []
+      },
+      {
+        "ref": "c:hangout",
+        "name": "Hangout",
+        "kind": "huddle",
+        "category": "k:voice",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "c:gaming",
+        "name": "Gaming",
+        "kind": "huddle",
+        "category": "k:voice",
+        "position": 2000,
+        "overrides": []
+      }
+    ]
+  },
+  "safety": {
+    "level": "relaxed",
+    "server_kind": "friends",
+    "rules": [],
+    "rules_gate": false
+  },
+  "rules": {
+    "rules": [
+      {
+        "id": "preset.scam_links",
+        "name": "Block known scam and phishing links",
+        "category": "protect",
+        "kind": "links",
+        "params": {
+          "mode": "deny",
+          "lists": [
+            "preset.scam_domains"
+          ]
+        },
+        "actions": [
+          {
+            "type": "block"
+          },
+          {
+            "type": "flag"
+          }
+        ]
+      }
+    ],
+    "lists": [
+      {
+        "id": "preset.scam_domains",
+        "name": "Known scam sites",
+        "kind": "domains",
+        "source": "preset"
+      }
+    ]
+  }
+}

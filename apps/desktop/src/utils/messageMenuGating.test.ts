@@ -86,6 +86,23 @@ describe('canDeleteMessage', () => {
     });
 });
 
+describe('canDeleteMessage: claimant of an imported row', () => {
+    // A row the importer posted but the viewer claimed on Discord: not "own" by sender, not moderated by the viewer.
+    const claimant = { canCompose: true, isOwnMessage: false, canManageMessages: false, isClaimant: true };
+    it('the claimant sees Delete without MANAGE_MESSAGES', () => {
+        expect(canDeleteMessage(claimant)).toBe(true);
+    });
+    it('and still sees it where they cannot post (the server allows it there)', () => {
+        expect(canDeleteMessage({ ...claimant, canCompose: false })).toBe(true);
+    });
+    it('NEGATIVE CONTROL: the same viewer who is not the claimant gets nothing', () => {
+        expect(canDeleteMessage({ ...claimant, isClaimant: false })).toBe(false);
+    });
+    it('a moderator who is not the claimant still deletes via MANAGE_MESSAGES', () => {
+        expect(canDeleteMessage({ ...claimant, isClaimant: false, canManageMessages: true })).toBe(true);
+    });
+});
+
 describe('isTextLikeMessageType', () => {
     it('treats text, server_invite and klipy_gif as text-like (pin / save / report / retention)', () => {
         expect(isTextLikeMessageType('text')).toBe(true);
@@ -143,5 +160,17 @@ describe('serverSaveAction', () => {
 
     it('is hidden in a DM/group whatever else is true', () => {
         expect(serverSaveAction({ isChannelMessage: false, canSaveMessages: true, isServerSaved: true, isPinned: true })).toBe('hidden');
+    });
+});
+
+describe('timed-out members (D6): delete your own, never edit', () => {
+    const own = { canCompose: true, isOwnMessage: true, isTextMessage: true, canManageMessages: false };
+    it('Edit is hidden during a timeout', () => {
+        expect(canEditMessage({ ...own, timedOut: false })).toBe(true);
+        expect(canEditMessage({ ...own })).toBe(true);
+        expect(canEditMessage({ ...own, timedOut: true })).toBe(false);
+    });
+    it('Delete of your own message stays', () => {
+        expect(canDeleteMessage({ ...own, timedOut: true } as never)).toBe(true);
     });
 });

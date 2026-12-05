@@ -55,7 +55,7 @@ describe('buildSnapshot: live guild -> template wire shape', () => {
 
     it('lists what does not come over', () => {
         const items = snapshot.notMapped.map(n => n.item).join('\n');
-        for (const s of ['boosts', 'Integrations', 'AutoMod', 'Welcome screen', 'Vanity', 'Threads', 'Member accounts']) {
+        for (const s of ['boosts', 'Integrations', 'Welcome screen', 'Vanity', 'Threads', 'Member accounts']) {
             expect(items).toContain(s);
         }
     });
@@ -151,7 +151,7 @@ describe('fetchGuildSnapshot', () => {
         expect(snapshot.counts.channels).toBe(7);
         expect(snapshot.counts.members).toBe(4);
         expect(snapshot.counts.bans).toBe(1);
-        expect(log).toHaveLength(5); // + GET /guilds/:id/stickers (404 here: reported, not fatal)
+        expect(log).toHaveLength(6); // + GET /guilds/:id/stickers and /auto-moderation/rules (404 here: reported, not fatal)
         expect(log.every(l => l.endsWith(' auth'))).toBe(true);
     });
 

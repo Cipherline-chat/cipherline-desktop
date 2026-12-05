@@ -57,6 +57,8 @@ export interface ProfilePopoutCardProps {
     loading?: boolean;
     error?: string | null;
     onRetry?: () => void;
+    /** A name known without the profile (roster / cache): shown above the error when the profile cannot load. */
+    fallbackName?: string | null;
     /** Presence and custom status lines. */
     presence?: React.ReactNode;
     activities?: readonly ProfileActivity[];
@@ -102,7 +104,7 @@ function pickHighlight(d: ProfileCardData): 'achievements' | 'games' | 'interest
 const hours = (m: number) => (m >= 60 ? `${Math.round(m / 60)} h` : `${m} min`);
 
 export const ProfilePopoutCard: React.FC<ProfilePopoutCardProps> = ({
-    userId, token, isSelf, data, avatarId, bannerId, bannerSrc, bannerFriendsOnly, avatarSrc, onAvatarPick, onBannerPick, bannerPickLabel, loading, error, onRetry,
+    userId, token, isSelf, data, avatarId, bannerId, bannerSrc, bannerFriendsOnly, avatarSrc, onAvatarPick, onBannerPick, bannerPickLabel, loading, error, onRetry, fallbackName,
     presence, activities = [], avatarBadge, avatarLabel, menu, actions, actionsInert, extras, mutuals, onOpenFull,
     enter = true, loop = true, label, brief = false, className, style, testId,
 }) => {
@@ -194,9 +196,16 @@ export const ProfilePopoutCard: React.FC<ProfilePopoutCardProps> = ({
                         <i style={{ width: 132, height: 18 }} /><i style={{ width: 84 }} /><i style={{ width: 220, marginTop: 10 }} /><i style={{ width: 180 }} />
                     </div>
                 ) : (
-                    <div className="pcd-error" role="alert">
-                        <p>{error || 'Could not load profile.'}</p>
-                        {onRetry && <button type="button" className="pcd-link-btn" onClick={(e) => { e.stopPropagation(); onRetry(); }}>Try again</button>}
+                    // The profile fetch failed, but presence and the live game come from
+                    // elsewhere (the status feed), so they still show above the error.
+                    <div className="ppo-body" data-testid="ppo-unavailable">
+                        {fallbackName && <div className="ppo-id"><h2 className="ppo-name">{fallbackName}</h2></div>}
+                        {presence && <div className="ppo-presence">{presence}</div>}
+                        {activities.length > 0 && <div><ProfileActivityRow activities={activities} variant="compact" /></div>}
+                        <div className="pcd-error" role="alert">
+                            <p>{error || 'Could not load profile.'}</p>
+                            {onRetry && <button type="button" className="pcd-link-btn" onClick={(e) => { e.stopPropagation(); onRetry(); }}>Try again</button>}
+                        </div>
                     </div>
                 )
             ) : (

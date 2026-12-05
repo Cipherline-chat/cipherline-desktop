@@ -27,3 +27,8 @@ export type { ClRadioOption } from './ClRadioGroup';
 export { ClPill, ClRole, ClProgress, ClSkeleton, ClAvatar } from './ClMisc';
 export { ClNote } from './ClNote';
 export { useClTooltip } from './useClTooltip';
+export { ClMenu, ClMenuItem, ClMenuSeparator, ClMenuLabel } from './ClMenu';
+export { ClFilterMenu } from './ClFilterMenu';
+export type { ClFilterOption } from './ClFilterMenu';
+export { computeMenuPlacement } from './anchoredPlacement';
+export type { MenuPlacement } from './anchoredPlacement';

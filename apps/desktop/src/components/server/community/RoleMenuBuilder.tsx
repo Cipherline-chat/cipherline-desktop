@@ -1,0 +1,214 @@
+import React, { useMemo, useRef, useState } from 'react';
+import { useUnsavedReport } from '../../../hooks/useUnsavedChangesGuard';
+import axios from 'axios';
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, Plus, Trash2 } from 'lucide-react';
+import { ClButton, ClConfirm, ClInput, ClSelect, ClToggle } from '../../cl';
+import { useToast } from '../../../contexts/ToastContext';
+import { apiUrl } from '../../../utils/apiPath';
+import { KitNote, SettingRow } from '../kit/ModKit';
+import { RadioCards } from '../safety/parts';
+import { RolePicker } from './communityParts';
+import type { ChannelLite, RoleLite } from './automationsModel';
+import {
+    MAX_OPTIONS, MODE_CARDS, STARTERS, addOption, blankDraft, chooseRole, draftProblems, hasMaxPicks, mapMenuError, menuFromDraft, moveOption, offerableRoles, patchOption, removeOption, rolesLeftFor,
+    saveBody, summaryLine, withMode, type MenuDraft,
+} from './roleMenuModel';
+import { RoleMenuView } from './RoleMenuViews';
+import type { RoleMenuMode } from '@cipherline/shared';
+import '../../../styles/mod-kit.css';
+import '../../../styles/mod-community.css';
+import '../../../styles/mod-build3b.css';
+
+export interface RoleMenuBuilderProps {
+    serverId: string;
+    token: string | null;
+    roles: RoleLite[];
+    channels: ChannelLite[];
+    /** The menu being edited, or null for a new one. */
+    menuId: string | null;
+    initial: MenuDraft | null;
+    /** True when the server already holds the most menus it may. */
+    atCap?: boolean;
+    onClose: (saved: boolean) => void;
+}
+
+/**
+ * Role menu builder (SPEC 5.13): five numbered steps on one page with a sticky preview that is the SAME component members get. Works for a NEW menu
+ * (with three starters) and for editing an existing one (the list already carries the full menu). Nothing is saved until Publish; the server checks the
+ * roles again (they exist, none is powerful, none is above you) and its answer is shown in words.
+ */
+export const RoleMenuBuilder: React.FC<RoleMenuBuilderProps> = ({ serverId, token, roles, channels, menuId, initial, atCap, onClose }) => {
+    const toast = useToast();
+    const [d, setD] = useState<MenuDraft>(initial ?? blankDraft());
+    const [started, setStarted] = useState<boolean>(initial !== null || menuId !== null);
+    const [saving, setSaving] = useState(false);
+    const [err, setErr] = useState<string | null>(null);
+    const [more, setMore] = useState<boolean>(!!(initial && (initial.required_role_id || initial.blocked_role_ids.length || initial.also_remove_role_ids.length || initial.group_id || initial.expires_at)));
+    const [tried, setTried] = useState(false);
+    const nameRef = useRef<HTMLInputElement>(null);
+    const [leaving, setLeaving] = useState(false);
+
+    const offer = useMemo(() => offerableRoles(roles), [roles]);
+    const textChannels = useMemo(() => channels.filter(c => c.kind === 'text'), [channels]);
+    const problems = useMemo(() => draftProblems(d, roles), [d, roles]);
+    const dirty = useMemo(() => JSON.stringify(d) !== JSON.stringify(initial ?? blankDraft()), [d, initial]);
+    const editing = menuId !== null;
+    const nameOf = (id: string) => roles.find(r => r.role_id.toLowerCase() === id.toLowerCase())?.name ?? 'a deleted role';
+    const roleOptions = (optionId: string) => [{ value: '', label: 'Choose a role' }, ...rolesLeftFor(offer, d, optionId).map(r => ({ value: r.role_id, label: r.name }))];
+    const channelOptions = [{ value: '', label: 'Not placed in a channel yet' }, ...textChannels.map(c => ({ value: c.channel_id, label: `#${c.name}` }))];
+    const roleSelectOptions = [{ value: '', label: 'Anyone' }, ...roles.filter(r => !r.is_everyone).map(r => ({ value: r.role_id, label: r.name }))];
+
+    const close = () => { if (dirty) setLeaving(true); else onClose(false); };
+    useUnsavedReport(dirty, { label: 'This role menu' });
+
+    const publish = async () => {
+        if (saving) return;
+        setTried(true);
+        if (problems.length) return;
+        setSaving(true); setErr(null);
+        try {
+            const headers = { Authorization: `Bearer ${token}` };
+            if (editing) await axios.put(apiUrl`/servers/${serverId}/role-menus/${menuId}`, saveBody(d), { headers });
+            else await axios.post(apiUrl`/servers/${serverId}/role-menus`, saveBody(d), { headers });
+            toast.push({ kind: 'success', message: `${editing ? 'Updated' : 'Published'} ${d.name.trim()}. ${summaryLine(d)}.` });
+            onClose(true);
+        } catch (e) { setErr(mapMenuError(e).message); }
+        finally { setSaving(false); }
+    };
+
+    const previewMenu = { id: 'preview', menu: menuFromDraft(d) };
+
+    if (!started) {
+        return (
+            <div className="mcb" data-testid="rmb-start">
+                <div className="mcb-top">
+                    <button type="button" className="mk-link mcb-back" onClick={() => onClose(false)}><ArrowLeft size={14} aria-hidden="true" /> Back</button>
+                    <h3 className="mcb-title">New role menu</h3>
+                </div>
+                <p className="mcm-hint">A role menu is a card in a channel where members pick roles for themselves. Start from one of these, or from nothing; you choose the roles next.</p>
+                <div className="rmb-starters" role="group" aria-label="Starters">
+                    {STARTERS.map(s => (
+                        <button key={s.id} type="button" className="rmb-starter" data-testid={`rmb-starter-${s.id}`}
+                            onClick={() => { setD(s.draft(textChannels[0]?.channel_id ?? null)); setStarted(true); }}>
+                            <span className="rmb-starter-title">{s.title}</span><span className="rmb-starter-blurb">{s.blurb}</span>
+                        </button>
+                    ))}
+                    <button type="button" className="rmb-starter" data-testid="rmb-starter-blank" onClick={() => { setD(blankDraft(textChannels[0]?.channel_id ?? null)); setStarted(true); queueMicrotask(() => nameRef.current?.focus()); }}>
+                        <span className="rmb-starter-title">Start from nothing</span><span className="rmb-starter-blurb">Name it, pick how many roles each member may take, then add the roles.</span>
+                    </button>
+                </div>
+                {atCap && <KitNote tone="caution">This server already has the most role menus it can have. Delete one first.</KitNote>}
+            </div>
+        );
+    }
+
+    return (
+        <div className="mcb" data-testid="rmb">
+            <div className="mcb-top">
+                <button type="button" className="mk-link mcb-back" onClick={close}><ArrowLeft size={14} aria-hidden="true" /> Back</button>
+                <h3 className="mcb-title">{editing ? `Edit ${initial?.name || 'role menu'}` : 'New role menu'}</h3>
+            </div>
+            <div className="mcb-split">
+                <div className="mcb-main">
+                    <section className="mcb-step" aria-labelledby="rmb-s1">
+                        <div className="mcb-step-head"><span className="mcb-num" aria-hidden="true">1</span><h4 className="mcb-step-title" id="rmb-s1">Name and channel</h4></div>
+                        <div className="mcb-fields">
+                            <div className="mcb-field"><label className="mcb-label" htmlFor="rmb-name">Name</label>
+                                <ClInput id="rmb-name" ref={nameRef} value={d.name} maxLength={60} placeholder="Pick your colour" error={tried && !d.name.trim()} onChange={e => setD(x => ({ ...x, name: e.target.value }))} data-testid="rmb-name" /></div>
+                            <div className="mcb-field"><span className="mcb-label" id="rmb-ch-l">Shown in</span>
+                                <ClSelect<string> ariaLabel="Channel the menu is shown in" value={d.channel_id ?? ''} options={channelOptions} onChange={v => setD(x => ({ ...x, channel_id: v || null }))} /></div>
+                        </div>
+                    </section>
+
+                    <section className="mcb-step" aria-labelledby="rmb-s2">
+                        <div className="mcb-step-head"><span className="mcb-num" aria-hidden="true">2</span><h4 className="mcb-step-title" id="rmb-s2">How picking works</h4></div>
+                        <RadioCards<RoleMenuMode> label="How picking works" value={d.mode} onChange={m => setD(x => withMode(x, m))}
+                            options={MODE_CARDS.map(c => ({ value: c.mode, title: c.title, body: `${c.body} Good for: ${c.example}.` }))} columns={2} />
+                        {(hasMaxPicks(d.mode) || d.mode === 'timed') && (
+                            <div className="mcb-fields">
+                                {hasMaxPicks(d.mode) && (
+                                    <div className="mcb-field"><label className="mcb-label" htmlFor="rmb-max">Most picks (optional)</label>
+                                        <ClInput id="rmb-max" inputMode="numeric" value={d.max_picks} placeholder="No limit" onChange={e => setD(x => ({ ...x, max_picks: e.target.value.replace(/\D/g, '').slice(0, 2) }))} /></div>
+                                )}
+                                {d.mode === 'timed' && (
+                                    <div className="mcb-field"><label className="mcb-label" htmlFor="rmb-days">Days each role lasts</label>
+                                        <ClInput id="rmb-days" inputMode="numeric" value={d.timed_days} placeholder="7" error={tried && !d.timed_days} onChange={e => setD(x => ({ ...x, timed_days: e.target.value.replace(/\D/g, '').slice(0, 3) }))} /></div>
+                                )}
+                            </div>
+                        )}
+                    </section>
+
+                    <section className="mcb-step" aria-labelledby="rmb-s3">
+                        <div className="mcb-step-head"><span className="mcb-num" aria-hidden="true">3</span><h4 className="mcb-step-title" id="rmb-s3">Roles to offer</h4></div>
+                        <div className="mcb-opt-head" aria-hidden="true"><span>Emoji</span><span>Label</span><span>Role</span><span>Most members</span><span /></div>
+                        <ul className="mcb-opts" aria-label="Roles in this menu" data-testid="rmb-options">
+                            {d.options.map((o, i) => (
+                                <li key={o.id} className="mcb-opt" data-testid="rmb-option">
+                                    <ClInput aria-label={`Emoji for row ${i + 1}`} value={o.emoji} maxLength={8} placeholder="🙂" onChange={e => setD(x => patchOption(x, o.id, { emoji: e.target.value }))} />
+                                    <ClInput aria-label={`Label for row ${i + 1}`} value={o.label} maxLength={40} placeholder="Label" error={tried && !o.label.trim()} onChange={e => setD(x => patchOption(x, o.id, { label: e.target.value }))} />
+                                    <ClSelect<string> ariaLabel={`Role for row ${i + 1}`} value={o.role_id} options={roleOptions(o.id)} onChange={v => setD(x => chooseRole(x, o.id, offer.find(r => r.role_id === v)))} />
+                                    <ClInput aria-label={`Most members for row ${i + 1}`} inputMode="numeric" value={o.limit} placeholder="No cap" onChange={e => setD(x => patchOption(x, o.id, { limit: e.target.value.replace(/\D/g, '').slice(0, 7) }))} />
+                                    <span className="mcb-opt-ctl">
+                                        <button type="button" className="mk-iconbtn" aria-label={`Move row ${i + 1} up`} disabled={i === 0} onClick={() => setD(x => moveOption(x, o.id, -1))}><ArrowUp size={15} /></button>
+                                        <button type="button" className="mk-iconbtn" aria-label={`Move row ${i + 1} down`} disabled={i === d.options.length - 1} onClick={() => setD(x => moveOption(x, o.id, 1))}><ArrowDown size={15} /></button>
+                                        <button type="button" className="mk-iconbtn" aria-label={`Remove row ${i + 1}`} disabled={d.options.length <= 1} onClick={() => setD(x => removeOption(x, o.id))}><Trash2 size={15} /></button>
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                        <div className="mcb-actions" style={{ justifyContent: 'space-between' }}>
+                            <span className="mcb-mini">{d.options.length} of {MAX_OPTIONS}. Roles with powerful permissions are never offered.</span>
+                            <ClButton size="sm" variant="ghost" disabled={d.options.length >= MAX_OPTIONS} onClick={() => setD(x => addOption(x))}><Plus size={14} aria-hidden="true" /> Add a role</ClButton>
+                        </div>
+                        {offer.length === 0 && <KitNote tone="caution">No role can be offered yet. Create a role first (powerful roles are never listed).</KitNote>}
+                    </section>
+
+                    <section className="mcb-step" aria-labelledby="rmb-s4">
+                        <div className="mcb-step-head"><span className="mcb-num" aria-hidden="true">4</span><h4 className="mcb-step-title" id="rmb-s4">Who can use it</h4></div>
+                        <button type="button" className="mk-link mcb-back" aria-expanded={more} onClick={() => setMore(m => !m)}>
+                            <ChevronDown size={14} aria-hidden="true" style={{ transform: more ? 'rotate(180deg)' : undefined }} /> {more ? 'Hide' : 'Show'} who can use it and more ({d.required_role_id || d.blocked_role_ids.length ? 'limited' : 'everyone'})
+                        </button>
+                        {more && (
+                            <div className="mcb-more" data-testid="rmb-more">
+                                <SettingRow label="Only people with this role" hint="Leave on Anyone for an open menu.">
+                                    <ClSelect<string> ariaLabel="Only people with this role" value={d.required_role_id ?? ''} options={roleSelectOptions} onChange={v => setD(x => ({ ...x, required_role_id: v || null }))} />
+                                </SettingRow>
+                                <SettingRow label="Not for people with" hint="Anyone with one of these roles cannot use the menu.">
+                                    <RolePicker roles={roles.filter(r => !r.is_everyone)} value={d.blocked_role_ids} onChange={ids => setD(x => ({ ...x, blocked_role_ids: ids }))} label="Not for people with" max={25} />
+                                </SettingRow>
+                                <SettingRow label="Picking also takes away" hint="Roles removed when someone picks from this menu.">
+                                    <RolePicker roles={roles.filter(r => !r.is_everyone)} value={d.also_remove_role_ids} onChange={ids => setD(x => ({ ...x, also_remove_role_ids: ids }))} label="Picking also takes away" max={25} />
+                                </SettingRow>
+                                <SettingRow label="Linked menus" hint="Menus with the same link name act as one: a pick in one clears the roles from the others.">
+                                    <ClInput aria-label="Link name" value={d.group_id} maxLength={40} placeholder="e.g. colours" onChange={e => setD(x => ({ ...x, group_id: e.target.value.replace(/[^A-Za-z0-9_.-]/g, '') }))} />
+                                </SettingRow>
+                                <SettingRow label="Ends on" hint="After this the menu stops working. Leave empty to keep it open.">
+                                    <input type="date" className="inp" aria-label="Menu ends on" value={d.expires_at.slice(0, 10)} onChange={e => setD(x => ({ ...x, expires_at: e.target.value ? new Date(`${e.target.value}T23:59:59`).toISOString() : '' }))} />
+                                </SettingRow>
+                                <SettingRow label="Paused" hint="A paused menu stays here but nobody can pick from it.">
+                                    <ClToggle checked={d.paused} onChange={v => setD(x => ({ ...x, paused: v }))} aria-label="Pause this menu" />
+                                </SettingRow>
+                            </div>
+                        )}
+                    </section>
+
+                    {tried && problems.length > 0 && <ul className="mcb-problems" role="alert" data-testid="rmb-problems">{problems.map(p => <li key={p}>{p}</li>)}</ul>}
+                    <div className="mcb-actions">
+                        {err && <span className="mcm-err" role="alert" data-testid="rmb-error">{err}</span>}
+                        <ClButton size="sm" variant="ghost" onClick={close}>Cancel</ClButton>
+                        <ClButton size="sm" variant="primary" loading={saving} disabled={saving || (atCap === true && !editing)} onClick={() => void publish()} data-testid="rmb-publish">{editing ? 'Save changes' : 'Publish'}</ClButton>
+                    </div>
+                </div>
+
+                <aside className="mcb-side" aria-label="Preview">
+                    <span className="mcb-flow-label">What members see</span>
+                    <RoleMenuView menu={previewMenu} phone testId="rmb-preview" />
+                    <p className="mcb-mini">{summaryLine(d)}. {d.required_role_id ? `Only people with ${nameOf(d.required_role_id)}.` : 'Anyone can use it.'}</p>
+                </aside>
+            </div>
+            <ClConfirm open={leaving} onClose={() => setLeaving(false)} onConfirm={() => onClose(false)} title="Leave without publishing?" message="Your changes to this menu will be lost." confirmLabel="Leave" danger />
+        </div>
+    );
+};
+
+export default RoleMenuBuilder;

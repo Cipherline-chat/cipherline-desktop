@@ -15,6 +15,10 @@
  */
 import { PERMISSION_GROUPS } from './roles/permissions';
 import { slowmodeLabel } from '@cipherline/shared';
+import { formatDateTime } from '../../utils/a11y/timeFormat';
+import { PRESET_COPY, type PresetId } from '../../utils/rules/rulePresets';
+/** A count with the locale's thousands separators (not a time, so not the clock formatter). */
+const fmtCount = (n: number): string => new Intl.NumberFormat().format(n);
 
 export type AuditIcon =
     | 'userPlus' | 'userMinus' | 'ban' | 'mute' | 'nickname' | 'shield' | 'role'
@@ -26,8 +30,10 @@ export type AuditTone = 'ok' | 'danger' | 'accent' | 'neutral';
 export interface AuditEntryLike {
     id: string;
     action: string;
-    actor_user_id?: string;
+    actor_user_id?: string | null;
     actor_username?: string | null;
+    /** "Former moderator #2" (a deleted moderator's entries are pseudonymised, not deleted) or "System". */
+    actor_label?: string | null;
     target_user_id?: string | null;
     target_username?: string | null;
     target_role_id?: string | null;
@@ -87,9 +93,31 @@ export const AUDIT_FILTER_OPTIONS: AuditFilterOption[] = [
     { value: 'server.transfer_ownership', label: 'Ownership transferred' },
     { value: 'member.kick', label: 'Member kicked' },
     { value: 'member.ban', label: 'Member banned' },
+    { value: 'member.temp_ban', label: 'Member temporarily banned' },
+    { value: 'member.bulk_ban', label: 'Bulk ban' },
     { value: 'member.unban', label: 'Member unbanned' },
-    { value: 'member.mute', label: 'Member muted' },
-    { value: 'member.unmute', label: 'Member unmuted' },
+    { value: 'message.delete', label: 'Message deleted by a moderator' },
+    { value: 'message.purge', label: 'Messages purged' },
+    { value: 'automod.verify', label: 'Automod acted on a flagged message' },
+    { value: 'automod.verifier', label: 'Automod switched on or off on a device' },
+    { value: 'report.resolve', label: 'Member report handled' },
+    { value: 'invite.revoke', label: 'Invites revoked (member removed)' },
+    { value: 'safety.update', label: 'Safety settings changed' },
+    { value: 'lockdown.start', label: 'Lockdown started' },
+    { value: 'lockdown.end', label: 'Lockdown ended' },
+    { value: 'raid.detected', label: 'Raid detected' },
+    { value: 'antinuke.trip', label: 'Moderator stopped by anti-nuke' },
+    { value: 'antinuke.restore', label: 'Moderator unfrozen' },
+    { value: 'snapshot.create', label: 'Server snapshot saved' },
+    { value: 'snapshot.restore', label: 'Server snapshot restored' },
+    { value: 'blueprint.apply', label: 'Template applied' },
+    { value: 'blueprint.undo', label: 'Template undone' },
+    { value: 'channel.restore', label: 'Deleted channel restored' },
+    { value: 'join.approve', label: 'Join request approved' },
+    { value: 'join.deny', label: 'Join request declined' },
+    { value: 'member.release', label: 'Member released from lockdown' },
+    { value: 'member.mute', label: 'Member timed out' },
+    { value: 'member.unmute', label: 'Timeout ended' },
     { value: 'member.nickname_set', label: 'Nickname changed' },
     { value: 'member.call_mute', label: 'Call mute / deafen' },
     { value: 'member.join', label: 'Member joined' },
@@ -157,6 +185,35 @@ export function humanizeAction(action: string): string {
 
 const list = (xs: string[]): string => xs.map(permissionLabel).join(', ');
 
+/** The safety settings an owner can change, in the words the Safety tab uses (never the raw "join.min_account_age_hours"). */
+const SAFETY_KNOB_LABELS: Record<string, string> = {
+    'join.min_account_age_hours': 'Minimum account age',
+    'join.require_verified_email': 'Verified email required',
+    'join.pow_difficulty': 'Join puzzle',
+    'join.approval': 'Who needs approval',
+    'raid.mode': 'Raid response',
+    'raid.joins_per_minute': 'Joins per minute that count as a raid',
+    'raid.lockdown_minutes': 'Automatic lockdown length',
+    'lockdown.join_mode': 'Joins during a lockdown',
+    'lockdown.quarantine_recent': 'Recent joiners read-only in a lockdown',
+    'lockdown.slowmode_seconds': 'Lockdown slowmode',
+    'antinuke.mode': 'Rogue-moderator response',
+    'dm.friend_request_min_days': 'Days before friend requests',
+    'dm.pause_in_lockdown': 'Pause friend requests in a lockdown',
+    invites: 'Who can create invites',
+    rules: 'Server rules',
+};
+const BUDGET_WORDS: Record<string, string> = {
+    channel_delete: 'deleting channels', role_delete: 'deleting roles', kick: 'kicking members', ban: 'banning members',
+    purge: 'deleting messages in bulk', permission_grant: 'handing out powerful permissions',
+};
+export function safetyKnobLabel(path: string): string {
+    if (SAFETY_KNOB_LABELS[path]) return SAFETY_KNOB_LABELS[path];
+    const m = /^antinuke\.budgets\.(\w+)$/.exec(path);
+    if (m) return `Limit for ${BUDGET_WORDS[m[1]] ?? humanize(m[1]).toLowerCase()}`;
+    return humanize(path.split('.').pop() ?? path);
+}
+
 function fmtDuration(seconds: number): string {
     if (seconds % 86400 === 0) { const d = seconds / 86400; return `${d} day${d === 1 ? '' : 's'}`; }
     if (seconds % 3600 === 0) { const h = seconds / 3600; return `${h} hour${h === 1 ? '' : 's'}`; }
@@ -167,15 +224,48 @@ function fmtDuration(seconds: number): string {
 // ── The describer ─────────────────────────────────────────────────────────
 
 export function describeAuditEntry(e: AuditEntryLike): AuditDescription {
+    let out: AuditDescription;
     try {
-        return describe(e);
+        out = describe(e);
     } catch {
-        return fallback(e);
+        out = fallback(e);
     }
+    if (viaAutomod(e) && e?.action !== 'automod.verify') {
+        // The verify row already says whose device checked it; every other row written by automod gets it as a suffix.
+        const who = (e && typeof e.actor_username === 'string' && e.actor_username) || (e && typeof e.actor_label === 'string' && e.actor_label) || 'a moderator';
+        out = { ...out, sentence: `${out.sentence} (automod, checked on ${who}'s device)` };
+    }
+    return viaAiAssistant(e) ? { ...out, sentence: `${out.sentence} (via AI assistant)` } : out;
+}
+
+/**
+ * True for a row written while a moderator's opted-in device carried out what automod found (moderation 5.3: the API stamps `via: 'automod'`
+ * from the X-Cipherline-Via header). A label for the trail, like `mcp`: the moderator named in the row holds the permission that was used.
+ */
+export function viaAutomod(e: Pick<AuditEntryLike, 'data_jsonb'>): boolean {
+    const d = e?.data_jsonb;
+    return !!d && typeof d === 'object' && !Array.isArray(d) && (d as Record<string, unknown>).via === 'automod';
+}
+
+/** A rule's name for the audit log: built-in filters by name; a custom rule's name lives only in the encrypted rule set. */
+function automodRuleLabel(ruleId: string): string {
+    const m = /^preset\.(\w+)$/.exec(ruleId);
+    const preset = m ? (PRESET_COPY as Record<string, { label: string } | undefined>)[m[1] as PresetId] : undefined;
+    return preset ? preset.label : 'one of your custom rules';
+}
+const AUTOMOD_ACT_WORDS: Record<string, string> = { timeout: 'Timed out', warn: 'Warned', kick: 'Kicked', ban: 'Banned' };
+
+/**
+ * True for a row written while the app applied a change an AI assistant proposed and the user approved (the API stamps `via: 'mcp'` from
+ * the X-Cipherline-Via header, apps/api/src/common/request-via.ts). A label for the trail: the person named in the row still made the change.
+ */
+export function viaAiAssistant(e: Pick<AuditEntryLike, 'data_jsonb'>): boolean {
+    const d = e.data_jsonb;
+    return !!d && typeof d === 'object' && !Array.isArray(d) && (d as Record<string, unknown>).via === 'mcp';
 }
 
 function fallback(e: AuditEntryLike): AuditDescription {
-    const who = (e && typeof e.actor_username === 'string' && e.actor_username) || 'Someone';
+    const who = (e && typeof e.actor_username === 'string' && e.actor_username) || (e && typeof e.actor_label === 'string' && e.actor_label) || 'Someone';
     return { icon: 'info', tone: 'neutral', sentence: `${who}: ${humanizeAction(e?.action)}`, details: [] };
 }
 
@@ -186,7 +276,7 @@ function describe(e: AuditEntryLike): AuditDescription {
         const k = str(id);
         return (k && names[k]) || alt;
     };
-    const actor = e.actor_username || 'Someone';
+    const actor = e.actor_username || e.actor_label || 'Someone';
     const target = e.target_username || 'a member';
     const details: string[] = [];
     const out = (icon: AuditIcon, tone: AuditTone, sentence: string): AuditDescription =>
@@ -204,15 +294,145 @@ function describe(e: AuditEntryLike): AuditDescription {
         // ── Members ──
         case 'member.join': return out('userPlus', 'ok', `${actor} joined the server`);
         case 'member.leave': return out('userMinus', 'neutral', `${actor} left the server`);
-        case 'member.kick': return out('userMinus', 'danger', `${actor} kicked ${target}`);
-        case 'member.ban': return out('ban', 'danger', `${actor} banned ${target}`);
-        case 'member.unban': return out('ban', 'ok', `${actor} unbanned ${target}`);
+        case 'member.kick': {
+            if (!reason) details.push('No reason given');
+            return out('userMinus', 'danger', `${actor} kicked ${target}`);
+        }
+        case 'member.ban': {
+            if (!reason) details.push('No reason given');
+            const clean = num(d.delete_message_seconds);
+            if (clean) details.push(`Deleted their messages from the last ${fmtDuration(clean)}`);
+            return out('ban', 'danger', `${actor} banned ${target}${d.bulk === true ? ' (bulk ban)' : ''}`);
+        }
+        case 'member.temp_ban': {
+            const secs = num(d.duration_seconds);
+            if (!reason) details.push('No reason given');
+            if (secs) details.unshift(`For ${fmtDuration(secs)}`);
+            const clean = num(d.delete_message_seconds);
+            if (clean) details.push(`Deleted their messages from the last ${fmtDuration(clean)}`);
+            return out('ban', 'danger', `${actor} banned ${target} for a limited time${d.bulk === true ? ' (bulk ban)' : ''}`);
+        }
+        case 'member.bulk_ban': {
+            const n = num(d.banned) ?? 0;
+            const asked = num(d.requested);
+            details.unshift(asked !== null && asked !== n ? `${n} of ${asked} banned` : `${n} banned`);
+            const secs = num(d.duration_seconds);
+            if (secs) details.push(`For ${fmtDuration(secs)}`);
+            const clean = num(d.delete_message_seconds);
+            if (clean) details.push(`Deleted their messages from the last ${fmtDuration(clean)}`);
+            return out('ban', 'danger', `${actor} banned ${n} member${n === 1 ? '' : 's'} at once`);
+        }
+        case 'member.unban': {
+            if (d.automatic === true) return out('ban', 'ok', `${target} was unbanned automatically (their ban ended)`);
+            return out('ban', 'ok', `${actor} unbanned ${target}`);
+        }
+        case 'message.delete': {
+            return out('hash', 'danger', `${actor} deleted ${e.target_username ? `${target}'s` : 'a'} message in ${channelLabel(chanName)}`);
+        }
+        case 'automod.verify': {
+            const ruleId = str(d.rule_id);
+            if (ruleId) details.push(`Rule: ${automodRuleLabel(ruleId)}`);
+            const deleted = num(d.deleted) ?? 0;
+            if (deleted > 0) details.push(deleted > 1 ? 'Message and the message it edited deleted' : 'Message deleted');
+            const acts = Array.isArray(d.actions) ? d.actions.filter((a): a is string => typeof a === 'string' && a in AUTOMOD_ACT_WORDS) : [];
+            for (const a of acts) details.push(AUTOMOD_ACT_WORDS[a]);
+            const version = num(d.version);
+            if (version) details.push(`Rules version ${version}`);
+            const head = `Automod, checked by ${actor}'s device:`;
+            if (d.verdict === 'bypass') return out('shield', 'danger', `${head} ${target} sent a message from a modified app in ${channelLabel(chanName)}`);
+            return out('shield', deleted > 0 || acts.length > 0 ? 'danger' : 'accent', `${head} confirmed a rule hit on ${target}'s message in ${channelLabel(chanName)}`);
+        }
+        case 'automod.verifier':
+            return out('shield', 'neutral', `${actor} turned ${d.enabled === true ? 'on' : 'off'} automod on one of their devices`);
+        case 'message.purge': {
+            const n = num(d.deleted) ?? 0;
+            const asked = num(d.requested);
+            if (asked !== null && asked !== n) details.push(`Asked for ${asked}`);
+            if (d.scope === 'server') {
+                // A member's (or several members') recent messages across every channel the moderator manages (raid view "Delete messages").
+                const secs = num(d.window_seconds);
+                if (secs) details.push(`From the last ${secs >= 86400 ? `${Math.round(secs / 86400)} day${secs >= 2 * 86400 ? 's' : ''}` : `${Math.round(secs / 3600)} hour${secs >= 7200 ? 's' : ''}`}`);
+                const members = num(d.user_count) ?? 1;
+                const from = e.target_username ? ` from ${target}` : members > 1 ? ` from ${members} members` : '';
+                return out('hash', 'danger', `${actor} deleted ${n} message${n === 1 ? '' : 's'}${from} across the server`);
+            }
+            return out('hash', 'danger', `${actor} purged ${n} message${n === 1 ? '' : 's'} in ${channelLabel(chanName)}${e.target_username ? ` from ${target}` : ''}`);
+        }
+        case 'report.resolve': {
+            const cat = str(d.category);
+            if (cat) details.push(`Category: ${humanizeAction(cat)}`);
+            return out('shield', 'ok', `${actor} ${d.status === 'dismissed' ? 'dismissed' : 'resolved'} a report${e.target_username ? ` about ${target}` : ''}`);
+        }
+        case 'invite.revoke': {
+            const codes = strs(d.codes);
+            if (codes.length) details.push(`${codes.length} invite link${codes.length === 1 ? '' : 's'} revoked`);
+            return out('link', 'danger', `${target}'s invite links were revoked after they were ${d.cause === 'ban' ? 'banned' : 'kicked'}`);
+        }
+        // ── Protection (moderation Phase 2) ──
+        case 'safety.update': {
+            const from = str(d.level_from), to = str(d.level_to);
+            const changed = strs(d.changed);
+            if (changed.length) details.push(`Changed: ${changed.slice(0, 6).map(safetyKnobLabel).join(', ')}${changed.length > 6 ? ` and ${changed.length - 6} more` : ''}`);
+            if (d.rules_changed === true) details.push('Server rules edited');
+            if (typeof d.trusted_admins === 'number') return out('shield', 'accent', `${actor} set ${d.trusted_admins} trusted admin${d.trusted_admins === 1 ? '' : 's'}`);
+            if (from && to && from !== to) return out('shield', 'accent', `${actor} changed the protection level from ${humanizeAction(from)} to ${humanizeAction(to)}`);
+            if (d.via === 'setup_wizard') return out('shield', 'accent', `${actor} ran the safety setup`);
+            return out('shield', 'accent', `${actor} changed the safety settings`);
+        }
+        case 'lockdown.start': {
+            const until = str(d.until);
+            if (until && !Number.isNaN(Date.parse(until))) details.push(`Until ${formatDateTime(new Date(until), undefined, { dateStyle: 'medium', timeStyle: 'short' })}`);
+            const q = num(d.quarantined);
+            if (q) details.push(`${q} new member${q === 1 ? '' : 's'} made read-only`);
+            return out('shield', 'danger', d.automatic === true ? `Raid protection started a lockdown` : `${actor} started a lockdown`);
+        }
+        case 'lockdown.end': {
+            return out('shield', 'ok', d.automatic === true ? 'The lockdown ended on its own' : `${actor} ended the lockdown`);
+        }
+        case 'raid.detected': {
+            const n = num(d.joins_last_minute);
+            if (n !== null) details.push(`${n} joins in a minute`);
+            return out('shield', 'danger', `Raid protection noticed a flood of joins${d.action === 'lockdown' ? ' and locked the server down' : ''}`);
+        }
+        case 'antinuke.trip': {
+            const stripped = num(d.stripped_roles);
+            const what = str(d.action);
+            if (what) details.push(`Went over the limit for ${BUDGET_WORDS[what] ?? humanizeAction(what).toLowerCase()} (${num(d.observed) ?? '?'} in ten minutes, limit ${num(d.budget) ?? '?'})`);
+            if (stripped) details.push(`${stripped} powerful role${stripped === 1 ? '' : 's'} removed`);
+            return out('shield', 'danger', `Rogue-moderator protection ${d.blocked === false ? 'reported' : 'stopped'} ${target}`);
+        }
+        case 'antinuke.restore': {
+            const n = num(d.roles_returned);
+            if (n) details.push(`${n} role${n === 1 ? '' : 's'} given back`);
+            return out('shield', 'ok', `${actor} unfroze ${target}`);
+        }
+        case 'snapshot.create': return out('server', 'neutral', `${actor} saved a server snapshot`);
+        case 'snapshot.restore': {
+            for (const [k, label] of [['channels_restored', 'channels brought back'], ['roles_restored', 'roles brought back'], ['values_reset', 'things reset']] as const) {
+                const n = num(d[k]); if (n) details.push(`${n} ${label}`);
+            }
+            return out('server', 'accent', `${actor} restored a server snapshot`);
+        }
+        case 'blueprint.apply': case 'blueprint.undo': {
+            // Server metadata only: the title, what was added, the template id and version. "Template applied: Gaming community".
+            const title = typeof d.title === 'string' && d.title ? d.title : 'a setup';
+            const c = (d.op_counts && typeof d.op_counts === 'object' ? d.op_counts : {}) as Record<string, unknown>;
+            for (const [k, label] of [['new_channels', 'channels added'], ['new_roles', 'roles added'], ['new_automations', 'automations added'], ['new_role_menus', 'role pickers added']] as const) {
+                const n = num(c[k]); if (n) details.push(`${n} ${label}`);
+            }
+            if (typeof d.source === 'string' && d.source && d.source !== 'file') details.push(`Template ${d.source}`);
+            if (e.action === 'blueprint.undo') details.push('What it added was removed and what it changed was put back');
+            return out('server', e.action === 'blueprint.undo' ? 'neutral' : 'accent', `${actor} ${e.action === 'blueprint.undo' ? 'undid the template' : 'applied the template'} ${title}`);
+        }
+        case 'channel.restore': return out('hash', 'ok', `${actor} restored the deleted channel ${channelLabel(chanName)}`);
+        case 'join.approve': return out('userPlus', 'ok', `${actor} let ${target} in${d.bulk === true ? ' (approve all)' : ''}`);
+        case 'join.deny': return out('userMinus', 'neutral', `${actor} declined ${target}'s request to join${d.bulk === true ? ' (decline all)' : ''}`);
+        case 'member.release': return out('userPlus', 'ok', `${actor} released ${target} from the lockdown`);
         case 'member.mute': {
             const secs = num(d.duration_seconds);
-            if (secs) details.unshift(`For ${fmtDuration(secs)}`);
-            return out('mute', 'danger', `${actor} muted ${target}`);
+            return out('mute', 'danger', `${actor} timed out ${target}${secs ? ` for ${fmtDuration(secs)}` : ''}`);
         }
-        case 'member.unmute': return out('mute', 'ok', `${actor} unmuted ${target}`);
+        case 'member.unmute': return out('mute', 'ok', `${actor} ended ${target}'s timeout`);
         case 'member.nickname_set': {
             const before = str(d.before);
             const after = str(d.after);
@@ -448,15 +668,15 @@ function describe(e: AuditEntryLike): AuditDescription {
         }
         case 'import.complete': {
             const n = typeof d.rows === 'number' ? d.rows : null;
-            return out('save', 'ok', `${actor} finished importing message history${n !== null ? ` (${n.toLocaleString()} message${n === 1 ? '' : 's'})` : ''}`);
+            return out('save', 'ok', `${actor} finished importing message history${n !== null ? ` (${fmtCount(n)} message${n === 1 ? '' : 's'})` : ''}`);
         }
         case 'import.cancel': {
             const n = typeof d.deleted === 'number' ? d.deleted : 0;
-            return out('save', 'danger', `${actor} stopped a message import${n > 0 ? ` and deleted ${n.toLocaleString()} imported message${n === 1 ? '' : 's'}` : ''}`);
+            return out('save', 'danger', `${actor} stopped a message import${n > 0 ? ` and deleted ${fmtCount(n)} imported message${n === 1 ? '' : 's'}` : ''}`);
         }
         case 'import.save': {
             const n = typeof d.count === 'number' ? d.count : 0;
-            return out(d.pinned ? 'pin' : 'save', 'neutral', `${actor} ${d.pinned ? 'saved and pinned' : 'saved'} ${n.toLocaleString()} imported message${n === 1 ? '' : 's'} in ${channelLabel(chanName)}`);
+            return out(d.pinned ? 'pin' : 'save', 'neutral', `${actor} ${d.pinned ? 'saved and pinned' : 'saved'} ${fmtCount(n)} imported message${n === 1 ? '' : 's'} in ${channelLabel(chanName)}`);
         }
 
         // ── Calls ──

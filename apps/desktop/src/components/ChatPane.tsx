@@ -35,6 +35,10 @@ import { runLateAttach, type LateAttachJob } from '../utils/linkEmbeds/lateAttac
 import { linkPreviewsEnabled } from '../hooks/usePrivacySettings';
 import { finalizeEmbeds, takeAndFinalize } from '../utils/linkEmbeds/prepare';
 import { createThumbUploader } from '../utils/linkEmbeds/uploadThumb';
+import { useExplicitView } from './explicit/ExplicitContext';
+import { ExplicitGuard } from './explicit/ExplicitMedia';
+import { blockedUploadMessage, gateBlockedUploads, sendIsBlocked } from '../utils/explicitBlur/uploadGate';
+import { explicitLabelField, explicitLabelForKey, explicitLabelForSend } from '../utils/explicitBlur/sharedAssetGate';
 import { sanitizeLinkEmbeds, type LinkEmbed } from '@cipherline/shared';
 import { EmbedPlaybackContext, PlaybackScope } from './embeds/embedPlayback';
 import { safeDisplayFilename } from '../utils/fileSafety';
@@ -57,7 +61,9 @@ import { keyMissingRuns, keyMissingRunLabel } from '../utils/channelKeyWait';
 import { useChannelKeyWait } from '../hooks/useChannelKeyWait';
 import type { HistoryGap } from '../utils/channelHistoryCoverage';
 import { placeholderLabel, placeholderReason } from '../utils/channelDecryptFailure';
-import { isMemberEventContent, memberEventText, memberEventUserIds } from '../utils/systemMessages';
+import { isMemberEventContent, memberEventIdsToResolve, memberEventName, memberEventText } from '../utils/systemMessages';
+import { welcomeLineText } from '../utils/welcomeLines';
+import { MemberWelcomeRow } from './MemberWelcomeRow';
 import { systemRowDeleteMode, systemRowDeleteLabel, parseHiddenSystemRows, addHiddenSystemRow, hiddenSystemRowsKey } from '../utils/systemRowDelete';
 import { mousedownIsActivationClick, installWindowActivationTracking } from '../utils/windowActivationClick';
 import { isStaleEpochError } from '../utils/pendingSend';
@@ -71,14 +77,38 @@ import { useKeepMountedForExit } from '../hooks/useKeepMountedForExit';
 import { useEscape } from '../hooks/useEscape';
 import type { RetentionHook, MessageRetention, AttachmentRetention } from '../hooks/useRetentionPolicy';
 import { messageRetentionMs, attachmentRetentionMs, UNSAVE_EXPIRY_MS, getEffectiveMessageRetention, getEffectiveAttachmentRetention, resolveChatMessageRetention, resolveChatAttachmentRetention } from '../hooks/useRetentionPolicy';
+import { isDeleteTargetAlreadyGone } from '../utils/deleteAlreadyGone';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
+import { noteMessageForRules, useComposerRules, useRulesState } from '../hooks/useServerRules';
+import { useReceiverRules, ruleMentionsFromContent } from '../hooks/useReceiverRules';
+import { buildWireText } from '../utils/composerWireText';
+import { useRulesAcceptance } from '../hooks/useRulesAcceptance';
+import { checkTextForSend, ensureHiddenChannelKey, flagMessageForMods, markRulesChecked, noteServerChannels } from '../utils/rules/rulesRegistry';
+import { ComposerRulesNote } from './server/ComposerRulesNote';
+import {
+    ComposerStateBar, RulesDialog, RulesGateLine, SendRing, SlowmodeHint, BlockedHint, TimelineNotices,
+} from './modstate/MemberStateViews';
+import { openServerPage } from './server/menu/serverPages';
+import { useMemberState, useMyRestriction, useTimelineNotices } from '../hooks/useMemberState';
+import { useChannelLock } from '../hooks/useChannelLock';
+import { isLockdownStaff, resolveComposerState, replacesComposer } from '../utils/modState/composerState';
+import { useLockdownDetail, useLockdownState } from './server/lockdown/lockdownModStore';
+import { LockdownStrip } from './server/lockdown/LockdownStrip';
+import { memberStateStore, dismissTimeline, clearChatAgain, visibleTimeline } from '../utils/modState/memberStateStore';
+import { UPDATE_TITLE, reactAria as reactAriaCopy, replyAria as replyAriaCopy } from '../utils/modState/copy';
+import { ChannelRulesChip } from './server/ChannelRulesChip';
+import { ModCopyChip } from './server/ModCopyChip';
+import { useModCopyStatus } from '../hooks/useModCopyStatus';
+import { copyRemovedMessageDetailed, describeCopyFailure, realCopyDeps } from '../utils/modLogCopy';
+import { HiddenByRule } from './server/HiddenByRule';
 import { useChannelMutes } from '../contexts/ChannelMuteContext';
 import { buildMuteItems } from './server/muteMenu';
 import { useOpenProfile } from '../contexts/ProfileOpenContext';
 import { useRolePicker } from '../contexts/RolePickerContext';
 import { rolesMenuItem } from './server/roles/rolesMenuItem';
-import { scheduleProfilePrefetch } from '../utils/profileCache';
+import { scheduleProfilePrefetch, fetchProfileForDisplay, ProfileUnavailableError } from '../utils/profileCache';
+import { classifyUserLookupFailure, userLookupRetryDelayMs } from '../utils/userLookupRetry';
 import { useToast } from '../contexts/ToastContext';
 import { useSubscription } from '../contexts/SubscriptionContext';
 import { generateAesGcmKey, encryptBlob, decryptBlob, exportKeyToBase64, importKeyFromBase64, generateCallKey } from '../utils/crypto';
@@ -88,6 +118,7 @@ import { getRemovedAttachmentIds, markAttachmentRemoved } from '../utils/removed
 import { PrioritySemaphore } from '../utils/avatarWarmQueue';
 import { trackActivity } from '../utils/freezeLog';
 import type { ClientContent, KlipyGifRef, MessageFont } from '@cipherline/shared';
+import { explicitLabelOf } from '@cipherline/shared';
 import { cardStyleOfContent, cardStyledFlag } from '@cipherline/shared';
 import { Permissions, parseKlipyGifRef } from '@cipherline/shared';
 import { requestMoment, mentionMoment, selfReact } from '../utils/moments';
@@ -169,6 +200,10 @@ import { useContextMenu } from '../hooks/useContextMenu';
 import { ChannelTopicDialog } from './server/ChannelTopicDialog';
 import { ChannelIconRenderer } from './server/ChannelIconPicker';
 import { ServerInviteEmbed } from './server/ServerInviteEmbed';
+import { InfoCardView } from './messageCard/InfoCardView';
+import { ChannelInfoStrip } from './messageCard/ChannelInfoStrip';
+import { PinnedCardStub, usePinnedCard } from './messageCard/PinnedCardStub';
+import { ChannelRoleMenus } from './server/community/ChannelRoleMenus';
 import { GiftCardEmbed } from './billing/gifts/GiftCardEmbed';
 import { SafetyNumberEmbed } from './SafetyNumberEmbed';
 import { settledSafetyCardIds } from '../utils/safetyNumberEmbed';
@@ -181,7 +216,7 @@ import StickerPicker, { type StickerPick } from './stickers/StickerPicker';
 import { StickerMessage } from './stickers/StickerMessage';
 import { addToMyStickersItem } from './stickers/stickerActions';
 import { buildStickerContent, stickerRefOf, stickerReportText, type StickerRef } from '../utils/stickers/wire';
-import { serverStickerAsPersonal } from '../utils/stickers/bytes';
+import { serverStickerAsPersonal, stickerBytes } from '../utils/stickers/bytes';
 import { rememberRecentSticker } from '../utils/stickers/recent';
 import KlipyGifEmbed from './KlipyGifEmbed';
 import { addKlipyFavorite, findKlipyFavorite, loadFavorites, removeFavorite } from '../utils/gifStorage';
@@ -289,7 +324,7 @@ import {
 } from '../utils/messageMenuGating';
 import type { ContextMenuItem } from './primitives/ContextMenu';
 import { formatFullDateTime } from '../utils/a11y/timeFormat';
-import { importedAuthorView, displayTimeMs, authorGroupKey, verifiedBlockOf } from '../utils/importedAuthor';
+import { importedAuthorView, displayTimeMs, authorGroupKey, verifiedBlockOf, isClaimantOfImportedRow } from '../utils/importedAuthor';
 import { ensureReactorClaims, mergeImportedReactions, reactorClaimsFor, subscribeReactorClaims } from '../utils/importedReactions';
 import { ImportedAuthorAvatar, UnclaimedAuthorCard, type UnclaimedCardTarget } from './server/discordImport/ImportedAuthor';
 import { ClaimSlot } from './server/discordImport/ClaimSlot';
@@ -1562,7 +1597,7 @@ const NOOP_TYPING: (event: 'typing:start' | 'typing:stop', cid: string) => void 
 /** A reply whose original is in the channel it was posted in (or not a reply at all): today's quote. */
 const SAME_CHANNEL_REPLY = { kind: 'same' } as const;
 
-const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, keyChangedSenders, senderWarnings = {}, onKeyChangeResolved, messages, messagesFetching = false, onMessageSent, onAddToGroup, typingUsers, sendTypingEvent: sendTypingEventProp, activeCall, onCallChange, getCallKey, onStartingCallChange, chatSearch = '', friendRemovedEvent, onCloseChatRequest, notifPref = 'all', onSetNotifMode, retention, friendStatuses, pinnedMsgIds, onPinMessage, onUnpinMessage, serverSavedIds = [], onServerSaveMessage, onServerUnsaveMessage, pinnedSidebarExpanded, onTogglePinnedSidebar, onOpenPinnedCallOverlay, pinnedSearchQuery, jumpToMessageRef, onOpenProfile, avatarUpdatedEvent, activeChannel = null, emojisChangedEvent, serverChannels, serverCategories, onNavigateToChannel, onChannelMessageSent, onPatchSentMessage, memberRoleColors, serverMemberNicknames, channelMessageRetention, channelAttachmentRetention, convType, servers = [], onInviteJoin, onInviteCodeClick, channelPermissions, channelKeyMissing = false, channelKeyCoolingOff = false, onChannelKeyMissing, onRetryChannelKeys, historyGaps = NO_HISTORY_GAPS, historyStart = false, onFillHistoryGap, onLoadMessageContext, pendingReply, onPendingReplyChange, crossReplies, pendingJump, onPendingJumpConsumed, readReceipts = {}, sendReadReceipt, showReadReceipts = true, myUserId = '', onReport }) => {
+const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, keyChangedSenders, senderWarnings = {}, onKeyChangeResolved, messages, messagesFetching = false, onMessageSent, onAddToGroup, typingUsers, sendTypingEvent: sendTypingEventProp, activeCall, onCallChange, getCallKey, onStartingCallChange, chatSearch = '', friendRemovedEvent, onCloseChatRequest, notifPref = 'all', onSetNotifMode, retention, friendStatuses, pinnedMsgIds, onPinMessage, onUnpinMessage, serverSavedIds = [], onServerSaveMessage, onServerUnsaveMessage, pinnedSidebarExpanded, onTogglePinnedSidebar, onOpenPinnedCallOverlay, pinnedSearchQuery, jumpToMessageRef, onOpenProfile, avatarUpdatedEvent, activeChannel = null, emojisChangedEvent, serverChannels, serverCategories, onNavigateToChannel, onChannelMessageSent, onPatchSentMessage, memberRoleColors, serverMemberNicknames, channelMessageRetention, channelAttachmentRetention, convType, servers = [], onInviteJoin, onInviteCodeClick, channelPermissions: channelPermissionsProp, channelKeyMissing = false, channelKeyCoolingOff = false, onChannelKeyMissing, onRetryChannelKeys, historyGaps = NO_HISTORY_GAPS, historyStart = false, onFillHistoryGap, onLoadMessageContext, pendingReply, onPendingReplyChange, crossReplies, pendingJump, onPendingJumpConsumed, readReceipts = {}, sendReadReceipt, showReadReceipts = true, myUserId = '', onReport }) => {
     // Timestamps are formatted on render: re-render them when the Time format setting changes.
     useTimeFormatRevision();
     const { token, deviceId, user, userId: authUserId } = useAuth();
@@ -1721,6 +1756,9 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     // ── Composer touches (docs/personality.md → "Composer touches (2026-10-20)") ──
     // Big-room @everyone / @here waits for this dialog; the draft stays put.
     const [everyoneAsk, setEveryoneAsk] = useState<{ kind: 'everyone' | 'here'; count: number } | null>(null);
+    // Server-asked explicit-image blur: the sender's pre-check (see handleSendAll). `explicitView` says whether THIS channel is covered.
+    const explicitView = useExplicitView();
+    const explicitGateBusy = useRef(false);
     // Row key (`c:<client_msg_id>`, utils/messageEntrance.ts) of the one own
     // message that lands with an impact. Consumed when its entrance finishes.
     const [impactSlot] = useState(createImpactSlot);
@@ -1973,7 +2011,13 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     // a failed message. The draft stays editable throughout. The clock itself
     // lives in utils/channelModeration (module state: switching channels and
     // coming back does not lose it).
-    const slowmodeSecs = slowmodeSecondsOf(activeChannel);
+    // This server's lockdown, live (SafetyHost feeds it from `server:lockdown` and the status GET). Read here, early, because the
+    // slowmode countdown below and the composer state further down both use it.
+    const lockdownServerId = activeChannel?.server_id ?? null; // a server channel (isServerChannel === !!activeChannel, declared further down)
+    const lockdownState = useLockdownState(lockdownServerId);
+    const lockdownDetail = useLockdownDetail(lockdownServerId);
+    // The lockdown slow mode counts like the channel's own (the server applies the larger of the two to every text channel).
+    const slowmodeSecs = Math.max(slowmodeSecondsOf(activeChannel), lockdownState.on ? (lockdownDetail?.slowmode_seconds ?? 0) : 0);
     const slowmodeExempt = isSlowmodeExempt(activeChannel?.my_permissions);
     const slowUserId = user?.user_id ?? myUserId;
     const slowChannelId = activeChannel?.channel_id ?? '';
@@ -2129,6 +2173,12 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     // instance — fine for our use case since ChatPane mounts once per active chat.
     const inFlightUserFetches = useRef<Set<string>>(new Set());
     const failedUserFetches = useRef<Set<string>>(new Set());
+    // A lookup that failed for a reason that is NOT "no such user" (429 from
+    // the 60/min throttle, 5xx, offline) waits here until its retry time, then
+    // is asked again (utils/userLookupRetry). `retryTick` re-runs the resolver
+    // when the earliest wait ends.
+    const userFetchRetry = useRef<Map<string, { at: number; attempt: number }>>(new Map());
+    const [userFetchRetryTick, setUserFetchRetryTick] = useState(0);
     // Server IDs whose member list has been fully fetched at least once this
     // session. On first visit to a server we hold the message list behind a
     // spinner; on subsequent channel switches within the same server the maps
@@ -2283,6 +2333,15 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     // from the channel list API). For DMs / groups it's undefined and all gates
     // are open (server permissions don't apply there).
     const isServerChannel = !!activeChannel;
+    // The OPEN channel's permission bits, read from the live channel list. `activeChannel` is the object the member clicked and is not
+    // replaced when the list refetches (a moderator pausing the channel, a role change), so its `my_permissions` -- and the prop built
+    // from it -- stay as they were until the member switches channels. The list is refetched on `server:permissions_changed`, so its row
+    // for this channel is the fresh answer; the prop is the fallback while the list is not loaded.
+    const livePermsRow = activeChannel ? serverChannels?.find(c => c.channel_id === activeChannel.channel_id)?.my_permissions : undefined;
+    const channelPermissions = useMemo<bigint | undefined>(() => {
+        if (livePermsRow) { try { return BigInt(livePermsRow); } catch { /* malformed: fall back to the prop */ } }
+        return channelPermissionsProp;
+    }, [livePermsRow, channelPermissionsProp]);
 
     // ── Message card styles (packages/shared/card-style.ts) ─────────────────
     // How cards render for THIS reader: their own Appearance mode, the
@@ -2500,9 +2559,69 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     // Jump to a message that isn't loaded: Dashboard loads the page around it;
     // this completes the jump once the row is in `messages` (effect below).
     const pendingJumpRef = useRef<string | null>(null);
+    // Moderation Phase 3b: the accept-the-rules gate. The SERVER refuses a post until accepted (403 RULES_NOT_ACCEPTED); this only
+    // shows the rules card instead of a composer that would be refused. Members can still read.
+    const rulesServerId = isServerChannel ? activeChannel?.server_id ?? null : null;
+    /** Moderator copy of removed messages (decision D4): is THIS channel covered? Drives the header chip and a moderator's copy step after a delete. */
+    const modCopy = useModCopyStatus(activeChannel?.channel_id ?? null, token, isServerChannel);
+    const rulesAccept = useRulesAcceptance(rulesServerId, token, isServerChannel);
+    // The channel's pinned info card is drawn by the strip; its message in the timeline becomes one line (the welcome card shows ONCE).
+    const pinnedCard = usePinnedCard(rulesServerId, isServerChannel ? activeChannel?.channel_id ?? null : null, token ?? null);
+    // The member experience (SPEC section 9): ONE pure function decides what sits where the composer goes. Held, timed out, channel paused,
+    // app too old and rules-to-accept REPLACE it with a calm bar; everything else keeps the live composer. The server refuses a refused
+    // send regardless; this only explains why. The draft stays mounted (hidden), so it is still there when the bar goes away.
+    const myRestriction = useMyRestriction(rulesServerId);
+    const sendDeniedByPerms = isServerChannel && channelPermissions !== undefined && !(channelPermissions & Permissions.SEND_MESSAGES);
+    const channelLock = useChannelLock(token, rulesServerId, activeChannel?.channel_id ?? null, sendDeniedByPerms && !myRestriction);
+    const { state: modRulesState } = useRulesState(rulesServerId);
+    // Lockdown (owner 2026-12-01: "when users send messages they just get an error ... I want reasons"): with "only staff can chat" on
+    // and this member not staff here, the bar says so in the message box's place instead of letting the send be refused.
+    const lockdownStaffOnly = isServerChannel && lockdownState.on && lockdownDetail?.staff_only === true && !isLockdownStaff(channelPermissions)
+        ? { until: lockdownState.until } : null;
+    const earlyComposerState = isServerChannel ? resolveComposerState({
+        now: Date.now(), removed: false, engineTooOld: modRulesState.engineTooOld, rulesNeedAccept: rulesAccept.needsAccept,
+        rulesChanged: false, restriction: myRestriction, channelLock, lockdownStaffOnly,
+    }) : ({ kind: 'live', hint: null } as const);
+    const composerReplaced = replacesComposer(earlyComposerState);
+    const modTimeline = useTimelineNotices(rulesServerId);
+    // While paused (timeout / hold) a marker (reaction, reply, edit) would be refused, so the toolbar says so in words, with the time:
+    // the buttons stay focusable (aria-disabled) and their label carries when they come back (SPEC 9.1 Accessibility).
+    const modPause = earlyComposerState.kind === 'timeout'
+        ? { react: reactAriaCopy(earlyComposerState.until, Date.now()), reply: replyAriaCopy(earlyComposerState.until, Date.now()) }
+        : earlyComposerState.kind === 'hold'
+            ? { react: 'Reactions open once a moderator has had a look', reply: 'Replies open once a moderator has had a look' }
+            : null;
+    const timeoutStartAt = modTimeline.find(n => n.kind === 'timeout_start')?.at;
+    const timeoutTotalMs = earlyComposerState.kind === 'timeout' && timeoutStartAt ? Math.max(1, earlyComposerState.until - timeoutStartAt) : undefined;
+    // Say each thing once (owner's UX round 2026-12-02): the timeout bar replaces its in-chat card (mark 25), and a newer "can't chat"
+    // state (channel paused, lockdown, hold) clears an old "You can chat again" card (mark 28). Pure rules in memberStateStore.ts.
+    const composerKind = earlyComposerState.kind;
+    const shownTimeline = visibleTimeline(modTimeline, composerKind);
+    useEffect(() => {
+        if (rulesServerId) memberStateStore.update(st => clearChatAgain(st, rulesServerId, composerKind));
+    }, [rulesServerId, composerKind, modTimeline]);
+    const modLockdown = useMemberState().lockdown[rulesServerId ?? ''];
+    const rulesServerName = servers.find(sv => sv.server_id === rulesServerId)?.name ?? 'this server';
+    const [rulesDialogOpen, setRulesDialogOpen] = useState(false);
+    // A state never steals focus when it appears. But if focus was IN the composer when a bar replaced it (a timeout arrives mid-typing),
+    // focus moves to the bar's first action instead of falling to <body>; the draft stays mounted (hidden) and is there when the bar goes
+    // away (SPEC 9.1 Focus). Blur fires when the composer is hidden, so "just blurred" counts as "had focus".
+    const lastComposerBlurRef = useRef(0);
+    const prevComposerReplacedRef = useRef(false);
+    useEffect(() => {
+        const rising = composerReplaced && !prevComposerReplacedRef.current;
+        prevComposerReplacedRef.current = composerReplaced;
+        if (!rising) return;
+        if (!composerFocused && Date.now() - lastComposerBlurRef.current > 400) return;
+        const t = setTimeout(() => {
+            document.querySelector<HTMLElement>('[data-testid^="ms-bar-"] button, [data-testid^="ms-rules-gate"] button')?.focus();
+        }, 0);
+        return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [composerReplaced]);
     /** User can post text messages in this channel. */
     const canSend        = (!isServerChannel || channelPermissions === undefined
-                           || !!(channelPermissions & Permissions.SEND_MESSAGES)) && !keyMissing;
+                           || !!(channelPermissions & Permissions.SEND_MESSAGES)) && !keyMissing && !rulesAccept.needsAccept && !composerReplaced;
     /** User can attach files / GIFs in this channel. */
     const canAttach      = !isServerChannel || channelPermissions === undefined
                            || !!(channelPermissions & Permissions.ATTACH_FILES);
@@ -2579,10 +2698,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     // built on THIS device while typing, shown above the composer with an ×,
     // sent inside the encrypted message. Off with Settings → Privacy →
     // "Generate link previews", and never where links may not be sent.
-    const linkPreviews = useComposerEmbeds(
-        inputText,
-        hasUrlInInput && !blockedByEmbed && linkPreviewsEnabled() && typeof window !== 'undefined' && !!window.electronAPI?.unfurlLink,
-    );
+    // (the `useComposerEmbeds` call sits below `composerRules`: a link the filters stop gets no preview)
     // ────────────────────────────────────────────────────────────────────────
     const [sentFriendRequests, setSentFriendRequests] = useState<Set<string>>(new Set());
     /** Pending block / remove-friend confirmation from the DM header menu (FriendActionDialog). */
@@ -2741,6 +2857,43 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     const myRoleIdsKey = mentionView.myRoleIds.join(',');
     // eslint-disable-next-line react-hooks/exhaustive-deps
     const myServerRoleIds = useMemo(() => new Set<string>(mentionView.myRoleIds), [myRoleIdsKey]);
+    // Moderation Phase 3b: server rules, evaluated in this device's WASM engine. Pre-send as you type (150 ms idle debounce) and again
+    // on send; incoming messages when they are rendered. Everything with logic is in hooks/useServerRules.ts + utils/rules/*.
+    useEffect(() => { if (activeChannel) noteServerChannels(activeChannel.server_id, [activeChannel.channel_id]); }, [activeChannel?.server_id, activeChannel?.channel_id]);
+    // The mentions the draft will carry, derived exactly as the send path derives them (display `@name` -> wire tokens -> entries), so a
+    // mention-spam rule blocks BEFORE send, consistent with what the receiver counts (hooks/useReceiverRules.ts ruleMentionsFromContent).
+    // Without this the engine saw a draft with no mentions and the rule only ever fired on the receiving side.
+    const composerMentions = useMemo(() => {
+        if (!isServerChannel || !inputText.includes('@')) return undefined;
+        try { return ruleMentionsFromContent(extractMentionsFromText(buildWireText(inputText, mentionView.tokenMap))); } catch { return undefined; }
+    }, [isServerChannel, inputText, mentionView.tokenMap]);
+    // Name / type / size of the files staged to send, so a "Block risky files" rule stops the send BEFORE the upload (names never leave the device).
+    const composerAttachments = useMemo(
+        () => (isServerChannel && stagedFiles.length > 0 ? stagedFiles.map(f => ({ name: f.name, mime: f.type, size: f.size })) : undefined),
+        [isServerChannel, stagedFiles],
+    );
+    const composerRules = useComposerRules({
+        serverId: rulesServerId, channelId: activeChannel?.channel_id ?? null, text: inputText, userId: user?.user_id ?? null,
+        roleIds: mentionView.myRoleIds, mentions: composerMentions, attachments: composerAttachments, enabled: isServerChannel && !!activeChannel && !editingId,
+    });
+    const blockedByRules = composerRules.blocked;
+    // A link the server's filters stop is never fetched or previewed (owner 2026-12-02); the calm note and the text stay as they are.
+    const blockedByLinkRule = composerRules.note?.linkBlocked === true;
+    const linkPreviews = useComposerEmbeds(
+        inputText,
+        hasUrlInInput && !blockedByEmbed && !blockedByLinkRule && linkPreviewsEnabled() && typeof window !== 'undefined' && !!window.electronAPI?.unfurlLink,
+    );
+    // The SENDER's roles for receiver-side exemptions come from the member store, never the viewer's own roles.
+    const rulesRoster = useServerRoster(activeChannel?.server_id);
+    const senderRoleIds = useCallback((uid: string) => {
+        const m = rulesRoster?.members.find(x => x.user_id === uid);
+        return m ? (Array.isArray(m.role_ids) ? m.role_ids : []) : undefined;
+    }, [rulesRoster]);
+    const receiverRules = useReceiverRules({
+        serverId: rulesServerId, channelId: activeChannel?.channel_id ?? null, userId: user?.user_id ?? null, senderRoleIds,
+        enabled: isServerChannel && !!activeChannel,
+        flag: (cid, mid) => { if (rulesServerId) flagMessageForMods(rulesServerId, cid, mid); },
+    });
     // Map: display-label → full wire token. Updated whenever mentionMembers/mentionRoles load.
     // Used by buildWireText to substitute @label → <@type:id:label> just before sending.
     const mentionTokenMapRef = useRef<Record<string, string>>({});
@@ -3142,10 +3295,11 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         for (const msg of messages) {
             // A member-event row ("X left the server.") names a user who may
             // never have spoken - and has often just LEFT, so they are no
-            // longer in the roster. Resolve them like a sender; an account that
-            // is gone ends up in failedUserFetches and reads "A former member".
+            // longer in the roster. A current server sends who they are WITH
+            // the row (no lookup needed); only ids it did not identify (an
+            // older server) are resolved here like a sender.
             const uids = isMemberEventContent(msg.content)
-                ? memberEventUserIds(msg.content)
+                ? memberEventIdsToResolve(msg.content)
                 : (msg.sender_user_id ? [msg.sender_user_id] : []);
             // A claimed imported author (phase 3) shows as the claimant, who may
             // not be a member here: resolve them like a sender.
@@ -3155,6 +3309,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                 if (userIdToUsername[uid]) continue;
                 if (inFlightUserFetches.current.has(uid)) continue;
                 if (failedUserFetches.current.has(uid)) continue;
+                const wait = userFetchRetry.current.get(uid);
+                if (wait && wait.at > Date.now()) continue;
                 missing.add(uid);
             }
         }
@@ -3163,29 +3319,42 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         // Fire one request per missing user. Could batch later if it becomes
         // a hot path — typical conversations have <50 unique senders.
         for (const uid of missing) {
-            axios.get(apiUrl`/auth/users/${uid}`, {
-                headers: { Authorization: `Bearer ${token}` },
-            }).then(res => {
-                const data = res.data;
+            // Background lane of profileCache: ONE shared budget + concurrency cap,
+            // a global pause on 429, and the result lands in the profile cache so
+            // the card opens from it. (Direct axios.get here used to spend the
+            // route's whole 60/min and 429 the card the user then opened.)
+            fetchProfileForDisplay(uid, token).then(data => {
+                userFetchRetry.current.delete(uid);
                 if (data && data.username) {
                     rememberUserName(uid, data.username);
                     setUserIdToUsername(prev => ({ ...prev, [uid]: data.username }));
                     if (data.avatar_url) {
                         rememberUserAvatarId(uid, data.avatar_url);
-                        setUserIdToAvatar(prev => ({ ...prev, [uid]: data.avatar_url }));
+                        setUserIdToAvatar(prev => ({ ...prev, [uid]: data.avatar_url as string }));
                     }
                 } else {
                     // Endpoint returned null (deleted account / not found).
                     failedUserFetches.current.add(uid);
                 }
-            }).catch(() => {
-                // 404 / network failure — cache so we don't retry every render.
-                failedUserFetches.current.add(uid);
+            }).catch((err: unknown) => {
+                // Only "no such user" is final. A 429 / busy, a 5xx or being
+                // offline is retried after a delay - it used to be cached as
+                // gone, which is how live accounts read "A former member".
+                const gone = err instanceof ProfileUnavailableError ? err.reason === 'gone' : classifyUserLookupFailure(err) === 'gone';
+                if (gone) {
+                    failedUserFetches.current.add(uid);
+                    userFetchRetry.current.delete(uid);
+                    return;
+                }
+                const attempt = (userFetchRetry.current.get(uid)?.attempt ?? -1) + 1;
+                const delay = userLookupRetryDelayMs(err, attempt);
+                userFetchRetry.current.set(uid, { at: Date.now() + delay, attempt });
+                setTimeout(() => setUserFetchRetryTick(t => t + 1), delay + 50);
             }).finally(() => {
                 inFlightUserFetches.current.delete(uid);
             });
         }
-    }, [messages, token, userIdToUsername]);
+    }, [messages, token, userIdToUsername, userFetchRetryTick]);
 
     // Real-time avatar refresh for the maps that drive message-bubble author
     // avatars. The maps above are populated ONCE per chat-load fetch — without
@@ -4629,6 +4798,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         // so a reported copy of the file can be checked against what was sent. Skipped
         // for very large files (the message is then reportable as unverified only).
         const fileSha256 = await hashFileForCommitment(file);
+        const labelField = await explicitLabelField(file);
         const content: ClientContent = {
             client_msg_id: safeUUID,
             type: 'attachment',
@@ -4641,6 +4811,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             enc_alg: 'aes256gcm',
             chunk_size: 0,
             ...(fileSha256 ? { content_sha256_b64: fileSha256 } : {}),
+            ...labelField,
         };
         // Message franking (utils/franking.ts): seal kf inside the payload, send c beside it.
         const franked = await frankForSend(JSON.stringify(content), { contextKind: 'dm', contextId: activeChat.id, senderUserId: user?.user_id, senderDeviceId: deviceId });
@@ -4809,6 +4980,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         const safeUUID = crypto.randomUUID();
         // Message franking: the plaintext file's SHA-256 (see the DM upload above).
         const fileSha256 = await hashFileForCommitment(file);
+        const labelField = await explicitLabelField(file);
         const contentJson = JSON.stringify({
             client_msg_id: safeUUID,
             type: 'attachment',
@@ -4821,6 +4993,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             enc_alg: 'aes256gcm',
             chunk_size: 0,
             ...(fileSha256 ? { content_sha256_b64: fileSha256 } : {}),
+            ...labelField,
         });
         const franked = await frankForSend(contentJson, { contextKind: 'channel', contextId: channelId, senderUserId: user?.user_id, senderDeviceId: deviceId });
 
@@ -4854,11 +5027,32 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         });
     };
 
-    const dispatchAction = async (content: ClientContent) => {
-        if (!bundleReady) { console.warn('[E2EE] Dispatch blocked — key bundle not synced yet'); return; }
+    /** Resolves true when the action reached the server, false when it did not (callers that follow up on a delete need to know). */
+    const dispatchAction = async (content: ClientContent): Promise<boolean> => {
+        if (!bundleReady) { console.warn('[E2EE] Dispatch blocked — key bundle not synced yet'); return false; }
         try {
             await sendClientContent(content);
+            return true;
         } catch (err) {
+            // A delete of a row the server no longer has (an import author's rows
+            // were hard-deleted, someone else removed it, it expired): this device's
+            // copy is stale. Drop it the way a successful own delete does and say
+            // nothing; false so follow-ups that need the delete to have reached the
+            // server (moderator copy) do not run.
+            if (activeChannel && isDeleteTargetAlreadyGone(err, content)) {
+                const targetId = (content as { target_id?: string }).target_id;
+                if (targetId) {
+                    onChannelMessageSent?.({
+                        id: content.client_msg_id ?? targetId,
+                        content,
+                        sender_device_id: deviceId,
+                        sender_user_id: user?.user_id ?? null,
+                        timestamp: new Date().toISOString(),
+                        conversation_id: activeChannel.channel_id,
+                    });
+                }
+                return false;
+            }
             console.error('Failed to dispatch action:', err);
             // An edit / delete / reaction refused because this device's key is
             // behind the channel's (409 STALE_EPOCH), or never arrived: start
@@ -4869,6 +5063,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                 onChannelKeyMissing?.(activeChannel.server_id, activeChannel.channel_id);
                 toast.push({ kind: 'error', title: 'Not sent', message: 'This channel’s newest encryption key hasn’t reached this device yet. Try again in a moment.' });
             }
+            return false;
         }
     };
 
@@ -4989,14 +5184,29 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
      * recipient has opted in. Re-validated against the shared contract first so
      * this client can never put a non-KLIPY URL on the wire.
      */
+    /** Does this chat's server rule refuse explicit pictures at send (Block)? Always false outside a server channel. */
+    const explicitSendBlocked = (): boolean => !!activeChannel && sendIsBlocked({
+        scope: 'server',
+        serverForcesBlur: explicitView.serverForcesBlur?.(activeChannel.server_id, activeChannel.channel_id) ?? false,
+        serverBlocks: explicitView.serverBlocksExplicit?.(activeChannel.server_id, activeChannel.channel_id) ?? false,
+    });
+
     const handleSendKlipyGif = async (ref: KlipyGifRef) => {
         const clean = parseKlipyGifRef(ref);
         if (!clean) throw new Error('That GIF could not be sent.');
+        // The sender's device labels the GIF once, before it goes out (D3a); receivers never classify. KLIPY media is already loaded by this
+        // client for the picker, so this reads the same rendition. A load that fails sends no label.
+        const label = await explicitLabelForKey(`klipy:${clean.slug}`, async () => (await fetch(clean.media.url)).blob());
+        if (label === 'explicit' && explicitSendBlocked()) {
+            toast.push({ kind: 'warning', title: 'Not sent', message: blockedUploadMessage(['That GIF']) });
+            return;
+        }
         const content: ClientContent = {
             type: 'klipy_gif',
             slug: clean.slug,
             media: clean.media,
             ...(clean.title ? { title: clean.title } : {}),
+            ...(label ? { explicit: label } : {}),
         };
         await sendClientContent(content);
     };
@@ -5022,7 +5232,16 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             ref = asPersonal;
         }
         const replyTo = replyTargetId;
-        await sendClientContent(buildStickerContent(ref, replyTo) as ClientContent, crossReply ? { replyChannelId: crossReply.channelId } : undefined);
+        // The sender's device labels the sticker once (D3a); receivers never classify. A Block server refuses an 'explicit' one.
+        const stickerLabel = await explicitLabelForKey(`sticker:${ref.source}:${ref.id}`, async () => {
+            const bytes = await stickerBytes(ref, token);
+            return bytes ? new Blob([bytes as BlobPart], { type: ref.mime ?? 'image/webp' }) : null;
+        });
+        if (stickerLabel === 'explicit' && explicitSendBlocked()) {
+            toast.push({ kind: 'warning', title: 'Not sent', message: blockedUploadMessage(['That sticker']) });
+            return;
+        }
+        await sendClientContent({ ...(buildStickerContent(ref, replyTo) as ClientContent), ...(stickerLabel ? { explicit: stickerLabel } : {}) } as ClientContent, crossReply ? { replyChannelId: crossReply.channelId } : undefined);
         if (replyTo) setReplyingId(null);
         rememberRecentSticker(pick.kind === 'personal'
             ? { source: 'personal', id: pick.entry.id, name: pick.entry.name }
@@ -5103,8 +5322,10 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     }, [myUserId, deviceId, token, handleSendSafetyNumber, setSafetyModalOpen]);
 
     // Structural fact for the self-fan moment (utils/moments.ts): is a row yours.
+    // "Own" for the mod-copy rule: the sender, or the verified claimant of an imported row (their delete is not a moderator removal).
     const isOwnRow = (m: { sender_user_id?: string | null; sender_device_id?: string | null }) =>
-        m.sender_user_id ? m.sender_user_id === user?.user_id : myDeviceIds.has(m.sender_device_id ?? '');
+        (m.sender_user_id ? m.sender_user_id === user?.user_id : myDeviceIds.has(m.sender_device_id ?? ''))
+        || isClaimantOfImportedRow(m as Parameters<typeof isClaimantOfImportedRow>[0], user?.user_id);
     const selfReactTimes = useRef<number[]>([]);
 
     /** Actually send the delete. Never call this directly from a UI affordance —
@@ -5123,7 +5344,33 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             }
             return;
         }
-        await dispatchAction({ type: 'delete', target_id: msgId });
+        const deleted = await dispatchAction({ type: 'delete', target_id: msgId });
+        // Moderator copy of removed messages (decision D4, option 2): ONLY when a moderator just removed somebody ELSE's message in a covered
+        // channel. This device holds the text right now (it is on screen), so it re-encrypts it into the mod-log channel itself: the server only
+        // ever sees ciphertext. A member's own delete, a DM, and an uncovered channel all end in `copyRemovedMessage` returning 'skipped'.
+        if (deleted && target && activeChannel && token && deviceId) {
+            const copy = await copyRemovedMessageDetailed({
+                facts: {
+                    status: modCopy, isServerChannel, canManageMessages, isOwnMessage: isOwnRow(target),
+                    isRealMessage: !(target as { system_event?: unknown }).system_event,
+                },
+                content: target.content,
+                authorName: senderDisplayName(target, {
+                    inServerChannel: true, nicknames: serverMemberNicknames, userIdToUsername, deviceToUsername,
+                    myUserId: user?.user_id, myUsername: user?.username, myDeviceIds,
+                }),
+                channelName: activeChannel.name,
+                moderatorName: user?.username ?? 'A moderator',
+                sentAtMs: Date.parse(String((target as { timestamp?: unknown }).timestamp ?? '')) || null,
+            }, realCopyDeps({
+                token, deviceId, userId: user?.user_id ?? null,
+                // A mod log nobody has posted in yet has no key: mint it (or request it) through the ordinary channel-key path first,
+                // so the first copy is written instead of silently failing.
+                ensureChannelKey: (modLogChannelId) => ensureHiddenChannelKey(activeChannel.server_id, modLogChannelId),
+            }));
+            // Persistent (durationMs 0): a moderator must not miss that the copy they expected was not kept.
+            if (copy.outcome === 'failed') toast.push({ kind: 'error', title: 'Removed, but not logged', message: describeCopyFailure(copy.reason), durationMs: 0, key: 'mod-copy-failed' });
+        }
         // An explicit delete is the ONE place the server copy of a file goes.
         // Retention sweeps are per-device and local-only (Dashboard), so the
         // file stays available to the user's other devices and to recipients
@@ -5153,6 +5400,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             copy: buildDeleteConfirmCopy({
                 isOwnMessage,
                 localOnly: systemRowDeleteMode(messages.find(m => m.id === msg.id), { canManageMessages, isServerChannel }) === 'local',
+                keepsCopyDays: !isOwnMessage && modCopy.covered && modCopy.copy_to_channel_id && canManageMessages ? modCopy.retention_days : null,
             }),
         });
     };
@@ -5543,7 +5791,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             .then(devs => { guardDmRecipients(user?.user_id ?? '', conversationId, devs); return devs; });
 
     /** `replyChannelId`: a cross-channel reply's source, declared in the POST body (never in the content). */
-    type DeliveryJob = { kind: 'dm' | 'channel'; conversationId: string; serverId?: string; content: ClientContent; replyChannelId?: string };
+    type DeliveryJob = { kind: 'dm' | 'channel'; conversationId: string; serverId?: string; content: ClientContent; replyChannelId?: string; rulesVersion?: number };
     /** One delivery lane per conversation, shared by every ChatPane mount. */
     const deliveryKey = (kind: 'dm' | 'channel', conversationId: string) => `${deviceId ?? ''}:${kind}:${conversationId}`;
 
@@ -5594,7 +5842,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                     if (wasDelivered(clientMsgId) || wasCancelled(clientMsgId)) return;
                     // A 429 waits out the server's window and tries again (the
                     // limit is respected, never exceeded) instead of failing.
-                    const resp = await trackActivity('send:post', () => withRateLimitRetry(() => axios.post(apiUrl`/channels/${job.conversationId}/messages`, {
+                    const resp = await trackActivity('send:post', () => withRateLimitRetry(() => axios.post(apiUrl`/channels/${job.conversationId}/messages`, markRulesChecked({
                         sender_device_id: deviceId,
                         epoch,
                         nonce_b64,
@@ -5604,7 +5852,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         ...(mentionsEveryone ? { mentions_everyone: true } : {}),
                         ...(containsUrl ? { contains_url: true } : {}),
                         ...(cardStyledFlag(c) ? { styled: true } : {}),
-                    }, { headers, timeout: SEND_POST_TIMEOUT_MS })));
+                    }, job.rulesVersion), { headers, timeout: SEND_POST_TIMEOUT_MS })));
                     markDelivered(clientMsgId);
                     if (!isSelfChat) noteAchievementMessage(job.serverId ?? null); // achievements: local counters only
                     onPatchSentMessage?.('channel', job.conversationId, clientMsgId, {
@@ -5669,7 +5917,24 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         onPatchSentMessage?.(kind, conversationId, clientMsgId, { send_state: 'sending' });
         // A cross-channel reply's own copy carries its source (set when it was sent), so a retry declares it again.
         const replyChannelId = kind === 'channel' ? replyWireFields(msg as { reply_to_channel_id?: unknown }).reply_to_channel_id : undefined;
-        enqueueDelivery({ kind, conversationId, serverId: activeChannel?.server_id, content, ...(replyChannelId ? { replyChannelId } : {}) });
+        const send = (rulesVersion?: number) =>
+            enqueueDelivery({ kind, conversationId, serverId: activeChannel?.server_id, content, ...(replyChannelId ? { replyChannelId } : {}), ...(rulesVersion !== undefined ? { rulesVersion } : {}) });
+        // The server rules may have changed since it was first checked (a 409 RULESET_STALE is exactly that): a retried text message is
+        // checked again, the way the composer checks it, and declares the version that checked it (see markRulesChecked).
+        const c = content as { type?: unknown; text?: unknown; mentions?: unknown; sticker?: unknown };
+        if (kind !== 'channel' || !activeChannel || c.type !== 'text' || typeof c.text !== 'string' || c.sticker !== undefined) { send(); return; }
+        const roles = mentionView.myRoleIds;
+        void checkTextForSend(activeChannel.server_id, conversationId, mentionsToDisplayText(c.text), ruleMentionsFromContent(c.mentions),
+            { user_id: user?.user_id ?? undefined, ...(roles ? { roles: [...roles] } : {}) })
+            .catch(() => null)
+            .then((r) => {
+                if (r?.note) {
+                    onPatchSentMessage?.(kind, conversationId, clientMsgId, { send_state: 'failed', send_error: r.note.text });
+                    toast.push({ kind: 'warning', title: r.note.kind === 'update' ? 'Update Cipherline to chat here' : 'Message not sent', message: r.note.text });
+                    return;
+                }
+                send(r?.version);
+            });
     };
 
     /** Delete a message that never reached anyone — local only, nothing to tell the server. */
@@ -5804,6 +6069,50 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                 message: `Messages are capped at ${MAX_TEXT_MESSAGE_LENGTH.toLocaleString()} characters. This one is ${inputText.length.toLocaleString()}.`,
             });
             return;
+        }
+
+        // Explicit-image handling happens HERE, on the sender's device, once (D3a). In a server whose rule is Block, a staged picture the model
+        // labels 'explicit' is refused (no "Use anyway"; the draft and the other files stay exactly as they were). Everywhere else the picture
+        // is sent WITH its label (see `labelField`), and viewers blur or block by their own setting. Skipped for edits and for non-images.
+        if (!editingId && stagedFiles.length > 0 && !explicitGateBusy.current && activeChannel) {
+            const blocks = sendIsBlocked({
+                scope: 'server',
+                serverForcesBlur: explicitView.serverForcesBlur?.(activeChannel.server_id, activeChannel.channel_id) ?? false,
+                serverBlocks: explicitView.serverBlocksExplicit?.(activeChannel.server_id, activeChannel.channel_id) ?? false,
+            });
+            if (blocks) {
+                explicitGateBusy.current = true;
+                let refused: File[] = [];
+                try { refused = (await gateBlockedUploads(stagedFiles, true, async (b) => (await explicitLabelForSend(b)) === 'explicit')).refused; }
+                catch { /* a failed check never blocks a send */ }
+                finally { explicitGateBusy.current = false; }
+                if (refused.length) {
+                    toast.push({ kind: 'warning', title: 'Not sent', message: blockedUploadMessage(refused.map(f => f.name)) });
+                    setStagedFiles(prev => prev.filter(f => !refused.includes(f)));
+                    return;
+                }
+            }
+        }
+
+        // Server rules (moderation Phase 3b): re-check at the moment of sending, never trusting the debounced hint. A blocked message
+        // is never sent and its text stays in the composer.
+        // The message is judged as typed AND as it will arrive (the wire text shown the way receivers and a moderator's automod device
+        // read it), and the POST declares exactly the version that judged it (markRulesChecked): a Block-rule hit at the declared version
+        // is then proof the sender's app skipped this check (utils/rules/automodVerdict.ts), never a race with a rules update.
+        let checkedRulesVersion: number | undefined;
+        if (isServerChannel && !editingId) {
+            await composerRules.ready();
+            let ruleNote = composerRules.check(inputText);
+            if (!ruleNote && inputText.trim()) {
+                try { ruleNote = composerRules.check(mentionsToDisplayText(toWireText(sized.text))); } catch { /* the typed text was checked */ }
+            }
+            if (ruleNote) {
+                toast.push({ kind: 'warning', title: ruleNote.kind === 'update' ? 'Update Cipherline to chat here' : 'Message not sent', message: ruleNote.text });
+                return;
+            }
+            checkedRulesVersion = composerRules.version();
+            // Feeds the repeated-message rule (a fingerprint of this message, never its text).
+            if (activeChannel && user?.user_id) noteMessageForRules(activeChannel.server_id, activeChannel.channel_id, user.user_id, inputText, composerMentions);
         }
 
         // ── Rate-limit check ────────────────────────────────────────────────
@@ -6038,12 +6347,12 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                             ...replyChannelField,
                         });
                         releaseComposerEarly();
-                        enqueueDelivery({ kind: 'channel', conversationId: activeChannel.channel_id, serverId: activeChannel.server_id, content: msgContent, replyChannelId: crossReply?.channelId });
+                        enqueueDelivery({ kind: 'channel', conversationId: activeChannel.channel_id, serverId: activeChannel.server_id, content: msgContent, replyChannelId: crossReply?.channelId, rulesVersion: checkedRulesVersion });
                     } else {
                     const franked = await frankForSend(await serializeForSend(msgContent, personalEmojis().store), { contextKind: 'channel', contextId: activeChannel.channel_id, senderUserId: user?.user_id, senderDeviceId: deviceId });
                     const { epoch, nonce_b64, ciphertext_b64: channelCt, signature_b64 } =
                         await trackActivity('send:encrypt', () => window.electronAPI!.encryptChannelMessage(franked.contentJson, activeChannel.channel_id, { user_id: user?.user_id, device_id: deviceId }));
-                    const resp = await trackActivity('send:post', () => axios.post(apiUrl`/channels/${activeChannel.channel_id}/messages`, {
+                    const resp = await trackActivity('send:post', () => axios.post(apiUrl`/channels/${activeChannel.channel_id}/messages`, markRulesChecked({
                         sender_device_id: deviceId,
                         epoch,
                         nonce_b64,
@@ -6053,7 +6362,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         ...(mentionsEveryone ? { mentions_everyone: true } : {}),
                         ...(containsUrl ? { contains_url: true } : {}),
                         ...(cardStyledFlag(msgContent) ? { styled: true } : {}),
-                    }, { headers: { Authorization: `Bearer ${token}`, 'x-device-id': deviceId, ...frankingHeaders(franked) } }));
+                    }, checkedRulesVersion), { headers: { Authorization: `Bearer ${token}`, 'x-device-id': deviceId, ...frankingHeaders(franked) } }));
                     // Optimistic append for the sender's own view.
                     // id = server DB row id so the WS dedup check can match it.
                     // content.client_msg_id = safeUUID as secondary dedup key.
@@ -6640,6 +6949,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             isTextMessage: msg.content?.type === 'text' && !msg.import_mark && !isStickerMsg,
             canCompose: canComposeInThisChat,
             canReact,
+            // D6: a timed-out member may delete their own message but not edit it.
+            timedOut: earlyComposerState.kind === 'timeout',
         };
 
         // Groups are joined with a single divider each, and an empty group
@@ -6916,12 +7227,19 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                 // The message row itself rides along (not just the excerpt) so the report
                 // can carry its franking proof: the API then verifies the message instead of
                 // trusting this client's text (utils/franking.ts).
-                onSelect: () => onReport(msg.sender_user_id, resolvedName, snippet, { content: msg.content, franking: msg.franking, sender_user_id: msg.sender_user_id, attachmentUrl: objectUrls[msg.id] ?? null }),
+                onSelect: () => onReport(msg.sender_user_id, resolvedName, snippet, {
+                    content: msg.content, franking: msg.franking, sender_user_id: msg.sender_user_id, attachmentUrl: objectUrls[msg.id] ?? null,
+                    // Server channel only: lets the report ALSO go to this server's moderators (metadata only).
+                    ...(activeChannel && /^[0-9a-f-]{36}$/i.test(msg.id) ? {
+                        id: msg.id, channelId: activeChannel.channel_id, serverId: activeChannel.server_id,
+                        serverName: servers.find(sv => sv.server_id === activeChannel.server_id)?.name ?? null,
+                    } : {}),
+                }),
             }]);
         }
 
         // ── Delete — destructive, always last ────────────────────────────────
-        if (canDeleteMessage({ ...gateCtx, isOwnMessage: isMe || isClaimant })) {
+        if (canDeleteMessage({ ...gateCtx, isOwnMessage: isMe || isClaimant, isClaimant })) {
             groups.push([{
                 icon: <Trash2 />, label: (isMe || isClaimant) ? 'Delete' : 'Delete (moderator)', danger: true,
                 onSelect: () => {
@@ -7199,7 +7517,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         </div>
                         <div className="flex flex-col gap-0 min-w-0">
                             <h3 className="text-[var(--cl-text)] text-[15px] truncate leading-tight m-0 font-display flex items-center gap-1.5">
-                                <span className="truncate">{activeChannel.name}</span>
+                                <span className="truncate cl-chan-headname">{activeChannel.name}</span>
                                 {activeChannel.age_restricted && (
                                     <span className="cl-chan-chip shrink-0" title="Age-restricted channel (18+)" data-testid="age-chip">18+</span>
                                 )}
@@ -7212,6 +7530,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                         <Clock className="w-2.5 h-2.5" aria-hidden="true" />{slowmodeShort(slowmodeSecs)}
                                     </span>
                                 )}
+                                <ChannelRulesChip serverId={rulesServerId} channelId={activeChannel.channel_id} />
+                                <ModCopyChip status={modCopy} />
                             </h3>
                             {activeChannel.topic ? (
                                 /* Deliberately a plain button, not ClButton. The kit's
@@ -7602,6 +7922,12 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                     )}
                 </div>
             </div>
+            {/* Lockdown (SafetyHost publishes it): moderators get the red bar with Moderation + End lockdown. Members are told once (owner's
+                UX round 2026-12-02, mark 29): when the bar in the message box's place says it, nothing shows up here. */}
+            {isServerChannel && modLockdown && rulesServerId && (
+                <LockdownStrip serverId={rulesServerId} serverName={rulesServerName} until={modLockdown.until}
+                    saidBelow={earlyComposerState.kind === 'lockdown' || earlyComposerState.kind === 'paused'} />
+            )}
 
             {/* Portal target for the More menu — rendered at the end so it
                 doesn't get clipped by chat-pane overflow. */}
@@ -7641,6 +7967,9 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                     />
                 );
             })()}
+
+            {activeChannel && <ChannelInfoStrip serverId={activeChannel.server_id} channelId={activeChannel.channel_id} token={token} myUserId={user?.user_id ?? null} messages={messages} perms={channelPermissions} />}
+            {activeChannel && <ChannelRoleMenus serverId={activeChannel.server_id} channelId={activeChannel.channel_id} token={token} />}
 
             {/* Messages Scroll Area — wrapped so the key-wait layer can sit over
                 exactly the feed (header and composer stay usable). */}
@@ -8041,14 +8370,52 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         //      bug: just the divider rules and an empty pill.
                         if (msg.content?.type === 'system') {
                             // Member joined / left / kicked / banned: a persisted history
-                            // row (utils/systemMessages.ts). The server stores ids only;
-                            // the text is built HERE from the current username, and an
-                            // unknown or deleted user reads "A former member". Reactions
-                            // are allowed (a wave at the new member); replies and edits
-                            // are not (the server refuses them too); a moderator with
-                            // MANAGE_MESSAGES can delete the line.
+                            // row (utils/systemMessages.ts). The server stores ids only and
+                            // attaches who they are when it serves the row; the text is built
+                            // HERE (memberEventName): a deleted account reads "Deleted user".
+                            // Replies and edits are refused (by the server too); a moderator
+                            // with MANAGE_MESSAGES can delete the line.
                             if (isMemberEventContent(msg.content)) {
                                 const ev = msg.content;
+                                // Join / leave: a welcome card with the member's avatar and one of a
+                                // large pool of lines, picked by the row id (components/MemberWelcomeRow,
+                                // utils/welcomeLines). Who it is: the current member list first (a
+                                // rename shows through), then the identity the server sent with the
+                                // row (someone who has since LEFT), then "Deleted user" / "A former member".
+                                if (ev.event === 'member_join' || ev.event === 'member_leave') {
+                                    const uid = ev.subject_user_id;
+                                    const person = ev.subject ?? null;
+                                    const welcomeName = memberEventName(ev, 'subject', id => userIdToUsername[id]);
+                                    return (
+                                        <React.Fragment key={rowKey}>
+                                            {DateDivider}
+                                            <div
+                                                id={`msg-${msg.id}`}
+                                                data-system-row="member-event"
+                                                className="group my-1.5 pl-3 pr-4"
+                                                tabIndex={-1}
+                                                aria-label={`${welcomeLineText(String(msg.id), ev.event === 'member_join' ? 'join' : 'leave', welcomeName, !uid)}${sysTime ? `, ${sysTime.label}` : ''}`}
+                                                // Owner, 2026-11-08: delete is on right-click only.
+                                                onContextMenu={(e) => openMemberEventMenu(e, msg)}
+                                            >
+                                                <MemberWelcomeRow
+                                                    rowId={String(msg.id)}
+                                                    kind={ev.event === 'member_join' ? 'join' : 'leave'}
+                                                    userId={uid}
+                                                    name={welcomeName}
+                                                    avatarId={(uid && userIdToAvatar[uid]) || person?.avatar_url || null}
+                                                    token={token}
+                                                    timeLabel={sysTime?.label ?? null}
+                                                    timeTitle={sysTime?.full}
+                                                    onOpenProfile={uid && (openProfileCtx || onOpenProfile)
+                                                        ? (anchor) => { if (openProfileCtx) openProfileCtx(uid, anchor, serverProfileCtx); else onOpenProfile!(uid); }
+                                                        : undefined}
+                                                    bypassFriendGate={isServerChannel}
+                                                />
+                                            </div>
+                                        </React.Fragment>
+                                    );
+                                }
                                 const text = memberEventText(ev, id => userIdToUsername[id]);
                                 const isJoin = ev.event === 'member_join';
                                 const SysIcon = isJoin ? UserPlus : UserMinus;
@@ -8710,7 +9077,9 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                         // A sticker: drawn large with no text and no card chrome
                                         // (components/stickers/StickerMessage.tsx). Its `text` is only
                                         // the fallback an older client shows.
-                                        <StickerMessage sticker={stickerRefOf(msg.content)!} token={token} />
+                                        <StickerMessage sticker={stickerRefOf(msg.content)!} token={token} explicitLabel={explicitLabelOf(msg.content)} explicitKey={msg.id} />
+                                    ) : msg.content?.type === 'text' && receiverRules.isHidden(msg) ? (
+                                        <HiddenByRule reason={receiverRules.isHidden(msg)?.reasonText ?? null} onShow={() => receiverRules.reveal(msg.id)} />
                                     ) : msg.content?.type === 'text' ? (
                                         <>
                                             {/* A bare Cipherline invite / theme URL: its card below replaces the text.
@@ -8882,6 +9251,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                                         token={token}
                                                                         servers={servers}
                                                                         onJoin={(serverId, serverName) => onInviteJoin?.(serverId, serverName)}
+                                                                        onOpenInvite={onInviteCodeClick}
                                                                     />
                                                                 );
                                                             }
@@ -8974,6 +9344,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                     objectUrl={objectUrls[msg.id] ?? null}
                                                     filename={msg.content.filename}
                                                     mime={msg.content.mime}
+                                                    explicitLabel={explicitLabelOf(msg.content)}
+                                                    explicitKey={msg.id}
                                                 />
                                             )}
                                         </div>
@@ -8994,13 +9366,20 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                     ) : msg.content?.type === 'klipy_gif' ? (
                                         // Validated inside the embed (sender-controlled URL);
                                         // loads nothing unless this user opted in or taps.
-                                        <KlipyGifEmbed content={msg.content} />
+                                        <ExplicitGuard label={explicitLabelOf(msg.content)} cacheKey={msg.id} surface="media" noun="GIF" style={{ borderRadius: 12 }}><KlipyGifEmbed content={msg.content} /></ExplicitGuard>
+                                    ) : msg.content?.type === 'card' ? (
+                                        // Plain text only; links go through the leaving-Cipherline gate; an invalid card shows its fallback text.
+                                        // The channel's PINNED card is already drawn in full by the strip: here it is one line.
+                                        pinnedCard && pinnedCard.message_id === msg.id
+                                            ? <PinnedCardStub content={msg.content} position={pinnedCard.position} />
+                                            : <InfoCardView content={msg.content} server={activeChannel ? { serverId: activeChannel.server_id, token: token ?? null } : undefined} />
                                     ) : msg.content?.type === 'server_invite' ? (
                                         <ServerInviteEmbed
                                             code={msg.content.code}
                                             token={token}
                                             servers={servers}
                                             onJoin={(serverId, serverName) => onInviteJoin?.(serverId, serverName)}
+                                            onOpenInvite={onInviteCodeClick}
                                         />
                                     ) : msg.content?.type === 'pro_gift' ? (
                                         // Gift id only; the card fetches the gift's real state from
@@ -9122,6 +9501,24 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                         }}
                                     >
                                         {/* React button — hidden when ADD_REACTIONS is denied on this channel */}
+                                        {/* Paused (timeout / hold): react and reply stay in the bar, focusable, and say when they come back. */}
+                                        {modPause && (isServerChannel ? canReactServer : (isFriend || activeChat?.type === 'group')) && (
+                                            <MsgBarBtn icon={<SmilePlus />} label={modPause.react} disabled onClick={() => undefined} />
+                                        )}
+                                        {modPause && canStartReply && (
+                                            <MsgBarBtn icon={<Reply style={{ transform: 'translateY(-1px)' }} />} label={modPause.reply} disabled onClick={() => undefined} />
+                                        )}
+                                        {/* D6: a timeout still lets you delete your OWN messages (not edit them), so Delete stays in the bar. */}
+                                        {earlyComposerState.kind === 'timeout' && (isMe || isClaimantRow) && (
+                                            <MsgBarBtn
+                                                icon={<Trash2 />}
+                                                label="Delete — Shift to skip prompt"
+                                                danger
+                                                onClick={(e) => requestDelete(msg, { entryPoint: e.detail === 0 ? 'msgbar-keyboard' : 'msgbar-mouse', shiftKey: e.shiftKey }, true)}
+                                            />
+                                        )}
+                                        <div style={{ display: modPause ? 'none' : 'contents' }}>
+                                        {/* React button — hidden when ADD_REACTIONS is denied on this channel */}
                                         {(isServerChannel ? canReactServer : (isFriend || activeChat?.type === 'group')) && (
                                             <MsgBarBtn
                                                 icon={<SmilePlus />}
@@ -9136,6 +9533,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                 onClick={() => beginReply(msg.id)}
                                             />
                                         )}
+                                        </div>
                                         {/* Pin.
                                             Channel: SERVER-BACKED and shared with everyone in the
                                             server. Requires MANAGE_MESSAGES (the API enforces the
@@ -9257,10 +9655,12 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                 }}
                                             />
                                         )}
-                                        {isMe && msg.content?.type === 'text' && !msg.import_mark && !msg.content.sticker && (
+                                        {/* D6: no Edit during a timeout (the server answers 403 TIMED_OUT_CANNOT_EDIT either way). */}
+                                        {isMe && !modPause && msg.content?.type === 'text' && !msg.import_mark && !msg.content.sticker && (
                                             <MsgBarBtn icon={<Edit2 />} label="Edit" onClick={() => startEdit(msg)} />
                                         )}
-                                        {(isMe || isClaimantRow || (canManageMessages && !isMe)) && (
+                                        {/* During a timeout the dedicated Delete above already covers your own message: never render a second one. */}
+                                        {(isMe || isClaimantRow || (canManageMessages && !isMe)) && !(modPause && (isMe || isClaimantRow)) && (
                                             <MsgBarBtn
                                                 icon={<Trash2 />}
                                                 label={(isMe || isClaimantRow) ? 'Delete — Shift to skip prompt' : 'Delete (moderator) — Shift to skip prompt'}
@@ -9441,7 +9841,21 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                             quips the placeholder. The big-room @everyone confirm, the impact
                             landing, the disabled-send spam reaction and the small send-time
                             touches are docs/personality.md → "Composer touches (2026-10-20)". */}
-                        <div className={`flex flex-col gap-1.5 relative z-10 w-full ${!canSend ? 'opacity-70' : ''}`}>
+                        {/* Member experience: private notices, then the bar / gate that takes the composer's place. */}
+                        <TimelineNotices notices={shownTimeline} onDismiss={(id) => memberStateStore.update(st => dismissTimeline(st, id))} onRules={rulesAccept.card ? () => setRulesDialogOpen(true) : undefined} />
+                        {/* The rules wait as ONE line here; the rules and the agree button are on the Server guide page (UX round 2026-12-02). */}
+                        {earlyComposerState.kind === 'rules' && rulesAccept.card && rulesServerId && (
+                            <RulesGateLine changed={earlyComposerState.changed} onOpen={() => { openServerPage({ serverId: rulesServerId, page: 'guide', focus: 'rules' }); }} />
+                        )}
+                        {(earlyComposerState.kind === 'timeout' || earlyComposerState.kind === 'hold' || earlyComposerState.kind === 'lockdown' || earlyComposerState.kind === 'paused' || earlyComposerState.kind === 'update') && (
+                            <ComposerStateBar state={earlyComposerState} channelName={activeChannel?.name ?? ''} totalMs={timeoutTotalMs} serverId={rulesServerId} serverName={rulesServerName}
+                                actions={{
+                                    onRules: rulesAccept.card ? () => setRulesDialogOpen(true) : undefined,
+                                    onUpdate: () => { void window.electronAPI?.checkForUpdatesNow?.(); toast.push({ kind: 'info', title: UPDATE_TITLE, message: 'Checking for an update…' }); },
+                                }} />
+                        )}
+                        <RulesDialog open={rulesDialogOpen} onClose={() => setRulesDialogOpen(false)} serverName={rulesServerName} rules={rulesAccept.card?.rules ?? []} />
+                        <div className={`flex flex-col gap-1.5 relative z-10 w-full ${!canSend ? 'opacity-70' : ''}`} style={composerReplaced ? { display: 'none' } : undefined} data-composer-hidden={composerReplaced ? '' : undefined}>
                             {stagedFiles.length > 0 && (
                                 <div className="flex gap-2.5 flex-wrap px-0.5 pb-0.5">
                                     {stagedFiles.map((f, i) => {
@@ -9528,20 +9942,14 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                 </div>
                             )}
 
-                            {/* Slowmode countdown. The draft stays editable; Send is held until it ends. */}
-                            {activeChannel && slowLeftMs > 0 && (
-                                <div className="mx-2 mb-1 px-3 py-1.5 rounded-lg bg-cl-glow/10 border border-cl-glow/20 flex items-center gap-2" role="status" aria-live="polite" data-testid="slowmode-strip">
-                                    <Clock className="w-3 h-3 text-cl-glow-text shrink-0" aria-hidden="true" />
-                                    <span className="text-cl-glow-text text-[11px] font-semibold tabular-nums">Slowmode: {formatCountdown(slowLeftMs)}</span>
-                                    <span className="text-cl-glow-text/70 text-[11px]">— you can send again then. Keep typing.</span>
-                                </div>
-                            )}
+                            {/* Slowmode: a calm hint above the live composer; the draft stays editable, Send's ring counts down. */}
+                            {activeChannel && slowLeftMs > 0 && <SlowmodeHint channelName={activeChannel.name} leftMs={slowLeftMs} />}
 
                             {/* Rate-limit warning strip */}
                             {cooldownSecs > 0 && (
-                                <div className="mx-2 mb-1 px-3 py-1.5 rounded-lg bg-cl-glow/10 border border-cl-glow/20 flex items-center gap-2">
-                                    <span className="text-cl-glow-text text-[11px] font-semibold">⚡ Slow down</span>
-                                    <span className="text-cl-glow-text/70 text-[11px]">— you can send again in {cooldownSecs}s</span>
+                                <div className="ms ms-hint" role="status" aria-live="polite" data-testid="ms-hint-ratelimit">
+                                    <Clock className="w-4 h-4 shrink-0" aria-hidden="true" />
+                                    <div><b>That was a lot at once.</b> <span className="ms-hint__tail">Try again in {cooldownSecs} s.</span></div>
                                 </div>
                             )}
 
@@ -9550,6 +9958,9 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                 soft amber notice (same visual language as the cooldown strip
                                 above) rather than a hard red error — this is a soft block, not
                                 a failure, and removing the URL clears it. */}
+                            {/* A blocked draft: a Wait-toned hint; the text stays in the box (utils/modState). */}
+                            {composerRules.note?.kind === 'blocked' && <BlockedHint text={composerRules.note.text} />}
+                            {composerRules.note && composerRules.note.kind !== 'blocked' && <ComposerRulesNote note={composerRules.note} />}
                             {blockedByEmbed && (
                                 <div className="mx-2 mb-1 px-3 py-2 rounded-xl bg-cl-glow/[0.08] border border-cl-glow/20 flex items-center gap-2.5">
                                     <Lock className="w-3.5 h-3.5 text-cl-glow-text/80 shrink-0" />
@@ -9685,8 +10096,10 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                             ? (channelKeyCoolingOff
                                                 ? "Couldn't install channel key — retrying automatically…"
                                                 : 'Waiting for channel keys — they arrive automatically…')
+                                            : rulesAccept.needsAccept
+                                                ? 'Accept the rules above to chat'
                                             : !canSend
-                                                ? "You don't have permission to send messages in this channel"
+                                                ? "You can't send messages here"
                                                 : stagedFiles.length > 0
                                                     ? 'Add a caption…'
                                                     : isSelfChat ? 'Message yourself…' : (lateNightPlaceholder ?? 'Message…'))
@@ -9695,7 +10108,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                     value={inputText}
                                     onChange={handleComposerChange}
                                     onFocus={() => setComposerFocused(true)}
-                                    onBlur={() => setComposerFocused(false)}
+                                    onBlur={() => { setComposerFocused(false); lastComposerBlurRef.current = Date.now(); }}
                                     onPaste={handlePaste}
                                     onPasted={handlePasted}
                                     onFormats={setComposerFormats}
@@ -10119,13 +10532,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                     )}
                                     {canSend && (() => {
                                         if (activeChannel && slowLeftMs > 0) return (
-                                            <div
-                                                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minWidth: 40, height: 34, color: 'var(--cl-glow-text)', fontWeight: 800, fontSize: 12, flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}
-                                                title="Slowmode: you can send again when this reaches 0:00"
-                                                aria-label={`Slowmode, ${formatCountdown(slowLeftMs)} left`}
-                                                data-testid="slowmode-chip"
-                                            >
-                                                {formatCountdown(slowLeftMs)}
+                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minWidth: 40, height: 34, flexShrink: 0 }} data-testid="slowmode-chip">
+                                                <SendRing leftMs={slowLeftMs} totalMs={Math.max(slowmodeSecs * 1000, slowLeftMs)} />
                                             </div>
                                         );
                                         if (cooldownSecs > 0) return (
@@ -10138,8 +10546,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                         // never submit) so a mash of clicks can get a reaction
                                         // (onDisabledSendClick). Every other disabled reason (sending,
                                         // a blocked link) is a real `disabled`.
-                                        const emptyOnly = !blockedByEmbed && !sending && !stagedFiles.length && !inputText.trim();
-                                        const isDisabled = blockedByEmbed || sending || emptyOnly;
+                                        const emptyOnly = !blockedByEmbed && !blockedByRules && !sending && !stagedFiles.length && !inputText.trim();
+                                        const isDisabled = blockedByEmbed || blockedByRules || sending || emptyOnly;
                                         const counter = charCounter(inputText.length, MAX_TEXT_MESSAGE_LENGTH);
                                         const sulking = spamReaction?.stage === 'sulk' || spamReaction?.stage === 'keys';
                                         return (
@@ -10163,7 +10571,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                         aria-disabled={emptyOnly ? true : undefined}
                                                         onClick={emptyOnly ? onDisabledSendClick : undefined}
                                                         className={`cl-send-btn${spamReaction?.stage === 'wobble' ? ' spam-wobble' : ''}${sulking ? ' spam-sulk' : ''}`}
-                                                        title={blockedByEmbed ? "Remove the URL to send." : 'Send'}
+                                                        title={blockedByRules ? (composerRules.note?.text ?? 'A server rule stops this message.') : blockedByEmbed ? "Remove the URL to send." : 'Send'}
                                                         aria-label="Send"
                                                     >
                                                         <Send ref={sendIcoRef as React.Ref<SVGSVGElement>} className="cl-ico w-[17px] h-[17px]" style={{ marginRight: 1, marginTop: 1 }} />
@@ -10229,6 +10637,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                     onClose={() => setFriendAction(null)}
                 />
             )}
+
 
             {/* Big-room @everyone / @here: asked before the send (handleSendAll).
                 Cancel leaves the draft exactly as typed and hands focus back to
@@ -10339,7 +10748,11 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                             myDeviceIds={myDeviceIds}
                             token={token}
                             isInline
-                            onReport={onReport}
+                            onReport={onReport ? (uid, uname, snippet, message) => onReport(uid, uname, snippet, message && activeChannel && message.id && /^[0-9a-f-]{36}$/i.test(message.id)
+                                // A pinned message in a server channel: the report can ALSO reach this server's moderators, exactly like
+                                // "Report Message" on the message itself (it used to go to Cipherline's team only).
+                                ? { ...message, channelId: activeChannel.channel_id, serverId: activeChannel.server_id, serverName: servers.find(sv => sv.server_id === activeChannel.server_id)?.name ?? null }
+                                : message) : undefined}
                             closing={false}
                         />
                     );

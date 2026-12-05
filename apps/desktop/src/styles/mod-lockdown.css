@@ -1,0 +1,99 @@
+/* Lockdown upgrade + ban sync (components/server/lockdown/*, components/server/safety/BanSyncPage.tsx). Tokens only; both themes. */
+
+.ld-sec{display:grid;gap:8px}
+.ld-sec + .ld-sec{margin-top:16px}
+.ld-label{font-size:12px;font-weight:800;letter-spacing:.02em;color:var(--cl-muted)}
+.ld-help{font-size:12px;font-weight:600;color:var(--cl-faint);line-height:1.4}
+
+/* Exempt role chips: a wrapping row of toggle buttons. */
+.ld-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.ld-chip{display:inline-flex;align-items:center;gap:6px;min-height:28px;max-width:100%;padding:3px 11px;border:0;border-radius:999px;cursor:pointer;
+  font:inherit;font-size:12.5px;font-weight:700;color:var(--cl-muted);background:var(--cl-surface);box-shadow:inset 0 0 0 1px var(--cl-border)}
+.ld-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ld-chip svg{flex:none}
+.ld-chip:hover{color:var(--cl-text);background:var(--cl-overlay-hover)}
+.ld-chip:focus-visible{outline:2px solid var(--cl-lume);outline-offset:2px}
+.ld-chip[aria-pressed="true"]{color:var(--cl-lume-text);background:var(--cl-lume-tint);box-shadow:inset 0 0 0 1px var(--cl-lume)}
+.ld-chip[aria-disabled="true"]{cursor:default;opacity:.75}
+.ld-linkbtn{border:0;background:none;padding:0;font:inherit;font-size:12px;font-weight:700;color:var(--cl-lume-text);cursor:pointer;justify-self:start}
+.ld-linkbtn:hover{text-decoration:underline}
+.ld-linkbtn:focus-visible{outline:2px solid var(--cl-lume);outline-offset:2px;border-radius:4px}
+
+/* "What will change" */
+.ld-plan{border-radius:var(--cl-r-md,12px);background:var(--cl-sink);box-shadow:inset 0 0 0 1px var(--cl-border);padding:12px 14px;display:grid;gap:10px}
+.ld-plan-h{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;color:var(--cl-text)}
+.ld-lines{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.ld-line{display:grid;grid-template-columns:16px minmax(0,1fr);gap:8px;align-items:start;font-size:13px;font-weight:600;line-height:1.45;color:var(--cl-text);overflow-wrap:anywhere}
+.ld-line svg{margin-top:2px;color:var(--cl-muted)}
+.ld-line.is-warn{color:var(--cl-text)}
+.ld-line.is-warn svg{color:var(--cl-flash-text,var(--cl-flash))}
+.ld-plan-sk{height:14px;border-radius:6px;background:var(--cl-surface)}
+
+.ld-more{border-top:1px solid var(--cl-border);padding-top:10px}
+.ld-more > summary{cursor:pointer;font-size:13px;font-weight:800;color:var(--cl-muted);list-style:none;display:flex;align-items:center;gap:6px}
+.ld-more > summary::-webkit-details-marker{display:none}
+.ld-more > summary:focus-visible{outline:2px solid var(--cl-lume);outline-offset:2px;border-radius:6px}
+.ld-more[open] > summary svg{transform:rotate(90deg)}
+.ld-more .ms-toggles{margin-top:10px}
+
+.ld-remember{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--cl-muted)}
+
+/* Moderator banner in the chat: "Locked by Kay at 4:40 PM — Lift" */
+.ld-modbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 8px 0;padding:8px 12px;border-radius:var(--cl-r-md,12px);
+  background:var(--cl-surface);box-shadow:inset 0 0 0 1px var(--cl-border);font-size:13px;font-weight:700;color:var(--cl-text)}
+.ld-modbar-ico{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:8px;color:var(--cl-lume-text);background:var(--cl-lume-tint)}
+.ld-modbar-text{flex:1 1 220px;min-width:0;display:grid;gap:1px}
+.ld-modbar-text small{font-size:12px;font-weight:600;color:var(--cl-faint)}
+.ld-modbar-actions{display:flex;gap:6px;flex:none}
+
+/* Raid alert card (fixed, top centre, above everything but modals). */
+.ld-raid{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:905;width:min(460px,calc(100vw - 32px));
+  display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;padding:12px 14px;border-radius:var(--cl-r-lg,14px);
+  background:var(--cl-deep);box-shadow:var(--cl-shadow-pop),inset 0 0 0 1px var(--cl-border-strong)}
+.ld-raid-ico{grid-row:span 2;display:grid;place-items:center;width:32px;height:32px;border-radius:10px;color:var(--cl-flash-text,var(--cl-flash));background:var(--cl-flash-tint)}
+.ld-raid-title{font-size:14px;font-weight:800;color:var(--cl-text);overflow-wrap:anywhere}
+.ld-raid-sub{font-size:12.5px;font-weight:600;color:var(--cl-faint)}
+.ld-raid-actions{grid-column:2;display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+
+/* Ban sync */
+.bs-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bs-head .ld-label{margin-right:auto}
+.bs-list{list-style:none;margin:0;padding:0;border-radius:var(--cl-r-md,12px);box-shadow:inset 0 0 0 1px var(--cl-border);overflow:hidden}
+.bs-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;padding:11px 14px;border-bottom:1px solid var(--cl-border)}
+.bs-row:last-child{border-bottom:0}
+.bs-row.is-off{opacity:.7}
+.bs-name{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;font-weight:800;color:var(--cl-text);overflow-wrap:anywhere}
+.bs-tag{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:999px;font-size:11px;font-weight:800;color:var(--cl-muted);background:var(--cl-surface);box-shadow:inset 0 0 0 1px var(--cl-border);white-space:nowrap}
+.bs-tag.is-warn{color:var(--cl-flash-text,var(--cl-flash));background:var(--cl-flash-tint);box-shadow:none}
+.bs-src{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:3px;font-size:12.5px;font-weight:600;color:var(--cl-muted);overflow-wrap:anywhere}
+.bs-src q{color:var(--cl-text);font-style:normal}
+.bs-empty{padding:18px 14px;font-size:13px;font-weight:600;color:var(--cl-faint);text-align:center}
+.bs-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.bs-foot .ld-help{margin-right:auto}
+.bs-suggest{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-radius:var(--cl-r-md,12px);background:var(--cl-lume-tint);box-shadow:inset 0 0 0 1px var(--cl-lume);font-size:13px;font-weight:700;color:var(--cl-text)}
+.bs-suggest span{flex:1 1 200px;min-width:0}
+
+/* ── Lockdown mode (owner 2026-12-01): the server reads RED while it is locked down. Tokens only (--cl-flash = the danger family). ── */
+.ld-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 8px 0;padding:9px 12px;border-radius:var(--cl-r-md,12px);
+  color:var(--cl-text);background:rgb(var(--cl-flash-rgb) / .13);box-shadow:inset 0 0 0 1px rgb(var(--cl-flash-rgb) / .5)}
+.ld-bar-ico{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:8px;color:var(--cl-on-flash);background:var(--cl-flash)}
+.ld-bar-text{flex:1 1 240px;min-width:0;display:grid;gap:1px;font-size:13px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.ld-bar-text b{font-size:13.5px;font-weight:800;color:var(--cl-flash-text,var(--cl-flash))}
+.ld-bar-text small{font-size:12px;font-weight:600;color:var(--cl-muted)}
+.ld-bar-when{flex:none;font-size:12px;font-weight:700;color:var(--cl-muted)}
+.ld-bar-actions{display:flex;gap:6px;flex:none;flex-wrap:wrap}
+
+/* The server header's Lockdown mode button: a red lock while locked down. */
+.msgbar-btn.is-lockdown{color:var(--cl-on-flash);background:var(--cl-flash)}
+.msgbar-btn.is-lockdown:hover{color:var(--cl-on-flash);background:var(--cl-flash-press,var(--cl-flash))}
+
+/* The chat column of a locked server gets a red frame; the rail tile a red ring and a lock. */
+/* An inset OUTLINE, not an inset shadow: the column's own content paints over a shadow, an outline is drawn on top of it. */
+.app-pane3-sheet[data-lockdown="on"]{outline:2px solid rgb(var(--cl-flash-rgb) / .6);outline-offset:-2px}
+.ld-rail-ring{position:absolute;inset:-1px;border-radius:13px;pointer-events:none;box-shadow:0 0 0 2px var(--cl-flash);z-index:2}
+.ld-rail-lock{position:absolute;left:-3px;bottom:-3px;z-index:3;display:grid;place-items:center;width:17px;height:17px;border-radius:6px;pointer-events:none;
+  color:var(--cl-on-flash);background:var(--cl-flash);box-shadow:0 0 0 2px var(--cl-sink)}
+@media (forced-colors: active){
+  .ld-bar{border:2px solid CanvasText}
+  .ld-rail-ring{box-shadow:none;outline:2px solid Highlight}
+}

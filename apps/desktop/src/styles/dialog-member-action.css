@@ -24,8 +24,8 @@
 .mact-member-name{font-size:14px;font-weight:800;line-height:1.3;color:var(--cl-text, var(--cl-text));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mact-member-sub{font-size:12px;font-weight:600;color:var(--cl-muted, var(--cl-muted));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-/* What happens. */
-.mact-list{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+/* What happens. It sits right under who it is about, so the consequence is on screen before any option is touched. */
+.mact-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .mact-list li{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600;line-height:1.4;color:var(--cl-muted, var(--cl-muted))}
 .mact-list li strong{color:var(--cl-text, var(--cl-text));font-weight:800}
 .mact-ico{
@@ -33,3 +33,18 @@
   display:flex;align-items:center;justify-content:center;
   background:rgb(var(--cl-bright-rgb) / .04);color:var(--cl-muted, var(--cl-muted));
 }
+
+/* Quick-reason chips under the reason box: small, wrap, keyboard reachable (they are real buttons). */
+.mact-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.mact-chip{
+  font:inherit;font-size:12px;font-weight:700;line-height:1;
+  padding:6px 10px;border-radius:999px;cursor:pointer;
+  background:rgb(var(--cl-bright-rgb) / .04);color:var(--cl-muted, var(--cl-muted));
+  border:0;box-shadow:inset 0 0 0 1px var(--cl-border, var(--cl-border));
+}
+.mact-chip:hover{color:var(--cl-text, var(--cl-text));background:rgb(var(--cl-bright-rgb) / .08)}
+.mact-chip:focus-visible{outline:2px solid var(--cl-lume, currentColor);outline-offset:2px}
+/* Custom ban length: number + unit on one row. */
+.mact-custom{display:flex;gap:8px;align-items:center;margin-top:8px}
+/* The dialog can grow with the ban options: the body scrolls (never the card) at the 1000x720 minimum. */
+.dlg-card--danger .dlg-body{max-height:min(calc(100vh - 190px), 640px)}

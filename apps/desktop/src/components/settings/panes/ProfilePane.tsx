@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../../../contexts/AuthContext';
+import { useUnsavedReport } from '../../../hooks/useUnsavedChangesGuard';
 import { Image as ImageIcon, Camera, Trash2, Lock, Check, Loader2, AlertCircle, Maximize2, Share2 } from 'lucide-react';
 import { ClTextarea, ClImageCropper, ClSegment, ClToggle } from '../../cl';
 import { SettingsDisclosure } from '../SettingsDisclosure';
@@ -24,6 +25,7 @@ import { useAttachments } from '../../../hooks/useAttachments';
 import { useAvatarBroadcast } from '../../../hooks/useAvatarBroadcast';
 import { saveAvatarKey } from '../../../utils/avatarKeyStore';
 import { uploadAvatarBlob } from '../../../utils/avatarUpload';
+import { useIdentityImageGate } from '../../explicit/useIdentityImageGate';
 import { avatarUploadType, avatarUploadExt } from '../../../utils/imageCrop';
 import { fetchProfile, noteProfileEdited, type PublicProfile } from '../../../utils/profileCache';
 import { UsernameTagField } from './UsernameTagField';
@@ -323,9 +325,13 @@ export const ProfilePane: React.FC<{ onDirtyChange?: (dirty: boolean) => void }>
         setCropTarget({ kind, file: result.file });
     };
 
-    const handleCropped = (blob: Blob, kindOverride?: 'avatar' | 'banner') => {
+    // On-device check (utils/explicitBlur): an explicit-looking avatar / banner is refused, whatever the blur setting. Local only.
+    const identityImageAllowed = useIdentityImageGate();
+
+    const handleCropped = async (blob: Blob, kindOverride?: 'avatar' | 'banner') => {
         const kind = kindOverride ?? cropTarget?.kind;
         setCropTarget(null);
+        if (kind && !(await identityImageAllowed(blob))) return;
         if (kind === 'avatar') {
             setAvatarUrl(prev => {
                 if (prev?.startsWith('blob:')) URL.revokeObjectURL(prev);
@@ -457,6 +463,10 @@ export const ProfilePane: React.FC<{ onDirtyChange?: (dirty: boolean) => void }>
         bio.trim() ? 'bio' : 'no bio',
         showsTime ? 'local time shown' : null,
     ].filter(Boolean).join(', ');
+
+    // Settings asks before closing while a typed username is not saved yet (about me / time zone save themselves, and on leaving).
+    const usernamePending = !usernameLocked && usernameDraft.trim() !== '' && usernameDraft.trim() !== (user?.username || '');
+    useUnsavedReport(usernamePending, { label: 'Your username', save: () => patchProfile({ username: usernameDraft.trim() }) });
 
     return (
         <div className="pp-wrap">
@@ -750,6 +760,7 @@ export const ProfilePane: React.FC<{ onDirtyChange?: (dirty: boolean) => void }>
                 onCancel={() => setCropTarget(null)}
                 onConfirm={(blob) => handleCropped(blob)}
             />
+
 
             <AnimatedImageDialog
                 target={animatedTarget}

@@ -413,6 +413,32 @@ const CallHoverScene: React.FC = () => (
     } />
 );
 
+/** callgap: four Calls channels (HuddleButton cards). Mythic+ and Raids had a call the viewer toggled
+ *  (expanded) before it ended; `window.__endCalls()` ends them, leaving expanded-but-empty cards. */
+const CG: ChannelInfo[] = ['3v3 Arena', 'Mythic+', 'Raids', 'Battlegrounds'].map((n, i) => ch(n, null, 1000 * (i + 1), 'huddle' as 'voice'));
+const CallGapScene: React.FC = () => {
+    const [live, setLive] = React.useState(true);
+    React.useEffect(() => { (window as unknown as { __endCalls: () => void }).__endCalls = () => setLive(false); }, []);
+    const people = members.filter(m => m.user_id !== ME).slice(0, 2).map(m => m.user_id);
+    const mk = (id: string) => [{ call_id: `c-${id}`, huddle_id: id, name: 'Call 1', spawner_user_id: people[0], spawned_at: '2026-11-18T00:00:00Z', participants: people }];
+    const calls = live ? { 'Mythic+': mk('Mythic+'), 'Raids': mk('Raids') } : {};
+    return (
+        <Dash right={
+            <ServerContextPanel
+                server={SERVER} channel={CHANNELS[1]} token="harness" userId={ME}
+                myPermissions={ALL_PERMISSIONS}
+                allChannels={CG} categories={NONE} dividers={NONE}
+                voiceParticipants={{}} friendStatuses={EMPTY} presenceAuthoritative={false}
+                myStatus="online" myCurrentGame={null}
+                globalFriends={null} conversations={NONE} sentFriendRequests={SET} setSentFriendRequests={noop}
+                huddleCalls={calls} searchableMessages={NONE} channelPermissionsMap={EMPTY}
+                onOpenProfile={noop} onStartChat={noop} onOpenDMWithUser={async () => {}} onStartCall={noop} onBlock={noop}
+                membersHidden={false} onShowMembers={noop}
+            />
+        } />
+    );
+};
+
 // ── Scenes ───────────────────────────────────────────────────────────────────
 const MemberScene: React.FC = () => {
     return <Dash header={<ChannelHeader />} feed={FEED} right={<MemberPanel />} />;
@@ -712,6 +738,7 @@ function Scene() {
         } />;
         case 'call': return <Dash feed={FEED} right={<><CallPills /><MemberPanel hidden onShow={noop} voice /></>} />;
         case 'callhover': return <CallHoverScene />;
+        case 'callgap': return <CallGapScene />;
         case 'incall': return <CallProvider><InCallScene /></CallProvider>;
         case 'sysrows': return <Dash feed={<SysRows hover={q.get('hover') === '1'} long={q.get('long') === '1'} />} />;
         case 'broken': return (

@@ -1,0 +1,681 @@
+{
+  "schema": "cipherline.blueprint/v1",
+  "meta": {
+    "title": "Small business or team",
+    "description": "Strict protection: every new member is approved, only moderators invite, and guest access ends on its own after four weeks.",
+    "template": {
+      "id": "business",
+      "version": "1.0.0"
+    },
+    "features": [
+      "structure@1",
+      "safety@1",
+      "mod@1",
+      "rules@1",
+      "automations@1",
+      "welcome@1",
+      "onboarding@1",
+      "logs@1"
+    ]
+  },
+  "server": {
+    "name": "Small business or team",
+    "description": "Team rooms, guests that expire, and nobody gets in without approval.",
+    "default_notification_level": "mentions",
+    "system_channel": "c:general"
+  },
+  "structure": {
+    "everyone_permissions": [
+      "VIEW_CHANNEL",
+      "SEND_MESSAGES",
+      "READ_MESSAGE_HISTORY",
+      "ADD_REACTIONS",
+      "EMBED_LINKS",
+      "ATTACH_FILES",
+      "CHANGE_NICKNAME",
+      "CONNECT",
+      "START_CALLS",
+      "SPEAK",
+      "VIDEO",
+      "ANNOTATE",
+      "SCREEN_SHARE"
+    ],
+    "roles": [
+      {
+        "ref": "r:admin",
+        "name": "Admin",
+        "color": "#e5484d",
+        "hoisted": true,
+        "mentionable": false,
+        "permissions": [
+          "MANAGE_SERVER",
+          "MANAGE_ROLES",
+          "MANAGE_CHANNELS",
+          "MENTION_EVERYONE",
+          "STYLE_MESSAGES",
+          "MANAGE_EMOJIS",
+          "SAVE_MESSAGES",
+          "CREATE_INVITE",
+          "KICK_MEMBERS",
+          "BAN_MEMBERS",
+          "MUTE_MEMBERS",
+          "MANAGE_MESSAGES",
+          "MANAGE_NICKNAMES",
+          "VIEW_AUDIT_LOG",
+          "MODERATE_CALL_MEDIA",
+          "MANAGE_CALL_MEMBERS"
+        ],
+        "position": 9000
+      },
+      {
+        "ref": "r:manager",
+        "name": "Manager",
+        "color": "#3b82f6",
+        "hoisted": true,
+        "mentionable": false,
+        "permissions": [
+          "MANAGE_CHANNELS",
+          "KICK_MEMBERS",
+          "MUTE_MEMBERS",
+          "MANAGE_MESSAGES",
+          "CREATE_INVITE",
+          "MODERATE_CALL_MEDIA",
+          "MANAGE_CALL_MEMBERS"
+        ],
+        "position": 7000
+      },
+      {
+        "ref": "r:engineering",
+        "name": "Engineering",
+        "color": "#64748b",
+        "hoisted": true,
+        "mentionable": false,
+        "permissions": [],
+        "position": 4000
+      },
+      {
+        "ref": "r:design",
+        "name": "Design",
+        "color": "#64748b",
+        "hoisted": true,
+        "mentionable": false,
+        "permissions": [],
+        "position": 3900
+      },
+      {
+        "ref": "r:sales",
+        "name": "Sales",
+        "color": "#64748b",
+        "hoisted": true,
+        "mentionable": false,
+        "permissions": [],
+        "position": 3800
+      },
+      {
+        "ref": "r:operations",
+        "name": "Operations",
+        "color": "#64748b",
+        "hoisted": true,
+        "mentionable": false,
+        "permissions": [],
+        "position": 3700
+      },
+      {
+        "ref": "r:guest",
+        "name": "Guest",
+        "color": "#f5a524",
+        "hoisted": false,
+        "mentionable": false,
+        "permissions": [],
+        "position": 1500
+      }
+    ],
+    "categories": [
+      {
+        "ref": "k:company",
+        "name": "COMPANY",
+        "kind": "text",
+        "position": 1000,
+        "overrides": [
+          {
+            "subject": "r:guest",
+            "allow": [],
+            "deny": [
+              "VIEW_CHANNEL"
+            ]
+          }
+        ]
+      },
+      {
+        "ref": "k:teams",
+        "name": "TEAMS",
+        "kind": "text",
+        "position": 2000,
+        "overrides": [
+          {
+            "subject": "r:guest",
+            "allow": [],
+            "deny": [
+              "VIEW_CHANNEL"
+            ]
+          }
+        ]
+      },
+      {
+        "ref": "k:work",
+        "name": "WORK",
+        "kind": "text",
+        "position": 3000,
+        "overrides": [
+          {
+            "subject": "r:guest",
+            "allow": [],
+            "deny": [
+              "VIEW_CHANNEL"
+            ]
+          }
+        ]
+      },
+      {
+        "ref": "k:voice",
+        "name": "VOICE",
+        "kind": "huddle",
+        "position": 4000,
+        "overrides": [
+          {
+            "subject": "r:guest",
+            "allow": [],
+            "deny": [
+              "VIEW_CHANNEL"
+            ]
+          }
+        ]
+      },
+      {
+        "ref": "k:guests",
+        "name": "GUESTS",
+        "kind": "text",
+        "position": 5000,
+        "overrides": []
+      },
+      {
+        "ref": "k:staff",
+        "name": "STAFF",
+        "kind": "text",
+        "position": 6000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "VIEW_CHANNEL"
+            ]
+          },
+          {
+            "subject": "r:admin",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:manager",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      }
+    ],
+    "channels": [
+      {
+        "ref": "c:announcements",
+        "name": "announcements",
+        "kind": "text",
+        "category": "k:company",
+        "position": 1000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "SEND_MESSAGES"
+            ]
+          },
+          {
+            "subject": "r:admin",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:manager",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:general",
+        "name": "general",
+        "kind": "text",
+        "category": "k:company",
+        "position": 2000,
+        "overrides": []
+      },
+      {
+        "ref": "c:random",
+        "name": "random",
+        "kind": "text",
+        "category": "k:company",
+        "position": 3000,
+        "overrides": []
+      },
+      {
+        "ref": "c:engineering",
+        "name": "engineering",
+        "kind": "text",
+        "category": "k:teams",
+        "position": 1000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "VIEW_CHANNEL"
+            ]
+          },
+          {
+            "subject": "r:engineering",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:manager",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:admin",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:design",
+        "name": "design",
+        "kind": "text",
+        "category": "k:teams",
+        "position": 2000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "VIEW_CHANNEL"
+            ]
+          },
+          {
+            "subject": "r:design",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:manager",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:admin",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:sales",
+        "name": "sales",
+        "kind": "text",
+        "category": "k:teams",
+        "position": 3000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "VIEW_CHANNEL"
+            ]
+          },
+          {
+            "subject": "r:sales",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:manager",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:admin",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:operations",
+        "name": "operations",
+        "kind": "text",
+        "category": "k:teams",
+        "position": 4000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "VIEW_CHANNEL"
+            ]
+          },
+          {
+            "subject": "r:operations",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:manager",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:admin",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:projects",
+        "name": "projects",
+        "kind": "text",
+        "category": "k:work",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "c:help-desk",
+        "name": "help-desk",
+        "kind": "text",
+        "category": "k:work",
+        "position": 2000,
+        "overrides": []
+      },
+      {
+        "ref": "c:daily-standup",
+        "name": "Daily standup",
+        "kind": "huddle",
+        "category": "k:voice",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "c:meeting-room-1",
+        "name": "Meeting room 1",
+        "kind": "huddle",
+        "category": "k:voice",
+        "position": 2000,
+        "overrides": []
+      },
+      {
+        "ref": "c:meeting-room-2",
+        "name": "Meeting room 2",
+        "kind": "huddle",
+        "category": "k:voice",
+        "position": 3000,
+        "overrides": []
+      },
+      {
+        "ref": "c:guests",
+        "name": "guests",
+        "kind": "text",
+        "category": "k:guests",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "c:mod-log",
+        "name": "mod-log",
+        "kind": "text",
+        "category": "k:staff",
+        "position": 1000,
+        "overrides": []
+      }
+    ]
+  },
+  "safety": {
+    "level": "strict",
+    "overrides": {
+      "join": {
+        "approval": "always"
+      }
+    },
+    "server_kind": "community",
+    "rules": [
+      {
+        "title": "Be professional"
+      },
+      {
+        "title": "Keep client information in the right channels"
+      },
+      {
+        "title": "Guests see #guests only"
+      }
+    ],
+    "rules_gate": false
+  },
+  "moderation": {
+    "ladder": {
+      "enabled": true,
+      "warn_expiry_days": 90,
+      "steps": [
+        {
+          "count": 3,
+          "within_days": 30,
+          "action": "timeout",
+          "duration_s": 3600
+        },
+        {
+          "count": 5,
+          "within_days": 30,
+          "action": "timeout",
+          "duration_s": 86400
+        },
+        {
+          "count": 7,
+          "within_days": 90,
+          "action": "ban",
+          "duration_s": 604800
+        }
+      ]
+    },
+    "protected_roles": {
+      "all": [
+        "r:admin",
+        "r:manager"
+      ]
+    }
+  },
+  "rules": {
+    "rules": [
+      {
+        "id": "preset.invite_links",
+        "name": "Block invite links",
+        "category": "protect",
+        "kind": "links",
+        "params": {
+          "mode": "deny",
+          "block_invites": true
+        },
+        "actions": [
+          {
+            "type": "block"
+          },
+          {
+            "type": "flag"
+          }
+        ]
+      },
+      {
+        "id": "preset.scam_links",
+        "name": "Block known scam and phishing links",
+        "category": "protect",
+        "kind": "links",
+        "params": {
+          "mode": "deny",
+          "lists": [
+            "preset.scam_domains"
+          ]
+        },
+        "actions": [
+          {
+            "type": "block"
+          },
+          {
+            "type": "flag"
+          }
+        ]
+      }
+    ],
+    "lists": [
+      {
+        "id": "preset.scam_domains",
+        "name": "Known scam sites",
+        "kind": "domains",
+        "source": "preset"
+      }
+    ]
+  },
+  "automations": [
+    {
+      "ref": "a:guest-access-ends-after-4-weeks",
+      "doc": {
+        "schema": "cipherline.automation/v1",
+        "name": "Guest access ends after 4 weeks",
+        "category": "roles",
+        "enabled": true,
+        "mode": "on",
+        "trigger": {
+          "kind": "role_added",
+          "role_id": "r:guest"
+        },
+        "conditions": [],
+        "actions": [
+          {
+            "type": "remove_role",
+            "role_id": "r:guest",
+            "delay_s": 2419200
+          }
+        ]
+      }
+    }
+  ],
+  "welcome": {
+    "channel": "c:general",
+    "card_text": "Welcome to the team. Pick your team below so you see the right rooms.",
+    "notice": true,
+    "after": "gates",
+    "onboarding": {
+      "enabled": true,
+      "questions": [
+        {
+          "id": "team",
+          "title": "Which team are you on?",
+          "multiple": false,
+          "required": true,
+          "options": [
+            {
+              "id": "engineering",
+              "label": "Engineering",
+              "role_ids": [
+                "r:engineering"
+              ]
+            },
+            {
+              "id": "design",
+              "label": "Design",
+              "role_ids": [
+                "r:design"
+              ]
+            },
+            {
+              "id": "sales",
+              "label": "Sales",
+              "role_ids": [
+                "r:sales"
+              ]
+            },
+            {
+              "id": "operations",
+              "label": "Operations",
+              "role_ids": [
+                "r:operations"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "logs": {
+    "mod_log_channel": "c:mod-log",
+    "categories": {
+      "moderation": true,
+      "invites": false,
+      "safety": true
+    },
+    "include_automated": true
+  }
+}

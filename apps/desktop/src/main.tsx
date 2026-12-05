@@ -22,6 +22,7 @@ import { scheduleBootPrefetch } from './utils/bootPrefetch';
 import './index.css';
 // Verbatim brand-guide component CSS, scoped under .cl-kit (see cl-kit.css).
 import './styles/cl-kit.css';
+import './styles/modstate.css';
 // Generated global fallbacks for the kit primitives (scripts/gen-kit-fallback.cjs)
 // — carry the styling when Chromium drops @scope matches on display:contents roots.
 import './styles/cl-kit-fallback.css';

@@ -26,7 +26,8 @@ const input = process.argv[2] ?? join(target, 'wasm32-unknown-unknown', 'release
 const wasm = readFileSync(input);
 
 // Markdown does not change the binary: a README edit must not make it look stale.
-const CRATE_PATHS = ['crates', ':(exclude,glob)crates/**/*.md'];
+// crates/cl-rules is a separate engine (its own wasm, see gen-cl-rules-wasm.mjs): it never changes this binary.
+const CRATE_PATHS = ['crates', ':(exclude,glob)crates/**/*.md', ':(exclude)crates/cl-rules'];
 if (git('status', '--porcelain', '--', ...CRATE_PATHS)) {
     console.error('crates/ has uncommitted changes: commit them first so the recorded commit describes the binary.');
     process.exit(1);

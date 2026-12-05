@@ -149,6 +149,10 @@
 
   /* Sliders fill their container by default (guide's 240px is for the demo page). */
   .cls{width:100%}
+  /* Keyboard focus on a slider: the track is a role=slider div, so the browser drew a rectangular outline
+     around the whole row. Ring the thumb instead (visible for keyboard only, never after a mouse click). */
+  .cls:focus-visible{outline:none}
+  .cls:focus-visible .sth{box-shadow:0 0 0 3px var(--cl-deep),0 0 0 5px var(--cl-lume)}
 
   /* Remove guide's min-width so style={{ width }} works on narrow ClSelects. */
   .sel{min-width:0}
@@ -355,19 +359,19 @@
    Same three-class specificity as the rule it overrides, and this file loads
    last, so it wins without !important.
    ─────────────────────────────────────────────────────────────────────────── */
-.clb--danger.dis .cap{
+.cl-kit.clb--danger.dis .cap{
   background-color:rgba(255,107,94,.08);
   box-shadow:inset 0 0 0 1.5px rgba(255,107,94,.22),inset 0 3px 7px rgba(0,0,0,.45);
   color:rgba(255,107,94,.45);
 }
-.clb--ok.dis .cap{
+.cl-kit.clb--ok.dis .cap{
   background-color:rgba(74,222,128,.08);
   box-shadow:inset 0 0 0 1.5px rgba(74,222,128,.22),inset 0 3px 7px rgba(0,0,0,.45);
   color:rgba(74,222,128,.45);
 }
 /* A ghost button is already neutral; disabled it should stay neutral rather
    than acquiring a brand tint it never had when enabled. */
-.clb--ghost.dis .cap{
+.cl-kit.clb--ghost.dis .cap{
   background-color:rgba(255,255,255,.03);
   box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.08),inset 0 3px 7px rgba(0,0,0,.35);
   color:var(--faint);
@@ -493,6 +497,8 @@
 .selm.cl-portal{opacity:0;transform:translateY(-10px);pointer-events:none}
 .selm.cl-portal.open{opacity:1;transform:none;pointer-events:auto}
 .cls{width:100%}
+.cls:focus-visible{outline:none}
+.cls:focus-visible .sth{box-shadow:0 0 0 3px var(--cl-deep),0 0 0 5px var(--cl-lume)}
 .sel{min-width:0}
 .selt>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 
@@ -1184,3 +1190,16 @@
 .seg button{display:inline-flex;align-items:center;justify-content:center}
 /* A picked image may have transparent pixels (kept as PNG by the cropper): once an <img> is in the frame the placeholder fill comes off so it shows through to the surface behind. The fill stays for the empty/loading state. */
 .cl-move-chip-av:has(img) { background: transparent; }
+
+/* ── One control height (2026-11-28, owner: "text boxes and drop downs at all different heights") ─────────────────────────────────
+   The kit's controls disagreed: a text input was 48 px, a dropdown 41, a segmented control 44, a button 41. They now share ONE token,
+   so an input, a dropdown, a segmented control and a regular button placed in a row line up top and bottom. min-height, not height,
+   so larger text (Settings > Accessibility > text size) still grows the control instead of clipping it. Specificity carries `.cl-kit`
+   because the kit's own rules live inside `@scope (.cl-kit)` and would otherwise win on scope proximity. The website loads this file
+   too, so its forms get the same alignment. Textareas are untouched (multi-line). */
+:root{--cl-ctl-h:42px}
+.cl-kit input.inp{min-height:var(--cl-ctl-h);padding-top:8px;padding-bottom:8px;line-height:1.4}
+.cl-kit .selt{min-height:var(--cl-ctl-h);padding-top:6px;padding-bottom:6px}
+.cl-kit .seg{min-height:var(--cl-ctl-h);align-items:stretch}
+.cl-kit .seg button{padding-top:4px;padding-bottom:4px}
+.cl-kit.clb:not(.clb--sm):not(.clb--lg):not(.clb--icon):not(.clb--chip):not(.clb--row) .cap{min-height:var(--cl-ctl-h);padding-top:0;padding-bottom:0}

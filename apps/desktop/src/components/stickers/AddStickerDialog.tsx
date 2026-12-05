@@ -9,6 +9,7 @@ import { isPersonalEmojiName, suggestEmojiName } from '../../utils/personalEmoji
 import { sanitizeEmojiNameInput } from '../../utils/emojiNames';
 import { PERSONAL_STICKER_LIBRARY_MAX, STICKER_DISPLAY_PX } from '@cipherline/shared';
 import type { EmojiEntry } from '../../utils/personalEmoji/library';
+import { explicitAssetRefusal } from '../../utils/explicitBlur/sharedAssets';
 
 /**
  * Add a picture to My stickers. Same on-device pipeline as AddEmojiDialog
@@ -88,6 +89,7 @@ export const AddStickerDialog: React.FC<Props> = ({ file, onClose, onAdded, over
             setAddError(res.error === 'full' ? `You can have ${PERSONAL_STICKER_LIBRARY_MAX} stickers. Remove one first.`
                 : res.error === 'duplicate_name' ? 'You already have a sticker with that name.'
                 : res.error === 'too_large' ? 'That sticker came out too large. Try a shorter or simpler animation.'
+                : res.error === 'explicit' ? explicitAssetRefusal([file.name], 'sticker')
                 : 'That sticker could not be saved. Try again.');
         }
     };

@@ -240,3 +240,37 @@ describe('styles', () => {
         expect(css).toMatch(/:root\[data-cl-window="inactive"\] \.pc-fx > i \{ animation-play-state: paused !important; \}/);
     });
 });
+
+describe('a profile that cannot load still shows what does not depend on it', () => {
+    const activity = [{ kind: 'game', source: 'live', title: 'Hades' }] as unknown as never[];
+    const common = {
+        loading: false, error: 'Too many lookups at once. Give it a moment and try again.', onRetry: () => {},
+        fallbackName: 'ana', presence: h('span', { 'data-testid': 'pres' }, 'Online'), activities: activity,
+    };
+
+    it('the preview card keeps the name, presence and the live game above the error + Try again', () => {
+        popout(null, common);
+        expect(q('.ppo-name')?.textContent).toBe('ana');
+        expect(q('[data-testid="pres"]')?.textContent).toBe('Online');
+        expect(host.textContent).toContain('Hades');
+        expect(q('.pcd-error')?.textContent).toMatch(/Too many lookups/);
+        expect(q('.pcd-error button')?.textContent).toBe('Try again');
+        // order: presence and game come before the error box
+        const kids = [...q('[data-testid="ppo-unavailable"]')!.children].map(c => c.className);
+        expect(kids.indexOf('pcd-error')).toBe(kids.length - 1);
+    });
+
+    it('the full view keeps the name in the header, presence, and the game', () => {
+        full(null, common);
+        expect(q('.pfp-name')?.textContent).toBe('ana');
+        expect(q('[data-testid="pres"]')?.textContent).toBe('Online');
+        expect(q('[data-testid="pfp-unavailable-activity"]')?.textContent).toContain('Hades');
+        expect(q('.pcd-error button')?.textContent).toBe('Try again');
+    });
+
+    it('with nothing known it is just the error, as before', () => {
+        popout(null, { loading: false, error: 'x', onRetry: () => {} });
+        expect(q('.ppo-name')).toBeNull();
+        expect(q('.pcd-error')?.textContent).toContain('x');
+    });
+});

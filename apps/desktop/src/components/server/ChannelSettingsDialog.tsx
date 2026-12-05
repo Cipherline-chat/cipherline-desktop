@@ -31,7 +31,7 @@ import { ChannelIconDropdown } from './ChannelIconPicker';
 import {
     CHANNEL_NAME_IMPATIENCE, IMPATIENCE_AFTER_FOCUSES, channelNameEgg, pickRotating,
 } from '../../utils/eggPools';
-import { ClButton, ClModal, ClInput, ClTextarea, ClSelect, ClSegment, ClCheckbox, ClConfirm } from '../cl';
+import { ClButton, ClModal, ClInput, ClTextarea, ClSelect, ClSegment, ClCheckbox } from '../cl';
 import { useModalExit } from '../../hooks/useModalExit';
 import { channelPermissionMask, type ChannelKind } from './roles/permissions';
 import { ChannelPermissionEditor, type CopySource } from './channelPerms/ChannelPermissionEditor';
@@ -55,6 +55,7 @@ import {
 import '../../styles/server-dock.css';
 import { isSecondGeneral, requestMoment } from '../../utils/moments';
 import { channelNameDraftError, CHANNEL_NAME_INPUT_MAX_UNITS } from '../../utils/displayName';
+import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
 
 type Tab = 'overview' | 'permissions';
 
@@ -228,7 +229,8 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
     const [error, setError] = useState<string | null>(null);
     const [createAnother, setCreateAnother] = useState(false);
     const [createdFlash, setCreatedFlash] = useState<string | null>(null);
-    const [confirmDiscard, setConfirmDiscard] = useState(false);
+    // The shared "You have unsaved changes" guard (the same prompt as Settings and Server Settings): X, Escape, the backdrop and Cancel.
+    const unsaved = useUnsavedChangesGuard('Your channel changes');
 
     const mask = useMemo(() => channelPermissionMask(kind), [kind]);
     // Tree order: each top-level category followed by its sub-categories.
@@ -341,10 +343,9 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
     const permsDirty = !draftsEqual(baseline, editor.draft);
     const dirty = overviewDirty || permsDirty;
 
-    const requestClose = () => {
-        if (dirty && !saving) setConfirmDiscard(true);
-        else handleClose();
-    };
+    const { setDirty: setUnsavedDirty } = unsaved;
+    useEffect(() => { setUnsavedDirty(dirty && !saving); }, [dirty, saving, setUnsavedDirty]);
+    const requestClose = () => { if (saving) return; unsaved.guard(handleClose); };
 
     // ── Channel-name eggs (catalog) ──────────────────────────────────────
     const nameInputRef = useRef<HTMLInputElement>(null);
@@ -922,16 +923,7 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
                 </div>
             </ClModal>
 
-            <ClConfirm
-                open={confirmDiscard}
-                onClose={() => setConfirmDiscard(false)}
-                onConfirm={() => { setConfirmDiscard(false); handleClose(); }}
-                title="Discard changes?"
-                message={isEdit ? 'Your unsaved changes to this channel will be lost.' : 'This channel hasn’t been created yet.'}
-                confirmLabel="Discard"
-                danger
-                overlayStyle={{ zIndex: 1010 }}
-            />
+            {unsaved.dialog}
         </>
     );
 };

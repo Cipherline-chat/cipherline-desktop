@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { settleBootRefresh } from './bootRefresh';
+import { settleBootRefresh, isRefreshRejection } from './bootRefresh';
 
 const NOW = 1_000_000;
 
@@ -38,11 +38,18 @@ describe('settleBootRefresh (boot must not hang on a slow token refresh)', () =>
         expect(onSettle).toHaveBeenCalledWith(null);
     });
 
-    it('an EXPIRED token never times out into the session — it waits for the refresh', async () => {
+    it('an EXPIRED token waits for the refresh up to 15 s, then lets boot continue without the expired token', async () => {
         const onSettle = vi.fn();
         settleBootRefresh(never(), { tokenExpired: true, expSec: NOW - 1, waitMs: 3000, nowSec: () => NOW }, onSettle);
-        await vi.advanceTimersByTimeAsync(60_000);
+        await vi.advanceTimersByTimeAsync(14_999);
         expect(onSettle).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(onSettle).toHaveBeenCalledWith(null);
+    });
+
+    it('only a 401 is a definitive refresh rejection (400/403 are proxies, not the token)', () => {
+        expect(isRefreshRejection(401)).toBe(true);
+        for (const s of [400, 403, 429, 500, 503, 426, undefined]) expect(isRefreshRejection(s)).toBe(false);
     });
 
     it('a token that expires DURING the wait is not used either', async () => {

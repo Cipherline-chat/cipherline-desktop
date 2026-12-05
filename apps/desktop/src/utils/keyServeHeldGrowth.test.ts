@@ -141,7 +141,7 @@ describe('wiring (Dashboard)', () => {
         const pull = readFileSync(join(__dirname, 'channelKeyPull.ts'), 'utf8');
         expect(pull).toContain("if (stored === 'stored') {");
         expect(pull).toContain('installedChannels.add(env.channel_id)');
-        expect(pull).toContain('d.afterInstall(serverId, installedChannels);');
+        expect(pull).toContain('d.afterInstall(serverId, installedChannels, installedEpochs);');
         const glue = dash.slice(dash.indexOf('const pullChannelKeysOnce = useCallback('), dash.indexOf('const [keyPullFlight]'));
         expect(glue).toMatch(/answeredOpenChannelsRef\.current\.get\(sid\)[\s\S]*keyResumeTimers\.schedule\(`serve:\$\{sid\}`, pickServeJitterMs\(\)/);
     });

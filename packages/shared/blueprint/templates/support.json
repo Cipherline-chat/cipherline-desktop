@@ -1,0 +1,530 @@
+{
+  "schema": "cipherline.blueprint/v1",
+  "meta": {
+    "title": "Support community",
+    "description": "For vulnerable members: approval for everyone, rules before anything is visible, a newcomer period, and an alert-only crisis-word list. It is not a crisis service, and says so.",
+    "template": {
+      "id": "support",
+      "version": "1.0.0"
+    },
+    "features": [
+      "structure@1",
+      "safety@1",
+      "mod@1",
+      "rules@1",
+      "automations@1",
+      "welcome@1",
+      "logs@1",
+      "info_cards@1"
+    ]
+  },
+  "server": {
+    "name": "Support community",
+    "description": "The strictest setup: a gentle space with every protection on.",
+    "default_notification_level": "mentions",
+    "system_channel": "c:welcome"
+  },
+  "structure": {
+    "everyone_permissions": [
+      "VIEW_CHANNEL",
+      "SEND_MESSAGES",
+      "READ_MESSAGE_HISTORY",
+      "ADD_REACTIONS",
+      "EMBED_LINKS",
+      "ATTACH_FILES",
+      "CHANGE_NICKNAME",
+      "CONNECT",
+      "START_CALLS",
+      "SPEAK",
+      "VIDEO",
+      "ANNOTATE",
+      "SCREEN_SHARE"
+    ],
+    "roles": [
+      {
+        "ref": "r:facilitator",
+        "name": "Facilitator",
+        "color": "#3b82f6",
+        "hoisted": true,
+        "mentionable": false,
+        "permissions": [
+          "KICK_MEMBERS",
+          "BAN_MEMBERS",
+          "MUTE_MEMBERS",
+          "MANAGE_MESSAGES",
+          "MANAGE_NICKNAMES",
+          "VIEW_AUDIT_LOG",
+          "MODERATE_CALL_MEDIA",
+          "MANAGE_CALL_MEMBERS"
+        ],
+        "position": 9000
+      },
+      {
+        "ref": "r:peer-supporter",
+        "name": "Peer supporter",
+        "color": "#22c55e",
+        "hoisted": true,
+        "mentionable": false,
+        "permissions": [],
+        "position": 5000
+      },
+      {
+        "ref": "r:member",
+        "name": "Member",
+        "color": null,
+        "hoisted": false,
+        "mentionable": false,
+        "permissions": [],
+        "position": 2000
+      },
+      {
+        "ref": "r:newcomer",
+        "name": "Newcomer",
+        "color": "#f5a524",
+        "hoisted": false,
+        "mentionable": false,
+        "permissions": [],
+        "position": 1000
+      }
+    ],
+    "categories": [
+      {
+        "ref": "k:start-here",
+        "name": "START HERE",
+        "kind": "text",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "k:support",
+        "name": "SUPPORT",
+        "kind": "text",
+        "position": 2000,
+        "overrides": []
+      },
+      {
+        "ref": "k:voice",
+        "name": "VOICE",
+        "kind": "huddle",
+        "position": 3000,
+        "overrides": []
+      },
+      {
+        "ref": "k:staff",
+        "name": "STAFF",
+        "kind": "text",
+        "position": 4000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "VIEW_CHANNEL"
+            ]
+          },
+          {
+            "subject": "r:facilitator",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      }
+    ],
+    "channels": [
+      {
+        "ref": "c:rules",
+        "name": "rules",
+        "kind": "text",
+        "category": "k:start-here",
+        "position": 1000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "SEND_MESSAGES"
+            ]
+          },
+          {
+            "subject": "r:facilitator",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:welcome",
+        "name": "welcome",
+        "kind": "text",
+        "category": "k:start-here",
+        "position": 2000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "SEND_MESSAGES"
+            ]
+          },
+          {
+            "subject": "r:facilitator",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:resources",
+        "name": "resources",
+        "kind": "text",
+        "category": "k:start-here",
+        "position": 3000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "SEND_MESSAGES"
+            ]
+          },
+          {
+            "subject": "r:facilitator",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:check-ins",
+        "name": "check-ins",
+        "kind": "text",
+        "category": "k:support",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "c:wins",
+        "name": "wins",
+        "kind": "text",
+        "category": "k:support",
+        "position": 2000,
+        "overrides": []
+      },
+      {
+        "ref": "c:vent",
+        "name": "vent",
+        "kind": "text",
+        "category": "k:support",
+        "position": 3000,
+        "overrides": []
+      },
+      {
+        "ref": "c:general",
+        "name": "general",
+        "kind": "text",
+        "category": "k:support",
+        "position": 4000,
+        "overrides": []
+      },
+      {
+        "ref": "c:quiet-room",
+        "name": "Quiet room",
+        "kind": "huddle",
+        "category": "k:voice",
+        "position": 1000,
+        "member_limit": 4,
+        "overrides": []
+      },
+      {
+        "ref": "c:group-session",
+        "name": "Group session",
+        "kind": "huddle",
+        "category": "k:voice",
+        "position": 2000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "SPEAK"
+            ]
+          },
+          {
+            "subject": "r:facilitator",
+            "allow": [
+              "SPEAK"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:mod-chat",
+        "name": "mod-chat",
+        "kind": "text",
+        "category": "k:staff",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "c:mod-log",
+        "name": "mod-log",
+        "kind": "text",
+        "category": "k:staff",
+        "position": 2000,
+        "overrides": []
+      }
+    ]
+  },
+  "safety": {
+    "level": "strict",
+    "overrides": {
+      "join": {
+        "approval": "always"
+      }
+    },
+    "server_kind": "public",
+    "rules": [
+      {
+        "title": "Be gentle"
+      },
+      {
+        "title": "No advice that replaces professional help"
+      },
+      {
+        "title": "No sharing others’ stories outside the server"
+      },
+      {
+        "title": "No DMs to people who haven’t said yes"
+      },
+      {
+        "title": "Use content notes on heavy topics"
+      }
+    ],
+    "rules_gate": true
+  },
+  "moderation": {
+    "ladder": {
+      "enabled": true,
+      "warn_expiry_days": 90,
+      "steps": [
+        {
+          "count": 3,
+          "within_days": 30,
+          "action": "timeout",
+          "duration_s": 3600
+        },
+        {
+          "count": 5,
+          "within_days": 30,
+          "action": "timeout",
+          "duration_s": 86400
+        },
+        {
+          "count": 7,
+          "within_days": 90,
+          "action": "ban",
+          "duration_s": 604800
+        }
+      ]
+    },
+    "protected_roles": {
+      "all": [
+        "r:facilitator"
+      ]
+    }
+  },
+  "rules": {
+    "rules": [
+      {
+        "id": "preset.invite_links",
+        "name": "Block invite links",
+        "category": "protect",
+        "kind": "links",
+        "params": {
+          "mode": "deny",
+          "block_invites": true
+        },
+        "actions": [
+          {
+            "type": "block"
+          },
+          {
+            "type": "flag"
+          }
+        ]
+      },
+      {
+        "id": "preset.scam_links",
+        "name": "Block known scam and phishing links",
+        "category": "protect",
+        "kind": "links",
+        "params": {
+          "mode": "deny",
+          "lists": [
+            "preset.scam_domains"
+          ]
+        },
+        "actions": [
+          {
+            "type": "block"
+          },
+          {
+            "type": "flag"
+          }
+        ]
+      },
+      {
+        "id": "preset.mention_spam",
+        "name": "Limit mentions",
+        "category": "protect",
+        "kind": "mentions",
+        "params": {
+          "max": 5
+        },
+        "actions": [
+          {
+            "type": "block"
+          }
+        ]
+      },
+      {
+        "id": "rule.links_new_members",
+        "name": "Hold links from brand-new members",
+        "category": "protect",
+        "kind": "links",
+        "params": {
+          "mode": "allow",
+          "domains": []
+        },
+        "scope": {
+          "channels": "exclude",
+          "channel_ids": [
+            "c:general"
+          ]
+        },
+        "conditions": [
+          {
+            "type": "member_age",
+            "op": "lt",
+            "secs": 604800
+          }
+        ],
+        "actions": [
+          {
+            "type": "block"
+          }
+        ],
+        "explanation": "Links unlock after 7 days in the server."
+      },
+      {
+        "id": "preset.custom_words",
+        "name": "Crisis words (alert only)",
+        "category": "protect",
+        "kind": "keywords",
+        "params": {
+          "lists": [
+            "custom.words"
+          ],
+          "leet": true,
+          "whole_word": true
+        },
+        "actions": [
+          {
+            "type": "flag"
+          }
+        ],
+        "explanation": "Moderators are alerted. Nothing is blocked."
+      }
+    ],
+    "lists": [
+      {
+        "id": "preset.scam_domains",
+        "name": "Known scam sites",
+        "kind": "domains",
+        "source": "preset"
+      },
+      {
+        "id": "custom.words",
+        "name": "Crisis words",
+        "kind": "keywords",
+        "source": "client_part",
+        "starter": "crisis-words"
+      }
+    ]
+  },
+  "automations": [
+    {
+      "ref": "a:newcomer-period",
+      "doc": {
+        "schema": "cipherline.automation/v1",
+        "name": "Newcomer period",
+        "category": "roles",
+        "enabled": true,
+        "mode": "on",
+        "trigger": {
+          "kind": "member_verified"
+        },
+        "conditions": [],
+        "actions": [
+          {
+            "type": "add_role",
+            "role_id": "r:newcomer",
+            "expires_in_days": 7
+          }
+        ]
+      }
+    }
+  ],
+  "welcome": {
+    "channel": "c:welcome",
+    "card_text": "Welcome. You are not alone here. Start with #resources and #rules.",
+    "notice": true,
+    "starting_roles": [
+      "r:member"
+    ],
+    "after": "rules"
+  },
+  "logs": {
+    "mod_log_channel": "c:mod-log",
+    "categories": {
+      "moderation": true,
+      "invites": false,
+      "safety": true
+    },
+    "include_automated": true
+  },
+  "info_cards": [
+    {
+      "ref": "i:resources",
+      "channel": "c:resources",
+      "pin": "top",
+      "card": {
+        "title": "Resources",
+        "body": "This server is a peer support space. It is not a crisis service and cannot give emergency help.\n\nIf you or someone else is in danger, contact your local emergency number.\n\nAdd your local crisis line here: (a moderator edits this card).",
+        "color": "#22c55e"
+      },
+      "fallback_text": "Resources\nThis server is a peer support space. It is not a crisis service and cannot give emergency help.\n\nIf you or someone else is in danger, contact your local emergency number.\n\nAdd your local crisis line here: (a moderator edits this card)."
+    },
+    {
+      "ref": "i:rules",
+      "channel": "c:rules",
+      "pin": "top",
+      "card": {
+        "title": "How we look after each other",
+        "body": "Be gentle. Use content notes on heavy topics. Ask before you DM someone. A moderator is always one message away.",
+        "color": "#3b82f6"
+      },
+      "fallback_text": "How we look after each other\nBe gentle. Use content notes on heavy topics. Ask before you DM someone. A moderator is always one message away."
+    }
+  ]
+}

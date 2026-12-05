@@ -2,13 +2,15 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { Flag, CheckCircle2, ShieldCheck, BadgeCheck, ImagePlus, X } from 'lucide-react';
 import { API_BASE } from '../constants';
-import { ClButton, ClModal, ClSelect, ClTextarea } from './cl';
+import { apiUrl } from '../utils/apiPath';
+import { ClButton, ClCheckbox, ClModal, ClSelect, ClTextarea } from './cl';
 import { DialogHeader, DialogBody, DialogFooter, DialogText, DialogError } from './dialog/DialogFrame';
 import { DialogForm, DialogField, DialogStack, DialogNote } from './dialog/DialogExtras';
 import type { ClSelectOption } from './cl';
 import { useModalExit } from '../hooks/useModalExit';
 import { safeImageSrc } from '../utils/safeMediaUrl';
 import { REPORT_SNIPPET_MAX, snippetWithEvidence, type ReportEvidence } from '../utils/integrations/coverReport';
+import { REPORT_CATEGORIES, isChildSafetyCategory, mustReachPlatform } from '../utils/reportCategories';
 import { buildFrankedReport, frankBody, type FrankedReportResult, type ReportedMessageRef } from '../utils/franking';
 import {
     collectPersonalEmojiEvidence, reportableEmojiTokens, uploadReportPersonalEmoji,
@@ -20,15 +22,6 @@ import {
     REPORT_IMAGE_MAX_BYTES, REPORT_IMAGE_MAX_COUNT, REPORT_IMAGE_TYPES, pickReportImages, reportedFileProblem, uploadReportEvidence,
     type PickedImage, type ReportImageType,
 } from '../utils/reportEvidenceFiles';
-
-const REPORT_TYPES = [
-    { value: 'csam',          label: 'Child sexual abuse material (CSAM)' },
-    { value: 'harassment',    label: 'Harassment or bullying' },
-    { value: 'violence',      label: 'Threats or incitement to violence' },
-    { value: 'spam',          label: 'Spam or unsolicited messages' },
-    { value: 'impersonation', label: 'Impersonation' },
-    { value: 'other',         label: 'Other violation' },
-] as const;
 
 interface Props {
     targetUserId: string;
@@ -50,13 +43,19 @@ interface Props {
      * user, unchanged - the typed excerpt is then not needed (and not trusted).
      */
     message?: ReportedMessageRef;
+    /**
+     * The server this PERSON is being reported from (its member list, a profile opened inside it). With no message, this is what
+     * lets the report ALSO reach that server's moderators (as a report about the member). Without it, a member report only ever went
+     * to Cipherline's team and the server's Mod inbox never showed it.
+     */
+    server?: { serverId: string; serverName?: string | null } | null;
     /** Where personal emoji bytes are read from. Defaults to this device's My Emojis store; tests pass a fake. */
     emojiStore?: EmojiBytesReader;
 }
 
 const REPORT_OPTIONS: ClSelectOption<string>[] = [
     { value: '', label: 'Select a reason…' },
-    ...REPORT_TYPES.map(t => ({ value: t.value, label: t.label })),
+    ...REPORT_CATEGORIES.map(t => ({ value: t.value, label: t.label })),
 ];
 
 type Proof = { state: 'none' } | { state: 'checking' } | { state: 'ready'; result: FrankedReportResult };
@@ -71,7 +70,7 @@ const WHY_UNVERIFIED: Record<string, string> = {
 
 interface Shot { id: number; picked: PickedImage; url: string }
 
-export const ReportModal: React.FC<Props> = ({ targetUserId, targetUsername, token, onClose, initialSnippet, evidence, message, emojiStore }) => {
+export const ReportModal: React.FC<Props> = ({ targetUserId, targetUsername, token, onClose, initialSnippet, evidence, message, server, emojiStore }) => {
     const { closing, handleClose } = useModalExit(onClose, 260);
     const [reportType, setReportType] = useState('');
     const [description, setDescription] = useState('');
@@ -151,7 +150,8 @@ export const ReportModal: React.FC<Props> = ({ targetUserId, targetUsername, tok
     const shotsRef = useRef<Shot[]>([]);
     useEffect(() => { shotsRef.current = shots; }, [shots]);
     useEffect(() => () => { for (const s of shotsRef.current) URL.revokeObjectURL(s.url); }, []);
-    const isCsam = reportType === 'csam';
+    // The whole child-safety class (csam, grooming, trafficking): no images are captured or uploaded.
+    const isCsam = isChildSafetyCategory(reportType);
 
     const addFiles = async (list: FileList | null) => {
         if (!list || list.length === 0) return;
@@ -173,6 +173,24 @@ export const ReportModal: React.FC<Props> = ({ targetUserId, targetUsername, tok
 
     const [sentNote, setSentNote] = useState<string | null>(null);
 
+    // ── Where the report goes ──
+    // Always to Cipherline's team as before. When the message was read in a server channel it can ALSO go to
+    // that server's moderators (metadata only: which message and the category, never who reported).
+    // Child-safety categories and non-consensual intimate images are ALWAYS filed with Cipherline.
+    const serverCtx: { serverId: string; serverName: string; channelId: string | null; messageId: string | null } | null =
+        message?.serverId && message.channelId && message.id
+            ? { serverId: message.serverId, channelId: message.channelId, messageId: message.id, serverName: message.serverName ?? 'this server' }
+            : server?.serverId
+                ? { serverId: server.serverId, channelId: null, messageId: null, serverName: server.serverName ?? 'this server' }
+                : null;
+    /** What happened to the moderators' copy, so "Report sent" never claims more than happened. */
+    const [modsOutcome, setModsOutcome] = useState<'sent' | 'again' | 'already' | 'failed' | null>(null);
+    const [toPlatform, setToPlatform] = useState(true);
+    const [toMods, setToMods] = useState(true);
+    const platformLocked = mustReachPlatform(reportType);
+    const sendPlatform = platformLocked || toPlatform || !serverCtx;
+    const sendMods = !!serverCtx && toMods;
+
     const submit = async () => {
         if (!reportType) { setError('Please select a reason for the report.'); return; }
         setSubmitting(true);
@@ -188,7 +206,10 @@ export const ReportModal: React.FC<Props> = ({ targetUserId, targetUsername, tok
             };
             const headers = { Authorization: `Bearer ${token}` };
             let res;
-            try {
+            if (!sendPlatform) {
+                // Mods only: nothing goes to Cipherline, so there is no platform report, no franking and no evidence upload.
+                res = undefined;
+            } else try {
                 res = await axios.post(`${API_BASE}/reports`, franked ? { ...base, franked_message: franked } : base, { headers });
             } catch (e) {
                 // An API that predates franking rejects the unknown field (400): fall back
@@ -200,6 +221,30 @@ export const ReportModal: React.FC<Props> = ({ targetUserId, targetUsername, tok
             }
             const reportId: string | undefined = res?.data?.id;
             const verdict: string | undefined = res?.data?.evidence;
+
+            // The server's moderators. Metadata only (ids + category); the reporter stays anonymous to them.
+            let modsNote: string | null = null;
+            if (sendMods && serverCtx) {
+                try {
+                    const where = serverCtx.messageId && serverCtx.channelId
+                        ? { channel_id: serverCtx.channelId, message_id: serverCtx.messageId }
+                        : { target_user_id: targetUserId };
+                    const r = await axios.post(apiUrl`/servers/${serverCtx.serverId}/reports`, {
+                        category: reportType,
+                        ...where,
+                        ...(reportId ? { platform_report_id: reportId } : {}),
+                    }, { headers });
+                    // The API answers a repeat honestly: still open = the moderators already have it; handled before = reopened for them.
+                    setModsOutcome(r?.data?.duplicate ? 'already' : r?.data?.reopened ? 'again' : 'sent');
+                } catch (e) {
+                    const status = (e as { response?: { status?: number } })?.response?.status;
+                    if (!sendPlatform) throw e; // mods-only: nothing was sent, so this is a real failure
+                    setModsOutcome('failed');
+                    modsNote = status === 503
+                        ? `Your report reached our team, but ${serverCtx.serverName}'s moderators could not receive it yet.`
+                        : `Your report reached our team, but could not be sent to ${serverCtx.serverName}'s moderators.`;
+                }
+            }
 
             // Images go up AFTER the report exists. A failure here never undoes the report.
             let failed = 0;
@@ -237,6 +282,7 @@ export const ReportModal: React.FC<Props> = ({ targetUserId, targetUsername, tok
             if (franked && verdict === 'unverified') notes.push('The message could not be verified by the server, so it was filed as unverified text.');
             if (failed > 0) notes.push(`${failed} of ${total} image${total === 1 ? '' : 's'} could not be attached.`);
             if (emojiNote) notes.push(emojiNote);
+            if (modsNote) notes.push(modsNote);
             setSentNote(notes.length ? notes.join(' ') : null);
             setSubmitted(true);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
@@ -272,7 +318,16 @@ export const ReportModal: React.FC<Props> = ({ targetUserId, targetUsername, tok
                     />
                     <DialogBody>
                         <DialogText>
-                            Your report has been received. Our team will review it and take appropriate action.
+                            {sendPlatform
+                                ? 'Your report has been received. Our team will review it and take appropriate action.'
+                                : modsOutcome === 'already'
+                                    ? `You already reported this to ${serverCtx?.serverName ?? 'the server'}'s moderators, and they still have it.`
+                                    : `Your report was sent to ${serverCtx?.serverName ?? 'the server'}'s moderators${modsOutcome === 'again' ? ' again' : ''}.`}
+                            {sendPlatform && sendMods && serverCtx && modsOutcome !== 'failed'
+                                ? modsOutcome === 'already'
+                                    ? ` You had already reported this to ${serverCtx.serverName}'s moderators, and they still have it.`
+                                    : ` ${serverCtx.serverName}'s moderators were told${modsOutcome === 'again' ? ' again' : ' too'}, without your name.`
+                                : ''}
                         </DialogText>
                         {sentNote && <DialogText>{sentNote}</DialogText>}
                     </DialogBody>
@@ -290,10 +345,8 @@ export const ReportModal: React.FC<Props> = ({ targetUserId, targetUsername, tok
                     />
                     <DialogBody className="dlg-body--scroll">
                         <DialogStack>
-                            <DialogNote icon={<ShieldCheck size={15} />}>
-                                Because messages are end-to-end encrypted, only you can see their content.
-                                The information you include here is what our team will have to review.
-                                False reports may result in action against your account.
+                            <DialogNote icon={<ShieldCheck size={15} />} data-testid="report-privacy-line">
+                                {serverCtx ? 'Moderators never see who reported. False reports can lead to action on your account.' : 'False reports can lead to action on your account.'}
                             </DialogNote>
 
                             <DialogField label="Reason" aside="Required">
@@ -305,6 +358,29 @@ export const ReportModal: React.FC<Props> = ({ targetUserId, targetUsername, tok
                                     style={{ width: '100%' }}
                                 />
                             </DialogField>
+
+                            {serverCtx && (
+                                <DialogField label="Send to" aside={platformLocked ? (isChildSafetyCategory(reportType) ? 'Child-safety reports always go to Cipherline' : 'Reports of this kind always go to Cipherline') : undefined}>
+                                    <div data-testid="report-destinations" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                        <span data-testid="report-to-platform" style={{ display: 'contents' }}>
+                                            <ClCheckbox
+                                                checked={platformLocked || toPlatform}
+                                                disabled={platformLocked || submitting}
+                                                onChange={v => { setToPlatform(v); if (!v && !toMods) setToMods(true); }}
+                                                label={<span style={{ fontSize: 13 }}>Cipherline&apos;s team{platformLocked ? ' (always)' : ''}</span>}
+                                            />
+                                        </span>
+                                        <span data-testid="report-to-mods" style={{ display: 'contents' }}>
+                                            <ClCheckbox
+                                                checked={toMods}
+                                                disabled={submitting}
+                                                onChange={v => { setToMods(v); if (!v && !(platformLocked || toPlatform)) setToPlatform(true); }}
+                                                label={<span style={{ fontSize: 13 }}>{serverCtx.serverName}&apos;s moderators</span>}
+                                            />
+                                        </span>
+                                    </div>
+                                </DialogField>
+                            )}
 
                             <DialogField label="Description" aside="Optional" htmlFor="report-description">
                                 <ClTextarea
@@ -333,10 +409,10 @@ export const ReportModal: React.FC<Props> = ({ targetUserId, targetUsername, tok
                                                 : preview}
                                         </div>
                                         {attachmentUrl && !isCsam && (
-                                            <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
-                                                <input type="checkbox" checked={includeFile} onChange={e => setIncludeFile(e.target.checked)} data-testid="report-include-file" />
-                                                <span>Also send the image from this message (checked against what was sent)</span>
-                                            </label>
+                                            <span data-testid="report-include-file" style={{ display: 'contents' }}>
+                                                <ClCheckbox checked={includeFile} onChange={setIncludeFile}
+                                                    label={<span style={{ fontSize: 13 }}>Also send the image from this message (checked against what was sent)</span>} />
+                                            </span>
                                         )}
                                         {fileProblem && !isCsam && (
                                             <div data-testid="report-file-not-sendable">

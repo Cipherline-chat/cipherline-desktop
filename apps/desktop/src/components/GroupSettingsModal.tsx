@@ -13,6 +13,7 @@ import { useModalExit } from '../hooks/useModalExit';
 import { AVATAR_OUTPUT, imageUploadType, imageUploadExt } from '../utils/imageCrop';
 import { IMAGE_ACCEPT_ATTR, validateImageUpload } from '../utils/imageUploadValidation';
 import { useToast } from '../contexts/ToastContext';
+import { useIdentityImageGate } from './explicit/useIdentityImageGate';
 import { ClButton, ClInput, ClModal, ClImageCropper } from './cl';
 import { DialogHeader, DialogBody, DialogFooter, DialogError, DialogOk, DialogField } from './dialog/DialogFrame';
 import { AddGroupMembersModal } from './AddGroupMembersModal';
@@ -71,6 +72,7 @@ export const GroupSettingsModal: React.FC<GroupSettingsModalProps> = ({ conversa
 
     const { uploadEncryptedFile } = useAttachments(token);
     const toast = useToast();
+    const identityImageAllowed = useIdentityImageGate();
     const { broadcastGroupAvatarKey } = useAvatarBroadcast(token, user?.user_id || null);
 
     /** What the picture slot shows: the local preview if there is one, else the stored attachment. */
@@ -128,8 +130,10 @@ export const GroupSettingsModal: React.FC<GroupSettingsModalProps> = ({ conversa
     };
 
     /** The cropper hands back the final square JPEG; upload stays deferred to save. */
-    const handleCropped = (blob: Blob) => {
+    const handleCropped = async (blob: Blob) => {
         setCropFile(null);
+        // On-device check (utils/explicitBlur): an explicit group picture is refused. Local only.
+        if (!(await identityImageAllowed(blob))) return;
         setAvatarFile(blob);
         setSuccess(null);
         setPreviewUrl(prev => {

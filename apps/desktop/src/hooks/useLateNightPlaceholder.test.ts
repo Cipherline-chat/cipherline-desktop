@@ -104,6 +104,6 @@ describe('late-night composer placeholder', () => {
         expect(src).toMatch(/isSelfChat \? 'Message yourself…' : \(lateNightPlaceholder \?\? 'Message…'\)/);
         // The functional states precede it in the same ternary chain.
         const chain = src.slice(src.indexOf("'Waiting for channel keys"), src.indexOf('lateNightPlaceholder ??'));
-        expect(chain).toMatch(/don't have permission[\s\S]*Add a caption/);
+        expect(chain).toMatch(/can't send messages here[\s\S]*Add a caption/);
     });
 });

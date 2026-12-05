@@ -42,7 +42,7 @@ describe.each(DIALOGS)('%s', (_name, file) => {
 describe('the modals that own a ClModal use a dlg-card', () => {
     it.each([
         ['CreateServerModal.tsx', 1],
-        ['JoinServerModal.tsx', 2],   // Join a Server + the invite preview
+        ['JoinServerModal.tsx', 4],   // ONE join dialog, four stages: the link (+ only), the preview, waiting for approval, the rules step
         ['ServerInviteModal.tsx', 1],
     ])('%s: every <ClModal> carries cardClassName="dlg-card dlg-card--srv"', (file, count) => {
         const src = read(file);
@@ -60,15 +60,16 @@ describe('forms: Enter goes through a DialogForm, and the primary is the submit 
     it.each([
         ['CreateServerModal.tsx', 1],
         ['DiscordTemplateImport.tsx', 2],     // link step + preview step
-        ['JoinServerModal.tsx', 2],           // Join a Server + the invite preview
+        ['JoinServerModal.tsx', 3],           // the link (+ only), the preview, the rules step
     ])('%s has %i <DialogForm>', (file, count) => {
         expect(read(file).match(/<DialogForm\b/g)?.length).toBe(count);
     });
 
     it('every guarded handler ignores a second submit while its request is in flight', () => {
         expect(read('CreateServerModal.tsx')).toMatch(/if \(loading \|\| !name\.trim\(\)\) return;/);
-        expect(read('JoinServerModal.tsx')).toMatch(/const handleSubmit = async \(\) => \{\s*if \(loading\) return;/);
-        expect(read('JoinServerModal.tsx')).toMatch(/if \(!token \|\| !preview \|\| joining\) return;/);
+        // Join: also never while a request for this server is waiting (`live`). Agreeing to the rules: once.
+        expect(read('JoinServerModal.tsx')).toMatch(/if \(!token \|\| !preview \|\| joining \|\| live\) return;/);
+        expect(read('JoinServerModal.tsx')).toMatch(/if \(!rulesStep \|\| !token \|\| accepting\) return;/);
         const imp = read('DiscordTemplateImport.tsx');
         expect(imp).toMatch(/if \(phase === 'loading' \|\| !link\.trim\(\)\) return;/);
         expect(imp).toMatch(/if \(!preview \|\| phase === 'creating'\) return;/);
@@ -121,15 +122,26 @@ describe('dialog styles', () => {
     });
 });
 
-describe('call sites are unchanged', () => {
+describe('call sites', () => {
     const dash = read('..', 'Dashboard.tsx');
-    it('Dashboard still mounts the same four components with the same props', () => {
+    it('Dashboard mounts Create a Server, Invite People and ONE join dialog', () => {
         expect(dash).toContain("import { CreateServerModal } from './server/CreateServerModal'");
-        expect(dash).toContain("import { JoinServerModal } from './server/JoinServerModal'");
         expect(dash).toContain("import { InvitePreviewModal } from './server/JoinServerModal'");
         expect(dash).toContain("import { ServerInviteModal } from './server/ServerInviteModal'");
         expect(dash).toMatch(/<CreateServerModal\s/);
-        expect(dash).toMatch(/<JoinServerModal\s/);
-        expect(dash).toMatch(/<InvitePreviewModal\s/);
+        expect(dash.match(/<InvitePreviewModal\s/g)).toHaveLength(1);
+    });
+
+    it('the rail\'s + → Join Server opens that same dialog (owner 2026-12-02): the plain paste-and-join dialog is retired', () => {
+        expect(dash).not.toMatch(/<JoinServerModal\b|import \{ JoinServerModal \}/);
+        expect(read('JoinServerModal.tsx')).not.toMatch(/export const JoinServerModal\b/);
+        expect(dash).toMatch(/\{\(deepLinkInviteCode \|\| showJoinServerModal\) && !onboarding\.active && \(\s*<InvitePreviewModal\s+code=\{deepLinkInviteCode\}/);
+        // Closing or joining from + also clears its flag.
+        expect(dash).toMatch(/onClose=\{\(\) => \{ setDeepLinkInviteCode\(null\); onDeepLinkConsumed\?\.\(\); setShowJoinServerModal\(false\); \}\}/);
+    });
+
+    it('an invite card in chat opens the same dialog instead of joining in place', () => {
+        const pane = read('..', 'ChatPane.tsx');
+        expect(pane.match(/<ServerInviteEmbed\b[\s\S]{0,600}?onOpenInvite=\{onInviteCodeClick\}/g)).toHaveLength(2);
     });
 });

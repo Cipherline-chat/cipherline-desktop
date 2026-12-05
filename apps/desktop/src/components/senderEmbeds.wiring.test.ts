@@ -12,7 +12,8 @@ const dash = readFileSync(join(__dirname, 'Dashboard.tsx'), 'utf8');
 
 describe('ChatPane: sender-built link previews', () => {
     it('builds previews only while the setting allows it and links may be sent here', () => {
-        expect(src).toMatch(/useComposerEmbeds\(\s*inputText,\s*hasUrlInInput && !blockedByEmbed && linkPreviewsEnabled\(\)/);
+        // A link the channel's filters would stop gets no preview either (owner's UX round 2026-12-02, screen 17).
+        expect(src).toMatch(/useComposerEmbeds\(\s*inputText,\s*hasUrlInInput && !blockedByEmbed && !blockedByLinkRule && linkPreviewsEnabled\(\)/);
         expect(src).toContain('<ComposerEmbedPreviews embeds={linkPreviews} />');
     });
 

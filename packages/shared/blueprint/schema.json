@@ -1,0 +1,907 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cipherline.chat/schemas/blueprint-v1.json",
+  "title": "Cipherline server blueprint",
+  "type": "object",
+  "required": [
+    "schema",
+    "meta"
+  ],
+  "patternProperties": {
+    "^x-": {}
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "cipherline.blueprint/v1"
+    },
+    "meta": {
+      "type": "object",
+      "required": [
+        "title",
+        "features"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "template": {
+          "type": "object",
+          "required": [
+            "id",
+            "version"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+            },
+            "version": {
+              "type": "string",
+              "pattern": "^\\d{1,4}\\.\\d{1,4}\\.\\d{1,4}$"
+            }
+          }
+        },
+        "exported_from": {
+          "type": "object",
+          "required": [
+            "app_version",
+            "at"
+          ],
+          "properties": {
+            "app_version": {
+              "type": "string"
+            },
+            "at": {
+              "type": "string"
+            }
+          }
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "structure@1",
+              "safety@1",
+              "mod@1",
+              "rules@1",
+              "role_menus@1",
+              "welcome@1",
+              "onboarding@1",
+              "automations@1",
+              "activity@1",
+              "sticky@1",
+              "logs@1",
+              "info_cards@1"
+            ]
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "server": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 50
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 200
+        },
+        "default_notification_level": {
+          "enum": [
+            "all",
+            "mentions"
+          ]
+        },
+        "system_channel": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[rkcami]:[a-z0-9][a-z0-9-]{0,63}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "structure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "roles",
+        "categories",
+        "channels"
+      ],
+      "properties": {
+        "everyone_permissions": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "MANAGE_SERVER",
+              "MANAGE_ROLES",
+              "MANAGE_CHANNELS",
+              "KICK_MEMBERS",
+              "BAN_MEMBERS",
+              "CREATE_INVITE",
+              "MUTE_MEMBERS",
+              "VIEW_AUDIT_LOG",
+              "CHANGE_NICKNAME",
+              "MANAGE_NICKNAMES",
+              "MODERATE_CALL_MEDIA",
+              "MANAGE_CALL_MEMBERS",
+              "MANAGE_EMOJIS",
+              "STYLE_MESSAGES",
+              "IMPORT_HISTORY",
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES",
+              "MANAGE_MESSAGES",
+              "EMBED_LINKS",
+              "ATTACH_FILES",
+              "READ_MESSAGE_HISTORY",
+              "MENTION_EVERYONE",
+              "ADD_REACTIONS",
+              "CONNECT",
+              "SPEAK",
+              "VIDEO",
+              "SCREEN_SHARE",
+              "PRIORITY_SPEAKER",
+              "ANNOTATE",
+              "SAVE_MESSAGES",
+              "START_CALLS"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "roles": {
+          "type": "array",
+          "maxItems": 250,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ref",
+              "name",
+              "color",
+              "hoisted",
+              "mentionable",
+              "permissions",
+              "position"
+            ],
+            "properties": {
+              "ref": {
+                "type": "string",
+                "pattern": "^[rkcami]:[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50
+              },
+              "color": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "hoisted": {
+                "type": "boolean"
+              },
+              "mentionable": {
+                "type": "boolean"
+              },
+              "permissions": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "ADMINISTRATOR",
+                    "MANAGE_SERVER",
+                    "MANAGE_ROLES",
+                    "MANAGE_CHANNELS",
+                    "KICK_MEMBERS",
+                    "BAN_MEMBERS",
+                    "CREATE_INVITE",
+                    "MUTE_MEMBERS",
+                    "VIEW_AUDIT_LOG",
+                    "CHANGE_NICKNAME",
+                    "MANAGE_NICKNAMES",
+                    "MODERATE_CALL_MEDIA",
+                    "MANAGE_CALL_MEMBERS",
+                    "MANAGE_EMOJIS",
+                    "STYLE_MESSAGES",
+                    "IMPORT_HISTORY",
+                    "VIEW_CHANNEL",
+                    "SEND_MESSAGES",
+                    "MANAGE_MESSAGES",
+                    "EMBED_LINKS",
+                    "ATTACH_FILES",
+                    "READ_MESSAGE_HISTORY",
+                    "MENTION_EVERYONE",
+                    "ADD_REACTIONS",
+                    "CONNECT",
+                    "SPEAK",
+                    "VIDEO",
+                    "SCREEN_SHARE",
+                    "PRIORITY_SPEAKER",
+                    "ANNOTATE",
+                    "SAVE_MESSAGES",
+                    "START_CALLS"
+                  ]
+                },
+                "uniqueItems": true
+              },
+              "position": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "icon_emoji": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 64
+              }
+            }
+          }
+        },
+        "categories": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ref",
+              "name",
+              "kind",
+              "position",
+              "overrides"
+            ],
+            "properties": {
+              "ref": {
+                "type": "string",
+                "pattern": "^[rkcami]:[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50
+              },
+              "kind": {
+                "enum": [
+                  "text",
+                  "huddle"
+                ]
+              },
+              "position": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "overrides": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "subject",
+                    "allow",
+                    "deny"
+                  ],
+                  "properties": {
+                    "subject": {
+                      "type": "string",
+                      "pattern": "^[rkcami]:[a-z0-9][a-z0-9-]{0,63}$"
+                    },
+                    "allow": {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "ADMINISTRATOR",
+                          "MANAGE_SERVER",
+                          "MANAGE_ROLES",
+                          "MANAGE_CHANNELS",
+                          "KICK_MEMBERS",
+                          "BAN_MEMBERS",
+                          "CREATE_INVITE",
+                          "MUTE_MEMBERS",
+                          "VIEW_AUDIT_LOG",
+                          "CHANGE_NICKNAME",
+                          "MANAGE_NICKNAMES",
+                          "MODERATE_CALL_MEDIA",
+                          "MANAGE_CALL_MEMBERS",
+                          "MANAGE_EMOJIS",
+                          "STYLE_MESSAGES",
+                          "IMPORT_HISTORY",
+                          "VIEW_CHANNEL",
+                          "SEND_MESSAGES",
+                          "MANAGE_MESSAGES",
+                          "EMBED_LINKS",
+                          "ATTACH_FILES",
+                          "READ_MESSAGE_HISTORY",
+                          "MENTION_EVERYONE",
+                          "ADD_REACTIONS",
+                          "CONNECT",
+                          "SPEAK",
+                          "VIDEO",
+                          "SCREEN_SHARE",
+                          "PRIORITY_SPEAKER",
+                          "ANNOTATE",
+                          "SAVE_MESSAGES",
+                          "START_CALLS"
+                        ]
+                      },
+                      "uniqueItems": true
+                    },
+                    "deny": {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "ADMINISTRATOR",
+                          "MANAGE_SERVER",
+                          "MANAGE_ROLES",
+                          "MANAGE_CHANNELS",
+                          "KICK_MEMBERS",
+                          "BAN_MEMBERS",
+                          "CREATE_INVITE",
+                          "MUTE_MEMBERS",
+                          "VIEW_AUDIT_LOG",
+                          "CHANGE_NICKNAME",
+                          "MANAGE_NICKNAMES",
+                          "MODERATE_CALL_MEDIA",
+                          "MANAGE_CALL_MEMBERS",
+                          "MANAGE_EMOJIS",
+                          "STYLE_MESSAGES",
+                          "IMPORT_HISTORY",
+                          "VIEW_CHANNEL",
+                          "SEND_MESSAGES",
+                          "MANAGE_MESSAGES",
+                          "EMBED_LINKS",
+                          "ATTACH_FILES",
+                          "READ_MESSAGE_HISTORY",
+                          "MENTION_EVERYONE",
+                          "ADD_REACTIONS",
+                          "CONNECT",
+                          "SPEAK",
+                          "VIDEO",
+                          "SCREEN_SHARE",
+                          "PRIORITY_SPEAKER",
+                          "ANNOTATE",
+                          "SAVE_MESSAGES",
+                          "START_CALLS"
+                        ]
+                      },
+                      "uniqueItems": true
+                    }
+                  }
+                }
+              },
+              "parent": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[rkcami]:[a-z0-9][a-z0-9-]{0,63}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "channels": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ref",
+              "name",
+              "kind",
+              "category",
+              "position",
+              "overrides"
+            ],
+            "properties": {
+              "ref": {
+                "type": "string",
+                "pattern": "^[rkcami]:[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50
+              },
+              "kind": {
+                "enum": [
+                  "text",
+                  "huddle"
+                ]
+              },
+              "category": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[rkcami]:[a-z0-9][a-z0-9-]{0,63}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "position": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "topic": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 500
+              },
+              "icon_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "slowmode_seconds": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "age_restricted": {
+                "type": "boolean"
+              },
+              "member_limit": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "maximum": 99
+              },
+              "overrides": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "subject",
+                    "allow",
+                    "deny"
+                  ],
+                  "properties": {
+                    "subject": {
+                      "type": "string",
+                      "pattern": "^[rkcami]:[a-z0-9][a-z0-9-]{0,63}$"
+                    },
+                    "allow": {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "ADMINISTRATOR",
+                          "MANAGE_SERVER",
+                          "MANAGE_ROLES",
+                          "MANAGE_CHANNELS",
+                          "KICK_MEMBERS",
+                          "BAN_MEMBERS",
+                          "CREATE_INVITE",
+                          "MUTE_MEMBERS",
+                          "VIEW_AUDIT_LOG",
+                          "CHANGE_NICKNAME",
+                          "MANAGE_NICKNAMES",
+                          "MODERATE_CALL_MEDIA",
+                          "MANAGE_CALL_MEMBERS",
+                          "MANAGE_EMOJIS",
+                          "STYLE_MESSAGES",
+                          "IMPORT_HISTORY",
+                          "VIEW_CHANNEL",
+                          "SEND_MESSAGES",
+                          "MANAGE_MESSAGES",
+                          "EMBED_LINKS",
+                          "ATTACH_FILES",
+                          "READ_MESSAGE_HISTORY",
+                          "MENTION_EVERYONE",
+                          "ADD_REACTIONS",
+                          "CONNECT",
+                          "SPEAK",
+                          "VIDEO",
+                          "SCREEN_SHARE",
+                          "PRIORITY_SPEAKER",
+                          "ANNOTATE",
+                          "SAVE_MESSAGES",
+                          "START_CALLS"
+                        ]
+                      },
+                      "uniqueItems": true
+                    },
+                    "deny": {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "ADMINISTRATOR",
+                          "MANAGE_SERVER",
+                          "MANAGE_ROLES",
+                          "MANAGE_CHANNELS",
+                          "KICK_MEMBERS",
+                          "BAN_MEMBERS",
+                          "CREATE_INVITE",
+                          "MUTE_MEMBERS",
+                          "VIEW_AUDIT_LOG",
+                          "CHANGE_NICKNAME",
+                          "MANAGE_NICKNAMES",
+                          "MODERATE_CALL_MEDIA",
+                          "MANAGE_CALL_MEMBERS",
+                          "MANAGE_EMOJIS",
+                          "STYLE_MESSAGES",
+                          "IMPORT_HISTORY",
+                          "VIEW_CHANNEL",
+                          "SEND_MESSAGES",
+                          "MANAGE_MESSAGES",
+                          "EMBED_LINKS",
+                          "ATTACH_FILES",
+                          "READ_MESSAGE_HISTORY",
+                          "MENTION_EVERYONE",
+                          "ADD_REACTIONS",
+                          "CONNECT",
+                          "SPEAK",
+                          "VIDEO",
+                          "SCREEN_SHARE",
+                          "PRIORITY_SPEAKER",
+                          "ANNOTATE",
+                          "SAVE_MESSAGES",
+                          "START_CALLS"
+                        ]
+                      },
+                      "uniqueItems": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "dividers": {
+          "type": "array"
+        },
+        "layout": {}
+      }
+    },
+    "safety": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "level"
+      ],
+      "properties": {
+        "level": {
+          "enum": [
+            "off",
+            "relaxed",
+            "balanced",
+            "strict"
+          ]
+        },
+        "overrides": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "join",
+              "raid",
+              "antinuke",
+              "invites",
+              "dm",
+              "lockdown"
+            ]
+          }
+        },
+        "server_kind": {
+          "enum": [
+            "friends",
+            "community",
+            "public"
+          ]
+        },
+        "rules_gate": {
+          "type": "boolean"
+        },
+        "rules": {
+          "type": "array",
+          "maxItems": 25,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "title"
+            ],
+            "properties": {
+              "title": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "detail": {
+                "type": "string",
+                "maxLength": 300
+              }
+            }
+          }
+        }
+      }
+    },
+    "moderation": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "ladder",
+          "honeypot",
+          "protected_roles",
+          "mod_settings",
+          "join_checks",
+          "logs"
+        ]
+      }
+    },
+    "rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "rules": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "kind"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "kind": {
+                "type": "string"
+              },
+              "mode": {
+                "enum": [
+                  "on",
+                  "test"
+                ]
+              }
+            }
+          }
+        },
+        "lists": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "kind",
+              "source"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 60
+              },
+              "kind": {
+                "enum": [
+                  "keywords",
+                  "domains",
+                  "regex"
+                ]
+              },
+              "source": {
+                "enum": [
+                  "preset",
+                  "client_part"
+                ]
+              },
+              "starter": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]{1,40}$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "automations": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "required": [
+          "ref",
+          "doc"
+        ],
+        "properties": {
+          "ref": {
+            "type": "string",
+            "pattern": "^[rkcami]:[a-z0-9][a-z0-9-]{0,63}$"
+          },
+          "doc": {
+            "type": "object",
+            "required": [
+              "schema",
+              "name",
+              "trigger",
+              "actions"
+            ]
+          }
+        }
+      }
+    },
+    "role_menus": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "required": [
+          "ref",
+          "menu"
+        ],
+        "properties": {
+          "ref": {
+            "type": "string",
+            "pattern": "^[rkcami]:[a-z0-9][a-z0-9-]{0,63}$"
+          },
+          "menu": {
+            "type": "object",
+            "required": [
+              "name",
+              "mode",
+              "options"
+            ]
+          }
+        }
+      }
+    },
+    "welcome": {
+      "type": "object",
+      "properties": {
+        "channel": {
+          "type": "string",
+          "pattern": "^[rkcami]:[a-z0-9][a-z0-9-]{0,63}$"
+        },
+        "card_text": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "notice": {
+          "type": "boolean"
+        },
+        "starting_roles": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "string",
+            "pattern": "^[rkcami]:[a-z0-9][a-z0-9-]{0,63}$"
+          }
+        },
+        "after": {
+          "enum": [
+            "join",
+            "gates",
+            "rules"
+          ]
+        },
+        "onboarding": {
+          "type": "object"
+        }
+      }
+    },
+    "logs": {
+      "type": "object",
+      "properties": {
+        "mod_log_channel": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[rkcami]:[a-z0-9][a-z0-9-]{0,63}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "categories": {
+          "type": "object"
+        },
+        "include_automated": {
+          "type": "boolean"
+        },
+        "mod_log_copy": {
+          "type": "object"
+        }
+      }
+    },
+    "sticky_roles": {
+      "type": "object",
+      "required": [
+        "enabled",
+        "window_days",
+        "restore_after_kick"
+      ]
+    },
+    "activity": {
+      "type": "object",
+      "required": [
+        "enabled",
+        "leaderboard",
+        "tz"
+      ]
+    },
+    "info_cards": {
+      "type": "array",
+      "maxItems": 25,
+      "items": {
+        "type": "object",
+        "required": [
+          "ref",
+          "channel",
+          "card"
+        ],
+        "properties": {
+          "ref": {
+            "type": "string",
+            "pattern": "^[rkcami]:[a-z0-9][a-z0-9-]{0,63}$"
+          },
+          "channel": {
+            "type": "string",
+            "pattern": "^[rkcami]:[a-z0-9][a-z0-9-]{0,63}$"
+          },
+          "pin": {
+            "enum": [
+              "top",
+              "bottom"
+            ]
+          },
+          "card": {
+            "type": "object",
+            "required": [
+              "title",
+              "body"
+            ]
+          },
+          "fallback_text": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        }
+      }
+    }
+  }
+}

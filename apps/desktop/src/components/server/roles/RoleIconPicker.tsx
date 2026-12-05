@@ -11,6 +11,7 @@
  * The server enforces MANAGE_ROLES + the role hierarchy on every route; this
  * component only mirrors it with `readOnly`.
  */
+import { assertIdentityImageAllowed, isExplicitImageError } from '../../../utils/explicitBlur/sharedAssetGate';
 import React, { useRef, useState } from 'react';
 import axios from 'axios';
 import { ImagePlus, Smile, X } from 'lucide-react';
@@ -53,6 +54,7 @@ export const RoleIconPicker: React.FC<{
         setError(null);
         setBusy('upload');
         try {
+            await assertIdentityImageAllowed(file); // on-device check (utils/explicitBlur): a role icon is shown to the whole server
             const up = await uploadEncryptedFile(file, '', file.type, undefined, undefined, serverId, 'role_icon');
             const res = await axios.put(
                 apiUrl`/servers/${serverId}/roles/${role.role_id}/icon`,
@@ -68,7 +70,7 @@ export const RoleIconPicker: React.FC<{
                 icon_nonce_b64: d.icon_nonce_b64 ?? null,
             });
         } catch (e) {
-            setError(roleIconErrorMessage(e));
+            setError(isExplicitImageError(e) ? e.message : roleIconErrorMessage(e));
         } finally {
             setBusy(null);
         }

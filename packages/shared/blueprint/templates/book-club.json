@@ -1,0 +1,280 @@
+{
+  "schema": "cipherline.blueprint/v1",
+  "meta": {
+    "title": "Book club",
+    "description": "Light protection and one automation a book club really needs: pick “I finished it” and the spoiler channel opens.",
+    "template": {
+      "id": "book-club",
+      "version": "1.0.0"
+    },
+    "features": [
+      "structure@1",
+      "safety@1",
+      "rules@1",
+      "role_menus@1",
+      "welcome@1"
+    ]
+  },
+  "server": {
+    "name": "Book club",
+    "description": "A spoiler room that unlocks when you have finished the book.",
+    "default_notification_level": "mentions",
+    "system_channel": "c:announcements"
+  },
+  "structure": {
+    "everyone_permissions": [
+      "VIEW_CHANNEL",
+      "SEND_MESSAGES",
+      "READ_MESSAGE_HISTORY",
+      "ADD_REACTIONS",
+      "EMBED_LINKS",
+      "ATTACH_FILES",
+      "CHANGE_NICKNAME",
+      "CONNECT",
+      "START_CALLS",
+      "SPEAK",
+      "VIDEO",
+      "ANNOTATE",
+      "SCREEN_SHARE",
+      "CREATE_INVITE"
+    ],
+    "roles": [
+      {
+        "ref": "r:host",
+        "name": "Host",
+        "color": "#e5484d",
+        "hoisted": true,
+        "mentionable": false,
+        "permissions": [
+          "MENTION_EVERYONE",
+          "CREATE_INVITE",
+          "KICK_MEMBERS",
+          "BAN_MEMBERS",
+          "MUTE_MEMBERS",
+          "MANAGE_MESSAGES",
+          "MANAGE_NICKNAMES",
+          "VIEW_AUDIT_LOG",
+          "MODERATE_CALL_MEDIA",
+          "MANAGE_CALL_MEMBERS"
+        ],
+        "position": 9000
+      },
+      {
+        "ref": "r:member",
+        "name": "Member",
+        "color": null,
+        "hoisted": false,
+        "mentionable": false,
+        "permissions": [],
+        "position": 2000
+      },
+      {
+        "ref": "r:finished-it",
+        "name": "Finished it",
+        "color": "#22c55e",
+        "hoisted": true,
+        "mentionable": false,
+        "permissions": [],
+        "position": 1500
+      }
+    ],
+    "categories": [
+      {
+        "ref": "k:book-club",
+        "name": "BOOK CLUB",
+        "kind": "text",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "k:voice",
+        "name": "VOICE",
+        "kind": "huddle",
+        "position": 2000,
+        "overrides": []
+      }
+    ],
+    "channels": [
+      {
+        "ref": "c:announcements",
+        "name": "announcements",
+        "kind": "text",
+        "category": "k:book-club",
+        "position": 1000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "SEND_MESSAGES"
+            ]
+          },
+          {
+            "subject": "r:host",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:current-read",
+        "name": "current-read",
+        "kind": "text",
+        "category": "k:book-club",
+        "position": 2000,
+        "overrides": []
+      },
+      {
+        "ref": "c:spoilers",
+        "name": "spoilers",
+        "kind": "text",
+        "category": "k:book-club",
+        "position": 3000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "VIEW_CHANNEL"
+            ]
+          },
+          {
+            "subject": "r:finished-it",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:host",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:recommendations",
+        "name": "recommendations",
+        "kind": "text",
+        "category": "k:book-club",
+        "position": 4000,
+        "overrides": []
+      },
+      {
+        "ref": "c:off-topic",
+        "name": "off-topic",
+        "kind": "text",
+        "category": "k:book-club",
+        "position": 5000,
+        "overrides": []
+      },
+      {
+        "ref": "c:meeting-room",
+        "name": "Meeting room",
+        "kind": "huddle",
+        "category": "k:voice",
+        "position": 1000,
+        "overrides": []
+      }
+    ]
+  },
+  "safety": {
+    "level": "relaxed",
+    "server_kind": "friends",
+    "rules": [
+      {
+        "title": "Spoilers only in #spoilers"
+      },
+      {
+        "title": "Be kind about other people’s taste"
+      }
+    ],
+    "rules_gate": false
+  },
+  "rules": {
+    "rules": [
+      {
+        "id": "preset.invite_links",
+        "name": "Block invite links",
+        "category": "protect",
+        "kind": "links",
+        "params": {
+          "mode": "deny",
+          "block_invites": true
+        },
+        "actions": [
+          {
+            "type": "block"
+          },
+          {
+            "type": "flag"
+          }
+        ]
+      },
+      {
+        "id": "preset.scam_links",
+        "name": "Block known scam and phishing links",
+        "category": "protect",
+        "kind": "links",
+        "params": {
+          "mode": "deny",
+          "lists": [
+            "preset.scam_domains"
+          ]
+        },
+        "actions": [
+          {
+            "type": "block"
+          },
+          {
+            "type": "flag"
+          }
+        ]
+      }
+    ],
+    "lists": [
+      {
+        "id": "preset.scam_domains",
+        "name": "Known scam sites",
+        "kind": "domains",
+        "source": "preset"
+      }
+    ]
+  },
+  "role_menus": [
+    {
+      "ref": "m:i-finished-this-month-s-book",
+      "menu": {
+        "name": "I finished this month’s book",
+        "channel_id": "c:current-read",
+        "mode": "add_only",
+        "blocked_role_ids": [],
+        "also_remove_role_ids": [],
+        "paused": false,
+        "options": [
+          {
+            "id": "finished",
+            "role_id": "r:finished-it",
+            "label": "I finished it, open the spoilers",
+            "emoji": "📖"
+          }
+        ]
+      }
+    }
+  ],
+  "welcome": {
+    "channel": "c:announcements",
+    "card_text": "Welcome! Chat about the current read in #current-read, and pick “I finished it” to open the spoiler room.",
+    "notice": true,
+    "starting_roles": [
+      "r:member"
+    ],
+    "after": "join"
+  }
+}

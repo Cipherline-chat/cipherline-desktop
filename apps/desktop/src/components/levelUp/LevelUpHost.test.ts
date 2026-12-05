@@ -227,6 +227,32 @@ describe('LevelUpHost', () => {
         expect(overlay()?.dataset.variant).toBe('big');
     });
 
+    it('a server card on screen goes first: the app celebration waits until it is dismissed', async () => {
+        await boot();
+        const card = document.createElement('div');
+        card.className = 'anh-card';
+        document.body.appendChild(card);
+        await unlockOnThisDevice({ level: 2, points: 5, next_level_points: 9, showcase_slots: 3 });
+        await advance(5000);
+        expect(overlay()).toBeNull();
+        expect(record()).toEqual({ level: 1, big: false }); // nothing spent while waiting
+        card.remove();
+        await advance(1100);
+        expect(overlay()?.dataset.variant).toBe('big');
+    });
+
+    it('a server card still being prepared holds the celebration too', async () => {
+        const { serverCardGate } = await import('../../utils/automationNotices');
+        await boot();
+        const release = serverCardGate.hold();
+        await unlockOnThisDevice({ level: 2, points: 5, next_level_points: 9, showcase_slots: 3 });
+        await advance(3000);
+        expect(overlay()).toBeNull();
+        release();
+        await advance(1100);
+        expect(overlay()).not.toBeNull();
+    });
+
     it('the achievement toast that came with it is held, and still there after it closes', async () => {
         await boot();
         await act(async () => { grab.push({ kind: 'success', title: 'Achievement unlocked', message: 'Message in a Bottle', durationMs: 8000 }); });

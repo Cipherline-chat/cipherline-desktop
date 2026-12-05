@@ -31,6 +31,11 @@ export interface MessageMenuContext {
     canCompose: boolean;
     /** ADD_REACTIONS on the channel, or friendship/group-membership in a DM. */
     canReact: boolean;
+    /**
+     * The viewer is in a server timeout. A timed-out member may delete their own messages but not edit them (decision D6, 2026-11-28).
+     * UX mirror only: the server answers 403 TIMED_OUT_CANNOT_EDIT either way.
+     */
+    timedOut?: boolean;
 }
 
 /**
@@ -100,11 +105,11 @@ export function canReactToMessage(
     return ctx.canCompose && ctx.canReact;
 }
 
-/** Edit — own plain-text messages only, and only while this chat is composable. */
+/** Edit — own plain-text messages only, only while this chat is composable, and never during a timeout (D6). */
 export function canEditMessage(
-    ctx: Pick<MessageMenuContext, 'canCompose' | 'isOwnMessage' | 'isTextMessage'>,
+    ctx: Pick<MessageMenuContext, 'canCompose' | 'isOwnMessage' | 'isTextMessage' | 'timedOut'>,
 ): boolean {
-    return ctx.canCompose && ctx.isOwnMessage && ctx.isTextMessage;
+    return ctx.canCompose && ctx.isOwnMessage && ctx.isTextMessage && !ctx.timedOut;
 }
 
 /**
@@ -116,11 +121,13 @@ export function canEditMessage(
  * unfriending), and this preserves that rather than quietly expanding it.
  */
 export function canDeleteMessage(
-    ctx: Pick<MessageMenuContext, 'canCompose' | 'isOwnMessage' | 'canManageMessages'>,
+    ctx: Pick<MessageMenuContext, 'canCompose' | 'isOwnMessage' | 'canManageMessages'> & { isClaimant?: boolean },
 ): boolean {
+    // The Discord-verified claimant of an imported row's author owns it for deletion. The server lets them delete it even where
+    // they cannot post (a read-only channel, a timeout), so this does not wait on `canCompose`.
+    if (ctx.isClaimant) return true;
     return ctx.canCompose && (ctx.isOwnMessage || ctx.canManageMessages);
 }
-
 /**
  * Content-kind classification shared by save/pin/expiry logic: text,
  * server_invite and klipy_gif messages are treated identically for pin / save /

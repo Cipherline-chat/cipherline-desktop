@@ -61,6 +61,7 @@ export const ServerIcon: React.FC<Props> = ({ serverId, name, attachmentId, keyB
         ? { onMouseEnter: () => setHovered(true), onMouseLeave: () => setHovered(false) }
         : undefined;
 
+
     if (url) {
         return <img src={url} alt={name} className={`object-cover ${className ?? ''}`} {...hover} />;
     }

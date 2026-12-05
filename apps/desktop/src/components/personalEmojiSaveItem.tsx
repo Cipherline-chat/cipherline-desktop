@@ -43,6 +43,7 @@ export async function saveBytesToMyEmojis(bytes: Uint8Array, name: string, push:
         message: res.error === 'full' ? `My Emojis is full (${PERSONAL_EMOJI_LIBRARY_MAX} max). Remove one in Settings > Activity & Style first.`
             : res.error === 'too_large' ? 'That emoji is too large to save.'
             : res.error === 'signed_out' ? 'Sign in to save emojis.'
+            : res.error === 'explicit' ? 'That emoji looks explicit, so it was not saved.'
             : 'That emoji could not be saved.',
     });
     return false;

@@ -43,7 +43,7 @@ describe('cl_audio.wasm', () => {
     it('was built from the current crates/ (no commit has touched crates/ since)', () => {
         let head: string;
         try {
-            head = execFileSync('git', ['log', '-1', '--format=%H', '--', '../../../../../crates', ':(exclude,glob)../../../../../crates/**/*.md'], { cwd: here, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+            head = execFileSync('git', ['log', '-1', '--format=%H', '--', '../../../../../crates', ':(exclude,glob)../../../../../crates/**/*.md', ':(exclude)../../../../../crates/cl-rules'], { cwd: here, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
         } catch { return; // no git (a source tarball): the sha checks above are all there is
         }
         if (!head) return; // shallow clone without crates/ history

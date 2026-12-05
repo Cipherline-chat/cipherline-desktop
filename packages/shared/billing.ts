@@ -173,8 +173,23 @@ export function cancellationKeepProSentence(
  * these helpers are what finally turns those into one canonical label.
  */
 
-/** Appended to every rendered plan price. Never show a total we can't compute. */
+/** Appended to every rendered USD plan price. Never show a total we can't compute. */
 export const PLAN_TAX_SUFFIX = '+ tax';
+/** Appended to a GBP/EUR plan price, which is VAT-INCLUSIVE (see priceIncludesTax). */
+export const PLAN_TAX_INCLUDED_SUFFIX = 'incl. VAT';
+
+/**
+ * Is this currency's plan Price tax-INCLUSIVE? The GBP and EUR Prices (owner
+ * decision 2026-12-01: same numbers as USD, for the UK and the EU/EEA) were
+ * created with tax_behavior='inclusive', because a consumer price shown in
+ * the EEA/UK must already include VAT. USD stays exclusive ("+ tax"). Keyed on
+ * currency because every surface has the currency and not all have the Price;
+ * keep it in step with the Stripe Prices (docs/compliance/selling-worldwide).
+ */
+export function priceIncludesTax(currency: string | null | undefined): boolean {
+    const c = (currency || '').toLowerCase();
+    return c === 'gbp' || c === 'eur';
+}
 
 /**
  * Label used when plan_amount/plan_currency are unavailable (billing not
@@ -214,7 +229,9 @@ export function formatPlanPrice(
             const money = formatMoney(amount, currency);
             return period ? `${money}/${period}` : money;
         })();
-    return tax ? `${base} ${PLAN_TAX_SUFFIX}` : base;
+    if (!tax) return base;
+    const inclusive = amount != null && !!currency && priceIncludesTax(currency);
+    return `${base} ${inclusive ? PLAN_TAX_INCLUDED_SUFFIX : PLAN_TAX_SUFFIX}`;
 }
 
 /* ── Billing interval (monthly / yearly) ───────────────────────────────────
@@ -265,6 +282,10 @@ export interface PlanIntervalStatus {
     pending_interval?: BillingInterval | null;
     /** ISO date the pending switch happens (the end of the paid year). */
     pending_interval_at?: string | null;
+    /** EEA/UK: while the 14-day withdrawal period is open, the ISO moment it
+     *  ends; clients then show "Withdraw from contract" (POST
+     *  /billing/withdrawal). null/absent = no withdrawal button. */
+    withdrawal_available_until?: string | null;
 }
 
 export function yearlyOffered(s: { intervals_available?: readonly BillingInterval[] | null } | null | undefined): boolean {
@@ -414,6 +435,12 @@ export interface CheckoutConfig {
     intervals_available?: BillingInterval[];
     /** Quote for each offered interval (this account's price: founding or regular). */
     prices?: Partial<Record<BillingInterval, { amount: number | null; currency: string | null }>>;
+    /** The buyer looks EEA/UK by IP: show the withdrawal-consent box (see
+     *  withdrawalDisclosure in eu-consumer.ts) and send withdrawal_consent.
+     *  A billing address there is only known at subscribe, which then answers
+     *  400 WITHDRAWAL_CONSENT_REQUIRED and the client shows the box. Absent on
+     *  an older API. */
+    withdrawal_consent?: boolean;
 }
 
 /** What POST /billing/subscribe returns. Amounts are minor units; the TOTAL is
@@ -893,7 +920,9 @@ export function renewalDisclosure(input: RenewalDisclosureInput): RenewalDisclos
     const price = disclosureMoney(input.priceMinor, input.currency);
     const interval: BillingInterval = input.interval === 'year' ? 'year' : RENEWAL_INTERVAL;
     const renewalLine =
-        `Cipherline Pro renews automatically every ${interval} at ${price} plus any applicable tax, ` +
+        // GBP/EUR Prices already include VAT; the USD wording is unchanged, so
+        // existing USD consents (and their hash) are untouched.
+        `Cipherline Pro renews automatically every ${interval} at ${price}${priceIncludesTax(input.currency) ? ' including VAT' : ' plus any applicable tax'}, ` +
         `charged to the payment method you provide, until you cancel.`;
     const cancelLine =
         `Cancel any time in the desktop app (Settings → Subscription) or at cipherline.chat/account. ` +

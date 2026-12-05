@@ -9,6 +9,7 @@ following third-party packages. Their licenses are reproduced or referenced belo
 
 The following packages are distributed under the MIT License:
 
+- **nsfwjs** and its MobileNetV2 model weights (shipped in `public/nsfw/`, converted unchanged from the package's `dist/models/mobilenet_v2`; trained by the NSFW Model project, MIT) — Copyright (c) 2019 Infinite Red, Inc. On-device explicit-image blur filter; nothing it computes leaves the device. Licence text: `public/licenses/nsfwjs-LICENSE.txt`.
 - **@dnd-kit/core**, **@dnd-kit/sortable**, **@dnd-kit/utilities** — Copyright (c) Claudéric Demers
 - **react** — Copyright (c) Meta Platforms, Inc.
 - **react-dom** — Copyright (c) Meta Platforms, Inc.
@@ -190,6 +191,24 @@ MIT OR Apache-2.0 (Cipherline uses the MIT option; Apache-2.0 notices are in the
 
 ---
 
+## Rust rule engine (cl-rules, compiled to WebAssembly)
+
+The server-rules engine (moderation plan, Phase 3a) is Cipherline's own `cl-rules` crate (Apache-2.0, `crates/cl-rules`,
+built to `src/utils/rules/cl_rules.wasm`; the exact build is recorded in `cl_rules.wasm.json`). It is loaded lazily and
+only when a server has rules. It statically links these Rust crates (dependency set from `cargo metadata` for
+`wasm32-unknown-unknown`, 38 crates besides `cl-rules` and `cl-rules-wasm`; none is copyleft; no new npm package was added):
+
+- BSD-3-Clause: **ed25519-dalek** 2.2.0, **curve25519-dalek** 4.1.3 (Copyright (c) 2016-2021 isis agora lovecruft, Henry de Valence;
+  Ed25519 signature verification, `verify_strict`, the same crate the phone core uses), **subtle** 2.6.1. The BSD-3-Clause
+  text above applies.
+- MIT or Apache-2.0: **regex**, **regex-automata**, **regex-syntax** (linear-time matching), **serde**, **serde_json**, **sha2**,
+  **base64**, **unicode-normalization**, and their small helper crates (digest, block-buffer, crypto-common, generic-array,
+  typenum, zeroize, signature, ed25519, pkcs8, spki, der, const-oid, base64ct, rand_core, getrandom, cfg-if, itoa, zmij, tinyvec).
+- Unlicense or MIT: **aho-corasick**, **memchr**.
+- Unicode data (Unicode-3.0, permissive): **unicode-ident**, **unicode-normalization** tables.
+
+---
+
 ## Retired: native DeepFilterNet "Strong" (cl-audio-node addon)
 
 NOT SHIPPED any more: Strong is now FastEnhancer inside the page's wasm (see above) and no build packages the addon or the
@@ -267,6 +286,9 @@ BSD-3-Clause option:
 
 The following packages are distributed under the Apache License, Version 2.0:
 
+- **@tensorflow/tfjs** (with tfjs-core, tfjs-converter, tfjs-layers, tfjs-data, tfjs-backend-cpu, tfjs-backend-webgl; tfjs-layers is Apache-2.0 AND MIT) — Copyright Google LLC. Runs the on-device explicit-image blur filter in a Web Worker.
+- **@tensorflow/tfjs-backend-wasm** 4.22.0 (Apache-2.0, Copyright Google LLC) — the WebAssembly backend of the same filter, used on machines without a real GPU (SIMD and threads when available). Its three `.wasm` binaries ship inside the app under `public/tfjs-wasm/` and load same-origin; it never downloads from a CDN. Its only dependency is `@types/emscripten` 0.0.34 (MIT, types only, not shipped).
+- **long** 4.0.0 (Apache-2.0, Copyright Daniel Wirtz / The Closure Library Authors), **@webgpu/types** (BSD-3-Clause, Copyright Mozilla / the W3C GPU for the Web Community Group), **sprintf-js** 1.0.3 (BSD-3-Clause, Copyright Alexandru Marasteanu) — transitive dependencies of `@tensorflow/tfjs` (`long`, `@webgpu/types`) and its CLI helper `yargs` -> `argparse` (`sprintf-js`).
 - **livekit-client** — Copyright (c) LiveKit, Inc.
 - **@livekit/components-react** — Copyright (c) LiveKit, Inc.
 - **@livekit/components-styles** — Copyright (c) LiveKit, Inc.
@@ -276,6 +298,10 @@ The following packages are distributed under the Apache License, Version 2.0:
 - **rxjs** — Copyright (c) Google LLC (Ben Lesh)
 - **reflect-metadata** — Copyright (c) Ron Buckton
 - **typescript** — Copyright (c) Microsoft Corporation
+- **@modelcontextprotocol/server** 2.4.0 and **@modelcontextprotocol/core** 2.4.0 (the Model Context Protocol SDK, v2 split packages, used by
+  "Connect an AI assistant", `electron/mcp/`; its only dependency besides each other is **zod**, MIT) — Copyright (c) Anthropic, PBC.
+  Checked with `npm view` on 2026-11-27: licence Apache-2.0, published 2026-10-23. The monolithic v1 `@modelcontextprotocol/sdk` (MIT, pulls in express/hono/jose and more) is NOT used.
+- **zod** (MIT) — Copyright (c) Colin McDonnell; now a direct dependency of the desktop app (it was already installed as a dependency of other tooling).
 
 Fonts bundled with the app (message fonts, `src/assets/fonts`, latin-subset woff2
 files as published by Google Fonts / Fontsource, unmodified):
@@ -384,3 +410,12 @@ Full license texts are in each crate's source (`cargo vendor` or https://crates.
 
 Full license texts for all dependencies are available in their respective
 `node_modules/<package>/LICENSE` files or on https://www.npmjs.com.
+
+## Rust crates linked into the AI assistant relay (`cipherline-mcp`)
+
+`apps/desktop-host/mcp-relay` (its own `Cargo.lock`) is the small native program an AI assistant launches over stdio for "Connect an AI
+assistant" (Settings, Advanced). It is Cipherline's own code (Apache-2.0) and links only: **serde_json**, **serde_core**, **itoa**, **zmij**,
+**memchr** (MIT OR Apache-2.0; memchr Unlicense OR MIT), **hmac**, **sha2**, **digest**, **block-buffer**, **crypto-common**, **generic-array**,
+**typenum**, **cpufeatures** (MIT OR Apache-2.0), **subtle** (BSD-3-Clause, Copyright (c) the dalek-cryptography authors), **base64**
+(MIT OR Apache-2.0), **getrandom** and **libc** (MIT OR Apache-2.0), **cfg-if** (MIT OR Apache-2.0). Build-time only (not linked):
+**embed-resource** (MIT) writes the Windows VersionInfo resource. No copyleft crate; the set was read from `Cargo.lock`.

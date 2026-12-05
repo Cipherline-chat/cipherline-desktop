@@ -1,8 +1,10 @@
 import type { StickerPayload } from './stickers';
+import type { ExplicitLabel } from './explicit-label';
 import type { KlipyGifMedia } from './klipy';
 import type { CardStyle } from './card-style';
 import type { ImportedFrom } from './import-history';
 import type { LinkEmbed } from './link-embeds';
+import type { InfoCard } from './info-card';
 
 /**
  * Embedded mention tokens stored in message text (encrypted):
@@ -175,7 +177,7 @@ export function isMessageSize(v: unknown): v is MessageSize {
  * ignores the field and shows the bare link. Contract: link-embeds.ts.
  */
 export type ClientContent =
-    | { client_msg_id?: string; type: 'text'; text: string; reply_to_id?: string; mentions?: MentionEntry[]; channel_refs?: ChannelRef[]; personal_emojis?: PersonalEmojiPayload[]; font?: MessageFont; size?: MessageSize; card_style?: CardStyle; imported_from?: ImportedFrom; sticker?: StickerPayload; embeds?: LinkEmbed[] }
+    | { client_msg_id?: string; type: 'text'; text: string; reply_to_id?: string; mentions?: MentionEntry[]; channel_refs?: ChannelRef[]; personal_emojis?: PersonalEmojiPayload[]; font?: MessageFont; size?: MessageSize; card_style?: CardStyle; imported_from?: ImportedFrom; sticker?: StickerPayload; embeds?: LinkEmbed[]; explicit?: ExplicitLabel }
     | {
         client_msg_id?: string;
         type: 'attachment';
@@ -196,6 +198,8 @@ export type ClientContent =
          * an older reader ignores it.
          */
         content_sha256_b64?: string;
+        /** Sender's on-device explicit-image label for this file (explicit-label.ts). Additive; an older reader ignores it. */
+        explicit?: ExplicitLabel;
         /** Imported history only (import-history.ts): the original author. */
         imported_from?: ImportedFrom;
     }
@@ -289,6 +293,15 @@ export type ClientContent =
     | { client_msg_id?: string; type: 'system'; kind: string; data: any }
     | { client_msg_id?: string; type: 'server_invite'; code: string }
     /**
+     * ── A rich card (message builder / pinned info card) ────────────────────
+     *
+     * Posted by its author as an ordinary channel message; the server sees only ciphertext. `fallback_text` is what a client that
+     * predates this variant can show (it would otherwise render "Unsupported message variant"). The payload is sender-controlled:
+     * a reader MUST pass it through `infoCardProblem` (info-card.ts) and render nothing it rejects. Additive; coordinated change
+     * for desktop and phones (render + compose). The API needs nothing.
+     */
+    | { client_msg_id?: string; type: 'card'; card: InfoCard; fallback_text: string; reply_to_id?: string }
+    /**
      * ── A gifted Pro period (gift subscriptions) ────────────────────────────
      *
      * Sent by the BUYER into the recipient's DM after the server confirmed the
@@ -322,6 +335,8 @@ export type ClientContent =
         media: KlipyGifMedia;
         /** KLIPY's title, for alt text. Optional, <= 200 chars. */
         title?: string;
+        /** Sender's on-device explicit-image label for this GIF (explicit-label.ts). Additive; an older reader ignores it. */
+        explicit?: ExplicitLabel;
     }
     /**
      * ── Safety-number share ─────────────────────────────────────────────────

@@ -27,12 +27,15 @@
  */
 
 import secureLocalStore from '../../utils/secureLocalStore';
+import '../../styles/mod-inbox.css';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-    Hash, ChevronDown, ChevronRight, Settings, ShieldAlert,
+    Hash, ChevronDown, ChevronRight, ShieldAlert,
     CheckCheck, Link as LinkIcon, Pencil, Trash2, Plus, Folder,
-    MoreVertical, UserPlus, SlidersHorizontal, CornerDownRight, Minus, Ban,
+    MoreVertical, CornerDownRight, Minus, Ban,
 } from 'lucide-react';
+import { useLockdownState } from './lockdown/lockdownModStore';
+import { badgeText, shieldLabel, shieldTitle } from '../moderation/moderationModel';
 import axios from 'axios';
 import {
     DndContext, DragOverlay, MeasuringStrategy, PointerSensor, useDroppable,
@@ -76,6 +79,10 @@ import { buildUnreadModel, channelBadgeKind, channelKey, categoryKey, strongerKi
 import { useOffscreenUnread } from './useOffscreenUnread';
 import { OffscreenUnreadPill } from './OffscreenUnreadPill';
 import { categoryDeleteConfirm, categoryRestrictsView, categoryContents, expectedCounts, type CategoryContents, type CategoryDeleteConfirm } from './categoryDelete';
+import { buildServerMenuItems, SERVER_MENU_WIDTH } from './menu/serverMenu';
+import { openServerPage } from './menu/serverPages';
+import type { MemberOptionsTab } from './ServerMemberOptionsModal';
+import '../../styles/server-menu.css';
 import { CategoryDeleteDialog } from './CategoryDeleteDialog';
 import { CategoryHeading } from './CategoryHeading';
 import { categoryDividerLook, CATEGORY_HEADER_ACTIONS_CLASS } from './categoryHeadingStyle';
@@ -233,9 +240,11 @@ interface Props {
     loading: boolean;
     activeChannelId: string | null;
     onSelectChannel: (channel: ChannelInfo) => void;
-    /** Opens the per-member "Server Options" modal (notifs, nickname, retention, cache).
-     *  Always rendered — all members have this. */
-    onOpenMemberOptions?: () => void;
+    /** Opens this server's own settings for you at one page: Notifications, My profile here (nickname) or Storage (retention,
+     *  cache). Rows of the server menu (the server name); every member has them. */
+    onOpenMemberOptions?: (tab: MemberOptionsTab) => void;
+    /** Leave this server (the server menu's last row). Not offered to the owner, who cannot leave. */
+    onLeaveServer?: () => void;
     /** Opens the full admin "Manage Server" modal. Only passed when caller has
      *  MANAGE_SERVER / MANAGE_ROLES / ADMINISTRATOR or is the owner. */
     onOpenServerSettings?: () => void;
@@ -264,6 +273,12 @@ interface Props {
      *  only" is offered. */
     onDeleteCategoryWithContentsApi?: (category: CategoryInfo, expected: ReturnType<typeof expectedCounts>) => Promise<void>;
     onOpenInvite?: () => void;
+    /**
+     * The Moderation screen (components/moderation: the Mod inbox and Lockdown mode as one screen): the ONE shield button, with the
+     * waiting count on it and a red ring while the server is locked down. Shown only to members who can use it.
+     */
+    onOpenModInbox?: () => void;
+    modInboxCount?: number;
     /** Fired after a successful text/voice channel create (not edit). */
     onChannelCreated?: (channel: ChannelInfo) => void | Promise<void>;
 }
@@ -283,10 +298,44 @@ export const ServerChannelList: React.FC<Props> = ({
     mentionCounts, serverNotifMode = 'all',
     onChannelsChanged, onApplyChannels, onApplyCategories, onApplyDividers,
     onDeleteChannelApi, onDeleteCategoryApi, onDeleteCategoryWithContentsApi, onOpenInvite,
-    onChannelCreated,
+    onOpenModInbox, modInboxCount = 0,
+    onChannelCreated, onLeaveServer,
 }) => {
+    // Lockdown: the header's Moderation shield wears a red ring while this server is locked down (styles/mod-inbox.css).
+    const serverLockdown = useLockdownState(server.server_id);
     const ctx = useContextMenu();
     const toast = useToast();
+    // ── The server menu (the server NAME) ────────────────────────────────
+    // Every row first hands focus back to the name, so a page it opens (ClModal remembers its opener) returns focus there when it closes.
+    const serverMenu = useContextMenu();
+    const serverMenuBtnRef = useRef<HTMLButtonElement>(null);
+    const isServerOwner = !!userId && server.owner_user_id === userId;
+    const openServerMenu = (el: HTMLElement) => {
+        const run = (fn: () => void) => () => { serverMenuBtnRef.current?.focus(); fn(); };
+        const sid = server.server_id;
+        serverMenu.open(buttonAnchor(el), buildServerMenuItems({
+            isOwner: isServerOwner,
+            onGuide: run(() => { openServerPage({ serverId: sid, page: 'guide' }); }),
+            onRoles: run(() => { openServerPage({ serverId: sid, page: 'roles' }); }),
+            onActivity: run(() => { openServerPage({ serverId: sid, page: 'activity' }); }),
+            onNotifications: onOpenMemberOptions && run(() => onOpenMemberOptions('notifications')),
+            onProfile: onOpenMemberOptions && run(() => onOpenMemberOptions('identity')),
+            onStorage: onOpenMemberOptions && run(() => onOpenMemberOptions('storage')),
+            onInvite: onOpenInvite && run(onOpenInvite),
+            onModeration: onOpenModInbox && run(onOpenModInbox),
+            onServerSettings: onOpenServerSettings && run(onOpenServerSettings),
+            onLeave: onLeaveServer && run(onLeaveServer),
+        }), server.name, SERVER_MENU_WIDTH);
+    };
+    // Escape / an outside click closes the menu with nothing picked: focus goes back to the name, never to <body>.
+    const serverMenuWasOpen = useRef(false);
+    useEffect(() => {
+        if (serverMenu.isOpen) { serverMenuWasOpen.current = true; return; }
+        if (!serverMenuWasOpen.current) return;
+        serverMenuWasOpen.current = false;
+        const a = document.activeElement;
+        if (!a || a === document.body) serverMenuBtnRef.current?.focus();
+    }, [serverMenu.isOpen]);
     // Mute (utils/channelMute.ts): a channel is muted by its own mute, its
     // category's (or parent category's), or the server's. Merged with the
     // caller's `mutedChannelIds` so either source dims + silences the row.
@@ -1249,70 +1298,89 @@ export const ServerChannelList: React.FC<Props> = ({
     const catKeys = tree.categories.map(c => `cat:${c.category.category_id}`);
     const editingCategory = categoryDialog?.mode === 'edit' ? categoryDialog.category : null;
 
+    // The masthead's name row: the server menu's button (the NAME) and the Moderation shield. Under the banner on a banner server, over
+    // the identity strip's lower edge otherwise.
+    const titleRowContent = (
+        <>
+            {/* The server menu (UX round 2026-12-02): the NAME opens everything about this server that is yours. */}
+            <h2 className="flex-1 min-w-0 m-0 leading-tight">
+                <button
+                    ref={serverMenuBtnRef}
+                    type="button"
+                    className="srv-menu-trigger"
+                    aria-haspopup="menu"
+                    aria-expanded={serverMenu.isOpen}
+                    data-testid="server-menu-open"
+                    title={server.name}
+                    aria-label={`${server.name}, server menu`}
+                    onClick={(e) => (serverMenu.isOpen ? serverMenu.close() : openServerMenu(e.currentTarget))}
+                    style={{ fontFamily: 'var(--cl-font-display)', textShadow: 'var(--cl-title-halo, 0 1px 10px rgb(var(--cl-shade-rgb) / 0.7))' }}
+                >
+                    <span className="srv-menu-name">{server.name}</span>
+                    <ChevronDown size={16} aria-hidden="true" className="srv-menu-chev" data-open={serverMenu.isOpen || undefined} />
+                </button>
+            </h2>
+            <div className="flex items-center gap-0.5 shrink-0">
+                {onOpenModInbox && (
+                    <button
+                        type="button"
+                        className={`msgbar-btn mi-shield${serverLockdown.on ? ' is-lockdown-ring' : ''}`}
+                        title={shieldTitle(serverLockdown.on)}
+                        aria-label={shieldLabel(modInboxCount, serverLockdown.on)}
+                        data-testid="mod-inbox-open"
+                        data-lockdown={serverLockdown.on ? 'on' : undefined}
+                        onClick={onOpenModInbox}
+                    >
+                        <ShieldAlert size={15} />
+                        {modInboxCount > 0 && <span className="mi-shield-badge" aria-hidden="true">{badgeText(modInboxCount)}</span>}
+                    </button>
+                )}
+            </div>
+        </>
+    );
+
     return (
         <div className="flex flex-col h-full w-full overflow-hidden min-w-0">
-            {/* ── Masthead — the server's flag. Banner servers fly their photo;
-                   bannerless ones get the lume-glow + watermark identity strip
-                   (same placeholder language as the DM context card). Actions are
-                   QUIET flat icons (msgbar vocabulary), not solid kit capsules —
-                   three primary buttons in a header is a wall of chrome. ── */}
-            <div className={`relative shrink-0 w-full overflow-hidden ${hasBanner ? 'h-36' : 'h-[92px]'}`}>
-                {hasBanner ? (
-                    <ServerIcon
-                        serverId={server.server_id}
-                        name={server.name}
-                        attachmentId={server.banner_attachment}
-                        keyB64={server.banner_key_b64}
-                        nonceB64={server.banner_nonce_b64}
-                        token={token}
-                        className="w-full h-full object-cover"
-                        animate
-                    />
-                ) : (
+            {/* ── Masthead — the server's flag. Banner servers fly their photo with the name row under it; bannerless ones get the
+                   identity strip with the name row over its lower edge. ── */}
+            {hasBanner ? (
+                // A banner server: the picture on its own, whole (cropped to 2.5:1 when the owner set it, height following the width), and
+                // the name row UNDER it. Nothing is laid over the picture: at 1000 wide the banner is ~79 px tall and the name on top of it
+                // hid whatever the owner put in the picture (owner, after-gallery 2026-12-03).
+                <div className="shrink-0 w-full" data-testid="server-masthead">
+                    <div className="relative w-full overflow-hidden" data-testid="server-banner" style={{ aspectRatio: '5 / 2', minHeight: 72 }}>
+                        <ServerIcon
+                            serverId={server.server_id}
+                            name={server.name}
+                            attachmentId={server.banner_attachment}
+                            keyB64={server.banner_key_b64}
+                            nonceB64={server.banner_nonce_b64}
+                            token={token}
+                            className="w-full h-full object-cover"
+                            animate
+                        />
+                    </div>
+                    <div className="flex items-end justify-between px-3 pt-2 pb-2 gap-1.5" data-testid="server-title-row">
+                        {titleRowContent}
+                    </div>
+                </div>
+            ) : (
+                // A bannerless server: the lume-glow + watermark identity strip (same placeholder language as the DM context card), with
+                // the name row over its lower edge. Actions are QUIET flat icons (msgbar vocabulary), not solid kit capsules.
+                <div className="relative shrink-0 w-full overflow-hidden h-[92px]" data-testid="server-masthead">
                     <div
                         className="absolute inset-0 flex items-center justify-center"
                         style={{ background: 'radial-gradient(150px 100px at 50% 135%, var(--cl-lume-tint), transparent 72%), var(--cl-sink)' }}
                     >
                         <img src={cipherlineMark} alt="" width={34} style={{ opacity: 0.14, marginBottom: 18 }} />
                     </div>
-                )}
-                {/* Gradient so the title blends naturally into the list below */}
-                <div className={`absolute inset-x-0 bottom-0 bg-gradient-to-t from-cl-deep via-cl-deep/70 to-transparent pointer-events-none ${hasBanner ? 'h-24' : 'h-14'}`} />
-                {/* Title + quiet actions overlaid on the gradient */}
-                <div className="absolute inset-x-0 bottom-0 flex items-end justify-between px-3 pb-2 gap-1.5">
-                    <h2
-                        className="text-[18px] font-semibold text-cl-text truncate flex-1 leading-tight m-0"
-                        style={{ fontFamily: 'var(--cl-font-display)', textShadow: 'var(--cl-title-halo, 0 1px 10px rgb(var(--cl-shade-rgb) / 0.7))' }}
-                    >
-                        {server.name}
-                    </h2>
-                    <div className="flex items-center gap-0.5 shrink-0">
-                        {onOpenInvite && (
-                            <button
-                                type="button"
-                                className="msgbar-btn"
-                                title="Invite People"
-                                aria-label="Invite People"
-                                onClick={onOpenInvite}
-                                /* Invite is the one primary action here — it keeps a lume tint at rest. */
-                                style={{ color: 'var(--cl-lume-text)', background: 'rgb(var(--cl-lume-rgb) / .10)' }}
-                            >
-                                <UserPlus size={15} />
-                            </button>
-                        )}
-                        {onOpenMemberOptions && (
-                            <button type="button" className="msgbar-btn" title="Server Options" aria-label="Server Options" onClick={onOpenMemberOptions}>
-                                <SlidersHorizontal size={15} />
-                            </button>
-                        )}
-                        {onOpenServerSettings && (
-                            <button type="button" className="msgbar-btn" title="Manage Server" aria-label="Manage Server" onClick={onOpenServerSettings}>
-                                <Settings size={15} />
-                            </button>
-                        )}
+                    {/* Gradient so the title blends naturally into the list below */}
+                    <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-cl-deep via-cl-deep/70 to-transparent pointer-events-none" />
+                    <div className="absolute inset-x-0 bottom-0 flex items-end justify-between px-3 pb-2 gap-1.5" data-testid="server-title-row">
+                        {titleRowContent}
                     </div>
                 </div>
-            </div>
+            )}
 
             <DndContext
                 sensors={sensors}
@@ -1615,6 +1683,7 @@ export const ServerChannelList: React.FC<Props> = ({
 
             {ctx.menu}
             {createMenu.menu}
+            {serverMenu.menu}
         </div>
     );
 };

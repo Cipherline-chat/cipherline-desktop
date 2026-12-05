@@ -177,8 +177,8 @@ describe('describeAuditEntry: owner-facing sentences', () => {
 
     it('moderation and invites keep their wording; reasons and durations show as details', () => {
         const mute = describeAuditEntry(e({ action: 'member.mute', target_username: 'Bob', data_jsonb: { duration_seconds: 3600, reason: 'spam' } }));
-        expect(mute.sentence).toBe('Alice muted Bob');
-        expect(mute.details).toEqual(['For 1 hour', 'Reason: spam']);
+        expect(mute.sentence).toBe('Alice timed out Bob for 1 hour');
+        expect(mute.details).toEqual(['Reason: spam']);
         expect(describeAuditEntry(e({ action: 'member.ban', target_username: 'Bob' })).tone).toBe('danger');
         expect(describeAuditEntry(e({ action: 'invite.create', data_jsonb: { code: 'SECRETCODE', max_uses: 5 } })).details).toEqual(['5 uses allowed']);
     });
@@ -248,5 +248,21 @@ describe('helpers', () => {
             expect(values).toContain(a);
         }
         expect(new Set(values).size).toBe(values.length);
+    });
+});
+
+describe('describeAuditEntry: "via AI assistant" (Phase 5c)', () => {
+    const base = { id: 'x', action: 'blueprint.apply', actor_username: 'Alice', created_at: '2026-11-27T00:00:00Z' } as AuditEntryLike;
+    it('labels a row the API stamped via: "mcp"; the person named is unchanged', () => {
+        const d = describeAuditEntry({ ...base, data_jsonb: { title: 'Gaming community', via: 'mcp' } });
+        expect(d.sentence).toBe('Alice applied the template Gaming community (via AI assistant)');
+    });
+    it('does not label anything else (other values, other shapes, no payload)', () => {
+        for (const data of [{ via: 'web' }, { via: 'MCP' }, { via: true }, null, 'mcp', ['mcp'], undefined]) {
+            expect(describeAuditEntry({ ...base, data_jsonb: data }).sentence).not.toContain('via AI assistant');
+        }
+    });
+    it('also labels the generic fallback for an action it has never heard of', () => {
+        expect(describeAuditEntry({ ...base, action: 'future.thing', data_jsonb: { via: 'mcp' } }).sentence).toContain('(via AI assistant)');
     });
 });

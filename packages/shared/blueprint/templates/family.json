@@ -1,0 +1,175 @@
+{
+  "schema": "cipherline.blueprint/v1",
+  "meta": {
+    "title": "Family",
+    "description": "No strangers and no friction: every join waits for a parent, and only parents can create invites.",
+    "template": {
+      "id": "family",
+      "version": "1.0.0"
+    },
+    "features": [
+      "structure@1",
+      "safety@1",
+      "rules@1",
+      "welcome@1"
+    ]
+  },
+  "server": {
+    "name": "Family",
+    "description": "A private space for the family. Parents approve everyone.",
+    "default_notification_level": "mentions",
+    "system_channel": "c:family-chat"
+  },
+  "structure": {
+    "everyone_permissions": [
+      "VIEW_CHANNEL",
+      "SEND_MESSAGES",
+      "READ_MESSAGE_HISTORY",
+      "ADD_REACTIONS",
+      "EMBED_LINKS",
+      "ATTACH_FILES",
+      "CHANGE_NICKNAME",
+      "CONNECT",
+      "START_CALLS",
+      "SPEAK",
+      "VIDEO",
+      "ANNOTATE",
+      "SCREEN_SHARE"
+    ],
+    "roles": [
+      {
+        "ref": "r:parent-or-guardian",
+        "name": "Parent or guardian",
+        "color": "#3b82f6",
+        "hoisted": true,
+        "mentionable": false,
+        "permissions": [
+          "KICK_MEMBERS",
+          "CREATE_INVITE",
+          "MANAGE_MESSAGES",
+          "MODERATE_CALL_MEDIA",
+          "MANAGE_CALL_MEMBERS"
+        ],
+        "position": 9000
+      },
+      {
+        "ref": "r:kid",
+        "name": "Kid",
+        "color": "#f5a524",
+        "hoisted": false,
+        "mentionable": false,
+        "permissions": [],
+        "position": 2000
+      },
+      {
+        "ref": "r:relatives",
+        "name": "Relatives",
+        "color": "#22c55e",
+        "hoisted": false,
+        "mentionable": false,
+        "permissions": [],
+        "position": 1000
+      }
+    ],
+    "categories": [
+      {
+        "ref": "k:family",
+        "name": "FAMILY",
+        "kind": "text",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "k:voice",
+        "name": "VOICE",
+        "kind": "huddle",
+        "position": 2000,
+        "overrides": []
+      }
+    ],
+    "channels": [
+      {
+        "ref": "c:family-chat",
+        "name": "family-chat",
+        "kind": "text",
+        "category": "k:family",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "c:photos",
+        "name": "photos",
+        "kind": "text",
+        "category": "k:family",
+        "position": 2000,
+        "overrides": []
+      },
+      {
+        "ref": "c:plans-and-events",
+        "name": "plans-and-events",
+        "kind": "text",
+        "category": "k:family",
+        "position": 3000,
+        "overrides": []
+      },
+      {
+        "ref": "c:family-call",
+        "name": "Family call",
+        "kind": "huddle",
+        "category": "k:voice",
+        "position": 1000,
+        "overrides": []
+      }
+    ]
+  },
+  "safety": {
+    "level": "relaxed",
+    "overrides": {
+      "join": {
+        "approval": "always"
+      },
+      "invites": "mods_only"
+    },
+    "server_kind": "friends",
+    "rules": [],
+    "rules_gate": false
+  },
+  "rules": {
+    "rules": [
+      {
+        "id": "preset.scam_links",
+        "name": "Block known scam and phishing links",
+        "category": "protect",
+        "kind": "links",
+        "params": {
+          "mode": "deny",
+          "lists": [
+            "preset.scam_domains"
+          ]
+        },
+        "actions": [
+          {
+            "type": "block"
+          },
+          {
+            "type": "flag"
+          }
+        ]
+      }
+    ],
+    "lists": [
+      {
+        "id": "preset.scam_domains",
+        "name": "Known scam sites",
+        "kind": "domains",
+        "source": "preset"
+      }
+    ]
+  },
+  "welcome": {
+    "channel": "c:family-chat",
+    "card_text": "Welcome to the family space.",
+    "notice": true,
+    "after": "join"
+  }
+}

@@ -1,0 +1,573 @@
+{
+  "schema": "cipherline.blueprint/v1",
+  "meta": {
+    "title": "Open source project",
+    "description": "A help channel, release pings and auto-replies for the questions everyone asks. Links are welcome, because code links are the point.",
+    "template": {
+      "id": "open-source",
+      "version": "1.0.0"
+    },
+    "features": [
+      "structure@1",
+      "safety@1",
+      "mod@1",
+      "rules@1",
+      "role_menus@1",
+      "welcome@1",
+      "logs@1"
+    ]
+  },
+  "server": {
+    "name": "Open source project",
+    "description": "Help, releases and contributors for an open source project.",
+    "default_notification_level": "mentions",
+    "system_channel": "c:general"
+  },
+  "structure": {
+    "everyone_permissions": [
+      "VIEW_CHANNEL",
+      "SEND_MESSAGES",
+      "READ_MESSAGE_HISTORY",
+      "ADD_REACTIONS",
+      "EMBED_LINKS",
+      "ATTACH_FILES",
+      "CHANGE_NICKNAME",
+      "CONNECT",
+      "START_CALLS",
+      "SPEAK",
+      "VIDEO",
+      "ANNOTATE",
+      "SCREEN_SHARE",
+      "CREATE_INVITE"
+    ],
+    "roles": [
+      {
+        "ref": "r:maintainer",
+        "name": "Maintainer",
+        "color": "#e5484d",
+        "hoisted": true,
+        "mentionable": false,
+        "permissions": [
+          "MANAGE_SERVER",
+          "MANAGE_ROLES",
+          "MANAGE_CHANNELS",
+          "MENTION_EVERYONE",
+          "STYLE_MESSAGES",
+          "MANAGE_EMOJIS",
+          "SAVE_MESSAGES",
+          "CREATE_INVITE",
+          "KICK_MEMBERS",
+          "BAN_MEMBERS",
+          "MUTE_MEMBERS",
+          "MANAGE_MESSAGES",
+          "MANAGE_NICKNAMES",
+          "VIEW_AUDIT_LOG",
+          "MODERATE_CALL_MEDIA",
+          "MANAGE_CALL_MEMBERS"
+        ],
+        "position": 9000
+      },
+      {
+        "ref": "r:contributor",
+        "name": "Contributor",
+        "color": "#22c55e",
+        "hoisted": true,
+        "mentionable": false,
+        "permissions": [],
+        "position": 4000
+      },
+      {
+        "ref": "r:triage",
+        "name": "Triage",
+        "color": "#8b5cf6",
+        "hoisted": true,
+        "mentionable": false,
+        "permissions": [],
+        "position": 3500
+      },
+      {
+        "ref": "r:release-pings",
+        "name": "Release pings",
+        "color": "#14b8a6",
+        "hoisted": false,
+        "mentionable": true,
+        "permissions": [],
+        "position": 2000
+      },
+      {
+        "ref": "r:member",
+        "name": "Member",
+        "color": null,
+        "hoisted": false,
+        "mentionable": false,
+        "permissions": [],
+        "position": 1000
+      }
+    ],
+    "categories": [
+      {
+        "ref": "k:info",
+        "name": "INFO",
+        "kind": "text",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "k:community",
+        "name": "COMMUNITY",
+        "kind": "text",
+        "position": 2000,
+        "overrides": []
+      },
+      {
+        "ref": "k:development",
+        "name": "DEVELOPMENT",
+        "kind": "text",
+        "position": 3000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "VIEW_CHANNEL"
+            ]
+          },
+          {
+            "subject": "r:contributor",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:maintainer",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "k:voice",
+        "name": "VOICE",
+        "kind": "huddle",
+        "position": 4000,
+        "overrides": []
+      },
+      {
+        "ref": "k:staff",
+        "name": "STAFF",
+        "kind": "text",
+        "position": 5000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "VIEW_CHANNEL"
+            ]
+          },
+          {
+            "subject": "r:maintainer",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      }
+    ],
+    "channels": [
+      {
+        "ref": "c:announcements",
+        "name": "announcements",
+        "kind": "text",
+        "category": "k:info",
+        "position": 1000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "SEND_MESSAGES"
+            ]
+          },
+          {
+            "subject": "r:maintainer",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:code-of-conduct",
+        "name": "code-of-conduct",
+        "kind": "text",
+        "category": "k:info",
+        "position": 2000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "SEND_MESSAGES"
+            ]
+          },
+          {
+            "subject": "r:maintainer",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:releases",
+        "name": "releases",
+        "kind": "text",
+        "category": "k:info",
+        "position": 3000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "SEND_MESSAGES"
+            ]
+          },
+          {
+            "subject": "r:maintainer",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:general",
+        "name": "general",
+        "kind": "text",
+        "category": "k:community",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "c:help",
+        "name": "help",
+        "kind": "text",
+        "category": "k:community",
+        "position": 2000,
+        "overrides": [
+          {
+            "subject": "r:triage",
+            "allow": [
+              "MANAGE_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:showcase",
+        "name": "showcase",
+        "kind": "text",
+        "category": "k:community",
+        "position": 3000,
+        "overrides": []
+      },
+      {
+        "ref": "c:contributors",
+        "name": "contributors",
+        "kind": "text",
+        "category": "k:development",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "c:design",
+        "name": "design",
+        "kind": "text",
+        "category": "k:development",
+        "position": 2000,
+        "overrides": []
+      },
+      {
+        "ref": "c:community-call",
+        "name": "Community call",
+        "kind": "huddle",
+        "category": "k:voice",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "c:pairing",
+        "name": "Pairing",
+        "kind": "huddle",
+        "category": "k:voice",
+        "position": 2000,
+        "overrides": []
+      },
+      {
+        "ref": "c:maintainers",
+        "name": "maintainers",
+        "kind": "text",
+        "category": "k:staff",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "c:mod-log",
+        "name": "mod-log",
+        "kind": "text",
+        "category": "k:staff",
+        "position": 2000,
+        "overrides": []
+      }
+    ]
+  },
+  "safety": {
+    "level": "balanced",
+    "server_kind": "community",
+    "rules": [
+      {
+        "title": "Be welcoming and assume good faith"
+      },
+      {
+        "title": "No harassment of any kind"
+      },
+      {
+        "title": "Report problems to the maintainers"
+      },
+      {
+        "title": "Search before asking"
+      },
+      {
+        "title": "Don’t ping maintainers for support"
+      }
+    ],
+    "rules_gate": false
+  },
+  "moderation": {
+    "ladder": {
+      "enabled": true,
+      "warn_expiry_days": 90,
+      "steps": [
+        {
+          "count": 3,
+          "within_days": 30,
+          "action": "timeout",
+          "duration_s": 3600
+        },
+        {
+          "count": 5,
+          "within_days": 30,
+          "action": "timeout",
+          "duration_s": 86400
+        },
+        {
+          "count": 7,
+          "within_days": 90,
+          "action": "ban",
+          "duration_s": 604800
+        }
+      ]
+    },
+    "protected_roles": {
+      "all": [
+        "r:maintainer"
+      ]
+    }
+  },
+  "rules": {
+    "rules": [
+      {
+        "id": "preset.invite_links",
+        "name": "Block invite links",
+        "category": "protect",
+        "kind": "links",
+        "params": {
+          "mode": "deny",
+          "block_invites": true
+        },
+        "actions": [
+          {
+            "type": "block"
+          },
+          {
+            "type": "flag"
+          }
+        ]
+      },
+      {
+        "id": "preset.scam_links",
+        "name": "Block known scam and phishing links",
+        "category": "protect",
+        "kind": "links",
+        "params": {
+          "mode": "deny",
+          "lists": [
+            "preset.scam_domains"
+          ]
+        },
+        "actions": [
+          {
+            "type": "block"
+          },
+          {
+            "type": "flag"
+          }
+        ]
+      },
+      {
+        "id": "preset.mention_spam",
+        "name": "Limit mentions",
+        "category": "protect",
+        "kind": "mentions",
+        "params": {
+          "max": 5
+        },
+        "actions": [
+          {
+            "type": "block"
+          }
+        ],
+        "mode": "test"
+      },
+      {
+        "id": "preset.repeat_spam",
+        "name": "Block repeated messages",
+        "category": "protect",
+        "kind": "duplicate",
+        "params": {
+          "count": 3,
+          "window_secs": 60,
+          "min_chars": 4
+        },
+        "actions": [
+          {
+            "type": "block"
+          }
+        ],
+        "mode": "test"
+      },
+      {
+        "id": "reply.docs",
+        "name": "Auto-reply !docs",
+        "category": "automation",
+        "kind": "auto_reply",
+        "params": {
+          "match": {
+            "kind": "keywords",
+            "params": {
+              "words": [
+                "!docs"
+              ]
+            }
+          },
+          "reply": {
+            "text": "Docs are here: https://example.com/docs (ask a maintainer to change this link).",
+            "visibility": "everyone"
+          },
+          "cooldown_secs": 30
+        }
+      },
+      {
+        "id": "reply.contributing",
+        "name": "Auto-reply !contributing",
+        "category": "automation",
+        "kind": "auto_reply",
+        "params": {
+          "match": {
+            "kind": "keywords",
+            "params": {
+              "words": [
+                "!contributing"
+              ]
+            }
+          },
+          "reply": {
+            "text": "How to contribute: https://example.com/contributing",
+            "visibility": "everyone"
+          },
+          "cooldown_secs": 30
+        }
+      },
+      {
+        "id": "reply.bug",
+        "name": "Auto-reply !bug",
+        "category": "automation",
+        "kind": "auto_reply",
+        "params": {
+          "match": {
+            "kind": "keywords",
+            "params": {
+              "words": [
+                "!bug"
+              ]
+            }
+          },
+          "reply": {
+            "text": "Found a bug? Open an issue: https://example.com/issues",
+            "visibility": "everyone"
+          },
+          "cooldown_secs": 30
+        }
+      }
+    ],
+    "lists": [
+      {
+        "id": "preset.scam_domains",
+        "name": "Known scam sites",
+        "kind": "domains",
+        "source": "preset"
+      }
+    ]
+  },
+  "role_menus": [
+    {
+      "ref": "m:release-pings",
+      "menu": {
+        "name": "Release pings",
+        "channel_id": "c:releases",
+        "mode": "multi",
+        "blocked_role_ids": [],
+        "also_remove_role_ids": [],
+        "paused": false,
+        "options": [
+          {
+            "id": "releases",
+            "role_id": "r:release-pings",
+            "label": "Ping me for new releases",
+            "emoji": "🚀"
+          }
+        ]
+      }
+    }
+  ],
+  "welcome": {
+    "channel": "c:general",
+    "card_text": "Welcome! Questions go in #help. Please search before asking.",
+    "notice": true,
+    "starting_roles": [
+      "r:member"
+    ],
+    "after": "join"
+  },
+  "logs": {
+    "mod_log_channel": "c:mod-log",
+    "categories": {
+      "moderation": true,
+      "invites": false,
+      "safety": true
+    },
+    "include_automated": true
+  }
+}

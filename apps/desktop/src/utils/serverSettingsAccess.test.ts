@@ -73,8 +73,7 @@ describe('the entry point and the tabs cannot disagree', () => {
     it('offers the entry point exactly when at least one tab is visible', () => {
         for (const bit of EVERY_BIT) {
             for (const isOwner of [false, true]) {
-                const tabs = serverSettingsTabVisibility(bit, isOwner);
-                const anyTab = Object.values(tabs).some(Boolean);
+                const anyTab = Object.values(serverSettingsTabVisibility(bit, isOwner)).some(Boolean);
                 expect(canOpenServerSettings(bit, isOwner)).toBe(anyTab);
             }
         }
@@ -92,16 +91,33 @@ describe('the entry point and the tabs cannot disagree', () => {
 });
 
 describe('serverSettingsTabVisibility', () => {
+    it('has no "My activity" tab (it is the server menu\'s "Leaderboard & my activity" page), so an ordinary member has no settings entry', () => {
+        expect('activity' in serverSettingsTabVisibility(0n, NOT_OWNER)).toBe(false);
+        expect('activity' in serverSettingsTabVisibility(0n, true)).toBe(false);
+        expect(canOpenServerSettings(DEFAULT_EVERYONE_PERMISSIONS, NOT_OWNER)).toBe(false);
+    });
+
+    it('Insights (the activity heatmap) follows VIEW_AUDIT_LOG exactly, like the API gate', () => {
+        expect(serverSettingsTabVisibility(Permissions.VIEW_AUDIT_LOG, NOT_OWNER).insights).toBe(true);
+        expect(serverSettingsTabVisibility(Permissions.ADMINISTRATOR, NOT_OWNER).insights).toBe(true);
+        expect(serverSettingsTabVisibility(0n, true).insights).toBe(true);
+        // A write right does not imply the read-only oversight page, and an ordinary member never sees it.
+        expect(serverSettingsTabVisibility(Permissions.MANAGE_SERVER, NOT_OWNER).insights).toBe(false);
+        expect(serverSettingsTabVisibility(DEFAULT_EVERYONE_PERMISSIONS, NOT_OWNER).insights).toBe(false);
+    });
+
     it('gives the owner every tab', () => {
         const tabs = serverSettingsTabVisibility(0n, true);
         expect(Object.values(tabs).every(Boolean)).toBe(true);
     });
 
     it('scopes a single permission to just its own tab', () => {
-        // BAN_MEMBERS reaches Bans, and Members (banning is a member action) —
-        // but must not unlock Overview, i.e. the server name/description.
+        // BAN_MEMBERS reaches Members (banning is a member action; the banned list is a Members filter chip,
+        // there is no Bans tab) but must not unlock Overview, i.e. the server name/description.
         const tabs = serverSettingsTabVisibility(Permissions.BAN_MEMBERS, NOT_OWNER);
-        expect(tabs.bans).toBe(true);
+        expect('bans' in tabs).toBe(false);
+        expect(tabs.welcome).toBe(false);
+        expect(tabs.automations).toBe(true); // view-only: a moderator can look at automations, not change them
         expect(tabs.members).toBe(true);
         expect(tabs.overview).toBe(false);
         expect(tabs.roles).toBe(false);
@@ -114,7 +130,6 @@ describe('serverSettingsTabVisibility', () => {
         expect(tabs.overview).toBe(false);
         expect(tabs.roles).toBe(false);
         expect(tabs.members).toBe(false);
-        expect(tabs.bans).toBe(false);
         expect(tabs.audit).toBe(false);
     });
 
@@ -158,5 +173,32 @@ describe('canCreateInvite', () => {
         expect(canCreateInvite(0n, false)).toBe(false);
         expect(canCreateInvite(DEFAULT_EVERYONE_PERMISSIONS & ~Permissions.CREATE_INVITE, false)).toBe(false);
         expect(canCreateInvite(Permissions.MANAGE_SERVER, false)).toBe(false);
+    });
+});
+
+describe('the Rules tab (moderation Phase 3b)', () => {
+    it('needs the manager right (the API maps MANAGE_SAFETY / MANAGE_AUTOMATIONS onto it): a kick/ban moderator does not see it', () => {
+        expect(serverSettingsTabVisibility(Permissions.MANAGE_SERVER, NOT_OWNER).rules).toBe(true);
+        expect(serverSettingsTabVisibility(Permissions.ADMINISTRATOR, NOT_OWNER).rules).toBe(true);
+        expect(serverSettingsTabVisibility(0n, true).rules).toBe(true);
+        expect(serverSettingsTabVisibility(Permissions.KICK_MEMBERS | Permissions.BAN_MEMBERS | Permissions.MANAGE_MESSAGES, NOT_OWNER).rules).toBe(false);
+        expect(serverSettingsTabVisibility(DEFAULT_EVERYONE_PERMISSIONS, NOT_OWNER).rules).toBe(false);
+    });
+});
+
+describe('Community tabs (welcome, automations)', () => {
+    it('Welcome is manager-only: MANAGE_SERVER or owner/admin', () => {
+        expect(serverSettingsTabVisibility(Permissions.MANAGE_SERVER, NOT_OWNER).welcome).toBe(true);
+        expect(serverSettingsTabVisibility(Permissions.KICK_MEMBERS, NOT_OWNER).welcome).toBe(false);
+        expect(serverSettingsTabVisibility(Permissions.ADMINISTRATOR, NOT_OWNER).welcome).toBe(true);
+    });
+    it('Automations opens for managers AND moderators (view-only for moderators), never for other members', () => {
+        expect(serverSettingsTabVisibility(Permissions.MANAGE_SERVER, NOT_OWNER).automations).toBe(true);
+        for (const bit of [Permissions.KICK_MEMBERS, Permissions.BAN_MEMBERS, Permissions.MANAGE_MESSAGES]) {
+            expect(serverSettingsTabVisibility(bit, NOT_OWNER).automations).toBe(true);
+        }
+        for (const bit of [Permissions.MUTE_MEMBERS, Permissions.VIEW_AUDIT_LOG, Permissions.MANAGE_ROLES, Permissions.MANAGE_NICKNAMES, DEFAULT_EVERYONE_PERMISSIONS]) {
+            expect(serverSettingsTabVisibility(bit, NOT_OWNER).automations).toBe(false);
+        }
     });
 });

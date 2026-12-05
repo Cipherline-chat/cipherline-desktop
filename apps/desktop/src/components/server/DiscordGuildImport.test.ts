@@ -125,6 +125,24 @@ async function toGuild() {
     await click(button(/^Continue$/));
 }
 
+describe('what the wizard says it brings over', () => {
+    it('page one: the intro lists the moderation setup next to channels, roles, emojis and messages', async () => {
+        mount();
+        await flush();
+        const t = text().replace(/\s+/g, ' ');
+        expect(t).toMatch(/channels, roles, permissions, emojis, stickers, messages and your moderation setup \(AutoMod and safety settings\)/);
+    });
+
+    it('the consent step lists what is created (incl. moderation) and says bans apply when claimed', async () => {
+        await toPreview();
+        await click(button(/^Continue$/));
+        const t = text().replace(/\s+/g, ' ');
+        expect(t).toMatch(/roles, categories, channels, permissions, emojis and stickers are copied from/);
+        expect(t).toMatch(/Your moderation setup comes too: AutoMod word and pattern filters, mention and spam limits, a name filter, the explicit-image setting, and verification and raid settings/);
+        expect(t).toMatch(/Bans apply when that person links their Discord account/);
+    });
+});
+
 describe('page one: the bot token', () => {
     it('asks for the token first, with numbered steps incl. both intents and why; no application id field anywhere', async () => {
         mount();
@@ -205,7 +223,8 @@ describe('page two: add the bot and pick the server', () => {
         const t = text();
         expect(t).toMatch(/Why Administrator\?/);
         expect(t).toMatch(/private ones too/);
-        expect(t).toMatch(/roles and each\s+member’s permissions/);
+        expect(t).toMatch(/roles, each\s+member’s permissions and your AutoMod and safety settings/);
+        expect(t).toMatch(/Manage Server, which Administrator\s+includes/);
         expect(t).toMatch(/only\s+reads/);
         expect(t).toMatch(/never posts, edits, deletes/);
         expect(t).toMatch(/token never leaves\s+this computer/);
@@ -287,6 +306,27 @@ describe('preview, consent, run', () => {
         expect(list).toContain('Threads');
         expect(list).toContain(BX8.blueprint.skipped[0].item);
         expect(h.importGuild).not.toHaveBeenCalled();
+    });
+
+    it('moderation: the preview says what becomes what, and lists what does not carry over (2FA, AutoMod the bot could not read)', async () => {
+        api.snapshot.mockResolvedValueOnce({ ok: true, snapshot: {
+            ...SNAPSHOT,
+            automod: { status: 'read', unreadable: 0, rules: [{
+                name: 'Words', enabled: true, trigger: 'keyword', onProfile: false, keywords: ['blorp'], regex: [], allow: [], presets: [], mentionRaid: false,
+                block: true, alert: false, alertChannelLost: false, blockInteraction: false, exemptRoles: [], exemptChannels: [], exemptDropped: 0, entriesCut: 0,
+            }] },
+            moderation: { verificationLevel: 0, explicitContentFilter: 2, mfaLevel: 1, invitesDisabled: false, raidAlertsDisabled: false, membershipScreening: false },
+        } });
+        await toPreview();
+        const line = q('[data-testid="preview-moderation"]')!.textContent!;
+        expect(line).toMatch(/Your AutoMod rules become 1 message filter that run on each member’s device/);
+        expect(line).toMatch(/Explicit images are blurred for everyone/);
+        expect(q('[data-testid="not-mapped"]')!.textContent).toContain('Two-factor sign-in for moderators');
+    });
+
+    it('no moderation setup on Discord: no moderation line', async () => {
+        await toPreview();
+        expect(q('[data-testid="preview-moderation"]')).toBeNull();
     });
 
     it('Message Content Intent off: the message copy is not offered, with the reason and the fix', async () => {

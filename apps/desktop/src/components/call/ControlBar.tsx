@@ -17,6 +17,7 @@ import { ClButton } from '../cl';
 import { ShareFpsNote } from '../ShareFpsNote';
 import { MicIcon, CamIcon, HeadphonesIcon } from '../icons/SlashableIcon';
 import { serverMutedMicView } from '../../utils/serverMuteGate';
+import { listeningOnlyTip } from '../../utils/modState/copy';
 import { ClSlider } from '../ClSlider';
 import { playIco } from '../../utils/clPhysics';
 import { usePttUiState, pttMicDisplay } from '../../utils/pushToTalk';
@@ -73,6 +74,8 @@ interface ControlBarProps {
     canSpeak?: boolean;
     canVideo?: boolean;
     canScreenShare?: boolean;
+    /** While timed out in this server: the end (epoch ms). The mic / camera / share tooltips then say why and when they come back. */
+    timeoutUntil?: number | null;
     /** Server-moderation flags — set when a moderator has disabled the local
      *  participant's track via the call-mute API. The SFU enforces these via
      *  canPublishSources, but we also gray out the matching button so the user
@@ -346,6 +349,7 @@ export const ControlBar = ({
     canSpeak = true,
     canVideo = true,
     canScreenShare = true,
+    timeoutUntil = null,
     serverMutedAudio = false,
     selfMutedChoice = false,
     serverMutedVideo = false,
@@ -365,6 +369,8 @@ export const ControlBar = ({
     // stops the audio - the grant has no microphone - so nothing here can
     // un-mute them early.
     const micDisabled    = !canSpeak && !localParticipant?.isMicrophoneEnabled;
+    // eslint-disable-next-line react-hooks/purity -- a clock read for a tooltip sentence
+    const timeoutTip      = timeoutUntil ? listeningOnlyTip(timeoutUntil, Date.now()) : null;
     const cameraDisabled = (!canVideo && !localParticipant?.isCameraEnabled)
                            || serverMutedVideo;
     const shareDisabled  = (!canScreenShare && !localParticipant?.isScreenShareEnabled)
@@ -942,6 +948,7 @@ export const ControlBar = ({
                     onContextMenu={openMicMenu}
                     title={
                         serverMuteView      ? serverMuteView.title
+                        : micDisabled && timeoutTip ? timeoutTip
                         : micDisabled       ? "You don't have permission to speak in this channel"
                         : micDisplay === 'held' ? 'Transmitting (push to talk)'
                         : micDisplay === 'idle' ? `Push to talk: hold ${pttKeyLabel} to speak. Click to mute`
@@ -1007,6 +1014,7 @@ export const ControlBar = ({
                     title={
                         videoLocked ? 'Video calling is a Pro feature — upgrade for $2.50/mo + tax'
                         : serverMutedVideo ? "Your camera has been disabled by a moderator"
+                        : cameraDisabled && timeoutTip ? timeoutTip
                         : cameraDisabled ? "You don't have permission to enable video in this channel"
                         : camOn ? 'Turn camera off' : 'Turn camera on'
                     }
@@ -1100,6 +1108,7 @@ export const ControlBar = ({
                             shareStarting ? STARTING_SHARE_LABEL
                             : videoLocked ? 'Screen sharing is a Pro feature — upgrade for $2.50/mo + tax'
                             : serverMutedScreenShare ? "Screen sharing has been disabled by a moderator"
+                            : shareDisabled && timeoutTip ? timeoutTip
                             : shareDisabled        ? "You don't have permission to screen share in this channel"
                             : 'Share Screen'
                         }

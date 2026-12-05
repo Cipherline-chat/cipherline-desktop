@@ -331,8 +331,11 @@ export const HuddleButton: React.FC<Props> = ({
             </div>
 
             {/* Children = HuddleCallCards — animate in/out when toggled */}
+            {/* `expanded` is an explicit per-channel choice that outlives the calls: with the last call gone, the
+                children slot would be an empty box whose margin and padding (12 px) show as extra space under the
+                card. No calls, nothing to expand. */}
             <AnimatePresence initial={false}>
-                {expanded && (
+                {expanded && activeCallCount > 0 && (
                     <motion.div
                         key="huddle-expanded"
                         initial={{ opacity: 0, height: 0 }}

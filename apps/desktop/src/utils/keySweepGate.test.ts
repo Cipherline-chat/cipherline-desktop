@@ -214,7 +214,7 @@ describe('Dashboard wiring', () => {
 
     it('a key install re-arms the sweep', () => {
         const fn = slice('const pullChannelKeysOnce = useCallback', '// ── Channel key backfill protocol');
-        expect(fn).toMatch(/afterInstall: \(sid, installedChannels\) => \{[\s\S]{0,300}if \(installedChannels\.size > 0\) keySweepLedger\.invalidate\(sid\);/);
+        expect(fn).toMatch(/afterInstall: \(sid, installedChannels, installedEpochs\) => \{[\s\S]{0,600}if \(installedChannels\.size > 0\) keySweepLedger\.invalidate\(sid\);/);
     });
 
     it('the 75 s timer asks the back-off before re-checking a server', () => {

@@ -1,0 +1,542 @@
+{
+  "schema": "cipherline.blueprint/v1",
+  "meta": {
+    "title": "Esports team",
+    "description": "Strict protection with approval for everyone. What is said in team channels stays in the team, and trial access ends after two weeks.",
+    "template": {
+      "id": "esports",
+      "version": "1.0.0"
+    },
+    "features": [
+      "structure@1",
+      "safety@1",
+      "mod@1",
+      "rules@1",
+      "automations@1",
+      "welcome@1",
+      "logs@1"
+    ]
+  },
+  "server": {
+    "name": "Esports team",
+    "description": "Private strats, trialists that expire, and scrim pings.",
+    "default_notification_level": "mentions",
+    "system_channel": "c:announcements"
+  },
+  "structure": {
+    "everyone_permissions": [
+      "VIEW_CHANNEL",
+      "SEND_MESSAGES",
+      "READ_MESSAGE_HISTORY",
+      "ADD_REACTIONS",
+      "EMBED_LINKS",
+      "ATTACH_FILES",
+      "CHANGE_NICKNAME",
+      "CONNECT",
+      "START_CALLS",
+      "SPEAK",
+      "VIDEO",
+      "ANNOTATE",
+      "SCREEN_SHARE"
+    ],
+    "roles": [
+      {
+        "ref": "r:captain",
+        "name": "Captain",
+        "color": "#e5484d",
+        "hoisted": true,
+        "mentionable": false,
+        "permissions": [
+          "MANAGE_SERVER",
+          "MANAGE_ROLES",
+          "MANAGE_CHANNELS",
+          "MENTION_EVERYONE",
+          "STYLE_MESSAGES",
+          "MANAGE_EMOJIS",
+          "SAVE_MESSAGES",
+          "CREATE_INVITE",
+          "KICK_MEMBERS",
+          "BAN_MEMBERS",
+          "MUTE_MEMBERS",
+          "MANAGE_MESSAGES",
+          "MANAGE_NICKNAMES",
+          "VIEW_AUDIT_LOG",
+          "MODERATE_CALL_MEDIA",
+          "MANAGE_CALL_MEMBERS"
+        ],
+        "position": 9000
+      },
+      {
+        "ref": "r:coach",
+        "name": "Coach",
+        "color": "#3b82f6",
+        "hoisted": true,
+        "mentionable": false,
+        "permissions": [
+          "MANAGE_MESSAGES",
+          "MUTE_MEMBERS",
+          "PRIORITY_SPEAKER",
+          "MODERATE_CALL_MEDIA",
+          "MANAGE_CALL_MEMBERS",
+          "CREATE_INVITE"
+        ],
+        "position": 8000
+      },
+      {
+        "ref": "r:analyst",
+        "name": "Analyst",
+        "color": "#8b5cf6",
+        "hoisted": true,
+        "mentionable": false,
+        "permissions": [],
+        "position": 6000
+      },
+      {
+        "ref": "r:roster",
+        "name": "Roster",
+        "color": "#22c55e",
+        "hoisted": true,
+        "mentionable": true,
+        "permissions": [],
+        "position": 5000
+      },
+      {
+        "ref": "r:substitute",
+        "name": "Substitute",
+        "color": "#14b8a6",
+        "hoisted": true,
+        "mentionable": false,
+        "permissions": [],
+        "position": 4000
+      },
+      {
+        "ref": "r:trialist",
+        "name": "Trialist",
+        "color": "#f5a524",
+        "hoisted": false,
+        "mentionable": false,
+        "permissions": [],
+        "position": 3000
+      },
+      {
+        "ref": "r:fan",
+        "name": "Fan",
+        "color": "#94a3b8",
+        "hoisted": false,
+        "mentionable": false,
+        "permissions": [],
+        "position": 1000
+      }
+    ],
+    "categories": [
+      {
+        "ref": "k:team",
+        "name": "TEAM",
+        "kind": "text",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "k:voice",
+        "name": "VOICE",
+        "kind": "huddle",
+        "position": 2000,
+        "overrides": []
+      },
+      {
+        "ref": "k:staff",
+        "name": "STAFF",
+        "kind": "text",
+        "position": 3000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "VIEW_CHANNEL"
+            ]
+          },
+          {
+            "subject": "r:captain",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:coach",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      }
+    ],
+    "channels": [
+      {
+        "ref": "c:announcements",
+        "name": "announcements",
+        "kind": "text",
+        "category": "k:team",
+        "position": 1000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "SEND_MESSAGES"
+            ]
+          },
+          {
+            "subject": "r:captain",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:coach",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:schedule",
+        "name": "schedule",
+        "kind": "text",
+        "category": "k:team",
+        "position": 2000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "SEND_MESSAGES"
+            ]
+          },
+          {
+            "subject": "r:captain",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:coach",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:strats",
+        "name": "strats",
+        "kind": "text",
+        "category": "k:team",
+        "position": 3000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "VIEW_CHANNEL"
+            ]
+          },
+          {
+            "subject": "r:roster",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:coach",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:analyst",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:captain",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:vod-review",
+        "name": "vod-review",
+        "kind": "text",
+        "category": "k:team",
+        "position": 4000,
+        "overrides": []
+      },
+      {
+        "ref": "c:scrims",
+        "name": "scrims",
+        "kind": "text",
+        "category": "k:team",
+        "position": 5000,
+        "overrides": []
+      },
+      {
+        "ref": "c:team-comms",
+        "name": "Team comms",
+        "kind": "huddle",
+        "category": "k:voice",
+        "position": 1000,
+        "member_limit": 6,
+        "overrides": []
+      },
+      {
+        "ref": "c:coach-room",
+        "name": "Coach room",
+        "kind": "huddle",
+        "category": "k:voice",
+        "position": 2000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "VIEW_CHANNEL"
+            ]
+          },
+          {
+            "subject": "r:coach",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:captain",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:scrim-lobby-a",
+        "name": "Scrim lobby A",
+        "kind": "huddle",
+        "category": "k:voice",
+        "position": 3000,
+        "overrides": []
+      },
+      {
+        "ref": "c:scrim-lobby-b",
+        "name": "Scrim lobby B",
+        "kind": "huddle",
+        "category": "k:voice",
+        "position": 4000,
+        "overrides": []
+      },
+      {
+        "ref": "c:mod-chat",
+        "name": "mod-chat",
+        "kind": "text",
+        "category": "k:staff",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "c:mod-log",
+        "name": "mod-log",
+        "kind": "text",
+        "category": "k:staff",
+        "position": 2000,
+        "overrides": []
+      }
+    ]
+  },
+  "safety": {
+    "level": "strict",
+    "overrides": {
+      "join": {
+        "approval": "always"
+      }
+    },
+    "server_kind": "community",
+    "rules": [
+      {
+        "title": "What’s said in team channels stays in the team"
+      },
+      {
+        "title": "Be on time"
+      },
+      {
+        "title": "Respect the coach’s calls"
+      }
+    ],
+    "rules_gate": false
+  },
+  "moderation": {
+    "ladder": {
+      "enabled": true,
+      "warn_expiry_days": 90,
+      "steps": [
+        {
+          "count": 3,
+          "within_days": 30,
+          "action": "timeout",
+          "duration_s": 3600
+        },
+        {
+          "count": 5,
+          "within_days": 30,
+          "action": "timeout",
+          "duration_s": 86400
+        },
+        {
+          "count": 7,
+          "within_days": 90,
+          "action": "ban",
+          "duration_s": 604800
+        }
+      ]
+    },
+    "protected_roles": {
+      "all": [
+        "r:captain",
+        "r:coach"
+      ]
+    }
+  },
+  "rules": {
+    "rules": [
+      {
+        "id": "preset.invite_links",
+        "name": "Block invite links",
+        "category": "protect",
+        "kind": "links",
+        "params": {
+          "mode": "deny",
+          "block_invites": true
+        },
+        "actions": [
+          {
+            "type": "block"
+          },
+          {
+            "type": "flag"
+          }
+        ]
+      },
+      {
+        "id": "preset.scam_links",
+        "name": "Block known scam and phishing links",
+        "category": "protect",
+        "kind": "links",
+        "params": {
+          "mode": "deny",
+          "lists": [
+            "preset.scam_domains"
+          ]
+        },
+        "actions": [
+          {
+            "type": "block"
+          },
+          {
+            "type": "flag"
+          }
+        ]
+      }
+    ],
+    "lists": [
+      {
+        "id": "preset.scam_domains",
+        "name": "Known scam sites",
+        "kind": "domains",
+        "source": "preset"
+      }
+    ]
+  },
+  "automations": [
+    {
+      "ref": "a:trial-access-ends-after-14-days",
+      "doc": {
+        "schema": "cipherline.automation/v1",
+        "name": "Trial access ends after 14 days",
+        "category": "roles",
+        "enabled": true,
+        "mode": "on",
+        "trigger": {
+          "kind": "role_added",
+          "role_id": "r:trialist"
+        },
+        "conditions": [],
+        "actions": [
+          {
+            "type": "remove_role",
+            "role_id": "r:trialist",
+            "delay_s": 1209600
+          }
+        ]
+      }
+    },
+    {
+      "ref": "a:scrim-lobby-a-started",
+      "doc": {
+        "schema": "cipherline.automation/v1",
+        "name": "Scrim lobby A started",
+        "category": "notify",
+        "enabled": true,
+        "mode": "on",
+        "trigger": {
+          "kind": "call_started",
+          "channel_id": "c:scrim-lobby-a"
+        },
+        "conditions": [],
+        "actions": [
+          {
+            "type": "send_notice",
+            "kind": "call_ping",
+            "to_role_id": "r:roster"
+          }
+        ]
+      }
+    }
+  ],
+  "welcome": {
+    "channel": "c:announcements",
+    "card_text": "Welcome to the team. Check #schedule and be on time.",
+    "notice": true,
+    "after": "gates"
+  },
+  "logs": {
+    "mod_log_channel": "c:mod-log",
+    "categories": {
+      "moderation": true,
+      "invites": false,
+      "safety": true
+    },
+    "include_automated": true
+  }
+}

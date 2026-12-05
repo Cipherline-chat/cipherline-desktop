@@ -17,6 +17,7 @@
 import { createHash } from 'crypto';
 import { DiscordApiError, type DiscordClient } from './discord-client';
 import { isSnowflake } from './redact';
+import { buildAutomod, buildModeration, fetchAutomodRules, type RawAutomodRule, type SnapshotAutomod, type SnapshotModeration } from './automod';
 
 // ── What Discord returns (only the fields we read) ───────────────────────
 
@@ -44,7 +45,7 @@ interface RawGuild {
     afk_channel_id?: string | null; afk_timeout?: number; system_channel_id?: string | null;
     system_channel_flags?: number; preferred_locale?: string; features?: string[];
     premium_tier?: number; premium_subscription_count?: number; vanity_url_code?: string | null;
-    rules_channel_id?: string | null;
+    rules_channel_id?: string | null; mfa_level?: number; safety_alerts_channel_id?: string | null; public_updates_channel_id?: string | null;
     roles?: RawRole[]; emojis?: RawEmoji[]; stickers?: unknown[];
 }
 
@@ -90,6 +91,13 @@ export interface GuildSnapshot {
      * main; the API keys it again (HMAC) before storing. Message channels only.
      */
     channelKeys: Record<number, string>;
+    /**
+     * Discord's AutoMod rules and guild-level moderation settings, sanitised (automod.ts). Role / channel ids are the
+     * snapshot's numbers. The renderer turns them into Cipherline rules and safety settings (moderationPlan.ts).
+     * Absent from an older main process.
+     */
+    automod?: SnapshotAutomod;
+    moderation?: SnapshotModeration;
     counts: { roles: number; categories: number; channels: number; emojis: number; members: number; bans: number };
     /** Things Cipherline has no counterpart for, or that later phases cover. */
     notMapped: NotMappedItem[];
@@ -176,7 +184,7 @@ const ASSET_HASH = /^[A-Za-z0-9_]{1,64}$/;
 
 export function buildSnapshot(
     guild: RawGuild, channels: RawChannel[],
-    people: { members?: RawMember[]; bans?: RawBan[]; bansUnavailable?: boolean; stickers?: RawSticker[] | null } = {},
+    people: { members?: RawMember[]; bans?: RawBan[]; bansUnavailable?: boolean; stickers?: RawSticker[] | null; automod?: RawAutomodRule[] | null | 'forbidden' } = {},
 ): { snapshot: GuildSnapshot; images: ImageRefs } {
     const notMapped: NotMappedItem[] = [];
     // Bots (from the member and ban lists): never carried, nor their overwrites.
@@ -379,7 +387,19 @@ export function buildSnapshot(
         notMapped.push({ item: 'Server boosts and boost tier', reason: 'Cipherline has no boosting' });
     }
     notMapped.push({ item: 'Integrations, bots and webhooks', reason: 'They run on Discord and have no Cipherline equivalent' });
-    notMapped.push({ item: 'AutoMod rules', reason: 'Cipherline never scans messages (they are end-to-end encrypted)' });
+    // AutoMod: the rules themselves are mapped by the renderer (they become Cipherline filters that run on each
+    // member's device, because the server never sees message text). Only what could not be READ is said here.
+    const automod = people.automod === undefined ? undefined
+        : buildAutomod(people.automod, { roleNums: roleId, channelNums: chanId });
+    if (automod?.status === 'forbidden') {
+        notMapped.push({ item: 'AutoMod rules', reason: 'The bot may not read them: give its role the Manage Server permission in Discord (Server Settings, Roles), then import again, or add them in Cipherline under Server settings, Rules' });
+    } else if (automod?.status === 'failed') {
+        notMapped.push({ item: 'AutoMod rules', reason: 'Discord did not answer when asked for them. Import again, or add them in Cipherline under Server settings, Rules' });
+    }
+    if (automod && automod.unreadable > 0) {
+        notMapped.push({ item: `${automod.unreadable} AutoMod rule${automod.unreadable === 1 ? '' : 's'}`, reason: 'Discord sent them in a form this version could not read' });
+    }
+    const moderation = buildModeration(guild, chanId);
     if (features.has('WELCOME_SCREEN_ENABLED') || features.has('GUILD_ONBOARDING') || features.has('COMMUNITY')) {
         notMapped.push({ item: 'Welcome screen, onboarding and community settings', reason: 'Cipherline has no equivalent yet' });
     }
@@ -404,6 +424,8 @@ export function buildSnapshot(
             emojis,
             members,
             bans,
+            ...(automod ? { automod } : {}),
+            moderation,
             roleIcons: [...roleIcons.keys()].sort((a, b) => a - b),
             stickers,
             channelKeys: Object.fromEntries(chanSorted
@@ -503,7 +525,8 @@ export async function fetchGuildSnapshot(client: DiscordClient, guildId: string,
     const members = await fetchGuildMembers(client, guildId, signal);
     const bans = await fetchGuildBans(client, guildId, signal);
     const stickers = await fetchGuildStickers(client, guildId, signal);
-    return buildSnapshot(guild, channels, { members, bans: bans ?? [], bansUnavailable: bans === null, stickers });
+    const automod = await fetchAutomodRules(client, guildId, signal);
+    return buildSnapshot(guild, channels, { members, bans: bans ?? [], bansUnavailable: bans === null, stickers, automod });
 }
 
 // ── Images ───────────────────────────────────────────────────────────────

@@ -10,6 +10,7 @@
  * exactly like a message, so every existing rule keeps applying in one place.
  */
 
+import { cardPreviewText } from '../components/messageCard/cardPreviewText';
 import { toPlainText } from './messagePreviewText';
 
 export type DmReactionConversationKind = 'dm' | 'group' | 'channel' | 'thread';
@@ -87,6 +88,7 @@ export function reactionTargetPreview(content: { type?: string; text?: string } 
         case 'klipy_gif': raw = 'GIF'; break;
         case 'safety_number': raw = '🔐 Shared their safety code'; break;
         case 'pro_gift': raw = '🎁 Sent you a gift'; break;
+        case 'card': raw = cardPreviewText(content); break;
         default: raw = 'message';
     }
     raw = raw.replace(/\s+/g, ' ').trim();

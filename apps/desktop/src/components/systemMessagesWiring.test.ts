@@ -96,7 +96,15 @@ describe('the persisted path is wired', () => {
         expect(fn.slice(0, 600)).toContain("if (msg?.content?.type === 'system') return;");
     });
 
+    it('a welcome card opens the profile with the same server context as a click on an author name', () => {
+        const start = chatPane.indexOf('<MemberWelcomeRow');
+        expect(start).toBeGreaterThan(-1);
+        const card = chatPane.slice(start, chatPane.indexOf('/>', start));
+        expect(card).toMatch(/onOpenProfile=\{uid && \(openProfileCtx \|\| onOpenProfile\)/);
+        expect(card).toContain('openProfileCtx(uid, anchor, serverProfileCtx)');
+    });
+
     it('ChatPane resolves names for member-event rows through the same lazy lookup as senders', () => {
-        expect(chatPane).toMatch(/isMemberEventContent\(msg\.content\)\s*\?\s*memberEventUserIds\(msg\.content\)/);
+        expect(chatPane).toMatch(/isMemberEventContent\(msg\.content\)\s*\?\s*memberEventIdsToResolve\(msg\.content\)/);
     });
 });

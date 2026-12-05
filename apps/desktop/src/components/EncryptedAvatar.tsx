@@ -166,7 +166,7 @@ export const EncryptedAvatar: React.FC<EncryptedAvatarProps> = ({
         : prefetchHandlers;
 
     if (avatarUrl && broken !== attachmentId) {
-        return (
+        const picture = (
             <img
                 ref={imgRef as React.RefObject<HTMLImageElement>}
                 src={avatarUrl}
@@ -196,6 +196,7 @@ export const EncryptedAvatar: React.FC<EncryptedAvatarProps> = ({
                 {...merged}
             />
         );
+        return picture;
     }
 
     if (isGroup) {

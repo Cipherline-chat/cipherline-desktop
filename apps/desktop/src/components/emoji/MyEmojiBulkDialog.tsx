@@ -8,6 +8,7 @@ import { processEmojiImage } from '../../utils/personalEmoji/process/client';
 import type { FrameMode } from '../../utils/personalEmoji/process/geometry';
 import { PERSONAL_EMOJI_LIBRARY_MAX } from '../../utils/personalEmoji/token';
 import { emojiFileProblem } from '../../utils/personalEmoji/pickFile';
+import { explicitAssetRefusal } from '../../utils/explicitBlur/sharedAssets';
 
 /**
  * Several pictures into My Emojis at once. Everything happens on this device:
@@ -76,7 +77,7 @@ export const MyEmojiBulkDialog: React.FC<{
                 try {
                     const processed = await handle.result;
                     const res = await (sticker ? personalStickers() : personalEmojis()).add(processed.bytes, row.name);
-                    if (!res.ok) throw new Error(ADD_ERROR[res.error] ?? 'That emoji could not be saved. Try again.');
+                    if (!res.ok) throw new Error(res.error === 'explicit' ? explicitAssetRefusal([row.file.name], kind) : (ADD_ERROR[res.error] ?? 'That emoji could not be saved. Try again.'));
                     if (res.alreadyHad) throw new Error(`That picture is already in your emojis as :${res.entry.name}:.`);
                 } finally {
                     signal.removeEventListener('abort', cancel);

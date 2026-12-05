@@ -145,7 +145,7 @@ afterEach(() => { act(() => root.unmount()); host.remove(); auth.user.steam = nu
 const flush = async () => { for (let i = 0; i < 5; i++) await act(async () => { await Promise.resolve(); }); };
 
 describe('ActivityStylePane', () => {
-    it('renders the Activity group (listening, Spotify, most played) and the Style group (My Emojis, My stickers, Calls), and no Steam', async () => {
+    it('renders the Activity group (most played first, then listening, Spotify) and the Style group (My Emojis, My stickers, Calls), and no Steam', async () => {
         const { ActivityStylePane } = await import('./panes/ActivityStylePane');
         auth.user.steam = { steam_id: '76561197960287930' };
         const { NotificationProvider } = await import('../../contexts/NotificationContext');
@@ -154,7 +154,17 @@ describe('ActivityStylePane', () => {
         const groups = [...host.querySelectorAll('section.as-group')];
         expect(groups.map(g => g.querySelector('h2')!.textContent)).toEqual(['Activity', 'Style']);
         const titles = (g: Element) => [...g.querySelectorAll('.sx-disc-head b')].map(b => b.textContent);
-        expect(titles(groups[0])).toEqual(['Listening status', 'Spotify showcase', 'Most played']);
+        expect(titles(groups[0])).toEqual(['Most played', 'Listening status', 'Spotify showcase']);
+        // every card starts expanded (nothing remembered yet) and its body is visible
+        const discs = [...host.querySelectorAll('.sx-disc')];
+        expect(discs).toHaveLength(6);
+        for (const d of discs) {
+            expect(d.getAttribute('data-open')).toBe('true');
+            expect(d.querySelector('.sx-disc-head')!.getAttribute('aria-expanded')).toBe('true');
+            expect((d.querySelector('.sx-disc-body') as HTMLElement).hidden).toBe(false);
+        }
+        // DOM order = tab order: Most played's toggle is the first focusable disclosure head
+        expect(host.querySelector('.sx-disc-head')!.textContent).toMatch(/^Most played/);
         expect(titles(groups[1])).toEqual(['My Emojis', 'My stickers', 'Calls']);
         // each group is a labelled region for assistive tech
         expect(groups[0].getAttribute('aria-labelledby')).toBe('as-activity-h');

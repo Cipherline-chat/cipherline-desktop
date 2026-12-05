@@ -1,0 +1,747 @@
+{
+  "schema": "cipherline.blueprint/v1",
+  "meta": {
+    "title": "Creator community",
+    "description": "A supporters area, one place for self-promotion, live pings and a watch-party room, with protection tightened for sudden influxes.",
+    "template": {
+      "id": "creator",
+      "version": "1.0.0"
+    },
+    "features": [
+      "structure@1",
+      "safety@1",
+      "mod@1",
+      "rules@1",
+      "automations@1",
+      "role_menus@1",
+      "welcome@1",
+      "logs@1",
+      "info_cards@1"
+    ]
+  },
+  "server": {
+    "name": "Creator community",
+    "description": "A home for your fans, built to survive a shout-out.",
+    "default_notification_level": "mentions",
+    "system_channel": "c:welcome"
+  },
+  "structure": {
+    "everyone_permissions": [
+      "VIEW_CHANNEL",
+      "SEND_MESSAGES",
+      "READ_MESSAGE_HISTORY",
+      "ADD_REACTIONS",
+      "EMBED_LINKS",
+      "ATTACH_FILES",
+      "CHANGE_NICKNAME",
+      "CONNECT",
+      "START_CALLS",
+      "SPEAK",
+      "VIDEO",
+      "ANNOTATE",
+      "SCREEN_SHARE",
+      "CREATE_INVITE"
+    ],
+    "roles": [
+      {
+        "ref": "r:creator",
+        "name": "Creator",
+        "color": "#e5484d",
+        "hoisted": true,
+        "mentionable": false,
+        "permissions": [
+          "MANAGE_SERVER",
+          "MANAGE_ROLES",
+          "MANAGE_CHANNELS",
+          "MENTION_EVERYONE",
+          "STYLE_MESSAGES",
+          "MANAGE_EMOJIS",
+          "SAVE_MESSAGES",
+          "CREATE_INVITE",
+          "KICK_MEMBERS",
+          "BAN_MEMBERS",
+          "MUTE_MEMBERS",
+          "MANAGE_MESSAGES",
+          "MANAGE_NICKNAMES",
+          "VIEW_AUDIT_LOG",
+          "MODERATE_CALL_MEDIA",
+          "MANAGE_CALL_MEMBERS"
+        ],
+        "position": 9500
+      },
+      {
+        "ref": "r:mods",
+        "name": "Mods",
+        "color": "#3b82f6",
+        "hoisted": true,
+        "mentionable": false,
+        "permissions": [
+          "KICK_MEMBERS",
+          "BAN_MEMBERS",
+          "MUTE_MEMBERS",
+          "MANAGE_MESSAGES",
+          "MANAGE_NICKNAMES",
+          "VIEW_AUDIT_LOG",
+          "MODERATE_CALL_MEDIA",
+          "MANAGE_CALL_MEMBERS"
+        ],
+        "position": 8000
+      },
+      {
+        "ref": "r:supporter",
+        "name": "Supporter",
+        "color": "#f5a524",
+        "hoisted": true,
+        "mentionable": false,
+        "permissions": [],
+        "position": 4000
+      },
+      {
+        "ref": "r:speaker",
+        "name": "Speaker",
+        "color": "#8b5cf6",
+        "hoisted": false,
+        "mentionable": false,
+        "permissions": [
+          "SPEAK"
+        ],
+        "position": 3500
+      },
+      {
+        "ref": "r:live-pings",
+        "name": "Live pings",
+        "color": "#14b8a6",
+        "hoisted": false,
+        "mentionable": true,
+        "permissions": [],
+        "position": 2000
+      },
+      {
+        "ref": "r:member",
+        "name": "Member",
+        "color": null,
+        "hoisted": false,
+        "mentionable": false,
+        "permissions": [],
+        "position": 1000
+      }
+    ],
+    "categories": [
+      {
+        "ref": "k:start-here",
+        "name": "START HERE",
+        "kind": "text",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "k:community",
+        "name": "COMMUNITY",
+        "kind": "text",
+        "position": 2000,
+        "overrides": []
+      },
+      {
+        "ref": "k:supporters",
+        "name": "SUPPORTERS",
+        "kind": "text",
+        "position": 3000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "VIEW_CHANNEL"
+            ]
+          },
+          {
+            "subject": "r:supporter",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:creator",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:mods",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "k:supporters-voice",
+        "name": "SUPPORTERS VOICE",
+        "kind": "huddle",
+        "position": 4000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "VIEW_CHANNEL"
+            ]
+          },
+          {
+            "subject": "r:supporter",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:creator",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:mods",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "k:live",
+        "name": "LIVE",
+        "kind": "huddle",
+        "position": 5000,
+        "overrides": []
+      },
+      {
+        "ref": "k:staff",
+        "name": "STAFF",
+        "kind": "text",
+        "position": 6000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "VIEW_CHANNEL"
+            ]
+          },
+          {
+            "subject": "r:mods",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:creator",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      }
+    ],
+    "channels": [
+      {
+        "ref": "c:rules",
+        "name": "rules",
+        "kind": "text",
+        "category": "k:start-here",
+        "position": 1000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "SEND_MESSAGES"
+            ]
+          },
+          {
+            "subject": "r:creator",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:mods",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:announcements",
+        "name": "announcements",
+        "kind": "text",
+        "category": "k:start-here",
+        "position": 2000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "SEND_MESSAGES"
+            ]
+          },
+          {
+            "subject": "r:creator",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:welcome",
+        "name": "welcome",
+        "kind": "text",
+        "category": "k:start-here",
+        "position": 3000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "SEND_MESSAGES"
+            ]
+          },
+          {
+            "subject": "r:creator",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:mods",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:pick-your-roles",
+        "name": "pick-your-roles",
+        "kind": "text",
+        "category": "k:start-here",
+        "position": 4000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "SEND_MESSAGES"
+            ]
+          },
+          {
+            "subject": "r:creator",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:general",
+        "name": "general",
+        "kind": "text",
+        "category": "k:community",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "c:fan-art",
+        "name": "fan-art",
+        "kind": "text",
+        "category": "k:community",
+        "position": 2000,
+        "overrides": []
+      },
+      {
+        "ref": "c:clips",
+        "name": "clips",
+        "kind": "text",
+        "category": "k:community",
+        "position": 3000,
+        "overrides": []
+      },
+      {
+        "ref": "c:suggestions",
+        "name": "suggestions",
+        "kind": "text",
+        "category": "k:community",
+        "position": 4000,
+        "overrides": []
+      },
+      {
+        "ref": "c:self-promo",
+        "name": "self-promo",
+        "kind": "text",
+        "category": "k:community",
+        "position": 5000,
+        "overrides": []
+      },
+      {
+        "ref": "c:supporters-chat",
+        "name": "supporters-chat",
+        "kind": "text",
+        "category": "k:supporters",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "c:supporters-lounge",
+        "name": "Supporters lounge",
+        "kind": "huddle",
+        "category": "k:supporters-voice",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "c:watch-party",
+        "name": "Watch party",
+        "kind": "huddle",
+        "category": "k:live",
+        "position": 1000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "SPEAK"
+            ]
+          },
+          {
+            "subject": "r:speaker",
+            "allow": [
+              "SPEAK"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:creator",
+            "allow": [
+              "SPEAK"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:mods",
+            "allow": [
+              "SPEAK"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:mod-chat",
+        "name": "mod-chat",
+        "kind": "text",
+        "category": "k:staff",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "c:mod-log",
+        "name": "mod-log",
+        "kind": "text",
+        "category": "k:staff",
+        "position": 2000,
+        "overrides": []
+      }
+    ]
+  },
+  "safety": {
+    "level": "balanced",
+    "overrides": {
+      "join": {
+        "pow_difficulty": 10
+      }
+    },
+    "server_kind": "public",
+    "rules": [
+      {
+        "title": "Be respectful to the creator and to each other"
+      },
+      {
+        "title": "No spam"
+      },
+      {
+        "title": "Self-promotion only in #self-promo"
+      },
+      {
+        "title": "No leaks or reposting paid content"
+      },
+      {
+        "title": "Credit artists"
+      }
+    ],
+    "rules_gate": true
+  },
+  "moderation": {
+    "ladder": {
+      "enabled": true,
+      "warn_expiry_days": 90,
+      "steps": [
+        {
+          "count": 3,
+          "within_days": 30,
+          "action": "timeout",
+          "duration_s": 3600
+        },
+        {
+          "count": 5,
+          "within_days": 30,
+          "action": "timeout",
+          "duration_s": 86400
+        },
+        {
+          "count": 7,
+          "within_days": 90,
+          "action": "ban",
+          "duration_s": 604800
+        }
+      ]
+    },
+    "protected_roles": {
+      "all": [
+        "r:creator",
+        "r:mods"
+      ]
+    }
+  },
+  "rules": {
+    "rules": [
+      {
+        "id": "preset.invite_links",
+        "name": "Block invite links",
+        "category": "protect",
+        "kind": "links",
+        "params": {
+          "mode": "deny",
+          "block_invites": true
+        },
+        "actions": [
+          {
+            "type": "block"
+          },
+          {
+            "type": "flag"
+          }
+        ]
+      },
+      {
+        "id": "preset.scam_links",
+        "name": "Block known scam and phishing links",
+        "category": "protect",
+        "kind": "links",
+        "params": {
+          "mode": "deny",
+          "lists": [
+            "preset.scam_domains"
+          ]
+        },
+        "actions": [
+          {
+            "type": "block"
+          },
+          {
+            "type": "flag"
+          }
+        ]
+      },
+      {
+        "id": "preset.repeat_spam",
+        "name": "Block repeated messages",
+        "category": "protect",
+        "kind": "duplicate",
+        "params": {
+          "count": 3,
+          "window_secs": 60,
+          "min_chars": 4
+        },
+        "actions": [
+          {
+            "type": "block"
+          }
+        ]
+      },
+      {
+        "id": "preset.mention_spam",
+        "name": "Limit mentions",
+        "category": "protect",
+        "kind": "mentions",
+        "params": {
+          "max": 5
+        },
+        "actions": [
+          {
+            "type": "block"
+          }
+        ],
+        "mode": "test"
+      },
+      {
+        "id": "preset.caps_spam",
+        "name": "Block shouting",
+        "category": "protect",
+        "kind": "caps",
+        "params": {
+          "max_permille": 700,
+          "min_letters": 12
+        },
+        "actions": [
+          {
+            "type": "block"
+          }
+        ],
+        "mode": "test"
+      },
+      {
+        "id": "rule.links_new_members",
+        "name": "Hold links from brand-new members",
+        "category": "protect",
+        "kind": "links",
+        "params": {
+          "mode": "allow",
+          "domains": []
+        },
+        "scope": {
+          "channels": "exclude",
+          "channel_ids": [
+            "c:general"
+          ]
+        },
+        "conditions": [
+          {
+            "type": "member_age",
+            "op": "lt",
+            "secs": 604800
+          }
+        ],
+        "actions": [
+          {
+            "type": "block"
+          }
+        ],
+        "explanation": "Links unlock after 7 days in the server."
+      }
+    ],
+    "lists": [
+      {
+        "id": "preset.scam_domains",
+        "name": "Known scam sites",
+        "kind": "domains",
+        "source": "preset"
+      }
+    ]
+  },
+  "automations": [
+    {
+      "ref": "a:watch-party-started",
+      "doc": {
+        "schema": "cipherline.automation/v1",
+        "name": "Watch party started",
+        "category": "notify",
+        "enabled": true,
+        "mode": "on",
+        "trigger": {
+          "kind": "call_started",
+          "channel_id": "c:watch-party"
+        },
+        "conditions": [],
+        "actions": [
+          {
+            "type": "send_notice",
+            "kind": "call_ping",
+            "to_role_id": "r:live-pings"
+          }
+        ]
+      }
+    }
+  ],
+  "role_menus": [
+    {
+      "ref": "m:ping-me-when-live",
+      "menu": {
+        "name": "Ping me when live",
+        "channel_id": "c:pick-your-roles",
+        "mode": "multi",
+        "blocked_role_ids": [],
+        "also_remove_role_ids": [],
+        "paused": false,
+        "options": [
+          {
+            "id": "live",
+            "role_id": "r:live-pings",
+            "label": "Ping me when the creator goes live",
+            "emoji": "🔴"
+          }
+        ]
+      }
+    }
+  ],
+  "welcome": {
+    "channel": "c:welcome",
+    "card_text": "Welcome! Read #rules, then say hi in #general. Want a ping when the stream starts? Grab it in #pick-your-roles.",
+    "notice": true,
+    "starting_roles": [
+      "r:member"
+    ],
+    "after": "rules"
+  },
+  "logs": {
+    "mod_log_channel": "c:mod-log",
+    "categories": {
+      "moderation": true,
+      "invites": false,
+      "safety": true
+    },
+    "include_automated": true
+  },
+  "info_cards": [
+    {
+      "ref": "i:welcome",
+      "channel": "c:welcome",
+      "pin": "top",
+      "card": {
+        "title": "Welcome",
+        "body": "Read #rules, say hi in #general and share your work in #fan-art. Links from new members unlock after a week.",
+        "color": "#e5484d",
+        "buttons": [
+          {
+            "kind": "role_menu",
+            "label": "Ping me when live",
+            "menu_id": "m:ping-me-when-live"
+          }
+        ]
+      },
+      "fallback_text": "Welcome\nRead #rules, say hi in #general and share your work in #fan-art. Links from new members unlock after a week."
+    }
+  ]
+}

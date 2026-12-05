@@ -1,0 +1,3734 @@
+{
+  "eval-content.json::attachments: a denied extension, any case": {
+    "actions": [
+      {
+        "rule_id": "c5",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "hits": [
+      {
+        "detail": "attachment_type",
+        "rule_id": "c5",
+        "spans": []
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That kind of attachment isn't allowed here.",
+      "kind": "attachments",
+      "rule_id": "c5",
+      "rule_name": "Attachments"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::attachments: a denied mime wildcard": {
+    "actions": [
+      {
+        "rule_id": "c5",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "hits": [
+      {
+        "detail": "attachment_type",
+        "rule_id": "c5",
+        "spans": []
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That kind of attachment isn't allowed here.",
+      "kind": "attachments",
+      "rule_id": "c5",
+      "rule_name": "Attachments"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::attachments: a file with no extension": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::attachments: an image is fine": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::attachments: extension with a leading dot in the rule": {
+    "actions": [
+      {
+        "rule_id": "c5",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "hits": [
+      {
+        "detail": "attachment_type",
+        "rule_id": "c5",
+        "spans": []
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That kind of attachment isn't allowed here.",
+      "kind": "attachments",
+      "rule_id": "c5",
+      "rule_name": "Attachments"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::attachments: too many": {
+    "actions": [
+      {
+        "rule_id": "c5",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "hits": [
+      {
+        "detail": "too_many_attachments",
+        "rule_id": "c5",
+        "spans": []
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "Too many attachments in one message.",
+      "kind": "attachments",
+      "rule_id": "c5",
+      "rule_name": "Attachments"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::caps: 80% is not": {
+    "actions": [
+      {
+        "rule_id": "c2",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "72399361da6a7754",
+    "hits": [
+      {
+        "detail": "too_many_capitals",
+        "rule_id": "c2",
+        "spans": []
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "Please don't use that many capital letters.",
+      "kind": "caps",
+      "rule_id": "c2",
+      "rule_name": "Caps"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::caps: exactly 70% is allowed": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "72399361da6a7754",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::caps: non-letters do not count": {
+    "actions": [
+      {
+        "rule_id": "c2",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "fbc2b23f6ff8398a",
+    "hits": [
+      {
+        "detail": "too_many_capitals",
+        "rule_id": "c2",
+        "spans": []
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "Please don't use that many capital letters.",
+      "kind": "caps",
+      "rule_id": "c2",
+      "rule_name": "Caps"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::caps: normal capitalisation": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "ae61f7b576ec44fb",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::caps: scripts without case are never shouting": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "bc09694e0d2f2e0f",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::caps: shouting": {
+    "actions": [
+      {
+        "rule_id": "c2",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "6546d980a4bbf87b",
+    "hits": [
+      {
+        "detail": "too_many_capitals",
+        "rule_id": "c2",
+        "spans": []
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "Please don't use that many capital letters.",
+      "kind": "caps",
+      "rule_id": "c2",
+      "rule_name": "Caps"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::caps: too few letters to judge": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "308ed04fcd3ce06b",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::duplicate: an old copy is outside the window": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "5936df64d1b2aa82",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::duplicate: only one earlier copy": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "5936df64d1b2aa82",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::duplicate: other people saying the same thing is not a repeat": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "0c32af46098c1c5a",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::duplicate: receivers judge the AUTHOR of the message, not themselves": {
+    "actions": [],
+    "alert": true,
+    "fail_closed": [],
+    "fingerprint": "e77c5790cfa9fe9d",
+    "hits": [
+      {
+        "detail": "repeated_message",
+        "rule_id": "c4",
+        "spans": []
+      }
+    ],
+    "outcome": "hide",
+    "reason": {
+      "default_text": "That message was already sent recently.",
+      "kind": "duplicate",
+      "rule_id": "c4",
+      "rule_name": "Repeats"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::duplicate: the third identical message in a minute": {
+    "actions": [
+      {
+        "rule_id": "c4",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "5936df64d1b2aa82",
+    "hits": [
+      {
+        "detail": "repeated_message",
+        "rule_id": "c4",
+        "spans": []
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message was already sent recently.",
+      "kind": "duplicate",
+      "rule_id": "c4",
+      "rule_name": "Repeats"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::duplicate: very short messages are ignored": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "2689367b205c16ce",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::emoji: a ZWJ family is one emoji": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "76ed78b6d73a6124",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::emoji: a flag is one emoji, six flags are six": {
+    "actions": [
+      {
+        "rule_id": "c3",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "24004f9cb7e6b512",
+    "hits": [
+      {
+        "detail": "too_many_emoji",
+        "rule_id": "c3",
+        "spans": []
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message has too many emoji.",
+      "kind": "emoji",
+      "rule_id": "c3",
+      "rule_name": "Emoji spam"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::emoji: custom :tokens: count": {
+    "actions": [
+      {
+        "rule_id": "c3",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "526b0e07bbc3d584",
+    "hits": [
+      {
+        "detail": "too_many_emoji",
+        "rule_id": "c3",
+        "spans": []
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message has too many emoji.",
+      "kind": "emoji",
+      "rule_id": "c3",
+      "rule_name": "Emoji spam"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::emoji: five is allowed": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "1cb491910bb1aff1",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::emoji: six": {
+    "actions": [
+      {
+        "rule_id": "c3",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "410b67b9b4686927",
+    "hits": [
+      {
+        "detail": "too_many_emoji",
+        "rule_id": "c3",
+        "spans": []
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message has too many emoji.",
+      "kind": "emoji",
+      "rule_id": "c3",
+      "rule_name": "Emoji spam"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::length: a run of blank lines": {
+    "actions": [
+      {
+        "rule_id": "c6",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "c8687a08aa5d6ed2",
+    "hits": [
+      {
+        "detail": "too_many_blank_lines",
+        "rule_id": "c6",
+        "spans": []
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message has too many line breaks.",
+      "kind": "length",
+      "rule_id": "c6",
+      "rule_name": "Length"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::length: counts characters, not bytes": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "4a20c909f099426c",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::length: one blank line is fine": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "c8687a08aa5d6ed2",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::length: too long": {
+    "actions": [
+      {
+        "rule_id": "c6",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "9e9ed36ee854556c",
+    "hits": [
+      {
+        "detail": "too_long",
+        "rule_id": "c6",
+        "spans": []
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message is too long.",
+      "kind": "length",
+      "rule_id": "c6",
+      "rule_name": "Length"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::length: whitespace-only lines count as blank": {
+    "actions": [
+      {
+        "rule_id": "c6",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "c8687a08aa5d6ed2",
+    "hits": [
+      {
+        "detail": "too_many_blank_lines",
+        "rule_id": "c6",
+        "spans": []
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message has too many line breaks.",
+      "kind": "length",
+      "rule_id": "c6",
+      "rule_name": "Length"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::mentions: four users": {
+    "actions": [
+      {
+        "rule_id": "c1",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "8f434346648f6b96",
+    "hits": [
+      {
+        "detail": "too_many_mentions",
+        "rule_id": "c1",
+        "spans": []
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message mentions too many people.",
+      "kind": "mentions",
+      "rule_id": "c1",
+      "rule_name": "Mention spam"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::mentions: the same user five times is one mention": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "8f434346648f6b96",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::mentions: three is allowed": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "8f434346648f6b96",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::mentions: users, a role and @everyone add up": {
+    "actions": [
+      {
+        "rule_id": "c1",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "8f434346648f6b96",
+    "hits": [
+      {
+        "detail": "too_many_mentions",
+        "rule_id": "c1",
+        "spans": []
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message mentions too many people.",
+      "kind": "mentions",
+      "rule_id": "c1",
+      "rule_name": "Mention spam"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::owner exemption does not apply to blocking": {
+    "actions": [
+      {
+        "rule_id": "c7",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "01a54629efb95228",
+    "hits": [
+      {
+        "detail": "pattern",
+        "rule_id": "c7",
+        "spans": [
+          [
+            0,
+            11
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message matches a pattern that isn't allowed here.",
+      "kind": "regex",
+      "rule_id": "c7",
+      "rule_name": "Patterns"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::regex runs on folded text (case, spacing)": {
+    "actions": [
+      {
+        "rule_id": "c7",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "a71cc25ea244f53e",
+    "hits": [
+      {
+        "detail": "pattern",
+        "rule_id": "c7",
+        "spans": [
+          [
+            0,
+            9
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message matches a pattern that isn't allowed here.",
+      "kind": "regex",
+      "rule_id": "c7",
+      "rule_name": "Patterns"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::regex word boundary": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "4300242f14d530fe",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-content.json::regex: SSN-like number": {
+    "actions": [
+      {
+        "rule_id": "c7",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "52f342d0fd719935",
+    "hits": [
+      {
+        "detail": "pattern",
+        "rule_id": "c7",
+        "spans": [
+          [
+            10,
+            21
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message matches a pattern that isn't allowed here.",
+      "kind": "regex",
+      "rule_id": "c7",
+      "rule_name": "Patterns"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::...and a member without the role is held back": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [
+      {
+        "reason": "unsupported_kind",
+        "requires": "sent@2",
+        "rule_id": "f7"
+      }
+    ],
+    "fingerprint": "2cf24dba5fb0a30e",
+    "hits": [],
+    "outcome": "fail_closed",
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::...and not elsewhere": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "8ed3f6ad685b959e",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::...and not in the excluded channel": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "4722683d80ce5c73",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::...other channels are unaffected": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "2cf24dba5fb0a30e",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::...receivers just skip it": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "2cf24dba5fb0a30e",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [
+      {
+        "reason": "needs_update",
+        "rule_id": "f1"
+      }
+    ],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::FAIL CLOSED: a blocking rule of an unknown kind covers this channel": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [
+      {
+        "reason": "unsupported_kind",
+        "requires": "sent@2",
+        "rule_id": "f1"
+      }
+    ],
+    "fingerprint": "2cf24dba5fb0a30e",
+    "hits": [],
+    "outcome": "fail_closed",
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::FAIL CLOSED: a condition type this engine does not know": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [
+      {
+        "reason": "unsupported_condition",
+        "requires": "kw@1",
+        "rule_id": "f6"
+      }
+    ],
+    "fingerprint": "2cf24dba5fb0a30e",
+    "hits": [],
+    "outcome": "fail_closed",
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::FAIL CLOSED: a known kind at a newer level": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [
+      {
+        "reason": "unsupported_level",
+        "requires": "kw@2",
+        "rule_id": "f2"
+      }
+    ],
+    "fingerprint": "2cf24dba5fb0a30e",
+    "hits": [],
+    "outcome": "fail_closed",
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::FAIL CLOSED: an action type this engine does not know": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [
+      {
+        "reason": "unsupported_action",
+        "requires": "kw@1",
+        "rule_id": "f5"
+      }
+    ],
+    "fingerprint": "2cf24dba5fb0a30e",
+    "hits": [],
+    "outcome": "fail_closed",
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::M2: a receiver never carries server actions": {
+    "actions": [],
+    "alert": true,
+    "fail_closed": [],
+    "fingerprint": "973e223542ffe23e",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "e7",
+        "spans": [
+          [
+            0,
+            5
+          ]
+        ]
+      }
+    ],
+    "outcome": "hide",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "kind": "keywords",
+      "rule_id": "e7",
+      "rule_name": "Theta punishes"
+    },
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::a channel-scoped rule applies in its channel": {
+    "actions": [
+      {
+        "rule_id": "e1",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "8ed3f6ad685b959e",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "e1",
+        "spans": [
+          [
+            0,
+            5
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "kind": "keywords",
+      "rule_id": "e1",
+      "rule_name": "Alpha in one channel"
+    },
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::a role exemption": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "f44e64e75f3948e9",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::a role exemption still applies to a rule we cannot run": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "2cf24dba5fb0a30e",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::a rule with no actions is alert-only (never blocks)": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "9604832cb6e91858",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "e8",
+        "spans": [
+          [
+            0,
+            4
+          ]
+        ]
+      }
+    ],
+    "outcome": "flag",
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::a test-only rule we cannot run never blocks": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "2cf24dba5fb0a30e",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [
+      {
+        "reason": "needs_update",
+        "rule_id": "f4"
+      }
+    ],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::a verifier mode with no hit carries no action": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "d14a58bae804a2b8",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::account age and avatar conditions": {
+    "actions": [
+      {
+        "rule_id": "e4b",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "6ebf3c8d63ef6b21",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "e4b",
+        "spans": [
+          [
+            0,
+            7
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "kind": "keywords",
+      "rule_id": "e4b",
+      "rule_name": "Epsilon for young accounts"
+    },
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::an alert-only rule we cannot run never blocks": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "2cf24dba5fb0a30e",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [
+      {
+        "reason": "needs_update",
+        "rule_id": "f3"
+      }
+    ],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::an avatar exempts": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "6ebf3c8d63ef6b21",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::an exclude scope applies everywhere else": {
+    "actions": [
+      {
+        "rule_id": "e1x",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "4722683d80ce5c73",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "e1x",
+        "spans": [
+          [
+            0,
+            6
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "kind": "keywords",
+      "rule_id": "e1x",
+      "rule_name": "Alpha-x everywhere but one"
+    },
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::an invalid rule is skipped and reported, not enforced": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "32ebb1abcc1c601c",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [
+      {
+        "reason": "invalid",
+        "rule_id": "i1"
+      }
+    ],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::an old account is not caught": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "6ebf3c8d63ef6b21",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::applies=[on_receipt] does not run in verifier mode": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "6a30f630de10757c",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::applies=[on_receipt] is skipped pre-send": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "6a30f630de10757c",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::applies=[on_receipt] runs on receipt": {
+    "actions": [],
+    "alert": true,
+    "fail_closed": [],
+    "fingerprint": "6a30f630de10757c",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "e9",
+        "spans": [
+          [
+            0,
+            5
+          ]
+        ]
+      }
+    ],
+    "outcome": "hide",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "kind": "keywords",
+      "rule_id": "e9",
+      "rule_name": "Kappa receipt-only"
+    },
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::auto-reply never blocks, even if an author gave it a block action": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "7d7408c7af95ea52",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::auto-reply on receipt (virtual, everyone sees it)": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "7d7408c7af95ea52",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "e10",
+        "spans": [
+          [
+            0,
+            6
+          ]
+        ]
+      }
+    ],
+    "outcome": "allow",
+    "replies": [
+      {
+        "cooldown_secs": 30,
+        "rule_id": "e10",
+        "text": "Read #rules first.",
+        "visibility": "everyone"
+      }
+    ],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::conditions are ANDed: trusted role negated": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "4f4a9410ffcdf895",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::conditions are ANDed: untrusted and unverified": {
+    "actions": [
+      {
+        "rule_id": "e4",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "4f4a9410ffcdf895",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "e4",
+        "spans": [
+          [
+            0,
+            5
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "kind": "keywords",
+      "rule_id": "e4",
+      "rule_name": "Delta for untrusted unverified"
+    },
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::conditions are ANDed: verified": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "4f4a9410ffcdf895",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::flag-only rule on receipt: alert, nothing hidden": {
+    "actions": [],
+    "alert": true,
+    "fail_closed": [],
+    "fingerprint": "5cc10d9143b2cff0",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "e5",
+        "spans": [
+          [
+            0,
+            4
+          ]
+        ]
+      }
+    ],
+    "outcome": "flag",
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::flag-only rule: the sender is not blocked": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "5cc10d9143b2cff0",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "e5",
+        "spans": [
+          [
+            0,
+            4
+          ]
+        ]
+      }
+    ],
+    "outcome": "flag",
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::hide-only rule on receipt: hidden and alerted": {
+    "actions": [],
+    "alert": true,
+    "fail_closed": [],
+    "fingerprint": "6397a1438f969818",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "e6",
+        "spans": [
+          [
+            0,
+            3
+          ]
+        ]
+      }
+    ],
+    "outcome": "hide",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "kind": "keywords",
+      "rule_id": "e6",
+      "rule_name": "Eta hides"
+    },
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::hide-only rule: the sender can send": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "6397a1438f969818",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "e6",
+        "spans": [
+          [
+            0,
+            3
+          ]
+        ]
+      }
+    ],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::member age condition: joined 1 day ago": {
+    "actions": [
+      {
+        "rule_id": "e3",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "be9d587defa1f0c0",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "e3",
+        "spans": [
+          [
+            0,
+            5
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "kind": "keywords",
+      "rule_id": "e3",
+      "rule_name": "Gamma for new members"
+    },
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::member age condition: joined 30 days ago": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "be9d587defa1f0c0",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::member age unknown: the rule still applies (missing facts never exempt anyone)": {
+    "actions": [
+      {
+        "rule_id": "e3",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "be9d587defa1f0c0",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "e3",
+        "spans": [
+          [
+            0,
+            5
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "kind": "keywords",
+      "rule_id": "e3",
+      "rule_name": "Gamma for new members"
+    },
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::only-you reply from a regex trigger": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "375d8089619efffd",
+    "hits": [
+      {
+        "detail": "pattern",
+        "rule_id": "e10b",
+        "spans": [
+          [
+            0,
+            7
+          ]
+        ]
+      }
+    ],
+    "outcome": "allow",
+    "replies": [
+      {
+        "cooldown_secs": 0,
+        "rule_id": "e10b",
+        "text": "Ask in #help.",
+        "visibility": "only_you"
+      }
+    ],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::other roles are not exempt": {
+    "actions": [
+      {
+        "rule_id": "e2",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "f44e64e75f3948e9",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "e2",
+        "spans": [
+          [
+            0,
+            4
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "kind": "keywords",
+      "rule_id": "e2",
+      "rule_name": "Beta, mods exempt"
+    },
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::pre-send carries only a self-report": {
+    "actions": [
+      {
+        "rule_id": "e7",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "973e223542ffe23e",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "e7",
+        "spans": [
+          [
+            0,
+            5
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "kind": "keywords",
+      "rule_id": "e7",
+      "rule_name": "Theta punishes"
+    },
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::regex trigger is anchored: no reply": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "9d1ebcd6b6048c7f",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::the verdict carries the rule set version": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "2d711642b726b044",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::the verifier does not post replies": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "7d7408c7af95ea52",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::verifier with kick/ban enabled by the owner": {
+    "actions": [
+      {
+        "params": {
+          "secs": 600
+        },
+        "rule_id": "e7",
+        "type": "timeout"
+      },
+      {
+        "rule_id": "e7",
+        "type": "delete"
+      },
+      {
+        "params": {
+          "reason": "language"
+        },
+        "rule_id": "e7",
+        "type": "warn"
+      },
+      {
+        "rule_id": "e7",
+        "type": "kick"
+      },
+      {
+        "params": {
+          "delete_hours": 1
+        },
+        "rule_id": "e7",
+        "type": "ban"
+      }
+    ],
+    "alert": true,
+    "fail_closed": [],
+    "fingerprint": "973e223542ffe23e",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "e7",
+        "spans": [
+          [
+            0,
+            5
+          ]
+        ]
+      }
+    ],
+    "outcome": "hide",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "kind": "keywords",
+      "rule_id": "e7",
+      "rule_name": "Theta punishes"
+    },
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::verifier: an administrator likewise": {
+    "actions": [
+      {
+        "rule_id": "e7",
+        "type": "delete"
+      }
+    ],
+    "alert": true,
+    "fail_closed": [],
+    "fingerprint": "973e223542ffe23e",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "e7",
+        "spans": [
+          [
+            0,
+            5
+          ]
+        ]
+      }
+    ],
+    "outcome": "hide",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "kind": "keywords",
+      "rule_id": "e7",
+      "rule_name": "Theta punishes"
+    },
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::verifier: server actions, but kick and ban stay off unless the owner enabled them": {
+    "actions": [
+      {
+        "params": {
+          "secs": 600
+        },
+        "rule_id": "e7",
+        "type": "timeout"
+      },
+      {
+        "rule_id": "e7",
+        "type": "delete"
+      },
+      {
+        "params": {
+          "reason": "language"
+        },
+        "rule_id": "e7",
+        "type": "warn"
+      }
+    ],
+    "alert": true,
+    "fail_closed": [],
+    "fingerprint": "973e223542ffe23e",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "e7",
+        "spans": [
+          [
+            0,
+            5
+          ]
+        ]
+      }
+    ],
+    "outcome": "hide",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "kind": "keywords",
+      "rule_id": "e7",
+      "rule_name": "Theta punishes"
+    },
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-engine.json::verifier: the owner is exempt from punishment but not from deletion": {
+    "actions": [
+      {
+        "rule_id": "e7",
+        "type": "delete"
+      }
+    ],
+    "alert": true,
+    "fail_closed": [],
+    "fingerprint": "973e223542ffe23e",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "e7",
+        "spans": [
+          [
+            0,
+            5
+          ]
+        ]
+      }
+    ],
+    "outcome": "hide",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "kind": "keywords",
+      "rule_id": "e7",
+      "rule_name": "Theta punishes"
+    },
+    "replies": [],
+    "rule_set_version": 7,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::Cyrillic and Greek look-alikes": {
+    "actions": [
+      {
+        "rule_id": "k1",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "31e21b533b0990e8",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "k1",
+        "spans": [
+          [
+            0,
+            4
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "explanation": "We had a spam wave.",
+      "kind": "keywords",
+      "rule_id": "k1",
+      "rule_name": "Scam words"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::a 120,000 character message is evaluated as head and tail windows; spans are dropped": {
+    "actions": [
+      {
+        "rule_id": "k1",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "7590f5da6d994047",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "k1",
+        "spans": []
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "explanation": "We had a spam wave.",
+      "kind": "keywords",
+      "rule_id": "k1",
+      "rule_name": "Scam words"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": true
+  },
+  "eval-keywords.json::a hit at the start of an oversize message survives truncation": {
+    "actions": [
+      {
+        "rule_id": "k1",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "4d951dd1f71486b2",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "k1",
+        "spans": []
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "explanation": "We had a spam wave.",
+      "kind": "keywords",
+      "rule_id": "k1",
+      "rule_name": "Scam words"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": true
+  },
+  "eval-keywords.json::a hyphen is not whitespace": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "79fb20241443d3f1",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::accented letters fold to base letters": {
+    "actions": [
+      {
+        "rule_id": "k1",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "de5d4b32ca829a6e",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "k1",
+        "spans": [
+          [
+            0,
+            4
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "explanation": "We had a spam wave.",
+      "kind": "keywords",
+      "rule_id": "k1",
+      "rule_name": "Scam words"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::case and punctuation do not matter": {
+    "actions": [
+      {
+        "rule_id": "k1",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "0e1d7b71af0dbac1",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "k1",
+        "spans": [
+          [
+            0,
+            4
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "explanation": "We had a spam wave.",
+      "kind": "keywords",
+      "rule_id": "k1",
+      "rule_name": "Scam words"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::combining marks are stripped": {
+    "actions": [
+      {
+        "rule_id": "k1",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "de5d4b32ca829a6e",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "k1",
+        "spans": [
+          [
+            0,
+            6
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "explanation": "We had a spam wave.",
+      "kind": "keywords",
+      "rule_id": "k1",
+      "rule_name": "Scam words"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::empty text": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::fullwidth letters": {
+    "actions": [
+      {
+        "rule_id": "k1",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "de5d4b32ca829a6e",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "k1",
+        "spans": [
+          [
+            0,
+            4
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "explanation": "We had a spam wave.",
+      "kind": "keywords",
+      "rule_id": "k1",
+      "rule_name": "Scam words"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::leading wildcard": {
+    "actions": [
+      {
+        "rule_id": "k1",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "23f7d9b766c7cb72",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "k1",
+        "spans": [
+          [
+            9,
+            12
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "explanation": "We had a spam wave.",
+      "kind": "keywords",
+      "rule_id": "k1",
+      "rule_name": "Scam words"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::leading wildcard keeps the right boundary": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "0de0984d54765ba6",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::leetspeak is off unless the rule asks": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "f0aa1f29563280a4",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::leetspeak rule": {
+    "actions": [
+      {
+        "rule_id": "k2",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "5a9fb6f8b6c1e0cc",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "k2",
+        "spans": [
+          [
+            10,
+            16
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "kind": "keywords",
+      "rule_id": "k2",
+      "rule_name": "Casino (leet)"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::no text field at all": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::no-norm rule: spaced letters are not seen": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "6d5ebe9a9fd9f63b",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::no-norm rule: stretched letters are not seen": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "e63cc4461750e8e3",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::norm: a 3-letter word is never matched spaced apart": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "189901e2e5c6b9dd",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::norm: a lone letter is not a stretched double letter": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "1b5a6f8f2abac45a",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::norm: a real double letter still matches, stretched and spaced": {
+    "actions": [
+      {
+        "rule_id": "k5",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "152a429746b0c090",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "k5",
+        "spans": [
+          [
+            0,
+            7
+          ],
+          [
+            12,
+            19
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "kind": "keywords",
+      "rule_id": "k5",
+      "rule_name": "Stretched and spaced (params.norm, engine generation 2)"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::norm: letters spaced apart, with a span over the original text": {
+    "actions": [
+      {
+        "rule_id": "k5",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "7e22aa31292d7a1b",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "k5",
+        "spans": [
+          [
+            3,
+            12
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "kind": "keywords",
+      "rule_id": "k5",
+      "rule_name": "Stretched and spaced (params.norm, engine generation 2)"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::norm: spaced with dots and dashes": {
+    "actions": [
+      {
+        "rule_id": "k5",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "86686584c42b3859",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "k5",
+        "spans": [
+          [
+            0,
+            9
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "kind": "keywords",
+      "rule_id": "k5",
+      "rule_name": "Stretched and spaced (params.norm, engine generation 2)"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::norm: stretched letters": {
+    "actions": [
+      {
+        "rule_id": "k5",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "e63cc4461750e8e3",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "k5",
+        "spans": [
+          [
+            0,
+            8
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "kind": "keywords",
+      "rule_id": "k5",
+      "rule_name": "Stretched and spaced (params.norm, engine generation 2)"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::norm: whole word still applies to the stretched form": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "cd65cc804de551b8",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::owner and admin are NOT exempt from content blocking": {
+    "actions": [
+      {
+        "rule_id": "k1",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "de5d4b32ca829a6e",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "k1",
+        "spans": [
+          [
+            0,
+            4
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "explanation": "We had a spam wave.",
+      "kind": "keywords",
+      "rule_id": "k1",
+      "rule_name": "Scam words"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::phrase with irregular whitespace": {
+    "actions": [
+      {
+        "rule_id": "k1",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "ba25ea7bc81e0705",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "k1",
+        "spans": [
+          [
+            4,
+            18
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "explanation": "We had a spam wave.",
+      "kind": "keywords",
+      "rule_id": "k1",
+      "rule_name": "Scam words"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::plain hit blocks with the author's explanation": {
+    "actions": [
+      {
+        "rule_id": "k1",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "161acaaea40eba51",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "k1",
+        "spans": [
+          [
+            10,
+            14
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "explanation": "We had a spam wave.",
+      "kind": "keywords",
+      "rule_id": "k1",
+      "rule_name": "Scam words"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::receivers hide instead of block, and alert the mods": {
+    "actions": [],
+    "alert": true,
+    "fail_closed": [],
+    "fingerprint": "8dbbc96d6ce0cb57",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "k1",
+        "spans": [
+          [
+            2,
+            6
+          ]
+        ]
+      }
+    ],
+    "outcome": "hide",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "explanation": "We had a spam wave.",
+      "kind": "keywords",
+      "rule_id": "k1",
+      "rule_name": "Scam words"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::soft hyphen and tag characters": {
+    "actions": [
+      {
+        "rule_id": "k1",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "de5d4b32ca829a6e",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "k1",
+        "spans": [
+          [
+            0,
+            7
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "explanation": "We had a spam wave.",
+      "kind": "keywords",
+      "rule_id": "k1",
+      "rule_name": "Scam words"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::span covers the original characters of a folded match": {
+    "actions": [
+      {
+        "rule_id": "k1",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "9b3d2959ee210058",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "k1",
+        "spans": [
+          [
+            2,
+            6
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "explanation": "We had a spam wave.",
+      "kind": "keywords",
+      "rule_id": "k1",
+      "rule_name": "Scam words"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::span offsets are UTF-16 code units of the ORIGINAL text": {
+    "actions": [
+      {
+        "rule_id": "k1",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "e765fee0742f78d4",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "k1",
+        "spans": [
+          [
+            3,
+            7
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "explanation": "We had a spam wave.",
+      "kind": "keywords",
+      "rule_id": "k1",
+      "rule_name": "Scam words"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::substring rule (whole_word false)": {
+    "actions": [
+      {
+        "rule_id": "k4",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "edf63222e9ea2093",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "k4",
+        "spans": [
+          [
+            2,
+            6
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "kind": "keywords",
+      "rule_id": "k4",
+      "rule_name": "Substring words"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::test mode logs a hit and changes nothing": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "51f5c214bea3a196",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "k3",
+        "spans": [
+          [
+            6,
+            14
+          ]
+        ]
+      }
+    ],
+    "truncated": false
+  },
+  "eval-keywords.json::test mode on receipt: no hide, no alert": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "51f5c214bea3a196",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "k3",
+        "spans": [
+          [
+            6,
+            14
+          ]
+        ]
+      }
+    ],
+    "truncated": false
+  },
+  "eval-keywords.json::the leet rule still matches plain text": {
+    "actions": [
+      {
+        "rule_id": "k2",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "405e6e0273215dab",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "k2",
+        "spans": [
+          [
+            0,
+            6
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "kind": "keywords",
+      "rule_id": "k2",
+      "rule_name": "Casino (leet)"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::the unscanned middle of an oversize message: receivers flag it for the mods instead of passing it": {
+    "actions": [],
+    "alert": true,
+    "fail_closed": [],
+    "fingerprint": "fc851990d86cfb13",
+    "hits": [],
+    "outcome": "flag",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": true
+  },
+  "eval-keywords.json::the unscanned middle of an oversize message: the sender is not blocked": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "fc851990d86cfb13",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": true
+  },
+  "eval-keywords.json::trailing wildcard": {
+    "actions": [
+      {
+        "rule_id": "k1",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "3c0823a02ffa913f",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "k1",
+        "spans": [
+          [
+            9,
+            13
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "explanation": "We had a spam wave.",
+      "kind": "keywords",
+      "rule_id": "k1",
+      "rule_name": "Scam words"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::whole word: a longer word is not a hit": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "caa65c61d01759c0",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-keywords.json::zero-width characters inside the word": {
+    "actions": [
+      {
+        "rule_id": "k1",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "de5d4b32ca829a6e",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "k1",
+        "spans": [
+          [
+            0,
+            7
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "explanation": "We had a spam wave.",
+      "kind": "keywords",
+      "rule_id": "k1",
+      "rule_name": "Scam words"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-links.json::a different domain that merely ends the same is fine": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "7bf378813544ad1e",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-links.json::a plain telegram profile is not an invite": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "ccbb3b7bbdb749f9",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-links.json::allow-only channel allows listed sites and subdomains": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "5be5c726960bc412",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-links.json::allow-only channel allows no-link messages": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "2cf24dba5fb0a30e",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-links.json::allow-only channel blocks other sites": {
+    "actions": [
+      {
+        "rule_id": "l4",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "74c11748c5968040",
+    "hits": [
+      {
+        "detail": "link",
+        "rule_id": "l4",
+        "spans": [
+          [
+            0,
+            24
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "Links aren't allowed here.",
+      "kind": "links",
+      "rule_id": "l4",
+      "rule_name": "Approved links only"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-links.json::an email address is not a link": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "b057400ca9037c70",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-links.json::an unrelated link is fine in a normal channel": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "74c11748c5968040",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-links.json::another discord URL is not an invite": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "5ebd18b1a5337355",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-links.json::denied domain, bare": {
+    "actions": [
+      {
+        "rule_id": "l2",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "90961157eb8aadc4",
+    "hits": [
+      {
+        "detail": "denied_domain",
+        "rule_id": "l2",
+        "spans": [
+          [
+            6,
+            14
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "Links to that site aren't allowed here.",
+      "kind": "links",
+      "rule_id": "l2",
+      "rule_name": "Bad domains"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-links.json::denied domain, subdomain and upper case": {
+    "actions": [
+      {
+        "rule_id": "l2",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "2a8085f91867b570",
+    "hits": [
+      {
+        "detail": "denied_domain",
+        "rule_id": "l2",
+        "spans": [
+          [
+            0,
+            22
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "Links to that site aren't allowed here.",
+      "kind": "links",
+      "rule_id": "l2",
+      "rule_name": "Bad domains"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-links.json::discord.com/invite with scheme": {
+    "actions": [
+      {
+        "rule_id": "l1",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "2f4d5856e213e4fd",
+    "hits": [
+      {
+        "detail": "invite",
+        "rule_id": "l1",
+        "spans": [
+          [
+            0,
+            30
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "Invite links to other servers aren't allowed here.",
+      "explanation": "Ask a mod if you want to share a server.",
+      "kind": "links",
+      "rule_id": "l1",
+      "rule_name": "No invite links"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-links.json::discord.gg invite": {
+    "actions": [
+      {
+        "rule_id": "l1",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "1b10994734ed0c4b",
+    "hits": [
+      {
+        "detail": "invite",
+        "rule_id": "l1",
+        "spans": [
+          [
+            5,
+            22
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "Invite links to other servers aren't allowed here.",
+      "explanation": "Ask a mod if you want to share a server.",
+      "kind": "links",
+      "rule_id": "l1",
+      "rule_name": "No invite links"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-links.json::file names and versions are not links": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "630e98f47d9a6aee",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-links.json::in brackets and at the end of a sentence": {
+    "actions": [
+      {
+        "rule_id": "l2",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "d5909e66be8e9d7d",
+    "hits": [
+      {
+        "detail": "denied_domain",
+        "rule_id": "l2",
+        "spans": [
+          [
+            5,
+            13
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "Links to that site aren't allowed here.",
+      "kind": "links",
+      "rule_id": "l2",
+      "rule_name": "Bad domains"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-links.json::internationalised host is flagged, not blocked": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "427e20bade5f6499",
+    "hits": [
+      {
+        "detail": "idn_link",
+        "rule_id": "l3",
+        "spans": [
+          [
+            4,
+            22
+          ]
+        ]
+      }
+    ],
+    "outcome": "flag",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-links.json::look-alike host (Cyrillic i) folds to the real one": {
+    "actions": [
+      {
+        "rule_id": "l1",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "95c4a78d2be3cf35",
+    "hits": [
+      {
+        "detail": "invite",
+        "rule_id": "l1",
+        "spans": [
+          [
+            0,
+            22
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "Invite links to other servers aren't allowed here.",
+      "explanation": "Ask a mod if you want to share a server.",
+      "kind": "links",
+      "rule_id": "l1",
+      "rule_name": "No invite links"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-links.json::port and path": {
+    "actions": [
+      {
+        "rule_id": "l2",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "3bdc98de93669cac",
+    "hits": [
+      {
+        "detail": "denied_domain",
+        "rule_id": "l2",
+        "spans": [
+          [
+            0,
+            30
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "Links to that site aren't allowed here.",
+      "kind": "links",
+      "rule_id": "l2",
+      "rule_name": "Bad domains"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-links.json::receivers hide a denied link and alert": {
+    "actions": [],
+    "alert": true,
+    "fail_closed": [],
+    "fingerprint": "1867b49abe26b512",
+    "hits": [
+      {
+        "detail": "denied_domain",
+        "rule_id": "l2",
+        "spans": [
+          [
+            0,
+            8
+          ]
+        ]
+      }
+    ],
+    "outcome": "hide",
+    "reason": {
+      "default_text": "Links to that site aren't allowed here.",
+      "kind": "links",
+      "rule_id": "l2",
+      "rule_name": "Bad domains"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-links.json::span of the link in the original text": {
+    "actions": [
+      {
+        "rule_id": "l2",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "582634e06f28871e",
+    "hits": [
+      {
+        "detail": "denied_domain",
+        "rule_id": "l2",
+        "spans": [
+          [
+            3,
+            11
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "Links to that site aren't allowed here.",
+      "kind": "links",
+      "rule_id": "l2",
+      "rule_name": "Bad domains"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-links.json::telegram join link": {
+    "actions": [
+      {
+        "rule_id": "l1",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "cd0fc4a68c4cb8ac",
+    "hits": [
+      {
+        "detail": "invite",
+        "rule_id": "l1",
+        "spans": [
+          [
+            0,
+            12
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "Invite links to other servers aren't allowed here.",
+      "explanation": "Ask a mod if you want to share a server.",
+      "kind": "links",
+      "rule_id": "l1",
+      "rule_name": "No invite links"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-links.json::the allowed invite code passes": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "9d82a246b74a3563",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-links.json::two hits: the first rule is the reason": {
+    "actions": [
+      {
+        "rule_id": "l1",
+        "type": "self_report"
+      },
+      {
+        "rule_id": "l2",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "d02d8561328e5667",
+    "hits": [
+      {
+        "detail": "invite",
+        "rule_id": "l1",
+        "spans": [
+          [
+            0,
+            12
+          ]
+        ]
+      },
+      {
+        "detail": "denied_domain",
+        "rule_id": "l2",
+        "spans": [
+          [
+            17,
+            25
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "Invite links to other servers aren't allowed here.",
+      "explanation": "Ask a mod if you want to share a server.",
+      "kind": "links",
+      "rule_id": "l1",
+      "rule_name": "No invite links"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "eval-links.json::userinfo trick: the real host is after the @": {
+    "actions": [
+      {
+        "rule_id": "l2",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "f8106ee5a914fcfa",
+    "hits": [
+      {
+        "detail": "denied_domain",
+        "rule_id": "l2",
+        "spans": [
+          [
+            0,
+            33
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "Links to that site aren't allowed here.",
+      "kind": "links",
+      "rule_id": "l2",
+      "rule_name": "Bad domains"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "lists.json::list not supplied (keys still syncing): the sender waits, it is not let through": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [
+      {
+        "reason": "list_unavailable",
+        "requires": "",
+        "rule_id": "r-list"
+      }
+    ],
+    "fingerprint": "e183e32d73633ce3",
+    "hits": [],
+    "outcome": "fail_closed",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "lists.json::list supplied and matching: clean message": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "e183e32d73633ce3",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "lists.json::list supplied and matching: hit": {
+    "actions": [
+      {
+        "rule_id": "r-list",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "911c137a7ab2a5ad",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "r-list",
+        "spans": [
+          [
+            4,
+            14
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "explanation": "Be kind.",
+      "kind": "keywords",
+      "rule_id": "r-list",
+      "rule_name": "Harassment list"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "lists.json::list supplied and matching: phrase": {
+    "actions": [
+      {
+        "rule_id": "r-list",
+        "type": "self_report"
+      }
+    ],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "eddba6ef2ed0cc88",
+    "hits": [
+      {
+        "detail": "word_list",
+        "rule_id": "r-list",
+        "spans": [
+          [
+            9,
+            24
+          ]
+        ]
+      }
+    ],
+    "outcome": "block",
+    "reason": {
+      "default_text": "That message includes a word that isn't allowed here.",
+      "explanation": "Be kind.",
+      "kind": "keywords",
+      "rule_id": "r-list",
+      "rule_name": "Harassment list"
+    },
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "lists.json::list that does not match the signed hash is treated as missing": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [
+      {
+        "reason": "list_unavailable",
+        "requires": "",
+        "rule_id": "r-list"
+      }
+    ],
+    "fingerprint": "c8dee78f8c7b466c",
+    "hits": [],
+    "outcome": "fail_closed",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [],
+    "test_hits": [],
+    "truncated": false
+  },
+  "lists.json::receivers skip a rule whose list is unavailable": {
+    "actions": [],
+    "alert": false,
+    "fail_closed": [],
+    "fingerprint": "4b64a4ca3a9b5fe3",
+    "hits": [],
+    "outcome": "allow",
+    "replies": [],
+    "rule_set_version": 1,
+    "skipped": [
+      {
+        "reason": "list_missing",
+        "rule_id": "r-list"
+      }
+    ],
+    "test_hits": [],
+    "truncated": false
+  }
+}

@@ -70,6 +70,11 @@ export interface InvitePreview {
     server_icon: string | null;
     server_icon_key_b64: string | null;
     server_icon_nonce_b64: string | null;
+    /** The server's banner: public by design, the same trade as the icon (`GET /invites/:code/preview` sends the attachment with its
+     *  key + nonce, and a stranger may download it). Optional because a cached answer from an older API has none. */
+    server_banner?: string | null;
+    server_banner_key_b64?: string | null;
+    server_banner_nonce_b64?: string | null;
     member_count: number;
     expires_at: string | null;
     uses?: number;
@@ -92,6 +97,9 @@ export function useInvitePreview(code: string, token: string | null, servers: Se
         const hit = inviteLookup.peek<InvitePreview>(code);
         return hit?.kind === 'valid' ? 'valid' : hit?.kind === 'gone' ? 'invalid' : 'loading';
     });
+    /** The code `preview` / `state` belong to. A caller whose `code` changes (the + dialog: Back, then a different link) would otherwise
+     *  see the OLD server for one render, until the effect below resets; that frame reads as loading instead. */
+    const [dataCode, setDataCode] = useState(code);
     const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const attemptRef = useRef(0);
     // Flips true on cleanup (code/token change, or unmount) so a lookup or
@@ -146,6 +154,7 @@ export function useInvitePreview(code: string, token: string | null, servers: Se
     useEffect(() => {
         if (!enabled) return;
         attemptRef.current = 0;
+        setDataCode(code);
         const hit = inviteLookup.peek<InvitePreview>(code);
         if (hit?.kind === 'valid') { setPreview(hit.data); setState('valid'); }
         else { setPreview(null); setState(hit?.kind === 'gone' ? 'invalid' : 'loading'); }
@@ -176,5 +185,6 @@ export function useInvitePreview(code: string, token: string | null, servers: Se
         void load(true);
     }, [load]);
 
-    return { preview, state, reload };
+    const current = dataCode === code;
+    return { preview: current ? preview : null, state: current ? state : 'loading' as InvitePreviewState, reload };
 }

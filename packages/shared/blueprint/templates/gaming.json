@@ -1,0 +1,771 @@
+{
+  "schema": "cipherline.blueprint/v1",
+  "meta": {
+    "title": "Gaming community",
+    "description": "Games, looking-for-group and voice squads, with raid and invite-spam protection switched on from the start.",
+    "template": {
+      "id": "gaming",
+      "version": "1.0.0"
+    },
+    "features": [
+      "structure@1",
+      "safety@1",
+      "mod@1",
+      "rules@1",
+      "automations@1",
+      "role_menus@1",
+      "welcome@1",
+      "logs@1",
+      "info_cards@1"
+    ]
+  },
+  "server": {
+    "name": "Gaming community",
+    "description": "Channels, a role picker and protection for a gaming server.",
+    "default_notification_level": "mentions",
+    "system_channel": "c:welcome"
+  },
+  "structure": {
+    "everyone_permissions": [
+      "VIEW_CHANNEL",
+      "SEND_MESSAGES",
+      "READ_MESSAGE_HISTORY",
+      "ADD_REACTIONS",
+      "EMBED_LINKS",
+      "ATTACH_FILES",
+      "CHANGE_NICKNAME",
+      "CONNECT",
+      "START_CALLS",
+      "SPEAK",
+      "VIDEO",
+      "ANNOTATE",
+      "SCREEN_SHARE",
+      "CREATE_INVITE"
+    ],
+    "roles": [
+      {
+        "ref": "r:admin",
+        "name": "Admin",
+        "color": "#e5484d",
+        "hoisted": true,
+        "mentionable": false,
+        "permissions": [
+          "MANAGE_SERVER",
+          "MANAGE_ROLES",
+          "MANAGE_CHANNELS",
+          "MENTION_EVERYONE",
+          "STYLE_MESSAGES",
+          "MANAGE_EMOJIS",
+          "SAVE_MESSAGES",
+          "CREATE_INVITE",
+          "KICK_MEMBERS",
+          "BAN_MEMBERS",
+          "MUTE_MEMBERS",
+          "MANAGE_MESSAGES",
+          "MANAGE_NICKNAMES",
+          "VIEW_AUDIT_LOG",
+          "MODERATE_CALL_MEDIA",
+          "MANAGE_CALL_MEMBERS"
+        ],
+        "position": 9000
+      },
+      {
+        "ref": "r:mods",
+        "name": "Mods",
+        "color": "#3b82f6",
+        "hoisted": true,
+        "mentionable": false,
+        "permissions": [
+          "KICK_MEMBERS",
+          "BAN_MEMBERS",
+          "MUTE_MEMBERS",
+          "MANAGE_MESSAGES",
+          "MANAGE_NICKNAMES",
+          "VIEW_AUDIT_LOG",
+          "MODERATE_CALL_MEDIA",
+          "MANAGE_CALL_MEMBERS"
+        ],
+        "position": 8000
+      },
+      {
+        "ref": "r:regular",
+        "name": "Regular",
+        "color": "#f5a524",
+        "hoisted": true,
+        "mentionable": false,
+        "permissions": [],
+        "position": 3000
+      },
+      {
+        "ref": "r:shooters",
+        "name": "Shooters",
+        "color": "#ef4444",
+        "hoisted": false,
+        "mentionable": true,
+        "permissions": [],
+        "position": 2500
+      },
+      {
+        "ref": "r:rpg-and-adventure",
+        "name": "RPG and adventure",
+        "color": "#8b5cf6",
+        "hoisted": false,
+        "mentionable": true,
+        "permissions": [],
+        "position": 2400
+      },
+      {
+        "ref": "r:strategy",
+        "name": "Strategy",
+        "color": "#0ea5e9",
+        "hoisted": false,
+        "mentionable": true,
+        "permissions": [],
+        "position": 2300
+      },
+      {
+        "ref": "r:survival-and-sandbox",
+        "name": "Survival and sandbox",
+        "color": "#22c55e",
+        "hoisted": false,
+        "mentionable": true,
+        "permissions": [],
+        "position": 2200
+      },
+      {
+        "ref": "r:sports-and-racing",
+        "name": "Sports and racing",
+        "color": "#f97316",
+        "hoisted": false,
+        "mentionable": true,
+        "permissions": [],
+        "position": 2100
+      },
+      {
+        "ref": "r:lfg",
+        "name": "LFG",
+        "color": "#14b8a6",
+        "hoisted": false,
+        "mentionable": true,
+        "permissions": [],
+        "position": 1500
+      },
+      {
+        "ref": "r:member",
+        "name": "Member",
+        "color": null,
+        "hoisted": false,
+        "mentionable": false,
+        "permissions": [],
+        "position": 1000
+      }
+    ],
+    "categories": [
+      {
+        "ref": "k:start-here",
+        "name": "START HERE",
+        "kind": "text",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "k:community",
+        "name": "COMMUNITY",
+        "kind": "text",
+        "position": 2000,
+        "overrides": []
+      },
+      {
+        "ref": "k:games",
+        "name": "GAMES",
+        "kind": "text",
+        "position": 3000,
+        "overrides": []
+      },
+      {
+        "ref": "k:voice",
+        "name": "VOICE",
+        "kind": "huddle",
+        "position": 4000,
+        "overrides": []
+      },
+      {
+        "ref": "k:staff",
+        "name": "STAFF",
+        "kind": "text",
+        "position": 5000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "VIEW_CHANNEL"
+            ]
+          },
+          {
+            "subject": "r:mods",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:admin",
+            "allow": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      }
+    ],
+    "channels": [
+      {
+        "ref": "c:rules",
+        "name": "rules",
+        "kind": "text",
+        "category": "k:start-here",
+        "position": 1000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "SEND_MESSAGES"
+            ]
+          },
+          {
+            "subject": "r:admin",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:mods",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:announcements",
+        "name": "announcements",
+        "kind": "text",
+        "category": "k:start-here",
+        "position": 2000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "SEND_MESSAGES"
+            ]
+          },
+          {
+            "subject": "r:admin",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:mods",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:welcome",
+        "name": "welcome",
+        "kind": "text",
+        "category": "k:start-here",
+        "position": 3000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "SEND_MESSAGES"
+            ]
+          },
+          {
+            "subject": "r:admin",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          },
+          {
+            "subject": "r:mods",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:pick-your-roles",
+        "name": "pick-your-roles",
+        "kind": "text",
+        "category": "k:start-here",
+        "position": 4000,
+        "overrides": [
+          {
+            "subject": "r:everyone",
+            "allow": [],
+            "deny": [
+              "SEND_MESSAGES"
+            ]
+          },
+          {
+            "subject": "r:admin",
+            "allow": [
+              "SEND_MESSAGES"
+            ],
+            "deny": []
+          }
+        ]
+      },
+      {
+        "ref": "c:general",
+        "name": "general",
+        "kind": "text",
+        "category": "k:community",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "c:clips-and-media",
+        "name": "clips-and-media",
+        "kind": "text",
+        "category": "k:community",
+        "position": 2000,
+        "overrides": []
+      },
+      {
+        "ref": "c:looking-for-group",
+        "name": "looking-for-group",
+        "kind": "text",
+        "category": "k:community",
+        "position": 3000,
+        "overrides": []
+      },
+      {
+        "ref": "c:off-topic",
+        "name": "off-topic",
+        "kind": "text",
+        "category": "k:community",
+        "position": 4000,
+        "overrides": []
+      },
+      {
+        "ref": "c:shooters",
+        "name": "shooters",
+        "kind": "text",
+        "category": "k:games",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "c:rpg-and-adventure",
+        "name": "rpg-and-adventure",
+        "kind": "text",
+        "category": "k:games",
+        "position": 2000,
+        "overrides": []
+      },
+      {
+        "ref": "c:strategy",
+        "name": "strategy",
+        "kind": "text",
+        "category": "k:games",
+        "position": 3000,
+        "overrides": []
+      },
+      {
+        "ref": "c:survival-and-sandbox",
+        "name": "survival-and-sandbox",
+        "kind": "text",
+        "category": "k:games",
+        "position": 4000,
+        "overrides": []
+      },
+      {
+        "ref": "c:sports-and-racing",
+        "name": "sports-and-racing",
+        "kind": "text",
+        "category": "k:games",
+        "position": 5000,
+        "overrides": []
+      },
+      {
+        "ref": "c:lounge",
+        "name": "Lounge",
+        "kind": "huddle",
+        "category": "k:voice",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "c:squad-1",
+        "name": "Squad 1",
+        "kind": "huddle",
+        "category": "k:voice",
+        "position": 2000,
+        "member_limit": 5,
+        "overrides": []
+      },
+      {
+        "ref": "c:squad-2",
+        "name": "Squad 2",
+        "kind": "huddle",
+        "category": "k:voice",
+        "position": 3000,
+        "member_limit": 5,
+        "overrides": []
+      },
+      {
+        "ref": "c:mod-chat",
+        "name": "mod-chat",
+        "kind": "text",
+        "category": "k:staff",
+        "position": 1000,
+        "overrides": []
+      },
+      {
+        "ref": "c:mod-log",
+        "name": "mod-log",
+        "kind": "text",
+        "category": "k:staff",
+        "position": 2000,
+        "overrides": []
+      }
+    ]
+  },
+  "safety": {
+    "level": "balanced",
+    "server_kind": "community",
+    "rules": [
+      {
+        "title": "Be respectful"
+      },
+      {
+        "title": "No spam or self-promotion"
+      },
+      {
+        "title": "Keep it safe for work"
+      },
+      {
+        "title": "No cheats, exploits or account selling"
+      },
+      {
+        "title": "Use the right channel"
+      },
+      {
+        "title": "Mods have the final say"
+      }
+    ],
+    "rules_gate": true
+  },
+  "moderation": {
+    "ladder": {
+      "enabled": true,
+      "warn_expiry_days": 90,
+      "steps": [
+        {
+          "count": 3,
+          "within_days": 30,
+          "action": "timeout",
+          "duration_s": 3600
+        },
+        {
+          "count": 5,
+          "within_days": 30,
+          "action": "timeout",
+          "duration_s": 86400
+        },
+        {
+          "count": 7,
+          "within_days": 90,
+          "action": "ban",
+          "duration_s": 604800
+        }
+      ]
+    },
+    "protected_roles": {
+      "all": [
+        "r:admin",
+        "r:mods"
+      ]
+    }
+  },
+  "rules": {
+    "rules": [
+      {
+        "id": "preset.invite_links",
+        "name": "Block invite links",
+        "category": "protect",
+        "kind": "links",
+        "params": {
+          "mode": "deny",
+          "block_invites": true
+        },
+        "actions": [
+          {
+            "type": "block"
+          },
+          {
+            "type": "flag"
+          }
+        ]
+      },
+      {
+        "id": "preset.scam_links",
+        "name": "Block known scam and phishing links",
+        "category": "protect",
+        "kind": "links",
+        "params": {
+          "mode": "deny",
+          "lists": [
+            "preset.scam_domains"
+          ]
+        },
+        "actions": [
+          {
+            "type": "block"
+          },
+          {
+            "type": "flag"
+          }
+        ]
+      },
+      {
+        "id": "preset.mention_spam",
+        "name": "Limit mentions",
+        "category": "protect",
+        "kind": "mentions",
+        "params": {
+          "max": 5
+        },
+        "actions": [
+          {
+            "type": "block"
+          }
+        ],
+        "mode": "test"
+      },
+      {
+        "id": "preset.repeat_spam",
+        "name": "Block repeated messages",
+        "category": "protect",
+        "kind": "duplicate",
+        "params": {
+          "count": 3,
+          "window_secs": 60,
+          "min_chars": 4
+        },
+        "actions": [
+          {
+            "type": "block"
+          }
+        ],
+        "mode": "test"
+      },
+      {
+        "id": "rule.links_new_members",
+        "name": "Hold links from brand-new members",
+        "category": "protect",
+        "kind": "links",
+        "params": {
+          "mode": "allow",
+          "domains": []
+        },
+        "scope": {
+          "channels": "exclude",
+          "channel_ids": [
+            "c:general"
+          ]
+        },
+        "conditions": [
+          {
+            "type": "member_age",
+            "op": "lt",
+            "secs": 86400
+          }
+        ],
+        "actions": [
+          {
+            "type": "block"
+          }
+        ],
+        "explanation": "Links unlock after 1 day in the server.",
+        "mode": "test"
+      }
+    ],
+    "lists": [
+      {
+        "id": "preset.scam_domains",
+        "name": "Known scam sites",
+        "kind": "domains",
+        "source": "preset"
+      }
+    ]
+  },
+  "automations": [
+    {
+      "ref": "a:regular-after-100-messages",
+      "doc": {
+        "schema": "cipherline.automation/v1",
+        "name": "Regular after 100 messages",
+        "category": "activity",
+        "enabled": false,
+        "mode": "on",
+        "trigger": {
+          "kind": "activity_threshold",
+          "metric": "messages",
+          "at": 100
+        },
+        "conditions": [],
+        "actions": [
+          {
+            "type": "add_role",
+            "role_id": "r:regular"
+          }
+        ]
+      }
+    },
+    {
+      "ref": "a:squad-1-call-ping",
+      "doc": {
+        "schema": "cipherline.automation/v1",
+        "name": "Squad 1 call ping",
+        "category": "notify",
+        "enabled": false,
+        "mode": "on",
+        "trigger": {
+          "kind": "call_started",
+          "channel_id": "c:squad-1"
+        },
+        "conditions": [],
+        "actions": [
+          {
+            "type": "send_notice",
+            "kind": "call_ping",
+            "to_role_id": "r:lfg"
+          }
+        ]
+      }
+    }
+  ],
+  "role_menus": [
+    {
+      "ref": "m:your-games",
+      "menu": {
+        "name": "Your games",
+        "channel_id": "c:pick-your-roles",
+        "mode": "multi",
+        "blocked_role_ids": [],
+        "also_remove_role_ids": [],
+        "paused": false,
+        "options": [
+          {
+            "id": "shooters",
+            "role_id": "r:shooters",
+            "label": "Shooters",
+            "emoji": "🎯"
+          },
+          {
+            "id": "rpg",
+            "role_id": "r:rpg-and-adventure",
+            "label": "RPG and adventure",
+            "emoji": "🗡️"
+          },
+          {
+            "id": "strategy",
+            "role_id": "r:strategy",
+            "label": "Strategy",
+            "emoji": "♟️"
+          },
+          {
+            "id": "survival",
+            "role_id": "r:survival-and-sandbox",
+            "label": "Survival and sandbox",
+            "emoji": "🏕️"
+          },
+          {
+            "id": "sports",
+            "role_id": "r:sports-and-racing",
+            "label": "Sports and racing",
+            "emoji": "🏁"
+          }
+        ]
+      }
+    },
+    {
+      "ref": "m:lfg-pings",
+      "menu": {
+        "name": "LFG pings",
+        "channel_id": "c:pick-your-roles",
+        "mode": "multi",
+        "blocked_role_ids": [],
+        "also_remove_role_ids": [],
+        "paused": false,
+        "options": [
+          {
+            "id": "lfg",
+            "role_id": "r:lfg",
+            "label": "Ping me for group invites",
+            "emoji": "📣"
+          }
+        ]
+      }
+    }
+  ],
+  "welcome": {
+    "channel": "c:welcome",
+    "card_text": "Welcome! Read the rules, pick your games in #pick-your-roles, then say hi in #general.",
+    "notice": true,
+    "starting_roles": [
+      "r:member"
+    ],
+    "after": "rules"
+  },
+  "logs": {
+    "mod_log_channel": "c:mod-log",
+    "categories": {
+      "moderation": true,
+      "invites": false,
+      "safety": true
+    },
+    "include_automated": true
+  },
+  "info_cards": [
+    {
+      "ref": "i:welcome",
+      "channel": "c:welcome",
+      "pin": "top",
+      "card": {
+        "title": "Welcome to the server",
+        "body": "Read #rules, pick your games, then jump into #general. Looking for a squad? Use #looking-for-group.",
+        "color": "#3b82f6",
+        "buttons": [
+          {
+            "kind": "role_menu",
+            "label": "Pick your games",
+            "menu_id": "m:your-games"
+          }
+        ]
+      },
+      "fallback_text": "Welcome to the server\nRead #rules, pick your games, then jump into #general. Looking for a squad? Use #looking-for-group."
+    }
+  ]
+}

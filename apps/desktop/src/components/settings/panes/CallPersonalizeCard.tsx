@@ -154,7 +154,7 @@ export const CallPersonalizeCard: React.FC = () => {
 
     return (
         <SettingsDisclosure
-            id="personalize.calls" variant="card" title="Calls" summary={summary}
+            id="personalize.calls" variant="card" title="Calls" summary={summary} defaultOpen
             labels={['Calls', 'Speaking ring', 'Entrance sound', 'Custom entrance sound']}
         >
             <p className="su-hint" style={{ margin: '0 0 4px' }}>

@@ -1,8 +1,11 @@
 import React, { useRef, useState } from 'react';
+import { friendPauseView } from '../utils/modState/joinStates';
+import { useCountdown } from '../hooks/useCountdown';
+import { ModStateHint } from './modstate/ModState';
 import axios from 'axios';
 import { API_BASE } from '../constants';
 import { useAuth } from '../contexts/AuthContext';
-import { UserPlus, CheckCircle2, Bell } from 'lucide-react';
+import { UserPlus, CheckCircle2, Bell, Clock } from 'lucide-react';
 import { useModalExit } from '../hooks/useModalExit';
 import { parseUserTag } from '@cipherline/shared';
 import { ClButton, ClInput, ClModal } from './cl';
@@ -23,6 +26,10 @@ export const AddFriendModal: React.FC<AddFriendModalProps> = ({ onClose }) => {
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState<string | null>(null);
     const selfTries = useRef(0);
+    const [pause, setPause] = useState<ReturnType<typeof friendPauseView> | null>(null);
+    // Send stays disabled until the date the API named (a live countdown, so it frees itself the moment the pause is over).
+    const pauseClock = useCountdown(pause?.disabledUntil ?? null);
+    const pauseBlocksSend = !!pause && pause.disabledUntil !== null && !pauseClock.done;
 
     const handleSendRequest = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -61,7 +68,10 @@ export const AddFriendModal: React.FC<AddFriendModalProps> = ({ onClose }) => {
             setTimeout(() => { handleClose(); }, 1500);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (err: any) {
-            setError(err?.response?.data?.message || 'Failed to send friend request');
+            const d = err?.response?.data;
+            // A server-imposed pause (newcomer wait / lockdown): a calm hint inside the dialog, never a bare error (SPEC 9.3 rows 13, 13a).
+            if (d?.code === 'FRIEND_REQUEST_SERVER_RESTRICTED') setPause(friendPauseView(d, parsed.username, Date.now()));
+            else setError(d?.message || 'Failed to send friend request');
         } finally {
             setIsSending(false);
         }
@@ -82,7 +92,7 @@ export const AddFriendModal: React.FC<AddFriendModalProps> = ({ onClose }) => {
                             id="add-friend-tag"
                             type="text"
                             value={username}
-                            onChange={e => { setUsername(e.target.value); setError(null); }}
+                            onChange={e => { setUsername(e.target.value); setError(null); setPause(null); }}
                             placeholder="Username#1234"
                             autoFocus
                             autoComplete="off"
@@ -91,13 +101,20 @@ export const AddFriendModal: React.FC<AddFriendModalProps> = ({ onClose }) => {
                         />
                     </DialogField>
                 </DialogBody>
+                {pause && (
+                    <div style={{ padding: '0 20px 12px' }}>
+                        <ModStateHint icon={<Clock size={16} aria-hidden="true" />} testId="ms-friend-pause">
+                            <b>{pause.title}</b><div className="ms-hint__tail">{pause.body}</div>
+                        </ModStateHint>
+                    </div>
+                )}
                 {error && <DialogError>{error}</DialogError>}
                 {success && <DialogOk>{success}</DialogOk>}
                 <DialogFooter hint={<><Bell size={13} /><span>They&rsquo;ll be notified</span></>}>
                     <ClButton type="button" variant="ghost" size="sm" disabled={isSending} onClick={handleClose}>
                         Cancel
                     </ClButton>
-                    <ClButton type="submit" size="sm" disabled={isSending || !username.trim() || !!success} loading={isSending}>
+                    <ClButton type="submit" size="sm" disabled={isSending || !username.trim() || !!success || pauseBlocksSend} loading={isSending}>
                         Send request
                     </ClButton>
                 </DialogFooter>

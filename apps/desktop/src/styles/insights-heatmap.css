@@ -1,0 +1,62 @@
+/* ============================================================================
+   Server Settings -> Insights: the activity heatmap (components/server/insights/ActivityHeatmapTab.tsx).
+   Tokens only (var(--cl-*)), so every theme (dark, light, midnight, contrast, custom) shades it.
+   ============================================================================ */
+
+.ihm{display:flex;flex-direction:column;gap:14px;min-width:0}
+.ihm-lede{margin:0;font-size:13px;font-weight:600;line-height:1.5;color:var(--cl-muted);max-width:68ch}
+.ihm-foot{margin:0;font-size:12px;font-weight:600;line-height:1.5;color:var(--cl-faint);max-width:80ch}
+
+/* Controls */
+.ihm-controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-width:0}
+.ihm-ctl{min-width:0}
+.ihm-channel{flex:1 1 220px;max-width:320px;min-width:200px}
+.ihm-channel > *{width:100%}
+
+/* Card */
+.ihm-card{display:flex;flex-direction:column;gap:12px;padding:16px 16px 14px;border-radius:16px;background:var(--cl-surface);box-shadow:inset 0 0 0 1px var(--cl-border);min-width:0}
+.ihm-error{padding:6px 0}
+.ihm-summary{margin:0;min-height:20px;font-size:14px;font-weight:700;line-height:1.4;color:var(--cl-text)}
+.ihm-summary b{font-weight:800}
+.ihm-summary-k{font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--cl-faint);margin-right:4px}
+.ihm-summary.is-loading{color:var(--cl-faint)}
+.ihm-summary.is-empty{font-size:13px;font-weight:600;color:var(--cl-muted)}
+
+/* Grid: one CSS grid per row so every row (axis included) shares the same column track. */
+.ihm-plot{position:relative;min-width:0}
+.ihm-grid{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ihm-row{display:grid;grid-template-columns:36px repeat(24,minmax(0,1fr));gap:3px;align-items:center;min-width:0}
+.ihm-axis{align-items:end;margin-bottom:2px}
+.ihm-hour{font-size:10.5px;font-weight:700;line-height:1;color:var(--cl-faint);white-space:nowrap;overflow:visible;font-variant-numeric:tabular-nums}
+.ihm-day{font-size:11.5px;font-weight:800;color:var(--cl-muted);line-height:1}
+
+.ihm-cell{display:block;aspect-ratio:1/1;max-height:34px;border-radius:5px;background:var(--cl-sink);box-shadow:inset 0 0 0 1px var(--cl-border);outline:none;cursor:default;transition:box-shadow .12s ease}
+.ihm-cell[data-level="1"]{background:rgb(var(--cl-lume-rgb) / .22);box-shadow:none}
+.ihm-cell[data-level="2"]{background:rgb(var(--cl-lume-rgb) / .44);box-shadow:none}
+.ihm-cell[data-level="3"]{background:rgb(var(--cl-lume-rgb) / .7);box-shadow:none}
+.ihm-cell[data-level="4"]{background:var(--cl-lume);box-shadow:none}
+.ihm-cell:hover{box-shadow:inset 0 0 0 2px var(--cl-text)}
+.ihm-cell:focus-visible{outline:2px solid var(--cl-text);outline-offset:1px}
+
+.ihm-cell.is-skel{box-shadow:none;animation:ihm-pulse 1.4s ease-in-out infinite}
+.ihm-grid.is-skel .ihm-hour,.ihm-grid.is-skel .ihm-day{opacity:.6}
+@keyframes ihm-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+@media (prefers-reduced-motion: reduce){.ihm-cell.is-skel{animation:none}.ihm-cell{transition:none}}
+
+/* Tooltip: one shared bubble, positioned against the plot (clamped so it never leaves the card sideways). */
+.ihm-tip{position:absolute;z-index:5;transform:translate(-50%,-100%);display:flex;flex-direction:column;gap:2px;max-width:220px;padding:7px 10px;border-radius:10px;
+  background:var(--cl-raise);box-shadow:inset 0 0 0 1px var(--cl-border),0 8px 24px rgb(var(--cl-shade-rgb) / .28);pointer-events:none;white-space:nowrap}
+.ihm-tip.is-below{transform:translate(-50%,0)}
+.ihm-tip-when{font-size:12.5px;font-weight:800;color:var(--cl-text)}
+.ihm-tip-amount{font-size:12px;font-weight:700;color:var(--cl-muted)}
+
+/* Legend */
+.ihm-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 6px;font-size:11.5px;font-weight:700;color:var(--cl-faint)}
+.ihm-legend-sw{width:14px;height:14px;border-radius:4px;background:var(--cl-sink);box-shadow:inset 0 0 0 1px var(--cl-border)}
+.ihm-legend-sw[data-level="1"]{background:rgb(var(--cl-lume-rgb) / .22);box-shadow:none}
+.ihm-legend-sw[data-level="2"]{background:rgb(var(--cl-lume-rgb) / .44);box-shadow:none}
+.ihm-legend-sw[data-level="3"]{background:rgb(var(--cl-lume-rgb) / .7);box-shadow:none}
+.ihm-legend-sw[data-level="4"]{background:var(--cl-lume);box-shadow:none}
+.ihm-legend-note{margin-left:auto;font-weight:600}
+@container (max-width:560px){.ihm-legend-note{margin-left:0;flex-basis:100%}}
+@media (max-width:1100px){.ihm-legend-note{margin-left:0;flex-basis:100%}}

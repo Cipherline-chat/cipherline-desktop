@@ -38,6 +38,8 @@ const N_HOLDERS = Number(process.env.CKH_HOLDERS ?? 15);
 const N_CHANNELS = Number(process.env.CKH_CHANNELS ?? 20);
 const N_EPOCHS = Number(process.env.CKH_EPOCHS ?? 15);
 const OBSERVE_MS = Number(process.env.CKH_OBSERVE_MS ?? 100_000);
+// asker-offline: how long the asking device stays away. 150 s spans the server's 30 s and 2 min reminders.
+const AWAY_MS = Number(process.env.CKH_AWAY_MS ?? 150_000);
 const SECRET = process.env.CKH_JWT_SECRET ?? 'ckh-harness-secret-0123456789abcdef0123456789';
 const OUT = join(here, 'out');
 mkdirSync(join(OUT, 'logs'), { recursive: true });
@@ -339,7 +341,139 @@ const SCENARIOS = {
         stop();
         return measure(s, [j]);
     },
+    /**
+     * The 2026-10-09 outage case. A member's device is offline through a key
+     * change, the copy waiting for it cannot be opened, and it comes back. It
+     * must end with the current key of every channel: a copy the device has
+     * collected and could not open has to be replaced as soon as it asks again.
+     * Times are measured from the reconnect.
+     */
+    async 'unopenable-copy'(tag) {
+        const s = await setup(tag, { leavers: 1 });
+        const j = await newJoiner('J1', tag);
+        await joinServer(j, s);
+        // The ordinary join: J ends up holding every key. 60 s also puts the
+        // reconnect outside the device's one-ask-a-minute limit per channel, so
+        // the ask after the failed copy is not held back by the join's own asks.
+        await sleep(60_000);
+        const dev = j.info.deviceId;
+        const heldBefore = await j.call('status', { channelIds: s.chans });
+        await j.call('disconnect');
+        await sleep(1_000);
+        await s.leavers[0].call('leave', { serverId: s.sid });
+        // The leave makes the holders change every channel's key. Wait until a
+        // copy of each new key is waiting for the offline device.
+        const waitingNewest = () => db.query(
+            `SELECT e.envelope_id FROM server_key_envelopes e
+               JOIN (SELECT channel_id, MAX(epoch) AS epoch FROM server_sender_key_meta WHERE server_id = $2 GROUP BY channel_id) m
+                 ON m.channel_id = e.channel_id AND m.epoch = e.epoch
+              WHERE e.recipient_device_id = $1 AND e.server_id = $2 AND e.acked_at IS NULL AND e.epoch > $3`, [dev, s.sid, N_EPOCHS]);
+        const deadline = Date.now() + 60_000;
+        let rotatedChannels = 0;
+        for (;;) {
+            rotatedChannels = (await waitingNewest()).rows.length;
+            if (rotatedChannels >= s.chans.length || Date.now() > deadline) break;
+            await sleep(500);
+        }
+        await sleep(5_000); // late writes from the key change land before the copies are touched
+        const waiting = await db.query(
+            `SELECT envelope_id, ciphertext_b64 FROM server_key_envelopes WHERE recipient_device_id = $1 AND server_id = $2 AND acked_at IS NULL`, [dev, s.sid]);
+        let corrupted = 0;
+        for (const row of waiting.rows) {
+            const bad = makeUnopenable(row.ciphertext_b64, dev);
+            if (!bad) continue;
+            await db.query(`UPDATE server_key_envelopes SET ciphertext_b64 = $2 WHERE envelope_id = $1`, [row.envelope_id, bad]);
+            corrupted++;
+        }
+        // On a database with the stamp columns: how many of those copies count as
+        // "never collected" (the ones the skip rule protects) right now.
+        const cols = await db.query(
+            `SELECT count(*)::int AS n FROM information_schema.columns WHERE table_name = 'server_key_envelopes' AND column_name IN ('written_at', 'handed_at')`);
+        const untriedAtReconnect = cols.rows[0].n === 2
+            ? (await db.query(`SELECT count(*)::int AS n FROM server_key_envelopes WHERE recipient_device_id = $1 AND server_id = $2 AND acked_at IS NULL AND handed_at IS NULL AND written_at IS NOT NULL`, [dev, s.sid])).rows[0].n
+            : null;
+        const before = (await j.call('report')).stats;
+        j.joinedAt = Date.now();
+        await j.call('connect');
+        await sleep(OBSERVE_MS);
+        const after = (await j.call('report')).stats;
+        const stillWaiting = (await db.query(
+            `SELECT count(*)::int AS n FROM server_key_envelopes WHERE recipient_device_id = $1 AND server_id = $2 AND acked_at IS NULL`, [dev, s.sid])).rows[0].n;
+        return measure(s, [j], {
+            unopenable: {
+                heldEveryKeyBefore: s.chans.every(c => (heldBefore[c] ?? []).includes(N_EPOCHS)),
+                rotatedChannels, corrupted, untriedAtReconnect,
+                rejected: after.envelopesRejected - before.envelopesRejected, rejectReasons: after.rejectReasons,
+                stillWaiting,
+            },
+        });
+    },
+    /**
+     * Prod's load pattern. A device asks for every key and goes away before it
+     * collects anything (a phone put back in a pocket). Its requests stay open,
+     * so every holder that lists them answers again, and each answer rewrites
+     * the copies that are already waiting. Counted while the device is away:
+     * answers uploaded for it and row rewrites on the key-copy table. Then the
+     * device comes back and must end with every key; times are measured from
+     * the reconnect. Run one mode at a time (`run.sh before …`, then `after`):
+     * with both APIs up they share one Redis and take each other's reminders.
+     */
+    async 'asker-offline'(tag) {
+        const s = await setup(tag);
+        const U = await mkUser('J1');
+        const j = device('J1', U, tag);
+        j.info = await j.call('init', { name: 'J1', userId: U.id, token: U.token });
+        const dev = j.info.deviceId;
+        const tableStat = async () => (await db.query(
+            `SELECT n_tup_ins::int AS ins, n_tup_upd::int AS upd FROM pg_stat_user_tables WHERE relname = 'server_key_envelopes'`)).rows[0];
+        const postsToJ = async () => {
+            let posts = 0; let holders = 0;
+            for (const h of s.holders) {
+                const n = ((await h.call('report').catch(() => null))?.postsByRecipientDevice?.[dev] ?? []).length;
+                posts += n; if (n) holders++;
+            }
+            return { posts, holders };
+        };
+        await sleep(11_000); // Postgres publishes a quiet connection's counters after 10 s
+        const stat0 = await tableStat();
+        await j.call('acceptSilently', { code: s.code });
+        await j.call('http', { method: 'POST', path: `/servers/${s.sid}/key-requests`, withDevice: true, body: { requests: s.chans.map(c => ({ channel_id: c })) } });
+        await sleep(AWAY_MS);
+        const stat1 = await tableStat();
+        const sent = await postsToJ();
+        const waitingCopies = (await db.query(
+            `SELECT count(*)::int AS n FROM server_key_envelopes WHERE recipient_device_id = $1 AND server_id = $2 AND acked_at IS NULL`, [dev, s.sid])).rows[0].n;
+        const openAsks = (await db.query(
+            `SELECT count(*)::int AS n FROM channel_key_requests WHERE requester_device_id = $1 AND fulfilled_at IS NULL`, [dev])).rows[0].n;
+        j.joinedAt = Date.now();
+        await j.call('connect');
+        await sleep(OBSERVE_MS);
+        return measure(s, [j], {
+            away: {
+                awayMs: AWAY_MS, waitingCopies, openAsks,
+                copiesUploaded: sent.posts, holdersThatAnswered: sent.holders,
+                rowsInserted: stat1.ins - stat0.ins, rowsRewritten: stat1.upd - stat0.upd,
+            },
+        });
+    },
 };
+
+/**
+ * Re-write one waiting key copy so its device cannot unwrap it: what a copy
+ * wrapped to a prekey the device no longer holds looks like to that device
+ * ([E2EE:WRAP_AUTH_FAILED]). Returns null when the copy has no entry for it.
+ */
+function makeUnopenable(ciphertextB64, deviceId) {
+    try {
+        const env = JSON.parse(Buffer.from(ciphertextB64, 'base64').toString('utf8'));
+        const entry = env?.recipients?.[deviceId];
+        if (!entry?.wrap) return null;
+        const wrap = Buffer.from(entry.wrap, 'base64');
+        wrap[wrap.length - 1] ^= 0xff;
+        entry.wrap = wrap.toString('base64');
+        return Buffer.from(JSON.stringify(env), 'utf8').toString('base64');
+    } catch { return null; }
+}
 
 function pct(xs, p) { if (!xs.length) return null; const a = [...xs].sort((x, y) => x - y); return a[Math.min(a.length - 1, Math.ceil(p * a.length) - 1)]; }
 function summarize(name, runs) {
@@ -375,7 +509,9 @@ function summarize(name, runs) {
     return sum;
 }
 
-const names = which === 'all' ? Object.keys(SCENARIOS) : which.split(',');
+// `all` leaves out the scenarios that need one mode at a time (see their comments).
+const BY_NAME_ONLY = new Set(['asker-offline']);
+const names = which === 'all' ? Object.keys(SCENARIOS).filter(n => !BY_NAME_ONLY.has(n)) : which.split(',');
 for (const name of names) {
     const runsByMode = Object.fromEntries(MODES.map(m => [m, []]));
     for (let i = 0; i < RUNS; i++) {

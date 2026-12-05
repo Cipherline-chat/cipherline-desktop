@@ -1,0 +1,128 @@
+/* Explicit-image comfort filter surfaces (components/explicit/ExplicitMedia.tsx).
+ * Calm, neutral: kit tokens only, no red, no warning colour. The blur is on the
+ * CONTENT layer; the overlay sits above it, outside the filter, so the pill
+ * itself is always crisp. */
+
+.cl-xb {
+  position: relative;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.cl-xb--inline { display: inline-block; }
+
+.cl-xb-content {
+  transition: filter 180ms ease;
+}
+.cl-xb-content--blurred {
+  filter: blur(26px);
+  /* the blur softens the edges to transparent; scale hides that fringe inside the overflow clip */
+  transform: scale(1.08);
+  pointer-events: none;
+  user-select: none;
+}
+
+.cl-xb-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  margin: 0;
+  border: 0;
+  background: rgb(var(--cl-shade-rgb) / 0.18);
+  color: var(--cl-text);
+  font: inherit;
+  z-index: 2;
+  /* lets the pill restack when the media is narrow (a 160px sticker); the overlay's size never depends on its content */
+  container-type: inline-size;
+}
+.cl-xb-overlay--pending { cursor: default; background: transparent; }
+.cl-xb-overlay--explicit { cursor: pointer; }
+.cl-xb-overlay--compact { padding: 0; }
+/* Block mode: opaque (the picture is never visible) and not interactive. */
+.cl-xb-overlay--block { cursor: default; background: var(--cl-raise); }
+.cl-xb-blocked-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 92%;
+  font-size: 12.5px;
+  line-height: 1.25;
+  text-align: center;
+  color: var(--cl-muted);
+}
+.cl-xb-blocked-label > svg { flex: none; }
+
+.cl-xb-pill {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 6px;
+  max-width: 92%;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--cl-border);
+  background: var(--cl-raise);
+  color: var(--cl-text);
+  font-size: 12.5px;
+  line-height: 1.25;
+  text-align: center;
+  box-shadow: 0 2px 10px rgb(var(--cl-shade-rgb) / 0.28);
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.cl-xb-pill > svg { flex: none; }
+@container (max-width: 240px) {
+  .cl-xb-pill { flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 16px; }
+  .cl-xb-sep { display: none; }
+}
+.cl-xb-show { font-weight: 600; color: var(--cl-lume); }
+.cl-xb-overlay--explicit:hover .cl-xb-pill { border-color: var(--cl-lume); }
+.cl-xb-overlay--explicit:focus-visible { outline: 2px solid var(--cl-lume); outline-offset: -3px; border-radius: inherit; }
+.cl-xb-overlay--explicit:focus-visible .cl-xb-pill { border-color: var(--cl-lume); }
+
+@media (prefers-reduced-motion: reduce) {
+  .cl-xb-content, .cl-xb-pill { transition: none; }
+}
+
+/* Eye over a blurred tap-to-show avatar: centred, never intercepts the click. */
+.cl-xb-eye {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--cl-text);
+  pointer-events: none;
+  filter: drop-shadow(0 1px 3px rgb(var(--cl-shade-rgb) / 0.5));
+}
+
+/* ── Upload pre-check dialog body ─────────────────────────────────────────── */
+.cl-xb-upload-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.cl-xb-upload-preview {
+  display: block;
+  flex: none;
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 12px;
+  filter: blur(12px);
+  /* the blur fringes outward; keep it inside its own row */
+  margin: 6px;
+}
+.cl-xb-upload-note {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--cl-muted);
+}

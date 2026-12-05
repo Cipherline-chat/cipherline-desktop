@@ -74,11 +74,11 @@ describe('wiring: Dashboard stand-down path', () => {
 
     it('the first check asks for the epoch and arms the final one; only the final check can rotate', () => {
         expect(body).toContain("channelKeyOpsRef.current.fileKeyRequest(serverId, channelId, [serverLatest])");
-        expect(body).toContain('ROTATION_STAND_DOWN_ROTATE_AFTER_MS - ROTATION_STAND_DOWN_VERIFY_MS');
-        expect(body).toContain('}, ROTATION_STAND_DOWN_VERIFY_MS);');
+        expect(body).toContain('standDownMs.rotateAfterMs - standDownMs.verifyMs');
+        expect(body).toContain('}, standDownMs.verifyMs);');
         // the 20 s timer runs the NON-final check; only the armed follow-up is final
-        expect(body).toMatch(/void standDownCheck\(false\);\s*\}, ROTATION_STAND_DOWN_VERIFY_MS\);/);
-        expect(body).toContain('void standDownCheck(true); }, ROTATION_STAND_DOWN_ROTATE_AFTER_MS - ROTATION_STAND_DOWN_VERIFY_MS);');
+        expect(body).toMatch(/void standDownCheck\(false\);\s*\}, standDownMs\.verifyMs\);/);
+        expect(body).toContain('void standDownCheck(true); }, standDownMs.rotateAfterMs - standDownMs.verifyMs);');
         // the rotate branch is gated on the decision, not reached unconditionally
         const rot = body.indexOf('rotationOpsRef.current.schedule(serverId, channelId, reason);');
         const gate = body.lastIndexOf("next === 'ask_and_wait'", rot);

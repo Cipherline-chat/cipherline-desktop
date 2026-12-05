@@ -42,6 +42,26 @@ export interface GuildSnapshotBan { id: string; reason?: string }
 /** A Discord guild sticker: `name` is already a Cipherline sticker name, unique in the list. */
 export interface GuildSnapshotSticker { id: string; name: string; description?: string; tags: string[]; animated: boolean }
 
+/** electron/discord-import/automod.ts: Discord's AutoMod rules, sanitised (role / channel numbers are the snapshot's own). */
+export interface SnapshotAutomodRule {
+    name: string; enabled: boolean;
+    trigger: 'keyword' | 'spam' | 'preset' | 'mentions' | 'profile' | 'other';
+    otherType?: number; onProfile: boolean;
+    keywords: string[]; regex: string[]; allow: string[];
+    presets: Array<'profanity' | 'sexual_content' | 'slurs'>;
+    mentionLimit?: number; mentionRaid: boolean;
+    block: boolean; blockMessage?: string;
+    alert: boolean; alertChannel?: number; alertChannelLost: boolean;
+    timeoutSecs?: number; blockInteraction: boolean;
+    exemptRoles: number[]; exemptChannels: number[]; exemptDropped: number; entriesCut: number;
+}
+export interface SnapshotAutomod { status: 'read' | 'forbidden' | 'failed'; rules: SnapshotAutomodRule[]; unreadable: number }
+export interface SnapshotModeration {
+    verificationLevel: number; explicitContentFilter: number; mfaLevel: number;
+    invitesDisabled: boolean; raidAlertsDisabled: boolean; membershipScreening: boolean;
+    safetyAlertsChannel?: number; rulesChannel?: number;
+}
+
 export interface GuildSnapshot {
     guild: { id: string; name: string; description: string | null; hasIcon: boolean; hasBanner: boolean };
     /** Template-shaped guild structure, posted to preview-guild / import-guild. */
@@ -58,6 +78,9 @@ export interface GuildSnapshot {
     stickers?: GuildSnapshotSticker[];
     /** Message channel number -> opaque source key (hex SHA-256 made in main; never the Discord id). Absent from an older main process. */
     channelKeys?: Record<number, string>;
+    /** Discord's AutoMod rules and guild-level moderation settings. Absent from an older main process. */
+    automod?: SnapshotAutomod;
+    moderation?: SnapshotModeration;
     counts: { roles: number; categories: number; channels: number; emojis: number; members?: number; bans?: number };
     notMapped: NotMappedItem[];
 }

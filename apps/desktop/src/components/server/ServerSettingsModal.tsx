@@ -31,22 +31,23 @@ import React, { useState, useEffect, useCallback, useRef, useLayoutEffect } from
 import axios from 'axios';
 import { ClButton } from '../ClButton';
 import { ClSelect, ClInput, ClTextarea, ClImageCropper } from '../cl';
+import { useIdentityImageGate } from '../explicit/useIdentityImageGate';
 import { PasswordConfirmDialog } from '../dialog/PasswordConfirmDialog';
 import { imageUploadType, imageUploadExt } from '../../utils/imageCrop';
 import { DialogText } from '../dialog/DialogFrame';
 import { motion, AnimatePresence } from 'framer-motion';
 import '../../styles/server-dock.css';
 import {
-    X, Server, Shield, Users, Link, Ban, ClipboardList,
+    X, Server, Shield, Users, Link, ClipboardList, ScrollText,
     Trash2, Check, Copy,
-    Camera, Image as ImageIcon, Crown,
+    Camera, Image as ImageIcon,
     ChevronDown, ChevronUp, Clock,
-    Smile, Sticker as StickerIcon, Upload, Pencil, HardDrive, Sparkles,
-    UserPlus, UserMinus, VolumeX, Tag, BadgeCheck, Hash, Folder, LayoutList, Minus, KeyRound,
-    Pin, Bookmark, Phone, Info,
+    Smile, Sticker as StickerIcon, Upload, Pencil, HardDrive,
+    ShieldAlert, ShieldCheck, Search, Inbox, Bot, HandHeart, CalendarClock,
 } from 'lucide-react';
 import type { ServerInfo } from '../../hooks/useServers';
 import { useAttachments } from '../../hooks/useAttachments';
+import { assertSharedAssetAllowed } from '../../utils/explicitBlur/sharedAssetGate';
 import { IMAGE_ACCEPT_ATTR, validateImageUpload, validateEmojiUpload } from '../../utils/imageUploadValidation';
 import { AVATAR_OUTPUT, BANNER_OUTPUT, cssAspectRatio } from '../../utils/imageCrop';
 import { serverSettingsTabVisibility, type ServerSettingsTab } from '../../utils/serverSettingsAccess';
@@ -64,39 +65,35 @@ import { DockBackdrop } from './DockBackdrop';
 import { ServerStoragePanel } from './ServerStoragePanel';
 import { ServerStorageGracePanel } from './ServerStorageGracePanel';
 import { useServerStorageStatus } from '../../hooks/useServerStorageStatus';
-import { transferStorageNote } from '../../utils/serverStorageCopy';
 import { apiUrl } from '../../utils/apiPath';
+import { formatBanExpiry } from '../../utils/moderationOptions';
 import { RolesTabContainer } from './roles/RolesTabContainer';
-import { EncryptedAvatar } from '../EncryptedAvatar';
 import { useToast } from '../../contexts/ToastContext';
-import { useUnsavedChangesGuard, useReportDirty } from '../../hooks/useUnsavedChangesGuard';
+import { UnsavedChangesContext, useUnsavedChangesGuard, useReportDirty } from '../../hooks/useUnsavedChangesGuard';
 import { useEscape } from '../../hooks/useEscape';
 import { writeToClipboard } from '../../utils/clipboard';
-import { MemberActionDialog, type MemberActionKind } from './MemberActionDialog';
-import { useRolePicker } from '../../contexts/RolePickerContext';
-import { useServerRoster } from '../../hooks/useServerRoster';
-import { refreshRoster } from '../../utils/serverRosterCache';
-import { MemberRoleChipRow } from './roles/MemberRoleChipRow';
-import { requestMoment } from '../../utils/moments';
-import { describeAuditEntry, AUDIT_FILTER_OPTIONS, type AuditIcon, type AuditTone } from './auditLog';
+import { ServerModerationTab } from './ServerModerationTab';
+import { ServerMembersPage } from './members/ServerMembersPage';
+import type { FriendStatusEntry } from '../../utils/userStatusModel';
+import { ServerSafetyTab } from './ServerSafetyTab';
+import { ServerTemplatesSection } from './templates/TemplatesBackupCard';
+import { ServerRulesTab } from './ServerRulesTab';
+import { useSlurPrompt } from '../../hooks/useSlurPrompt';
+import { AutomationsTab } from './community/AutomationsTab';
+import { WelcomeRolesTab } from './community/WelcomeRolesTab';
+import { ActivityHeatmapTab } from './insights/ActivityHeatmapTab';
+import { searchSettings, type SettingsSearchEntry } from './settingsSearch';
+import { SETTINGS_HELP } from './settingsHelp';
+import { HelpButton } from './safety/parts';
+import { useModInboxCounts } from '../modinbox/useModInboxCounts';
+import '../../styles/mod-settings-ia.css';
+import { AuditLogTab } from './audit/AuditLogTab';
 import { EMOJI_NAME_RE, sanitizeEmojiNameInput, toShortcode } from '../../utils/emojiNames';
-import { formatClock } from '../../utils/a11y/timeFormat';
-import { formatFullDateTime } from '../../utils/a11y/timeFormat';
 import { BulkEmojiDialog } from '../emoji/BulkEmojiDialog';
 import { ServerStickersTab } from '../stickers/ServerStickersTab';
 import { serverCreateGapMs } from '../../utils/emojiBulk/batch';
 
 // ── Helper Types ─────────────────────────────────────────────────────────────
-
-interface Member {
-    user_id: string;
-    nickname: string | null;
-    joined_at: string;
-    muted_until: string | null;
-    banned: boolean;
-    username?: string;
-    avatar_url?: string | null;
-}
 
 interface Invite {
     code: string;
@@ -123,25 +120,10 @@ interface BanEntry {
     discriminator: number | null;
     ban_reason: string | null;
     banned_at: string;
+    /** null = permanent; otherwise the server lifts the ban at this time by itself. */
+    banned_until?: string | null;
 }
 
-interface AuditEntry {
-    id: string;
-    action: string;
-    actor_user_id: string;
-    actor_username: string | null;
-    target_user_id: string | null;
-    target_username: string | null;
-    target_role_id: string | null;
-    target_channel_id: string | null;
-    // Current display names the API resolved for the role / channel / categories / users this row mentions.
-    target_role_name?: string | null;
-    target_channel_name?: string | null;
-    names?: Record<string, string> | null;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt
-    data_jsonb: any;
-    created_at: string;
-}
 
 // ── Props ────────────────────────────────────────────────────────────────────
 
@@ -173,7 +155,12 @@ interface Props {
      * have Pro — the storage-grace "Transfer ownership" action, since moving
      * the server to a Pro member is what ends the grace with nothing removed.
      */
-    tabRequest?: { tab: ServerSettingsTab; nonce: number; proOnly?: boolean };
+    tabRequest?: { tab: ServerSettingsTab; nonce: number; proOnly?: boolean; auditMemberId?: string; membersFilter?: 'banned' | 'timed_out'; caseNumber?: number };
+    /** Opens the full-screen Mod inbox (closing Settings). Absent when the viewer cannot use it: the header button hides. */
+    onOpenModInbox?: () => void;
+    /** Live presence for the Members page (Dashboard's map); without it the roster's own status is shown. */
+    friendStatuses?: Record<string, FriendStatusEntry>;
+    presenceAuthoritative?: boolean;
 }
 
 // ── Shared UI primitives ─────────────────────────────────────────────────────
@@ -194,32 +181,49 @@ type Tab = ServerSettingsTab;
  *  they do on the vessel: steering it, managing who crews it, and the ship's
  *  papers. Grouping only; tab ids/labels/permission gating are unchanged. */
 const TAB_SECTIONS: { name: string; ids: Tab[] }[] = [
-    { name: 'Command', ids: ['overview', 'storage'] },
-    { name: 'Crew',    ids: ['roles', 'members', 'invites', 'emojis', 'stickers'] },
-    { name: 'Records', ids: ['bans', 'audit'] },
+    { name: 'Server',                ids: ['overview', 'storage'] },
+    { name: 'People',                ids: ['members', 'roles', 'invites'] },
+    { name: 'Customise',             ids: ['emojis', 'stickers'] },
+    // Moderation UX (SPEC 1.1): five moderation destinations, not nine. Bans are a Members filter chip (UX-1).
+    { name: 'Safety & moderation',   ids: ['safety', 'rules', 'moderation', 'audit'] },
+    // (No "My activity": a member's own page, it moved to the server menu as "Leaderboard & my activity", UX round 2026-12-02.)
+    { name: 'Community',             ids: ['welcome', 'automations', 'insights'] },
 ];
+
+/** Tabs that render their own page header (ModKit PageHeader) instead of the dock's. */
+const OWN_HEADER_TABS: ReadonlySet<ServerSettingsTab> = new Set<ServerSettingsTab>(['audit', 'safety', 'rules', 'moderation', 'welcome', 'automations']);
 
 const TABS: { id: Tab; label: string; icon: React.ReactNode; description?: string }[] = [
     { id: 'overview',  label: 'Overview',   icon: <Server size={18} />,        description: 'Server identity, icon & banner' },
     { id: 'storage',   label: 'Storage',    icon: <HardDrive size={18} />,     description: 'Saved storage, emojis & limits' },
     { id: 'roles',     label: 'Roles',      icon: <Shield size={18} />,        description: 'Hierarchy, permissions & members' },
-    { id: 'members',   label: 'Members',    icon: <Users size={18} />,         description: 'Browse, kick, ban, assign roles' },
+    { id: 'members',   label: 'Members',    icon: <Users size={18} />,         description: 'Browse, moderate, ban, assign roles' },
     { id: 'invites',   label: 'Invites',    icon: <Link size={18} />,          description: 'Every invite, active and past' },
     { id: 'emojis',    label: 'Emojis',     icon: <Smile size={18} />,         description: 'Custom emojis for this server' },
     { id: 'stickers',  label: 'Stickers',   icon: <StickerIcon size={18} />,   description: 'Stickers for this server' },
-    { id: 'bans',      label: 'Bans',       icon: <Ban size={18} />,           description: 'Banned users' },
-    { id: 'audit',     label: 'Audit Log',  icon: <ClipboardList size={18} />, description: 'Admin and moderation history' },
+    { id: 'safety',    label: 'Safety',     icon: <ShieldCheck size={18} />,   description: 'Protection level, lockdown & joins' },
+    { id: 'rules',     label: 'Rules & filters', icon: <ScrollText size={18} />, description: 'Server rules, filters & word lists' },
+    { id: 'moderation', label: 'Moderation', icon: <ShieldAlert size={18} />,   description: 'Cases, reports, bulk ban & purge' },
+    { id: 'audit',     label: 'Audit log',  icon: <ClipboardList size={18} />, description: 'Admin and moderation history' },
+    { id: 'welcome',   label: 'Welcome & roles', icon: <HandHeart size={18} />, description: 'Starting roles, sticky roles & role menus' },
+    { id: 'automations', label: 'Automations', icon: <Bot size={18} />,        description: 'Recipes, your automations & their run log' },
+    { id: 'insights',  label: 'Insights',   icon: <CalendarClock size={18} />, description: 'When your community is most active' },
 ];
 
 // ── Overview Tab ─────────────────────────────────────────────────────────────
 
-function OverviewTab({ server, token, onServerUpdated, canManageServer, isOwner, onDeleted, onDirtyChange }: {
+function OverviewTab({ server, token, userId, onServerUpdated, canManageServer, isOwner, canUndoTemplates, onOpenBackups, onDeleted, onDirtyChange }: {
     server: ServerInfo;
     token: string | null;
     onServerUpdated: (u: Partial<ServerInfo>) => void;
     canManageServer?: boolean;
     /** True only for the server owner — shows the Danger Zone. */
     isOwner?: boolean;
+    userId?: string | null;
+    /** Owner, trusted admin or Administrator: may undo a template. */
+    canUndoTemplates?: boolean;
+    /** "Restore from backup": opens the Safety tab, where the snapshots live. */
+    onOpenBackups?: () => void;
     /** Called after a successful server deletion so the parent can close. */
     onDeleted?: () => void;
     /** Lets the shell guard close / tab-switch while the form has unsaved edits. */
@@ -316,10 +320,13 @@ function OverviewTab({ server, token, onServerUpdated, canManageServer, isOwner,
 
     /** Upload the cropped blob straight away — this surface commits the image on
      *  pick and keeps the keys in state for the later PATCH. */
+    const identityImageAllowed = useIdentityImageGate();
     const handleCropped = async (blob: Blob) => {
         const kind = cropTarget?.kind;
         setCropTarget(null);
         if (!kind) return;
+        // On-device check (utils/explicitBlur): an explicit-looking server icon / banner is refused, whatever the blur setting. Local only.
+        if (!(await identityImageAllowed(blob))) return;
         try {
             setUploading(kind);
             // Local preview while we wait for the round-trip
@@ -691,6 +698,11 @@ function OverviewTab({ server, token, onServerUpdated, canManageServer, isOwner,
                 </div>
             </div>
 
+            {/* ── Templates and backup (moderation suite Phase 5a) — managers only ── */}
+            {canManageServer && (
+                <ServerTemplatesSection server={{ server_id: server.server_id, name: server.name }} token={token} userId={userId ?? null} canUndo={!!canUndoTemplates} onOpenBackups={onOpenBackups} />
+            )}
+
             {/* ── Danger Zone — owner only ─────────────────────────────── */}
             {isOwner && (
                 <div className="mt-8 rounded-xl border border-cl-flash/25 bg-cl-flash/[0.04]">
@@ -761,317 +773,7 @@ function OverviewTab({ server, token, onServerUpdated, canManageServer, isOwner,
     );
 }
 
-// ── Members Tab ──────────────────────────────────────────────────────────────
-
-function MembersTab({ server, token, userId, onServerUpdated, proMemberIds, proOnly, onProOnlyChange }: {
-    server: ServerInfo;
-    token: string | null;
-    userId: string | null;
-    onServerUpdated: (u: Partial<ServerInfo>) => void;
-    /**
-     * Owner only, while the server is in storage grace (or its heads-up):
-     * members who have Pro, from GET storage-status's `transfer`. Moving
-     * ownership to one of them ends the grace with nothing removed, so they
-     * are marked and can be filtered to. null = not applicable (no chip, no filter).
-     */
-    proMemberIds?: string[] | null;
-    proOnly?: boolean;
-    onProOnlyChange?: (v: boolean) => void;
-}) {
-    const [members, setMembers] = useState<Member[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [search, setSearch] = useState('');
-    const toast = useToast();
-    const [muteTarget, setMuteTarget] = useState<string | null>(null);
-    const [muteMins, setMuteMins] = useState('10');
-    /** Member targeted for ownership transfer — opens the confirmation dialog. */
-    const [transferDialog, setTransferDialog] = useState<Member | null>(null);
-    // The dialog's copy keeps naming the member through its exit animation.
-    const [transferShown, setTransferShown] = useState<Member | null>(null);
-    if (transferDialog && transferDialog !== transferShown) setTransferShown(transferDialog);
-    const [transferring, setTransferring] = useState(false);
-    const [transferPassword, setTransferPassword] = useState('');
-    const [transferError, setTransferError] = useState<string | null>(null);
-    /** Kick/ban target awaiting confirmation (same dialog as the member list). */
-    const [memberAction, setMemberAction] = useState<{ kind: MemberActionKind; member: Member } | null>(null);
-
-    // Roles, from the same picker the member list and profile card use (owner,
-    // 2026-11-16: "change roles on people from the members view"). The picker
-    // owns hierarchy rules and the writes; this tab only shows chips and opens it.
-    const rolePicker = useRolePicker();
-    const roster = useServerRoster(server.server_id);
-    useEffect(() => {
-        refreshRoster(server.server_id, token ?? null).catch(() => { /* no chips; picker still loads its own */ });
-    }, [server.server_id, token]);
-    const canAssignRoles = !!rolePicker?.canAssignRoles(server.server_id);
-    const openRoles = (m: Member, e: React.MouseEvent<HTMLButtonElement>) => {
-        if (!rolePicker) return;
-        const r = e.currentTarget.getBoundingClientRect();
-        rolePicker.open({
-            serverId: server.server_id,
-            userId: m.user_id,
-            anchor: { x: r.right + 6, y: r.top },
-            displayName: m.nickname || m.username || undefined,
-            fallbackRoleIds: roster?.members.find(x => x.user_id === m.user_id)?.role_ids,
-            returnFocusTo: e.currentTarget,
-        });
-    };
-
-    const load = useCallback(async () => {
-        if (!token) return;
-        try {
-            const res = await axios.get(apiUrl`/servers/${server.server_id}/members`, {
-                headers: { Authorization: `Bearer ${token}` },
-            });
-            setMembers(res.data ?? []);
-        } catch { /* best-effort; failure is non-fatal and intentionally ignored */ }
-        finally { setLoading(false); }
-    }, [server.server_id, token]);
-
-    useEffect(() => { load(); }, [load]);
-
-    const kick = async (targetUserId: string) => {
-        if (!token) return;
-        try {
-            await axios.post(
-                apiUrl`/servers/${server.server_id}/members/${targetUserId}/kick`,
-                {},
-                { headers: { Authorization: `Bearer ${token}` } },
-            );
-            setMembers(m => m.filter(x => x.user_id !== targetUserId));
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
-        } catch (e: any) { toast.push({ kind: 'error', message: e?.response?.data?.message ?? 'Failed to kick' }); }
-    };
-
-    const ban = async (targetUserId: string) => {
-        if (!token) return;
-        try {
-            await axios.post(
-                apiUrl`/servers/${server.server_id}/members/${targetUserId}/ban`,
-                {},
-                { headers: { Authorization: `Bearer ${token}` } },
-            );
-            setMembers(m => m.filter(x => x.user_id !== targetUserId));
-            // Moment: your first ban ever (the ledger keeps it once-ever). Only
-            // the fact that a ban succeeded — never who.
-            requestMoment('first-ban');
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
-        } catch (e: any) { toast.push({ kind: 'error', message: e?.response?.data?.message ?? 'Failed to ban' }); }
-    };
-
-    const mute = async (targetUserId: string) => {
-        if (!token) return;
-        const mins = parseInt(muteMins, 10);
-        if (!mins || mins <= 0) return;
-        try {
-            await axios.post(
-                apiUrl`/servers/${server.server_id}/members/${targetUserId}/mute`,
-                { duration_seconds: mins * 60 },
-                { headers: { Authorization: `Bearer ${token}` } },
-            );
-            setMuteTarget(null);
-            await load();
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
-        } catch (e: any) { toast.push({ kind: 'error', message: e?.response?.data?.message ?? 'Failed to mute' }); }
-    };
-
-    const closeTransferDialog = () => { setTransferDialog(null); setTransferPassword(''); setTransferError(null); };
-
-    const doTransfer = async (targetUserId: string) => {
-        if (!token || !transferPassword.trim()) return;
-        setTransferring(true);
-        setTransferError(null);
-        try {
-            // The API requires the owner's password as a step-up confirmation
-            // (same gate as delete). Sending it was missing before, so transfer
-            // always 403'd.
-            await axios.post(
-                apiUrl`/servers/${server.server_id}/transfer`,
-                { new_owner_user_id: targetUserId, password: transferPassword },
-                { headers: { Authorization: `Bearer ${token}` } },
-            );
-            // Notify parent so the server object updates everywhere (rail, header, etc.)
-            onServerUpdated({ owner_user_id: targetUserId });
-            closeTransferDialog();
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
-        } catch (e: any) {
-            setTransferError(e?.response?.data?.message ?? 'Failed to transfer ownership');
-        } finally {
-            setTransferring(false);
-        }
-    };
-
-    const proSet = proMemberIds ? new Set(proMemberIds) : null;
-    const showProFilter = !!proSet && userId === server.owner_user_id;
-    const filterPro = showProFilter && !!proOnly;
-    const filtered = members.filter(m =>
-        (!search || (m.username ?? m.user_id).toLowerCase().includes(search.toLowerCase()))
-        && (!filterPro || proSet!.has(m.user_id))
-    );
-
-    if (loading) return <div className="flex justify-center py-8"><div className="w-5 h-5 border-2 border-cl-border border-t-cl-lume rounded-full animate-spin" /></div>;
-
-    return (
-        <div className="space-y-4">
-            <ClInput
-                type="text"
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                placeholder="Search members…"
-            />
-            {showProFilter && (
-                <div data-pro-filter className="flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2" style={{ background: 'rgb(var(--cl-lume-rgb) / 0.06)', border: '1px solid rgb(var(--cl-lume-rgb) / 0.2)' }}>
-                    <p className="m-0 text-[12px] text-cl-muted leading-snug flex-1 min-w-[220px]">
-                        {proSet!.size === 0
-                            ? 'No members have Pro yet. Transferring to a member on the free plan keeps the storage countdown running.'
-                            : 'Transferring ownership to a member with Pro ends the storage countdown with nothing removed.'}
-                    </p>
-                    {proSet!.size > 0 && (
-                        <ClButton size="sm" variant="ghost" active={filterPro} onClick={() => onProOnlyChange?.(!filterPro)}>
-                            <Sparkles size={11} />
-                            {filterPro ? 'Showing Pro members' : 'Show Pro members only'}
-                        </ClButton>
-                    )}
-                </div>
-            )}
-            <div className="dock-card rounded-[14px] border border-cl-border/40 bg-cl-surface/40 p-2">
-            <div className="space-y-1 max-h-[420px] overflow-y-auto custom-scrollbar pr-1">
-                {filtered.map(m => (
-                    <div key={m.user_id} className="flex items-center gap-3 px-3 py-2 bg-cl-raise/20 border border-cl-border rounded-xl">
-                        <EncryptedAvatar
-                            attachmentId={m.avatar_url}
-                            token={token}
-                            userId={m.user_id}
-                            bypassFriendGate
-                            disableClickProfile
-                            fallbackSize={16}
-                            className="w-8 h-8 shrink-0"
-                        />
-                        <div className="flex-1 min-w-0">
-                            <p className="text-sm text-cl-text truncate">{m.username ?? 'Unknown User'}</p>
-                            {m.nickname && <p className="text-xs text-cl-faint truncate">aka {m.nickname}</p>}
-                            {m.muted_until && new Date(m.muted_until) > new Date() && (
-                                <p className="text-xs text-cl-glow-text/70">Muted until {formatClock(new Date(m.muted_until), undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</p>
-                            )}
-                            <MemberRoleChipRow serverId={server.server_id} userId={m.user_id} token={token} />
-                        </div>
-                        {m.user_id === server.owner_user_id && (
-                            <span className="flex items-center gap-1 text-[10px] text-amber-400/80 bg-amber-400/10 px-2 py-0.5 rounded-full shrink-0">
-                                <Crown size={9} />Owner
-                            </span>
-                        )}
-                        {showProFilter && proSet!.has(m.user_id) && (
-                            <span data-pro-member={m.user_id} className="flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full shrink-0" style={{ color: 'var(--cl-lume-text)', background: 'rgb(var(--cl-lume-rgb) / 0.12)' }}>
-                                <Sparkles size={9} />Pro
-                            </span>
-                        )}
-                        {canAssignRoles && muteTarget !== m.user_id && (
-                            <ClButton
-                                size="sm"
-                                variant="ghost"
-                                onClick={e => openRoles(m, e)}
-                                tooltip="Add or remove roles"
-                                active={rolePicker?.openFor?.serverId === server.server_id && rolePicker.openFor.userId === m.user_id}
-                                className="shrink-0"
-                            >
-                                <Shield size={11} />
-                                Roles
-                            </ClButton>
-                        )}
-                        {m.user_id !== userId && m.user_id !== server.owner_user_id && (
-                            <div className="flex items-center gap-1.5 shrink-0">
-                                {muteTarget === m.user_id ? (
-                                    <>
-                                        <ClInput
-                                            type="number"
-                                            value={muteMins}
-                                            onChange={e => setMuteMins(e.target.value)}
-                                            // width forced inline, not via w-16 — see ChannelSettingsDialog's
-                                            // LimitSlider comment: .inp's width:100% silently wins the
-                                            // specificity tie against Tailwind width utilities here.
-                                            style={{ width: 64, flexShrink: 0 }}
-                                            min={1}
-                                            max={10080}
-                                            placeholder="min"
-                                        />
-                                        <ClButton size="sm" onClick={() => mute(m.user_id)}>Mute</ClButton>
-                                        <ClButton icon size="sm" variant="ghost" onClick={() => setMuteTarget(null)}>
-                                            <X size={12} />
-                                        </ClButton>
-                                    </>
-                                ) : (
-                                    <>
-                                        {userId === server.owner_user_id && (
-                                            <ClButton
-                                                size="sm"
-                                                variant="ghost"
-                                                onClick={() => setTransferDialog(m)}
-                                                tooltip="Transfer server ownership to this member"
-                                                style={{ color: 'rgb(251 191 36 / 0.7)' }}
-                                            >
-                                                <Crown size={11} />
-                                                Transfer
-                                            </ClButton>
-                                        )}
-                                        <ClButton size="sm" variant="ghost" onClick={() => setMuteTarget(m.user_id)} style={{ color: 'var(--cl-glow, #a78bfa)' }}>Mute</ClButton>
-                                        <ClButton size="sm" variant="danger" onClick={() => setMemberAction({ kind: 'kick', member: m })}>Kick</ClButton>
-                                        <ClButton size="sm" variant="danger" onClick={() => setMemberAction({ kind: 'ban', member: m })}>Ban</ClButton>
-                                    </>
-                                )}
-                            </div>
-                        )}
-                    </div>
-                ))}
-                {filtered.length === 0 && <p className="text-sm text-cl-faint text-center py-6">{filterPro ? 'No members have Pro yet.' : 'No members found.'}</p>}
-            </div>
-            </div>
-
-            {/* Kick / ban confirmation. Rendered at the tab's top level: it used to sit
-                INSIDE the transfer dialog's ClModal below, which renders nothing while
-                closed, so the Kick / Ban buttons opened no dialog at all. */}
-            {memberAction && (
-                <MemberActionDialog
-                    kind={memberAction.kind}
-                    serverName={server.name}
-                    memberId={memberAction.member.user_id}
-                    memberName={memberAction.member.nickname || memberAction.member.username || 'this member'}
-                    avatarUrl={memberAction.member.avatar_url ?? null}
-                    token={token}
-                    onConfirm={() => { const { kind, member } = memberAction; void (kind === 'kick' ? kick(member.user_id) : ban(member.user_id)); }}
-                    onClose={() => setMemberAction(null)}
-                />
-            )}
-
-            {/* ── Transfer Ownership dialog ─────────────────────────────── */}
-            <PasswordConfirmDialog
-                open={!!transferDialog}
-                onClose={closeTransferDialog}
-                onSubmit={() => { if (transferDialog && !transferring) void doTransfer(transferDialog.user_id); }}
-                overlayStyle={{ zIndex: 1100 }}
-                label="Transfer ownership"
-                tone="warn"
-                icon={<Crown size={18} strokeWidth={2.2} />}
-                title={<>Transfer ownership to {transferShown?.username ?? 'this member'}?</>}
-                subtitle={<>You become a regular member of {server.name}.</>}
-                password={transferPassword}
-                onPasswordChange={(v) => { setTransferPassword(v); setTransferError(null); }}
-                error={transferError}
-                busy={transferring}
-                submitLabel="Transfer ownership"
-                busyLabel="Transferring…"
-                submitVariant="primary"
-                hint="Only they can transfer it back"
-            >
-                <DialogText>
-                    You are about to transfer ownership of <strong>{server.name}</strong> to{' '}
-                    <strong>{transferShown?.username ?? 'this member'}</strong>.
-                    Only {transferShown?.username ?? 'they'} can transfer it back.
-                </DialogText>
-                <DialogText>{transferStorageNote()}</DialogText>
-            </PasswordConfirmDialog>
-        </div>
-    );
-}
+// ── Members Tab: components/server/members/ServerMembersPage.tsx ─────────────
 
 // ── Invites Tab ──────────────────────────────────────────────────────────────
 
@@ -1521,6 +1223,8 @@ function EmojisTab({ server, token, canManageEmojis }: {
         }
         setUploading(true);
         try {
+            // On-device explicit-image check, before anything is uploaded: an emoji is shown to the whole server.
+            await assertSharedAssetAllowed(pending.file, 'emoji');
             const { attachmentId, keyB64, nonceB64 } = await uploadEncryptedFile(
                 pending.file, pending.file.name, pending.file.type,
                 undefined, undefined, server.server_id,
@@ -1674,6 +1378,7 @@ function EmojisTab({ server, token, canManageEmojis }: {
                     fatalMessage={bulkFatal}
                     errorMessage={bulkErrorMessage}
                     upload={async (row, signal) => {
+                        await assertSharedAssetAllowed(row.file, 'emoji');
                         const { attachmentId, keyB64, nonceB64 } = await uploadEncryptedFile(
                             row.file, row.file.name, row.file.type, undefined, signal, server.server_id,
                         );
@@ -1746,16 +1451,18 @@ function EmojisTab({ server, token, canManageEmojis }: {
 function BansTab({ server, token }: { server: ServerInfo; token: string | null }) {
     const [bans, setBans] = useState<BanEntry[]>([]);
     const [loading, setLoading] = useState(true);
+    const [loadFailed, setLoadFailed] = useState(false);
     const toast = useToast();
 
     const load = useCallback(async () => {
         if (!token) return;
+        setLoadFailed(false);
         try {
             const res = await axios.get(apiUrl`/servers/${server.server_id}/bans`, {
                 headers: { Authorization: `Bearer ${token}` },
             });
             setBans(res.data ?? []);
-        } catch { /* best-effort; failure is non-fatal and intentionally ignored */ }
+        } catch { setLoadFailed(true); }
         finally { setLoading(false); }
     }, [server.server_id, token]);
 
@@ -1776,6 +1483,15 @@ function BansTab({ server, token }: { server: ServerInfo; token: string | null }
 
     if (loading) return <div className="flex justify-center py-8"><div className="w-5 h-5 border-2 border-cl-border border-t-cl-lume rounded-full animate-spin" /></div>;
 
+    if (loadFailed) {
+        return (
+            <div className="text-center py-8 space-y-3" role="alert">
+                <p className="text-sm text-cl-faint">Could not load the ban list.</p>
+                <ClButton size="sm" variant="ghost" onClick={() => { setLoading(true); void load(); }}>Try again</ClButton>
+            </div>
+        );
+    }
+
     return (
         <div className="space-y-3">
             {bans.length === 0 ? (
@@ -1791,109 +1507,17 @@ function BansTab({ server, token }: { server: ServerInfo; token: string | null }
                                         : <span className="text-cl-faint">Unknown User</span>
                                     }
                                 </p>
-                                {b.ban_reason && <p className="text-xs text-cl-faint truncate">Reason: {b.ban_reason}</p>}
-                                <p className="text-xs text-cl-faint/60">{new Date(b.banned_at).toLocaleDateString()}</p>
+                                <p className="text-xs text-cl-faint break-words" title={b.ban_reason ?? undefined} data-testid="ban-reason">
+                                    {b.ban_reason ? <>Reason: {b.ban_reason}</> : <span className="text-cl-faint/60">No reason given</span>}
+                                </p>
+                                <p className="text-xs text-cl-faint/60" data-testid="ban-when">
+                                    Banned {new Date(b.banned_at).toLocaleDateString()} · {formatBanExpiry(b.banned_until)}
+                                </p>
                             </div>
                             <ClButton size="sm" variant="ghost" onClick={() => unban(b.user_id)}>Unban</ClButton>
                         </div>
                     ))}
                 </div>
-            )}
-        </div>
-    );
-}
-
-// ── Audit Log Tab ─────────────────────────────────────────────────────────────
-
-const AUDIT_ICONS: Record<AuditIcon, React.ReactNode> = {
-    userPlus: <UserPlus size={14} />, userMinus: <UserMinus size={14} />, ban: <Ban size={14} />,
-    mute: <VolumeX size={14} />, nickname: <Tag size={14} />, shield: <Shield size={14} />,
-    role: <BadgeCheck size={14} />, hash: <Hash size={14} />, folder: <Folder size={14} />,
-    layout: <LayoutList size={14} />, divider: <Minus size={14} />, permissions: <KeyRound size={14} />,
-    server: <Server size={14} />, crown: <Crown size={14} />, link: <Link size={14} />,
-    smile: <Smile size={14} />, pin: <Pin size={14} />, save: <Bookmark size={14} />,
-    phone: <Phone size={14} />, info: <Info size={14} />,
-};
-
-const AUDIT_TONE_CLASS: Record<AuditTone, string> = {
-    ok: 'text-cl-ok-text',
-    danger: 'text-cl-flash-text',
-    accent: 'text-cl-lume-text',
-    neutral: 'text-cl-muted',
-};
-
-function AuditTab({ server, token }: { server: ServerInfo; token: string | null }) {
-    const [entries, setEntries] = useState<AuditEntry[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [hasMore, setHasMore] = useState(false);
-    const [actionFilter, setActionFilter] = useState('');
-    const toast = useToast();
-
-    const load = useCallback(async (before?: string) => {
-        if (!token) return;
-        setLoading(true);
-        try {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt
-            const params: any = { limit: 50 };
-            // The cursor is the last row's created_at (an ISO timestamp), never its id.
-            if (before) params.before = before;
-            if (actionFilter) params.action = actionFilter;
-            const res = await axios.get(apiUrl`/servers/${server.server_id}/audit_log`, {
-                headers: { Authorization: `Bearer ${token}` },
-                params,
-            });
-            const data: AuditEntry[] = res.data ?? [];
-            setEntries(prev => before ? [...prev, ...data] : data);
-            setHasMore(data.length === 50);
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
-        } catch (e: any) { toast.push({ kind: 'error', message: e?.response?.data?.message ?? 'Failed to load audit log' }); }
-        finally { setLoading(false); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- toast is the provider value object, re-created each provider render (push/dismiss inside are stable); adding it would re-run this on every toast
-    }, [server.server_id, token, actionFilter]);
-
-    useEffect(() => { load(); }, [load]);
-
-    const loadMore = () => {
-        const last = entries[entries.length - 1];
-        if (last) load(last.created_at);
-    };
-
-    return (
-        <div className="space-y-2">
-            <ClSelect
-                options={AUDIT_FILTER_OPTIONS}
-                value={actionFilter}
-                onChange={(v) => { setEntries([]); setActionFilter(v); }}
-                style={{ width: '100%' }}
-            />
-            {loading && entries.length === 0 ? (
-                <div className="flex justify-center py-8"><div className="w-5 h-5 border-2 border-cl-border border-t-cl-lume rounded-full animate-spin" /></div>
-            ) : (
-                <div className="dock-card rounded-[14px] border border-cl-border/40 bg-cl-surface/40 p-2 space-y-1 max-h-[420px] overflow-y-auto custom-scrollbar">
-                    {entries.map(e => {
-                        const d = describeAuditEntry(e);
-                        return (
-                            <div key={e.id} className="flex items-start gap-3 px-3 py-2 bg-cl-raise/15 border border-cl-border rounded-xl">
-                                <span className={`mt-0.5 shrink-0 ${AUDIT_TONE_CLASS[d.tone]}`} aria-hidden="true">{AUDIT_ICONS[d.icon] ?? AUDIT_ICONS.info}</span>
-                                <div className="flex-1 min-w-0">
-                                    <p className="text-xs font-semibold text-cl-muted break-words">{d.sentence}</p>
-                                    {d.details.map((line, i) => (
-                                        <p key={i} className="text-[11px] text-cl-faint break-words mt-0.5">{line}</p>
-                                    ))}
-                                    <p className="text-[10px] text-cl-faint/60 mt-0.5">{formatFullDateTime(new Date(e.created_at))}</p>
-                                </div>
-                            </div>
-                        );
-                    })}
-                    {entries.length === 0 && !loading && (
-                        <p className="text-sm text-cl-faint text-center py-8">
-                            {actionFilter ? 'No entries for that action.' : 'No audit log entries yet.'}
-                        </p>
-                    )}
-                </div>
-            )}
-            {hasMore && (
-                <ClButton variant="ghost" fullWidth disabled={loading} loading={loading} onClick={loadMore}>Load more</ClButton>
             )}
         </div>
     );
@@ -1910,6 +1534,9 @@ export const ServerSettingsModal: React.FC<Props> = ({
     onServerUpdated,
     storageRefreshKey,
     tabRequest,
+    onOpenModInbox,
+    friendStatuses,
+    presenceAuthoritative,
 }) => {
     // Owner short-circuits MANAGE_ROLES; otherwise check the bit (1 << 2).
     // Server still re-validates on every PATCH/POST, so this is purely UX-gating.
@@ -1949,6 +1576,30 @@ export const ServerSettingsModal: React.FC<Props> = ({
     // guard below, which returns before this is ever used.
     const activeTab: Tab = tabVisibility[requestedTab] ? requestedTab : (visibleTabs[0]?.id ?? requestedTab);
     const setActiveTab = setRequestedTab;
+
+    // Mod inbox badge + the Safety nav badge ("Needs attention"): one cheap needs-attention fetch, only for viewers who can use the inbox.
+    const modInbox = useModInboxCounts(server.server_id, token, !!onOpenModInbox);
+    // "Recommended: turn on the slur filter": owners and rule managers only (the Rules tab's own bar). One instance feeds this badge and the Safety row.
+    const slurPrompt = useSlurPrompt({ serverId: server.server_id, token, userId, enabled: tabVisibility.rules, refreshKey: activeTab });
+    const [rulesPreselect, setRulesPreselect] = useState(false);
+    useEffect(() => { if (activeTab !== 'rules') setRulesPreselect(false); }, [activeTab]);
+    const attention = modInbox.byKind.joinRequests + modInbox.byKind.lockdown + modInbox.byKind.pausedAutomations + modInbox.byKind.runnerErrors + modInbox.byKind.lowSchedules + (slurPrompt.show ? 1 : 0);
+    const navBadge = (id: Tab): number => (id === 'safety' ? attention : 0);
+
+    // Find a setting. Results replace the grouped rail while there is a query; picking one navigates (through the unsaved-changes guard).
+    const [query, setQuery] = useState('');
+    const results = searchSettings(query, tabVisibility);
+    // Esc clears a typed search first (its layer sits above the modal's); a second Esc closes Settings.
+    useEscape(() => setQuery(''), query.length > 0);
+    const [caseJump, setCaseJump] = useState<number | undefined>(undefined);
+    const [membersChipOverride, setMembersChipOverride] = useState<{ chip: 'banned' | 'timed_out'; nonce: number } | undefined>(undefined);
+    const membersChip = membersChipOverride ?? (tabRequest?.tab === 'members' && tabRequest.membersFilter ? { chip: tabRequest.membersFilter, nonce: tabRequest.nonce } : undefined);
+    const openInbox = () => unsaved.guard(() => { onClose(); onOpenModInbox?.(); });
+    const pickResult = (r: SettingsSearchEntry) => {
+        setQuery('');
+        if (r.membersFilter) setMembersChipOverride({ chip: r.membersFilter, nonce: Date.now() });
+        selectTab(r.tab);
+    };
 
     // ── Storage grace ──
     // Same shared, paced cache the server banner reads, so opening settings
@@ -2060,6 +1711,8 @@ export const ServerSettingsModal: React.FC<Props> = ({
             className={windowed ? 'dock-veil' : 'fixed inset-0 z-50'}
             onClick={windowed ? (e) => { if (e.target === e.currentTarget) requestClose(); } : undefined}
         >
+            {/* Every pane reports unsaved edits here (useUnsavedReport); X, Escape, the veil and tab switches all ask first. */}
+            <UnsavedChangesContext.Provider value={unsaved.context}>
             <motion.div
                 initial={windowed ? { opacity: 0, y: 38 } : { opacity: 0 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -2137,14 +1790,40 @@ export const ServerSettingsModal: React.FC<Props> = ({
                     {/* Left rail — stations, grouped by the work they do. */}
                     <div className="dock-rail">
                         <div ref={railScrollRef} className="dock-rail-scroll custom-scrollbar">
-                            {beadBox && (
+                            <div className="ms-search" role="search">
+                                <Search size={14} aria-hidden="true" />
+                                <input
+                                    type="search"
+                                    className="ms-search-input"
+                                    placeholder="Find a setting"
+                                    aria-label="Find a setting"
+                                    value={query}
+                                    onChange={e => setQuery(e.target.value)}
+                                    onKeyDown={e => {
+                                        if (e.key === 'Enter' && results[0]) { e.preventDefault(); pickResult(results[0]); }
+                                    }}
+                                    data-testid="settings-search"
+                                />
+                            </div>
+                            {query.trim() && (
+                                <div className="ms-results mb-4" role="listbox" aria-label="Matching settings" data-testid="settings-search-results">
+                                    {results.length === 0 && <p className="ms-noresults">Nothing matches. Try a different word, like "ban" or "roles".</p>}
+                                    {results.map(r => (
+                                        <button key={r.id} type="button" role="option" aria-selected={false} className="ms-result" onClick={() => pickResult(r)}>
+                                            <span className="ms-result-label">{r.label}</span>
+                                            {!r.isPage && <span className="ms-result-page">in {r.page}</span>}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                            {beadBox && !query.trim() && (
                                 <span
                                     className="dock-bead"
                                     style={{ top: beadBox.top, height: beadBox.height }}
                                     aria-hidden="true"
                                 />
                             )}
-                            {TAB_SECTIONS.map(section => {
+                            {!query.trim() && TAB_SECTIONS.map(section => {
                                 const items = visibleTabs.filter(t => section.ids.includes(t.id));
                                 if (!items.length) return null;
                                 return (
@@ -2163,7 +1842,7 @@ export const ServerSettingsModal: React.FC<Props> = ({
                                                         key={t.id}
                                                         type="button"
                                                         ref={el => { railBtnRefs.current[t.id] = el; }}
-                                                        onClick={() => selectTab(t.id)}
+                                                        onClick={() => { setCaseJump(undefined); selectTab(t.id); }}
                                                         className={`relative flex items-center gap-2.5 w-full px-3 py-2 rounded-[10px] text-left text-[13.5px] font-semibold transition-all cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-lume/50 ${
                                                             isActive
                                                                 ? 'bg-cl-lume/[0.08] border-cl-lume/25 text-cl-lume-text shadow-[0_0_16px_rgba(37,224,200,.12)]'
@@ -2180,7 +1859,8 @@ export const ServerSettingsModal: React.FC<Props> = ({
                                                         ) : (
                                                             <span className="text-cl-faint shrink-0">{t.icon}</span>
                                                         )}
-                                                        <span className="truncate">{t.label}</span>
+                                                        <span className="truncate flex-1">{t.label}</span>
+                                                        {navBadge(t.id) > 0 && <span className="ms-navbadge" aria-label={`${navBadge(t.id)} need attention`} data-testid={`navbadge-${t.id}`}>{navBadge(t.id)}</span>}
                                                     </button>
                                                 );
                                             })}
@@ -2209,13 +1889,15 @@ export const ServerSettingsModal: React.FC<Props> = ({
                             plain title bar. dock-header-glow replaces a flat
                             border-b with a lume hairline, matching the rail's
                             own seam treatment. */}
-                        <div className="dock-header h-20 flex items-center gap-3.5 px-10 shrink-0" style={{ position: 'relative', zIndex: 1 }}>
+                        {/* The moderation and community tabs draw their OWN page header (title, plain subtitle, actions, help) inside the scroll pane,
+                            so they never get two stacked titles (Welcome & roles and Automations did, 2026-11-28 once-over). */}
+                        {!OWN_HEADER_TABS.has(activeTab) && <div className="dock-header h-20 flex items-center gap-3.5 px-10 shrink-0" style={{ position: 'relative', zIndex: 1 }}>
                             {activeMeta?.icon && (
                                 <div className="w-10 h-10 rounded-xl bg-cl-lume/15 text-cl-lume-text flex items-center justify-center shrink-0">
                                     {activeMeta.icon}
                                 </div>
                             )}
-                            <div className="min-w-0">
+                            <div className="min-w-0 flex-1">
                                 <h2 className="text-2xl font-display font-semibold text-cl-text leading-tight tracking-tight truncate">
                                     {activeMeta?.label}
                                 </h2>
@@ -2223,7 +1905,16 @@ export const ServerSettingsModal: React.FC<Props> = ({
                                     <p className="text-[12px] text-cl-faint mt-0.5 truncate">{activeMeta.description}</p>
                                 )}
                             </div>
-                        </div>
+                            {/* Page actions sit top-right, left of the help icon (SPEC 2.3). */}
+                            <div className="flex items-center gap-2 shrink-0">
+                                {onOpenModInbox && (activeTab === 'moderation' || activeTab === 'members') && (
+                                    <button type="button" className="mk-pill ms-inboxbtn" onClick={openInbox} data-testid="settings-mod-inbox" title="Open Moderation (Ctrl+Shift+M)">
+                                        <Inbox size={14} aria-hidden="true" /> Moderation{modInbox.total > 0 && <span className="ms-count">{modInbox.total}</span>}
+                                    </button>
+                                )}
+                                {SETTINGS_HELP[activeTab] && <HelpButton title={SETTINGS_HELP[activeTab]!.title} lines={SETTINGS_HELP[activeTab]!.lines} />}
+                            </div>
+                        </div>}
 
                         {/* Tab content — Roles gets its own bounded, unpadded flex
                             slot (it manages its own internal scroll and needs a
@@ -2231,7 +1922,29 @@ export const ServerSettingsModal: React.FC<Props> = ({
                             the shared padded/scrolling wrapper below. */}
                         <div className="flex-1 min-h-0 flex flex-col" style={{ position: 'relative', zIndex: 1 }}>
                             <AnimatePresence mode="wait">
-                                {activeTab === 'roles' ? (
+                                {activeTab === 'audit' ? (
+                                    <motion.div
+                                        key="audit"
+                                        initial={{ opacity: 0, y: tabDir * 18 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        exit={{ opacity: 0, transition: { duration: 0.09 } }}
+                                        transition={{ type: 'spring', stiffness: 340, damping: 30, mass: 0.8 }}
+                                        className="flex-1 min-h-0 flex flex-col"
+                                    >
+                                        <AuditLogTab server={server} token={token} userId={userId} myPermissions={myPermissions} initialMemberId={tabRequest?.tab === 'audit' ? tabRequest.auditMemberId : undefined} onOpenCase={n => { setCaseJump(n); selectTab('moderation'); }} />
+                                    </motion.div>
+                                ) : activeTab === 'members' ? (
+                                    <motion.div
+                                        key="members"
+                                        initial={{ opacity: 0, y: tabDir * 18 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        exit={{ opacity: 0, transition: { duration: 0.09 } }}
+                                        transition={{ type: 'spring', stiffness: 340, damping: 30, mass: 0.8 }}
+                                        className="flex-1 min-h-0 flex flex-col px-10 pt-6 pb-6 w-full max-w-5xl mx-auto"
+                                    >
+                                        <ServerMembersPage server={server} token={token} userId={userId} myPermissions={myPermissions} onServerUpdated={onServerUpdated} proMemberIds={proMemberIds} proOnly={membersProOnly} onProOnlyChange={setMembersProOnly} chipRequest={membersChip} onOpenModInbox={onOpenModInbox ? openInbox : undefined} waitingCount={modInbox.byKind.joinRequests} friendStatuses={friendStatuses} presenceAuthoritative={presenceAuthoritative} renderBans={() => <BansTab server={server} token={token} />} />
+                                    </motion.div>
+                                ) : activeTab === 'roles' ? (
                                     <motion.div
                                         key="roles"
                                         initial={{ opacity: 0, y: tabDir * 18 }}
@@ -2252,7 +1965,7 @@ export const ServerSettingsModal: React.FC<Props> = ({
                                         className="flex-1 min-h-0 overflow-y-auto custom-scrollbar"
                                     >
                                         <div className="px-10 py-8 max-w-5xl mx-auto">
-                                            {activeTab === 'overview'  && <OverviewTab  server={server} token={token} onServerUpdated={onServerUpdated} canManageServer={canManageServer} isOwner={server.owner_user_id === userId} onDeleted={onClose} onDirtyChange={unsaved.setDirty} />}
+                                            {activeTab === 'overview'  && <OverviewTab  server={server} token={token} userId={userId} onServerUpdated={onServerUpdated} canManageServer={canManageServer} isOwner={server.owner_user_id === userId} canUndoTemplates={isOwner || hasAdmin} onOpenBackups={() => selectTab('safety')} onDeleted={onClose} onDirtyChange={unsaved.setDirty} />}
                                             {activeTab === 'storage'   && (
                                                 <div className="space-y-4">
                                                     <ServerStorageGracePanel
@@ -2277,13 +1990,24 @@ export const ServerSettingsModal: React.FC<Props> = ({
                                                     </div>
                                                 </div>
                                             )}
-                                            {activeTab === 'members'   && <MembersTab   server={server} token={token} userId={userId} onServerUpdated={onServerUpdated} proMemberIds={proMemberIds} proOnly={membersProOnly} onProOnlyChange={setMembersProOnly} />}
                                             {activeTab === 'invites'   && <InvitesTab   server={server} token={token} canManageServer={canManageServer} />}
                                             {activeTab === 'emojis'    && <EmojisTab    server={server} token={token} canManageEmojis={canManageEmojis} />}
                                             {activeTab === 'stickers'  && <ServerStickersTab server={server} token={token} canManage={canManageEmojis} />}
-                                            {activeTab === 'bans'      && <BansTab      server={server} token={token} />}
-                                            {activeTab === 'audit'     && <AuditTab     server={server} token={token} />}
-                                        </div>
+                                            {activeTab === 'safety'     && <ServerSafetyTab     server={server} token={token} userId={userId} isAdmin={isOwner || hasAdmin} myPermissions={myPermissions} modInboxCount={modInbox.total} onOpenModInbox={onOpenModInbox ? openInbox : undefined} onGoToTab={t => selectTab(t)} slurPrompt={{ show: slurPrompt.show, dismiss: slurPrompt.dismiss, open: () => unsaved.guard(() => { setRulesPreselect(true); selectTabNow('rules'); }) }} />}
+                                            {activeTab === 'rules'      && <ServerRulesTab      server={server} token={token} userId={userId} preselectSlurs={rulesPreselect} headerActions={SETTINGS_HELP.rules && <HelpButton title={SETTINGS_HELP.rules.title} lines={SETTINGS_HELP.rules.lines} />} onOpenMessages={() => selectTab('automations')} />}
+                                            {activeTab === 'moderation' && <ServerModerationTab server={server} token={token} myPermissions={myPermissions} isOwner={isOwner} initialCaseNumber={caseJump ?? (tabRequest?.tab === 'moderation' ? tabRequest.caseNumber : undefined)}
+                                                headerActions={<>
+                                                    {onOpenModInbox && (
+                                                        <button type="button" className="mk-pill ms-inboxbtn" onClick={openInbox} data-testid="settings-mod-inbox" title="Open Moderation (Ctrl+Shift+M)">
+                                                            <Inbox size={14} aria-hidden="true" /> Moderation{modInbox.total > 0 && <span className="ms-count">{modInbox.total}</span>}
+                                                        </button>
+                                                    )}
+                                                    {SETTINGS_HELP.moderation && <HelpButton title={SETTINGS_HELP.moderation.title} lines={SETTINGS_HELP.moderation.lines} />}
+                                                </>} />}
+                                            {activeTab === 'welcome'    && <WelcomeRolesTab     server={server} token={token} userId={userId} myPermissions={myPermissions} onOpenAutomations={() => selectTab('automations')} />}
+                                            {activeTab === 'automations' && <AutomationsTab     server={server} token={token} userId={userId} myPermissions={myPermissions} onOpenAudit={tabVisibility.audit ? () => selectTab('audit') : undefined} />}
+                                            {activeTab === 'insights'   && <ActivityHeatmapTab server={server} token={token} />}
+                                                                                    </div>
                                     </motion.div>
                                 )}
                             </AnimatePresence>
@@ -2291,6 +2015,7 @@ export const ServerSettingsModal: React.FC<Props> = ({
                     </div>
                 </div>
             </motion.div>
+            </UnsavedChangesContext.Provider>
             {unsaved.dialog}
         </div>
     );

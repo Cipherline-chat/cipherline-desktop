@@ -216,11 +216,21 @@ export function startCamera(lp: CameraParticipantLike, opts: StartCameraOptions)
     return p;
 }
 
+/** Asks main whether a 0xC000001D renderer crash happened recently. Any failure = not struck. */
+async function rendererCrashStruck(): Promise<boolean> {
+    try {
+        const api = (typeof window !== 'undefined' ? (window as unknown as { electronAPI?: { cameraHwCrashStrike?: () => Promise<boolean> } }).electronAPI : undefined);
+        return (await api?.cameraHwCrashStrike?.()) === true;
+    } catch { return false; }
+}
+
 async function publishFresh(lp: CameraParticipantLike, opts: StartCameraOptions): Promise<void> {
     const log = opts.log ?? (m => console.info(m));
     // Encoder first (a local capability query, no capture needed): whether
     // Auto may go to 1440p depends on it (effectiveTier).
     const top = captureResolutionFor(opts.tier);
+    // A renderer already died with 0xC000001D on this machine (main: crash-strike.ts): VP8 only, no hardware camera codec.
+    if (!opts.forceCodec && await rendererCrashStruck()) { markHwCameraFailed(); opts = { ...opts, hevc: false }; }
     const codec = opts.forceCodec ?? (opts.hevc ? HEVC_CAMERA_DECISION : await chooseCameraCodec(opts.codec, top.width, top.height));
     const tier = effectiveTier(opts.tier, !!codec.hardware);
     const tracks = await lp.createTracks({ video: { resolution: captureResolutionFor(tier) } });

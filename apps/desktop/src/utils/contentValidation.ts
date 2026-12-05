@@ -269,6 +269,14 @@ const VARIANTS: Record<string, Check> = {
         return null;
     },
     server_invite: c => (isId(c.code) ? null : 'server_invite.code must be a string'),
+    // A rich card (message builder / pinned info card). Only the SHAPE is checked here: a card that fails the shared `infoCardProblem` is still a
+    // message the person was meant to see, so the renderer (messageCard/infoCardModel.planCard) shows its plain `fallback_text` instead of this
+    // layer turning it into a "couldn't be shown" placeholder.
+    card: c => {
+        if (typeof c.fallback_text !== 'string') return 'card.fallback_text must be a string';
+        if (!isRecord(c.card)) return 'card.card must be an object';
+        return null;
+    },
     // A gift card carries the gift id and nothing else (the card fetches the
     // gift's state from the buyer/recipient-only API read), so anything more
     // is refused rather than rendered.
@@ -335,7 +343,7 @@ export function contentProblem(content: unknown): string | null {
  * control rows an old build kept, local system rows, anything a newer build
  * wrote — are left exactly as they are.
  */
-const RENDERED_VARIANTS = new Set(['text', 'attachment', 'klipy_gif', 'safety_number', 'server_invite', 'pro_gift']);
+const RENDERED_VARIANTS = new Set(['text', 'attachment', 'klipy_gif', 'safety_number', 'server_invite', 'pro_gift', 'card']);
 
 /**
  * Why a STORED row's content cannot be rendered, or null. Narrower than

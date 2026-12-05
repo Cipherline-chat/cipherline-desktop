@@ -198,3 +198,29 @@ describe('rate limiting never turns a card "expired"', () => {
         expect(previewCalls()).toBe(2);
     });
 });
+
+describe('Join on a card opens THE join dialog (owner 2026-12-02: one join dialog everywhere)', () => {
+    const joinButton = () => Array.from(host.querySelectorAll('button')).find(b => /Join Server/.test(b.textContent ?? ''));
+
+    it('with a host that has the dialog: Join hands it this invite and joins nothing in place', async () => {
+        axiosMock.post.mockReset();
+        const onOpenInvite = vi.fn();
+        act(() => root.render(React.createElement(ServerInviteEmbed, { code: 'abcd1234', token: 'tok', servers: [], onJoin: () => {}, onOpenInvite })));
+        await flush();
+        await act(async () => { joinButton()!.click(); });
+        await flush();
+        expect(onOpenInvite).toHaveBeenCalledWith('abcd1234');
+        expect(axiosMock.post).not.toHaveBeenCalled();
+    });
+
+    it('without one (no dialog host) the card still joins by itself, as before', async () => {
+        axiosMock.post.mockReset().mockResolvedValue({ data: {} });
+        const onJoin = vi.fn();
+        act(() => root.render(React.createElement(ServerInviteEmbed, { code: 'abcd1234', token: 'tok', servers: [], onJoin })));
+        await flush();
+        await act(async () => { joinButton()!.click(); });
+        await flush();
+        expect(String(axiosMock.post.mock.calls[0][0])).toContain('/invites/abcd1234/accept');
+        expect(onJoin).toHaveBeenCalledWith('S9', 'Pixel Garden');
+    });
+});

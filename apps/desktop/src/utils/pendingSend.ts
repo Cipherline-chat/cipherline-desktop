@@ -169,6 +169,12 @@ export function sendFailureReason(err: unknown): string {
     }
     if (isAgeGateError(err)) return 'Confirm you are 18 or older to use this channel';
     if (isNewDeviceHoldError(err)) return 'Held: your contact has a new device. Review it, then retry';
+    // A server rule or the lockdown said no: say which, not "no permission" (owner 2026-12-01: reasons, never a bare error).
+    const refusal = (err as { response?: { data?: { code?: unknown } } })?.response?.data?.code;
+    if (refusal === 'LOCKDOWN_STAFF_ONLY') return 'Only staff can chat while this server is locked down';
+    if (refusal === 'RULES_NOT_ACCEPTED') return "Accept this server's rules to chat";
+    if (refusal === 'RULESET_STALE') return 'The server rules just changed. Retry to check it again';
+    if (refusal === 'RULESET_ENGINE_TOO_OLD') return 'Update Cipherline to chat in this channel';
     if (status === 429) return 'Sending too fast';
     if (status === 403) return "You don't have permission to send here";
     if (status === 413) return 'Message too large';

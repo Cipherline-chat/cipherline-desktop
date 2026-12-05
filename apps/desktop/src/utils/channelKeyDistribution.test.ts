@@ -265,10 +265,15 @@ describe('computeMissingEpochsForChannel', () => {
         expect(out.missingLatest).toBe(true);
     });
 
-    it('excludes epochs past the 30-day prune horizon — nobody holds them anymore either', () => {
-        const out = computeMissingEpochsForChannel([epoch(1, STALE), epoch(2)], [2], NOW);
+    it('excludes epochs past everything a holder keeps (older than 30 days AND outside the newest 50)', () => {
+        const out = computeMissingEpochsForChannel([epoch(1, STALE), epoch(60)], [60], NOW);
         expect(out.missingEpochs).toEqual([]);
         expect(out.missingLatest).toBe(false);
+    });
+
+    it('2026-12-03: an epoch older than 30 days but inside the newest 50, or pinned at any age, is still asked for', () => {
+        expect(computeMissingEpochsForChannel([epoch(1, STALE), epoch(2)], [2], NOW).missingEpochs).toEqual([1]);
+        expect(computeMissingEpochsForChannel([epoch(1, STALE), epoch(60)], [60], NOW, new Set([1])).missingEpochs).toEqual([1]);
     });
 
     it('reports nothing missing when every server epoch is held locally', () => {

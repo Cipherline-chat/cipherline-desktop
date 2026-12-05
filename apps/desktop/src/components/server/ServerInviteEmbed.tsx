@@ -23,6 +23,7 @@
  * (utils/invitePreviewCache.ts).
  */
 
+import { acceptWithGates } from '../../utils/safety';
 import React, { useRef, useState } from 'react';
 import axios from 'axios';
 import { Users, ServerCrash, CheckCircle2, Clock, Ticket, RotateCw } from 'lucide-react';
@@ -44,11 +45,15 @@ interface Props {
     /** Current user's server list — used to detect "already a member". */
     servers: ServerInfo[];
     onJoin: (serverId: string, serverName: string) => void;
+    /** Opens THE join dialog for this invite (components/server/JoinServerModal.tsx): preview, then Join, with its calm waiting /
+     *  too-new states and the rules step. When a host provides it, the card's Join goes there instead of joining in place
+     *  (owner 2026-12-02: one join dialog everywhere). */
+    onOpenInvite?: (code: string) => void;
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export const ServerInviteEmbed: React.FC<Props> = ({ code, token, servers, onJoin }) => {
+export const ServerInviteEmbed: React.FC<Props> = ({ code, token, servers, onJoin, onOpenInvite }) => {
     const boxRef = useRef<HTMLDivElement>(null);
     const near = useNearViewport(boxRef);
     const { preview, state, reload } = useInvitePreview(code, token, servers, { enabled: near });
@@ -86,11 +91,13 @@ export const ServerInviteEmbed: React.FC<Props> = ({ code, token, servers, onJoi
         setJoining(true);
         setJoinError(null);
         try {
-            await axios.post(
-                apiUrl`/invites/${code}/accept`,
-                {},
-                { headers: { Authorization: `Bearer ${token}` } },
+            const outcome = await acceptWithGates(
+                (body) => axios.post(apiUrl`/invites/${code}/accept`, body, { headers: { Authorization: `Bearer ${token}` } }),
+                window.electronAPI?.solvePow,
             );
+            // A queued join is shown as a plain note in the card (the full waiting screen is the invite prompt's).
+            if (outcome.kind === 'pending') { setJoinError(`Your request to join ${outcome.serverName ?? 'this server'} was sent. A moderator needs to approve it; we will tell you when they do.`); return; }
+            if (outcome.kind === 'error') { setJoinError(outcome.message); return; }
             // See the identical fix in JoinServerModal: `state` belongs to
             // useInvitePreview and has no setter, so this referenced an
             // undeclared name and threw right after a SUCCESSFUL join —
@@ -248,7 +255,7 @@ export const ServerInviteEmbed: React.FC<Props> = ({ code, token, servers, onJoi
                     ) : (
                         <ClButton
                             fullWidth
-                            onClick={handleJoin}
+                            onClick={onOpenInvite ? () => onOpenInvite(code) : handleJoin}
                             disabled={joining || !token}
                             loading={joining}
                         >

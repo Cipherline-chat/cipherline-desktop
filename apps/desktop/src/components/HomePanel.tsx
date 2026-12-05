@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import type { KeysSignal } from './mascot/Keys';
 import { HomeKeys, type PlayVerdict } from './mascot/HomeKeys';
 import { HomeAmbient } from './HomeAmbient';
+import { FromYourServers } from './modstate/FromYourServers';
 import { useAmbientMotion } from '../hooks/useAmbientMotion';
 import { useEffectsEnabled } from '../utils/a11y/motionPrefs';
 import { EncryptedAvatar } from './EncryptedAvatar';
@@ -1009,6 +1010,8 @@ export const HomePanel: React.FC<HomePanelProps> = ({
                 </div>
 
                 {/* ── Deck ──────────────────────────────────────────────── */}
+                {/* Moderation notices for the last 30 days (a kick, ban, warning, timeout): the durable home for what the member was told. */}
+                <FromYourServers token={token} />
                 <div className="hd-deck" data-alerts={alertCount}>
 
                     {/* Backup — mounts only when there's something to act on. */}

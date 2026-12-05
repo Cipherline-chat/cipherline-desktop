@@ -1,0 +1,1276 @@
+{
+  "base_input": {
+    "expected_server_id": "srv-1",
+    "signers": [
+      {
+        "can_manage_automations": true,
+        "can_manage_safety": true,
+        "device_id": "a1",
+        "public_key_b64": "4ZjbdWwjXX7ZmZeNNso+gcRiXXDwJcpK6XIngBEzo9M=",
+        "user_id": "alice"
+      },
+      {
+        "can_manage_automations": true,
+        "can_manage_safety": false,
+        "device_id": "b1",
+        "public_key_b64": "14qu6pcWM7MJNPW+ZCEoQ+t3Faj756jOyYSINLJ8k0Y=",
+        "user_id": "bob"
+      },
+      {
+        "can_manage_automations": false,
+        "can_manage_safety": false,
+        "device_id": "c1",
+        "public_key_b64": "YmdJqtS3zvtmn/hl66v4ngOaQJ3A9HRew1+khY7zyKY=",
+        "user_id": "carol"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "doc": {
+        "created_at": 1800000000,
+        "lists": [],
+        "min_engine": 1,
+        "prev_hash": null,
+        "rules": [
+          {
+            "actions": [
+              {
+                "type": "block"
+              }
+            ],
+            "category": "protect",
+            "id": "p1",
+            "kind": "keywords",
+            "name": "p1",
+            "params": {
+              "words": [
+                "scam"
+              ]
+            }
+          }
+        ],
+        "schema": "cipherline.ruleset/v1",
+        "server_id": "srv-1",
+        "sig_b64": "Zl6/Kl2pxYguV9VAhQsNrWi5hiorG+JUMvA4XIQbmfnjQL/b4QPNZANftge/kjwHBPsa71x/rQLTLQ2wUCgHCA==",
+        "signer": {
+          "device_id": "a1",
+          "user_id": "alice"
+        },
+        "version": 1
+      },
+      "expect": {
+        "engine_too_old": false,
+        "hash": "de1afbdb4224629d6adb691a7478658412f4e26de3e082380bd512ab0cbed524",
+        "ok": true,
+        "version": 1
+      },
+      "input": {},
+      "name": "first version, no cache"
+    },
+    {
+      "doc": {
+        "created_at": 1800000000,
+        "lists": [],
+        "min_engine": 1,
+        "prev_hash": "de1afbdb4224629d6adb691a7478658412f4e26de3e082380bd512ab0cbed524",
+        "rules": [
+          {
+            "actions": [
+              {
+                "type": "block"
+              }
+            ],
+            "category": "protect",
+            "id": "p1",
+            "kind": "keywords",
+            "name": "p1",
+            "params": {
+              "words": [
+                "scam"
+              ]
+            }
+          }
+        ],
+        "schema": "cipherline.ruleset/v1",
+        "server_id": "srv-1",
+        "sig_b64": "qq92zELzQQ1vVc3lkRA89V8Hec5Ga8y3EJ7Ij5kKcgVbLOL+KDm/CrwQsOgaTe9ydeaICAvSYVPWeP14ZcC/BQ==",
+        "signer": {
+          "device_id": "a1",
+          "user_id": "alice"
+        },
+        "version": 2
+      },
+      "expect": {
+        "hash": "e3269dd4f3a564fccec270456006a4136d7b0bdd5fa0136bb0f5b0872e2ee1ae",
+        "ok": true,
+        "version": 2
+      },
+      "input": {
+        "cached": {
+          "hash": "de1afbdb4224629d6adb691a7478658412f4e26de3e082380bd512ab0cbed524",
+          "version": 1
+        }
+      },
+      "name": "next version links to the cached one"
+    },
+    {
+      "doc": {
+        "created_at": 1800000000,
+        "lists": [],
+        "min_engine": 1,
+        "prev_hash": "de1afbdb4224629d6adb691a7478658412f4e26de3e082380bd512ab0cbed524",
+        "rules": [
+          {
+            "actions": [
+              {
+                "type": "block"
+              }
+            ],
+            "category": "protect",
+            "id": "p1",
+            "kind": "keywords",
+            "name": "p1",
+            "params": {
+              "words": [
+                "scam"
+              ]
+            }
+          }
+        ],
+        "schema": "cipherline.ruleset/v1",
+        "server_id": "srv-1",
+        "sig_b64": "qq92zELzQQ1vVc3lkRA89V8Hec5Ga8y3EJ7Ij5kKcgVbLOL+KDm/CrwQsOgaTe9ydeaICAvSYVPWeP14ZcC/BQ==",
+        "signer": {
+          "device_id": "a1",
+          "user_id": "alice"
+        },
+        "version": 2
+      },
+      "expect": {
+        "code": "rollback",
+        "ok": false
+      },
+      "input": {
+        "cached": {
+          "hash": "e3269dd4f3a564fccec270456006a4136d7b0bdd5fa0136bb0f5b0872e2ee1ae",
+          "version": 2
+        }
+      },
+      "name": "same version again is not newer"
+    },
+    {
+      "doc": {
+        "created_at": 1800000000,
+        "lists": [],
+        "min_engine": 1,
+        "prev_hash": null,
+        "rules": [
+          {
+            "actions": [
+              {
+                "type": "block"
+              }
+            ],
+            "category": "protect",
+            "id": "p1",
+            "kind": "keywords",
+            "name": "p1",
+            "params": {
+              "words": [
+                "scam"
+              ]
+            }
+          }
+        ],
+        "schema": "cipherline.ruleset/v1",
+        "server_id": "srv-1",
+        "sig_b64": "Zl6/Kl2pxYguV9VAhQsNrWi5hiorG+JUMvA4XIQbmfnjQL/b4QPNZANftge/kjwHBPsa71x/rQLTLQ2wUCgHCA==",
+        "signer": {
+          "device_id": "a1",
+          "user_id": "alice"
+        },
+        "version": 1
+      },
+      "expect": {
+        "code": "rollback",
+        "ok": false
+      },
+      "input": {
+        "cached": {
+          "hash": "e3269dd4f3a564fccec270456006a4136d7b0bdd5fa0136bb0f5b0872e2ee1ae",
+          "version": 2
+        }
+      },
+      "name": "older version is a rollback"
+    },
+    {
+      "doc": {
+        "created_at": 1800000000,
+        "lists": [],
+        "min_engine": 1,
+        "prev_hash": "e3269dd4f3a564fccec270456006a4136d7b0bdd5fa0136bb0f5b0872e2ee1ae",
+        "rules": [
+          {
+            "actions": [
+              {
+                "type": "block"
+              }
+            ],
+            "category": "protect",
+            "id": "p1",
+            "kind": "keywords",
+            "name": "p1",
+            "params": {
+              "words": [
+                "scam"
+              ]
+            }
+          }
+        ],
+        "schema": "cipherline.ruleset/v1",
+        "server_id": "srv-1",
+        "sig_b64": "biVcY/h3k6z/uo/G5mdtEE69wZeJY6+Y8R6UUnvZkAnxCHhJEBtAmsTeFIURQij+83SqqYH5VroAphaBW6vFCw==",
+        "signer": {
+          "device_id": "a1",
+          "user_id": "alice"
+        },
+        "version": 3
+      },
+      "expect": {
+        "code": "chain_broken",
+        "ok": false
+      },
+      "input": {
+        "cached": {
+          "hash": "de1afbdb4224629d6adb691a7478658412f4e26de3e082380bd512ab0cbed524",
+          "version": 2
+        }
+      },
+      "name": "prev_hash that does not match the cache breaks the chain"
+    },
+    {
+      "doc": {
+        "created_at": 1800000000,
+        "lists": [],
+        "min_engine": 1,
+        "prev_hash": "97a2dd8dc739ef91136df63a1014062c00d7c730cecb451616eb5b03d53d7036",
+        "rules": [
+          {
+            "actions": [
+              {
+                "type": "block"
+              }
+            ],
+            "category": "protect",
+            "id": "p1",
+            "kind": "keywords",
+            "name": "p1",
+            "params": {
+              "words": [
+                "scam"
+              ]
+            }
+          }
+        ],
+        "schema": "cipherline.ruleset/v1",
+        "server_id": "srv-1",
+        "sig_b64": "pl/Vp227+hIxwXsK91ePZYKc7MXcxjU8R23qGusJzHFJgHeT3Crm6qvjThNhunZq48tLzTcQu4HQ1jClNpx3Cg==",
+        "signer": {
+          "device_id": "a1",
+          "user_id": "alice"
+        },
+        "version": 4
+      },
+      "expect": {
+        "code": "chain_broken",
+        "ok": false
+      },
+      "input": {
+        "cached": {
+          "hash": "e3269dd4f3a564fccec270456006a4136d7b0bdd5fa0136bb0f5b0872e2ee1ae",
+          "version": 2
+        }
+      },
+      "name": "a skipped version breaks a strict chain"
+    },
+    {
+      "doc": {
+        "created_at": 1800000000,
+        "lists": [],
+        "min_engine": 1,
+        "prev_hash": "97a2dd8dc739ef91136df63a1014062c00d7c730cecb451616eb5b03d53d7036",
+        "rules": [
+          {
+            "actions": [
+              {
+                "type": "block"
+              }
+            ],
+            "category": "protect",
+            "id": "p1",
+            "kind": "keywords",
+            "name": "p1",
+            "params": {
+              "words": [
+                "scam"
+              ]
+            }
+          }
+        ],
+        "schema": "cipherline.ruleset/v1",
+        "server_id": "srv-1",
+        "sig_b64": "pl/Vp227+hIxwXsK91ePZYKc7MXcxjU8R23qGusJzHFJgHeT3Crm6qvjThNhunZq48tLzTcQu4HQ1jClNpx3Cg==",
+        "signer": {
+          "device_id": "a1",
+          "user_id": "alice"
+        },
+        "version": 4
+      },
+      "expect": {
+        "ok": true,
+        "version": 4
+      },
+      "input": {
+        "cached": {
+          "hash": "e3269dd4f3a564fccec270456006a4136d7b0bdd5fa0136bb0f5b0872e2ee1ae",
+          "version": 2
+        },
+        "chain": "allow_forward_gap"
+      },
+      "name": "a skipped version is accepted under allow_forward_gap"
+    },
+    {
+      "doc": {
+        "created_at": 1800000000,
+        "lists": [],
+        "min_engine": 1,
+        "prev_hash": "e3269dd4f3a564fccec270456006a4136d7b0bdd5fa0136bb0f5b0872e2ee1ae",
+        "rules": [
+          {
+            "actions": [
+              {
+                "type": "block"
+              }
+            ],
+            "category": "protect",
+            "id": "p1",
+            "kind": "keywords",
+            "name": "p1",
+            "params": {
+              "words": [
+                "scam"
+              ]
+            }
+          }
+        ],
+        "schema": "cipherline.ruleset/v1",
+        "server_id": "srv-1",
+        "sig_b64": "biVcY/h3k6z/uo/G5mdtEE69wZeJY6+Y8R6UUnvZkAnxCHhJEBtAmsTeFIURQij+83SqqYH5VroAphaBW6vFCw==",
+        "signer": {
+          "device_id": "a1",
+          "user_id": "alice"
+        },
+        "version": 3
+      },
+      "expect": {
+        "code": "chain_broken",
+        "ok": false
+      },
+      "input": {
+        "cached": {
+          "hash": "de1afbdb4224629d6adb691a7478658412f4e26de3e082380bd512ab0cbed524",
+          "version": 2
+        },
+        "chain": "allow_forward_gap"
+      },
+      "name": "adjacent version with a wrong link is refused even under allow_forward_gap"
+    },
+    {
+      "doc": {
+        "created_at": 1800000000,
+        "lists": [],
+        "min_engine": 1,
+        "prev_hash": null,
+        "rules": [
+          {
+            "actions": [
+              {
+                "type": "block"
+              }
+            ],
+            "category": "protect",
+            "id": "p1",
+            "kind": "keywords",
+            "name": "p1",
+            "params": {
+              "words": [
+                "hello"
+              ]
+            }
+          }
+        ],
+        "schema": "cipherline.ruleset/v1",
+        "server_id": "srv-1",
+        "sig_b64": "Zl6/Kl2pxYguV9VAhQsNrWi5hiorG+JUMvA4XIQbmfnjQL/b4QPNZANftge/kjwHBPsa71x/rQLTLQ2wUCgHCA==",
+        "signer": {
+          "device_id": "a1",
+          "user_id": "alice"
+        },
+        "version": 1
+      },
+      "expect": {
+        "code": "bad_signature",
+        "ok": false
+      },
+      "input": {},
+      "name": "a rule edited after signing"
+    },
+    {
+      "doc": {
+        "created_at": 1800000000,
+        "lists": [],
+        "min_engine": 1,
+        "prev_hash": null,
+        "rules": [
+          {
+            "actions": [
+              {
+                "type": "block"
+              }
+            ],
+            "category": "protect",
+            "id": "p1",
+            "kind": "keywords",
+            "name": "p1",
+            "params": {
+              "words": [
+                "scam"
+              ]
+            }
+          }
+        ],
+        "schema": "cipherline.ruleset/v1",
+        "server_id": "srv-1",
+        "sig_b64": "Zl6/Kl2pxYguV9VAhQsNrWi5hiorG+JUMvA4XIQbmfnjQL/b4QPNZANftge/kjwHBPsa71x/rQLTLQ2wUCgHCA==",
+        "signer": {
+          "device_id": "a1",
+          "user_id": "alice"
+        },
+        "version": 9
+      },
+      "expect": {
+        "code": "bad_signature",
+        "ok": false
+      },
+      "input": {},
+      "name": "the version edited after signing"
+    },
+    {
+      "doc": {
+        "created_at": 1800000000,
+        "lists": [],
+        "min_engine": 1,
+        "prev_hash": null,
+        "rules": [
+          {
+            "actions": [
+              {
+                "type": "block"
+              }
+            ],
+            "category": "protect",
+            "id": "p1",
+            "kind": "keywords",
+            "name": "p1",
+            "params": {
+              "words": [
+                "scam"
+              ]
+            }
+          }
+        ],
+        "schema": "cipherline.ruleset/v1",
+        "server_id": "srv-1",
+        "sig_b64": "Zl6/Kl2pxYguV9VAhQsNrWi5hiorG+JUMvA4XIQbmfnjQL/b4QPNZANftge/kjwHBPsa71x/rQLTLQ2wUCgHCA==",
+        "signer": {
+          "device_id": "b1",
+          "user_id": "bob"
+        },
+        "version": 1
+      },
+      "expect": {
+        "code": "bad_signature",
+        "ok": false
+      },
+      "input": {},
+      "name": "signer field swapped to another member"
+    },
+    {
+      "doc": {
+        "created_at": 1800000000,
+        "lists": [],
+        "min_engine": 1,
+        "prev_hash": null,
+        "rules": [
+          {
+            "actions": [
+              {
+                "type": "block"
+              }
+            ],
+            "category": "protect",
+            "id": "p1",
+            "kind": "keywords",
+            "name": "p1",
+            "params": {
+              "words": [
+                "scam"
+              ]
+            }
+          }
+        ],
+        "schema": "cipherline.ruleset/v1",
+        "server_id": "srv-1",
+        "sig_b64": "Z16/Kl2pxYguV9VAhQsNrWi5hiorG+JUMvA4XIQbmfnjQL/b4QPNZANftge/kjwHBPsa71x/rQLTLQ2wUCgHCA==",
+        "signer": {
+          "device_id": "a1",
+          "user_id": "alice"
+        },
+        "version": 1
+      },
+      "expect": {
+        "code": "bad_signature",
+        "ok": false
+      },
+      "input": {},
+      "name": "a flipped signature bit"
+    },
+    {
+      "doc": {
+        "created_at": 1800000000,
+        "lists": [],
+        "min_engine": 1,
+        "prev_hash": null,
+        "rules": [
+          {
+            "actions": [
+              {
+                "type": "block"
+              }
+            ],
+            "category": "protect",
+            "id": "p1",
+            "kind": "keywords",
+            "name": "p1",
+            "params": {
+              "words": [
+                "scam"
+              ]
+            }
+          }
+        ],
+        "schema": "cipherline.ruleset/v1",
+        "server_id": "srv-1",
+        "sig_b64": "not base64!!",
+        "signer": {
+          "device_id": "a1",
+          "user_id": "alice"
+        },
+        "version": 1
+      },
+      "expect": {
+        "code": "bad_signature",
+        "ok": false
+      },
+      "input": {},
+      "name": "a signature that is not base64"
+    },
+    {
+      "doc": {
+        "created_at": 1800000000,
+        "lists": [],
+        "min_engine": 1,
+        "prev_hash": null,
+        "rules": [
+          {
+            "actions": [
+              {
+                "type": "block"
+              }
+            ],
+            "category": "protect",
+            "id": "p1",
+            "kind": "keywords",
+            "name": "p1",
+            "params": {
+              "words": [
+                "scam"
+              ]
+            }
+          }
+        ],
+        "schema": "cipherline.ruleset/v1",
+        "server_id": "srv-1",
+        "signer": {
+          "device_id": "a1",
+          "user_id": "alice"
+        },
+        "version": 1
+      },
+      "expect": {
+        "code": "malformed",
+        "ok": false
+      },
+      "input": {},
+      "name": "no signature"
+    },
+    {
+      "doc": {
+        "created_at": 1800000000,
+        "lists": [],
+        "min_engine": 1,
+        "prev_hash": null,
+        "rules": [
+          {
+            "actions": [
+              {
+                "type": "block"
+              }
+            ],
+            "category": "protect",
+            "id": "p1",
+            "kind": "keywords",
+            "name": "p1",
+            "params": {
+              "words": [
+                "scam"
+              ]
+            }
+          }
+        ],
+        "schema": "cipherline.ruleset/v1",
+        "server_id": "srv-1",
+        "sig_b64": "CK5/Szc/oHNyn8k8MSI716XzaZlUIcqONJHcogYRImgHAEDSJg2kgiISNH0tZTFteIWLxL36tUAnSphT7Y1+Aw==",
+        "signer": {
+          "device_id": "d1",
+          "user_id": "dave"
+        },
+        "version": 1
+      },
+      "expect": {
+        "code": "unknown_signer",
+        "ok": false
+      },
+      "input": {},
+      "name": "signer is not in the trusted set"
+    },
+    {
+      "doc": {
+        "created_at": 1800000000,
+        "lists": [],
+        "min_engine": 1,
+        "prev_hash": null,
+        "rules": [
+          {
+            "actions": [
+              {
+                "type": "block"
+              }
+            ],
+            "category": "protect",
+            "id": "p1",
+            "kind": "keywords",
+            "name": "p1",
+            "params": {
+              "words": [
+                "scam"
+              ]
+            }
+          }
+        ],
+        "schema": "cipherline.ruleset/v1",
+        "server_id": "srv-1",
+        "sig_b64": "r0TOfFeyOzKMY7/tQp2WX1Mbs1b6vkSuO7Yn+QsOferojE126FW5FAOeYHKI52PX6eXJkXa/W9ZYXGR+XgyoCg==",
+        "signer": {
+          "device_id": "a2",
+          "user_id": "alice"
+        },
+        "version": 1
+      },
+      "expect": {
+        "code": "unknown_signer",
+        "ok": false
+      },
+      "input": {},
+      "name": "a different device of a trusted member is not trusted"
+    },
+    {
+      "doc": {
+        "created_at": 1800000000,
+        "lists": [],
+        "min_engine": 1,
+        "prev_hash": null,
+        "rules": [
+          {
+            "actions": [
+              {
+                "type": "block"
+              }
+            ],
+            "category": "protect",
+            "id": "p1",
+            "kind": "keywords",
+            "name": "p1",
+            "params": {
+              "words": [
+                "scam"
+              ]
+            }
+          }
+        ],
+        "schema": "cipherline.ruleset/v1",
+        "server_id": "srv-1",
+        "sig_b64": "wcqosaGLxsU212zFMqlfCT4AtdVqCIXK1EhSA/i52C1+pLrAMCUUzbuM1NWjInXQ6RZ0RkoasftHaqwXdBXVBg==",
+        "signer": {
+          "device_id": "b1",
+          "user_id": "bob"
+        },
+        "version": 1
+      },
+      "expect": {
+        "code": "signer_lacks_permission",
+        "ok": false
+      },
+      "input": {},
+      "name": "signer without MANAGE_SAFETY signs a protect rule"
+    },
+    {
+      "doc": {
+        "created_at": 1800000000,
+        "lists": [],
+        "min_engine": 1,
+        "prev_hash": null,
+        "rules": [
+          {
+            "actions": [
+              {
+                "type": "block"
+              }
+            ],
+            "category": "automation",
+            "id": "a1",
+            "kind": "keywords",
+            "name": "a1",
+            "params": {
+              "words": [
+                "hello"
+              ]
+            }
+          }
+        ],
+        "schema": "cipherline.ruleset/v1",
+        "server_id": "srv-1",
+        "sig_b64": "pJN/HS8dSduGfDJnslOgbgDnsH2SsFJzHeGza+igcnsKBPdMGAHYTYQTb4eZ7V/h0aadh7LBlPRl/mQS5wrkCQ==",
+        "signer": {
+          "device_id": "b1",
+          "user_id": "bob"
+        },
+        "version": 1
+      },
+      "expect": {
+        "ok": true,
+        "version": 1
+      },
+      "input": {},
+      "name": "signer with only MANAGE_AUTOMATIONS signs an automation rule"
+    },
+    {
+      "doc": {
+        "created_at": 1800000000,
+        "lists": [],
+        "min_engine": 1,
+        "prev_hash": null,
+        "rules": [
+          {
+            "actions": [
+              {
+                "type": "block"
+              }
+            ],
+            "category": "automation",
+            "id": "a1",
+            "kind": "keywords",
+            "name": "a1",
+            "params": {
+              "words": [
+                "hello"
+              ]
+            }
+          },
+          {
+            "actions": [
+              {
+                "type": "block"
+              }
+            ],
+            "category": "protect",
+            "id": "p1",
+            "kind": "keywords",
+            "name": "p1",
+            "params": {
+              "words": [
+                "x"
+              ]
+            }
+          }
+        ],
+        "schema": "cipherline.ruleset/v1",
+        "server_id": "srv-1",
+        "sig_b64": "rLow/QdLLnVkg5WmFFF/9Y7Ho5AG0/Dag91hJ6tmdJYRwyWn1wd8t8Ofy1WywgS6ieUidB+gl+XZtBepJ6WsDA==",
+        "signer": {
+          "device_id": "b1",
+          "user_id": "bob"
+        },
+        "version": 1
+      },
+      "expect": {
+        "code": "signer_lacks_permission",
+        "ok": false
+      },
+      "input": {},
+      "name": "one protect rule among automations needs MANAGE_SAFETY"
+    },
+    {
+      "doc": {
+        "created_at": 1800000000,
+        "lists": [],
+        "min_engine": 1,
+        "prev_hash": null,
+        "rules": [
+          {
+            "actions": [
+              {
+                "type": "block"
+              }
+            ],
+            "category": "future_category",
+            "id": "x1",
+            "kind": "keywords",
+            "name": "x1",
+            "params": {
+              "words": [
+                "hello"
+              ]
+            }
+          }
+        ],
+        "schema": "cipherline.ruleset/v1",
+        "server_id": "srv-1",
+        "sig_b64": "j9A2DPg8lcum6/Un0de+FcKBTgqgU0+1159EdKbUwrwU2wJjo4C9oQRP5LtpID8fiP0rNLmAgOFO2TOPRYU4BQ==",
+        "signer": {
+          "device_id": "b1",
+          "user_id": "bob"
+        },
+        "version": 1
+      },
+      "expect": {
+        "code": "signer_lacks_permission",
+        "ok": false
+      },
+      "input": {},
+      "name": "an unknown category needs both permissions"
+    },
+    {
+      "doc": {
+        "created_at": 1800000000,
+        "lists": [],
+        "min_engine": 1,
+        "prev_hash": null,
+        "rules": [],
+        "schema": "cipherline.ruleset/v1",
+        "server_id": "srv-1",
+        "sig_b64": "0wjP0YRG7nY1Saaim0AQh40goEwffwKijY3uBwpZzk0/kKwrQoZgBmWj/hJvcPJPuUmvMI17Qyebg3cCvDDWDw==",
+        "signer": {
+          "device_id": "c1",
+          "user_id": "carol"
+        },
+        "version": 1
+      },
+      "expect": {
+        "code": "signer_lacks_permission",
+        "ok": false
+      },
+      "input": {},
+      "name": "an empty rule set still needs a permission"
+    },
+    {
+      "doc": {
+        "created_at": 1800000000,
+        "lists": [],
+        "min_engine": 1,
+        "prev_hash": null,
+        "rules": [],
+        "schema": "cipherline.ruleset/v1",
+        "server_id": "srv-1",
+        "sig_b64": "Ewbb4vfdv27mNI6aS1XVt5oHij+vWZfqz7egutz9oLvcz0cF6npSDoBgbLzxGQkUrdlvEB22imUvpd7uHYJpCQ==",
+        "signer": {
+          "device_id": "a1",
+          "user_id": "alice"
+        },
+        "version": 1
+      },
+      "expect": {
+        "ok": true,
+        "version": 1
+      },
+      "input": {},
+      "name": "an empty rule set from a permitted signer"
+    },
+    {
+      "doc": {
+        "created_at": 1800000000,
+        "lists": [],
+        "min_engine": 1,
+        "prev_hash": null,
+        "rules": [
+          {
+            "actions": [
+              {
+                "type": "block"
+              }
+            ],
+            "category": "protect",
+            "id": "p1",
+            "kind": "keywords",
+            "name": "p1",
+            "params": {
+              "words": [
+                "scam"
+              ]
+            }
+          }
+        ],
+        "schema": "cipherline.ruleset/v1",
+        "server_id": "srv-1",
+        "sig_b64": "Zl6/Kl2pxYguV9VAhQsNrWi5hiorG+JUMvA4XIQbmfnjQL/b4QPNZANftge/kjwHBPsa71x/rQLTLQ2wUCgHCA==",
+        "signer": {
+          "device_id": "a1",
+          "user_id": "alice"
+        },
+        "version": 1
+      },
+      "expect": {
+        "code": "wrong_server",
+        "ok": false
+      },
+      "input": {
+        "expected_server_id": "srv-2"
+      },
+      "name": "a rule set for another server"
+    },
+    {
+      "doc": {
+        "created_at": 1800000000,
+        "lists": [],
+        "min_engine": 1,
+        "prev_hash": null,
+        "rules": [
+          {
+            "actions": [
+              {
+                "type": "block"
+              }
+            ],
+            "category": "protect",
+            "id": "p1",
+            "kind": "keywords",
+            "name": "p1",
+            "params": {
+              "words": [
+                "scam"
+              ]
+            }
+          }
+        ],
+        "schema": "cipherline.ruleset/v2",
+        "server_id": "srv-1",
+        "sig_b64": "W/DimzDfRE/m8kR1B9PVtVaZXzfR2DeI9jJD3+QbijYKI+XC93Ip27kBWYvKzrWPJ20rqDGRqslseyvvOlYFDw==",
+        "signer": {
+          "device_id": "a1",
+          "user_id": "alice"
+        },
+        "version": 1
+      },
+      "expect": {
+        "code": "bad_schema",
+        "ok": false
+      },
+      "input": {},
+      "name": "an unknown schema"
+    },
+    {
+      "doc": {
+        "created_at": 1800003600,
+        "lists": [],
+        "min_engine": 1,
+        "prev_hash": null,
+        "rules": [
+          {
+            "actions": [
+              {
+                "type": "block"
+              }
+            ],
+            "category": "protect",
+            "id": "p1",
+            "kind": "keywords",
+            "name": "p1",
+            "params": {
+              "words": [
+                "scam"
+              ]
+            }
+          }
+        ],
+        "schema": "cipherline.ruleset/v1",
+        "server_id": "srv-1",
+        "sig_b64": "C48dz5a5TIwf5MBRogSwW8cXTWpsltZSAC3sOaW6aGQbu+cQYvaOXZYtFVuv3B9dpog093YPAQIeO3xGDZf6Cw==",
+        "signer": {
+          "device_id": "a1",
+          "user_id": "alice"
+        },
+        "version": 1
+      },
+      "expect": {
+        "code": "future_dated",
+        "ok": false
+      },
+      "input": {
+        "now": 1800000000
+      },
+      "name": "dated in the future"
+    },
+    {
+      "doc": {
+        "created_at": 1800000060,
+        "lists": [],
+        "min_engine": 1,
+        "prev_hash": null,
+        "rules": [
+          {
+            "actions": [
+              {
+                "type": "block"
+              }
+            ],
+            "category": "protect",
+            "id": "p1",
+            "kind": "keywords",
+            "name": "p1",
+            "params": {
+              "words": [
+                "scam"
+              ]
+            }
+          }
+        ],
+        "schema": "cipherline.ruleset/v1",
+        "server_id": "srv-1",
+        "sig_b64": "DMCnaKkyc2x3oELvQbDi3fVS2Sq/Tdq4HLIP/bsNYi9e7zLK6idGJjhzEJYWNkfb/37s5KOSFlyGu1RFvsHFCQ==",
+        "signer": {
+          "device_id": "a1",
+          "user_id": "alice"
+        },
+        "version": 1
+      },
+      "expect": {
+        "ok": true,
+        "version": 1
+      },
+      "input": {
+        "now": 1800000000
+      },
+      "name": "a little clock skew is fine"
+    },
+    {
+      "doc": {
+        "created_at": 1800000000,
+        "lists": [],
+        "min_engine": 1,
+        "prev_hash": null,
+        "rules": [
+          {
+            "actions": [
+              {
+                "type": "block"
+              }
+            ],
+            "category": "protect",
+            "id": "p1",
+            "kind": "keywords",
+            "name": "p1",
+            "params": {
+              "ratio": 0.5,
+              "words": [
+                "scam"
+              ]
+            }
+          }
+        ],
+        "schema": "cipherline.ruleset/v1",
+        "server_id": "srv-1",
+        "sig_b64": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw==",
+        "signer": {
+          "device_id": "a1",
+          "user_id": "alice"
+        },
+        "version": 1
+      },
+      "expect": {
+        "code": "non_canonical",
+        "ok": false
+      },
+      "input": {},
+      "name": "a float cannot be canonicalised"
+    },
+    {
+      "doc": {
+        "created_at": 1800000000,
+        "lists": [],
+        "min_engine": 1,
+        "prev_hash": null,
+        "rules": [
+          {
+            "actions": [
+              {
+                "type": "block"
+              }
+            ],
+            "category": "protect",
+            "id": "p1",
+            "kind": "keywords",
+            "name": "p1",
+            "params": {
+              "words": [
+                "scam"
+              ]
+            }
+          }
+        ],
+        "schema": "cipherline.ruleset/v1",
+        "server_id": "srv-1",
+        "sig_b64": "LDcQHBf1oGfS+jNoVdJ7yCXpOZ/79s7YmKVDMX0jFtLvGomkOTE/goenY1cD4wXpD3xyBQXpXIqZvt7Sw6ISDg==",
+        "signer": {
+          "device_id": "a1",
+          "user_id": "alice"
+        },
+        "version": 0
+      },
+      "expect": {
+        "code": "malformed",
+        "ok": false
+      },
+      "input": {},
+      "name": "version zero"
+    },
+    {
+      "doc": {
+        "created_at": 1800000000,
+        "lists": [],
+        "min_engine": 99,
+        "prev_hash": null,
+        "rules": [
+          {
+            "actions": [
+              {
+                "type": "block"
+              }
+            ],
+            "category": "protect",
+            "id": "p1",
+            "kind": "keywords",
+            "name": "p1",
+            "params": {
+              "words": [
+                "scam"
+              ]
+            },
+            "x_new_rule_field": "kept"
+          }
+        ],
+        "schema": "cipherline.ruleset/v1",
+        "server_id": "srv-1",
+        "sig_b64": "QBJsG5787nrBmkaeFmF0OGMbhRqUQZkFKwltVCSI28sKLtJgKSrvHMnmXNRMnjg8fMbzUcxQKXr06TGm4c1fDg==",
+        "signer": {
+          "device_id": "a1",
+          "user_id": "alice"
+        },
+        "version": 1,
+        "x_future_field": {
+          "anything": [
+            1,
+            2,
+            3
+          ]
+        }
+      },
+      "expect": {
+        "engine_too_old": true,
+        "ok": true,
+        "version": 1
+      },
+      "input": {},
+      "name": "a newer engine's rule set verifies (unknown fields are covered by the signature) and is flagged"
+    },
+    {
+      "doc": {
+        "created_at": 1800000000,
+        "lists": [],
+        "min_engine": 99,
+        "prev_hash": null,
+        "rules": [
+          {
+            "actions": [
+              {
+                "type": "block"
+              }
+            ],
+            "category": "protect",
+            "id": "p1",
+            "kind": "keywords",
+            "name": "p1",
+            "params": {
+              "words": [
+                "scam"
+              ]
+            },
+            "x_new_rule_field": "kept"
+          }
+        ],
+        "schema": "cipherline.ruleset/v1",
+        "server_id": "srv-1",
+        "sig_b64": "QBJsG5787nrBmkaeFmF0OGMbhRqUQZkFKwltVCSI28sKLtJgKSrvHMnmXNRMnjg8fMbzUcxQKXr06TGm4c1fDg==",
+        "signer": {
+          "device_id": "a1",
+          "user_id": "alice"
+        },
+        "version": 1,
+        "x_future_field": {
+          "anything": [
+            2,
+            2,
+            3
+          ]
+        }
+      },
+      "expect": {
+        "code": "bad_signature",
+        "ok": false
+      },
+      "input": {},
+      "name": "an unknown field edited after signing"
+    }
+  ],
+  "description": "Rule-set verification vectors. GENERATED by crates/cl-rules/examples/gen_vectors.rs (deterministic keys; no secret is stored). Each case: verify `doc` with `input` merged over {expected_server_id, signers}."
+}

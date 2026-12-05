@@ -71,6 +71,8 @@ export interface ProfileFullViewProps {
     onRetry?: () => void;
     presence?: React.ReactNode;
     activities?: readonly ProfileActivity[];
+    /** A name known without the profile (roster / cache), for the header when the profile cannot load. */
+    fallbackName?: string | null;
     connections?: readonly ProfileConnection[];
     avatarBadge?: React.ReactNode;
     onAvatarClick?: () => void;
@@ -119,7 +121,7 @@ function trapTab(e: React.KeyboardEvent<HTMLElement>) {
 
 export const ProfileFullView: React.FC<ProfileFullViewProps> = ({
     userId, token, isSelf, data, profile, avatarId, bannerId, bannerFriendsOnly, loading, error, onRetry,
-    presence, activities = [], connections = [], avatarBadge, onAvatarClick, actions, menu, extras, note, mutuals,
+    presence, activities = [], fallbackName, connections = [], avatarBadge, onAvatarClick, actions, menu, extras, note, mutuals,
     initialTab = 'overview', onClose, closing, onOpenUser, onOpenServer, renderServerIcon, onOpenLink, onOpenSteam,
 }) => {
     const ids = useId();
@@ -271,7 +273,7 @@ export const ProfileFullView: React.FC<ProfileFullViewProps> = ({
                             </div>
                             <div className="pfp-ident">
                                 <h2 className="pfp-name" id={`${ids}-name`}>
-                                    {data?.name ?? (loading ? '' : 'Profile')}
+                                    {data?.name ?? (loading ? '' : fallbackName || 'Profile')}
                                     {data && data.discriminator !== null && data.discriminator !== undefined && (
                                         <span className="ppo-tag" aria-label={`tag ${padDiscriminator(data.discriminator)}`}>#{padDiscriminator(data.discriminator)}</span>
                                     )}
@@ -296,6 +298,12 @@ export const ProfileFullView: React.FC<ProfileFullViewProps> = ({
                             <div className="pfp-loading animate-pulse" role="status" aria-label="Loading profile"><i /><i /><i /></div>
                         ) : (
                             <div className="pcd-error" role="alert">
+                                {activities.length > 0 && (
+                                    <section className="pfp-panel-card" data-testid="pfp-unavailable-activity">
+                                        <h3 className="pcd-sec-title">Right now</h3>
+                                        <ProfileActivityRow activities={activities} variant="full" />
+                                    </section>
+                                )}
                                 <p>{error || 'Could not load profile.'}</p>
                                 {onRetry && <button type="button" className="pcd-link-btn" onClick={(e) => { e.stopPropagation(); onRetry(); }}>Try again</button>}
                             </div>

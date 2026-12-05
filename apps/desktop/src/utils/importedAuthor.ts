@@ -108,3 +108,13 @@ export function importedHue(authorRef: string): number {
     for (let i = 0; i < authorRef.length; i++) h = (h * 31 + authorRef.charCodeAt(i)) >>> 0;
     return h % 360;
 }
+
+/**
+ * Is `userId` the verified claimant of this imported row's author? Such a user owns the row for DELETION (the server allows it;
+ * never an edit), whoever's device actually posted it. False for a row that is not verifiably imported, or is unclaimed.
+ */
+export function isClaimantOfImportedRow(row: ImportedRowLike | null | undefined, userId: string | null | undefined): boolean {
+    if (!userId) return false;
+    const v = importedAuthorView(row);
+    return v?.kind === 'claimed' && v.userId === userId;
+}

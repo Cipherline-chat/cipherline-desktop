@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { ImportAborted, newRunState, runStructureImport, type RunInput, type RunnerDeps } from './runner';
+import { EXPLICIT_SKIP_REASON, ImportAborted, newRunState, runStructureImport, type RunInput, type RunnerDeps } from './runner';
 import type { GuildSnapshot } from './types';
 
 const b64 = (s: string) => btoa(s);
@@ -348,5 +348,38 @@ describe('runStructureImport: final mapping pass', () => {
         expect(calls[1].members).toEqual([{ id: '900000000000000001', ref: 1, roles: [2], nick: 'Sammy' }]);
         expect(r.notes.join(' ')).toMatch(/“Member since” dates could not be carried over/);
         expect(r.serverId).toBe('srv-1');
+    });
+});
+
+
+describe('runStructureImport: the on-device explicit-image check (isExplicitAsset)', () => {
+    it('an explicit emoji is skipped (never uploaded, never created) and reported; the others still copy', async () => {
+        let n = 0;
+        const { deps, log } = mkDeps({ isExplicitAsset: vi.fn(async () => ++n === 2) });
+        const r = await run(deps, input({ includeImages: false }));
+        expect(r.emojisAdded).toBe(2);
+        expect(r.emojisSkipped).toEqual([{ name: 'Tractor', reason: EXPLICIT_SKIP_REASON }]);
+        expect(log.filter(l => l.startsWith('emoji:'))).toEqual(['emoji:party_parrot', 'emoji:tractor_2']);
+        expect(log.filter(l => l === 'upload:emoji')).toHaveLength(2);
+    });
+
+    it('an explicit server icon is left off the new server, with a calm note, and the import carries on', async () => {
+        const { deps } = mkDeps({ isExplicitAsset: vi.fn(async () => true) });
+        const r = await run(deps, input({ includeEmojis: false }));
+        expect(r.iconDone).toBe(false);
+        expect(r.bannerDone).toBe(false);
+        expect(r.notes.join(' ')).toContain('looks explicit');
+        expect((deps.importGuild as ReturnType<typeof vi.fn>).mock.calls[0][0]).not.toHaveProperty('icon_attachment');
+    });
+
+    it('a check that cannot run (answers false) changes nothing', async () => {
+        const { deps } = mkDeps({ isExplicitAsset: vi.fn(async () => false) });
+        const r = await run(deps);
+        expect(r).toMatchObject({ iconDone: true, bannerDone: true, emojisAdded: 3 });
+    });
+
+    it('a host without the check (an older host) behaves exactly as before', async () => {
+        const { deps } = mkDeps();
+        expect((await run(deps)).emojisAdded).toBe(3);
     });
 });

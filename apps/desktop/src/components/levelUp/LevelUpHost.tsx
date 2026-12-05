@@ -6,6 +6,7 @@ import { ACHIEVEMENT_UNLOCK_EVENT } from '../../utils/achievements/keys';
 import { EGG_FOUND_EVENT } from '../../utils/eggProgress';
 import { getHasActiveCall } from '../../utils/activeCallRegistry';
 import { quietEnough } from '../../utils/moments';
+import { serverCardGate } from '../../utils/automationNotices';
 import { holdToasts } from '../../utils/toastHold';
 import {
     decideLevelUp, levelUpCopy, levelUpKey, levelUpMotion, parseLevelUpRecord, serializeLevelUpRecord,
@@ -164,6 +165,8 @@ export const LevelUpHost: React.FC = () => {
             sinceKeyMs: Date.now() - lastKeyAt.current,
         })) return false;
         if (document.querySelector('.mo-root, .pcel')) return false; // another full-screen moment is up
+        // A server's own card (its activity level) goes first: this celebration would cover it. Wait until it is gone.
+        if (serverCardGate.busy() || document.querySelector('.anh-card')) return false;
         pending.current = null;
         // Recorded as it STARTS: a quit mid-animation never replays it.
         secureLocalStore.setItem(levelUpKey(userId), serializeLevelUpRecord(p.record));

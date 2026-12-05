@@ -7,7 +7,7 @@ import { join } from 'node:path';
  * reserves a spacer for its height), so the form's own fill is the only thing
  * that hides messages scrolled underneath it. The disabled look — shared by
  * "Waiting for channel keys", "Couldn't install channel key — retrying…" and
- * "You don't have permission to send messages" (all are `!canSend`) — used a
+ * "You can't send messages here" (all are `!canSend`) — used a
  * bare rgba(255,255,255,.02) fill, so message text showed straight through the
  * bar. ChatPane has no render harness; this pins the fill at source level.
  */

@@ -7,9 +7,11 @@
 import React from 'react';
 import { STICKER_DISPLAY_PX } from '@cipherline/shared';
 import { StickerImage } from './StickerImage';
+import { ExplicitGuard } from '../explicit/ExplicitMedia';
 import type { StickerRef } from '../../utils/stickers/wire';
+import type { ExplicitLabel } from '@cipherline/shared';
 
-export const StickerMessage: React.FC<{ sticker: StickerRef; token: string | null; size?: number }> = ({ sticker, token, size = STICKER_DISPLAY_PX }) => (
+export const StickerMessage: React.FC<{ sticker: StickerRef; token: string | null; size?: number; explicitLabel?: ExplicitLabel | null; explicitKey?: string | null }> = ({ sticker, token, size = STICKER_DISPLAY_PX, explicitLabel = null, explicitKey = null }) => (
     <div
         className="cl-sticker-msg mt-0.5 inline-flex"
         role="group"
@@ -17,7 +19,10 @@ export const StickerMessage: React.FC<{ sticker: StickerRef; token: string | nul
         data-sticker-source={sticker.source}
         style={{ width: size, height: size }}
     >
-        <StickerImage sticker={sticker} token={token} size={size} />
+        {/* Explicit-image filter (utils/explicitBlur): acts on the SENDER's label only; the viewer never classifies. */}
+        <ExplicitGuard label={explicitLabel} cacheKey={explicitKey ?? `st:${sticker.source}:${sticker.id}`} surface="media" noun="sticker" style={{ borderRadius: 12 }}>
+            <StickerImage sticker={sticker} token={token} size={size} />
+        </ExplicitGuard>
     </div>
 );
 

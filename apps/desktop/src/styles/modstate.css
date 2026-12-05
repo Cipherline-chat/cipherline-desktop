@@ -1,0 +1,184 @@
+/* ModState*: the member-experience component family (SPEC docs/design/moderation-ux/SPEC.md section 9).
+   One tone per meaning, NEVER red:
+     wait   (Glow)    something is paused and comes back by itself
+     info   (Lume)    a step you can take, or good news
+     closed (neutral) a door that is shut, said kindly
+   Flash stays reserved for a moderator's own destructive acts. Tokens only; nothing here defines a colour.
+   ONE exception (owner 2026-12-01, "the whole server turns red"): lockdown (Flash family), so the message-box bar matches the red
+   lockdown bar and rail ring. Used only by the "Only staff can chat right now" bar. */
+
+.ms { --t: var(--cl-glow); --t-text: var(--cl-glow-text); --t-tint: color-mix(in srgb, var(--cl-glow) 12%, transparent); --t-line: color-mix(in srgb, var(--cl-glow) 42%, var(--cl-border)); }
+.ms[data-tone='info'] { --t: var(--cl-lume); --t-text: var(--cl-lume-text); --t-tint: var(--cl-lume-tint); --t-line: color-mix(in srgb, var(--cl-lume) 42%, var(--cl-border)); }
+.ms[data-tone='lockdown'] { --t: var(--cl-flash); --t-text: var(--cl-flash-text, var(--cl-flash)); --t-tint: rgb(var(--cl-flash-rgb) / .13); --t-line: color-mix(in srgb, var(--cl-flash) 50%, var(--cl-border)); }
+.ms[data-tone='closed'] { --t: var(--cl-border-strong); --t-text: var(--cl-muted); --t-tint: var(--cl-surface); --t-line: var(--cl-border); }
+
+/* Seal: the tone's icon tile, optionally wrapped in a draining time ring. */
+.ms-seal { position: relative; width: 38px; height: 38px; flex: none; border-radius: 12px; display: grid; place-items: center; background: var(--t-tint); color: var(--t-text); }
+.ms-seal[data-size='sm'] { width: 28px; height: 28px; border-radius: 9px; }
+.ms-seal[data-size='lg'] { width: 52px; height: 52px; border-radius: 16px; }
+.ms-ring { position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); transform: rotate(-90deg); pointer-events: none; }
+.ms-ring rect { fill: none; stroke-width: 2.5; }
+.ms-ring .trk { stroke: color-mix(in srgb, var(--t) 18%, transparent); }
+.ms-ring .val { stroke: var(--t); stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
+.ms-seal[data-spin] .ms-ring { animation: ms-spin 1.3s linear infinite; }
+.ms-seal[data-spin] .ms-ring .val { stroke-dasharray: 24 76; stroke-dashoffset: 0; }
+@keyframes ms-spin { to { transform: rotate(360deg); } }
+
+/* Bar: takes the composer's place. Same footprint, never a disabled text box. The container query keeps it right in a narrow chat pane. */
+.ms-barwrap { container-type: inline-size; padding: 0 8px 4px; }
+.ms-bar { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 11px 12px 11px 14px; border-radius: 16px; background: var(--cl-deep); border: 1.5px solid var(--t-line); }
+.ms-bar__tx { flex: 1; min-width: 0; }
+.ms-bar__tx h3 { margin: 0; font-size: 14px; font-weight: 800; line-height: 1.3; color: var(--cl-text); }
+.ms-bar__tx p { margin: 2px 0 0; font-size: 12.5px; color: var(--cl-muted); line-height: 1.4; }
+.ms-bar__acts { display: flex; gap: 6px; flex: none; flex-wrap: wrap; justify-content: flex-end; }
+.ms-when { color: var(--t-text); font-weight: 800; font-variant-numeric: tabular-nums; }
+/* The moderators' reason on the timeout bar (it replaced the in-chat card, mark 25): its own line, two at most, full text on hover. */
+.ms-bar__why { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 3px; color: var(--cl-text); overflow-wrap: anywhere; }
+@container (max-width: 560px) {
+  .ms-bar { flex-wrap: wrap; align-items: flex-start; }
+  .ms-bar__tx { flex-basis: calc(100% - 52px); }
+  .ms-bar__acts { width: 100%; justify-content: flex-start; padding-left: 50px; }
+}
+
+/* Hint: attached to the top of a LIVE composer (blocked draft, slowmode). */
+.ms-hint { display: flex; gap: 10px; align-items: flex-start; margin: 0 8px; padding: 9px 12px; border-radius: 12px; background: var(--t-tint); border: 1.5px solid var(--t-line); font-size: 13px; color: var(--cl-text); }
+.ms-hint > svg { color: var(--t-text); margin-top: 2px; flex: none; }
+.ms-hint__tail { color: var(--cl-muted); font-size: 12.5px; }
+.ms-hint__why { margin-left: auto; flex: none; font-size: 12.5px; }
+.ms-send-ring { position: relative; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 10px; background: var(--cl-surface); color: var(--cl-faint); }
+.ms-send-ring svg { position: absolute; inset: 0; width: 30px; height: 30px; transform: rotate(-90deg); }
+.ms-send-ring circle { fill: none; stroke-width: 2.5; }
+.ms-send-ring .trk { stroke: color-mix(in srgb, var(--cl-glow) 18%, transparent); }
+.ms-send-ring .val { stroke: var(--cl-glow); stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
+.ms-send-ring b { font-size: 10.5px; font-variant-numeric: tabular-nums; color: var(--cl-glow-text); position: relative; }
+
+/* Notice: a private card in the timeline. */
+.ms-note { max-width: 640px; margin: 6px 0; border-radius: 14px; background: var(--cl-deep); border: 1.5px solid var(--t-line); padding: 12px 14px; display: grid; gap: 8px; }
+.ms-note__h { display: flex; align-items: center; gap: 10px; }
+.ms-note__h b { font-size: 14px; font-weight: 800; color: var(--cl-text); }
+.ms-note__only { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--cl-faint); font-weight: 700; white-space: nowrap; }
+.ms-note__b { font-size: 13px; color: var(--cl-muted); display: grid; gap: 6px; padding-left: 38px; }
+.ms-note__b strong { color: var(--cl-text); }
+.ms-note__a { display: flex; gap: 6px; flex-wrap: wrap; padding-left: 38px; }
+.ms-quote { margin: 0; padding: 8px 11px; border-radius: 10px; background: var(--cl-surface); color: var(--cl-text); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.ms-quote__l { display: block; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--cl-faint); margin-bottom: 2px; }
+.ms-steps { display: flex; gap: 4px; align-items: center; }
+.ms-steps i { width: 22px; height: 6px; border-radius: 99px; background: var(--cl-raise); }
+.ms-steps i[data-on] { background: var(--cl-glow); }
+.ms-steps i[data-next] { background: transparent; box-shadow: inset 0 0 0 1.5px var(--cl-glow); }
+.ms-faint { font-size: 12px; color: var(--cl-faint); }
+
+/* Banner: server-wide, top of the chat. */
+.ms-banner { display: flex; align-items: center; gap: 10px; padding: 8px 16px; background: var(--t-tint); border-bottom: 1px solid var(--t-line); font-size: 13px; font-weight: 700; min-height: 40px; color: var(--cl-text); }
+.ms-banner > svg { color: var(--t-text); flex: none; }
+.ms-banner__grow { flex: 1; min-width: 0; }
+.ms-banner__right { color: var(--cl-faint); font-weight: 700; white-space: nowrap; }
+
+/* Page: replaces the server pane (removed, waiting room, not accepted). */
+.ms-page { flex: 1; min-width: 0; overflow: auto; display: flex; padding: 32px 24px; background: var(--cl-abyss); }
+.ms-page__in { width: min(480px, 100%); display: grid; gap: 16px; margin: auto; }
+.ms-page__srv { display: flex; align-items: center; gap: 12px; }
+.ms-page__tile { width: 52px; height: 52px; border-radius: 16px; background: var(--cl-surface); color: var(--cl-text); display: grid; place-items: center; font-family: var(--cl-font-display); font-weight: 600; font-size: 18px; flex: none; overflow: hidden; }
+.ms-page__tile[data-dim] { filter: grayscale(.85); opacity: .55; }
+.ms-page__meta b { display: block; font-family: var(--cl-font-display); font-weight: 600; font-size: 16px; color: var(--cl-text); }
+.ms-page h1 { font-family: var(--cl-font-display); font-weight: 600; font-size: 25px; line-height: 1.2; margin: 0; color: var(--cl-text); }
+.ms-page__lead { margin: -6px 0 0; color: var(--cl-muted); font-size: 14px; line-height: 1.5; }
+.ms-facts { margin: 0; border: 1.5px solid var(--cl-border); border-radius: 14px; background: var(--cl-deep); display: grid; }
+.ms-facts > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 10px 14px; border-top: 1px solid var(--cl-border); font-size: 13px; }
+.ms-facts > div:first-child { border-top: 0; }
+.ms-facts dt { color: var(--cl-faint); font-weight: 800; font-size: 12px; padding-top: 1px; }
+.ms-facts dd { margin: 0; font-weight: 700; min-width: 0; overflow-wrap: anywhere; color: var(--cl-text); }
+.ms-facts dd .sub { display: block; color: var(--cl-muted); font-weight: 600; font-size: 12.5px; }
+.ms-page__acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.ms-page__foot { font-size: 12px; color: var(--cl-faint); line-height: 1.5; margin: 0; }
+.ms-status { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 99px; background: var(--t-tint); color: var(--t-text); font-weight: 800; font-size: 12.5px; width: max-content; max-width: 100%; }
+.ms-pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--t); animation: ms-pulse 2.4s ease-out infinite; }
+@keyframes ms-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--t) 55%, transparent); } 70% { box-shadow: 0 0 0 8px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+.ms-rules { border: 1.5px solid var(--cl-border); border-radius: 14px; background: var(--cl-deep); padding: 4px 0; }
+.ms-rules ol { margin: 0; padding: 0; list-style: none; counter-reset: r; }
+.ms-rules li { counter-increment: r; display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; padding: 9px 14px; border-top: 1px solid var(--cl-border); font-size: 13px; }
+.ms-rules li:first-child { border-top: 0; }
+.ms-rules li::before { content: counter(r); width: 22px; height: 22px; border-radius: 7px; background: var(--cl-surface); color: var(--cl-muted); font-weight: 800; font-size: 11.5px; display: grid; place-items: center; }
+.ms-rules li b { display: block; color: var(--cl-text); }
+.ms-rules li span { color: var(--cl-muted); font-size: 12.5px; }
+
+/* Rules gate: docked where the composer goes; the channel stays readable above it. */
+.ms-gate { border-radius: 16px; background: var(--cl-deep); border: 1.5px solid var(--t-line); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: min(46vh, 380px); overflow: hidden; margin: 0 8px 8px; }
+.ms-gate__h { display: flex; gap: 12px; align-items: center; padding: 12px 14px 8px; }
+.ms-gate__h h3 { margin: 0; font-size: 14.5px; font-weight: 800; color: var(--cl-text); }
+.ms-gate__h p { margin: 1px 0 0; font-size: 12.5px; color: var(--cl-muted); }
+.ms-gate__b { overflow: auto; padding: 0 14px 4px; }
+.ms-gate__b .ms-rules { border: 0; background: transparent; padding: 0; }
+.ms-gate__b .ms-rules li { padding: 8px 0; }
+.ms-gate__f { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--cl-border); }
+.ms-gate__f .grow { flex: 1; font-size: 12px; color: var(--cl-faint); }
+
+/* Private tombstones and hidden-on-receipt rows. */
+.ms-tomb { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 7px; color: var(--cl-faint); font-size: 13px; font-weight: 700; font-style: italic; }
+.ms-tomb__only { white-space: nowrap; font-style: normal; font-size: 11px; font-weight: 800; color: var(--cl-faint); background: var(--cl-surface); padding: 1px 6px; border-radius: 6px; }
+.ms-hid { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: var(--cl-surface); border: 1.5px dashed var(--cl-border); color: var(--cl-muted); font-size: 13px; font-weight: 700; }
+
+/* Voice: listen-only pill. */
+.ms-listen { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 99px; background: var(--t-tint); color: var(--t-text); font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+
+/* Rail markers only the viewer sees. */
+.ms-pip { position: absolute; right: -5px; bottom: -5px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--cl-glow); color: var(--cl-on-lume); border: 3px solid var(--cl-abyss); }
+.ms-rail-gone { filter: grayscale(.9); opacity: .45; }
+.ms-rail-wait { background: transparent !important; border: 2px dashed color-mix(in srgb, var(--cl-lume) 60%, var(--cl-border)); color: var(--cl-lume-text); }
+
+/* Home: From your servers. */
+.ms-fys { border: 1.5px solid var(--cl-border); border-radius: 16px; background: var(--cl-deep); overflow: hidden; }
+.ms-fys__h { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--cl-border); flex-wrap: wrap; }
+.ms-fys__h h2 { margin: 0; font-size: 14px; font-weight: 800; color: var(--cl-text); }
+.ms-fys__sub { font-size: 12px; font-weight: 700; color: var(--cl-faint); }
+.ms-fyi { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--cl-border); align-items: start; }
+.ms-fys__h + .ms-fyi { border-top: 0; }
+.ms-fyi__t { font-size: 13.5px; color: var(--cl-text); overflow-wrap: anywhere; }
+.ms-fyi__t b { font-weight: 800; }
+.ms-fyi__s { font-size: 12.5px; color: var(--cl-muted); margin-top: 2px; overflow-wrap: anywhere; }
+.ms-fyi__a { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.ms-fyi__when { font-size: 11.5px; color: var(--cl-faint); font-weight: 700; white-space: nowrap; padding-top: 2px; }
+.ms-fyi[data-unread] .ms-fyi__t::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--cl-lume); margin-right: 7px; vertical-align: 2px; }
+.ms-mini { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; font-family: var(--cl-font-display); font-weight: 600; font-size: 13px; background: var(--cl-surface); color: var(--cl-text); position: relative; flex: none; }
+
+/* Join dialog (invite link): server card + state. */
+.ms-jcard { display: grid; gap: 14px; }
+.ms-jserver { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px; background: var(--cl-surface); border: 1.5px solid var(--cl-border); }
+.ms-jserver b { font-family: var(--cl-font-display); font-weight: 600; font-size: 16px; display: block; color: var(--cl-text); }
+.ms-jstate { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: start; }
+.ms-jstate h3 { margin: 2px 0 2px; font-size: 15px; font-weight: 800; color: var(--cl-text); }
+.ms-jstate p { margin: 0; color: var(--cl-muted); font-size: 13px; line-height: 1.5; }
+.ms-pow { height: 8px; border-radius: 99px; background: var(--cl-surface); overflow: hidden; margin-top: 10px; }
+.ms-pow i { display: block; height: 100%; width: 40%; border-radius: 99px; background: var(--cl-lume); transition: width .5s ease-out; }
+
+/* Appeal sheet (components/modstate/AppealSheet.tsx): compose, sent, decided, unavailable. Since the owner's UX round 2026-12-02 (mark
+   27) it is the standard Cipherline pop-up: ClModal's dlg-card with the house header / body / footer (styles/dialog-frame.css). This
+   wrapper only carries the member tone (info / wait / closed, never red) into the header tile and the text box; it is the card's one
+   child, so it passes the card's column layout through (the body scrolls, the footer stays put). */
+.ms-appeal { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; }
+.ms-appeal .dlg-head-icon { background: var(--t-tint); color: var(--t-text); box-shadow: inset 0 0 0 1px var(--t-line); }
+.ms-appeal .dlg-title { overflow-wrap: anywhere; }
+.ms-appeal__field { margin-top: 14px; }
+.ms-appeal__ta { resize: vertical; min-height: 120px; max-height: 40vh; line-height: 1.5; }
+.ms-appeal__ta:focus-visible { outline: 2px solid var(--t); outline-offset: 1px; }
+.ms-appeal__priv { display: inline-flex; gap: 6px; align-items: flex-start; line-height: 1.45; min-width: 0; overflow-wrap: anywhere; }
+.ms-appeal__priv svg { flex: none; margin-top: 2px; color: var(--t-text); }
+.ms-appeal__count { font-variant-numeric: tabular-nums; }
+.ms-appeal__count[data-over] { color: var(--cl-glow-text); }
+.ms-appeal__fail { margin-top: 12px; padding: 8px 10px; border-radius: 10px; font-size: 12.5px; line-height: 1.45; color: var(--cl-glow-text); background: color-mix(in srgb, var(--cl-glow) 12%, transparent); border: 1.5px solid color-mix(in srgb, var(--cl-glow) 42%, var(--cl-border)); }
+.ms-appeal .ms-quote { margin-top: 12px; }
+
+/* "Listening only until..." pill in a call. */
+.ms-pill { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 6px 12px; border-radius: 999px; background: var(--t-tint); border: 1.5px solid var(--t-line); color: var(--t-text); font-size: 12.5px; font-weight: 700; line-height: 1.3; }
+.ms-pill > span { min-width: 0; overflow-wrap: anywhere; }
+.ms-pill svg { flex: none; }
+.ms-pill__left { color: var(--cl-muted); font-weight: 600; white-space: nowrap; }
+
+/* Narrow: notices and pages stack. */
+@media (max-width: 600px) { .ms-note__b, .ms-note__a { padding-left: 0; } .ms-fyi { grid-template-columns: auto minmax(0, 1fr); } .ms-fyi__when { grid-column: 2; padding: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ms-ring .val, .ms-send-ring .val, .ms-pow i { transition: none; }
+  .ms-pulse { animation: none; }
+  .ms-seal[data-spin] .ms-ring { animation: none; }
+}

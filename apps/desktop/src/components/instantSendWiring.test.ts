@@ -13,7 +13,8 @@ describe('Dashboard wiring for instant send', () => {
     it('a send interrupted by quitting comes back as failed, not as a forever-"sending" message', () => {
         // (sanitizeStoredThreads: rows a renderer would throw on become placeholders — utils/contentValidation.ts)
         expect(src).toContain("setMessagesState(sanitizeStoredThreads(settleInterruptedSends(await trackActivity('startup:history-load', () => messageStore.loadAll('dm', userId)))));");
-        expect(src).toContain("setChannelMessages(sanitizeStoredThreads(settleInterruptedSends(await trackActivity('startup:history-load', () => messageStore.loadAll('channel', userId)))));");
+        // (the channel threads are then pruned of removed imported rows before they enter state — utils/importRemovals.ts)
+        expect(src).toContain("const storedChannelThreads = sanitizeStoredThreads(settleInterruptedSends(await trackActivity('startup:history-load', () => messageStore.loadAll('channel', userId))));");
     });
 
     it('the live server echo of our own channel message adopts the local row (no duplicate, real id for pins/reactions)', () => {

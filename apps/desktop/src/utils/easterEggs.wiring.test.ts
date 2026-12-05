@@ -246,18 +246,23 @@ describe('full-screen moments (utils/moments.ts, components/moments/)', () => {
         expect(dash).toMatch(/<ServerInviteModal\s+server=\{srv\}/);
         expect(read('hooks/useMomentInviteRequest.ts')).toMatch(/window\.addEventListener\(MOMENT_INVITE_EVENT, on\)/);
     });
-    it('first ban: asked for only AFTER a ban request succeeded, with nothing about who', () => {
-        for (const f of ['components/server/ServerSettingsModal.tsx', 'components/server/ServerContextPanel.tsx']) {
+    it('first ban: asked for only AFTER a ban succeeded (the Moderate dialog calls onDone only on success), with nothing about who', () => {
+        // Server Settings' Members tab is its own page now (components/server/members, 2026-12-04): one ask after a
+        // single ban, one after a bulk ban that removed someone (BulkMembersDialog reports only the ones that worked).
+        for (const [f, n] of [['components/server/members/ServerMembersPage.tsx', 2], ['components/server/ServerContextPanel.tsx', 1]] as const) {
             const src = read(f);
-            const post = src.indexOf('/members/${');
-            const ban = src.indexOf('/ban`', post);
-            const mo = src.indexOf("requestMoment('first-ban')");
-            expect(ban, f).toBeGreaterThan(-1);
-            expect(mo, f).toBeGreaterThan(ban);
-            expect(src.match(/requestMoment\(/g)?.length, f).toBe(1);
-            // inside the same try, before its catch: a failed ban never plays it
-            expect(src.slice(ban, mo), f).not.toMatch(/catch/);
+            const done = src.indexOf('onDone={');
+            expect(done, f).toBeGreaterThan(-1);
+            expect(src.match(/requestMoment\(/g)?.length, f).toBe(n);
+            for (let mo = src.indexOf("requestMoment('first-ban')"); mo > -1; mo = src.indexOf("requestMoment('first-ban')", mo + 1)) {
+                expect(mo, f).toBeGreaterThan(done);
+                expect(src.slice(Math.max(0, mo - 120), mo), f).toMatch(/r\.action === 'ban'\)|bulk\.kind === 'ban' && r\.removed\.length\)/);
+            }
         }
+        expect(read('components/server/ServerSettingsModal.tsx')).not.toContain('requestMoment(');
+        const dlg = read('components/server/moderate/ModerateMemberDialog.tsx');
+        // onDone runs after the awaited POST resolved, inside the try: a failed ban never reaches it
+        expect(dlg.indexOf('onDone?.({ action: f.action, caseNumber });\n            handleClose();')).toBeGreaterThan(dlg.indexOf('await axios.post(`${base}/${req.path}`'));
     });
 
     it('self-ping: the DM/group send path asks too (mention types only)', () => {

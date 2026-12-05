@@ -85,7 +85,7 @@ vi.mock('axios', () => {
 
 import { InAppCheckout } from './InAppCheckout';
 import { DESKTOP_PAYMENT_ELEMENT_OPTIONS } from './checkoutPaymentMethods';
-import { RENEWAL_DISCLOSURE_VERSION, CONSENT_STALE_CODE } from '@cipherline/shared';
+import { RENEWAL_DISCLOSURE_VERSION, CONSENT_STALE_CODE, WITHDRAWAL_DISCLOSURE_VERSION, WITHDRAWAL_CONSENT_REQUIRED_CODE } from '@cipherline/shared';
 
 /* ── harness ───────────────────────────────────────────────────────────── */
 
@@ -450,6 +450,55 @@ describe('auto-renewal disclosure and consent (the box is UX; the server enforce
         await mount();
         await pay();
         expect(text()).toContain("Cipherline Pro isn't available in your country yet");
+        expect(stripeFake.confirmPayment).not.toHaveBeenCalled();
+    });
+});
+
+describe('EEA/UK withdrawal consent (separate box; the server enforces)', () => {
+    const wbox = () => document.body.querySelector('[data-testid="withdrawal-consent-checkbox"]') as HTMLInputElement | null;
+    const payBtn = () => button(/^(Pay |Try again)/) as HTMLButtonElement;
+    it('US config: no withdrawal box, and the subscribe body carries no withdrawal_consent', async () => {
+        await mount();
+        expect(wbox()).toBeNull();
+        await pay();
+        const axios = (await import('axios')).default as unknown as { post: ReturnType<typeof vi.fn> };
+        const sub = axios.post.mock.calls.filter((c) => String(c[0]).endsWith('/billing/subscribe')).at(-1)!;
+        expect(sub[1]).not.toHaveProperty('withdrawal_consent');
+    });
+    it('EEA/UK config: box shown UNCHECKED, Pay disabled until BOTH boxes are ticked, then the consent is sent', async () => {
+        routes.get = (url) => url.endsWith('/billing/checkout-config')
+            ? { data: { ...CONFIG, amount: 499, currency: 'eur', withdrawal_consent: true } } : { data: {} };
+        await mount();
+        expect(wbox()!.checked).toBe(false);
+        await tickConsent();
+        expect(payBtn().disabled).toBe(true);
+        expect(document.body.querySelector('[data-testid="withdrawal-consent"]')!.textContent).toContain('Withdraw from contract here');
+        await act(async () => { wbox()!.click(); });
+        expect(payBtn().disabled).toBe(false);
+        await click(/^Pay /);
+        const axios = (await import('axios')).default as unknown as { post: ReturnType<typeof vi.fn> };
+        const sub = axios.post.mock.calls.filter((c) => String(c[0]).endsWith('/billing/subscribe')).at(-1)!;
+        expect(sub[1]).toMatchObject({ withdrawal_consent: { accepted: true, disclosure_version: WITHDRAWAL_DISCLOSURE_VERSION } });
+    });
+    it('a VAT-inclusive price reads "incl. VAT" and the renewal line says "including VAT"', async () => {
+        routes.get = (url) => url.endsWith('/billing/checkout-config')
+            ? { data: { ...CONFIG, amount: 499, currency: 'eur', withdrawal_consent: true } } : { data: {} };
+        await mount();
+        expect(document.body.querySelector('[data-testid="renewal-disclosure"]')!.textContent).toContain('including VAT');
+        expect(payBtn().textContent).toContain('incl. VAT');
+    });
+    it('a WITHDRAWAL_CONSENT_REQUIRED refusal (EU billing address) brings the box up unticked; nothing is charged', async () => {
+        routes.post = (url) => {
+            if (url.endsWith('/billing/subscribe')) throw apiError('Please confirm that Pro should start now, during your 14-day withdrawal period.', WITHDRAWAL_CONSENT_REQUIRED_CODE);
+            return { data: {} };
+        };
+        await mount();
+        expect(wbox()).toBeNull();
+        await pay();
+        expect(wbox()).not.toBeNull();
+        expect(wbox()!.checked).toBe(false);
+        expect(payBtn().disabled).toBe(true);
+        expect(text()).toContain('14-day withdrawal period');
         expect(stripeFake.confirmPayment).not.toHaveBeenCalled();
     });
 });

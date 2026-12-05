@@ -300,11 +300,11 @@
     "skipped": [
       {
         "item": "Verification level",
-        "reason": "Cipherline has no member verification gate; anyone you invite can take part"
+        "reason": "Cipherline’s join checks (verified email, account age, a short puzzle, moderator approval) replace it: set them under Server settings, Safety"
       },
       {
         "item": "Explicit media content filter",
-        "reason": "Cipherline never scans messages: they are end-to-end encrypted"
+        "reason": "Cipherline never scans images on a server. Turn on “Blur explicit images for everyone” under Server settings, Rules: every member’s app blurs them itself"
       },
       {
         "item": "System message options",

@@ -5,6 +5,7 @@
  * requestMissingChannelKeys / serveKeyRequests for the effectful side.
  */
 
+import { epochRetryAfterMs } from './epochBackfillGate';
 import { Permissions } from '@cipherline/shared';
 
 export interface ChannelKeyStatusInput {
@@ -496,11 +497,17 @@ export function computeMissingEpochsForChannel(
     serverEpochs: ServerEpochInfo[],
     localEpochs: number[],
     nowMs: number,
+    pinnedEpochs?: ReadonlySet<number>,
 ): EpochGapResult {
     const localSet = new Set(localEpochs);
     const latestEpoch = serverEpochs.length ? Math.max(...serverEpochs.map(e => e.epoch)) : 0;
     const missingEpochs = serverEpochs
-        .filter(e => nowMs - Date.parse(e.created_at) < EPOCH_PRUNE_HORIZON_MS)
+        // Not "younger than 30 days": a holder keeps the newest 50 epochs and every pinned/saved epoch at any
+        // age (epochPastHolderBound), so those are still obtainable and must be asked for.
+        .filter(e => !epochPastHolderBound({
+            epoch: e.epoch, latestEpoch, createdAtMs: Date.parse(e.created_at),
+            pinned: pinnedEpochs?.has(e.epoch), nowMs,
+        }))
         // Never-distributed epochs are not a gap (the newest is never written off).
         .filter(e => !(e.undistributed === true && e.epoch !== latestEpoch))
         .map(e => e.epoch)
@@ -646,6 +653,39 @@ export const CHANNEL_KEY_COOL_OFF_MAX_MS = 2 * 60 * 60 * 1000;
 export function computeCoolOffUntil(nowMs: number, giveUps = 1): number {
     const n = Math.max(1, Math.min(Math.floor(giveUps) || 1, 16));
     return nowMs + Math.min(CHANNEL_KEY_COOL_OFF_MS * 2 ** (n - 1), CHANNEL_KEY_COOL_OFF_MAX_MS);
+}
+
+/**
+ * Per-(channel, epoch) give-up cool-off. Giving up on one epoch's poisoned
+ * envelope used to silence EVERY ask for the channel (including "Ask again" and
+ * the newest epoch) for 10 min to 2 h. The map is keyed by channelEpochKey.
+ */
+export function coolingOffEpochs(
+    coolOff: Readonly<Record<string, number>>, channelId: string, nowMs: number,
+): Set<number> {
+    const out = new Set<number>();
+    const prefix = `${channelId}:`;
+    for (const [k, until] of Object.entries(coolOff)) {
+        if (!k.startsWith(prefix) || !isCoolingOff(until, nowMs)) continue;
+        const epoch = Number(k.slice(prefix.length));
+        if (Number.isInteger(epoch)) out.add(epoch);
+    }
+    return out;
+}
+
+/**
+ * What a key ask may still name once cooled-off epochs are removed. Never
+ * strips the channel's newest epoch (sending and the live feed need it).
+ * `skip`: nothing is left to ask. An ask that names nothing ("every epoch")
+ * is not tied to any one epoch and goes through.
+ */
+export function stripCooledEpochs(
+    epochs: readonly number[] | undefined, cooled: ReadonlySet<number>, newestEpoch: number,
+): { skip: boolean; epochs: number[] | undefined } {
+    if (!epochs) return { skip: false, epochs: undefined };
+    const kept = epochs.filter(e => e === newestEpoch || !cooled.has(e));
+    if (!kept.length) return { skip: true, epochs: undefined };
+    return { skip: false, epochs: kept };
 }
 
 /** True while a channel is within its post-give-up cool-off window. */
@@ -876,14 +916,53 @@ export function decideStandDownCheck(p: {
 
 /**
  * Whether a failed `POST /channels/:cid/epoch` is worth retrying on the 0/500/1500
- * ladder. Network errors, 5xx and 429 may succeed later. Any other 4xx is a
+ * ladder. Network errors, 5xx and a 429 asking for a short wait may succeed later. Any other 4xx is a
  * refusal that will not change: 409 ROTATION_ALREADY_COVERED (the server's
  * rotation-storm guard), 403 (no permission) or 400. Retrying those only adds load.
  */
 export function isRetryableEpochRecordError(err: unknown): boolean {
     const status = (err as { response?: { status?: number } } | null)?.response?.status;
     if (typeof status !== 'number') return true;
-    return status >= 500 || status === 429;
+    if (status === 429) {
+        // The epoch budget answers retry_after_s of an hour or more: retrying 0.5 s and 1.5 s later only spends more of it.
+        const wait = epochRetryAfterMs(err);
+        return wait === null || wait <= EPOCH_RECORD_LADDER_MAX_WAIT_MS;
+    }
+    return status >= 500;
+}
+
+/** The longest server-requested wait the 0/500/1500 ladder still honours by retrying. */
+export const EPOCH_RECORD_LADDER_MAX_WAIT_MS = 2_000;
+
+/** The server answered and said no (any 4xx: 409 ROTATION_ALREADY_COVERED / EPOCH_RETIRED, 403, 400, 429). Nothing was committed. */
+export function isExplicitEpochRefusal(err: unknown): boolean {
+    const status = (err as { response?: { status?: number } } | null)?.response?.status;
+    return typeof status === 'number' && status >= 400 && status < 500;
+}
+
+export type UnregisteredMintFate = 'keep' | 'discard';
+
+/**
+ * A key was minted and installed LOCALLY before its epoch was registered. If the registration
+ * did not cleanly succeed, decide whether the local epoch may stay. getLatestEpoch = highest held,
+ * so a kept-but-unregistered epoch is what the device sends under next: messages nobody else can
+ * decrypt. Only ever keep it when the server demonstrably holds exactly OUR epoch + fingerprint.
+ *   - error === null (registered): 'keep' (the caller still runs resolveEpochClaim for arbitration).
+ *   - explicit 4xx refusal: 'discard' always (nothing was committed).
+ *   - network / timeout / 5xx (ambiguous, the commit may have landed): 'keep' only when the
+ *     re-read server latest has our epoch AND our fingerprint; unreadable/other/none: 'discard'.
+ */
+export function decideUnregisteredMintFate(params: {
+    error: unknown | null;
+    localEpoch: number;
+    localFingerprintB64: string;
+    serverLatest: { epoch: number; fingerprint_b64: string | null } | null;
+}): UnregisteredMintFate {
+    if (params.error === null || params.error === undefined) return 'keep';
+    if (isExplicitEpochRefusal(params.error)) return 'discard';
+    const s = params.serverLatest;
+    if (s && s.epoch === params.localEpoch && s.fingerprint_b64 === params.localFingerprintB64) return 'keep';
+    return 'discard';
 }
 
 export function rotationAlreadyDone(serverLatest: number, epochAtSignal: number | undefined): boolean {
@@ -1173,6 +1252,14 @@ export interface FallbackRotationCandidate {
     waitedMs: number;
     /** Another member of the channel's server is online right now. */
     othersOnline: boolean;
+    /** Estimated devices in the server, when known: the wait scales with a paced delivery to that many. */
+    deviceCount?: number | null;
+}
+
+/** How long this candidate must have waited: the floors above, or 3 paced deliveries to the whole server if longer. */
+export function fallbackRotationAfterMs(c: Pick<FallbackRotationCandidate, 'othersOnline' | 'deviceCount'>): number {
+    const floor = c.othersOnline ? FALLBACK_ROTATION_BUSY_AFTER_MS : FALLBACK_ROTATION_AFTER_MS;
+    return Math.max(floor, 3 * estimateDeliveryMs(c.deviceCount));
 }
 
 /**
@@ -1187,7 +1274,7 @@ export function planFallbackRotations(
     if (!opts.ownIdentityPublished) return [];
     const max = opts.max ?? FALLBACK_ROTATION_MAX_PER_SWEEP;
     return candidates
-        .filter(c => c.waitedMs >= (c.othersOnline ? FALLBACK_ROTATION_BUSY_AFTER_MS : FALLBACK_ROTATION_AFTER_MS))
+        .filter(c => c.waitedMs >= fallbackRotationAfterMs(c))
         .sort((a, b) => b.waitedMs - a.waitedMs)
         .slice(0, Math.max(0, max))
         .map(c => c.channelId);
@@ -1244,4 +1331,143 @@ export function loserStillNeedsWinnerKey(heldFingerprintB64: string | null, winn
     if (heldFingerprintB64 === null) return true;
     // Holding a key other than the winner's (or with no winner known) is not having it.
     return !(winnerFingerprintB64 && heldFingerprintB64 === winnerFingerprintB64);
+}
+
+// ── A NEW epoch must not cause an ask storm (2026-12-04/05, 578-member server) ──
+//
+// Every new epoch on the biggest server made ~140 online devices per channel
+// file a key request within 1-2 minutes, although the minter's paced push
+// (one POST per ~350 ms, so minutes for ~700 devices) was already on its way
+// to each of them. Each ask costs the server routing + pushes + every holder
+// answering. Devices that then waited "too long" recovery-minted a second
+// epoch, and the losers of a rotation race re-rotated at 20 s because the
+// winner's paced delivery had not reached them yet. All three come from one
+// mistake: treating "the newest epoch has not reached me yet" as "nobody is
+// delivering it to me" while the epoch is only minutes old.
+
+/** Mirror of KEY_HANDSHAKE_MIN_INTERVAL_MS (keyDistributionThrottle.ts imports THIS file, so it is copied; a test pins them equal). */
+export const KEY_PUSH_PACE_MS = 350;
+/** Devices per member on the biggest server (724 devices / 578 members), rounded up. */
+export const DEVICES_PER_MEMBER = 1.25;
+/** Estimated time for a paced push of one channel's epoch to reach every device: the worst case of one POST each. Capped. */
+export const KEY_DELIVERY_ESTIMATE_CAP_MS = 30 * 60 * 1000;
+
+/** Member count -> estimated device count. null = unknown. */
+export function estimateDeviceCount(memberCount: number | null | undefined): number | null {
+    if (typeof memberCount !== 'number' || !Number.isFinite(memberCount) || memberCount <= 0) return null;
+    return Math.ceil(memberCount * DEVICES_PER_MEMBER);
+}
+
+/** How long a paced delivery to `deviceCount` devices takes (0 when the size is unknown). */
+export function estimateDeliveryMs(deviceCount: number | null | undefined): number {
+    if (typeof deviceCount !== 'number' || !Number.isFinite(deviceCount) || deviceCount <= 0) return 0;
+    return Math.min(KEY_DELIVERY_ESTIMATE_CAP_MS, Math.round(deviceCount * KEY_PUSH_PACE_MS));
+}
+
+/** An epoch registered less than this long ago is "young": its minter's push is presumably still running. */
+export const YOUNG_EPOCH_MIN_WINDOW_MS = 3 * 60 * 1000;
+export const YOUNG_EPOCH_MAX_WINDOW_MS = 15 * 60 * 1000;
+/** A device holding an older key waits this long (jittered) for the minter's push before it asks. */
+export const YOUNG_EPOCH_HOLD_MIN_MS = 45_000;
+export const YOUNG_EPOCH_HOLD_BASE_MAX_MS = 120_000;
+export const YOUNG_EPOCH_HOLD_CAP_MS = 4 * 60 * 1000;
+
+/** Epoch age below which it counts as young: 3 min, longer when the server is big enough that a delivery outlasts that. */
+export function youngEpochWindowMs(deviceCount: number | null | undefined): number {
+    const est = estimateDeliveryMs(deviceCount);
+    return Math.min(YOUNG_EPOCH_MAX_WINDOW_MS, Math.max(YOUNG_EPOCH_MIN_WINDOW_MS, Math.round(est * 1.25)));
+}
+
+/** Jittered wait before asking for a young epoch: 45-120 s, the top scaling with the delivery estimate (capped at 4 min). */
+export function youngEpochHoldMs(deviceCount: number | null | undefined, rand: () => number = Math.random): number {
+    const hi = Math.min(YOUNG_EPOCH_HOLD_CAP_MS, Math.max(YOUNG_EPOCH_HOLD_BASE_MAX_MS, Math.round(estimateDeliveryMs(deviceCount) / 2)));
+    const r = Math.min(1, Math.max(0, rand()));
+    return Math.round(YOUNG_EPOCH_HOLD_MIN_MS + r * (hi - YOUNG_EPOCH_HOLD_MIN_MS));
+}
+
+/** What this device remembers per channel: the newest epoch it has seen the server name, and WHEN it first saw it
+ *  (null = it was already the newest on first sight, so its age is unknown here). */
+export interface NewestSeen { epoch: number; firstSeenAtMs: number | null }
+
+/** Record an observation of a channel's newest epoch. A CHANGE on a channel already seen stamps the time. Returns the entry. */
+export function noteNewestSeen(
+    seen: Map<string, NewestSeen>,
+    channelId: string,
+    newestEpoch: number,
+    nowMs: number,
+): NewestSeen | undefined {
+    if (!Number.isInteger(newestEpoch) || newestEpoch <= 0) return seen.get(channelId);
+    const prev = seen.get(channelId);
+    if (!prev) { const e = { epoch: newestEpoch, firstSeenAtMs: null }; seen.set(channelId, e); return e; }
+    if (newestEpoch > prev.epoch) { const e = { epoch: newestEpoch, firstSeenAtMs: nowMs }; seen.set(channelId, e); return e; }
+    return prev;
+}
+
+export interface YoungEpochHold { epoch: number; untilMs: number }
+
+export interface YoungEpochDecision {
+    /** The epochs the ask should name now (undefined = the unnamed "everything" ask). */
+    askEpochs: number[] | undefined;
+    /** true = send nothing now. */
+    skip: boolean;
+    /** The newest epoch is being waited for: re-ask at `untilMs` (when `skip`, or alongside the rest of a named ask). */
+    defer?: YoungEpochHold;
+}
+
+/**
+ * Should an ask for a channel's NEWEST epoch wait for the minter's push first?
+ *
+ * Waits only when ALL hold: this device already holds some key for the channel (a joiner or a keyless
+ * device asks at once - nobody is delivering to it), it does not hold the newest epoch, the ask names
+ * it (or names nothing), and the epoch is young (registered, or first seen here, less than
+ * youngEpochWindowMs ago). The wait is fixed per (channel, epoch) by the caller (`existing`), so
+ * every retry trigger sees the same deadline instead of re-arming it.
+ *
+ * A named ask that also names OLDER epochs goes out at once for those and defers only the newest.
+ * An older epoch is never held: its minter's push is long over.
+ */
+export function decideYoungEpochHold(p: {
+    newestEpoch: number;
+    /** Registered at (key-epochs created_at), when known. */
+    newestCreatedAtMs?: number | null;
+    /** First seen here as a change (noteNewestSeen), when known. */
+    firstSeenAtMs?: number | null;
+    nowMs: number;
+    heldEpochs: readonly number[];
+    askEpochs: readonly number[] | undefined;
+    deviceCount?: number | null;
+    /** The deadline already fixed for this (channel, epoch), if any. */
+    existing?: YoungEpochHold | null;
+    rand?: () => number;
+}): YoungEpochDecision {
+    const unchanged: YoungEpochDecision = { askEpochs: p.askEpochs ? [...p.askEpochs] : undefined, skip: false };
+    const newest = p.newestEpoch;
+    if (!Number.isInteger(newest) || newest <= 0) return unchanged;
+    if (p.heldEpochs.length === 0) return unchanged;                 // no key at all: ask at once
+    if (p.heldEpochs.includes(newest)) return unchanged;
+    if (p.askEpochs && !p.askEpochs.includes(newest)) return unchanged;
+    const ageFrom = Number.isFinite(p.newestCreatedAtMs as number) ? (p.newestCreatedAtMs as number)
+        : Number.isFinite(p.firstSeenAtMs as number) ? (p.firstSeenAtMs as number) : null;
+    if (ageFrom === null) return unchanged;                          // age unknown: ask as before
+    if (p.nowMs - ageFrom >= youngEpochWindowMs(p.deviceCount)) return unchanged;
+    const fixed = p.existing && p.existing.epoch === newest ? p.existing : null;
+    const untilMs = fixed ? fixed.untilMs : p.nowMs + youngEpochHoldMs(p.deviceCount, p.rand);
+    if (p.nowMs >= untilMs) return unchanged;                        // waited long enough: ask now
+    const defer = { epoch: newest, untilMs };
+    const rest = p.askEpochs ? p.askEpochs.filter(e => e !== newest) : [];
+    if (p.askEpochs && rest.length) return { askEpochs: rest, skip: false, defer };
+    return { askEpochs: p.askEpochs ? [] : undefined, skip: true, defer };
+}
+
+/**
+ * Stand-down timing for a rotation loser (see ROTATION_STAND_DOWN_VERIFY_MS / _ROTATE_AFTER_MS, the floors).
+ * The winner's paced delivery to N devices takes ~N x 350 ms; the 20 s / 4 min floors were set on a
+ * 426-device server. Scaled: the check waits half a delivery, and the loser may re-rotate only after
+ * two deliveries plus a minute. Unknown size -> the floors.
+ */
+export function standDownTiming(deviceCount: number | null | undefined): { verifyMs: number; rotateAfterMs: number } {
+    const est = estimateDeliveryMs(deviceCount);
+    const verifyMs = Math.min(3 * 60 * 1000, Math.max(ROTATION_STAND_DOWN_VERIFY_MS, Math.round(est / 2)));
+    const rotateAfterMs = Math.min(KEY_DELIVERY_ESTIMATE_CAP_MS, Math.max(ROTATION_STAND_DOWN_ROTATE_AFTER_MS, 2 * est + 60_000));
+    return { verifyMs, rotateAfterMs: Math.max(rotateAfterMs, verifyMs + 1_000) };
 }

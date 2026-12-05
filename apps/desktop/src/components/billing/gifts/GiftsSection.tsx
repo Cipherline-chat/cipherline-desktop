@@ -87,6 +87,24 @@ export const GiftsSection: React.FC = () => {
         }, 4000));
     }, [resending, sendGiftCard]);
 
+    // A gift bought on the website has no chat card (a browser holds no E2EE
+    // keys), so the recipient opens it from this list. The server makes the
+    // redemption exactly-once; this only asks and re-reads.
+    const [accepting, setAccepting] = useState<string | null>(null);
+    const accept = useCallback(async (g: GiftView) => {
+        if (accepting) return;
+        setAccepting(g.gift_id);
+        try {
+            await api.redeem(g.gift_id);
+            if (alive.current) setError(null);
+        } catch (err) {
+            if (alive.current) setError(apiErrorMessage(err, 'Couldn’t accept this gift. Please try again.'));
+        } finally {
+            if (alive.current) setAccepting(null);
+            void load();
+        }
+    }, [accepting, api, load]);
+
     const until = giftedProUntilLine(data?.pro_until);
     const sent = data?.sent ?? [];
     const received = data?.received ?? [];
@@ -110,6 +128,13 @@ export const GiftsSection: React.FC = () => {
                     </b>
                     <span>{giftRowDetail(g)}</span>
                 </div>
+                {g.role === 'recipient' && g.status === 'paid' && (
+                    <div className="sd-rc">
+                        <ClButton size="sm" onClick={() => { void accept(g); }} loading={accepting === g.gift_id} disabled={accepting !== null && accepting !== g.gift_id}>
+                            Accept gift
+                        </ClButton>
+                    </div>
+                )}
                 {canResendCard(g) && g.other_user_id && (
                     <div className="sd-rc">
                         {note && (
