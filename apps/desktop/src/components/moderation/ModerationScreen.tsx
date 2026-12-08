@@ -8,6 +8,7 @@ import { isLockdownActive, useLockdownState } from '../server/lockdown/lockdownM
 import { ModerationLockdownBar } from './ModerationLockdownBar';
 import { MODERATION_TABS, badgeText, openingTab, tabAfterKey, type ModerationTab } from './moderationModel';
 import '../../styles/moderation-screen.css';
+import * as i18n from '../../i18n';
 
 /**
  * The Moderation screen (owner's UX round 2026-12-02, marks 30 / 38 / 39): the Mod inbox and Lockdown mode merged into ONE full pane over
@@ -90,11 +91,11 @@ export const ModerationScreen: React.FC<ModerationScreenProps> = (props) => {
 
     const count = props.inboxCount ?? 0;
     return (
-        <section className="mod-screen" aria-label={`Moderation, ${serverName}`} data-testid="moderation-screen" data-tab={tab} data-lockdown={lockdown.on ? 'on' : undefined}>
+        <section className="mod-screen" aria-label={i18n.t('Moderation, {serverName}', { serverName })} data-testid="moderation-screen" data-tab={tab} data-lockdown={lockdown.on ? 'on' : undefined}>
             <header className="mod-screen-head">
                 <span className="mod-screen-ico" aria-hidden="true"><ShieldAlert size={16} /></span>
-                <h2 className="mod-screen-title" title={serverName}>Moderation<span className="mod-screen-srv"> · {serverName}</span></h2>
-                <div className="mod-screen-tabs" role="tablist" aria-label="Moderation" onKeyDown={onTabKey}>
+                <h2 className="mod-screen-title" title={serverName}>{i18n.tx('Moderation<span> · {serverName}</span>', { serverName }, { span: (chunks) => <span className="mod-screen-srv">{chunks}</span> })}</h2>
+                <div className="mod-screen-tabs" role="tablist" aria-label={i18n.t('Moderation')} onKeyDown={onTabKey}>
                     {MODERATION_TABS.map(t => (
                         <button
                             key={t.id} ref={(el) => { tabRefs.current[t.id] = el; }} type="button" role="tab" id={`modscr-tab-${t.id}`}
@@ -102,18 +103,17 @@ export const ModerationScreen: React.FC<ModerationScreenProps> = (props) => {
                             className={`mod-screen-tab${tab === t.id ? ' is-on' : ''}`} onClick={() => setTab(t.id)} data-testid={`moderation-tab-${t.id}`}
                         >
                             {t.label}
-                            {t.id === 'inbox' && count > 0 && <span className="mod-screen-count" aria-label={`${count} waiting`}>{badgeText(count)}</span>}
-                            {t.id === 'live' && lockdown.on && <span className="mod-screen-dot" role="img" aria-label="locked down" />}
+                            {t.id === 'inbox' && count > 0 && <span className="mod-screen-count" aria-label={i18n.t('{count} waiting', { count })}>{badgeText(count)}</span>}
+                            {t.id === 'live' && lockdown.on && <span className="mod-screen-dot" role="img" aria-label={i18n.t('locked down')} />}
                         </button>
                     ))}
                 </div>
                 <div className="mod-screen-actions">
                     {!lockdown.on && canLock && (
-                        <button type="button" className="rv-btn is-danger" onClick={() => openLockdownDialog(serverId)} data-testid="moderation-lock-down" title="Lock down the server">
-                            <Lock size={14} aria-hidden="true" /> Lock down
-                        </button>
+                        <button type="button" className="rv-btn is-danger" onClick={() => openLockdownDialog(serverId)} data-testid="moderation-lock-down" title={i18n.t('Lock down the server')}>
+                            <Lock size={14} aria-hidden="true" /> {' '}{i18n.t('Lock down')}</button>
                     )}
-                    <button type="button" className="mod-screen-x" onClick={onClose} aria-label="Close Moderation (Esc)" title="Back to the server (Esc)"><X size={16} /></button>
+                    <button type="button" className="mod-screen-x" onClick={onClose} aria-label={i18n.t('Close Moderation (Esc)')} title={i18n.t('Back to the server (Esc)')}><X size={16} /></button>
                 </div>
             </header>
 

@@ -1,3 +1,4 @@
+/* i18n-ignore-file — game and launcher names are product names, not copy */
 /**
  * What the app knows about a game from its NAME alone - for the profile's
  * "Playing ..." row, on the VIEWER's device (a friend's presence carries only

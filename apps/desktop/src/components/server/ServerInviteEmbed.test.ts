@@ -30,6 +30,7 @@ vi.mock('../../hooks/useEncryptedAvatar', () => ({ useEncryptedAvatar: () => nul
 
 const { ServerInviteEmbed } = await import('./ServerInviteEmbed');
 const { clearInvitePreviews } = await import('../../utils/invitePreviewCache');
+const { waitingStore } = await import('../../utils/modState/waitingStore');
 
 const PREVIEW = {
     server_id: 'S9', server_name: 'Pixel Garden', server_description: 'Pixel art.', server_icon: null,
@@ -48,6 +49,7 @@ beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     vi.setSystemTime(2_000_000);
     clearInvitePreviews();
+    waitingStore.reset();
     axiosMock.get.mockReset().mockImplementation((url: string) => {
         const code = decodeURIComponent(String(url).match(/\/invites\/([^/]+)\/preview/)?.[1] ?? '');
         return answer(code).then(data => ({ data, status: 200 }));
@@ -222,5 +224,43 @@ describe('Join on a card opens THE join dialog (owner 2026-12-02: one join dialo
         await flush();
         expect(String(axiosMock.post.mock.calls[0][0])).toContain('/invites/abcd1234/accept');
         expect(onJoin).toHaveBeenCalledWith('S9', 'Pixel Garden');
+    });
+});
+
+describe('your own request for the server, on the invite card (audit 2026-12-07)', () => {
+    const mountWith = async (onOpenInvite: (code: string) => void) => {
+        act(() => root.render(React.createElement(ServerInviteEmbed, { code: 'abcd1234', token: 'tok', servers: [] as never, onJoin: () => {}, onOpenInvite })));
+        await flush();
+    };
+    const button = () => host.querySelector('.cl-invite-foot button') as HTMLButtonElement;
+
+    it('waiting for a moderator: the card says so and opens the join dialog (its waiting screen), never a second Join', async () => {
+        axiosMock.post.mockReset(); // earlier tests in this file join for real
+        waitingStore.set([{ id: 'req-1', serverId: 'S9', serverName: 'Pixel Garden', since: null }]);
+        const open = vi.fn();
+        await mountWith(open);
+        expect(text()).toContain('Waiting for a moderator');
+        expect(button().textContent).toBe('Waiting for approval');
+        expect(text()).not.toContain('Join Server');
+        await act(async () => { button().click(); });
+        expect(open).toHaveBeenCalledWith('abcd1234');
+        expect(axiosMock.post).not.toHaveBeenCalled();
+    });
+
+    it('turned down in the last day: the card says so, even after they dismissed the rail tile', async () => {
+        waitingStore.set([{ id: 'req-1', serverId: 'S9', serverName: 'Pixel Garden', since: null, status: 'denied', decidedAt: 1_000_000, seen: true }]);
+        const open = vi.fn();
+        await mountWith(open);
+        expect(text()).toContain('Your request wasn’t accepted');
+        expect(button().textContent).toBe('Request turned down');
+        expect(text()).not.toContain('Join Server');
+        await act(async () => { button().click(); });
+        expect(open).toHaveBeenCalledWith('abcd1234');
+    });
+
+    it('a request for ANOTHER server does not change this card', async () => {
+        waitingStore.set([{ id: 'req-1', serverId: 'OTHER', serverName: 'Elsewhere', since: null, status: 'denied', decidedAt: 1 }]);
+        await mountWith(vi.fn());
+        expect(button().textContent).toContain('Join Server');
     });
 });

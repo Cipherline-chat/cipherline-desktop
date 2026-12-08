@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { readEn } from '../../test-support/enSource';
 import { join } from 'node:path';
 
 /**
@@ -7,7 +8,7 @@ import { join } from 'node:path';
  * pinned at the source level, in the style of the other call wiring tests. Each
  * of these is a decision the 2026-11-04 investigation rests on.
  */
-const conference = readFileSync(join(__dirname, '..', 'SidebarConference.tsx'), 'utf8');
+const conference = readEn(join(__dirname, '..', 'SidebarConference.tsx'));
 const monitor = readFileSync(join(__dirname, 'BetaCallMonitor.tsx'), 'utf8');
 const watchdog = readFileSync(join(__dirname, '..', '..', 'utils', 'audioSilenceWatchdog.ts'), 'utf8');
 

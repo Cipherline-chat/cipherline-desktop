@@ -37,6 +37,14 @@
 .tpl-chip--lume{color:var(--cl-lume-text, var(--cl-lume));background:rgb(var(--cl-lume-rgb) / .12)}
 .tpl-section-label{margin:14px 2px 7px;font-size:11px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--cl-faint)}
 .tpl-section-label:first-child{margin-top:2px}
+/* a label inside the card grid (Create a Server: "Move from Discord" / "Start fresh") spans the row */
+.tpl-section-label--row{grid-column:1 / -1;margin:8px 2px -2px}
+.tpl-section-label--row:first-child{margin-top:0}
+/* Create a Server: six tracks, so a row holds two Discord cards, or three / two fresh starts (TemplateGallery picks the span) */
+.tpl-grid--create{grid-template-columns:repeat(6,minmax(0,1fr))}
+.tpl-grid--create > .tpl-span-2{grid-column:span 2}
+.tpl-grid--create > .tpl-span-3{grid-column:span 3}
+.tpl-grid--create > .tpl-span-6{grid-column:span 6}
 .tpl-empty{padding:18px;border-radius:12px;font-size:13px;font-weight:600;color:var(--cl-muted);box-shadow:inset 0 0 0 1px var(--cl-border)}
 
 /* ── the preview ── */

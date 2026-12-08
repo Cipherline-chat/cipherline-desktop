@@ -9,6 +9,7 @@
  */
 import { formatHourMinute, formatNumericDate } from './messageTimeFormat';
 import { formatDateTime } from './a11y/timeFormat';
+import { t } from '../i18n';
 
 export interface SystemRowTime { label: string; full: string }
 
@@ -22,8 +23,8 @@ export function systemRowTime(ms: number, now: Date = new Date()): SystemRowTime
     const yesterday = new Date(now);
     yesterday.setDate(now.getDate() - 1);
     const time = formatHourMinute(d);
-    const label = sameDay(d, now) ? `Today at ${time}`
-        : sameDay(d, yesterday) ? `Yesterday at ${time}`
+    const label = sameDay(d, now) ? t('Today at {time}', { time })
+        : sameDay(d, yesterday) ? t('Yesterday at {time}', { time })
         : `${formatNumericDate(d)} ${time}`;
     const full = formatDateTime(d, undefined, { dateStyle: 'full', timeStyle: 'short' });
     return { label, full };

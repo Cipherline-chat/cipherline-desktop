@@ -52,6 +52,7 @@
 import type { Scene } from './keysMirror';
 import type { KeysFace } from './keysBrain';
 import type { Puff } from './keysGestures';
+import * as i18n from '../i18n';
 
 export const PLAY_STATES = [
     'offline', 'call', 'gaming', 'dnd', 'asleep', 'camo', 'box', 'safe',
@@ -284,7 +285,7 @@ const CONFETTI: { dx: number; dy: number; r: number }[] = [
 const gaming: Play = {
     beats: () => [
         {
-            id: 'gameover', line: 'Lag.', ms: 1700,
+            id: 'gameover', line: i18n.t('Lag.'), ms: 1700,
             body: body(900, g(0.12, 'translateY(-6%) scale(.96, 1.05)', OUT), g(0.26, 'translateY(3%) scale(1.08, .9)', IN),
                 g(0.45, 'translateY(1%) scale(1.03, .97)', IO), g(1, 'none')),
             moves: [
@@ -295,7 +296,7 @@ const gaming: Play = {
             ],
         },
         {
-            id: 'hiscore', line: 'New high score. No witnesses.', ms: 1600,
+            id: 'hiscore', line: i18n.t('New high score. No witnesses.'), ms: 1600,
             body: body(1000, g(0.2, 'translateY(-12%) scale(.95, 1.06)', OUT), g(0.4, 'translateY(0) scale(1.06, .94)', IN),
                 g(0.6, 'translateY(-6%) scale(.98, 1.03)', OUT), g(0.8, 'translateY(0) scale(1.03, .97)', IN), g(1, 'none')),
             face: { face: 'happy', ms: 1400 },
@@ -312,7 +313,7 @@ const gaming: Play = {
             ],
         },
         {
-            id: 'ragequit', line: 'I’m fine.', lineAt: 1300, ms: 2300,
+            id: 'ragequit', line: i18n.t('I’m fine.'), lineAt: 1300, ms: 2300,
             body: body(2300, g(0.1, 'translateY(-5%) scale(.96, 1.05)', OUT), g(0.24, 'rotate(9deg) translateX(5%)', IO),
                 g(0.58, 'rotate(8deg) translateX(5%)', IO), g(0.7, 'rotate(-3deg) translateY(3%) scale(1.03, .96)', IO),
                 g(0.84, 'translateY(1%)', IO), g(1, 'none')),
@@ -332,7 +333,7 @@ const gaming: Play = {
         },
     ],
     finale: () => ({
-        id: 'pixels', line: 'Did that save? It did not.', lineAt: 700, ms: 2700,
+        id: 'pixels', line: i18n.t('Did that save? It did not.'), lineAt: 700, ms: 2700,
         body: body(1500, g(0.14, 'translateY(-16%) scale(.92, 1.1)', OUT), g(0.3, 'translateY(0) scale(1.06, .94)', IN),
             g(0.5, 'rotate(-4deg)', IO), g(0.7, 'rotate(3deg)', IO), g(1, 'none')),
         face: { face: 'wide', ms: 1700 },
@@ -369,7 +370,7 @@ const gaming: Play = {
 const asleep: Play = {
     beats: () => [
         {
-            id: 'rollover', line: 'Five more minutes.', ms: 1600,
+            id: 'rollover', line: i18n.t('Five more minutes.'), ms: 1600,
             body: body(1600, g(0.25, 'rotate(-8deg) translateX(-3%)', IO), g(0.55, 'rotate(9deg) translateX(3%) scale(1.03, .97)', IO),
                 g(0.8, 'rotate(3deg) translateX(1%)', IO), g(1, 'none')),
             moves: [dip('zzz', 1600)],
@@ -381,7 +382,7 @@ const asleep: Play = {
             moves: [dip('zzz', 1800)],
         },
         {
-            id: 'startle', line: 'I’m up.', ms: 2000, puff: 'bang',
+            id: 'startle', line: i18n.t('I’m up.'), ms: 2000, puff: 'bang',
             body: body(2000, g(0.12, 'translateY(-22%) scale(.9, 1.14)', OUT), g(0.3, 'translateY(-6%)', IO),
                 g(0.5, 'translateY(-4%) rotate(3deg)', IO), g(0.75, 'translateY(2%) scale(1.04, .95) rotate(-2deg)', IO), g(1, 'none')),
             face: { face: 'wide', ms: 900 },
@@ -389,7 +390,7 @@ const asleep: Play = {
         },
     ],
     finale: () => ({
-        id: 'movebed', line: 'Fine. I’ll sleep over here.', lineAt: 400, ms: 2600, moveBed: true,
+        id: 'movebed', line: i18n.t('Fine. I’ll sleep over here.'), lineAt: 400, ms: 2600, moveBed: true,
         body: body(2600, g(0.1, 'translateY(-14%) scale(.94, 1.08)', OUT), g(0.2, 'translateY(-5%) rotate(-5deg)', IO),
             g(0.26, 'translateY(-5%) rotate(5deg)', IO), g(0.32, 'translateY(-5%) rotate(-4deg)', IO), g(0.4, 'translateY(-6%)', IO),
             g(0.55, 'translateY(-8%) rotate(3deg)', IO), g(0.7, 'translateY(-4%) rotate(-2deg)', IO), g(1, 'none')),
@@ -403,12 +404,12 @@ const asleep: Play = {
 const dnd: Play = {
     beats: () => [
         {
-            id: 'sign', line: 'Read the sign.', ms: 1400,
+            id: 'sign', line: i18n.t('Read the sign.'), ms: 1400,
             body: body(1400, g(0.25, 'rotate(7deg) translateX(3%)', OUT), g(0.7, 'rotate(7deg) translateX(3%)', IO), g(1, 'none')),
             moves: [wobble('sign', 1300, 11, 200)],
         },
         {
-            id: 'volume', line: 'Louder.', ms: 1500,
+            id: 'volume', line: i18n.t('Louder.'), ms: 1500,
             body: body(1200, g(0.25, 'translateY(1%) rotate(-3deg)', IO), g(0.5, 'translateY(1%) rotate(3deg)', IO), g(0.75, 'rotate(-2deg)', IO), g(1, 'none')),
             moves: [
                 { t: 'phones', ms: 1200, frames: [{ transform: 'none' }, kf(0.2, { transform: 'scale(1.08)', easing: OUT }), kf(0.35, { transform: 'scale(1.02)' }),
@@ -429,7 +430,7 @@ const dnd: Play = {
         },
     ],
     finale: () => ({
-        id: 'wall', line: 'No.', ms: 550,
+        id: 'wall', line: i18n.t('No.'), ms: 550,
         body: body(550, g(0.4, 'translateY(3%) scale(1.03, .96)', IO), g(1, 'none')),
         moves: [{ t: 'wall', ms: 550, hold: true, frames: [
             { opacity: 1, transform: 'scaleY(0)' }, kf(0.75, { opacity: 1, transform: 'scaleY(1.06)', easing: OUT }), { opacity: 1, transform: 'scaleY(1)' },
@@ -437,7 +438,7 @@ const dnd: Play = {
         hold: {
             ms: WALL_WAIT_MS,
             release: {
-                id: 'wallDown', line: 'Rude.', lineAt: 450, ms: 1300, puff: 'bang',
+                id: 'wallDown', line: i18n.t('Rude.'), lineAt: 450, ms: 1300, puff: 'bang',
                 body: body(1100, g(0.4, 'translateY(-8%) scale(.96, 1.05)', OUT), g(0.6, 'none', IN), g(1, 'none')),
                 face: { face: 'wide', at: 300, ms: 900 },
                 moves: [
@@ -459,7 +460,7 @@ const dnd: Play = {
 const call: Play = {
     beats: (c) => [
         {
-            id: 'shh', line: 'Mic’s hot.', ms: 1500, puff: 'shh',
+            id: 'shh', line: i18n.t('Mic’s hot.'), ms: 1500, puff: 'shh',
             body: body(1400, g(0.25, 'rotate(-6deg) translateY(2%)', OUT), g(0.75, 'rotate(-6deg) translateY(2%)', IO), g(1, 'none')),
             moves: [{ t: 'finger', ms: 1500, frames: [
                 { opacity: 0, transform: 'rotate(28deg) scaleY(0)' },
@@ -469,23 +470,23 @@ const call: Play = {
             ] }],
         },
         {
-            id: 'mute', line: 'Muted. Probably.', ms: 1700,
+            id: 'mute', line: i18n.t('Muted. Probably.'), ms: 1700,
             body: body(900, g(0.3, 'translateY(-3%)', OUT), g(0.6, 'translateY(1%)', IO), g(1, 'none')),
             moves: [popFx('mute', 1700, 100), wobble('headset', 700, 4)],
         },
         c.video ? {
-            id: 'camwave', line: 'Hi, camera.', ms: 2400, wave: true,
+            id: 'camwave', line: i18n.t('Hi, camera.'), ms: 2400, wave: true,
             body: body(2200, g(0.15, 'rotate(5deg) translateX(3%)', OUT), g(0.85, 'rotate(5deg) translateX(3%)', IO), g(1, 'none')),
             face: { face: 'happy', ms: 2200 },
             moves: [{ t: 'ringlight', ms: 900, frames: [{ transform: 'none' }, kf(0.3, { transform: 'scale(1.1)', easing: OUT }), { transform: 'none' }] }],
         } : c.sharing ? {
-            id: 'present', line: 'Look. My screen.', ms: 1700,
+            id: 'present', line: i18n.t('Look. My screen.'), ms: 1700,
             body: body(1700, g(0.2, 'translateY(-3%)', OUT), g(0.8, 'translateY(-3%)', IO), g(1, 'none')),
             face: { face: 'happy', ms: 1500 },
             moves: [{ t: 'frame', ms: 1700, frames: [{ transform: 'none' }, kf(0.25, { transform: 'translateY(-14%) scale(1.12)', easing: OUT }),
                 kf(0.8, { transform: 'translateY(-14%) scale(1.12)' }), { transform: 'none' }] }],
         } : {
-            id: 'tap', line: 'Is this thing on?', ms: 1500,
+            id: 'tap', line: i18n.t('Is this thing on?'), ms: 1500,
             body: body(1100, g(0.2, 'rotate(-4deg)', IO), g(0.35, 'rotate(-4deg) translateY(1%)', IO), g(0.5, 'rotate(-4deg)', IO),
                 g(0.65, 'rotate(-4deg) translateY(1%)', IO), g(1, 'none')),
             moves: [
@@ -495,7 +496,7 @@ const call: Play = {
         },
     ],
     finale: () => ({
-        id: 'feedback', line: 'That was me. Sorry.', lineAt: 1500, ms: 2700,
+        id: 'feedback', line: i18n.t('That was me. Sorry.'), lineAt: 1500, ms: 2700,
         body: body(2700, g(0.04, 'translateX(-3%)'), g(0.08, 'translateX(3%)'), g(0.12, 'translateX(-3%) rotate(-2deg)'), g(0.16, 'translateX(3%) rotate(2deg)'),
             g(0.2, 'translateX(-3%)'), g(0.24, 'translateX(3%)'), g(0.28, 'translateX(-2%)'), g(0.32, 'translateX(2%)'),
             g(0.4, 'translateX(-2%) rotate(-2deg)'), g(0.48, 'translateX(1%)', IO), g(0.58, 'translateY(-6%) scale(.96, 1.05)', OUT),
@@ -532,7 +533,7 @@ const AVAL: { r: number }[] = [{ r: -14 }, { r: 11 }, { r: -4 }, { r: 18 }, { r:
 const pile: Play = {
     beats: () => [
         {
-            id: 'popout', line: 'Another one.', lineAt: 900, ms: 2000,
+            id: 'popout', line: i18n.t('Another one.'), lineAt: 900, ms: 2000,
             body: body(2000, g(0.5, 'none'), g(0.58, 'translateY(3%) scale(1.04, .94)', IN), g(0.7, 'none', OUT), g(1, 'none')),
             face: { face: 'worried', at: 1000, ms: 900 },
             moves: [{ t: 'env0', ms: 2000, frames: [
@@ -546,13 +547,13 @@ const pile: Play = {
             ] }],
         },
         {
-            id: 'toss', line: 'Sorted.', ms: 1600,
+            id: 'toss', line: i18n.t('Sorted.'), ms: 1600,
             body: body(1000, g(0.2, 'translateY(-8%) scale(.96, 1.05)', OUT), g(0.4, 'translateY(0) scale(1.04, .96)', IN), g(1, 'none')),
             face: { face: 'happy', ms: 1300 },
             moves: [arc('env0', 1500, 0, -160, 420, 40, -220), arc('env1', 1500, 90, 40, 520, 30, 260), arc('env2', 1500, 180, 200, 380, 60, 200)],
         },
         {
-            id: 'sink', line: 'I’ll get to them.', ms: 1700,
+            id: 'sink', line: i18n.t('I’ll get to them.'), ms: 1700,
             body: body(1700, g(0.3, 'translateY(8%) scale(1.05, .9)', IO), g(0.7, 'translateY(8%) scale(1.05, .9)', IO), g(1, 'none')),
             face: { face: 'worried', ms: 1600 },
             moves: [{ t: 'pile', ms: 1700, frames: [{ transform: 'none' }, kf(0.3, { transform: 'translateY(-4%)', easing: IO }),
@@ -560,7 +561,7 @@ const pile: Play = {
         },
     ],
     finale: () => ({
-        id: 'avalanche', line: 'Found the bottom.', lineAt: 2300, ms: 3300,
+        id: 'avalanche', line: i18n.t('Found the bottom.'), lineAt: 2300, ms: 3300,
         body: body(3300, g(0.18, 'none'), g(0.26, 'translateY(6%) scale(1.06, .9)', IN), g(0.66, 'translateY(6%) scale(1.06, .9)', IO),
             g(0.8, 'translateY(-10%) scale(.95, 1.06)', OUT), g(0.9, 'translateY(1%) scale(1.03, .97)', IN), g(1, 'none')),
         face: { face: 'worried', at: 600, ms: 1700 },
@@ -584,7 +585,7 @@ const DOCS = [{ dx: -170, h: 300, r: -40 }, { dx: -60, h: 420, r: 30 }, { dx: 40
 const box: Play = {
     beats: () => [
         {
-            id: 'drop', line: 'That was the fragile one.', lineAt: 700, ms: 1900,
+            id: 'drop', line: i18n.t('That was the fragile one.'), lineAt: 700, ms: 1900,
             body: body(1900, g(0.32, 'translateY(-6%) scale(.95, 1.06)', OUT), g(0.5, 'translateY(1%)', IO),
                 g(0.75, 'translateY(4%) scale(1.03, .95)', IO), g(1, 'none')),
             face: { face: 'wide', at: 600, ms: 700 },
@@ -597,7 +598,7 @@ const box: Play = {
             ] }],
         },
         {
-            id: 'juggle', line: 'Still got it.', ms: 1500,
+            id: 'juggle', line: i18n.t('Still got it.'), ms: 1500,
             body: body(1500, g(0.15, 'translateY(3%) scale(1.03, .96)', IO), g(0.4, 'translateY(-4%)', OUT), g(0.78, 'translateY(2%)', IN), g(1, 'none')),
             moves: [{ t: 'box', ms: 1500, frames: [
                 { transform: 'none' }, kf(0.15, { transform: 'translateY(4%) scale(1.05, .95)', easing: OUT }),
@@ -608,7 +609,7 @@ const box: Play = {
             ] }],
         },
         {
-            id: 'rattle', line: 'Sounds like bytes.', ms: 1800,
+            id: 'rattle', line: i18n.t('Sounds like bytes.'), ms: 1800,
             body: body(1800, g(0.2, 'rotate(-5deg)', IO), g(0.8, 'rotate(-5deg)', IO), g(1, 'none')),
             moves: [{ t: 'box', ms: 1800, frames: [
                 { transform: 'none' }, kf(0.2, { transform: 'translate(-14%, -20%) rotate(-10deg)', easing: OUT }),
@@ -620,7 +621,7 @@ const box: Play = {
         },
     ],
     finale: () => ({
-        id: 'burst', line: 'Everything’s accounted for.', lineAt: 1500, ms: 2700,
+        id: 'burst', line: i18n.t('Everything’s accounted for.'), lineAt: 1500, ms: 2700,
         body: body(2700, g(0.12, 'translateY(-10%) scale(.95, 1.06)', OUT), g(0.3, 'none', IN), g(0.62, 'translateY(3%) scale(1.03, .96)', IO),
             g(0.72, 'translateY(-2%)', IO), g(0.82, 'translateY(3%) scale(1.03, .96)', IO), g(1, 'none')),
         face: { face: 'wide', ms: 1300 },
@@ -648,7 +649,7 @@ const box: Play = {
 const safe: Play = {
     beats: () => [
         {
-            id: 'dial', line: 'Don’t watch.', ms: 1800,
+            id: 'dial', line: i18n.t('Don’t watch.'), ms: 1800,
             body: body(1800, g(0.2, 'rotate(5deg) translateX(3%)', OUT), g(0.85, 'rotate(5deg) translateX(3%)', IO), g(1, 'none')),
             moves: [{ t: 'dial', ms: 1800, frames: [
                 { opacity: 0, transform: 'rotate(0deg)' }, kf(0.06, { opacity: 1, transform: 'rotate(0deg)', easing: IO }),
@@ -658,7 +659,7 @@ const safe: Play = {
             ] }],
         },
         {
-            id: 'door', line: 'It’s all encrypted anyway.', ms: 1900,
+            id: 'door', line: i18n.t('It’s all encrypted anyway.'), ms: 1900,
             body: body(1900, g(0.2, 'rotate(4deg) translateX(2%)', OUT), g(0.85, 'rotate(4deg) translateX(2%)', IO), g(1, 'none')),
             moves: [
                 { t: 'door', ms: 1900, frames: [
@@ -671,7 +672,7 @@ const safe: Play = {
             ],
         },
         {
-            id: 'pat', line: 'Locked. Twice.', ms: 1400,
+            id: 'pat', line: i18n.t('Locked. Twice.'), ms: 1400,
             body: body(1400, g(0.2, 'rotate(6deg) translateX(4%)', OUT), g(0.33, 'rotate(6deg) translateX(4%) translateY(2%)'),
                 g(0.43, 'rotate(6deg) translateX(4%)'), g(0.53, 'rotate(6deg) translateX(4%) translateY(2%)'),
                 g(0.8, 'rotate(6deg) translateX(4%)', IO), g(1, 'none')),
@@ -680,7 +681,7 @@ const safe: Play = {
         },
     ],
     finale: () => ({
-        id: 'vault', line: 'New combination. Don’t ask.', lineAt: 1800, ms: 2900,
+        id: 'vault', line: i18n.t('New combination. Don’t ask.'), lineAt: 1800, ms: 2900,
         body: body(2900, g(0.15, 'rotate(5deg) translateX(3%)', OUT), g(0.6, 'rotate(5deg) translateX(3%)', IO),
             g(0.7, 'translateY(-8%) scale(.95, 1.06)', OUT), g(0.82, 'none', IN), g(1, 'none')),
         face: { face: 'wide', at: 1100, ms: 900 },
@@ -710,12 +711,12 @@ const safe: Play = {
 const camo: Play = {
     beats: () => [
         {
-            id: 'blink', line: 'You saw nothing.', ms: 1300,
+            id: 'blink', line: i18n.t('You saw nothing.'), ms: 1300,
             body: body(1300, g(0.1, 'scale(1.05)', OUT), g(0.3, 'scale(1.05)', IO), g(0.42, 'none', IO), g(1, 'none')),
             moves: [{ t: 'rig', ms: 1300, frames: [{ opacity: 0.22 }, kf(0.1, { opacity: 1 }), kf(0.3, { opacity: 1 }), kf(0.45, { opacity: 0.22 }), { opacity: 0.22 }] }],
         },
         {
-            id: 'eyes', line: 'Not here.', ms: 1700,
+            id: 'eyes', line: i18n.t('Not here.'), ms: 1700,
             moves: [{ t: 'camoEyes', ms: 1700, frames: [
                 { transform: 'none' }, kf(0.15, { transform: 'translateX(-9%)', easing: OUT }), kf(0.35, { transform: 'translateX(-9%)' }),
                 kf(0.45, { transform: 'translateX(9%)', easing: OUT }), kf(0.65, { transform: 'translateX(9%)' }),
@@ -723,14 +724,14 @@ const camo: Play = {
             ] }],
         },
         {
-            id: 'tiptoe', line: 'Nope.', lineAt: 900, ms: 2100,
+            id: 'tiptoe', line: i18n.t('Nope.'), lineAt: 900, ms: 2100,
             body: body(2100, g(0.12, 'translateX(5%) translateY(-2%)', IO), g(0.24, 'translateX(10%)', IO), g(0.36, 'translateX(15%) translateY(-2%)', IO),
                 g(0.48, 'translateX(18%)', IO), g(0.6, 'translateX(18%)', IO), g(0.85, 'translateX(0)', IO), g(1, 'none')),
             moves: [],
         },
     ],
     finale: () => ({
-        id: 'reveal', line: 'Fine. You found me.', ms: 2700,
+        id: 'reveal', line: i18n.t('Fine. You found me.'), ms: 2700,
         body: body(2700, g(0.15, 'translateY(-12%) scale(.95, 1.08)', OUT), g(0.3, 'translateY(0) scale(1.05, .95)', IN),
             g(0.45, 'rotate(-4deg)', IO), g(0.6, 'rotate(4deg)', IO), g(0.75, 'none', IO), g(1, 'none')),
         face: { face: 'happy', ms: 2000 },
@@ -745,7 +746,7 @@ const camo: Play = {
 const offline: Play = {
     beats: () => [
         {
-            id: 'antenna', line: 'Any bars?', ms: 2000,
+            id: 'antenna', line: i18n.t('Any bars?'), ms: 2000,
             moves: [
                 { t: 'antenna', ms: 2000, frames: [
                     { opacity: 0, transform: 'scaleY(0)' }, kf(0.15, { opacity: 1, transform: 'scaleY(1)', easing: OUT }),
@@ -758,14 +759,14 @@ const offline: Play = {
             ],
         },
         {
-            id: 'smack', line: 'Percussive maintenance.', ms: 1300, puff: 'bang',
+            id: 'smack', line: i18n.t('Percussive maintenance.'), ms: 1300, puff: 'bang',
             body: body(1300, g(0.1, 'translateX(-6%) rotate(-4deg)', OUT), g(0.18, 'translateX(4%) rotate(5deg)', IO),
                 g(0.26, 'translateX(-2%) rotate(-2deg)', IO), g(0.4, 'none', IO), g(1, 'none')),
             moves: [{ t: 'nosig', ms: 1300, frames: [{ transform: 'none' }, kf(0.12, { transform: 'translateY(-10%) rotate(-8deg)', easing: OUT }),
                 kf(0.3, { transform: 'none', easing: IO }), { transform: 'none' }] }],
         },
         {
-            id: 'reach', line: 'One bar. Gone.', lineAt: 600, ms: 1900,
+            id: 'reach', line: i18n.t('One bar. Gone.'), lineAt: 600, ms: 1900,
             body: body(1900, g(0.3, 'translateY(-12%) scale(.9, 1.16)', OUT), g(0.7, 'translateY(-12%) scale(.9, 1.16)', IO), g(1, 'none')),
             face: { face: 'worried', at: 1100, ms: 800 },
             moves: [{ t: 'antenna', ms: 1900, frames: [
@@ -775,7 +776,7 @@ const offline: Play = {
         },
     ],
     finale: () => ({
-        id: 'climb', line: 'Still nothing.', lineAt: 1900, ms: 2700,
+        id: 'climb', line: i18n.t('Still nothing.'), lineAt: 1900, ms: 2700,
         body: body(2700, g(0.1, 'translateY(-14%) scale(.94, 1.08)', OUT), g(0.2, 'translateY(0) scale(1.05, .95)', IN),
             g(0.32, 'translateY(-18%) scale(.93, 1.1)', OUT), g(0.44, 'translateY(0) scale(1.05, .95)', IN),
             g(0.56, 'translateY(-22%) scale(.92, 1.12)', OUT), g(0.68, 'translateY(0) scale(1.06, .94)', IN),
@@ -796,13 +797,13 @@ const offline: Play = {
 const coffee: Play = {
     beats: () => [
         {
-            id: 'sip', line: 'Ahh.', lineAt: 700, ms: 1500,
+            id: 'sip', line: i18n.t('Ahh.'), lineAt: 700, ms: 1500,
             face: { face: 'happy', at: 700, ms: 800 },
             moves: [{ t: 'mug', ms: 1500, frames: [{ transform: 'none' }, kf(0.3, { transform: 'translate(-6%, -14%) rotate(-28deg)', easing: OUT }),
                 kf(0.7, { transform: 'translate(-6%, -14%) rotate(-28deg)', easing: IO }), { transform: 'none' }] }],
         },
         {
-            id: 'spill', line: 'That was decaf anyway.', lineAt: 600, ms: 1600,
+            id: 'spill', line: i18n.t('That was decaf anyway.'), lineAt: 600, ms: 1600,
             face: { face: 'worried', at: 400, ms: 1100 },
             moves: [
                 { t: 'mug', ms: 1600, frames: [{ transform: 'none' }, kf(0.25, { transform: 'rotate(52deg)', easing: OUT }),
@@ -817,7 +818,7 @@ const coffee: Play = {
             ],
         },
         {
-            id: 'blow', line: 'Too hot.', ms: 1400,
+            id: 'blow', line: i18n.t('Too hot.'), ms: 1400,
             moves: [
                 { t: 'mug', ms: 1400, frames: [{ transform: 'none' }, kf(0.2, { transform: 'translateY(-10%)', easing: OUT }),
                     kf(0.8, { transform: 'translateY(-10%)', easing: IO }), { transform: 'none' }] },
@@ -827,7 +828,7 @@ const coffee: Play = {
         },
     ],
     finale: () => ({
-        id: 'jitters', line: 'That was my fourth.', lineAt: 1200, ms: 2300,
+        id: 'jitters', line: i18n.t('That was my fourth.'), lineAt: 1200, ms: 2300,
         body: body(2300, g(0.5, 'none'), g(0.54, 'translateX(-2%)'), g(0.58, 'translateX(2%)'), g(0.62, 'translateX(-2%)'), g(0.66, 'translateX(2%)'),
             g(0.7, 'translateX(-2%)'), g(0.74, 'translateX(2%)'), g(0.78, 'translateX(-1%)'), g(0.82, 'translateX(1%)'), g(1, 'none')),
         face: { face: 'wide', at: 1100, ms: 1100 },
@@ -839,24 +840,24 @@ const coffee: Play = {
 const lantern: Play = {
     beats: () => [
         {
-            id: 'flicker', line: 'Bulb’s going.', ms: 1500,
+            id: 'flicker', line: i18n.t('Bulb’s going.'), ms: 1500,
             moves: [{ t: 'halo', ms: 1500, frames: [{ opacity: 1 }, kf(0.12, { opacity: 0.15 }), kf(0.28, { opacity: 0.9 }), kf(0.44, { opacity: 0.1 }),
                 kf(0.66, { opacity: 1 }), kf(0.8, { opacity: 0.4 }), { opacity: 1 }] }],
         },
         {
-            id: 'shine', line: 'Still up?', ms: 1900,
+            id: 'shine', line: i18n.t('Still up?'), ms: 1900,
             body: body(1900, g(0.25, 'translateY(2%) scale(1.03)', OUT), g(0.75, 'translateY(2%) scale(1.03)', IO), g(1, 'none')),
             moves: [{ t: 'beam', ms: 1900, frames: [{ opacity: 0, transform: 'scale(.3)' }, kf(0.25, { opacity: 0.85, transform: 'scale(1)', easing: OUT }),
                 kf(0.75, { opacity: 0.85, transform: 'scale(1.06)' }), { opacity: 0, transform: 'scale(1.2)' }] }],
         },
         {
-            id: 'tap', line: 'There.', lineAt: 700, ms: 1300,
+            id: 'tap', line: i18n.t('There.'), lineAt: 700, ms: 1300,
             moves: [wobble('lantern', 1300, 9), { t: 'halo', ms: 1300, frames: [{ opacity: 1, transform: 'scale(1)' }, kf(0.3, { opacity: 0.3, transform: 'scale(.8)' }),
                 kf(0.6, { opacity: 1, transform: 'scale(1.3)', easing: OUT }), { opacity: 1, transform: 'scale(1)' }] }],
         },
     ],
     finale: () => ({
-        id: 'moth', line: 'Go to bed.', lineAt: 1300, ms: 2500,
+        id: 'moth', line: i18n.t('Go to bed.'), lineAt: 1300, ms: 2500,
         moves: [
             wobble('lantern', 2500, 14),
             { t: 'moth', ms: 2500, frames: [
@@ -874,24 +875,24 @@ const lantern: Play = {
 const crown: Play = {
     beats: () => [
         {
-            id: 'spin', line: 'Still fits.', lineAt: 900, ms: 1500,
+            id: 'spin', line: i18n.t('Still fits.'), lineAt: 900, ms: 1500,
             moves: [{ t: 'crown', ms: 1500, frames: [{ transform: 'none' }, kf(0.15, { transform: 'translateY(-14%)', easing: IO }),
                 kf(0.75, { transform: 'translateY(-14%) rotate(360deg)', easing: IN }), kf(0.88, { transform: 'translateY(0) rotate(360deg)' }),
                 kf(0.94, { transform: 'translateY(2%) rotate(360deg)' }), { transform: 'rotate(360deg)' }] }],
         },
         {
-            id: 'tip', line: 'Can’t see.', lineAt: 400, ms: 1700,
+            id: 'tip', line: i18n.t('Can’t see.'), lineAt: 400, ms: 1700,
             body: body(1700, g(0.3, 'none'), g(0.45, 'rotate(-4deg)', IO), g(0.55, 'rotate(4deg)', IO), g(0.65, 'rotate(-2deg)', IO), g(1, 'none')),
             moves: [{ t: 'crown', ms: 1700, frames: [{ transform: 'none' }, kf(0.25, { transform: 'translate(3%, 24%) rotate(16deg)', easing: IN }),
                 kf(0.65, { transform: 'translate(3%, 24%) rotate(16deg)', easing: OUT }), kf(0.85, { transform: 'translate(0, -4%)', easing: IO }), { transform: 'none' }] }],
         },
         {
-            id: 'polish', line: 'Shiny.', ms: 1300,
+            id: 'polish', line: i18n.t('Shiny.'), ms: 1300,
             moves: [wobble('crown', 1100, 6), popFx('csp0', 900, 200), popFx('csp1', 900, 450)],
         },
     ],
     finale: () => ({
-        id: 'fling', line: 'Heavy is the head.', lineAt: 1700, ms: 2400,
+        id: 'fling', line: i18n.t('Heavy is the head.'), lineAt: 1700, ms: 2400,
         body: body(2400, g(0.12, 'translateY(3%) scale(1.04, .95)', IO), g(0.25, 'translateY(-4%)', OUT), g(0.7, 'none', IO),
             g(0.78, 'translateY(3%) scale(1.04, .95)', IN), g(1, 'none')),
         moves: [

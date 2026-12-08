@@ -14,6 +14,16 @@
 .srv-menu-chev[data-open] { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) { .srv-menu-chev { transition: none; } }
 
+/* ── The banner's foot: a short fade into the name row under it (owner 2026-12-07: back, but less drawn out) ─────────────────── */
+/* The picture's own bottom 30% fades out, eased so it starts softly, onto the panel the name row sits on: a mask, not a colour
+   laid over it, so it matches every theme (custom ones included) and leaves no seam where the banner ends on a part pixel (HiDPI).
+   The old fade was a 64 px band on a ~79 px banner, 70% opaque halfway up, and hid the lower half of the picture. */
+.srv-banner-fade {
+  --srv-fade: linear-gradient(to top, transparent 0%, color-mix(in srgb, black 28%, transparent) 8.4%, color-mix(in srgb, black 68%, transparent) 18%,
+    color-mix(in srgb, black 92%, transparent) 25.5%, black 30%);
+  -webkit-mask-image: var(--srv-fade); mask-image: var(--srv-fade);
+}
+
 /* ── A page's frame (inside ClModal's card) ───────────────────────────────────────────────────────── */
 .spg { display: flex; flex-direction: column; min-height: 0; max-height: 85vh; }
 .spg-head { display: flex; align-items: center; gap: 12px; padding: 20px 20px 14px; flex: none; }
@@ -58,3 +68,23 @@
 .pcs > svg { flex: none; color: var(--cl-faint); }
 .pcs-title { font-weight: 800; color: var(--cl-text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pcs-where { flex: none; }
+
+/* ── Server guide: Edit guide (owner 2026-12-06) ─────────────────────────────────────────────────── */
+.spg-editbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 8px 8px 12px; border-radius: 12px; background: var(--cl-surface); box-shadow: inset 0 0 0 1px var(--cl-border); }
+.spg-editbar .spg-mini { flex: 1 1 220px; }
+.spg-mini { font-size: 12px; line-height: 1.4; color: var(--cl-faint); overflow-wrap: anywhere; }
+.spg-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.spg-label { font-size: 12.5px; font-weight: 700; color: var(--cl-muted); }
+.spg-start-erow { display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 14px; min-width: 0; font-size: 13.5px; font-weight: 700; color: var(--cl-text); }
+.spg-start-erow > svg:first-child { color: var(--cl-faint); flex: none; margin-right: 4px; }
+.spg-start-erow .mk-iconbtn:disabled { opacity: .35; cursor: default; }
+.spg-start-where { flex: none; font-size: 12px; font-weight: 600; color: var(--cl-faint); }
+.spg-add { max-width: 320px; }
+.spg-problems { margin: 0; padding-left: 18px; font-size: 12.5px; font-weight: 700; color: var(--cl-flash-text, var(--cl-text)); }
+.spg-edit-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding-top: 4px; }
+/* Server guide on/off switch (owner 2026-12-06, "server guide should be optional") */
+.spg-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--cl-surface); box-shadow: inset 0 0 0 1px var(--cl-border); min-width: 0; }
+.spg-switch-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.spg-switch-title { font-size: 13.5px; font-weight: 700; color: var(--cl-text); }
+.spg-switch > :last-child { flex: none; }
+.spg-off-pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 800; color: var(--cl-faint); box-shadow: inset 0 0 0 1px var(--cl-border); white-space: nowrap; }

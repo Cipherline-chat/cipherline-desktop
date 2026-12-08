@@ -11,11 +11,19 @@
 #
 #   scripts/linux-scratch-keyring.sh <dir> <command> [args...]
 #
+# A keyring needs BOTH halves: the daemon above, and the client library the app
+# talks to it with. Chromium's safeStorage dlopen()s libsecret-1.so.0; on a
+# machine without it (the CI runner is a server install) the daemon is up, the
+# app's own D-Bus probe says "unlocked", and safeStorage still answers "no
+# encryption": the plaintext fallback again, and the app quits before the gate
+# gets a report (every Linux run up to 2026-12-08). Desktop Linux has it.
+#
 # <dir> is scratch space: the .debs are fetched there with `apt-get download`
 # (user-level, needs only the runner's apt lists), unpacked with `dpkg -x`, and
 # the keyring's data lives there. The daemon gets LD_LIBRARY_PATH for its two
-# libraries; the command does not. The bus, the daemon and the keyring all end
-# with the command, and nothing outside <dir> is written.
+# libraries. The command gets it only for libsecret, and only when the system
+# has none. The bus, the daemon and the keyring all end with the command, and
+# nothing outside <dir> is written.
 set -euo pipefail
 
 dir="$1"; shift
@@ -34,6 +42,22 @@ if LD_LIBRARY_PATH="$libs" ldd "$daemon" | grep -q 'not found'; then
     echo "::error::scratch gnome-keyring is missing libraries:" >&2
     LD_LIBRARY_PATH="$libs" ldd "$daemon" | grep 'not found' >&2
     exit 1
+fi
+
+# libsecret for the command (see above). In its own directory, so the command
+# never sees the daemon's libraries.
+ldconfig_bin="$(command -v ldconfig || echo /sbin/ldconfig)"
+if ! "$ldconfig_bin" -p | grep 'libsecret-1\.so\.0 ' >/dev/null; then
+    mkdir -p "$dir/client-debs" "$dir/client-root"
+    ( cd "$dir/client-debs" && apt-get download libsecret-1-0 >/dev/null )
+    for f in "$dir"/client-debs/*.deb; do dpkg -x "$f" "$dir/client-root"; done
+    client="$dir/client-root/usr/lib/x86_64-linux-gnu"
+    if [ ! -e "$client/libsecret-1.so.0" ] || LD_LIBRARY_PATH="$client" ldd "$client/libsecret-1.so.0" | grep -q 'not found'; then
+        echo "::error::could not provide a loadable libsecret-1.so.0 for the app" >&2
+        exit 1
+    fi
+    export LD_LIBRARY_PATH="$client${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    echo "[scratch-keyring] no system libsecret-1.so.0: the command gets a scratch copy"
 fi
 
 # Inside the private bus: start the daemon with --unlock, which creates the

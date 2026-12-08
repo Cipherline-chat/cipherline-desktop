@@ -47,6 +47,7 @@ import { bestFor, onBestChange, recordRun, syncNow } from '../utils/flappyBest';
 import { FlappyLeaderboardPanel } from './FlappyLeaderboardPanel';
 import { hitchProbeEnabled, startHitchProbe, type HitchProbe } from './firewallHitchProbe';
 import '../styles/firewall.css';
+import * as i18n from '../i18n';
 
 export interface FirewallOverlayProps {
     userId: string;
@@ -357,7 +358,7 @@ export const FirewallOverlay: React.FC<FirewallOverlayProps> = ({ userId, onClos
             ref={rootRef}
             className={`fw-root${placement === 'shell' ? ' fw-root--shell' : ''}${playing ? ' is-game' : ''}${ready ? ' is-ready' : ''}`}
             role="dialog"
-            aria-label="Firewall, a game"
+            aria-label={i18n.t('Firewall, a game')}
             tabIndex={-1}
             data-ob-anchor="home-firewall"
         >
@@ -370,36 +371,36 @@ export const FirewallOverlay: React.FC<FirewallOverlayProps> = ({ userId, onClos
 
             <div className="fw-hud">
                 <div className="fw-hud-side">
-                    <span className="fw-title">Firewall</span>
+                    <span className="fw-title">{i18n.t('Firewall')}</span>
                 </div>
                 <div className="fw-score" aria-live="polite">
                     {playing && <span ref={attachLiveScore} className="fw-score-now" />}
                     {best > 0 && <span ref={attachLiveBest} className="fw-score-best" />}
                     {mode === 'playing' && beatingBest && (
-                        <span className="fw-score-new" data-testid="fw-new-best-chip">New best</span>
+                        <span className="fw-score-new" data-testid="fw-new-best-chip">{i18n.t('New best')}</span>
                     )}
                 </div>
                 <div className="fw-hud-side fw-hud-end">
-                    {ready && <span className="fw-keys" aria-hidden="true"><Kbd>Space</Kbd> swim <Kbd>Esc</Kbd> close</span>}
+                    {ready && <span className="fw-keys" aria-hidden="true">{i18n.tx('<kbd>Space</kbd> swim <kbd2>Esc</kbd2> close', undefined, { kbd: (chunks) => <Kbd>{chunks}</Kbd>, kbd2: (chunks) => <Kbd>{chunks}</Kbd> })}</span>}
                     <button
                         ref={trophyRef}
                         type="button"
                         className="fw-iconbtn fw-trophy"
                         onClick={() => setBoardOpen((o) => !o)}
-                        aria-label="Leaderboard"
+                        aria-label={i18n.t('Leaderboard')}
                         aria-expanded={boardOpen}
                         data-testid="fw-trophy"
                     >
                         <Trophy size={15} strokeWidth={2.4} />
                     </button>
-                    <button type="button" className="fw-close" onClick={onClose} aria-label="Close the game">
+                    <button type="button" className="fw-close" onClick={onClose} aria-label={i18n.t('Close the game')}>
                         <X size={16} strokeWidth={2.4} />
                     </button>
                 </div>
             </div>
 
             {ready && mode === 'idle' && (
-                <div className="fw-hint">Press <Kbd>Space</Kbd> to swim through the firewall</div>
+                <div className="fw-hint">{i18n.tx('Press <kbd>Space</kbd> to swim through the firewall', undefined, { kbd: (chunks) => <Kbd>{chunks}</Kbd> })}</div>
             )}
 
             {ready && mode === 'over' && (
@@ -407,16 +408,14 @@ export const FirewallOverlay: React.FC<FirewallOverlayProps> = ({ userId, onClos
                     {newBest && (
                         <div className="fw-newbest" role="status" data-testid="fw-new-best">
                             <span className="fw-newbest-ring" aria-hidden="true" />
-                            <Trophy size={18} strokeWidth={2.4} aria-hidden="true" /> New best!
-                        </div>
+                            <Trophy size={18} strokeWidth={2.4} aria-hidden="true" /> {' '}{i18n.t('New best!')}</div>
                     )}
                     <div className="fw-over-title">
-                        Score {score} <span className="fw-sep">·</span> Best {best}
+                        {i18n.tx('Score {score} <span>·</span> Best {best}', { score, best }, { span: (chunks) => <span className="fw-sep">{chunks}</span> })}
                     </div>
                     <div className="fw-over-sub">
-                        <Kbd>Space</Kbd> to play again <span className="fw-sep">·</span> <Kbd>Esc</Kbd> to close
-                    </div>
-                    <button type="button" className="fw-btn" onClick={() => setBoardOpen(true)}>See the leaderboard</button>
+                        {i18n.tx('<kbd>Space</kbd> to play again <span>·</span> <kbd2>Esc</kbd2> to close', undefined, { kbd: (chunks) => <Kbd>{chunks}</Kbd>, span: (chunks) => <span className="fw-sep">{chunks}</span>, kbd2: (chunks) => <Kbd>{chunks}</Kbd> })}</div>
+                    <button type="button" className="fw-btn" onClick={() => setBoardOpen(true)}>{i18n.t('See the leaderboard')}</button>
                 </div>
             )}
 
@@ -431,9 +430,9 @@ export const FirewallOverlay: React.FC<FirewallOverlayProps> = ({ userId, onClos
 
             {gl === 'failed' && (
                 <div className="fw-over">
-                    <div className="fw-over-title">Firewall can’t run here</div>
-                    <div className="fw-over-sub">It needs WebGL, which this machine isn’t offering right now.</div>
-                    <button type="button" className="fw-btn" onClick={onClose}>Back to Home</button>
+                    <div className="fw-over-title">{i18n.t('Firewall can’t run here')}</div>
+                    <div className="fw-over-sub">{i18n.t('It needs WebGL, which this machine isn’t offering right now.')}</div>
+                    <button type="button" className="fw-btn" onClick={onClose}>{i18n.t('Back to Home')}</button>
                 </div>
             )}
         </div>

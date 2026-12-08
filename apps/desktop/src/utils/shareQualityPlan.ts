@@ -32,6 +32,7 @@
  */
 import { evenFloor } from './shareEncoderLimits';
 import { logCallEvent } from './callEventLog';
+import { t } from '../i18n';
 
 /** Why a share left its hardware encoder. */
 export type ShareFallbackCause =
@@ -131,11 +132,11 @@ export function softwareHoldNotice(i: {
         ? `Someone watching can’t decode ${codecName(i.from)}, and this PC has no other hardware video encoder,`
         : `Your graphics card’s ${codecName(i.from)} encoder stopped working,`;
     const now = 'so your share is now encoded by the CPU.';
-    if (i.plan.scale <= 1) return `${why} ${now} It may not hold ${i.fps} fps.`;
+    if (i.plan.scale <= 1) return t('{why} {now} It may not hold {fps} fps.', { why, now, fps: i.fps });
     const size = `${i.plan.width}×${i.plan.height}`;
     return i.plan.fits
-        ? `${why} ${now} Sending ${size} to keep ${i.fps} fps.`
-        : `${why} ${now} Sending ${size}; it may still drop below ${i.fps} fps.`;
+        ? t('{why} {now} Sending {size} to keep {fps} fps.', { why, now, size, fps: i.fps })
+        : t('{why} {now} Sending {size}; it may still drop below {fps} fps.', { why, now, size, fps: i.fps });
 }
 
 export interface ShareQualityFields {

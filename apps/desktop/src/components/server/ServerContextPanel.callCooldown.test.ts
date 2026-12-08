@@ -11,13 +11,13 @@
  * file, and the fix is a pure "which boolean gates this menu item" question
  * that a real render wouldn't answer any more reliably than the source does.
  */
-import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
+import { readEn } from '../../test-support/enSource';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const src = readFileSync(join(here, 'ServerContextPanel.tsx'), 'utf8');
+const src = readEn(join(here, 'ServerContextPanel.tsx'));
 
 describe('renderHuddle — "Start a new call" respects the call cooldown', () => {
     const start = src.indexOf('const renderHuddle = (h: ChannelInfo) => {');

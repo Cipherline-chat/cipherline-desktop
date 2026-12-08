@@ -52,6 +52,7 @@ import {
     ANNOUNCE_AT, BAR_CSS, HOST_LOCK, PREVIEW_BAR_HOST_TAG, computeBarPlacement, countdownText, secondsLeft, startAnnouncement,
     type BarPlacement,
 } from './themePreviewBarParts';
+import * as i18n from '../../i18n';
 
 function measurePlacement(): BarPlacement {
     const gaugeEl = document.querySelector<HTMLElement>('.sd-gauge');
@@ -123,7 +124,7 @@ export const ThemePreviewBar: React.FC = () => {
 
     // The 10 s and 5 s marks.
     useEffect(() => {
-        if (previewing && ANNOUNCE_AT.has(secs)) setAnnounce(`${secs} seconds left to keep ${name}.`);
+        if (previewing && ANNOUNCE_AT.has(secs)) setAnnounce(i18n.t('{secs} seconds left to keep {name}.', { secs, name }));
     }, [previewing, secs, name]);
 
     // The preview ended (Keep, Revert, Escape, the timer, leaving Settings): say so, give focus back.
@@ -133,7 +134,7 @@ export const ThemePreviewBar: React.FC = () => {
         if (previewing) { wasPreviewing.current = true; lastSeq.current = seq; return; }
         if (!wasPreviewing.current) return;
         wasPreviewing.current = false;
-        setAnnounce(keptSeq.current === lastSeq.current ? 'Theme kept.' : 'Preview ended. Your theme is back.');
+        setAnnounce(keptSeq.current === lastSeq.current ? i18n.t('Theme kept.') : i18n.t('Preview ended. Your theme is back.'));
         const back = returnFocus.current;
         returnFocus.current = null;
         const a = document.activeElement;
@@ -169,7 +170,7 @@ export const ThemePreviewBar: React.FC = () => {
         void keepPreviewedTheme(uid).then((r) => {
             if (r.ok) return;
             keptSeq.current = 0;
-            setNote({ seq: at, text: 'Could not keep it: your themes are still loading, or you already have 24.' });
+            setNote({ seq: at, text: i18n.t('Could not keep it: your themes are still loading, or you already have 24.') });
         });
     };
 
@@ -201,12 +202,12 @@ export const ThemePreviewBar: React.FC = () => {
                     style={{ left: `${place.left}px`, bottom: `${place.bottom}px`, width: `${place.width}px` }}
                     onKeyDown={onBarKeyDown}
                 >
-                    <span className="title" id="tpb-title" title={`Previewing ${name}`}>Previewing {name}</span>
+                    <span className="title" id="tpb-title" title={i18n.t('Previewing {name}', { name })}>{i18n.t('Previewing {name}', { name })}</span>
                     <span className="count" id="tpb-count">{countdownText(secs)}</span>
                     {shownNote && <span className="note" role="alert">{shownNote.text}</span>}
                     <div className="actions">
-                        <button ref={keepRef} type="button" className="keep" onClick={keep} data-preview-keep>Keep</button>
-                        <button ref={revertRef} type="button" className="revert" onClick={revert} data-preview-revert aria-keyshortcuts="Escape">Revert</button>
+                        <button ref={keepRef} type="button" className="keep" onClick={keep} data-preview-keep>{i18n.t('Keep')}</button>
+                        <button ref={revertRef} type="button" className="revert" onClick={revert} data-preview-revert aria-keyshortcuts="Escape">{i18n.t('Revert')}</button>
                     </div>
                 </div>
             )}

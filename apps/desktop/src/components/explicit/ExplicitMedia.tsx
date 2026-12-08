@@ -16,12 +16,13 @@ import React, { useEffect, useRef } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { useExplicitVerdict, type UseExplicitVerdictOptions } from './useExplicitVerdict';
 import '../../styles/explicit-blur.css';
+import { msg, t, tDynamic } from '../../i18n';
 
-export const SHOW_LABEL = 'Possibly explicit';
+export const SHOW_LABEL = msg('Possibly explicit');
 /** Block mode: the picture is not shown and cannot be revealed. */
-export const BLOCKED_LABEL = 'Explicit image hidden';
+export const BLOCKED_LABEL = msg('Explicit image hidden');
 /** Server-forced blur whose check failed (fail closed). */
-export const UNCHECKED_LABEL = "Couldn't check this image";
+export const UNCHECKED_LABEL = msg("Couldn't check this image");
 
 interface OverlayProps {
     /** 'pending' covers silently (no text, not clickable); 'explicit' / 'unchecked' offer the Show button. */
@@ -38,13 +39,13 @@ export const ExplicitOverlay: React.FC<OverlayProps> = ({ state, onReveal, compa
         // Swallows clicks so a lightbox / profile handler behind it cannot open the unchecked image.
         return <div className="cl-xb-overlay cl-xb-overlay--pending" aria-hidden="true" onClick={(e) => e.stopPropagation()} />;
     }
-    const label = state === 'unchecked' ? UNCHECKED_LABEL : SHOW_LABEL;
+    const label = state === 'unchecked' ? tDynamic(UNCHECKED_LABEL) : tDynamic(SHOW_LABEL);
     return (
         <button
             type="button"
             className={`cl-xb-overlay cl-xb-overlay--explicit${compact ? ' cl-xb-overlay--compact' : ''}`}
-            aria-label={state === 'unchecked' ? `${UNCHECKED_LABEL}. Show ${noun}` : `${SHOW_LABEL} ${noun}. Show`}
-            title={compact ? `${label} · Show` : undefined}
+            aria-label={state === 'unchecked' ? t('{UNCHECKED_LABEL}. Show {noun}', { UNCHECKED_LABEL, noun }) : t('{SHOW_LABEL} {noun}. Show', { SHOW_LABEL, noun })}
+            title={compact ? t('{label} · Show', { label }) : undefined}
             onClick={(e) => { e.stopPropagation(); e.preventDefault(); onReveal(); }}
         >
             {!compact && (
@@ -52,7 +53,7 @@ export const ExplicitOverlay: React.FC<OverlayProps> = ({ state, onReveal, compa
                     <Eye size={14} aria-hidden="true" />
                     <span>{label}</span>
                     <span className="cl-xb-sep" aria-hidden="true">{'·'}</span>
-                    <span className="cl-xb-show">Show</span>
+                    <span className="cl-xb-show">{t('Show')}</span>
                 </span>
             )}
         </button>
@@ -61,7 +62,7 @@ export const ExplicitOverlay: React.FC<OverlayProps> = ({ state, onReveal, compa
 
 /** Block mode: an opaque, neutral cover with a label and no button. The picture underneath stays blurred and inert, and is never visible. */
 export const ExplicitBlockedCover: React.FC<{ unchecked?: boolean; compact?: boolean }> = ({ unchecked = false, compact = false }) => {
-    const label = unchecked ? UNCHECKED_LABEL : BLOCKED_LABEL;
+    const label = unchecked ? tDynamic(UNCHECKED_LABEL) : tDynamic(BLOCKED_LABEL);
     return (
         <div className={`cl-xb-overlay cl-xb-overlay--block${compact ? ' cl-xb-overlay--compact' : ''}`} role="img" aria-label={label} title={compact ? label : undefined}
             onClick={(e) => e.stopPropagation()}>
@@ -127,8 +128,8 @@ export function explicitImgProps(
         props: {
             role: 'button',
             tabIndex: 0,
-            title: `${SHOW_LABEL} · Show`,
-            'aria-label': `${SHOW_LABEL} image. Show`,
+            title: t('{SHOW_LABEL} · Show', { SHOW_LABEL }),
+            'aria-label': `${tDynamic(SHOW_LABEL)} image. Show`,
             onClick: (e) => { e.stopPropagation(); e.preventDefault(); v.reveal(); },
             onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); e.preventDefault(); v.reveal(); } },
             'data-explicit-blurred': '',

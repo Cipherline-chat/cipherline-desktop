@@ -103,6 +103,8 @@ describe('the sender classifies once, before sending', () => {
         expect(c).toContain("explicitLabelForKey(`klipy:${clean.slug}`");
         expect((c.match(/=== 'explicit' && explicitSendBlocked\(\)/g) ?? []).length).toBe(2);
         expect(c).toMatch(/\.\.\.\(stickerLabel \? \{ explicit: stickerLabel \} : \{\}\)/);
+        // Unlabelled returns the very same object, so the instantly-shown row is only patched when a label was added.
+        expect(c).toMatch(/return stickerLabel \? \{ \.\.\.content, .*\} as ClientContent : content;/);
         expect(c).toMatch(/\.\.\.\(label \? \{ explicit: label \} : \{\}\)/);
     });
 

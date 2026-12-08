@@ -302,12 +302,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
     // the server still records the sending device; see e2ee-engine.ts).
     // senderDeviceId is optional (RC-7 / Phase 5) — omit it and the wrapper
     // simply carries no `sd`, same as before this field existed.
-    encryptMessage: (contentJson: string, senderUserId: string, devices: { device_id: string; spk_pub_b64: string; sig_b64?: string; identity_pub_b64?: string; otp_pub_b64?: string | null; otp_id?: number | null }[], senderDeviceId?: string) =>
-        ipcRenderer.invoke('crypto:encrypt-message', contentJson, senderUserId, devices, senderDeviceId),
+    encryptMessage: (contentJson: string, senderUserId: string, devices: { device_id: string; spk_pub_b64: string; sig_b64?: string; identity_pub_b64?: string; otp_pub_b64?: string | null; otp_id?: number | null }[], senderDeviceId?: string, conversationId?: string) =>
+        ipcRenderer.invoke('crypto:encrypt-message', contentJson, senderUserId, devices, senderDeviceId, conversationId),
     // v2: also returns which devices actually got wrapped, so callers can
     // address recipient_device_ids to exactly that set (RC-2 fix).
-    encryptMessageV2: (contentJson: string, senderUserId: string, devices: { device_id: string; spk_pub_b64: string; sig_b64?: string; identity_pub_b64?: string; otp_pub_b64?: string | null; otp_id?: number | null }[], senderDeviceId?: string): Promise<{ envelope_b64: string; wrapped_device_ids: string[] }> =>
-        ipcRenderer.invoke('crypto:encrypt-message-v2', contentJson, senderUserId, devices, senderDeviceId),
+    encryptMessageV2: (contentJson: string, senderUserId: string, devices: { device_id: string; spk_pub_b64: string; sig_b64?: string; identity_pub_b64?: string; otp_pub_b64?: string | null; otp_id?: number | null }[], senderDeviceId?: string, conversationId?: string): Promise<{ envelope_b64: string; wrapped_device_ids: string[] }> =>
+        ipcRenderer.invoke('crypto:encrypt-message-v2', contentJson, senderUserId, devices, senderDeviceId, conversationId),
     decryptMessage: (ciphertextB64: string, myDeviceId: string): Promise<{ contentJson: string; senderPub?: string; senderUserId?: string; senderDeviceId?: string; usedOneTimePrekey?: boolean; boundConversationId?: string }> =>
         ipcRenderer.invoke('crypto:decrypt-message', ciphertextB64, myDeviceId),
     getAvatarKey: (attachmentId: string) => ipcRenderer.invoke('secure:get-avatar-key', attachmentId),
@@ -847,6 +847,27 @@ contextBridge.exposeInMainWorld('electronAPI', {
     },
     getUserDataPath: (): Promise<string> =>
         ipcRenderer.invoke('app:get-user-data-path'),
+    // Settings → Storage → "Where your data is kept" (electron/storage-location-ipc.ts).
+    // No path ever goes from here to main: folders come from a main-process
+    // dialog, and startMove takes only the token that dialog's preflight returned.
+    storageLocation: {
+        get: (): Promise<unknown> => ipcRenderer.invoke('storage-location:get'),
+        choose: (): Promise<unknown> => ipcRenderer.invoke('storage-location:choose'),
+        preflightDefault: (): Promise<unknown> => ipcRenderer.invoke('storage-location:preflight-default'),
+        startMove: (token: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('storage-location:start-move', String(token)),
+        recheck: (): Promise<unknown> => ipcRenderer.invoke('storage-location:recheck'),
+        restart: (): Promise<void> => ipcRenderer.invoke('storage-location:restart'),
+        onStatus: (cb: (e: unknown) => void): (() => void) => {
+            const wrapped = (_e: Electron.IpcRendererEvent, payload: unknown) => cb(payload);
+            ipcRenderer.on('storage-location:status', wrapped);
+            return () => ipcRenderer.removeListener('storage-location:status', wrapped);
+        },
+        onMoveAborted: (cb: () => void): (() => void) => {
+            const wrapped = () => cb();
+            ipcRenderer.on('storage-location:move-aborted', wrapped);
+            return () => ipcRenderer.removeListener('storage-location:move-aborted', wrapped);
+        },
+    },
 
     // Fetch a remote URL through the main process, bypassing renderer CORS/hotlink restrictions.
     // Returns { b64: string, mimeType: string }.
@@ -877,6 +898,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
     // byte-budgeted clmedia:// URL (main re-checks the hosts).
     registerThumbMedia: (pageUrl: string, mediaUrl: string): Promise<{ ok: true; src: string } | { ok: false }> =>
         ipcRenderer.invoke('embed:register-thumb-media', pageUrl, mediaUrl),
+    // Music embeds (2026-12-08): a Bandcamp album / track page → the numeric id its
+    // player needs, read by main on play from that artist's bandcamp.com page only.
+    bandcampPlayer: (pageUrl: string): Promise<{ kind: 'album' | 'track'; id: string } | null> =>
+        ipcRenderer.invoke('embed:bandcamp-player', pageUrl),
     // Sender-side link preview (electron/unfurl): THIS device visits a link the
     // user is about to send; returns a draft embed + the preview image's bytes.
     unfurlLink: (url: string): Promise<{ ok: true; embed: Record<string, unknown>; image?: { bytes: Uint8Array; mime: string }; icon?: { bytes: Uint8Array; mime: string }; images?: { bytes: Uint8Array; mime: string }[]; snapshot?: true; snapshotable?: true; copy?: { mediaUrl: string; mime: string; bytes?: number }; transient?: true } | { ok: false; reason: string }> =>
@@ -1582,38 +1607,3 @@ contextBridge.exposeInMainWorld('audioEngine', {
 });
 ipcRenderer.on('audio-engine:port', (e) => { window.postMessage({ kind: 'cl:audio-engine-port' }, '*', [...e.ports]); });
 ipcRenderer.on('audio-engine:exit', (_e, x) => { window.postMessage({ kind: 'cl:audio-engine-exit', reason: typeof x?.reason === 'string' ? x.reason.slice(0, 40) : 'exit' }, '*'); });
-
-// "Connect an AI assistant" (MCP bridge, electron/mcp/*; docs/plans/mod-phase5b-mcp.md). The page can turn the feature on and off,
-// answer a connection prompt, decide a change-set review (Apply / Reject: main only accepts the exact fingerprint the review showed), and run the
-// ops main asks it to (the renderer is the executor: main never holds the JWT). Writes reach the API only after the user's Apply click.
-// Every call is origin-checked by installIpcSenderGuard and argument-validated in main (electron/mcp/mcp-ipc-args.ts).
-contextBridge.exposeInMainWorld('aiAssistant', {
-    getState: (): Promise<unknown> => ipcRenderer.invoke('mcp:get-state'),
-    setEnabled: (enabled: boolean, userId: string): Promise<unknown> => ipcRenderer.invoke('mcp:set-enabled', enabled, userId),
-    bindAccount: (userId: string): Promise<unknown> => ipcRenderer.invoke('mcp:bind-account', userId),
-    signedOut: (): Promise<unknown> => ipcRenderer.invoke('mcp:signed-out'),
-    decide: (id: number, decision: 'allow' | 'remember' | 'deny'): Promise<boolean> => ipcRenderer.invoke('mcp:decide', id, decision),
-    getReviews: (): Promise<unknown> => ipcRenderer.invoke('mcp:get-reviews'),
-    decideChangeSet: (id: string, decision: 'approve' | 'reject', fingerprint: string, reason?: string, leaveOut?: string[]): Promise<unknown> => ipcRenderer.invoke('mcp:decide-change-set', id, decision, fingerprint, reason ?? null, leaveOut ?? []),
-    decideConsent: (id: number, decision: 'allow' | 'deny'): Promise<boolean> => ipcRenderer.invoke('mcp:decide-consent', id, decision),
-    forget: (name: string): Promise<unknown> => ipcRenderer.invoke('mcp:forget', name),
-    writeClaudeConfig: (): Promise<unknown> => ipcRenderer.invoke('mcp:write-claude-config'),
-    disconnect: (id: number | 'all'): Promise<number> => ipcRenderer.invoke('mcp:disconnect', id),
-    setNoAiChanges: (serverId: string, blocked: boolean): Promise<unknown> => ipcRenderer.invoke('mcp:set-no-ai-changes', serverId, blocked),
-    execResult: (requestId: string, envelope: unknown): Promise<boolean> => ipcRenderer.invoke('mcp:exec-result', requestId, envelope),
-    onState: (cb: (s: unknown) => void): (() => void) => {
-        const h = (_e: unknown, s: unknown) => cb(s);
-        ipcRenderer.on('mcp:state', h);
-        return () => { ipcRenderer.removeListener('mcp:state', h); };
-    },
-    onReviews: (cb: (reviews: unknown[]) => void): (() => void) => {
-        const h = (_e: unknown, r: unknown) => cb(Array.isArray(r) ? r : []);
-        ipcRenderer.on('mcp:reviews', h);
-        return () => { ipcRenderer.removeListener('mcp:reviews', h); };
-    },
-    onExec: (cb: (req: { request_id: string; op: string; args: Record<string, unknown> }) => void): (() => void) => {
-        const h = (_e: unknown, req: { request_id: string; op: string; args: Record<string, unknown> }) => cb(req);
-        ipcRenderer.on('mcp:exec', h);
-        return () => { ipcRenderer.removeListener('mcp:exec', h); };
-    },
-});

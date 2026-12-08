@@ -108,6 +108,7 @@ import { WithdrawalConsent } from './WithdrawalConsent';
 import { IntervalPicker } from './IntervalPicker';
 import { checkoutIntervals, quoteFor, type IntervalPrices } from './planInterval';
 import { useCheckoutWide } from './useCheckoutLayout';
+import * as i18n from '../../i18n';
 
 // Shared with the card-update modal (and available to the website) so the
 // three Elements surfaces can't drift apart — see stripeAppearance.ts. The
@@ -168,7 +169,7 @@ export const InAppCheckout: React.FC<InAppCheckoutProps> = ({ context, onSuccess
                 const stripeInst = await loadStripe(cfg.publishable_key);
                 if (cancelled) return;
                 if (!stripeInst) {
-                    setLoadError('The payment system could not load.');
+                    setLoadError(i18n.t('The payment system could not load.'));
                     return;
                 }
                 const amount = cfg.amount ?? FALLBACK_PLAN_AMOUNT_MINOR;
@@ -205,7 +206,7 @@ export const InAppCheckout: React.FC<InAppCheckoutProps> = ({ context, onSuccess
                 });
             } catch (err) {
                 if (cancelled) return;
-                setLoadError(apiErrorMessage(err, 'Could not start checkout.'));
+                setLoadError(apiErrorMessage(err, i18n.t('Could not start checkout.')));
             }
         })();
         return () => { cancelled = true; };
@@ -258,9 +259,9 @@ export const InAppCheckout: React.FC<InAppCheckoutProps> = ({ context, onSuccess
             closeOnOverlay={false}
             cardClassName="ckt-card"
             overlayStyle={{ zIndex: 2100, background: 'rgba(5,8,16,0.78)', backdropFilter: 'blur(6px)' }}
-            label="Upgrade to Cipherline Pro"
+            label={i18n.t('Upgrade to Cipherline Pro')}
         >
-            <button type="button" onClick={onClose} className="ckt-close" aria-label="Close">
+            <button type="button" onClick={onClose} className="ckt-close" aria-label={i18n.t('Close')}>
                 <X size={18} aria-hidden />
             </button>
             {content}
@@ -275,10 +276,10 @@ const LoadingView: React.FC<{ inline?: boolean }> = ({ inline }) => {
     const wide = useCheckoutWide() && !inline;
     return (
         <CheckoutShell
-            wide={wide} inline={inline} title="Payment details"
+            wide={wide} inline={inline} title={i18n.t('Payment details')}
             summary={<CheckoutSummary wide={wide} priceLabel={FALLBACK_PRICE_LABEL} signal="idle" bubble="Spinning up a secure line…" />}
         >
-            <div className="space-y-2.5" aria-busy="true" aria-label="Loading payment form">
+            <div className="space-y-2.5" aria-busy="true" aria-label={i18n.t('Loading payment form')}>
                 {[0, 1, 2].map((i) => (
                     <div key={i} className="h-11 rounded-xl" style={{ background: 'linear-gradient(90deg, var(--cl-surface) 25%, var(--cl-raise) 50%, var(--cl-surface) 75%)', backgroundSize: '200% 100%', animation: 'shimmer 1.4s linear infinite' }} />
                 ))}
@@ -297,25 +298,24 @@ const LoadError: React.FC<{ message: string; inline?: boolean; onRetry: () => vo
     const wide = useCheckoutWide() && !inline;
     return (
         <CheckoutShell
-            wide={wide} inline={inline} title="Payment details"
+            wide={wide} inline={inline} title={i18n.t('Payment details')}
             summary={<CheckoutSummary wide={wide} priceLabel={FALLBACK_PRICE_LABEL} signal="alert" bubble="Hmm — couldn’t open the till." announceBubble={false} />}
             footer={
                 <div className="space-y-2.5">
                     <ClButton fullWidth onClick={onRetry}>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><RefreshCw size={16} /> Try again</span>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><RefreshCw size={16} /> {' '}{i18n.t('Try again')}</span>
                     </ClButton>
                     <ClButton variant="ghost" fullWidth onClick={() => { openExternalLink(WEBSITE_ACCOUNT_URL, { source: 'app' }); }}>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Globe size={16} /> Open cipherline.chat/account</span>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Globe size={16} /> {' '}{i18n.t('Open cipherline.chat/account')}</span>
                     </ClButton>
-                    <ClButton variant="ghost" fullWidth onClick={onClose}>Not now</ClButton>
+                    <ClButton variant="ghost" fullWidth onClick={onClose}>{i18n.t('Not now')}</ClButton>
                 </div>
             }
         >
             <div data-testid="checkout-load-error" role="alert">
                 <div className="text-sm text-cl-text mb-2">{message}</div>
                 <div className="text-xs text-cl-muted">
-                    Check your connection and try again, or subscribe from your account page on the website.
-                </div>
+                    {i18n.t('Check your connection and try again, or subscribe from your account page on the website.')}</div>
             </div>
         </CheckoutShell>
     );
@@ -541,7 +541,7 @@ const CheckoutForm: React.FC<{
             setSettling(paymentIntent.status === 'processing');
             awaitActivation();
         } else {
-            setErrorMsg('Payment did not complete. Please try again.');
+            setErrorMsg(i18n.t('Payment did not complete. Please try again.'));
             setPhase('error');
         }
     }, [stripe, elements, awaitActivation]);
@@ -591,7 +591,7 @@ const CheckoutForm: React.FC<{
                 // customer look again rather than re-sending a consent to
                 // terms they can no longer see.
                 setConsented(false);
-                setErrorMsg('The price or terms changed. Please close and reopen checkout to review them.');
+                setErrorMsg(i18n.t('The price or terms changed. Please close and reopen checkout to review them.'));
             } else {
                 setErrorMsg(out.message);
             }
@@ -673,31 +673,27 @@ const CheckoutForm: React.FC<{
         // success / activating / pending: the same shell, a status in the panel.
         return (
             <CheckoutShell
-                wide={wide} inline={inline} title="Payment received" summary={summary}
+                wide={wide} inline={inline} title={i18n.t('Payment received')} summary={summary}
                 footer={phase === 'pending' ? (
                     <div className="space-y-2.5">
                         <ClButton fullWidth loading={recheckBusy} onClick={() => { void recheck(); }}>
-                            Check again
-                        </ClButton>
-                        <ClButton variant="ghost" fullWidth onClick={onClose}>Close</ClButton>
+                            {i18n.t('Check again')}</ClButton>
+                        <ClButton variant="ghost" fullWidth onClick={onClose}>{i18n.t('Close')}</ClButton>
                     </div>
                 ) : undefined}
             >
                 {phase === 'pending' ? (
                     <div>
                         <div className="text-sm text-cl-text mb-3">
-                            {settling
-                                ? 'Your bank is still clearing this payment. Pro switches on by itself once it settles — don’t pay again.'
-                                : 'That’s on our side, not your card. It unlocks by itself, usually within a few minutes.'}
+                            {(settling ? i18n.t('Your bank is still clearing this payment. Pro switches on by itself once it settles — don’t pay again.') : i18n.t('That’s on our side, not your card. It unlocks by itself, usually within a few minutes.'))}
                         </div>
                         <div className="text-xs text-cl-muted">
-                            Still locked after an hour? Email {SUPPORT_EMAIL} — your payment is safe and we’ll finish it by hand.
-                        </div>
+                            {i18n.t('Still locked after an hour? Email {SUPPORT_EMAIL} — your payment is safe and we’ll finish it by hand.', { SUPPORT_EMAIL })}</div>
                     </div>
                 ) : (
                     <div className="text-sm text-cl-text flex items-center gap-2" role="status">
                         {phase === 'activating' && <Loader2 size={16} className="animate-spin" aria-hidden />}
-                        {phase === 'activating' ? 'Just a moment while we switch Pro on.' : 'You’re all set.'}
+                        {(phase === 'activating' ? i18n.t('Just a moment while we switch Pro on.') : i18n.t('You’re all set.'))}
                     </div>
                 )}
             </CheckoutShell>
@@ -761,20 +757,19 @@ const CheckoutForm: React.FC<{
                 <div data-testid="tax-confirm">
                     <div className="rounded-2xl px-4 py-2 mb-3 flex items-center justify-between gap-3" style={{ background: 'var(--cl-surface)' }}>
                         <div>
-                            <div className="text-[11px] uppercase tracking-wide text-cl-muted">Your total</div>
+                            <div className="text-[11px] uppercase tracking-wide text-cl-muted">{i18n.t('Your total')}</div>
                             <div className="text-[12px] text-cl-muted" data-testid="tax-confirm-breakdown">{formatTotalBreakdown(prepared)}</div>
                         </div>
                         <div className="text-2xl font-extrabold text-cl-text" data-testid="tax-confirm-total">{formatConfirmedTotal(prepared, interval)}</div>
                     </div>
                     <ClButton fullWidth size="lg" onClick={() => { void confirmTotal(); }}>
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                            <Lock size={16} /> Confirm {formatConfirmedTotal(prepared, interval)}
+                            <Lock size={16} /> {' '}{i18n.t('Confirm {prepared}', { prepared: formatConfirmedTotal(prepared, interval) })}
                         </span>
                     </ClButton>
                     <div className="mt-2">
                         <ClButton variant="ghost" size="sm" fullWidth onClick={() => { setPhase('ready'); setPrepared(null); }}>
-                            Back
-                        </ClButton>
+                            {i18n.t('Back')}</ClButton>
                     </div>
                 </div>
             ) : (
@@ -786,7 +781,7 @@ const CheckoutForm: React.FC<{
                     loading={busy}
                 >
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                        <Lock size={16} /> {phase === 'error' ? 'Try again' : `Pay ${priceLabel}`}
+                        <Lock size={16} /> {(phase === 'error' ? i18n.t('Try again') : i18n.t('Pay {priceLabel}', { priceLabel }))}
                     </span>
                 </ClButton>
             )}
@@ -795,34 +790,27 @@ const CheckoutForm: React.FC<{
                 /* Older API (no consent support): the pre-consent fine print, unchanged. */
                 <>
                     <p className="ckt-fine">
-                        Recurring subscription — your payment method is charged {interval === 'year' ? `${formatPlanPrice(amount, currency, { period: 'year', tax: false })}` : '$2.50/month'} plus any
-                        applicable tax, and renews automatically until you cancel. Cancel anytime in
-                        Settings → Billing.
-                    </p>
+                        {(interval === 'year' ? i18n.t('Recurring subscription — your payment method is charged {amount} plus any applicable tax, and renews automatically until you cancel. Cancel anytime in Settings → Billing.', { amount: formatPlanPrice(amount, currency, { period: 'year', tax: false }) }) : i18n.t('Recurring subscription — your payment method is charged $2.50/month plus any applicable tax, and renews automatically until you cancel. Cancel anytime in Settings → Billing.'))}</p>
                     <p className="ckt-fine" style={{ marginTop: 4 }}>
-                        By subscribing you agree to the Terms of Service and ask for access to begin
-                        immediately.
-                    </p>
+                        {i18n.t('By subscribing you agree to the Terms of Service and ask for access to begin immediately.')}</p>
                 </>
             )}
 
             <div className="ckt-secured">
-                <ShieldCheck size={12} aria-hidden /> Secured by Stripe · cancel anytime
-            </div>
+                <ShieldCheck size={12} aria-hidden /> {' '}{i18n.t('Secured by Stripe · cancel anytime')}</div>
 
             {/* Apple Pay / Google Pay need a browser payment sheet Electron lacks
                 (see checkoutPaymentMethods.ts); point wallet users at the website. */}
             <p className="ckt-wallet-hint" data-testid="wallet-hint">
-                Prefer Apple Pay or Google Pay?{' '}
+                {i18n.t('Prefer Apple Pay or Google Pay?')}{' '}
                 <button type="button" className="ckt-wallet-link" onClick={() => { openExternalLink(WEBSITE_ACCOUNT_URL, { source: 'app' }); }}>
-                    Subscribe at cipherline.chat
-                </button>
+                    {i18n.t('Subscribe at cipherline.chat')}</button>
             </p>
         </>
     );
 
     return (
-        <CheckoutShell wide={wide} inline={inline} title="Payment details" summary={summary} footer={footer}>
+        <CheckoutShell wide={wide} inline={inline} title={i18n.t('Payment details')} summary={summary} footer={footer}>
             {/* The form stays MOUNTED (and is not disabled by Stripe) through the
                 tax-confirm step; it is only locked against edits, so Back returns
                 to exactly what the customer typed and confirmPayment still has its

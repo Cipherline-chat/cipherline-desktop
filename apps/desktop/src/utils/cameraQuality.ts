@@ -34,6 +34,7 @@
  *     on NVIDIA/AMD — measured 5× VP8's encode time — so neither is offered.
  */
 
+import * as i18n from '../i18n';
 export type CameraQualityTier = 'auto' | '1440p' | '1080p' | '720p' | '480p';
 export const CAMERA_QUALITY_TIERS: readonly CameraQualityTier[] = ['auto', '1440p', '1080p', '720p', '480p'];
 
@@ -74,7 +75,7 @@ export function effectiveTier(tier: CameraQualityTier, hardwareEncoder: boolean)
 
 /** Human label for a tier (Settings, the performance offer). */
 export function tierLabel(tier: CameraQualityTier): string {
-    return tier === 'auto' ? 'Auto (best your camera does)' : tier;
+    return tier === 'auto' ? i18n.t('Auto (best your camera does)') : tier;
 }
 
 /**
@@ -367,26 +368,26 @@ export function decideCameraCodec(
     const nv = nvidiaOnly(gpus);
     const cbHw = !!hw?.h264 && !nv;
     const highHw = !!hw?.h264High && (!hw.h264 || nv);
-    if (pref === 'vp8') return { codec: 'vp8', reason: 'set in Settings' };
+    if (pref === 'vp8') return { codec: 'vp8', reason: i18n.t('set in Settings') };
     if (pref === 'h265') return decideCameraCodec('auto', hw, gpus, opts);
     if (pref === 'h264') {
-        if (highHw && !cbHw) return { codec: 'h264', h264Profile: 'high', reason: 'set in Settings · High (HW)', hardware: true };
-        return { codec: 'h264', h264Profile: 'cb', reason: 'set in Settings', hardware: cbHw };
+        if (highHw && !cbHw) return { codec: 'h264', h264Profile: 'high', reason: i18n.t('set in Settings · High (HW)'), hardware: true };
+        return { codec: 'h264', h264Profile: 'cb', reason: i18n.t('set in Settings'), hardware: cbHw };
     }
     // Linux: the VA-API encoder is on for SCREEN SHARE (electron/linux-video-encode.ts), where it is watched and
     // falls back. A camera on it froze (capture and sent 0 fps for the rest of the call) on a Meteor Lake laptop,
     // Debian 13, 2026-11-04, and no watchdog caught it: the stall detector skips a camera whose capture side has
     // stopped, which is how the stall looked. Before that default, a Linux camera was always VP8; it is again.
-    if (opts.linux) return { codec: 'vp8', reason: 'auto: VP8 on Linux' };
-    if (opts.hwFailed) return { codec: 'vp8', reason: 'auto: HW H.264 did not hold → VP8' };
-    if (!hw) return { codec: 'vp8', reason: 'auto: no probe → VP8' };
-    if (cbHw) return { codec: 'h264', h264Profile: 'cb', reason: 'auto: HW H.264', hardware: true };
-    if (highHw) return { codec: 'h264', h264Profile: 'high', reason: nv ? 'auto: HW H.264 High (NVIDIA)' : 'auto: HW H.264 High (CB not HW)', hardware: true };
-    return { codec: 'vp8', reason: 'auto: no HW H.264 → VP8' };
+    if (opts.linux) return { codec: 'vp8', reason: i18n.t('auto: VP8 on Linux') };
+    if (opts.hwFailed) return { codec: 'vp8', reason: i18n.t('auto: HW H.264 did not hold → VP8') };
+    if (!hw) return { codec: 'vp8', reason: i18n.t('auto: no probe → VP8') };
+    if (cbHw) return { codec: 'h264', h264Profile: 'cb', reason: i18n.t('auto: HW H.264'), hardware: true };
+    if (highHw) return { codec: 'h264', h264Profile: 'high', reason: nv ? i18n.t('auto: HW H.264 High (NVIDIA)') : i18n.t('auto: HW H.264 High (CB not HW)'), hardware: true };
+    return { codec: 'vp8', reason: i18n.t('auto: no HW H.264 → VP8') };
 }
 
 /** The negotiated H.265 decision (hevcNegotiation.HevcPolicy said 'h265'). */
-export const HEVC_CAMERA_DECISION: CameraCodecDecision = { codec: 'h265', reason: 'H.265 (everyone can decode)', hardware: true };
+export const HEVC_CAMERA_DECISION: CameraCodecDecision = { codec: 'h265', get reason() { return i18n.t('H.265 (everyone can decode)'); }, hardware: true };
 
 /**
  * The post-start check for an H.264 camera. Given each layer's encoder

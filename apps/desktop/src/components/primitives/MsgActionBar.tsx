@@ -15,6 +15,7 @@
  */
 
 import React from 'react';
+import { t } from '../../i18n';
 
 /** Class string for the bar element. `msgbar-inline` carries the placement. */
 export const MSG_ACTION_BAR_CLASS = 'msgbar msgbar-inline';
@@ -29,7 +30,7 @@ export const MsgActionBar: React.FC<MsgActionBarProps> = ({ children, onPointerE
     <div
         className={MSG_ACTION_BAR_CLASS}
         role="group"
-        aria-label="Message actions"
+        aria-label={t('Message actions')}
         data-msg-action-bar=""
         // A click on the bar's chrome (gaps/padding) must not reach the row's
         // onClick, which opens the viewer / selects the message.

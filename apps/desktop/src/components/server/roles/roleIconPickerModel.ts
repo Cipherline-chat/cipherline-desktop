@@ -1,5 +1,6 @@
 /** Pure helpers for RoleIconPicker (kept out of the component so tests need
  *  no axios / DOM). */
+import { t } from '../../../i18n';
 export const ROLE_ICON_MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 export const ROLE_ICON_MIMES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const;
 
@@ -9,12 +10,12 @@ export function roleIconErrorMessage(e: any): string {
     const status = e?.response?.status;
     const data = e?.response?.data;
     const code = data?.code ?? data?.message?.code;
-    if (code === 'EMOJI_INVALID_IMAGE') return "That file isn't an image we can use. Try a PNG, JPEG, WebP or GIF.";
-    if (code === 'EMOJI_TOO_LARGE') return 'That image is too large, even after resizing. Try a smaller or shorter one.';
-    if (status === 429) return 'Too many changes at once. Wait a few seconds and try again.';
-    if (status === 403) return "You can't edit this role. It must be below your highest role.";
+    if (code === 'EMOJI_INVALID_IMAGE') return t('That file isn\'t an image we can use. Try a PNG, JPEG, WebP or GIF.');
+    if (code === 'EMOJI_TOO_LARGE') return t('That image is too large, even after resizing. Try a smaller or shorter one.');
+    if (status === 429) return t('Too many changes at once. Wait a few seconds and try again.');
+    if (status === 403) return t('You can\'t edit this role. It must be below your highest role.');
     const msg = typeof data?.message === 'string' ? data.message : null;
-    return msg ?? 'Could not update the role icon. Check your connection and try again.';
+    return msg ?? t('Could not update the role icon. Check your connection and try again.');
 }
 
 /** Client-side pre-check (the server re-checks both). Exported for tests. */

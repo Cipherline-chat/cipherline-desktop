@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { useChannelRuleSummary } from '../../hooks/useServerRules';
 import { ClMenu } from '../cl';
+import { t } from '../../i18n';
 
 /**
  * "Filters" chip (owner 2026-12-02: "6 rules" collided with the server's rules): a small shield chip that opens a popover listing every rule that can stop a message
@@ -18,11 +19,11 @@ export function ChannelRulesChip({ serverId, channelId }: { serverId: string | n
     return (
         <span className="cl-chan-hchip" style={{ position: 'relative', display: 'inline-flex' }}>
             <button ref={btn} type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(o => !o)}
-                title="Message filters in this channel" aria-label="Message filters in this channel" style={{ display: 'inline-flex', gap: 4, alignItems: 'center', background: 'none', border: 0, color: 'inherit', cursor: 'pointer', opacity: 0.8 }}>
+                title={t('Message filters in this channel')} aria-label={t('Message filters in this channel')} style={{ display: 'inline-flex', gap: 4, alignItems: 'center', background: 'none', border: 0, color: 'inherit', cursor: 'pointer', opacity: 0.8 }}>
                 <ShieldCheck size={14} aria-hidden="true" />
-                <span className="cl-chan-hlabel" style={{ fontSize: 12 }}>Filters</span>
+                <span className="cl-chan-hlabel" style={{ fontSize: 12 }}>{t('Filters')}</span>
             </button>
-            <ClMenu open={open} onClose={() => setOpen(false)} anchorRef={btn} align="end" role="dialog" label="Message filters in this channel" contentWidth={280} maxWidth={340}>
+            <ClMenu open={open} onClose={() => setOpen(false)} anchorRef={btn} align="end" role="dialog" label={t('Message filters in this channel')} contentWidth={280} maxWidth={340}>
                 <ul style={{ margin: 0, padding: '10px 12px 10px 28px', fontSize: 13 }}>
                     {lines.map(l => <li key={l.id}>{l.text}</li>)}
                 </ul>

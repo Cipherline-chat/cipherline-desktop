@@ -23,6 +23,7 @@
  *   channel_key_distribute — a holder answering: finding the recipient's
  *                            devices, wrapping, and `POST …/key-handshake`.
  */
+import { t } from '../i18n';
 export type DiagnosticKind = 'message_decrypt' | 'message_process' | 'message_persist' | 'message_encrypt' | 'message_ack' | 'channel_key_request' | 'channel_key_pull' | 'channel_key_decrypt' | 'channel_key_distribute';
 
 export interface DiagnosticEntry {
@@ -96,7 +97,7 @@ export function clear(): void {
 
 /** Plain-text report for the Settings → Advanced copy-to-clipboard button. */
 export function formatReport(): string {
-    if (entries.length === 0) return 'No delivery failures recorded this session.';
+    if (entries.length === 0) return t('No delivery failures recorded this session.');
     const lines = snapshot().map(e => {
         const ctxStr = Object.entries(e.ctx)
             .filter(([, v]) => v !== undefined)
@@ -108,5 +109,5 @@ export function formatReport(): string {
         .sort((a, b) => b[1] - a[1])
         .map(([k, n]) => `  ${k}: ${n}`)
         .join('\n');
-    return `Delivery diagnostics — ${entries.length} entries this session\n\nBy type:\n${summary}\n\nDetail (newest first):\n${lines.join('\n')}`;
+    return t('Delivery diagnostics — {count} entries this session\n\nBy type:\n{summary}\n\nDetail (newest first):\n{lines}', { count: entries.length, summary, lines: lines.join('\n') });
 }

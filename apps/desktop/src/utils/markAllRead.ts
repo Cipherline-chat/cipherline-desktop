@@ -21,6 +21,7 @@
  */
 import { clearCountsForIds, type CountMap } from './unreadBadges';
 import { lastReadableMessageId, readReceiptToSend } from './readReceipt';
+import { t } from '../i18n';
 
 export type ConversationScope = 'dm' | 'group';
 
@@ -194,7 +195,7 @@ export function runMarkRead(d: RunMarkReadDeps): Promise<{ sent: string[]; faile
             return d.send(id, ev.id, ev.selfOnly ? { selfOnly: true } : undefined);
         },
         onFailure: failed => d.notifyFailure(
-            `Couldn't mark ${failed.length === 1 ? '1 conversation' : `${failed.length} conversations`} as read. Check your connection and try again.`,
+            t('{count, plural, one {Couldn\'t mark 1 conversation as read. Check your connection and try again.} other {Couldn\'t mark # conversations as read. Check your connection and try again.}}', { count: failed.length }),
         ),
     });
 }

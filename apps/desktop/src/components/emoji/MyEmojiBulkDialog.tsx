@@ -9,6 +9,7 @@ import type { FrameMode } from '../../utils/personalEmoji/process/geometry';
 import { PERSONAL_EMOJI_LIBRARY_MAX } from '../../utils/personalEmoji/token';
 import { emojiFileProblem } from '../../utils/personalEmoji/pickFile';
 import { explicitAssetRefusal } from '../../utils/explicitBlur/sharedAssets';
+import { t } from '../../i18n';
 
 /**
  * Several pictures into My Emojis at once. Everything happens on this device:
@@ -45,8 +46,8 @@ export const MyEmojiBulkDialog: React.FC<{
 
     return (
         <BulkEmojiDialog
-            title={sticker ? 'Add stickers' : 'Add emojis'}
-            subtitle={sticker ? 'Shrunk to 320 px on this computer. Nothing is uploaded.' : 'Shrunk to 128 px on this computer. Nothing is uploaded.'}
+            title={sticker ? t('Add stickers') : t('Add emojis')}
+            subtitle={sticker ? t('Shrunk to 320 px on this computer. Nothing is uploaded.') : t('Shrunk to 128 px on this computer. Nothing is uploaded.')}
             initialFiles={files}
             existingNames={entries.map(e => e.name)}
             slots={Math.max(0, PERSONAL_EMOJI_LIBRARY_MAX - entries.length)}
@@ -62,9 +63,9 @@ export const MyEmojiBulkDialog: React.FC<{
             fatalMessage={e => (e instanceof Error && e.message === ADD_ERROR.full ? (sticker ? 'My stickers is full.' : 'My Emojis is full.') : null)}
             extra={(
                 <div>
-                    <div className="text-xs text-cl-faint mb-1.5">Shape for all of them</div>
+                    <div className="text-xs text-cl-faint mb-1.5">{t('Shape for all of them')}</div>
                     <ClSegment<FrameMode>
-                        options={[{ value: 'crop', label: 'Crop to square' }, { value: 'fit', label: 'Fit whole picture' }]}
+                        options={[{ value: 'crop', label: t('Crop to square') }, { value: 'fit', label: t('Fit whole picture') }]}
                         value={mode}
                         onChange={setMode}
                     />

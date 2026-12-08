@@ -21,6 +21,7 @@
  */
 import { asSaveRequestError, withId, withoutId } from './channelServerSaves';
 import { apiPath } from './apiPath';
+import { t } from '../i18n';
 
 /** A request that hangs must not leave the optimistic state up forever. */
 export const SAVE_REQUEST_TIMEOUT_MS = 20_000;
@@ -75,12 +76,12 @@ export async function unsaveChannelMessage(deps: ChannelSaveActionDeps, channelI
             // Pinned (by someone else meanwhile, or our pinned list was stale):
             // reflect it, and say why.
             deps.updatePinned(channelId, ids => withId(ids, msgId));
-            deps.notify('This message is pinned. Unpin it first to remove it from the server.');
+            deps.notify(t('This message is pinned. Unpin it first to remove it from the server.'));
         } else if (outcome === 'forbidden') {
-            deps.notify("You don't have permission to remove saved messages in this channel.");
+            deps.notify(t('You don\'t have permission to remove saved messages in this channel.'));
         } else {
             console.error('[ServerSave] unsave failed:', err);
-            deps.notify("Couldn't remove this message from the server. Try again.");
+            deps.notify(t('Couldn\'t remove this message from the server. Try again.'));
         }
         return outcome;
     }
@@ -98,10 +99,10 @@ export async function unpinChannelMessage(deps: ChannelSaveActionDeps, channelId
         // Roll back: the server still says it's pinned.
         deps.updatePinned(channelId, ids => withId(ids, msgId));
         if (outcome === 'forbidden') {
-            deps.notify("You don't have permission to unpin messages in this channel.");
+            deps.notify(t('You don\'t have permission to unpin messages in this channel.'));
         } else {
             console.error('[ServerPin] unpin failed:', err);
-            deps.notify("Couldn't unpin this message. Try again.");
+            deps.notify(t('Couldn\'t unpin this message. Try again.'));
         }
         return outcome;
     }

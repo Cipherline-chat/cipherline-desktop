@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { memberStateStore, setLockdown } from '../../utils/modState/memberStateStore';
-import { parseWaiting, waitingStore } from '../../utils/modState/waitingStore';
+import { declineEndsAt, parseWaiting, waitingStore } from '../../utils/modState/waitingStore';
+import { useWaitingEntries } from '../../hooks/useWaiting';
+import { readSeenDenials } from '../../utils/modState/deniedSeen';
+import { deniedTitle } from '../../utils/modState/copy';
 import { useToast } from '../../contexts/ToastContext';
 import { apiUrl } from '../../utils/apiPath';
 import {
@@ -9,6 +12,7 @@ import {
     type JoinDecisionDetail, type LockdownDetail, type SafetyAlertDetail,
 } from '../../utils/safety';
 import { mergeLockdownEvent, parseLockdownDetail, setLockdownActive, setLockdownDetail } from './lockdown/lockdownModStore';
+import { t } from '../../i18n';
 
 /**
  * The always-mounted listener for Phase 2 safety events, rendered once by Dashboard.
@@ -20,7 +24,9 @@ import { mergeLockdownEvent, parseLockdownDetail, setLockdownActive, setLockdown
  *    (GET join-requests/mine) into utils/modState/waitingStore (the join dialog adds a new one the moment it is
  *    queued) and kept live by `server:join_decision`. The rail's dashed tile is the ONLY on-screen sign: the pill
  *    that used to float at the top of the window is gone (owner 2026-12-02: "it being in the server rail is
- *    enough"). Approved: the server list reloads and a toast says so. Declined: a toast says so.
+ *    enough"). Approved: the server list reloads and a toast says so. Turned down: a toast, AND the entry stays as a turned-down
+ *    request (a greyed rail tile with its own page, and the invite card / join dialog say so) for the day the API keeps it, because a
+ *    member who was away never saw the toast (audit 2026-12-07).
  *  - MODERATOR POKES: raid detected / lockdown started / someone waiting, from `server:safety_alert`
  *    (sent only to people who can act on it), as a toast.
  *
@@ -85,25 +91,39 @@ export function SafetyHost({ token, serverId, serverName, onServersChanged }: {
         if (!token) return;
         try {
             const r = await axios.get(apiUrl`/join-requests/mine`, { headers: { Authorization: `Bearer ${token}` } });
-            waitingStore.set(parseWaiting(r.data)); // the rail's dashed tile, the waiting-room page and the join dialog read this
+            waitingStore.set(parseWaiting(r.data, readSeenDenials())); // the rail's tile, its page, the invite card and the join dialog read this
         } catch { /* best effort: the invite prompt already showed the waiting screen */ }
     }, [token]);
     useEffect(() => { void loadWaiting(); }, [loadWaiting]);
+
+    // A turned-down request ends 24 h after the decision, the same moment the API takes a new ask and stops listing it. Drop it then, so
+    // an app left open does not keep a "turned down" screen (and no Join button) that the server no longer stands behind.
+    const waiting = useWaitingEntries();
+    useEffect(() => {
+        const ends = waiting.map(declineEndsAt).filter((t): t is number => t !== null);
+        if (!ends.length) return;
+        const t = setTimeout(() => waitingStore.dropEndedDenials(), Math.min(Math.max(Math.min(...ends) - Date.now(), 0) + 1000, 2_000_000_000));
+        return () => clearTimeout(t);
+    }, [waiting]);
 
     useEffect(() => {
         const h = (ev: Event) => {
             const d = (ev as CustomEvent<JoinDecisionDetail>).detail;
             if (!d) return;
             const name = waitingStore.get().find(w => w.id === d.request_id)?.serverName;
-            waitingStore.remove(d.request_id);
             if (d.decision === 'approved') {
-                toast.push({ kind: 'success', message: `You are in${name ? `: ${name}` : ''}.` });
+                waitingStore.remove(d.request_id);
+                toast.push({ kind: 'success', message: (name ? t('You are in: {name}.', { name }) : t('You are in.')) });
                 onServersChanged();
-            } else toast.push({ kind: 'error', message: `Your request to join${name ? ` ${name}` : ''} was declined.` });
+            } else {
+                waitingStore.markDenied(d.request_id);
+                toast.push({ kind: 'info', message: name ? deniedTitle(name) : t('A server didn’t accept your request this time.') });
+                void loadWaiting(); // a request sent from another device: the store learns its server from the API
+            }
         };
         window.addEventListener(JOIN_DECISION_EVENT, h);
         return () => window.removeEventListener(JOIN_DECISION_EVENT, h);
-    }, [toast, onServersChanged]);
+    }, [toast, onServersChanged, loadWaiting]);
 
     // Moderator pokes -> a toast.
     useEffect(() => {
@@ -111,7 +131,7 @@ export function SafetyHost({ token, serverId, serverName, onServersChanged }: {
             const d = (ev as CustomEvent<SafetyAlertDetail & { action?: string; blocked?: boolean }>).detail;
             if (!d) return;
             if (d.kind === 'antinuke') {
-                toast.push({ kind: 'error', message: `A moderator went over a safety limit${d.action ? ` (${d.action.replace('_', ' ')})` : ''}. Check Server Settings, then Safety.` });
+                toast.push({ kind: 'error', message: (d.action ? t('A moderator went over a safety limit ({replace}). Check Server Settings, then Safety.', { replace: d.action.replace('_', ' ') }) : t('A moderator went over a safety limit. Check Server Settings, then Safety.')) });
                 return;
             }
             if (d.kind === 'settings_changed') return; // silent: the open Safety page refetches

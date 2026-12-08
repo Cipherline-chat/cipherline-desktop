@@ -1,6 +1,7 @@
 import React from 'react';
 import { Keys } from '../../mascot/Keys';
 import '../../../styles/moment-coffee.css';
+import { tx } from '../../../i18n';
 
 /**
  * "Twelve hours straight. Coffee’s on Keys." — the app open for 12 hours.
@@ -34,7 +35,7 @@ export const CoffeeMoment: React.FC = () => (
                     </div>
                 </div>
             </div>
-            <div className="mo-pill mo-coffee-pill" data-read>Twelve hours straight. <b>Coffee’s on Keys.</b></div>
+            <div className="mo-pill mo-coffee-pill" data-read>{tx('Twelve hours straight. <b>Coffee’s on Keys.</b>', undefined, { b: (chunks) => <b>{chunks}</b> })}</div>
         </div>
     </div>
 );

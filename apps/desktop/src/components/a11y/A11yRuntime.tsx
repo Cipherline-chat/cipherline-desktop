@@ -8,6 +8,7 @@ import { applyReadability } from '../../utils/a11y/readability';
 import { setTimeFormatPref } from '../../utils/a11y/timeFormat';
 import '../../styles/a11y.css';
 import '../../styles/readability.css';
+import { t } from '../../i18n';
 
 /**
  * App-wide accessibility runtime, mounted once in App (above the auth screen,
@@ -46,9 +47,9 @@ export const A11yRuntime: React.FC = () => {
     const atLimit = pill.effective >= pill.max && pill.max < 200;
     return createPortal(
         <div className="a11y-zoom-pill" role="status" aria-live="polite">
-            <span>Interface size</span>
+            <span>{t('Interface size')}</span>
             <b>{uiScaleLabel(pill.effective)}</b>
-            {pill.effective < pill.percent || atLimit ? <small>· largest that fits this display</small> : null}
+            {pill.effective < pill.percent || atLimit ? <small>{t('· largest that fits this display')}</small> : null}
         </div>,
         document.body,
     );

@@ -1,5 +1,6 @@
 import React from 'react';
 import '../../../styles/moment-wish.css';
+import { tx } from '../../../i18n';
 
 /**
  * "11:11. Make a wish." — joining a voice channel at 11:11.
@@ -29,7 +30,7 @@ export const WishMoment: React.FC = () => (
                     <circle cx="20" cy="20" r="6" fill="#FFC94D" />
                 </svg>
             </div>
-            <div className="mo-pill mo-wish-pill" data-read><b>11:11</b> — make a wish.</div>
+            <div className="mo-pill mo-wish-pill" data-read>{tx('<b>11:11</b> — make a wish.', undefined, { b: (chunks) => <b>{chunks}</b> })}</div>
         </div>
     </div>
 );

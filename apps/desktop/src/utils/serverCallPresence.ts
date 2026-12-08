@@ -1,3 +1,4 @@
+import { msg, tDynamic } from '../i18n';
 /**
  * Server-rail call presence — "is anyone in a call in this server right now,
  * and who?"
@@ -159,7 +160,7 @@ export function summarizeCallRoster<T>(entries: readonly T[], max: number): Call
  * event field, where the only names available are the ones the seed brought.
  * Showing a raw user id instead would be worse on every axis.
  */
-export const UNKNOWN_CALL_PARTICIPANT = 'Someone';
+export const UNKNOWN_CALL_PARTICIPANT = msg('Someone');
 
 /**
  * Fold a display name learned from a live JOIN event into the id → name map.
@@ -219,5 +220,5 @@ export function labelVoiceUsers(
     userIds: readonly string[],
     names: Record<string, string> | undefined,
 ): string[] {
-    return userIds.map(uid => names?.[uid] ?? UNKNOWN_CALL_PARTICIPANT);
+    return userIds.map(uid => names?.[uid] ?? tDynamic(UNKNOWN_CALL_PARTICIPANT));
 }

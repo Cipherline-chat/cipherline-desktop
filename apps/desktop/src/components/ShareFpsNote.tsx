@@ -1,8 +1,9 @@
 import React from 'react';
 import { ClNote } from './cl/ClNote';
+import { msg, tDynamic, tx } from '../i18n';
 
 /** One copy for every place a screen-share frame rate can be picked. */
-export const SHARE_FPS_90_NOTE = '90 fps depends on your PC and upload speed — some setups will land nearer 60.';
+export const SHARE_FPS_90_NOTE = msg('90 fps depends on your PC and upload speed — some setups will land nearer 60.');
 
 /**
  * Informational (not a warning) note shown only while 90 fps is selected -
@@ -11,7 +12,7 @@ export const SHARE_FPS_90_NOTE = '90 fps depends on your PC and upload speed —
  */
 export const ShareFpsNote: React.FC<{ frameRate: number; className?: string }> = ({ frameRate, className }) =>
     frameRate === 90 ? (
-        <ClNote className={className} data-testid="share-fps-note">{SHARE_FPS_90_NOTE}</ClNote>
+        <ClNote className={className} data-testid="share-fps-note">{tDynamic(SHARE_FPS_90_NOTE)}</ClNote>
     ) : null;
 
 /** Which frame-rate disclaimer the picker shows for the current choice, if any. */
@@ -52,20 +53,13 @@ export const ShareFpsDisclaimer: React.FC<{
     if (limit === 'capture-cap') {
         return (
             <ClNote tone="warn" className={className} data-testid="share-capture-cap-note">
-                <strong className="font-semibold text-cl-text">Screen sharing is limited to {captureCeiling} fps here.</strong>{' '}
-                On Wayland the system&apos;s screen capture (PipeWire) delivers at most {captureCeiling} frames
-                per second, whatever your monitor runs at.
-            </ClNote>
+                {tx('<strong>Screen sharing is limited to {captureCeiling} fps here.</strong> On Wayland the system\'s screen capture (PipeWire) delivers at most {captureCeiling} frames per second, whatever your monitor runs at.', { captureCeiling }, { strong: (chunks) => <strong className="font-semibold text-cl-text">{chunks}</strong> })}</ClNote>
         );
     }
     if (limit === 'refresh-cap') {
         return (
             <ClNote tone="warn" className={className} data-testid="share-refresh-cap-note">
-                <strong className="font-semibold text-cl-text">
-                    Your display runs at {maxRefreshHz} Hz, so this shares at about {maxRefreshHz} fps.
-                </strong>{' '}
-                Capture can&apos;t go faster than the screen it&apos;s reading; only a faster monitor lifts this.
-            </ClNote>
+                {tx('<strong>Your display runs at {maxRefreshHz} Hz, so this shares at about {maxRefreshHz} fps.</strong> Capture can\'t go faster than the screen it\'s reading; only a faster monitor lifts this.', { maxRefreshHz }, { strong: (chunks) => <strong className="font-semibold text-cl-text">{chunks}</strong> })}</ClNote>
         );
     }
     return <ShareFpsNote frameRate={frameRate} className={className} />;

@@ -17,6 +17,7 @@ import { useClTooltip } from './cl/useClTooltip';
 import { claimEggNow, eggCountNow } from '../hooks/useEasterEggs';
 import { recordEggFound } from '../utils/eggProgress';
 import { STATUS_FLAP_COOLDOWN_MS, STATUS_FLAP_EGG, STATUS_FLAP_SHOW_MS, flapLine, flapNow, flapStep } from '../utils/statusFlap';
+import * as i18n from '../i18n';
 
 interface StatusPickerProps {
     myStatus: UserStatus;
@@ -53,10 +54,10 @@ const STATUS_OPTIONS: UserStatus[] = ['online', 'away', 'dnd', 'offline'];
 // "DND") — those read better elsewhere (tooltips, profile cards) but are too
 // long for this compact grid.
 const STATUS_SHORT_LABEL: Record<UserStatus, string> = {
-    online: 'Online',
-    away: 'Idle',
-    dnd: 'DND',
-    offline: 'Offline',
+    get online() { return i18n.t('Online'); },
+    get away() { return i18n.t('Idle'); },
+    get dnd() { return i18n.t('DND'); },
+    get offline() { return i18n.t('Offline'); },
 };
 
 /** 6-digit hex + appended alpha channel — every STATUS_CONFIG color is a
@@ -147,7 +148,7 @@ export const StatusPicker: React.FC<StatusPickerProps> = ({
                 <button
                     type="button"
                     onClick={() => setOpen(v => !v)}
-                    title={currentGame ? `Playing ${currentGame}` : `Status: ${cfg.label}`}
+                    title={currentGame ? i18n.t('Playing {currentGame}', { currentGame }) : i18n.t('Status: {cfgLabel}', { cfgLabel: cfg.label })}
                     className="w-10 h-10 p-0 border-none rounded-full overflow-hidden bg-cl-surface has-[img]:bg-transparent cursor-pointer ring-1 ring-white/10 hover:ring-white/25 transition-[box-shadow]"
                 >
                     <EncryptedAvatar
@@ -190,7 +191,7 @@ export const StatusPicker: React.FC<StatusPickerProps> = ({
                             <GameControllerIcon size={18} className="text-green-400 shrink-0" />
                             <span className="text-xs text-white/80 truncate flex-1">{currentGame}</span>
                             {onDismissGame && (
-                                <ClButton icon variant="ghost" size="sm" onClick={e => { e.stopPropagation(); onDismissGame(); }} tooltip="Dismiss">
+                                <ClButton icon variant="ghost" size="sm" onClick={e => { e.stopPropagation(); onDismissGame(); }} tooltip={i18n.t('Dismiss')}>
                                     <X size={12} />
                                 </ClButton>
                             )}
@@ -202,7 +203,7 @@ export const StatusPicker: React.FC<StatusPickerProps> = ({
                     status color when active. Offline lives here as a peer status
                     rather than a separate "Appear Offline" row below. */}
                 <div className="p-3">
-                    <p className="text-[10px] font-bold text-cl-faint uppercase tracking-widest mb-2">{flapMsg ?? 'Status'}</p>
+                    <p className="text-[10px] font-bold text-cl-faint uppercase tracking-widest mb-2">{flapMsg ?? i18n.t('Status')}</p>
                     <div className="grid grid-cols-2 gap-1.5">
                         {STATUS_OPTIONS.map(s => {
                             const active = myStatus === s;
@@ -253,10 +254,10 @@ export const StatusPicker: React.FC<StatusPickerProps> = ({
                     {onEditProfile && (
                         <ClButton onClick={() => { setOpen(false); onEditProfile(); }} variant="ghost" row>
                             <Pencil size={14} className="text-cl-faint" />
-                            <span className="text-sm font-medium">Edit Profile</span>
+                            <span className="text-sm font-medium">{i18n.t('Edit Profile')}</span>
                         </ClButton>
                     )}
-                    <ClButton onClick={() => setOpen(false)} className="ml-auto">Done</ClButton>
+                    <ClButton onClick={() => setOpen(false)} className="ml-auto">{i18n.t('Done')}</ClButton>
                 </div>
             </div>
 

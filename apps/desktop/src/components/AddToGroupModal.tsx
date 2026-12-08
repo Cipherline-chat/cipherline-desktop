@@ -7,6 +7,7 @@ import { EncryptedAvatar } from './EncryptedAvatar';
 import { useModalExit } from '../hooks/useModalExit';
 import { ClModal, ClButton, ClSearch } from './cl';
 import { DialogHeader, DialogBody, DialogFooter } from './dialog/DialogFrame';
+import { t, tx } from '../i18n';
 
 interface AddToGroupModalProps {
     targetUser: { user_id: string; username: string; avatar_url?: string };
@@ -46,7 +47,7 @@ export const AddToGroupModal: React.FC<AddToGroupModalProps> = ({
             setTimeout(() => onGroupJoined(group.conversation_id), 800);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (err: any) {
-            const msg = err?.response?.data?.message || 'Failed to add';
+            const msg = err?.response?.data?.message || t('Failed to add');
             setErrors(prev => ({ ...prev, [group.conversation_id]: msg }));
         } finally {
             setAddingId(null);
@@ -62,13 +63,13 @@ export const AddToGroupModal: React.FC<AddToGroupModalProps> = ({
             open={!closing}
             onClose={handleClose}
             width={460}
-            label={`Add ${targetUser.username} to a group`}
+            label={t('Add {username} to a group', { username: targetUser.username })}
             cardClassName="dlg-card"
         >
             <DialogHeader
                 icon={<Users size={19} strokeWidth={2.2} />}
-                title="Add to group"
-                subtitle={<>Add <b style={{ color: 'var(--cl-text, var(--cl-text))' }}>{targetUser.username}</b> to a group chat.</>}
+                title={t('Add to group')}
+                subtitle={<>{tx('Add <b>{username}</b> to a group chat.', { username: targetUser.username }, { b: (chunks) => <b style={{ color: 'var(--cl-text, var(--cl-text))' }}>{chunks}</b> })}</>}
             />
             <DialogBody>
                 {myGroups.length > 0 && (
@@ -76,18 +77,18 @@ export const AddToGroupModal: React.FC<AddToGroupModalProps> = ({
                         autoFocus
                         icon={<Search size={15} />}
                         type="text"
-                        aria-label="Search your groups"
+                        aria-label={t('Search your groups')}
                         value={search}
                         onChange={e => setSearch(e.target.value)}
-                        placeholder="Search your groups"
+                        placeholder={t('Search your groups')}
                     />
                 )}
                 <div className="dlg-list custom-scrollbar">
                     {filtered.length === 0 ? (
                         <div className="dlg-empty">
                             <Users size={26} aria-hidden="true" />
-                            <span>{search ? `No groups match “${search}”` : 'No groups yet'}</span>
-                            {!search && <span style={{ fontWeight: 600 }}>Start one with {targetUser.username}.</span>}
+                            <span>{(search ? t('No groups match “{search}”', { search }) : t('No groups yet'))}</span>
+                            {!search && <span style={{ fontWeight: 600 }}>{t('Start one with {username}.', { username: targetUser.username })}</span>}
                         </div>
                     ) : (
                         filtered.map(group => {
@@ -115,8 +116,8 @@ export const AddToGroupModal: React.FC<AddToGroupModalProps> = ({
                                             size="sm"
                                         >
                                             {isAdded
-                                                ? <><CheckCircle size={12} /> Added</>
-                                                : 'Add'
+                                                ? <><CheckCircle size={12} /> {' '}{t('Added')}</>
+                                                : t('Add')
                                             }
                                         </ClButton>
                                     </div>
@@ -127,9 +128,9 @@ export const AddToGroupModal: React.FC<AddToGroupModalProps> = ({
                     )}
                 </div>
             </DialogBody>
-            <DialogFooter hint={myGroups.length > 0 ? <span>{myGroups.length} {myGroups.length === 1 ? 'group' : 'groups'}</span> : <span>{targetUser.username} will be pre-selected</span>}>
-                <ClButton variant="ghost" size="sm" onClick={handleClose}>Cancel</ClButton>
-                <ClButton size="sm" onClick={onCreateNew}><Plus size={15} strokeWidth={2.5} />New group</ClButton>
+            <DialogFooter hint={myGroups.length > 0 ? <span>{t('{count, plural, one {# group} other {# groups}}', { count: myGroups.length })}</span> : <span>{t('{username} will be pre-selected', { username: targetUser.username })}</span>}>
+                <ClButton variant="ghost" size="sm" onClick={handleClose}>{t('Cancel')}</ClButton>
+                <ClButton size="sm" onClick={onCreateNew}><Plus size={15} strokeWidth={2.5} />{t('New group')}</ClButton>
             </DialogFooter>
         </ClModal>
     );

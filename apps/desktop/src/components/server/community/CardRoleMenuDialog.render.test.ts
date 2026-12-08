@@ -66,7 +66,7 @@ describe('card role-menu button', () => {
         expect(get.mock.calls[0][0]).toContain(`/servers/${SID}/role-menus`);
         expect(get.mock.calls[0][1]).toEqual({ headers: { Authorization: 'Bearer tok' } });
         expect(dlg()).not.toBeNull();
-        expect(document.querySelector('.rmv-name')!.textContent).toBe('Pings');
+        expect(document.querySelector('[data-testid="card-role-menu"] .dlg-title')!.textContent).toBe('Pings');
         expect(opts().map(b => b.textContent)).toEqual([expect.stringContaining('News'), expect.stringContaining('Events')]);
     });
 
@@ -159,7 +159,7 @@ describe('claiming from the card (the server decides, the card just asks)', () =
     it('permanent mode: after the permanent pick every option is closed, nothing can be posted', async () => {
         serve([menu({ mode: 'permanent' }, { held: [R1], claim: R1 })]);
         await mount(); await open();
-        expect(document.querySelector('.rmv-hint')!.textContent).toContain('permanent');
+        expect(document.querySelector('[data-testid="card-role-menu"] .dlg-subtitle')!.textContent).toContain('permanent');
         expect(optByLabel('Events').disabled).toBe(true);
         expect(optByLabel('Events').textContent).toContain('already made your permanent pick');
         await act(async () => { optByLabel('Events').click(); });

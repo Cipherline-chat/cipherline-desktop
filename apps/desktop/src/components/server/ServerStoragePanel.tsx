@@ -21,6 +21,7 @@ import { formatBytes, STORAGE_TIERS } from '@cipherline/shared';
 import { apiUrl } from '../../utils/apiPath';
 import { ClButton } from '../cl';
 import { isFlatStoragePlan, nearLimitMessage, overLimitMessage } from '../../utils/serverStorageCopy';
+import { t, tx } from '../../i18n';
 
 interface Props {
     serverId: string;
@@ -138,7 +139,7 @@ export const ServerStoragePanel: React.FC<Props> = ({
             setChannels(channelsRes.data?.channels ?? []);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (e: any) {
-            setError(e?.response?.data?.message ?? 'Failed to load storage');
+            setError(e?.response?.data?.message ?? t('Failed to load storage'));
         } finally {
             setLoading(false);
         }
@@ -164,7 +165,7 @@ export const ServerStoragePanel: React.FC<Props> = ({
     }
 
     if (error || !quota) {
-        return <div className="text-[11px] text-red-400/70">{error ?? 'Storage unavailable'}</div>;
+        return <div className="text-[11px] text-red-400/70">{error ?? t('Storage unavailable')}</div>;
     }
 
     const pct = quota.limit_bytes > 0
@@ -191,8 +192,7 @@ export const ServerStoragePanel: React.FC<Props> = ({
                     <div className="flex items-center gap-1.5">
                         <Archive size={11} className="text-amber-400/70" />
                         <span className="text-[10px] font-mono font-semibold uppercase tracking-widest text-cl-faint">
-                            Server Storage
-                        </span>
+                            {t('Server Storage')}</span>
                     </div>
                     <span className="text-[11px] text-cl-muted font-mono tabular-nums">
                         {formatBytes(quota.used_bytes)} / {formatBytes(quota.limit_bytes)}
@@ -215,12 +215,9 @@ export const ServerStoragePanel: React.FC<Props> = ({
                             variant="ghost"
                             size="sm"
                             onClick={() => setShowTierPopover(p => !p)}
-                            tooltip="Click to view all tiers"
+                            tooltip={t('Click to view all tiers')}
                         >
-                            Tier:{' '}
-                            <span className={`${showTierPopover ? 'text-cl-lume-text' : 'text-cl-muted'} transition-colors`}>
-                                {quota.tier_label}
-                            </span>
+                            {tx('Tier: <span>{tier_label}</span>', { tier_label: quota.tier_label }, { span: (chunks) => <span className={`${showTierPopover ? 'text-cl-lume-text' : 'text-cl-muted'} transition-colors`}>{chunks}</span> })}
                             <Info size={10} className={`${showTierPopover ? 'text-cl-lume-text' : 'text-cl-faint'} transition-colors`} />
                         </ClButton>
                         </span>
@@ -230,17 +227,15 @@ export const ServerStoragePanel: React.FC<Props> = ({
                             <div
                                 ref={tierPopoverRef}
                                 role="dialog"
-                                aria-label="Storage tiers"
+                                aria-label={t('Storage tiers')}
                                 className="cl-tier-popover z-[1100] rounded-xl bg-cl-deep border border-cl-border/50 shadow-2xl overflow-hidden"
                                 style={tierPos ?? { position: 'fixed', visibility: 'hidden', left: 0, top: 0, width: 288 }}
                             >
                                 {/* Header */}
                                 <div className="px-4 pt-3 pb-2 border-b border-cl-border/30">
-                                    <p className="text-[11px] font-semibold text-cl-muted">Storage Tiers</p>
+                                    <p className="text-[11px] font-semibold text-cl-muted">{t('Storage Tiers')}</p>
                                     <p className="text-[10px] text-cl-faint mt-0.5">
-                                        {isFlat
-                                            ? "The server owner is on the Free plan, so this server has a flat 25 MB of saved storage. With Cipherline Pro the owner's limit grows as the server gains members:"
-                                            : 'Quota grows automatically as your server gains members.'}
+                                        {(isFlat ? t('The server owner is on the Free plan, so this server has a flat 25 MB of saved storage. With Cipherline Pro the owner\'s limit grows as the server gains members:') : t('Quota grows automatically as your server gains members.'))}
                                     </p>
                                 </div>
 
@@ -300,31 +295,22 @@ export const ServerStoragePanel: React.FC<Props> = ({
                                 {/* Footer: current member count */}
                                 <div className="px-4 py-2.5 border-t border-cl-border/30 bg-white/[0.02]">
                                     <p className="text-[10px] text-cl-faint">
-                                        Your server has{' '}
-                                        <span className="text-cl-muted font-semibold">
-                                            {quota.member_count.toLocaleString()}
-                                        </span>{' '}
-                                        member{quota.member_count !== 1 ? 's' : ''}.
-                                    </p>
+                                        {tx('{member_count2, plural, one {Your server has <span>{member_count}</span> member.} other {Your server has <span>{member_count}</span> members.}}', { member_count: quota.member_count.toLocaleString(), member_count2: quota.member_count }, { span: (chunks) => <span className="text-cl-muted font-semibold">{chunks}</span> })}</p>
                                 </div>
                             </div>,
                             document.body,
                         )}
                     </span>
-                    <span>{Math.round(pct)}% used</span>
+                    <span>{t('{pct}% used', { pct: Math.round(pct) })}</span>
                 </div>
 
                 {typeof quota.emoji_bytes === 'number' && (
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] text-cl-faint">
                         <span>
-                            Saved messages{' '}
-                            <span className="text-cl-muted font-mono tabular-nums">
-                                {formatBytes(quota.saves_bytes ?? Math.max(0, quota.used_bytes - quota.emoji_bytes))}
-                            </span>
+                            {tx('Saved messages <span>{bytes}</span>', { bytes: formatBytes(quota.saves_bytes ?? Math.max(0, quota.used_bytes - quota.emoji_bytes)) }, { span: (chunks) => <span className="text-cl-muted font-mono tabular-nums">{chunks}</span> })}
                         </span>
                         <span>
-                            Custom emojis{' '}
-                            <span className="text-cl-muted font-mono tabular-nums">{formatBytes(quota.emoji_bytes)}</span>
+                            {tx('Custom emojis <span>{emoji_bytes}</span>', { emoji_bytes: formatBytes(quota.emoji_bytes) }, { span: (chunks) => <span className="text-cl-muted font-mono tabular-nums">{chunks}</span> })}
                             {typeof quota.emoji_count === 'number' && <> ({quota.emoji_count})</>}
                         </span>
                     </div>
@@ -342,8 +328,7 @@ export const ServerStoragePanel: React.FC<Props> = ({
             {channels.length > 0 && (
                 <div className="space-y-1">
                     <p className="text-[10px] font-mono font-semibold uppercase tracking-widest text-cl-faint pb-1">
-                        By Channel
-                    </p>
+                        {t('By Channel')}</p>
 
                     {channels.map(ch => {
                         const expanded  = expandedChannels.has(ch.channel_id);
@@ -373,7 +358,7 @@ export const ServerStoragePanel: React.FC<Props> = ({
 
                                     {/* Save count badge */}
                                     <span className="text-[10px] text-cl-faint tabular-nums shrink-0">
-                                        {ch.save_count} {ch.save_count === 1 ? 'save' : 'saves'}
+                                        {t('{save_count, plural, one {# save} other {# saves}}', { save_count: ch.save_count })}
                                     </span>
 
                                     {/* Byte total */}
@@ -403,33 +388,28 @@ export const ServerStoragePanel: React.FC<Props> = ({
                                         <div className="grid grid-cols-2 gap-2">
                                             <div className="rounded-md bg-white/[0.03] px-2.5 py-2">
                                                 <p className="text-[10px] text-cl-faint uppercase tracking-widest font-semibold">
-                                                    Messages
-                                                </p>
+                                                    {t('Messages')}</p>
                                                 <p className="text-[13px] text-cl-muted font-mono tabular-nums mt-0.5">
                                                     {formatBytes(msgBytes)}
                                                 </p>
                                                 <p className="text-[10px] text-cl-faint mt-0.5">
-                                                    {ch.save_count - ch.attachment_count} text saves
-                                                </p>
+                                                    {ch.save_count - ch.attachment_count} {' '}{t('text saves')}</p>
                                             </div>
                                             <div className="rounded-md bg-white/[0.03] px-2.5 py-2">
                                                 <p className="text-[10px] text-cl-faint uppercase tracking-widest font-semibold">
-                                                    Attachments
-                                                </p>
+                                                    {t('Attachments')}</p>
                                                 <p className="text-[13px] text-cl-muted font-mono tabular-nums mt-0.5">
                                                     {formatBytes(ch.attachment_bytes)}
                                                 </p>
                                                 <p className="text-[10px] text-cl-faint mt-0.5">
-                                                    {ch.attachment_count} file{ch.attachment_count !== 1 ? 's' : ''}
+                                                    {t('{attachment_count, plural, one {# file} other {# files}}', { attachment_count: ch.attachment_count })}
                                                 </p>
                                             </div>
                                         </div>
 
                                         {canManage && (
                                             <p className="text-[10px] text-cl-faint leading-snug">
-                                                To free space, open the channel and right-click messages
-                                                to remove server saves individually.
-                                            </p>
+                                                {t('To free space, open the channel and right-click messages to remove server saves individually.')}</p>
                                         )}
                                     </div>
                                 )}
@@ -441,9 +421,7 @@ export const ServerStoragePanel: React.FC<Props> = ({
 
             {channels.length === 0 && quota.used_bytes === 0 && (
                 <div className="text-center py-4 text-[12px] text-cl-faint">
-                    No server saves yet. Right-click a channel message and choose
-                    "Server Save" to keep it permanently.
-                </div>
+                    {t('No server saves yet. Right-click a channel message and choose "Server Save" to keep it permanently.')}</div>
             )}
         </div>
     );

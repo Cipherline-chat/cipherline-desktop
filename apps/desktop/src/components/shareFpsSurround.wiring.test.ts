@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
+import { readEn } from '../test-support/enSource';
 
 /**
  * SidebarConference is a 5k-line component that cannot be mounted under
@@ -10,7 +11,7 @@ import * as path from 'path';
  * The decisions themselves are tested where they live (shareEncoderLimits,
  * shareLayout, shareCrop, shareHealth).
  */
-const src = (rel: string) => fs.readFileSync(path.resolve(__dirname, rel), 'utf8');
+const src = (rel: string) => readEn(path.resolve(__dirname, rel));
 const SC = src('SidebarConference.tsx');
 const CB = src('call/ControlBar.tsx');
 const CP = src('CallPane.tsx');

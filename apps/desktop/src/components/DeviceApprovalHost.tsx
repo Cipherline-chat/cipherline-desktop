@@ -26,6 +26,7 @@ import {
     deviceApprovalBus, fetchPendingRequests, pruneExpired, publishRecoveryCommitment, removePending, upsertPending,
     type ApprovalOutcome, type PendingDeviceRequest,
 } from '../utils/deviceApproval';
+import * as i18n from '../i18n';
 
 interface Props {
     /** `useRealtime().wsConnectCount` — bumps on every (re)connect. */
@@ -82,7 +83,7 @@ export const DeviceApprovalHost: React.FC<Props> = ({ wsConnectCount }) => {
 
     const resolved = useCallback((id: string, outcome: ApprovalOutcome) => {
         setQueue(q => removePending(q, id));
-        if (outcome === 'expired') toast.push({ kind: 'info', title: 'Request expired', message: 'That device will need to sign in again.' });
+        if (outcome === 'expired') toast.push({ kind: 'info', title: i18n.t('Request expired'), message: i18n.t('That device will need to sign in again.') });
     }, [toast]);
 
     const current = queue.find(r => !parked.has(r.device_id)) ?? null;

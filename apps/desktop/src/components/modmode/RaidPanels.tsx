@@ -5,6 +5,7 @@ import {
     type AgeBucket, type JoinBin, type MemberFacts, type RaidJoin, type RaidSignals, type Threat, type ThreatLevel,
 } from './raidSignals';
 import { ago } from './raidFormat';
+import { t } from '../../i18n';
 
 /** How a click on a person should act, shared by every list in the view. */
 export interface PersonActions {
@@ -27,23 +28,23 @@ export function ThreatPanel({ threat, signals, ageCounts }: { threat: Threat; si
     const share = signals.joinAgeShare;
     return (
         <section className="rv-panel" aria-labelledby="rv-threat-h">
-            <div className="rv-ph"><h3 id="rv-threat-h">Threat</h3><ThreatBadge level={threat.level} /></div>
+            <div className="rv-ph"><h3 id="rv-threat-h">{t('Threat')}</h3><ThreatBadge level={threat.level} /></div>
             {threat.reasons.length === 0
-                ? <p className="rv-empty">Nothing unusual right now.</p>
+                ? <p className="rv-empty">{t('Nothing unusual right now.')}</p>
                 : (
-                    <ul className="rv-reasons" aria-label="Why">
+                    <ul className="rv-reasons" aria-label={t('Why')}>
                         {threat.reasons.map(r => <li key={r.key}><span className="rv-pts">+{r.points}</span><span>{r.label}</span></li>)}
                     </ul>
                 )}
             <div className="rv-stats">
-                <div className="rv-stat"><span>Messages / sec</span><b>{signals.msgsPerSec.toFixed(1)}</b></div>
-                <div className="rv-stat"><span>Joins / min</span><b>{signals.joinsPerMin}</b></div>
-                <div className="rv-stat"><span>Joins, 10 min</span><b>{signals.joins10m}</b></div>
-                <div className="rv-stat"><span>New accounts</span><b>{signals.joins10m ? `${Math.round(signals.newShare * 100)}%` : '–'}</b></div>
-                <div className="rv-stat"><span>Same text</span><b>{signals.copyPasteAccounts}</b></div>
-                <div className="rv-stat"><span>Ghost pings</span><b>{signals.ghostPings10m}</b></div>
+                <div className="rv-stat"><span>{t('Messages / sec')}</span><b>{signals.msgsPerSec.toFixed(1)}</b></div>
+                <div className="rv-stat"><span>{t('Joins / min')}</span><b>{signals.joinsPerMin}</b></div>
+                <div className="rv-stat"><span>{t('Joins, 10 min')}</span><b>{signals.joins10m}</b></div>
+                <div className="rv-stat"><span>{t('New accounts')}</span><b>{signals.joins10m ? `${Math.round(signals.newShare * 100)}%` : '–'}</b></div>
+                <div className="rv-stat"><span>{t('Same text')}</span><b>{signals.copyPasteAccounts}</b></div>
+                <div className="rv-stat"><span>{t('Ghost pings')}</span><b>{signals.ghostPings10m}</b></div>
             </div>
-            <div className="rv-agebar" role="img" aria-label={`Account age of recent joins: ${AGE_BUCKETS.map(b => `${AGE_LABEL[b]} ${Math.round(share[b] * 100)}%`).join(', ')}`}>
+            <div className="rv-agebar" role="img" aria-label={t('Account age of recent joins: {map}', { map: AGE_BUCKETS.map(b => `${AGE_LABEL[b]} ${Math.round(share[b] * 100)}%`).join(', ') })}>
                 {AGE_BUCKETS.map(b => <i key={b} className={`rv-a-${b}`} style={{ width: `${share[b] * 100}%` }} />)}
             </div>
             <div className="rv-legend" aria-hidden="true">
@@ -51,8 +52,7 @@ export function ThreatPanel({ threat, signals, ageCounts }: { threat: Threat; si
             </div>
             {ageCounts && (
                 <p className="rv-help" style={{ marginTop: 8 }}>
-                    Whole server: {ageCounts.lt1h} &lt;1h · {ageCounts.lt1d} &lt;1d · {ageCounts.lt30d} &lt;30d accounts
-                </p>
+                    {t('Whole server: {lt1h} \'<\'1h · {lt1d} \'<\'1d · {lt30d} \'<\'30d accounts', { lt1h: ageCounts.lt1h, lt1d: ageCounts.lt1d, lt30d: ageCounts.lt30d })}</p>
             )}
         </section>
     );
@@ -89,7 +89,7 @@ export function JoinsChart({ bins, now, onWave }: { bins: JoinBin[]; now: number
             className="rv-chart"
             tabIndex={0}
             role="group"
-            aria-label={`Joins in the last 10 minutes: ${total}. Drag across the chart to pick a join wave. Enter picks the last 2 minutes.`}
+            aria-label={t('Joins in the last 10 minutes: {total}. Drag across the chart to pick a join wave. Enter picks the last 2 minutes.', { total })}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); finish(0.8, 1); } }}
             data-testid="rv-joins-chart"
         >
@@ -107,7 +107,7 @@ export function JoinsChart({ bins, now, onWave }: { bins: JoinBin[]; now: number
                     let y = VB_H;
                     return (
                         <g key={i}>
-                            <title>{`${ago(now - b.t1)}–${ago(now - b.t0)} ago: ${b.total} join${b.total === 1 ? '' : 's'} (${AGE_BUCKETS.map(k => `${AGE_SHORT[k]} ${b.counts[k]}`).join(', ')})`}</title>
+                            <title>{t('{total, plural, one {{ago}–{ago2} ago: # join ({map})} other {{ago}–{ago2} ago: # joins ({map})}}', { ago: ago(now - b.t1), ago2: ago(now - b.t0), map: AGE_BUCKETS.map(k => `${AGE_SHORT[k]} ${b.counts[k]}`).join(', '), total: b.total })}</title>
                             {AGE_BUCKETS.map(k => {
                                 const h = (b.counts[k] / max) * (VB_H - 4);
                                 if (h <= 0) return null;
@@ -119,7 +119,7 @@ export function JoinsChart({ bins, now, onWave }: { bins: JoinBin[]; now: number
                 })}
                 {brush && <rect className="rv-brush" x={Math.min(brush.a, brush.b) * VB_W} width={Math.max(0.5, Math.abs(brush.b - brush.a) * VB_W)} y={0} height={VB_H} />}
             </svg>
-            <div className="rv-chart-axis" aria-hidden="true"><span>10 min ago</span><span>5 min</span><span>now</span></div>
+            <div className="rv-chart-axis" aria-hidden="true"><span>{t('10 min ago')}</span><span>{t('5 min')}</span><span>{t('now')}</span></div>
             <div className="rv-legend" aria-hidden="true" style={{ marginTop: 4 }}>
                 {AGE_BUCKETS.map(b => <span key={b}><i className={`rv-sw rv-a-${b}`} />{AGE_SHORT[b]}</span>)}
             </div>
@@ -142,7 +142,7 @@ export function PersonRow({ id, order, act, badges, sub, testId }: {
                     className="rv-check"
                     role="checkbox"
                     aria-checked={sel}
-                    aria-label={can ? `Select ${act.nameOf(id)}` : `${act.nameOf(id)} cannot be selected`}
+                    aria-label={can ? t('Select {id}', { id: act.nameOf(id) }) : t('{id} cannot be selected', { id: act.nameOf(id) })}
                     disabled={!can}
                     onClick={(e) => { e.stopPropagation(); if (e.shiftKey) act.onPersonClick(id, e, order); else act.onToggle(id); }}
                     style={{ border: 0, cursor: can ? 'pointer' : 'default', background: sel ? undefined : 'none', opacity: can ? 1 : 0.35 }}
@@ -153,7 +153,7 @@ export function PersonRow({ id, order, act, badges, sub, testId }: {
                     onClick={(e) => act.onPersonClick(id, e, order)} title={act.nameOf(id)}>
                     {act.nameOf(id)}
                 </button>
-                {act.isModerator(id) && <span className="rv-badge is-mod">MOD</span>}
+                {act.isModerator(id) && <span className="rv-badge is-mod">{t('MOD')}</span>}
                 {badges}
                 {sub != null && <span className="rv-sub">{sub}</span>}
             </div>
@@ -166,11 +166,11 @@ export function PersonBadges({ f, now }: { f: MemberFacts | undefined; now: numb
     const fresh = f.joinedAt != null && now - f.joinedAt <= 10 * 60_000;
     return (
         <>
-            {f.banned && <span className="rv-badge is-ban">BANNED</span>}
-            {isNewAccount(f.age) && <span className="rv-badge is-new" title={AGE_LABEL[f.age!]}>NEW {AGE_SHORT[f.age!]}</span>}
-            {!isNewAccount(f.age) && fresh && <span className="rv-badge is-left" title="Joined in the last 10 minutes">JUST JOINED</span>}
-            {(f.kicks24h ?? 0) > 0 && <span className="rv-badge is-kick">KICKED {f.kicks24h}× TODAY</span>}
-            {f.left && <span className="rv-badge is-left">LEFT</span>}
+            {f.banned && <span className="rv-badge is-ban">{t('BANNED')}</span>}
+            {isNewAccount(f.age) && <span className="rv-badge is-new" title={AGE_LABEL[f.age!]}>{t('NEW {AGE_SHORT}', { AGE_SHORT: AGE_SHORT[f.age!] })}</span>}
+            {!isNewAccount(f.age) && fresh && <span className="rv-badge is-left" title={t('Joined in the last 10 minutes')}>{t('JUST JOINED')}</span>}
+            {(f.kicks24h ?? 0) > 0 && <span className="rv-badge is-kick">{t('KICKED {kicks24h}× TODAY', { kicks24h: f.kicks24h })}</span>}
+            {f.left && <span className="rv-badge is-left">{t('LEFT')}</span>}
         </>
     );
 }
@@ -194,12 +194,12 @@ export function RecentJoins({ joins, facts, now, act, waveIds }: { joins: readon
     const order = useMemo(() => rows.map(r => r.id), [rows]);
     return (
         <section className="rv-panel" aria-labelledby="rv-joins-h" data-testid="rv-recent-joins">
-            <div className="rv-ph"><h3 id="rv-joins-h">Recent joins</h3><span className="rv-n">{rows.length}</span></div>
-            {rows.length === 0 ? <p className="rv-empty">No joins in the last hour.</p> : (
+            <div className="rv-ph"><h3 id="rv-joins-h">{t('Recent joins')}</h3><span className="rv-n">{rows.length}</span></div>
+            {rows.length === 0 ? <p className="rv-empty">{t('No joins in the last hour.')}</p> : (
                 <ul className="rv-list">
                     {rows.map(r => (
                         <PersonRow key={r.id} id={r.id} order={order} act={act} testId="rv-join-row"
-                            badges={<><PersonBadges f={facts.get(r.id)} now={now} />{waveIds.has(r.id) && <span className="rv-badge is-kick" title="In a wave you are watching">WATCHED</span>}</>}
+                            badges={<><PersonBadges f={facts.get(r.id)} now={now} />{waveIds.has(r.id) && <span className="rv-badge is-kick" title={t('In a wave you are watching')}>{t('WATCHED')}</span>}</>}
                             sub={r.ts ? ago(now - r.ts) : ''} />
                     ))}
                 </ul>
@@ -219,15 +219,15 @@ export function ChannelsPanel({ channels, rates }: { channels: ReadonlyArray<{ c
     const quiet = rows.length - active.length;
     return (
         <section className="rv-panel" aria-labelledby="rv-ch-h" data-testid="rv-channels">
-            <div className="rv-ph"><h3 id="rv-ch-h">Channels · messages / min</h3></div>
-            {active.length === 0 ? <p className="rv-empty">No messages in the last minute.</p> : active.slice(0, 14).map(r => (
+            <div className="rv-ph"><h3 id="rv-ch-h">{t('Channels · messages / min')}</h3></div>
+            {active.length === 0 ? <p className="rv-empty">{t('No messages in the last minute.')}</p> : active.slice(0, 14).map(r => (
                 <div key={r.id} className="rv-ch">
                     <span className="rv-ch-name" title={`#${r.name}`}>#{r.name}</span>
                     <span className="rv-ch-bar" aria-hidden="true"><i className={r.n >= 30 ? 'is-hot' : ''} style={{ width: `${Math.min(100, (r.n / max) * 100)}%` }} /></span>
                     <span className="rv-ch-n">{r.n}</span>
                 </div>
             ))}
-            {quiet > 0 && <p className="rv-help" style={{ marginTop: 6, marginBottom: 0 }}>{quiet} quiet channel{quiet === 1 ? '' : 's'}. Only channels you can read are counted.</p>}
+            {quiet > 0 && <p className="rv-help" style={{ marginTop: 6, marginBottom: 0 }}>{t('{quiet, plural, one {# quiet channel. Only channels you can read are counted.} other {# quiet channels. Only channels you can read are counted.}}', { quiet })}</p>}
         </section>
     );
 }
@@ -258,8 +258,8 @@ export function VoicePanel({ rooms, since, now, act, canMute, canDisconnect, mut
     const live = rooms.filter(r => r.participants.length > 0);
     return (
         <section className="rv-panel" aria-labelledby="rv-voice-h" data-testid="rv-voice">
-            <div className="rv-ph"><h3 id="rv-voice-h">Voice</h3><span className="rv-n">{live.reduce((a, r) => a + r.participants.length, 0)}</span></div>
-            {live.length === 0 ? <p className="rv-empty">Nobody is in voice.</p> : live.map(room => (
+            <div className="rv-ph"><h3 id="rv-voice-h">{t('Voice')}</h3><span className="rv-n">{live.reduce((a, r) => a + r.participants.length, 0)}</span></div>
+            {live.length === 0 ? <p className="rv-empty">{t('Nobody is in voice.')}</p> : live.map(room => (
                 <div key={room.key} className="rv-vc">
                     <p className="rv-vc-name">{room.label}</p>
                     <ul className="rv-list">
@@ -272,9 +272,9 @@ export function VoicePanel({ rooms, since, now, act, canMute, canDisconnect, mut
                                 <PersonRow key={uid} id={uid} order={room.participants} act={act} sub={dur}
                                     badges={(canMute || canDisconnect) && !act.isModerator(uid) ? (
                                         <span className="rv-vact">
-                                            {canMute && room.roomName && <button type="button" className={`rv-ico${ms.muted ? ' is-on' : ''}`} aria-pressed={ms.muted} aria-label={`${ms.muted ? 'Remove server mute from' : 'Server mute'} ${name}`} title={ms.muted ? 'Remove server mute' : 'Server mute'} onClick={() => onMute(room, uid, !ms.muted)}><MicOff size={13} /></button>}
-                                            {canMute && room.roomName && <button type="button" className={`rv-ico${ms.deafened ? ' is-on' : ''}`} aria-pressed={ms.deafened} aria-label={`${ms.deafened ? 'Remove server deafen from' : 'Server deafen'} ${name}`} title={ms.deafened ? 'Remove server deafen' : 'Server deafen'} onClick={() => onDeafen(room, uid, !ms.deafened)}><HeadphoneOff size={13} /></button>}
-                                            {canDisconnect && <button type="button" className="rv-ico" aria-label={`Disconnect ${name}`} title="Disconnect" onClick={() => onDisconnect(room, uid)}><PhoneOff size={13} /></button>}
+                                            {canMute && room.roomName && <button type="button" className={`rv-ico${ms.muted ? ' is-on' : ''}`} aria-pressed={ms.muted} aria-label={(ms.muted ? t('Remove server mute from {name}', { name }) : t('Server mute {name}', { name }))} title={ms.muted ? t('Remove server mute') : t('Server mute')} onClick={() => onMute(room, uid, !ms.muted)}><MicOff size={13} /></button>}
+                                            {canMute && room.roomName && <button type="button" className={`rv-ico${ms.deafened ? ' is-on' : ''}`} aria-pressed={ms.deafened} aria-label={(ms.deafened ? t('Remove server deafen from {name}', { name }) : t('Server deafen {name}', { name }))} title={ms.deafened ? t('Remove server deafen') : t('Server deafen')} onClick={() => onDeafen(room, uid, !ms.deafened)}><HeadphoneOff size={13} /></button>}
+                                            {canDisconnect && <button type="button" className="rv-ico" aria-label={t('Disconnect {name}', { name })} title={t('Disconnect')} onClick={() => onDisconnect(room, uid)}><PhoneOff size={13} /></button>}
                                         </span>
                                     ) : undefined} />
                             );

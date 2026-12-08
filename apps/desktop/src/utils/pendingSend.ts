@@ -15,6 +15,7 @@ import { markDelivered } from './undeliveredSend';
 import { BACKLOG_FULL_REASON, isBacklogFullError } from './backlogFull';
 import { isNewDeviceHoldError } from './newDeviceHold';
 import { isSlowmodeError, slowmodeRetryMs, isAgeGateError, formatCountdown } from './channelModeration';
+import { t, tDynamic } from '../i18n';
 
 export type SendState = 'sending' | 'failed';
 
@@ -41,6 +42,11 @@ export interface SendPatch {
      *  ordering key AND its displayed time, and moves to its server position
      *  (utils/messageOrder.ts) — the same place every other device shows it. */
     server_ts?: string;
+    /** The content as it actually went on the wire, when delivery finalised it
+     *  after the row was shown (a sticker's sender-side explicit label, which is
+     *  computed behind the instantly-shown row). Replaces the row's content, so
+     *  the sender's own copy and a Retry carry exactly what was sent. */
+    content?: unknown;
 }
 
 const clientIdOf = (m: SendMarked): string | undefined =>
@@ -76,6 +82,7 @@ export function applySendPatch<T extends SendMarked>(thread: T[], clientMsgId: s
     if (patch.id) set('id', patch.id);
     if (patch.sender_user_id) set('sender_user_id', patch.sender_user_id);
     if (patch.timestamp) set('timestamp', patch.timestamp);
+    if (patch.content && typeof patch.content === 'object') set('content', patch.content);
     if (patch.server_ts) {
         set('server_ts', patch.server_ts);
         // Displayed time too, unless the caller supplied a (clamped) one.
@@ -160,28 +167,28 @@ export function sendFailureReason(err: unknown): string {
     if (crossReply) return crossReply;
     const status = (err as { response?: { status?: number } })?.response?.status;
     const msg = err instanceof Error ? err.message : String(err ?? '');
-    if (/No channel key|Channel key for epoch/.test(msg)) return "This channel's key hasn't arrived yet";
-    if (isStaleEpochError(err)) return "This channel's newest key hasn't arrived yet";
-    if (isBacklogFullError(err)) return BACKLOG_FULL_REASON;
+    if (/No channel key|Channel key for epoch/.test(msg)) return t('This channel\'s key hasn\'t arrived yet');
+    if (isStaleEpochError(err)) return t('This channel\'s newest key hasn\'t arrived yet');
+    if (isBacklogFullError(err)) return tDynamic(BACKLOG_FULL_REASON);
     if (isSlowmodeError(err)) {
         const ms = slowmodeRetryMs(err);
-        return ms ? `Slowmode: wait ${formatCountdown(ms)}` : 'Slowmode is on in this channel';
+        return ms ? t('Slowmode: wait {ms}', { ms: formatCountdown(ms) }) : t('Slowmode is on in this channel');
     }
-    if (isAgeGateError(err)) return 'Confirm you are 18 or older to use this channel';
-    if (isNewDeviceHoldError(err)) return 'Held: your contact has a new device. Review it, then retry';
+    if (isAgeGateError(err)) return t('Confirm you are 18 or older to use this channel');
+    if (isNewDeviceHoldError(err)) return t('Held: your contact has a new device. Review it, then retry');
     // A server rule or the lockdown said no: say which, not "no permission" (owner 2026-12-01: reasons, never a bare error).
     const refusal = (err as { response?: { data?: { code?: unknown } } })?.response?.data?.code;
-    if (refusal === 'LOCKDOWN_STAFF_ONLY') return 'Only staff can chat while this server is locked down';
-    if (refusal === 'RULES_NOT_ACCEPTED') return "Accept this server's rules to chat";
-    if (refusal === 'RULESET_STALE') return 'The server rules just changed. Retry to check it again';
-    if (refusal === 'RULESET_ENGINE_TOO_OLD') return 'Update Cipherline to chat in this channel';
-    if (status === 429) return 'Sending too fast';
-    if (status === 403) return "You don't have permission to send here";
-    if (status === 413) return 'Message too large';
-    if (status && status >= 500) return 'Server problem';
+    if (refusal === 'LOCKDOWN_STAFF_ONLY') return t('Only staff can chat while this server is locked down');
+    if (refusal === 'RULES_NOT_ACCEPTED') return t('Accept this server\'s rules to chat');
+    if (refusal === 'RULESET_STALE') return t('The server rules just changed. Retry to check it again');
+    if (refusal === 'RULESET_ENGINE_TOO_OLD') return t('Update Cipherline to chat in this channel');
+    if (status === 429) return t('Sending too fast');
+    if (status === 403) return t('You don\'t have permission to send here');
+    if (status === 413) return t('Message too large');
+    if (status && status >= 500) return t('Server problem');
     const code = (err as { code?: string } | null)?.code;
-    if (!status && (code === 'ECONNABORTED' || code === 'ETIMEDOUT' || /timeout/i.test(msg))) return 'Timed out';
-    if (!status && /network|ECONN|Failed to fetch/i.test(msg)) return 'No connection';
-    if (status === 401) return 'Signed out';
-    return 'Not delivered';
+    if (!status && (code === 'ECONNABORTED' || code === 'ETIMEDOUT' || /timeout/i.test(msg))) return t('Timed out');
+    if (!status && /network|ECONN|Failed to fetch/i.test(msg)) return t('No connection');
+    if (status === 401) return t('Signed out');
+    return t('Not delivered');
 }

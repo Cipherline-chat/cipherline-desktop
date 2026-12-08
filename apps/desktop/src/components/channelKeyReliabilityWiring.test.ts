@@ -171,7 +171,7 @@ describe('keyless / stale side: say "that did not work" (2026-10-09 call inciden
         const fn = body(src, 'const ensureChannelKeyBootstrap = useCallback', 'const handleSelectChannel = useCallback');
         expect(fn).toContain('if (existingEpoch != null && latestEpoch !== undefined && existingEpoch < latestEpoch) {');
         const branch = fn.slice(fn.indexOf('existingEpoch < latestEpoch) {'));
-        expect(branch.slice(0, 260)).toContain('maybeFileKeyRequest(channel.server_id, channel.channel_id, askableEpochRange(existingEpoch, latestEpoch))');
+        expect(branch.slice(0, 400)).toContain('maybeFileKeyRequest(channel.server_id, channel.channel_id, askableEpochRange(existingEpoch, latestEpoch, undistributedSkip(epochRegistryRef.current.get(channel.channel_id))))');
     });
 });
 

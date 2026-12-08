@@ -21,6 +21,7 @@
  * localStorage; nothing is written on mount.
  */
 import { MESSAGE_BODY_PX } from '../formatting/messageSize';
+import { t } from '../../i18n';
 
 export const MESSAGE_TEXT_STEPS = [12, 13, 14, 15, 16, 18, 20, 24] as const;
 export const MESSAGE_TEXT_DEFAULT = MESSAGE_BODY_PX;
@@ -74,5 +75,5 @@ export function msgTextEm(em: number): string {
 }
 
 export function messageTextValueText(px: number): string {
-    return px === MESSAGE_TEXT_DEFAULT ? `${px} pixels, default` : `${px} pixels`;
+    return px === MESSAGE_TEXT_DEFAULT ? t('{px} pixels, default', { px }) : t('{px} pixels', { px });
 }

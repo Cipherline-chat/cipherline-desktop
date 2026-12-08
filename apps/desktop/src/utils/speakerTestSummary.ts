@@ -1,4 +1,5 @@
 import type { SinkOutcome } from './audioOutput';
+import { t } from '../i18n';
 
 /**
  * The sentence the settings "Test speakers" button shows. Pure so the wording
@@ -23,9 +24,9 @@ export function describeSpeakerTest(
     followsDefault: boolean,
 ): { ok: boolean; text: string } {
     if (!r.played) {
-        return { ok: false, text: "Couldn't play the test sound (no audio device, or playback was blocked)." };
+        return { ok: false, text: t('Couldn\'t play the test sound (no audio device, or playback was blocked).') };
     }
-    if (followsDefault) return { ok: true, text: 'Played on your system default speakers.' };
+    if (followsDefault) return { ok: true, text: t('Played on your system default speakers.') };
 
     const bad = (o: SinkOutcome) => !o.ok || !o.landed;
     if (bad(r.element) || bad(r.context)) {
@@ -34,8 +35,8 @@ export function describeSpeakerTest(
         const err = (bad(r.element) ? r.element.error : r.context.error) ?? 'unknown';
         return {
             ok: false,
-            text: `Couldn't route ${what} to the selected speakers (${err}) — it plays on the system default.`,
+            text: t('Couldn\'t route {what} to the selected speakers ({err}) — it plays on the system default.', { what, err }),
         };
     }
-    return { ok: true, text: 'Played on your selected speakers.' };
+    return { ok: true, text: t('Played on your selected speakers.') };
 }

@@ -24,6 +24,7 @@ import { useModalExit } from '../../hooks/useModalExit';
 import { LayoutColorPicker } from './LayoutColorPicker';
 import { ChannelDividerVisual } from './ChannelDividerRow';
 import type { DividerInfo } from '../../hooks/useServers';
+import { t } from '../../i18n';
 
 export interface DividerValues {
     style: DividerStyle;
@@ -41,7 +42,7 @@ interface Props {
 }
 
 const STYLE_NAMES: Record<DividerStyle, string> = {
-    label: 'Centred', header: 'Header', pill: 'Pill', text: 'Text', line: 'Line', dots: 'Dots', space: 'Blank space',
+    get label() { return t('Centred'); }, get header() { return t('Header'); }, get pill() { return t('Pill'); }, get text() { return t('Text'); }, get line() { return t('Line'); }, get dots() { return t('Dots'); }, get space() { return t('Blank space'); },
 };
 const sectionLabel = 'text-[10.5px] font-mono font-semibold uppercase tracking-widest text-cl-faint mb-1.5';
 /** Drop characters the server would refuse, as the user types. */
@@ -78,7 +79,7 @@ export const DividerFormDialog: React.FC<Props> = ({ divider, containerName, onC
     };
 
     return (
-        <ClModal open={!closing} onClose={handleClose} width={480} label={isEdit ? 'Edit divider' : 'Add divider'} cardClassName="mcard--panel">
+        <ClModal open={!closing} onClose={handleClose} width={480} label={isEdit ? t('Edit divider') : t('Add divider')} cardClassName="mcard--panel">
             <div
                 className="flex flex-col min-h-0 flex-1"
                 onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit(); } }}
@@ -89,20 +90,20 @@ export const DividerFormDialog: React.FC<Props> = ({ divider, containerName, onC
                     </div>
                     <div className="min-w-0 flex-1">
                         <div className="text-[9px] font-mono font-semibold uppercase text-cl-faint truncate m-0" style={{ letterSpacing: '1.3px' }}>
-                            {isEdit ? 'Divider' : 'New Divider'}{containerName ? ` · in ${containerName}` : ''}
+                            {(isEdit ? (containerName ? t('Divider · in {containerName}', { containerName }) : t('Divider')) : (containerName ? t('New Divider · in {containerName}', { containerName }) : t('New Divider')))}
                         </div>
                         <h2 className="font-display font-semibold text-[16px] text-cl-text truncate m-0">
-                            {isEdit ? 'Edit divider' : 'Add a divider'}
+                            {(isEdit ? t('Edit divider') : t('Add a divider'))}
                         </h2>
                     </div>
-                    <ClButton icon onClick={handleClose} variant="ghost" tooltip="Close">
+                    <ClButton icon onClick={handleClose} variant="ghost" tooltip={t('Close')}>
                         <X size={16} />
                     </ClButton>
                 </div>
 
                 <div className="px-5 py-4 space-y-4 overflow-y-auto custom-scrollbar" style={{ background: 'var(--cl-deep)' }}>
                     <div>
-                        <div className={sectionLabel} id="divider-style-label">Style</div>
+                        <div className={sectionLabel} id="divider-style-label">{t('Style')}</div>
                         <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-labelledby="divider-style-label">
                             {DIVIDER_STYLES.map(st => {
                                 const selected = st === style;
@@ -135,7 +136,7 @@ export const DividerFormDialog: React.FC<Props> = ({ divider, containerName, onC
                                                 divider={isLabelDividerStyle(st)
                                                     // A short fixed word keeps the compact tile readable;
                                                     // the real label is in the Preview below.
-                                                    ? { style: st, label: 'Label', color }
+                                                    ? { style: st, label: t('Label'), color }
                                                     : { style: st, label: null, color: null }}
                                             />
                                         </div>
@@ -149,15 +150,15 @@ export const DividerFormDialog: React.FC<Props> = ({ divider, containerName, onC
                     {hasLabel && (
                         <>
                             <div>
-                                <div className={sectionLabel}>Label</div>
+                                <div className={sectionLabel}>{t('Label')}</div>
                                 <div className="flex items-center gap-2">
                                     <ClInput
                                         ref={labelRef}
                                         value={label}
                                         onChange={e => setLabel(e.target.value)}
-                                        placeholder="Community (optional)"
+                                        placeholder={t('Community (optional)')}
                                         maxLength={DIVIDER_LABEL_MAX * DISPLAY_NAME_MAX_UNITS_PER_GRAPHEME}
-                                        aria-label="Divider label"
+                                        aria-label={t('Divider label')}
                                         aria-invalid={!labelOk}
                                         onKeyDown={(e: React.KeyboardEvent) => {
                                             if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); submit(); }
@@ -165,25 +166,24 @@ export const DividerFormDialog: React.FC<Props> = ({ divider, containerName, onC
                                     />
                                 </div>
                                 {!labelOk && <div className="text-[11px] text-cl-flash-text mt-1" role="alert">{labelError}</div>}
-                                <div className="text-[11px] text-cl-faint mt-1">Shown exactly as typed. Paste in any symbols or emoji you like.</div>
+                                <div className="text-[11px] text-cl-faint mt-1">{t('Shown exactly as typed. Paste in any symbols or emoji you like.')}</div>
                             </div>
                             <div>
-                                <div className={sectionLabel}>Colour</div>
-                                <LayoutColorPicker value={color} onChange={setColor} label="Divider colour" />
+                                <div className={sectionLabel}>{t('Colour')}</div>
+                                <LayoutColorPicker value={color} onChange={setColor} label={t('Divider colour')} />
                             </div>
                         </>
                     )}
 
                     <div>
-                        <div className={sectionLabel}>Preview</div>
+                        <div className={sectionLabel}>{t('Preview')}</div>
                         <div className="rounded-[10px] border border-solid border-cl-border px-2 py-1.5" style={{ background: 'var(--cl-deep)' }} aria-hidden="true">
-                            <div className="px-2 py-1 text-[13px] text-cl-muted font-semibold"># announcements</div>
+                            <div className="px-2 py-1 text-[13px] text-cl-muted font-semibold">{t('# announcements')}</div>
                             <ChannelDividerVisual divider={values} />
-                            <div className="px-2 py-1 text-[13px] text-cl-muted font-semibold"># general</div>
+                            <div className="px-2 py-1 text-[13px] text-cl-muted font-semibold">{t('# general')}</div>
                         </div>
                         <div className="text-[11px] text-cl-faint mt-2">
-                            Dividers are only decoration: nobody can post in one, and members only see it when they can see a channel next to it.
-                        </div>
+                            {t('Dividers are only decoration: nobody can post in one, and members only see it when they can see a channel next to it.')}</div>
                     </div>
                 </div>
 
@@ -191,15 +191,14 @@ export const DividerFormDialog: React.FC<Props> = ({ divider, containerName, onC
                     <div>
                         {isEdit && onDelete && (
                             <ClButton size="sm" variant="danger" onClick={() => { onDelete(); handleClose(); }}>
-                                <Trash2 size={12} /> Delete
-                            </ClButton>
+                                <Trash2 size={12} /> {' '}{t('Delete')}</ClButton>
                         )}
                     </div>
                     <div className="flex items-center gap-2">
-                        <ClButton variant="ghost" onClick={handleClose}>Cancel</ClButton>
-                        <ClButton onClick={submit} disabled={!canSubmit} tooltip={isEdit ? 'Save (Ctrl+Enter)' : 'Add (Enter)'}>
+                        <ClButton variant="ghost" onClick={handleClose}>{t('Cancel')}</ClButton>
+                        <ClButton onClick={submit} disabled={!canSubmit} tooltip={isEdit ? t('Save (Ctrl+Enter)') : t('Add (Enter)')}>
                             {isEdit ? <Save size={14} /> : <Plus size={14} />}
-                            {isEdit ? 'Save' : 'Add divider'}
+                            {(isEdit ? t('Save') : t('Add divider'))}
                         </ClButton>
                     </div>
                 </div>

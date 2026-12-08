@@ -16,6 +16,7 @@ import {
     type GiftMonths,
     type GiftView,
 } from '@cipherline/shared';
+import * as i18n from '../../../i18n';
 
 // ── The chat card ───────────────────────────────────────────────────────────
 
@@ -77,11 +78,11 @@ export function redeemedOutcomeLine(
     fallbackCurrency = 'usd',
 ): string | null {
     if (v.redemption_kind === 'credit' || (v.redemption_kind == null && v.credit_amount != null && !v.grant_end)) {
-        if (v.credit_amount != null) return `${formatMoney(v.credit_amount, v.currency || fallbackCurrency)} off your renewals`;
-        return 'Added as credit to your renewals';
+        if (v.credit_amount != null) return i18n.t('{credit_amount} off your renewals', { credit_amount: formatMoney(v.credit_amount, v.currency || fallbackCurrency) });
+        return i18n.t('Added as credit to your renewals');
     }
     const until = formatBillingDate(v.grant_end);
-    return until ? `Pro until ${until}` : null;
+    return until ? i18n.t('Pro until {until}', { until }) : null;
 }
 
 export interface GiftCardCopy {
@@ -109,7 +110,7 @@ const clean = (s: string | null | undefined): string | null => {
 
 export function giftCardCopy(kind: GiftCardKind, view: GiftView | null, names: GiftCardNames): GiftCardCopy {
     const length = view ? giftLengthLabel(view.months) : null;
-    const eyebrow = length ? `Gift · ${length} of Pro` : 'Gift';
+    const eyebrow = length ? i18n.t('Gift · {length} of Pro', { length }) : i18n.t('Gift');
     const buyer = clean(names.otherName) ?? clean(names.senderName) ?? 'A friend';
     const recipient = clean(names.otherName);
     switch (kind) {
@@ -164,10 +165,10 @@ export interface GiftChip {
 
 export function giftStatusChip(v: Pick<GiftView, 'status' | 'role'> & { ended_reason?: GiftView['ended_reason'] }): GiftChip {
     if ((v.status === 'void' || v.status === 'revoked') && v.ended_reason === 'expired') {
-        return { label: v.role === 'sender' ? 'Refunded — not opened in 90 days' : 'Expired and refunded', tone: 'muted' };
+        return { label: v.role === 'sender' ? i18n.t('Refunded — not opened in 90 days') : i18n.t('Expired and refunded'), tone: 'muted' };
     }
     if ((v.status === 'void' || v.status === 'revoked') && v.ended_reason === 'recipient_deleted') {
-        return { label: 'Refunded — account closed', tone: 'muted' };
+        return { label: i18n.t('Refunded — account closed'), tone: 'muted' };
     }
     switch (v.status) {
         case 'paid':
@@ -181,14 +182,14 @@ export function giftStatusChip(v: Pick<GiftView, 'status' | 'role'> & { ended_re
             return { label: 'Refunded', tone: 'muted' };
         case 'pending':
         default:
-            return { label: 'Processing', tone: 'muted' };
+            return { label: i18n.t('Processing'), tone: 'muted' };
     }
 }
 
 /** "To Alex" / "From Alex". */
 export function giftRowTitle(v: Pick<GiftView, 'role'>, name: string | null | undefined): string {
     const who = clean(name) ?? 'a friend';
-    return v.role === 'sender' ? `To ${who}` : `From ${who}`;
+    return v.role === 'sender' ? i18n.t('To {who}', { who }) : i18n.t('From {who}', { who });
 }
 
 /** The sub-line of a list row: length, plus what was paid (sent) or what it became (received). */
@@ -206,7 +207,7 @@ export function giftRowDetail(v: GiftView): string {
 /** "Gifted Pro until Dec 17, 2026", or null. */
 export function giftedProUntilLine(proUntil: string | null | undefined): string | null {
     const d = formatBillingDate(proUntil);
-    return d ? `Gifted Pro until ${d}` : null;
+    return d ? i18n.t('Gifted Pro until {d}', { d }) : null;
 }
 
 /** A paid gift the buyer can (re)send the card for. */
@@ -243,15 +244,15 @@ export function offerPriceLabel(o: Pick<GiftOffer, 'amount' | 'currency'>, autom
 
 /** "Pay $5.00 + tax". */
 export function giftPayLabel(o: Pick<GiftOffer, 'amount' | 'currency'>, automaticTax = true): string {
-    return `Pay ${offerPriceLabel(o, automaticTax)}`;
+    return i18n.t('Pay {offerPriceLabel}', { offerPriceLabel: offerPriceLabel(o, automaticTax) });
 }
 
 /** Owner 2026-11-17: told to the buyer at purchase. */
-export const GIFT_REFUND_NOTICE = 'If it isn’t opened within 90 days, you’ll be refunded automatically.';
+export const GIFT_REFUND_NOTICE = i18n.msg('If it isn’t opened within 90 days, you’ll be refunded automatically.');
 
 /** The fine print under Pay. */
 export function giftFinePrint(recipientName: string | null | undefined): string {
-    return `One-time payment. Nothing renews. ${clean(recipientName) ?? 'Your friend'} can accept it from your DM. ${GIFT_REFUND_NOTICE}`;
+    return `One-time payment. Nothing renews. ${clean(recipientName) ?? 'Your friend'} can accept it from your DM. ${i18n.tDynamic(GIFT_REFUND_NOTICE)}`;
 }
 
 /** "Cipherline Pro · 12 months". */
@@ -264,7 +265,7 @@ export function friendDisplayName(
     f: { user_id: string; username?: string | null },
     nameFor?: (id: string) => string | null,
 ): string {
-    return clean(nameFor?.(f.user_id)) ?? clean(f.username) ?? 'Friend';
+    return clean(nameFor?.(f.user_id)) ?? clean(f.username) ?? i18n.t('Friend');
 }
 
 /** "#0042" for a discriminator, or null. */

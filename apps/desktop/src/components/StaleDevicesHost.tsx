@@ -20,6 +20,7 @@ import { StaleDevicesDialog, type StaleRowState } from './StaleDevicesDialog';
 import {
     dueStaleDevices, fetchOwnDevices, keepStaleDevices, removeOwnDevice, type OwnDevice,
 } from '../utils/staleDevices';
+import * as i18n from '../i18n';
 
 /** Let the app settle (and any device-approval prompt claim the screen) first. */
 const BOOT_DELAY_MS = 20_000;
@@ -58,7 +59,7 @@ export const StaleDevicesHost: React.FC<{ delayMs?: number }> = ({ delayMs = BOO
             await keepStaleDevices(token, deviceId, [d]);
             drop(d.device_id);
         } catch {
-            setRowState(s => ({ ...s, [d.device_id]: { error: 'Couldn’t save that. Try again.' } }));
+            setRowState(s => ({ ...s, [d.device_id]: { error: i18n.t('Couldn’t save that. Try again.') } }));
         }
     }, [token, deviceId, drop]);
 
@@ -68,11 +69,11 @@ export const StaleDevicesHost: React.FC<{ delayMs?: number }> = ({ delayMs = BOO
         try {
             await removeOwnDevice(token, deviceId, d.device_id);
             drop(d.device_id);
-            toast.push({ kind: 'success', title: 'Device removed', message: `${d.device_name || 'That device'} was signed out.` });
+            toast.push({ kind: 'success', title: i18n.t('Device removed'), message: i18n.t('{value} was signed out.', { value: d.device_name || 'That device' }) });
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / Error); read defensively
         } catch (e: any) {
             const message = e?.response?.data?.message;
-            setRowState(s => ({ ...s, [d.device_id]: { error: typeof message === 'string' ? message : 'Couldn’t remove it. Try again.' } }));
+            setRowState(s => ({ ...s, [d.device_id]: { error: typeof message === 'string' ? message : i18n.t('Couldn’t remove it. Try again.') } }));
         }
     }, [token, deviceId, drop, toast]);
 
@@ -107,9 +108,9 @@ export const StaleDevicesHost: React.FC<{ delayMs?: number }> = ({ delayMs = BOO
             />
             {confirming && (
                 <ConfirmDialog
-                    title={`Remove ${confirming.device_name || 'this device'}?`}
-                    message="It will be signed out right away, and any messages still waiting for it will be deleted. You can sign in on it again later as a new device."
-                    confirmLabel="Remove device"
+                    title={i18n.t('Remove {value}?', { value: confirming.device_name || 'this device' })}
+                    message={i18n.t('It will be signed out right away, and any messages still waiting for it will be deleted. You can sign in on it again later as a new device.')}
+                    confirmLabel={i18n.t('Remove device')}
                     onCancel={() => setConfirming(null)}
                     onConfirm={() => { const d = confirming; setConfirming(null); void remove(d); }}
                 />

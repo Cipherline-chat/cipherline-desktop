@@ -25,6 +25,7 @@ import { ClBanner } from '../ClBanner';
 import secureLocalStore from '../../utils/secureLocalStore';
 import { formatPlanPrice } from '@cipherline/shared';
 import { isTrialBannerEligible } from './trialBannerRule';
+import * as i18n from '../../i18n';
 
 /** Local calendar day, as YYYY-MM-DD. Local (not UTC) so "comes back the next
  *  day" matches the user's own sense of a day rolling over. */
@@ -74,14 +75,13 @@ export const TrialBanner: React.FC = () => {
                 tone="danger"
                 priority={90}
                 icon={<AlertTriangle size={15} />}
-                title="Your last payment failed"
+                title={i18n.t('Your last payment failed')}
                 description={<>
-                    Update your card to keep your subscription active.
-                    {error && <span className="ml-2" style={{ color: 'var(--cl-flash-text)' }}>{error}</span>}
+                    {i18n.t('Update your card to keep your subscription active.')}{error && <span className="ml-2" style={{ color: 'var(--cl-flash-text)' }}>{error}</span>}
                 </>}
                 actions={[{
                     key: 'update-payment',
-                    label: 'Update payment',
+                    label: i18n.t('Update payment'),
                     variant: 'danger',
                     onClick: () => { setError(''); setCardOpen(true); },
                 }]}
@@ -125,27 +125,24 @@ export const TrialBanner: React.FC = () => {
             icon={<Clock size={15} />}
             data={{ 'dismiss-tick': String(dismissTick) }}
             title={daysLeft <= 0
-                ? 'Your trial ends today'
-                : daysLeft === 1
-                ? 'Your trial ends tomorrow'
-                : `${daysLeft} days left in your trial`}
+                ? i18n.t('Your trial ends today')
+                : i18n.t('{daysLeft, plural, one {Your trial ends tomorrow} other {# days left in your trial}}', { daysLeft })}
             description={<>
-                Keep video, screen share and 2 GB uploads with Pro.
-                {error && <span className="ml-2" style={{ color: 'var(--cl-flash-text)' }}>{error}</span>}
+                {i18n.t('Keep video, screen share and 2 GB uploads with Pro.')}{error && <span className="ml-2" style={{ color: 'var(--cl-flash-text)' }}>{error}</span>}
             </>}
             actions={[
                 ...(!status.trial_extended ? [{
                     key: 'extend',
-                    label: '+3 days',
+                    label: i18n.t('+3 days'),
                     variant: 'ghost' as const,
-                    tooltip: 'Need more time? Extend your trial by 3 days',
+                    tooltip: i18n.t('Need more time? Extend your trial by 3 days'),
                     loading: extending,
                     disabled: extending,
                     onClick: async () => {
                         setExtending(true); setError(null);
                         const r = await extendTrial();
                         setExtending(false);
-                        if (!r.ok) setError(r.message || 'Could not extend.');
+                        if (!r.ok) setError(r.message || i18n.t('Could not extend.'));
                     },
                 }] : []),
                 {
@@ -154,7 +151,7 @@ export const TrialBanner: React.FC = () => {
                 },
                 {
                     key: 'upgrade',
-                    label: 'Upgrade',
+                    label: i18n.t('Upgrade'),
                     variant: 'primary',
                     onClick: () => openInAppCheckout(),
                 },

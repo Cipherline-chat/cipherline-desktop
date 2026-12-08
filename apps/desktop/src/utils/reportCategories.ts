@@ -5,21 +5,22 @@
  * reportCategories.test.ts reads that file and fails on any drift, so a category can never again be
  * reachable from the API but not from the app (the desktop showed 6 of 12).
  */
+import { t } from '../i18n';
 export interface ReportCategory { value: string; label: string; /** Short helper line shown under the picker. */ hint?: string }
 
 export const REPORT_CATEGORIES: readonly ReportCategory[] = [
-    { value: 'csam',          label: 'Child sexual abuse material (CSAM)' },
-    { value: 'grooming',      label: 'Grooming or enticement of a minor' },
-    { value: 'trafficking',   label: 'Human trafficking or exploitation' },
-    { value: 'ncii',          label: 'Intimate images shared without consent' },
-    { value: 'harassment',    label: 'Harassment or bullying' },
-    { value: 'violence',      label: 'Threats or incitement to violence' },
-    { value: 'hate',          label: 'Hate speech or discrimination' },
-    { value: 'terrorism',     label: 'Terrorism or violent extremism' },
-    { value: 'self_harm',     label: 'Self-harm or suicide' },
-    { value: 'spam',          label: 'Spam or unsolicited messages' },
-    { value: 'impersonation', label: 'Impersonation' },
-    { value: 'other',         label: 'Other violation' },
+    { value: 'csam',          get label() { return t('Child sexual abuse material (CSAM)'); } },
+    { value: 'grooming',      get label() { return t('Grooming or enticement of a minor'); } },
+    { value: 'trafficking',   get label() { return t('Human trafficking or exploitation'); } },
+    { value: 'ncii',          get label() { return t('Intimate images shared without consent'); } },
+    { value: 'harassment',    get label() { return t('Harassment or bullying'); } },
+    { value: 'violence',      get label() { return t('Threats or incitement to violence'); } },
+    { value: 'hate',          get label() { return t('Hate speech or discrimination'); } },
+    { value: 'terrorism',     get label() { return t('Terrorism or violent extremism'); } },
+    { value: 'self_harm',     get label() { return t('Self-harm or suicide'); } },
+    { value: 'spam',          get label() { return t('Spam or unsolicited messages'); } },
+    { value: 'impersonation', get label() { return t('Impersonation'); } },
+    { value: 'other',         get label() { return t('Other violation'); } },
 ] as const;
 
 /** Child-safety class: ALWAYS filed with Cipherline's Trust & Safety team, whatever else is chosen. */

@@ -17,6 +17,7 @@ import {
     buildTurnstileEmbedUrl,
     parseTurnstileMessage,
 } from '../utils/turnstileFrameProtocol';
+import { t } from '../i18n';
 
 export interface TurnstileFrameHandle {
     /** Ask the widget for a fresh challenge (or reload the frame if it never came up). */
@@ -79,7 +80,7 @@ export const TurnstileFrame: React.FC<Props> = ({ siteKey, onSuccess, onError, o
             key={nonce}
             ref={frameRef}
             src={src}
-            title="Human check"
+            title={t('Human check')}
             width={WIDTH}
             height={HEIGHT}
             style={{ border: 0, display: 'block', colorScheme: 'normal' }}

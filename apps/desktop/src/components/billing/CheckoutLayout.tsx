@@ -20,20 +20,21 @@ import { Keys, type KeysSignal } from '../mascot/Keys';
 import { FREE_UPLOAD_LIMIT_LABEL, PRO_UPLOAD_LIMIT_LABEL } from '../../utils/uploadLimitCopy';
 import { PRO_TAG_FEATURE_TITLE, PRO_TAG_FEATURE_DETAIL } from '../../utils/discriminatorField';
 import '../../styles/checkout.css';
+import { msg, t, tDynamic } from '../../i18n';
 
 /** What Pro adds over the free tier. Mirrors UpgradePromptModal's PERKS,
  *  ProWelcome and BillingService.getEntitlements: video + screen share, the
  *  upload cap, the per-server saved-storage quota - and the custom #number
  *  (BillingService.canChangeDiscriminator; owner 2026-11-16). */
 export const CHECKOUT_FEATURES = [
-    { key: 'video', Icon: Video, title: 'HD video calls', detail: 'Camera on in any call' },
-    { key: 'screen', Icon: MonitorUp, title: 'Screen sharing', detail: 'Share your screen live' },
-    { key: 'upload', Icon: Upload, title: `${PRO_UPLOAD_LIMIT_LABEL} file uploads`, detail: `Up from ${FREE_UPLOAD_LIMIT_LABEL}` },
-    { key: 'storage', Icon: HardDrive, title: 'Bigger saved storage', detail: 'Grows with your server' },
-    { key: 'tag', Icon: Hash, title: PRO_TAG_FEATURE_TITLE, detail: PRO_TAG_FEATURE_DETAIL },
+    { key: 'video', Icon: Video, get title() { return t('HD video calls'); }, get detail() { return t('Camera on in any call'); } },
+    { key: 'screen', Icon: MonitorUp, get title() { return t('Screen sharing'); }, get detail() { return t('Share your screen live'); } },
+    { key: 'upload', Icon: Upload, get title() { return t('{PRO_UPLOAD_LIMIT_LABEL} file uploads', { PRO_UPLOAD_LIMIT_LABEL }); }, get detail() { return t('Up from {FREE_UPLOAD_LIMIT_LABEL}', { FREE_UPLOAD_LIMIT_LABEL }); } },
+    { key: 'storage', Icon: HardDrive, get title() { return t('Bigger saved storage'); }, get detail() { return t('Grows with your server'); } },
+    { key: 'tag', Icon: Hash, title: tDynamic(PRO_TAG_FEATURE_TITLE), detail: tDynamic(PRO_TAG_FEATURE_DETAIL) },
 ] as const;
 
-export const UNLOCK_LINE = 'Everything unlocks the moment this goes through.';
+export const UNLOCK_LINE = msg('Everything unlocks the moment this goes through.');
 
 /** The speech pill under Keys. Keyed on its text so a change animates. */
 export const KeysBubble: React.FC<{ text: string; announce?: boolean }> = ({ text, announce = true }) => (
@@ -104,15 +105,15 @@ export const CheckoutSummary: React.FC<CheckoutSummaryProps> = ({ wide, priceLab
                     ))}
                 </ul>
                 <ul className="ckt-reassure" data-testid="checkout-reassure">
-                    <li><Check size={13} aria-hidden /> Cancel anytime in Settings → Subscription</li>
-                    <li><ShieldCheck size={13} aria-hidden /> Card details go straight to Stripe, never to our servers</li>
-                    <li><Check size={13} aria-hidden /> Text, audio calls and servers stay free</li>
+                    <li><Check size={13} aria-hidden /> {' '}{t('Cancel anytime in Settings → Subscription')}</li>
+                    <li><ShieldCheck size={13} aria-hidden /> {' '}{t('Card details go straight to Stripe, never to our servers')}</li>
+                    <li><Check size={13} aria-hidden /> {' '}{t('Text, audio calls and servers stay free')}</li>
                 </ul>
             </>
         )}
 
         <p className="ckt-unlock" data-testid="checkout-unlock">
-            <Sparkles size={13} aria-hidden /> {UNLOCK_LINE}
+            <Sparkles size={13} aria-hidden /> {tDynamic(UNLOCK_LINE)}
         </p>
     </aside>
 );

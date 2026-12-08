@@ -1,5 +1,6 @@
 import React from 'react';
 import '../../../styles/moment-call-100.css';
+import { t } from '../../../i18n';
 
 /**
  * "100 calls. Somebody was on mute." — the 100th call that connects.
@@ -27,7 +28,7 @@ const Col: React.FC<{ digits: string; cls: string; gold?: boolean }> = ({ digits
 export const Call100Moment: React.FC = () => (
     <div className="mo-hundred mo-view" aria-hidden="true">
         <div className="mo-anchor">
-            <div className="mo-hundred-cap">Your 100th call.</div>
+            <div className="mo-hundred-cap">{t('Your 100th call.')}</div>
             <div className="mo-hundred-scene">
                 <div className="mo-hundred-panel">
                     <Col digits="01" cls="mo-hundred-h" gold />
@@ -49,7 +50,7 @@ export const Call100Moment: React.FC = () => (
                     </div>
                 </div>
             </div>
-            <div className="mo-pill mo-hundred-pill" data-read>100 calls. Somebody was on mute.</div>
+            <div className="mo-pill mo-hundred-pill" data-read>{t('100 calls. Somebody was on mute.')}</div>
         </div>
     </div>
 );

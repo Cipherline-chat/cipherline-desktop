@@ -6,9 +6,10 @@ import { kindPhrase, planWords, type PlanLine } from '../automationBuilderModel'
 import { capFirst, channelsOfKind, mapAutomationError, simulateWords, tryUnsupported, type TryInput } from '../automationsModel';
 import { distinctKinds } from '../automationTree';
 import type { BuilderCtx, BuilderHandlers, MemberChoice } from './types';
+import * as i18n from '../../../../i18n';
 
 const NONE = '__none';
-export const TRY_NOT_YET = 'This server cannot try an automation on a member yet. Simulate still checks it; this part works once the server is updated.';
+export const TRY_NOT_YET = i18n.msg('This server cannot try an automation on a member yet. Simulate still checks it; this part works once the server is updated.');
 
 type Out =
     | { phase: 'idle' } | { phase: 'busy' } | { phase: 'error'; message: string } | { phase: 'unsupported' }
@@ -65,71 +66,71 @@ export const TryPanel: React.FC<{
             setOut({ phase: 'done', headline: w.headline, lines: w.lines, who: needsMember && userId ? who(userId) : '' });
         } catch (e) {
             if (tryUnsupported(e)) setOut({ phase: 'unsupported' });
-            else setOut({ phase: 'error', message: mapAutomationError(e, 'Trying it did not work. Try again.').message });
+            else setOut({ phase: 'error', message: mapAutomationError(e, i18n.t('Trying it did not work. Try again.')).message });
         }
     };
 
     if (!open) {
         return (
             <div className="mab-try-closed">
-                <ClButton size="sm" variant="ghost" onClick={() => setOpen(true)}><FlaskConical size={13} aria-hidden="true" /> Try it on a member…</ClButton>
-                <span className="mcm-hint">See exactly which way it would go for one person. Nothing is changed.</span>
+                <ClButton size="sm" variant="ghost" onClick={() => setOpen(true)}><FlaskConical size={13} aria-hidden="true" /> {' '}{i18n.t('Try it on a member…')}</ClButton>
+                <span className="mcm-hint">{i18n.t('See exactly which way it would go for one person. Nothing is changed.')}</span>
             </div>
         );
     }
     const kindOptions = kinds.map(k => ({ value: k as string, label: capFirst(kindPhrase(doc, k, ctx.names)) }));
     const memberOptions = (members ?? []).map(m => ({ value: m.user_id, label: m.label }));
     return (
-        <section className="mab-sec mab-try" aria-label="Try it on a member" data-testid="mab-try">
-            <h4 className="mab-sec-h">Try it on a member <span className="mab-opt">nothing is changed</span></h4>
+        <section className="mab-sec mab-try" aria-label={i18n.t('Try it on a member')} data-testid="mab-try">
+            <h4 className="mab-sec-h">{i18n.tx('Try it on a member <span>nothing is changed</span>', undefined, { span: (chunks) => <span className="mab-opt">{chunks}</span> })}</h4>
             <div className="mab-try-row">
                 <div className="mab-field">
-                    <span className="mab-flabel">What happens</span>
-                    <ClSelect<string> ariaLabel="What happens" className="mab-sel" value={kind} options={kindOptions} onChange={v => { setKind(v); setOut({ phase: 'idle' }); }} />
+                    <span className="mab-flabel">{i18n.t('What happens')}</span>
+                    <ClSelect<string> ariaLabel={i18n.t('What happens')} className="mab-sel" value={kind} options={kindOptions} onChange={v => { setKind(v); setOut({ phase: 'idle' }); }} />
                 </div>
                 {needsMember && (
                     <div className="mab-field">
-                        <span className="mab-flabel">To whom</span>
-                        {!ctx.members ? <p className="mcm-hint">Members are not available here.</p>
-                            : loadFailed ? <p className="mcm-err" role="alert">Members did not load. <button type="button" className="mk-link is-strong" onClick={() => void load()}>Retry</button></p>
-                                : members === null ? <p className="mcm-hint" role="status">Loading members…</p>
-                                    : <ClSelect<string> ariaLabel="Member" className="mab-sel" placeholder="Pick a member" value={userId} options={memberOptions}
-                                        search={{ filter: (opts, q) => opts.filter(o => String(o.label).toLowerCase().includes(q.trim().toLowerCase())), placeholder: 'Find a member' }}
+                        <span className="mab-flabel">{i18n.t('To whom')}</span>
+                        {!ctx.members ? <p className="mcm-hint">{i18n.t('Members are not available here.')}</p>
+                            : loadFailed ? <p className="mcm-err" role="alert">{i18n.t('Members did not load.')}{' '}<button type="button" className="mk-link is-strong" onClick={() => void load()}>{i18n.t('Retry')}</button></p>
+                                : members === null ? <p className="mcm-hint" role="status">{i18n.t('Loading members…')}</p>
+                                    : <ClSelect<string> ariaLabel={i18n.t('Member')} className="mab-sel" placeholder={i18n.t('Pick a member')} value={userId} options={memberOptions}
+                                        search={{ filter: (opts, q) => opts.filter(o => String(o.label).toLowerCase().includes(q.trim().toLowerCase())), placeholder: i18n.t('Find a member') }}
                                         onChange={v => { setUserId(v); setOut({ phase: 'idle' }); }} />}
                     </div>
                 )}
                 {needsChannel && (
                     <div className="mab-field">
-                        <span className="mab-flabel">In (optional)</span>
-                        <ClSelect<string> ariaLabel="In channel" className="mab-sel" value={channelId}
-                            options={[{ value: NONE, label: 'Any channel' }, ...channelsOfKind(ctx.channels, 'voice').map(c => ({ value: c.channel_id, label: c.name }))]}
+                        <span className="mab-flabel">{i18n.t('In (optional)')}</span>
+                        <ClSelect<string> ariaLabel={i18n.t('In channel')} className="mab-sel" value={channelId}
+                            options={[{ value: NONE, label: i18n.t('Any channel') }, ...channelsOfKind(ctx.channels, 'voice').map(c => ({ value: c.channel_id, label: c.name }))]}
                             onChange={v => { setChannelId(v); setOut({ phase: 'idle' }); }} />
                     </div>
                 )}
                 {usesClock && (
                     <div className="mab-field">
-                        <span className="mab-flabel">At (your time, optional)</span>
-                        <ClInput type="datetime-local" aria-label="At what time" className="mab-text" value={at} onChange={e => { setAt(e.target.value); setOut({ phase: 'idle' }); }} />
+                        <span className="mab-flabel">{i18n.t('At (your time, optional)')}</span>
+                        <ClInput type="datetime-local" aria-label={i18n.t('At what time')} className="mab-text" value={at} onChange={e => { setAt(e.target.value); setOut({ phase: 'idle' }); }} />
                     </div>
                 )}
             </div>
             <div className="mab-try-foot">
-                <ClButton size="sm" variant="primary" loading={out.phase === 'busy'} disabled={needsMember && !!ctx.members && !userId} onClick={() => void run()}>Try it</ClButton>
-                {needsMember && !userId && <span className="mcm-hint">Pick a member first.</span>}
+                <ClButton size="sm" variant="primary" loading={out.phase === 'busy'} disabled={needsMember && !!ctx.members && !userId} onClick={() => void run()}>{i18n.t('Try it')}</ClButton>
+                {needsMember && !userId && <span className="mcm-hint">{i18n.t('Pick a member first.')}</span>}
             </div>
-            {out.phase === 'unsupported' && <p className="mcm-hint mab-try-note" role="status" data-testid="mab-try-note"><Info size={14} aria-hidden="true" /> {TRY_NOT_YET}</p>}
+            {out.phase === 'unsupported' && <p className="mcm-hint mab-try-note" role="status" data-testid="mab-try-note"><Info size={14} aria-hidden="true" /> {i18n.tDynamic(TRY_NOT_YET)}</p>}
             {out.phase === 'error' && <div className="mab-sim is-bad" role="alert" data-testid="mab-try-result"><ShieldAlert size={16} aria-hidden="true" /><span>{out.message}</span></div>}
             {out.phase === 'problems' && (
                 <div className="mab-sim is-bad" role="alert" data-testid="mab-try-result">
-                    <div className="mab-sim-head"><ShieldAlert size={16} aria-hidden="true" /><strong>Fix this first</strong></div>
+                    <div className="mab-sim-head"><ShieldAlert size={16} aria-hidden="true" /><strong>{i18n.t('Fix this first')}</strong></div>
                     {out.lines.map(l => <p key={l} className="mab-sim-line">{l}</p>)}
                 </div>
             )}
             {out.phase === 'done' && (
                 <div className="mab-sim" role="status" aria-live="polite" data-testid="mab-try-result">
-                    <div className="mab-sim-head"><CheckCircle2 size={16} aria-hidden="true" /><strong>{out.who ? `For ${out.who}: ` : ''}{out.headline}</strong></div>
+                    <div className="mab-sim-head"><CheckCircle2 size={16} aria-hidden="true" /><strong>{(out.who ? i18n.t('For {who}: {headline}', { who: out.who, headline: out.headline }) : i18n.t('{headline}', { headline: out.headline }))}</strong></div>
                     <ol className="mab-plan">{out.lines.map((l, i) => <li key={i} className={`is-${l.kind}${l.ok ? '' : ' is-no'}`}>{l.text}</li>)}</ol>
-                    <p className="mab-sim-foot">This was only a check. Nothing was written and nobody was changed.</p>
+                    <p className="mab-sim-foot">{i18n.t('This was only a check. Nothing was written and nobody was changed.')}</p>
                 </div>
             )}
         </section>

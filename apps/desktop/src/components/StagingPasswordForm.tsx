@@ -3,6 +3,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import { ClButton } from './ClButton';
 import { ClField, ClInput } from './cl';
 import { STAGING_PASSWORD_MAX_LENGTH, unlockErrorText } from '../utils/stagingLock';
+import * as i18n from '../i18n';
 
 /**
  * The one password form for the staging lock — used by the full-screen
@@ -48,7 +49,7 @@ export const StagingPasswordForm: React.FC<{
         e?.preventDefault();
         if (busy || waiting || password.length === 0) return;
         const api = window.electronAPI;
-        if (!api?.unlockStaging) { setError('Not available in this build.'); return; }
+        if (!api?.unlockStaging) { setError(i18n.t('Not available in this build.')); return; }
         setBusy(true);
         setError(null);
         try {
@@ -67,7 +68,7 @@ export const StagingPasswordForm: React.FC<{
                 setError(unlockErrorText(result));
             }
         } catch {
-            setError('Could not check the password. Please try again.');
+            setError(i18n.t('Could not check the password. Please try again.'));
         } finally {
             setBusy(false);
             // Back to the field for the next try (it was disabled while busy).
@@ -80,7 +81,7 @@ export const StagingPasswordForm: React.FC<{
             {/* Error rendered by hand rather than via ClField's `error`: that is a
                 <p>, and inside a modal card `.mcard p` (muted, 22px margin) out-
                 ranks `.fmsg`, turning the error grey and pushing the buttons. */}
-            <ClField label="Staging password" htmlFor={id}>
+            <ClField label={i18n.t('Staging password')} htmlFor={id}>
                 <div style={{ position: 'relative' }}>
                     <ClInput
                         ref={inputRef}
@@ -100,7 +101,7 @@ export const StagingPasswordForm: React.FC<{
                     <button
                         type="button"
                         onClick={() => setShow((s) => !s)}
-                        aria-label={show ? 'Hide password' : 'Show password'}
+                        aria-label={show ? i18n.t('Hide password') : i18n.t('Show password')}
                         aria-pressed={show}
                         style={{
                             position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)',

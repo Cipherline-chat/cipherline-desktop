@@ -10,10 +10,11 @@ import {
     BAN_MAX_SECONDS, BAN_MIN_SECONDS, CANNED_REASONS, CLEANUP_OPTIONS, cleanReason, type DurationUnit,
 } from '../../../utils/moderationOptions';
 import { formatDateTime, formatFullDateTime } from '../../../utils/a11y/timeFormat';
+import * as i18n from '../../../i18n';
 
 export type ModAction = 'warn' | 'timeout' | 'kick' | 'ban';
 
-export const ACTION_LABEL: Record<ModAction, string> = { warn: 'Warn', timeout: 'Time out', kick: 'Kick', ban: 'Ban' };
+export const ACTION_LABEL: Record<ModAction, string> = { get warn() { return i18n.t('Warn'); }, get timeout() { return i18n.t('Time out'); }, get kick() { return i18n.t('Kick'); }, get ban() { return i18n.t('Ban'); } };
 
 const canDo = (perms: bigint, isOwner: boolean, bit: bigint) => isOwner || hasPermission(perms, Permissions.ADMINISTRATOR) || hasPermission(perms, bit);
 
@@ -37,13 +38,13 @@ export const CUSTOM_ID = 'custom';
 export const TIMEOUT_MIN_SECONDS = 60;
 export const TIMEOUT_MAX_SECONDS = 28 * 86400;
 export const TIMEOUT_PRESETS: DurationPreset[] = [
-    { id: '60s', label: '60 seconds', seconds: 60 }, { id: '5m', label: '5 minutes', seconds: 300 }, { id: '10m', label: '10 minutes', seconds: 600 },
-    { id: '1h', label: '1 hour', seconds: 3600 }, { id: '1d', label: '1 day', seconds: 86400 }, { id: '1w', label: '1 week', seconds: 7 * 86400 },
-    { id: '28d', label: '28 days', seconds: 28 * 86400 },
+    { id: '60s', get label() { return i18n.t('60 seconds'); }, seconds: 60 }, { id: '5m', get label() { return i18n.t('5 minutes'); }, seconds: 300 }, { id: '10m', get label() { return i18n.t('10 minutes'); }, seconds: 600 },
+    { id: '1h', get label() { return i18n.t('1 hour'); }, seconds: 3600 }, { id: '1d', get label() { return i18n.t('1 day'); }, seconds: 86400 }, { id: '1w', get label() { return i18n.t('1 week'); }, seconds: 7 * 86400 },
+    { id: '28d', get label() { return i18n.t('28 days'); }, seconds: 28 * 86400 },
 ];
 export const BAN_PRESETS: DurationPreset[] = [
-    { id: '1h', label: '1 hour', seconds: 3600 }, { id: '1d', label: '1 day', seconds: 86400 }, { id: '3d', label: '3 days', seconds: 3 * 86400 },
-    { id: '7d', label: '7 days', seconds: 7 * 86400 }, { id: '30d', label: '30 days', seconds: 30 * 86400 }, { id: 'forever', label: 'Forever', seconds: null },
+    { id: '1h', get label() { return i18n.t('1 hour'); }, seconds: 3600 }, { id: '1d', get label() { return i18n.t('1 day'); }, seconds: 86400 }, { id: '3d', get label() { return i18n.t('3 days'); }, seconds: 3 * 86400 },
+    { id: '7d', get label() { return i18n.t('7 days'); }, seconds: 7 * 86400 }, { id: '30d', get label() { return i18n.t('30 days'); }, seconds: 30 * 86400 }, { id: 'forever', get label() { return i18n.t('Forever'); }, seconds: null },
 ];
 export const DEFAULT_TIMEOUT_ID = '1h';
 export const DEFAULT_BAN_ID = 'forever';
@@ -55,11 +56,11 @@ export type Custom = { ok: true; seconds: number } | { ok: false; error: string 
 /** A custom length typed as "<amount> <unit>", validated against the limits of THAT action. */
 export function customSeconds(action: 'timeout' | 'ban', amount: string, unit: DurationUnit): Custom {
     const t = amount.trim();
-    if (!/^\d{1,6}$/.test(t)) return { ok: false, error: 'Enter a whole number.' };
+    if (!/^\d{1,6}$/.test(t)) return { ok: false, error: i18n.t('Enter a whole number.') };
     const seconds = Number(t) * UNIT_SECONDS[unit];
     const [min, max] = action === 'timeout' ? [TIMEOUT_MIN_SECONDS, TIMEOUT_MAX_SECONDS] : [BAN_MIN_SECONDS, BAN_MAX_SECONDS];
-    if (seconds < min) return { ok: false, error: 'At least 1 minute.' };
-    if (seconds > max) return { ok: false, error: action === 'timeout' ? 'At most 28 days.' : 'At most 365 days. Choose Forever for longer.' };
+    if (seconds < min) return { ok: false, error: i18n.t('At least 1 minute.') };
+    if (seconds > max) return { ok: false, error: action === 'timeout' ? i18n.t('At most 28 days.') : i18n.t('At most 365 days. Choose Forever for longer.') };
     return { ok: true, seconds };
 }
 
@@ -123,7 +124,7 @@ export function parseModSettings(raw: unknown): ModSettings {
 export interface ReasonChip { label: string; text: string }
 /** The server's canned reasons when it has any, else the built-in set. */
 export function reasonChips(s: ModSettings | null): ReasonChip[] {
-    return s && s.reasons.length ? s.reasons.map(r => ({ label: r.name, text: r.text })) : CANNED_REASONS.map(r => ({ label: r, text: r }));
+    return s && s.reasons.length ? s.reasons.map(r => ({ label: r.name, text: r.text })) : CANNED_REASONS.map(r => ({ label: i18n.tDynamic(r), text: i18n.tDynamic(r) }));
 }
 
 /** The server's default length as form fields: an exact preset, else Custom with the exact value; null when out of range. */
@@ -139,7 +140,7 @@ export function durationFormFor(action: 'timeout' | 'ban', seconds: number | nul
 
 export const cleanupIdFor = (seconds: number | null | undefined): string => CLEANUP_OPTIONS.find(o => o.seconds && o.seconds === seconds)?.id ?? 'none';
 export const cleanupSeconds = (id: string): number | null => CLEANUP_OPTIONS.find(o => o.id === id)?.seconds ?? null;
-export const CLEANUP_LABEL: Record<string, string> = { none: 'Nothing', '1h': 'Last hour', '1d': 'Last day', '7d': 'Last 7 days' };
+export const CLEANUP_LABEL: Record<string, string> = { get none() { return i18n.t('Nothing'); }, get '1h'() { return i18n.t('Last hour'); }, get '1d'() { return i18n.t('Last day'); }, get '7d'() { return i18n.t('Last 7 days'); } };
 
 // ── The form ─────────────────────────────────────────────────────────────────
 
@@ -179,8 +180,8 @@ export interface ExpiryChoice { id: string; label: string }
  */
 export function expiryChoices(s: ModSettings | null): ExpiryChoice[] {
     const def = s?.ladder.warnExpiryDays ?? null;
-    const plural = (n: number) => `${n} day${n === 1 ? '' : 's'}`;
-    const out: ExpiryChoice[] = [{ id: 'default', label: def ? `${plural(def)} (server default)` : 'Never' }];
+    const plural = (n: number) => i18n.t('{n, plural, one {# day} other {# days}}', { n });
+    const out: ExpiryChoice[] = [{ id: 'default', label: def ? i18n.t('{def} (server default)', { def: plural(def) }) : i18n.t('Never') }];
     for (const d of [7, 30, 90]) if (d !== def) out.push({ id: String(d), label: plural(d) });
     return out;
 }
@@ -206,7 +207,7 @@ export const isSoftban = (f: ModForm): boolean => f.action === 'kick' && !!clean
 export function blockedReason(f: ModForm, requireReason: boolean): string | null {
     const d = chosenSeconds(f);
     if (d.error) return d.error;
-    if (requireReason && !cleanReason(f.reason)) return 'Add a reason first. This server asks moderators to give one.';
+    if (requireReason && !cleanReason(f.reason)) return i18n.t('Add a reason first. This server asks moderators to give one.');
     return null;
 }
 
@@ -223,10 +224,10 @@ export function primaryLabel(f: ModForm, name: string): string {
 
 /** Footer line on the left: the undo window, or the honest "cannot be brought back". */
 export function footerHint(f: ModForm): string {
-    if ((f.action === 'ban' || f.action === 'kick') && cleanupSeconds(f.cleanupId)) return "Deleted messages can't be brought back.";
-    if (f.action === 'kick') return 'They can rejoin with an invite link.';
-    if (f.action === 'warn') return 'They get a notice with your reason.';
-    return 'You can undo this for 10 seconds.';
+    if ((f.action === 'ban' || f.action === 'kick') && cleanupSeconds(f.cleanupId)) return i18n.t('Deleted messages can\'t be brought back.');
+    if (f.action === 'kick') return i18n.t('They can rejoin with an invite link.');
+    if (f.action === 'warn') return i18n.t('They get a notice with your reason.');
+    return i18n.t('You can undo this for 10 seconds.');
 }
 
 /** What will happen, in plain words (the list under the options). */
@@ -322,9 +323,9 @@ export function activeTimeoutUntil(
     return best;
 }
 
-export const END_TIMEOUT_LABEL = 'End timeout';
+export const END_TIMEOUT_LABEL = i18n.msg('End timeout');
 export const endTimeoutBanner = (name: string, until: string): string => `${name} is timed out until ${formatDateTime(Date.parse(until), undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.`;
-export const endTimeoutPrompt = (name: string): string => `End ${name}'s timeout now? They will be told they can chat again. This is saved in the audit log.`;
+export const endTimeoutPrompt = (name: string): string => i18n.t('End {name}\'s timeout now? They will be told they can chat again. This is saved in the audit log.', { name });
 export const endTimeoutDone = (name: string): string => `${name}'s timeout ended.`;
 /** The server route that ends it (the same one Undo uses): clearing a timeout is never gated by reason, recent-action or duplicate checks. */
 export const endTimeoutRequest = (): { path: 'mute'; body: { duration_seconds: 0 } } => ({ path: 'mute', body: { duration_seconds: 0 } });
@@ -382,9 +383,9 @@ export function classifyModError(e: unknown, fallback = 'That did not work. Chec
     if (code === 'RECENT_ACTION') return { kind: 'recent', message, recent: parseRecent(data.recent) };
     if (code === 'ALREADY_BANNED') return { kind: 'already_banned', message };
     if (code === 'ALREADY_TIMED_OUT') return { kind: 'already_timed_out', message, mutedUntil: typeof data.muted_until === 'string' ? data.muted_until : null };
-    if (code === 'MIGRATION_PENDING') return { kind: 'pending', message: "This isn't available on this server yet." };
-    if (r?.status === 429) return { kind: 'rate', message: 'Slow down a little. Try again in a few seconds.' };
-    if (r?.status === 404) return { kind: 'not_found', message: raw || 'That user was not found.' };
+    if (code === 'MIGRATION_PENDING') return { kind: 'pending', message: i18n.t('This isn\'t available on this server yet.') };
+    if (r?.status === 429) return { kind: 'rate', message: i18n.t('Slow down a little. Try again in a few seconds.') };
+    if (r?.status === 404) return { kind: 'not_found', message: raw || i18n.t('That user was not found.') };
     if (r?.status === 403) return { kind: 'forbidden', message };
     return { kind: 'other', message };
 }
@@ -397,32 +398,36 @@ export function parseRecent(v: unknown): RecentInfo | null {
     return { case_number: n, action: v.action, minutes_ago: Number.isFinite(mins) ? mins : 0 };
 }
 
-const WORD: Record<string, string> = { warn: 'warn', timeout: 'timeout', untimeout: 'timeout ended', kick: 'kick', ban: 'ban', softban: 'softban', unban: 'unban' };
+const WORD: Record<string, string> = { warn: 'warn', timeout: 'timeout', get untimeout() { return i18n.t('timeout ended'); }, kick: 'kick', ban: 'ban', softban: 'softban', unban: 'unban' };
 
 /** "Case #7 (warn) 2 minutes ago." */
 export function recentText(r: RecentInfo): string {
     const m = Math.round(r.minutes_ago);
     const when = r.minutes_ago < 1 ? 'less than a minute ago' : `${m} minute${m === 1 ? '' : 's'} ago`;
-    return `Case #${r.case_number} (${WORD[r.action] ?? r.action.replace(/_/g, ' ')}) ${when}.`;
+    return i18n.t('Case #{case_number} ({value}) {when}.', { case_number: r.case_number, value: WORD[r.action] ?? r.action.replace(/_/g, ' '), when });
 }
 
 export interface ConfirmPrompt { flag: 'recent' | 'duplicate'; text: string }
 
 /** An error the moderator can overrule: the question to ask and which flag the re-send carries. null = a plain refusal. */
 export function confirmPromptFor(err: ModError, f: ModForm): ConfirmPrompt | null {
-    if (err.kind === 'recent') return { flag: 'recent', text: `${err.recent ? recentText(err.recent) : 'They were actioned a moment ago.'} Do it anyway?` };
-    if (err.kind === 'already_banned' && f.action === 'ban') return { flag: 'duplicate', text: 'Already banned. Replace the reason and length?' };
+    if (err.kind === 'recent') return { flag: 'recent', text: i18n.t('{value} Do it anyway?', { value: err.recent ? recentText(err.recent) : 'They were actioned a moment ago.' }) };
+    if (err.kind === 'already_banned' && f.action === 'ban') return { flag: 'duplicate', text: i18n.t('Already banned. Replace the reason and length?') };
     if (err.kind === 'already_timed_out') {
         const until = err.mutedUntil && Number.isFinite(Date.parse(err.mutedUntil)) ? ` until ${formatFullDateTime(new Date(err.mutedUntil))}` : '';
-        return { flag: 'duplicate', text: `Already timed out${until}. Replace the length?` };
+        return { flag: 'duplicate', text: i18n.t('Already timed out{until}. Replace the length?', { until }) };
     }
     return null;
 }
 
 /** The text shown for an error that cannot be overruled. */
 export function refusalText(err: ModError, f: ModForm): string {
-    if (err.kind === 'already_banned') return f.action === 'kick' ? 'Already banned. Unban them instead of kicking.' : err.message;
-    if (err.kind === 'pending' && f.action === 'warn') return "Warnings aren't available on this server yet.";
+    if (err.kind === 'already_banned') return f.action === 'kick' ? i18n.t('Already banned. Unban them instead of kicking.') : err.message;
+    if (err.kind === 'pending' && f.action === 'warn') return i18n.t('Warnings aren\'t available on this server yet.');
+    // The server's sentence names the rule but not the way out (moderation audit 2026-12-07).
+    if (err.kind === 'forbidden' && /equal or higher role/i.test(err.message)) {
+        return i18n.t('They have a role as high as yours, so you can’t moderate them. The owner can move your role above theirs in Server settings → Roles.');
+    }
     return err.message;
 }
 
@@ -432,7 +437,7 @@ export const ordinal = (n: number): string => {
     const r100 = n % 100; const r10 = n % 10;
     return `${n}${r100 >= 11 && r100 <= 13 ? 'th' : r10 === 1 ? 'st' : r10 === 2 ? 'nd' : r10 === 3 ? 'rd' : 'th'}`;
 };
-const daysWord = (n: number) => `${n} day${n === 1 ? '' : 's'}`;
+const daysWord = (n: number) => i18n.t('{n, plural, one {# day} other {# days}}', { n });
 
 export function actionPhrase(s: { action: string; duration_s?: number | null }): string {
     switch (s.action) {
@@ -482,12 +487,12 @@ export function ladderPreview(ladder: ModLadder, openWarns: number, warns: reado
         }
     });
     const f = fires as LadderPreview['fires']; const nx = next as LadderPreview['next'];
-    if (f) return { nth, fires: f, next: nx, text: `This would be their ${ordinal(f.n)} warning in ${daysWord(f.step.within_days)}, so they will also be ${actionPhrase(f.step)}.` };
+    if (f) return { nth, fires: f, next: nx, text: i18n.t('This would be their {n} warning in {daysWord}, so they will also be {actionPhrase}.', { n: ordinal(f.n), daysWord: daysWord(f.step.within_days), actionPhrase: actionPhrase(f.step) }) };
     if (nx) {
         const more = nx.remaining === 1 ? 'One more' : `${nx.remaining} more`;
-        return { nth, fires: null, next: nx, text: `This would be their ${ordinal(nth)} open warning. ${more} within ${daysWord(nx.step.within_days)} and they will be ${actionPhrase(nx.step)}.` };
+        return { nth, fires: null, next: nx, text: i18n.t('This would be their {nth} open warning. {more} within {daysWord} and they will be {actionPhrase}.', { nth: ordinal(nth), more, daysWord: daysWord(nx.step.within_days), actionPhrase: actionPhrase(nx.step) }) };
     }
-    return { nth, fires: null, next: null, text: `This would be their ${ordinal(nth)} open warning.` };
+    return { nth, fires: null, next: null, text: i18n.t('This would be their {nth} open warning.', { nth: ordinal(nth) }) };
 }
 
 // ── History column (GET servers/:sid/members/:uid/cases) ─────────────────────
@@ -539,7 +544,7 @@ export interface HistoryItem {
 const short = (seconds: number) => durationLabel(seconds).replace(' seconds', 's').replace(' second', 's').replace(' minutes', 'm').replace(' minute', 'm')
     .replace(' hours', 'h').replace(' hour', 'h').replace(' days', 'd').replace(' day', 'd');
 const KINDS = ['warn', 'timeout', 'untimeout', 'kick', 'ban', 'softban', 'unban'] as const;
-const HIST_WORD: Record<string, string> = { warn: 'Warned', timeout: 'Timed out', untimeout: 'Timeout ended', kick: 'Kicked', ban: 'Banned', softban: 'Softbanned', unban: 'Unbanned' };
+const HIST_WORD: Record<string, string> = { get warn() { return i18n.t('Warned'); }, get timeout() { return i18n.t('Timed out'); }, get untimeout() { return i18n.t('Timeout ended'); }, get kick() { return i18n.t('Kicked'); }, get ban() { return i18n.t('Banned'); }, get softban() { return i18n.t('Softbanned'); }, get unban() { return i18n.t('Unbanned'); } };
 
 /** The cases API's rows, newest first. An action this client does not know reads as itself and never crashes. */
 export function historyFromCases(rows: readonly ModCase[]): HistoryItem[] {

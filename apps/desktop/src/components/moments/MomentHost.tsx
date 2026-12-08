@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { celebrationReducedNow } from '../../utils/a11y/motionPrefs';
+import { spotlightBusy } from '../../utils/spotlight';
 import { createPortal } from 'react-dom';
 import { secureLocalStore } from '../../utils/secureLocalStore';
 import { pushEscapeLayer } from '../../utils/escapeStack';
@@ -94,6 +95,8 @@ export const MomentHost: React.FC<{ random?: () => number }> = ({ random }) => {
     const tryStart = useCallback((id: MomentId, serverId: string | null): 'played' | 'drop' | 'wait' => {
         const def: MomentDef = MOMENTS[id];
         if (playingRef.current) return 'wait';
+        // A self-opening celebration (Month One) is on screen: wait for it (utils/spotlight.ts).
+        if (spotlightBusy()) return 'wait';
         if (def.waitForIdle && !quiet()) return 'wait';
         if (!claimMoment(store, id, Date.now())) return 'drop';
         // A moment that stands in for another one (New Year's call fireworks vs

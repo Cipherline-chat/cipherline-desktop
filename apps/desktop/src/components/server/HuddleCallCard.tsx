@@ -18,6 +18,7 @@ import { motion } from 'framer-motion';
 import { MoreVertical } from 'lucide-react';
 import { EncryptedAvatar } from '../EncryptedAvatar';
 import { FlatIconBtn } from '../primitives/HoverActions';
+import { t } from '../../i18n';
 
 interface ParticipantLite {
     user_id: string;
@@ -112,10 +113,7 @@ export const HuddleCallCard: React.FC<Props> = ({
                     {name}
                 </div>
                 <div className="text-[10px] text-cl-faint truncate">
-                    {memberLimit != null
-                        ? `${participants.length}/${memberLimit} in call`
-                        : `${participants.length} in call`
-                    }{(startedByMe ?? canRename) ? ' · you started this' : ''}
+                    {(memberLimit != null ? ((startedByMe ?? canRename) ? t('{count}/{memberLimit} in call · you started this', { count: participants.length, memberLimit }) : t('{count}/{memberLimit} in call', { count: participants.length, memberLimit })) : ((startedByMe ?? canRename) ? t('{count} in call · you started this', { count: participants.length }) : t('{count} in call', { count: participants.length })))}
                 </div>
                 {endsNote && (
                     // A quiet, always-visible line (not only a hover tooltip) so it is
@@ -171,16 +169,15 @@ export const HuddleCallCard: React.FC<Props> = ({
                         data-testid="huddle-call-join-hint"
                         className="[grid-area:1/1] self-center px-1.5 py-[2px] rounded-md bg-cl-lume/15 text-cl-lume-text text-[10px] font-bold uppercase tracking-wider leading-none opacity-0 transition-opacity duration-150 group-hover/huddle:opacity-100 group-focus-within/huddle:opacity-100"
                     >
-                        Join
-                    </span>
+                        {t('Join')}</span>
                 )}
             </div>
 
             {/* More-options dot */}
             {onMoreClick && (
                 <FlatIconBtn
-                    title="More"
-                    aria-label="More"
+                    title={t('More')}
+                    aria-label={t('More')}
                     onClick={(e) => { e.stopPropagation(); onMoreClick(e); }}
                 >
                     <MoreVertical />

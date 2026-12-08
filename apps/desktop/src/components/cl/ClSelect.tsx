@@ -7,6 +7,7 @@ import { playIco } from '../../utils/clPhysics';
 import { computeSelectPlacement } from './selectPlacement';
 import { DRAG_THRESHOLD_PX, computeReorderDropIndex, applyReorderDrop } from './reorderMath';
 import { ClSearch } from './ClInput';
+import * as i18n from '../../i18n';
 
 export interface ClSelectOption<T extends string> {
     value: T;
@@ -281,13 +282,28 @@ export function ClSelect<T extends string>({
         return () => clearTimeout(t);
     }, [open]);
 
+    // The measurement must not depend on the cap we apply from it, or it loops
+    // until React gives up (React error 185, which took the whole app down from the
+    // Screen Lock timeout): a cap a fraction of a pixel short brings in a
+    // scrollbar, the scrollbar wraps a label, the taller content raises the
+    // cap, the scrollbar goes, and round again. So: measure with the cap lifted
+    // to the CSS maximum, round UP, and never re-run because of our own result.
+    // For the same reason the menu is uncapped (280) until measured: a scrollbar
+    // that appears under a too-small guess can keep itself there. Not keyed on
+    // the menu's position either: lifting the cap on every scroll would fight
+    // the menu's own scrolling.
+    const menuWidth = menuPos?.width;
     useLayoutEffect(() => {
         const el = menuRef.current;
         if (!menuMounted || !el || search) return;
-        // scrollHeight ignores the inline max-height cap; +2 for the border.
-        const h = Math.min(280, el.scrollHeight + 2);
-        if (h !== menuNatH) setMenuNatH(h);
-    }, [menuMounted, menuPos, options.length, menuNatH, search]);
+        const { maxHeight } = el.style;
+        const { scrollTop } = el;
+        el.style.maxHeight = '280px';
+        const h = Math.ceil(el.getBoundingClientRect().height);
+        el.style.maxHeight = maxHeight;
+        el.scrollTop = scrollTop;
+        if (h > 0) setMenuNatH(Math.min(280, h));
+    }, [menuMounted, menuWidth, options.length, search]);
 
     // Keep the fixed-position menu aligned when the user scrolls or resizes.
     useEffect(() => {
@@ -364,7 +380,7 @@ export function ClSelect<T extends string>({
     const announceMove = useCallback((v: T, newIndex: number) => {
         if (newIndex < 0) return;
         const name = reorder?.describeValue ? reorder.describeValue(v) : v;
-        setLiveMsg(`Moved ${name} to position ${newIndex + 1} of ${options.length}.`);
+        setLiveMsg(i18n.t('Moved {name} to position {value} of {count}.', { name, value: newIndex + 1, count: options.length }));
     }, [reorder, options.length]);
 
     const moveByKeyboard = useCallback((index: number, dir: -1 | 1) => {
@@ -538,14 +554,14 @@ export function ClSelect<T extends string>({
                     aria-expanded={open}
                     aria-label={ariaLabel}
                 >
-                    <span className={swapping ? 'swap' : undefined}>{selected ? (selected.triggerLabel ?? selected.label) : (placeholder ?? 'Select…')}</span>
+                    <span className={swapping ? 'swap' : undefined}>{selected ? (selected.triggerLabel ?? selected.label) : (placeholder ?? i18n.t('Select…'))}</span>
                     <Chev ref={chevRef} />
                 </button>
             </div>
             {menuMounted && menuPos && (() => {
                 const pl = computeSelectPlacement(
                     { top: menuPos.top, bottom: menuPos.bottom },
-                    search ? SEARCH_MENU_H : (menuNatH || Math.min(280, options.length * 38 + 14)),
+                    search ? SEARCH_MENU_H : (menuNatH || 280),
                     menuPos.vh,
                 );
                 return createPortal(
@@ -576,8 +592,8 @@ export function ClSelect<T extends string>({
                                     aria-controls={`${uid}-list`}
                                     aria-autocomplete="list"
                                     aria-activedescendant={hl >= win.start && hl < win.end ? `${uid}-o-${hl}` : undefined}
-                                    aria-label={search.ariaLabel ?? search.placeholder ?? 'Search'}
-                                    placeholder={search.placeholder ?? 'Search…'}
+                                    aria-label={search.ariaLabel ?? search.placeholder ?? i18n.t('Search')}
+                                    placeholder={search.placeholder ?? i18n.t('Search…')}
                                     value={query}
                                     onChange={(e) => setQuery(e.target.value)}
                                     onKeyDown={onSearchKey}
@@ -589,7 +605,7 @@ export function ClSelect<T extends string>({
                         {wrapList(<>
                         {search && shown.length === 0 && (
                             <div className="selm-empty" role="status">
-                                {search.emptyText ? search.emptyText(query) : `Nothing matches “${query.trim()}”.`}
+                                {search.emptyText ? search.emptyText(query) : i18n.t('Nothing matches “{query}”.', { query: query.trim() })}
                             </div>
                         )}
                         {reorder && (

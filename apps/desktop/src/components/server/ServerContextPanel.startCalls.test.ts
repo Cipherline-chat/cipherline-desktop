@@ -7,14 +7,14 @@
  * unit-tested in utils/startCallsGate.test.ts and the button's rendering in
  * HuddleButton.startCalls.test.ts.
  */
-import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
+import { readEn } from '../../test-support/enSource';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const src = readFileSync(join(here, 'ServerContextPanel.tsx'), 'utf8');
-const dashboard = readFileSync(join(here, '..', 'Dashboard.tsx'), 'utf8');
+const src = readEn(join(here, 'ServerContextPanel.tsx'));
+const dashboard = readEn(join(here, '..', 'Dashboard.tsx'));
 
 const between = (text: string, from: string, to: string) => {
     const a = text.indexOf(from);
@@ -66,7 +66,7 @@ describe('ServerContextPanel — START_CALLS gates', () => {
         const menu = between(src, 'const buildMoveToSubmenu = React.useCallback(', 'const buildCallParticipantMenu').block;
         expect(menu).toContain('listMoveDestinations({');
         expect(menu).toMatch(/canConnect,\s*canStartCalls,/);
-        const dests = readFileSync(join(here, '..', '..', 'utils', 'callMoveDestinations.ts'), 'utf8');
+        const dests = readEn(join(here, '..', '..', 'utils', 'callMoveDestinations.ts'));
         expect(dests).toContain('if (!input.canConnect(h.channel_id) || !input.canStartCalls(h.channel_id)) continue;');
         // The existing-call loop: CONNECT only.
         expect(dests).toMatch(/if \(!input\.canConnect\(c\.huddle_id\)\) continue;/);

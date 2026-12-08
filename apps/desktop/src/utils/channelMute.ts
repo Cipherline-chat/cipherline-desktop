@@ -22,17 +22,18 @@
  * That rule is applied in notificationDecision.decideChannelMessage.
  */
 
+import { t } from '../i18n';
 export type MuteDuration = '15m' | '1h' | '8h' | '24h' | 'forever';
 
 export interface MuteRecord { until: number | null }
 export type MuteMap = Record<string, MuteRecord>;
 
 export const MUTE_DURATIONS: ReadonlyArray<{ id: MuteDuration; label: string; ms: number | null }> = [
-    { id: '15m', label: 'For 15 minutes', ms: 15 * 60_000 },
-    { id: '1h', label: 'For 1 hour', ms: 60 * 60_000 },
-    { id: '8h', label: 'For 8 hours', ms: 8 * 60 * 60_000 },
-    { id: '24h', label: 'For 24 hours', ms: 24 * 60 * 60_000 },
-    { id: 'forever', label: 'Until I turn it back on', ms: null },
+    { id: '15m', get label() { return t('For 15 minutes'); }, ms: 15 * 60_000 },
+    { id: '1h', get label() { return t('For 1 hour'); }, ms: 60 * 60_000 },
+    { id: '8h', get label() { return t('For 8 hours'); }, ms: 8 * 60 * 60_000 },
+    { id: '24h', get label() { return t('For 24 hours'); }, ms: 24 * 60 * 60_000 },
+    { id: 'forever', get label() { return t('Until I turn it back on'); }, ms: null },
 ];
 
 export const mutesStoreKey = (userId: string): string => `cipherline_mutes_${userId}`;
@@ -108,6 +109,23 @@ export function serializeMuteMap(map: MuteMap): string {
     return JSON.stringify({ v: 1, mutes: map });
 }
 
+/** What a mute row is about. Each one has its own WHOLE phrase to translate:
+ *  this used to be `t('Mute {noun}', { noun })` with an English noun dropped
+ *  into the translated frame, which read "Silenciar Channel" in Spanish, and a
+ *  frame + noun can't take the case or gender many languages need anyway. */
+export type MuteNoun = 'Server' | 'Group' | 'Conversation' | 'Channel' | 'Category' | 'Sub-category';
+
+export function muteLabels(noun: MuteNoun): { mute: string; unmute: string } {
+    switch (noun) {
+        case 'Server': return { mute: t('Mute Server'), unmute: t('Unmute Server') };
+        case 'Group': return { mute: t('Mute Group'), unmute: t('Unmute Group') };
+        case 'Conversation': return { mute: t('Mute Conversation'), unmute: t('Unmute Conversation') };
+        case 'Channel': return { mute: t('Mute Channel'), unmute: t('Unmute Channel') };
+        case 'Category': return { mute: t('Mute Category'), unmute: t('Unmute Category') };
+        case 'Sub-category': return { mute: t('Mute Sub-category'), unmute: t('Unmute Sub-category') };
+    }
+}
+
 /** "Muted until 3:40 PM" / "Muted until you turn it back on". `formatClock` is
  *  injected (the shared a11y time formatter honouring the 12/24 h setting). A
  *  mute ending on a later calendar day names the day via `formatDay`. */
@@ -118,11 +136,11 @@ export function mutedHint(
     formatDay: (ms: number) => string = () => '',
 ): string | null {
     if (!rec || !isRecordLive(rec, now)) return null;
-    if (rec.until === null) return 'Muted until you turn it back on';
+    if (rec.until === null) return t('Muted until you turn it back on');
     const same = new Date(rec.until).toDateString() === new Date(now).toDateString();
     return same
-        ? `Muted until ${formatClock(rec.until)}`
-        : `Muted until ${formatDay(rec.until)} ${formatClock(rec.until)}`;
+        ? t('Muted until {until}', { until: formatClock(rec.until) })
+        : t('Muted until {until} {until2}', { until: formatDay(rec.until), until2: formatClock(rec.until) });
 }
 
 export interface ScopeData {

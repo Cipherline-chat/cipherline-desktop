@@ -1,11 +1,8 @@
 /* ── Card style editor (components/messageCard/CardStyleEditor.tsx) ───────
    "Glow in the deep": deep panels, hairline borders, lume for selection.
    A roomy, two-column editor under a real-width live preview.            */
-.cse-dialog { max-height: calc(100vh - 48px); display: flex; flex-direction: column; }
-.cse-dialog-head { padding: 2px 4px 12px; }
-.cse-dialog-head h3 { font-family: var(--cl-font-display); font-weight: 600; font-size: 20px; color: var(--cl-text); margin: 0; }
-.cse-dialog-head p { margin: 4px 0 0; font-size: 12.5px; color: var(--cl-muted); }
-.cse-dialog-foot { display: flex; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid rgb(var(--cl-bright-rgb) / .06); margin-top: 12px; }
+/* The dialog itself is the house frame (components/dialog/DialogFrame); it may use the whole window height, not the frame's 680px cap. */
+.mcard.dlg-card.cse-card { max-height: calc(100vh - 48px); }
 
 .cse { display: flex; flex-direction: column; gap: 12px; min-height: 0; flex: 1; }
 .cse-preview {
@@ -133,8 +130,7 @@
    room; the preview stays usable at a smaller height and scrolls. */
 @media (max-height: 820px) {
   .cse-preview { max-height: 150px; padding: 10px 12px; }
-  .cse-dialog-head { padding-bottom: 8px; }
-  .cse-dialog-head p { display: none; }
+  .mcard.dlg-card.cse-card .dlg-subtitle { display: none; }
 }
 
 /* Settings: Appearance, Message styles (MessageStylesSettings.tsx) */

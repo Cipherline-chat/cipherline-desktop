@@ -23,6 +23,7 @@
  */
 
 import { isStartCallsDenied, START_CALLS_DENIED_MESSAGE } from './startCallsGate';
+import * as i18n from '../i18n';
 
 /**
  * - idle        no call and no join in flight
@@ -189,12 +190,17 @@ interface HttpishError {
 }
 
 const DEFAULT_MESSAGE: Record<CallJoinKind, string> = {
-    'voice': "Couldn't join the voice channel — check your network and try again.",
-    'huddle-spawn': "Couldn't start the call — check your network and try again.",
-    'huddle-join': "Couldn't join the call — check your network and try again.",
-    'dm-start': "Couldn't start the call — check your network and try again.",
-    'dm-join': 'Cannot connect. The call might have ended.',
+    get 'voice'() { return i18n.t('Couldn\'t join the voice channel — check your network and try again.'); },
+    get 'huddle-spawn'() { return i18n.t('Couldn\'t start the call — check your network and try again.'); },
+    get 'huddle-join'() { return i18n.t('Couldn\'t join the call — check your network and try again.'); },
+    get 'dm-start'() { return i18n.t('Couldn\'t start the call — check your network and try again.'); },
+    get 'dm-join'() { return i18n.t('Cannot connect. The call might have ended.'); },
 };
+
+/** The API's `CALL_SERVER_UNSUPPORTED` refusal (calls/call-servers.service.ts). */
+export function isCallServerUnsupported(err: unknown): boolean {
+    return (err as { response?: { data?: { code?: unknown } } } | null)?.response?.data?.code === 'CALL_SERVER_UNSUPPORTED';
+}
 
 export function describeCallJoinFailure(err: unknown, kind: CallJoinKind): CallJoinFailure {
     const e = (err ?? {}) as HttpishError;
@@ -208,12 +214,16 @@ export function describeCallJoinFailure(err: unknown, kind: CallJoinKind): CallJ
         const raw = e.response?.headers?.['retry-after'];
         const secs = Math.max(1, parseInt(typeof raw === 'string' || typeof raw === 'number' ? String(raw) : '10', 10) || 10);
         return {
-            toast: { kind: 'warning', title: 'Slow down', message: `Too many call attempts — try again in ${secs}s.` },
+            toast: { kind: 'warning', title: i18n.t('Slow down'), message: i18n.t('Too many call attempts — try again in {secs}s.', { secs }) },
             cooldownMs: secs * 1000,
         };
     }
+    // A 409 that is NOT the multi-device claim: the call lives on a call server this build was not made to reach.
+    if (isCallServerUnsupported(err)) {
+        return { toast: { kind: 'warning', title: i18n.t('Update to join'), message: i18n.t('This call is on a call server your version of Cipherline can\'t reach yet. Update the app to join.') } };
+    }
     if (status === 409) {
-        return { toast: { kind: 'info', title: 'Answered elsewhere', message: 'This call was already joined from your other device.' } };
+        return { toast: { kind: 'info', title: i18n.t('Answered elsewhere'), message: i18n.t('This call was already joined from your other device.') } };
     }
     // START_CALLS refused (server body `code: 'missing_permission'`). The
     // start button is already disabled for this, so this is the fallback for
@@ -222,8 +232,8 @@ export function describeCallJoinFailure(err: unknown, kind: CallJoinKind): CallJ
         return {
             toast: {
                 kind: 'error',
-                title: "Can't start a call",
-                message: `${START_CALLS_DENIED_MESSAGE}. You can still join a call someone else has started.`,
+                title: i18n.t('Can\'t start a call'),
+                message: i18n.t('{START_CALLS_DENIED_MESSAGE}. You can still join a call someone else has started.', { START_CALLS_DENIED_MESSAGE }),
             },
         };
     }
@@ -231,17 +241,17 @@ export function describeCallJoinFailure(err: unknown, kind: CallJoinKind): CallJ
         return {
             toast: {
                 kind: 'error',
-                title: 'Call connection failed',
+                title: i18n.t('Call connection failed'),
                 message: kind === 'voice'
-                    ? "You don't have permission to join this voice channel."
-                    : "You don't have permission to join this call.",
+                    ? i18n.t('You don\'t have permission to join this voice channel.')
+                    : i18n.t('You don\'t have permission to join this call.'),
             },
         };
     }
     if (status === 404 || status === 410) {
-        return { toast: { kind: 'error', title: 'Call connection failed', message: 'That call has ended.' } };
+        return { toast: { kind: 'error', title: i18n.t('Call connection failed'), message: i18n.t('That call has ended.') } };
     }
-    return { toast: { kind: 'error', title: 'Call connection failed', message: DEFAULT_MESSAGE[kind] } };
+    return { toast: { kind: 'error', title: i18n.t('Call connection failed'), message: DEFAULT_MESSAGE[kind] } };
 }
 
 // ── Timing: where did the join's time go? ───────────────────────────────────

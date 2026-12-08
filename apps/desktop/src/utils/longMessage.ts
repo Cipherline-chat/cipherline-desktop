@@ -29,6 +29,7 @@
  * ~1k-character rules posts and lists collapse; it was removed on request, so a
  * tall message under 3 000 characters always shows in full.
  */
+import { t } from '../i18n';
 export const LONG_MESSAGE_THRESHOLD = 3_000;
 /** Target preview length when collapsed. */
 export const LONG_MESSAGE_PREVIEW_CHARS = 700;
@@ -166,8 +167,8 @@ export function longMessageStats(text: string): LongMessageStats {
 
 /** "Long message · 12,345 characters · ~3 min read" (and "· 64 lines" first for a message long by lines) */
 export function longMessageLabel(stats: LongMessageStats): string {
-    const lines = stats.lines !== undefined ? `${stats.lines.toLocaleString('en-US')} lines · ` : '';
-    return `Long message · ${lines}${stats.chars.toLocaleString('en-US')} characters · ~${stats.minutes} min read`;
+    const lines = stats.lines !== undefined ? t('{lines} lines ·', { lines: stats.lines.toLocaleString('en-US') }) + ' ' : '';
+    return t('Long message · {lines}{chars} characters · ~{minutes} min read', { lines, chars: stats.chars.toLocaleString('en-US'), minutes: stats.minutes });
 }
 
 /**

@@ -54,6 +54,8 @@ function existing(): BlueprintV1 {
             ],
         },
         safety: { level: 'strict', overrides: {}, rules: [] },
+        // a warning ladder of its own, different from the template's (the "Keep yours / Use the template's" the owner tested)
+        moderation: { ladder: { enabled: true, warn_expiry_days: 30, steps: [{ count: 2, within_days: 7, action: 'timeout', duration_s: 600 }] } },
     };
 }
 const resolveSafety = (level: string) => (level === 'strict'
@@ -78,6 +80,8 @@ const api: BlueprintApi = {
     undo: async () => ({ ok: true, removed: {}, kept: { channels: 0, categories: 0 } }),
     applies: async () => [{ id: 'ap0', kind: 'apply', title: 'Study group', source: 'study@1.0.0', snapshot_id: 's0', created_at: new Date(Date.now() - 36e5).toISOString(), undone_at: null, undo_until: new Date(Date.now() + 6 * 864e5).toISOString(), can_undo: true }],
     exportDescribed: async () => existing(),
+    // the live channel list: "Channels" drawn as a divider category, and a divider between #general and #memes
+    channelLayout: async () => ({ categories: [{ category_id: 'k1', header_style: 'label', header_color: '#7aa2ff' }], dividers: [{ divider_id: 'dv1', parent_category_id: 'k1', position: 1500, style: 'dots', label: null, color: null }] }),
     pinCard: async () => undefined,
 };
 const server = { server_id: 'srv', name: 'Night Owls' };

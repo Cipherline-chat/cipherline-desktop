@@ -6,6 +6,7 @@ import { AUTOMATION_NOTICE_EVENT, type AutomationNoticeDetail } from '../../../u
 import { NoticeDeduper, actorIsOther, buildNoticeVars, resolveNotice, serverCardGate, type ResolvedNotice } from '../../../utils/automationNotices';
 import { loadServerTemplate } from '../../../utils/serverTemplatesIo';
 import '../../../styles/mod-build3b.css';
+import * as i18n from '../../../i18n';
 
 interface Shown extends ResolvedNotice { key: number; serverId: string }
 
@@ -108,13 +109,13 @@ export const AutomationNoticeHost: React.FC<AutomationNoticeHostProps> = ({ toke
 
     if (shown.length === 0) return null;
     return (
-        <div className="anh" role="region" aria-label="Notices from your servers" data-testid="anh">
+        <div className="anh" role="region" aria-label={i18n.t('Notices from your servers')} data-testid="anh">
             {shown.map(n => (
                 <div key={n.key} className="anh-card" role="status" data-testid="anh-card">
                     <p className="anh-title">{n.title}</p>
                     <p className="anh-body">{n.text}</p>
                     <div className="anh-foot">
-                        <button type="button" className="mk-iconbtn" aria-label={`Dismiss: ${n.title}`} onClick={() => setShown(s => s.filter(x => x.key !== n.key))}><X size={15} /></button>
+                        <button type="button" className="mk-iconbtn" aria-label={i18n.t('Dismiss: {nTitle}', { nTitle: n.title })} onClick={() => setShown(s => s.filter(x => x.key !== n.key))}><X size={15} /></button>
                     </div>
                 </div>
             ))}

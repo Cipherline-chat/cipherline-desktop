@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Pin } from 'lucide-react';
 import { listInfoCards, stripTitle, type InfoCardRef } from '../../utils/infoCards';
 import '../../styles/server-menu.css';
+import { tx } from '../../i18n';
 
 /**
  * The welcome card, shown ONCE (UX round 2026-12-02, screen 08). A channel's pinned info card is an ordinary message that is ALSO
@@ -30,9 +31,7 @@ export function usePinnedCard(serverId: string | null, channelId: string | null,
 export const PinnedCardStub: React.FC<{ content: unknown; position: 'top' | 'bottom' }> = ({ content, position }) => (
     <div className="pcs" role="note" data-testid="pinned-card-stub">
         <Pin size={13} aria-hidden="true" />
-        <span className="pcs-title">{stripTitle(content)}</span>{' '}
-        {/* The space keeps the sentence whole for a screen reader; the flex gap does the visual spacing. */}
-        <span className="pcs-where">{position === 'bottom' ? 'is pinned below the messages' : 'is pinned at the top of this channel'}</span>
+        {(position === 'bottom' ? tx('<span>{stripTitle}</span> <span2>is pinned below the messages</span2>', { stripTitle: stripTitle(content) }, { span: (chunks) => <span className="pcs-title">{chunks}</span>, span2: (chunks) => <span className="pcs-where">{chunks}</span> }) : tx('<span>{stripTitle}</span> <span2>is pinned at the top of this channel</span2>', { stripTitle: stripTitle(content) }, { span: (chunks) => <span className="pcs-title">{chunks}</span>, span2: (chunks) => <span className="pcs-where">{chunks}</span> }))}
     </div>
 );
 

@@ -8,6 +8,7 @@
  * against someone who can copy files from this machine's disk.
  */
 
+import { t } from '../i18n';
 export type KeyProtectionLevel = 'os_keystore' | 'obfuscated' | 'plaintext' | 'unknown';
 export type KeyProtectionReason = 'backend' | 'legacy_wrap' | 'no_keystore' | null;
 
@@ -23,19 +24,19 @@ const KEYRING_HOWTO =
 export function keyProtectionNoticeCopy(level: KeyProtectionLevel, reason: KeyProtectionReason): KeyProtectionNoticeCopy | null {
     if (level === 'plaintext') {
         return {
-            title: 'No system keyring found',
+            title: t('No system keyring found'),
             body: 'Your messages are still end-to-end encrypted, but the key that protects Cipherline\'s data on this computer is stored unprotected on disk. ' + KEYRING_HOWTO,
         };
     }
     if (level === 'obfuscated' && reason === 'legacy_wrap') {
         return {
-            title: 'Your local key predates your keyring',
-            body: 'Your messages are still end-to-end encrypted. The key that protects Cipherline\'s data on this computer was saved before a system keyring was available, so it is only obscured, not keyring-protected. Moving it into the keyring is not automatic yet.',
+            title: t('Your local key predates your keyring'),
+            body: t('Your messages are still end-to-end encrypted. The key that protects Cipherline\'s data on this computer was saved before a system keyring was available, so it is only obscured, not keyring-protected. Moving it into the keyring is not automatic yet.'),
         };
     }
     if (level === 'obfuscated') {
         return {
-            title: 'Your system keyring isn\'t being used',
+            title: t('Your system keyring isn\'t being used'),
             body: 'Your messages are still end-to-end encrypted, but the key that protects Cipherline\'s data on this computer is only obscured, not keyring-protected. ' + KEYRING_HOWTO,
         };
     }

@@ -4,6 +4,7 @@ import { useClTooltip } from '../cl/useClTooltip';
 import { KEEP_FULL_QUALITY_HINT, lighterNoticeCopy, shareFallbackNotice, type ShareFallbackNotice } from '../../utils/shareFallbackNotice';
 import { useShareFallbackNotice } from '../../hooks/useShareFallbackNotice';
 import type { ChromeInsets } from './videoRectChrome';
+import { t, tDynamic } from '../../i18n';
 
 /**
  * The note on a watched screen share while the loss fallback (utils/shareLossFallback.ts)
@@ -27,7 +28,7 @@ export const FALLBACK_NOTE_TOP_OFFSET_PX = 40;
 
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 const KeepFullQualityButton = ({ onKeep }: { onKeep: () => void }) => {
-    const { anchorProps, tooltip } = useClTooltip(KEEP_FULL_QUALITY_HINT, { preferred: 'bottom', wide: true });
+    const { anchorProps, tooltip } = useClTooltip(tDynamic(KEEP_FULL_QUALITY_HINT), { preferred: 'bottom', wide: true });
     const { ref, onPointerDown, ...handlers } = anchorProps;
     // Described always, not only while the tooltip is open: a screen reader hears the cost on focus.
     const hintId = React.useId();
@@ -46,9 +47,8 @@ const KeepFullQualityButton = ({ onKeep }: { onKeep: () => void }) => {
                 onContextMenu={stop}
                 className="shrink-0 pointer-events-auto rounded-md px-2 py-0.5 bg-pure-white/10 text-pure-white text-[11px] font-semibold whitespace-nowrap hover:bg-pure-white/20 active:bg-pure-white/25 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-lume"
             >
-                Keep full quality
-            </button>
-            <span id={hintId} className="sr-only">{KEEP_FULL_QUALITY_HINT}</span>
+                {t('Keep full quality')}</button>
+            <span id={hintId} className="sr-only">{tDynamic(KEEP_FULL_QUALITY_HINT)}</span>
             {tooltip}
         </>
     );
@@ -74,7 +74,7 @@ export const ShareFallbackNote = ({ notice, insets, onKeep, onDismiss }: ShareFa
             {copy && (
                 <div
                     role="group"
-                    aria-label="Stream quality"
+                    aria-label={t('Stream quality')}
                     data-share-fallback="lighter"
                     className="cl-share-fallback-note flex items-center gap-2 max-w-full bg-pure-black/55 backdrop-blur-sm rounded-lg pl-3 pr-1.5 py-1.5"
                 >
@@ -84,8 +84,8 @@ export const ShareFallbackNote = ({ notice, insets, onKeep, onDismiss }: ShareFa
                     <KeepFullQualityButton onKeep={onKeep} />
                     <button
                         type="button"
-                        aria-label="Dismiss"
-                        title="Dismiss"
+                        aria-label={t('Dismiss')}
+                        title={t('Dismiss')}
                         data-testid="share-fallback-dismiss"
                         onClick={e => { e.stopPropagation(); onDismiss(); }}
                         onPointerDown={stop}
@@ -104,7 +104,7 @@ export const ShareFallbackNote = ({ notice, insets, onKeep, onDismiss }: ShareFa
                     className="cl-share-fallback-restored flex items-center gap-2 bg-pure-black/55 backdrop-blur-sm rounded-lg px-3 py-1.5"
                 >
                     <Check className="w-3.5 h-3.5 text-cl-lume-text shrink-0" aria-hidden="true" />
-                    <span className="text-pure-white/90 text-xs font-medium whitespace-nowrap">Back to full quality</span>
+                    <span className="text-pure-white/90 text-xs font-medium whitespace-nowrap">{t('Back to full quality')}</span>
                 </div>
             )}
         </div>

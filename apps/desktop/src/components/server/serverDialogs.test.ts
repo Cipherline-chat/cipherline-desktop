@@ -472,6 +472,20 @@ describe('InvitePreviewModal', () => {
         expect(axiosMock.post).not.toHaveBeenCalled();
     });
 
+    it('an invite to a server that turned you down (in the last day) opens on the turned-down card, not Join', async () => {
+        ready();
+        waitingStore.set([{ id: 'req-9', serverId: 's-1', serverName: 'Game night', since: null, status: 'denied', decidedAt: Date.now() }]);
+        await mount();
+        const card = document.querySelector('[data-testid="join-waiting"]')!;
+        expect(document.querySelector('.dlg-title')?.textContent).toBe('Game night didn’t accept your request this time');
+        // The exact moment the API takes a new ask (24 h after the decision), never a vague "after 24 hours".
+        expect(card.textContent).toMatch(/You can ask again with an invite after .*\d{1,2}:\d{2}/);
+        expect(card.textContent).not.toContain('after 24 hours');
+        expect(footerLabels()).toEqual(['Close']);
+        expect(document.querySelector('form')).toBeNull();
+        expect(axiosMock.post).not.toHaveBeenCalled();
+    });
+
     it('Cancel my request withdraws it, drops the rail tile and closes', async () => {
         ready();
         waitingStore.set([{ id: 'req-9', serverId: 's-1', serverName: 'Game night', since: null }]);

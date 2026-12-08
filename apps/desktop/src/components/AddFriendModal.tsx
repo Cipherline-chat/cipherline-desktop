@@ -13,6 +13,7 @@ import { DialogHeader, DialogBody, DialogFooter, DialogError, DialogOk, DialogFi
 import { nudges } from '../utils/firstWeekNudgeStore';
 import { isOwnTag, requestMoment } from '../utils/moments';
 import { SELF_FRIEND_ERRORS, pickRotating } from '../utils/eggPools';
+import { t, tx } from '../i18n';
 
 interface AddFriendModalProps {
     onClose: () => void;
@@ -35,12 +36,12 @@ export const AddFriendModal: React.FC<AddFriendModalProps> = ({ onClose }) => {
         e.preventDefault();
         const input = username.trim();
         if (!input) {
-            setError('Please enter a username');
+            setError(t('Please enter a username'));
             return;
         }
         const parsed = parseUserTag(input);
         if (!parsed) {
-            setError('Format: Username#1234');
+            setError(t('Format: Username#1234'));
             return;
         }
         // Your own tag: never sent (the server would only refuse it). The
@@ -63,7 +64,7 @@ export const AddFriendModal: React.FC<AddFriendModalProps> = ({ onClose }) => {
                 headers: { Authorization: `Bearer ${token}` }
             });
             nudges.notify({ kind: 'friend_request_sent' });
-            setSuccess(`Friend request sent to ${input}!`);
+            setSuccess(t('Friend request sent to {input}!', { input }));
             setUsername('');
             setTimeout(() => { handleClose(); }, 1500);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
@@ -71,29 +72,29 @@ export const AddFriendModal: React.FC<AddFriendModalProps> = ({ onClose }) => {
             const d = err?.response?.data;
             // A server-imposed pause (newcomer wait / lockdown): a calm hint inside the dialog, never a bare error (SPEC 9.3 rows 13, 13a).
             if (d?.code === 'FRIEND_REQUEST_SERVER_RESTRICTED') setPause(friendPauseView(d, parsed.username, Date.now()));
-            else setError(d?.message || 'Failed to send friend request');
+            else setError(d?.message || t('Failed to send friend request'));
         } finally {
             setIsSending(false);
         }
     };
 
     return (
-        <ClModal open={!closing} onClose={handleClose} width={440} label="Add a friend" cardClassName="dlg-card">
+        <ClModal open={!closing} onClose={handleClose} width={440} label={t('Add a friend')} cardClassName="dlg-card">
             <form onSubmit={handleSendRequest} className="dlg-form" noValidate>
                 <DialogHeader
                     tone={success ? 'ok' : 'default'}
                     icon={success ? <CheckCircle2 size={19} strokeWidth={2.2} /> : <UserPlus size={19} strokeWidth={2.2} />}
-                    title="Add a friend"
-                    subtitle="Send a request using their full tag."
+                    title={t('Add a friend')}
+                    subtitle={t('Send a request using their full tag.')}
                 />
                 <DialogBody>
-                    <DialogField label="Their tag" htmlFor="add-friend-tag" help={<>Looks like <b style={{ color: 'var(--cl-text, var(--cl-text))' }}>Username#1234</b></>}>
+                    <DialogField label={t('Their tag')} htmlFor="add-friend-tag" help={<>{tx('Looks like <b>Username#1234</b>', undefined, { b: (chunks) => <b style={{ color: 'var(--cl-text, var(--cl-text))' }}>{chunks}</b> })}</>}>
                         <ClInput
                             id="add-friend-tag"
                             type="text"
                             value={username}
                             onChange={e => { setUsername(e.target.value); setError(null); setPause(null); }}
-                            placeholder="Username#1234"
+                            placeholder={t('Username#1234')}
                             autoFocus
                             autoComplete="off"
                             spellCheck={false}
@@ -110,13 +111,11 @@ export const AddFriendModal: React.FC<AddFriendModalProps> = ({ onClose }) => {
                 )}
                 {error && <DialogError>{error}</DialogError>}
                 {success && <DialogOk>{success}</DialogOk>}
-                <DialogFooter hint={<><Bell size={13} /><span>They&rsquo;ll be notified</span></>}>
+                <DialogFooter hint={<><Bell size={13} /><span>{t('They’ll be notified')}</span></>}>
                     <ClButton type="button" variant="ghost" size="sm" disabled={isSending} onClick={handleClose}>
-                        Cancel
-                    </ClButton>
+                        {t('Cancel')}</ClButton>
                     <ClButton type="submit" size="sm" disabled={isSending || !username.trim() || !!success || pauseBlocksSend} loading={isSending}>
-                        Send request
-                    </ClButton>
+                        {t('Send request')}</ClButton>
                 </DialogFooter>
             </form>
         </ClModal>

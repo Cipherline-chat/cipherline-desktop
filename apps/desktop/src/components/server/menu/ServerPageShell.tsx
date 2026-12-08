@@ -4,9 +4,10 @@ import { ClButton, ClModal } from '../../cl';
 import { ServerIcon } from '../ServerIcon';
 import type { ServerInfo } from '../../../hooks/useServers';
 import '../../../styles/server-menu.css';
+import { t } from '../../../i18n';
 
 /**
- * The frame every server-menu page shares (Server guide, Roles, Leaderboard & my activity): the standard Cipherline pop-up (ClModal:
+ * The frame every server-menu page shares (Server guide, Roles, Leaderboard): the standard Cipherline pop-up (ClModal:
  * focus trap, Escape, focus back to the opener), headed by the server's own icon, the page title and the server's name, with one
  * scrolling body. Same header as the member's Notifications / My profile here / Storage pages, so the menu's pages read as one set.
  *
@@ -38,7 +39,8 @@ export const ServerPageShell: React.FC<{
         <ClModal
             open={open}
             onClose={onClose}
-            width={600}
+            // The leaderboard's podium and rows need a little more room than the reading pages.
+            width={pageKey === 'activity' ? 680 : 600}
             label={`${title}, ${server.name}`}
             // Open on the page title, not the Close button: focusing Close from the keyboard showed its tooltip over the page, and the
             // tooltip took the first Escape (owner, 2026-12-03, Server guide). Tab still reaches Close next.
@@ -60,7 +62,7 @@ export const ServerPageShell: React.FC<{
                         <h2 ref={titleRef} tabIndex={-1} className="spg-title" data-testid="server-page-title">{title}</h2>
                         <div className="spg-sub">{subtitle ?? server.name}</div>
                     </div>
-                    <ClButton icon onClick={onClose} variant="ghost" size="sm" tooltip="Close" ariaLabel="Close">
+                    <ClButton icon onClick={onClose} variant="ghost" size="sm" tooltip={t('Close')} ariaLabel={t('Close')}>
                         <X size={15} />
                     </ClButton>
                 </div>

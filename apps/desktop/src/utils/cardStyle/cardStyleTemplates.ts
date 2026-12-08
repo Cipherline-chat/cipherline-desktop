@@ -14,6 +14,7 @@
  * whatever the viewer's theme.
  */
 import type { CardStyle } from '@cipherline/shared';
+import * as i18n from '../../i18n';
 
 export interface CardStyleTemplate {
     id: string;
@@ -27,8 +28,8 @@ export interface CardStyleTemplate {
 export const CARD_STYLE_TEMPLATES: readonly CardStyleTemplate[] = [
     {
         id: 'rules',
-        label: 'Rules',
-        hint: 'A gradient frame, a centred title and room to read',
+        get label() { return i18n.t('Rules'); },
+        get hint() { return i18n.t('A gradient frame, a centred title and room to read'); },
         sample: '# Server rules\n1. **Be kind.** Disagree with ideas, not people.\n2. No spam or self-promo outside #showcase.\n3. Keep it safe for work. ||Yes, that includes memes.||\n\nFull guidelines: [cipherline.chat/guidelines](https://cipherline.chat)',
         style: {
             v: 1,
@@ -42,8 +43,8 @@ export const CARD_STYLE_TEMPLATES: readonly CardStyleTemplate[] = [
     },
     {
         id: 'announcement',
-        label: 'Announcement',
-        hint: 'Indigo into teal, centred, with a soft glow and a slow drift',
+        get label() { return i18n.t('Announcement'); },
+        get hint() { return i18n.t('Indigo into teal, centred, with a soft glow and a slow drift'); },
         sample: '[large]v0.2 is here[/large]\nMessage styles, rules cards and faster sync.\nUpdate from Settings → Advanced.',
         style: {
             v: 1,
@@ -60,8 +61,8 @@ export const CARD_STYLE_TEMPLATES: readonly CardStyleTemplate[] = [
     },
     {
         id: 'info',
-        label: 'Info / FAQ',
-        hint: 'A blue info card with a stripe',
+        get label() { return i18n.t('Info / FAQ'); },
+        get hint() { return i18n.t('A blue info card with a stripe'); },
         sample: '**How do I verify someone?**\nOpen their profile → Safety number, and compare it in person or on a call.',
         style: {
             v: 1,
@@ -74,8 +75,8 @@ export const CARD_STYLE_TEMPLATES: readonly CardStyleTemplate[] = [
     },
     {
         id: 'welcome',
-        label: 'Welcome',
-        hint: 'Violet dusk, centred, with a passing shimmer',
+        get label() { return i18n.t('Welcome'); },
+        get hint() { return i18n.t('Violet dusk, centred, with a passing shimmer'); },
         sample: '[large]Welcome in 👋[/large]\nSay hi in #introductions and grab your roles in #roles.',
         style: {
             v: 1,
@@ -90,8 +91,8 @@ export const CARD_STYLE_TEMPLATES: readonly CardStyleTemplate[] = [
     },
     {
         id: 'notice',
-        label: 'Warning / Notice',
-        hint: 'Amber, with a heavier top rule',
+        get label() { return i18n.t('Warning / Notice'); },
+        get hint() { return i18n.t('Amber, with a heavier top rule'); },
         sample: '**Maintenance tonight** 22:00-22:30 UTC.\nVoice may drop for a minute.',
         style: {
             v: 1,
@@ -104,8 +105,8 @@ export const CARD_STYLE_TEMPLATES: readonly CardStyleTemplate[] = [
     },
     {
         id: 'event',
-        label: 'Event',
-        hint: 'A deep stage with a gold double rule',
+        get label() { return i18n.t('Event'); },
+        get hint() { return i18n.t('A deep stage with a gold double rule'); },
         sample: '## Game night\nFriday 8 PM CT in #lounge-voice. Bring snacks.',
         style: {
             v: 1,
@@ -120,8 +121,8 @@ export const CARD_STYLE_TEMPLATES: readonly CardStyleTemplate[] = [
     },
     {
         id: 'success',
-        label: 'Success',
-        hint: 'Bot-style: a green stripe for "it worked"',
+        get label() { return i18n.t('Success'); },
+        get hint() { return i18n.t('Bot-style: a green stripe for "it worked"'); },
         sample: '✓ Deploy passed · api 76dbcc7 → staging in 3m 12s',
         style: {
             v: 1,
@@ -134,8 +135,8 @@ export const CARD_STYLE_TEMPLATES: readonly CardStyleTemplate[] = [
     },
     {
         id: 'failure',
-        label: 'Failure',
-        hint: 'Bot-style: a red stripe for "it broke"',
+        get label() { return i18n.t('Failure'); },
+        get hint() { return i18n.t('Bot-style: a red stripe for "it broke"'); },
         sample: '✕ Build failed · desktop #1842\n`apps/desktop` typecheck: 2 errors',
         style: {
             v: 1,

@@ -92,6 +92,19 @@ describe('near trail: a failed own-device transfer, as the report will show it',
         ]);
     });
 
+    it('records why no offered address was on-link as a closed word, and drops anything else', () => {
+        const { trail, text } = rig();
+        trail.onState({ role: 'own_receiver', state: 'proving_lan', diag: { dialAttempts: 0, sameSubnet: false, lanResult: 'off_link', lanFail: 'different_network', offerShape: 'other_subnet' } });
+        trail.onState({ role: 'own_receiver', state: 'failed', seq: 2, diag: { dialAttempts: 1, sameSubnet: true, lanResult: 'unreachable', lanFail: 'not_found', offerShape: '192.168.1.5' } });
+        expect(text()).toEqual([
+            'near:state role=receiver state=proving_lan',
+            'near:lan same_subnet=0 dials=0 result=off_link fail=different_network shape=other_subnet',
+            'near:state role=receiver state=failed',
+            'near:lan same_subnet=1 dials=1 result=unreachable fail=not_found shape=other',
+            'near:outcome role=receiver state=failed',
+        ]);
+    });
+
     it('a cause or code this build does not know becomes `other`, and a helper that died is an outcome with its code', () => {
         const { trail, text } = rig();
         trail.onState({ role: 'own_receiver', state: 'failed', diag: { dialAttempts: 0, cause: 'a_cause_from_the_future' }, error: { code: 'http_500_for_dawson', message: 'x' } });

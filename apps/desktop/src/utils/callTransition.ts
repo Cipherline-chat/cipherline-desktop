@@ -33,6 +33,7 @@
 
 import { DisconnectReason } from 'livekit-client';
 import { mapDisconnectReasonToUserMessage, type DisconnectMessage } from './callDisconnectReasons';
+import * as i18n from '../i18n';
 
 export type CallTransitionKind = 'move' | 'disconnect';
 
@@ -185,26 +186,32 @@ export function parseForceDisconnect(data: unknown): Omit<ForceDisconnectEvent, 
     const channel_id = asId(d.channel_id);
     if (!call_id || !channel_id) return null;
     const by = typeof d.by_name === 'string' ? d.by_name.slice(0, 64) : undefined;
-    // Only the one known reason is honoured; anything else is a plain disconnect.
-    const reason = d.reason === CALL_ENDED_BY_CREATOR ? CALL_ENDED_BY_CREATOR : undefined;
+    // Only the known reasons are honoured; anything else is a plain disconnect.
+    const reason = d.reason === CALL_ENDED_BY_CREATOR ? CALL_ENDED_BY_CREATOR
+        : d.reason === CALL_ENDED_FOR_EVERYONE ? CALL_ENDED_FOR_EVERYONE
+        : undefined;
     return reason ? { call_id, channel_id, by_name: by, reason } : { call_id, channel_id, by_name: by };
 }
 
 // ── Messages ─────────────────────────────────────────────────────────────────
 
 /** Fallback when nobody can name the moderator. */
-export const UNKNOWN_MODERATOR_LABEL = 'a moderator';
+export const UNKNOWN_MODERATOR_LABEL = i18n.msg('a moderator');
 
 /** `huddle:force_disconnect.reason` when the call's CREATOR left with "end the
  *  call for everyone when I leave" on (not a moderator action). */
 export const CALL_ENDED_BY_CREATOR = 'creator_left';
+
+/** `huddle:force_disconnect.reason` when someone ended the call for everyone
+ *  by hand (the starter, or a member who may manage the Calls channel). */
+export const CALL_ENDED_FOR_EVERYONE = 'ended';
 
 export interface ForceDisconnectEvent {
     call_id: string;
     channel_id: string;
     by_name?: string;
     /** Absent = a moderator disconnected us. */
-    reason?: typeof CALL_ENDED_BY_CREATOR;
+    reason?: typeof CALL_ENDED_BY_CREATOR | typeof CALL_ENDED_FOR_EVERYONE;
     /** Client-side re-fire token (Date.now()); one per received event. */
     nonce: number;
 }
@@ -212,11 +219,11 @@ export interface ForceDisconnectEvent {
 /** The notice shown to a member a moderator disconnected. Deliberately not
  *  "kicked" / "removed": it is neither, and they can rejoin at once. */
 export function disconnectedToast(byName: string | undefined): { kind: 'info'; title: string; message: string } {
-    const who = typeof byName === 'string' && byName.trim() ? byName.trim() : UNKNOWN_MODERATOR_LABEL;
+    const who = typeof byName === 'string' && byName.trim() ? byName.trim() : i18n.tDynamic(UNKNOWN_MODERATOR_LABEL);
     return {
         kind: 'info',
-        title: 'Disconnected from call',
-        message: `You were disconnected from the call by ${who}.`,
+        title: i18n.t('Disconnected from call'),
+        message: i18n.t('You were disconnected from the call by {who}.', { who }),
     };
 }
 
@@ -225,13 +232,19 @@ export function disconnectedToast(byName: string | undefined): { kind: 'info'; t
  *  anything TO this member, the call is simply over. */
 export function callEndedByCreatorToast(byName: string | undefined): { kind: 'info'; title: string; message: string } {
     const who = typeof byName === 'string' && byName.trim() ? byName.trim() : 'The person who started it';
-    return { kind: 'info', title: 'Call ended', message: `${who} ended the call.` };
+    return { kind: 'info', title: i18n.t('Call ended'), message: i18n.t('{who} ended the call.', { who }) };
+}
+
+/** The notice shown when someone ended the call for everyone by hand. */
+export function callEndedForEveryoneToast(byName: string | undefined): { kind: 'info'; title: string; message: string } {
+    const who = typeof byName === 'string' && byName.trim() ? byName.trim() : '';
+    return { kind: 'info', title: i18n.t('Call ended'), message: who ? i18n.t('{who} ended the call for everyone.', { who }) : i18n.t('The call was ended for everyone.') };
 }
 
 /** Title for a connection failure of a call we were MOVED into. */
 export function moveFailureTitle(callName: string | undefined): string {
     const n = typeof callName === 'string' ? callName.trim() : '';
-    return `Couldn't move you to ${n || 'the call'}`;
+    return i18n.t('Couldn\'t move you to {value}', { value: n || 'the call' });
 }
 
 /**
@@ -416,10 +429,49 @@ export function runForceDisconnect(
     ports.playLeaveCue();
     ports.toast(ev.reason === CALL_ENDED_BY_CREATOR
         ? callEndedByCreatorToast(ev.by_name)
-        : disconnectedToast(ev.by_name));
+        : ev.reason === CALL_ENDED_FOR_EVERYONE
+            ? callEndedForEveryoneToast(ev.by_name)
+            : disconnectedToast(ev.by_name));
     // The marker is deliberately NOT cleared here: the pane unmounts on the next
     // commit, and the server's fallback removal (immediate on legacy voice
     // channels) may land in between — it must still read as part of this
     // disconnect. It ends when any room next connects, or after its TTL.
+    return 'left';
+}
+
+// ── The call we are in stopped existing ──────────────────────────────────────
+
+export type CallDestroyedOutcome = 'left' | 'not-in-that-call' | 'already-leaving' | 'moving-away';
+
+/**
+ * Run a `huddle:call_destroyed` for the call this client is IN. The server has
+ * deleted the call, so staying connected is never right: leave the ordinary
+ * way (local teardown + CallPane unmount disconnects the room). Before this,
+ * the event only removed the call's card while CallPane stayed mounted and the
+ * room stayed connected (security report 2026-12-05).
+ *
+ * Not acted on when:
+ *  - we are not in that call (the common case: a card someone else's call);
+ *  - a `force_disconnect` for it is already being handled (it arrives first
+ *    from a current server and carries the better notice), or this event
+ *    already ran - the disconnect marker says so;
+ *  - we are being MOVED out of it (a move that emptied the call): the move
+ *    owns the transition.
+ */
+export function runCallDestroyed(
+    ev: { call_id: string },
+    ports: Pick<ForceDisconnectFlowPorts, 'activeCallId' | 'leave' | 'toast' | 'playLeaveCue'>,
+    tracker: CallTransitionTracker = callTransitions,
+): CallDestroyedOutcome {
+    if (ports.activeCallId() !== ev.call_id) return 'not-in-that-call';
+    const cur = tracker.current();
+    if (cur?.kind === 'move' && (cur.fromCallId === null || cur.fromCallId === ev.call_id) && cur.toCallId !== ev.call_id) {
+        return 'moving-away';
+    }
+    if (cur?.kind === 'disconnect' && cur.fromCallId === ev.call_id) return 'already-leaving';
+    tracker.begin({ kind: 'disconnect', fromCallId: ev.call_id, toCallId: null });
+    ports.leave();
+    ports.playLeaveCue();
+    ports.toast(callEndedForEveryoneToast(undefined));
     return 'left';
 }

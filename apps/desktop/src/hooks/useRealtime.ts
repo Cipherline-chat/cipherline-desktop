@@ -11,6 +11,7 @@ import { beginActivity } from '../utils/freezeLog';
 import { callTransitions, parseForceDisconnect, parseFromCallId, type ForceDisconnectEvent } from '../utils/callTransition';
 import { WS_BASE, APP_VERSION } from '../constants';
 import { buildWsConnect, type WsAuthMode } from '../utils/wsAuth';
+import { CALL_SERVER_HOSTS } from '../utils/callServers';
 import {
     TYPING_EXPIRY_MS,
     recordTypingStart,
@@ -52,6 +53,7 @@ import {
 } from '../utils/safety';
 import { MEMBER_ACTIONED_EVENT, MEMBER_WARNED_EVENT, parseMemberActioned, parseMemberWarned } from '../utils/modState/memberState';
 import { AUTOMOD_PENDING_EVENT, RULESET_EVENT, parseAutomodPending, parseRulesetEvent } from '../utils/rules/rulesEvents';
+import { AI_CHANGE_SET_EVENT, parseAiChangeSetEvent } from '../utils/mcpAssistant/cloudEvents';
 import { applyListeningEvent, applyWatchingEvent } from '../utils/integrations/listening';
 import { parseGuestKeyEvent, parseGuestKeyRequestEvent, type GuestKeyEvent, type GuestKeyRequestEvent } from '../utils/guestCallKey';
 import { readTheme } from '../utils/profileTheme';
@@ -60,6 +62,7 @@ import { netTiming } from '../utils/netTiming';
 import { DISCORD_LINK_CHANGED_EVENT } from '../utils/discordLinkEvents';
 import { sessionRevokedMessage } from '../utils/sessionRevoked';
 import { tapRaidJoin, tapRaidRosterChanged } from '../components/modmode/raidTap';
+import { t } from '../i18n';
 
 /** Matches the application-defined close code in the gateway. */
 const WS_CLOSE_UPGRADE_REQUIRED = 4426;
@@ -249,8 +252,8 @@ export function formatDeviceLinkedToast(evt: {
     device_label: string;
 }): { title: string; message: string } {
     return {
-        title: 'New device linked',
-        message: `Approved by ${evt.approved_by_device_name} — reported as "${evt.device_label}"`,
+        title: t('New device linked'),
+        message: t('Approved by {approved_by_device_name} — reported as "{device_label}"', { approved_by_device_name: evt.approved_by_device_name, device_label: evt.device_label }),
     };
 }
 
@@ -772,7 +775,7 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
                 const authMode: WsAuthMode = (serverLacksHeaderAuth || probeQueryAuth) ? 'query' : 'header';
                 const wasProbe = probeQueryAuth;
                 probeQueryAuth = false;
-                const target = buildWsConnect({ base: WS_BASE, token, version: APP_VERSION, attest, deviceId, mode: authMode });
+                const target = buildWsConnect({ base: WS_BASE, token, version: APP_VERSION, attest, deviceId, mode: authMode, callServers: Object.keys(CALL_SERVER_HOSTS) });
                 const ws = target.protocols ? new WebSocket(target.url, target.protocols) : new WebSocket(target.url);
                 wsRef.current = ws;
 
@@ -1400,6 +1403,12 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
                     if (msg.event === 'server:automod_pending') {
                         const detail = parseAutomodPending(msg.data);
                         if (detail) window.dispatchEvent(new CustomEvent(AUTOMOD_PENDING_EVENT, { detail }));
+                    }
+                    // Cloud AI connector (docs/plans/cloud-mcp.md section 5): a change set an assistant on the web drafted changed state. A POLL
+                    // TRIGGER ({id, status} only, sent to every device of the user): CloudReviewHost refetches the change sets waiting for review.
+                    if (msg.event === 'ai:change_set') {
+                        const detail = parseAiChangeSetEvent(msg.data);
+                        if (detail) window.dispatchEvent(new CustomEvent(AI_CHANGE_SET_EVENT, { detail }));
                     }
                     // The member experience (SPEC section 9): what moderation did to ME. Sent only to me. Validated here, then
                     // published on the window bus for MemberStateHost (components/modstate), which owns every consequence.

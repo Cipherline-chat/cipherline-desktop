@@ -60,3 +60,7 @@
 .ihm-legend-note{margin-left:auto;font-weight:600}
 @container (max-width:560px){.ihm-legend-note{margin-left:0;flex-basis:100%}}
 @media (max-width:1100px){.ihm-legend-note{margin-left:0;flex-basis:100%}}
+
+/* Insights & activity (2026-12-06): the switch between "When people are active" and "Leaderboard & levels". */
+.ins-switch { display: flex; margin: 0 0 18px; }
+.ins-switch .seg { max-width: 100%; }

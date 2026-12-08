@@ -5,6 +5,7 @@ import type { ExplicitBlurSetting } from '../../../utils/rules/rulePresets';
 import type { EditorChannel } from '../../../hooks/useRulesEditor';
 import { ScopePicker, SentenceRule } from '../kit/ModKit';
 import { MEDIA_BLUR_COPY, fromScopeValue, mediaBlurLabel, toScopeValue } from './filterMeta';
+import { t } from '../../../i18n';
 
 /**
  * One row under the filters: "Blur explicit images for everyone". It is not a filter (nothing is blocked or hidden), so it has its own
@@ -24,7 +25,7 @@ export function MediaBlurRow({ value, channels, disabled, onChange }: {
     const isOpen = open && on;
     const label = MEDIA_BLUR_COPY.label;
     return (
-        <ul className="mr-filters" aria-label="Media" data-testid="rules-media">
+        <ul className="mr-filters" aria-label={t('Media')} data-testid="rules-media">
             <li data-preset="explicit_blur" className={`mr-filter${on ? ' is-on' : ''}${isOpen ? ' is-open' : ''}`}>
                 <div className="mr-filter-head">
                     <span className="mr-filter-ico" aria-hidden="true"><ImageOff size={18} /></span>
@@ -33,11 +34,11 @@ export function MediaBlurRow({ value, channels, disabled, onChange }: {
                         <div className="mr-filter-desc">{MEDIA_BLUR_COPY.blurb}</div>
                     </div>
                     <button ref={btn} type="button" disabled={disabled} className={`mk-pill mr-resp is-${on ? 'on' : 'off'}${menu ? ' is-open' : ''}${on ? ' is-active' : ''}`}
-                        aria-haspopup="listbox" aria-expanded={menu} aria-label={`${label}: on or off`} data-state={on ? 'on' : 'off'} onClick={() => setMenu(o => !o)}>
+                        aria-haspopup="listbox" aria-expanded={menu} aria-label={t('{label}: on or off', { label })} data-state={on ? 'on' : 'off'} onClick={() => setMenu(o => !o)}>
                         <span className="mk-pill-text">{mediaBlurLabel(on)}</span>
                         <ChevronDown size={14} aria-hidden="true" className="mk-pill-chev" />
                     </button>
-                    <ClMenu open={menu} onClose={() => setMenu(false)} anchorRef={btn} align="end" role="listbox" label={`${label}: on or off`} focusFirst contentWidth={300} maxWidth={340}>
+                    <ClMenu open={menu} onClose={() => setMenu(false)} anchorRef={btn} align="end" role="listbox" label={t('{label}: on or off', { label })} focusFirst contentWidth={300} maxWidth={340}>
                         {([true, false] as const).map(v => (
                             <ClMenuItem key={String(v)} role="option" checked={v === on} description={(v ? MEDIA_BLUR_COPY.on : MEDIA_BLUR_COPY.off).detail}
                                 onSelect={() => { onChange({ on: v }); setMenu(false); }}>
@@ -45,7 +46,7 @@ export function MediaBlurRow({ value, channels, disabled, onChange }: {
                             </ClMenuItem>
                         ))}
                     </ClMenu>
-                    <button type="button" className="mk-iconbtn mr-chev" disabled={!on} aria-expanded={isOpen} aria-label={`${label}: ${isOpen ? 'hide' : 'show'} settings`}
+                    <button type="button" className="mk-iconbtn mr-chev" disabled={!on} aria-expanded={isOpen} aria-label={(isOpen ? t('{label}: hide settings', { label }) : t('{label}: show settings', { label }))}
                         onClick={() => setOpen(o => !o)}>
                         <ChevronDown size={16} aria-hidden="true" />
                     </button>
@@ -61,8 +62,8 @@ export function MediaBlurRow({ value, channels, disabled, onChange }: {
                                     options={channels.map(c => ({ id: c.channel_id, name: `#${c.name}` }))} noun={{ one: 'channel', many: 'channels' }} />
                             }
                         />
-                        <div className="mr-media-action" data-testid="rule-explicit_action" role="group" aria-label="What happens to an explicit image">
-                            <span className="mr-muted" id="mr-media-action-label">What happens</span>
+                        <div className="mr-media-action" data-testid="rule-explicit_action" role="group" aria-label={t('What happens to an explicit image')}>
+                            <span className="mr-muted" id="mr-media-action-label">{t('What happens')}</span>
                             <ClSegment
                                 value={value?.action === 'block' ? 'block' : 'blur'}
                                 onChange={(a: 'blur' | 'block') => onChange({ action: a })}

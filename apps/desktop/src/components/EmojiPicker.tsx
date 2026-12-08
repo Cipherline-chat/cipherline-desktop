@@ -11,7 +11,7 @@ import type { ServerEmoji } from '../hooks/useServerEmojis';
 import { usePersonalEmojiLibrary } from '../hooks/usePersonalEmojis';
 import { CUSTOM_EMOJI_PLACEHOLDER_SRC, placeholderSrcFor, useFillResolvedPlaceholders } from './emojiPickerPlaceholders';
 import { personalEmojis } from '../utils/personalEmoji/service';
-import { PLACEHOLDER_HIDE_CSS, buildEmojiTabCategories, isEmptyPlaceholderId } from './emojiPickerTabs';
+import { PLACEHOLDER_HIDE_CSS, buildEmojiTabCategories, emptySectionHideCss, isEmptyPlaceholderId, pickerCategoryOrder } from './emojiPickerTabs';
 import { useEmptyTabOverlay } from './useEmptyTabOverlay';
 import EmojiPickerEmptyState from './EmojiPickerEmptyState';
 import { useMyEmojiContextMenu } from './useMyEmojiContextMenu';
@@ -61,6 +61,28 @@ function scopeCustomEmojis(currentIds: Set<string>): void {
     }
     if (prunedAny) SearchIndex.reset();
     registeredCustomEmojiIds = currentIds;
+}
+
+// ── Section order: Frequently used, Server emojis, My Emojis, then the library ──
+//
+// emoji-mart appends custom categories AFTER its own library; its `categories`
+// prop reorders them. But that prop is applied by filtering
+// `Data.originalCategories`, which emoji-mart fills only on its FIRST init (the
+// module-level init above, before any custom category existed), and never
+// refreshes: every later init rebuilds `Data.categories` but leaves the
+// original list as it was. So before each Picker (re)init we put this open's
+// custom categories into `Data.originalCategories` ourselves, next to the
+// library's own (unnamed) ones. Same render-time timing as scopeCustomEmojis.
+type DataCategory = { id: string; name?: string };
+const LIBRARY_CATEGORY_IDS: string[] = ((data as { categories: DataCategory[] }).categories)
+    .filter(c => !c.name && c.id !== 'frequent')
+    .map(c => c.id);
+
+function syncOriginalCategories(custom: readonly DataCategory[]): void {
+    const d = Data as unknown as { originalCategories?: DataCategory[] } | null;
+    if (!d?.originalCategories) return;
+    // emoji-mart's own test for "custom": a category with a name.
+    d.originalCategories = [...d.originalCategories.filter(c => !c.name), ...custom];
 }
 
 // The `:query` autocomplete's search lives in emojiSearch.ts so it can load the
@@ -223,6 +245,7 @@ const EmojiPickerPopover: React.FC<PickerProps> = ({ onEmojiSelect, onClose, anc
         const ids = new Set<string>();
         for (const c of built.categories) for (const e of c.emojis as { id: string }[]) ids.add(e.id);
         scopeCustomEmojis(ids);
+        syncOriginalCategories(built.categories);
         return { customCategories: built.categories, emptyTabs: built.emptyTabs };
     }, [customEmojis, resolvedUrls, myEmojis, myUrls, serverContext]);
 
@@ -236,6 +259,37 @@ const EmojiPickerPopover: React.FC<PickerProps> = ({ onEmojiSelect, onClose, anc
         return out;
     }, [customEmojis, resolvedUrls, myUrls]);
     useFillResolvedPlaceholders(ref, urlById);
+
+    // Frequently used, then Server emojis (server context only), My Emojis, then the library.
+    const categoryOrder = useMemo(
+        () => pickerCategoryOrder(customCategories.map(c => c.id), LIBRARY_CATEGORY_IDS),
+        [customCategories],
+    );
+
+    // An empty Server emojis / My Emojis section would sit near the top as a
+    // heading over a blank row: hide it in the list (its tab stays on the bar
+    // and opens the empty-state panel).
+    const emptySectionCss = useMemo(() => emptySectionHideCss(emptyTabs), [emptyTabs]);
+    useEffect(() => {
+        let styleEl: HTMLStyleElement | null = null;
+        let interval: ReturnType<typeof setInterval> | null = null;
+        const apply = () => {
+            const root = (ref.current?.querySelector('em-emoji-picker') as (Element & { shadowRoot: ShadowRoot | null }) | null)?.shadowRoot;
+            if (!root) return false;
+            styleEl = document.createElement('style');
+            styleEl.id = 'cl-empty-sections';
+            styleEl.textContent = emptySectionCss;
+            root.appendChild(styleEl);
+            return true;
+        };
+        if (emptySectionCss && !apply()) {
+            interval = setInterval(() => { if (apply() && interval) { clearInterval(interval); interval = null; } }, 16);
+        }
+        return () => {
+            if (interval) clearInterval(interval);
+            styleEl?.remove();
+        };
+    }, [emptySectionCss]);
 
     const { overlay: emptyOverlay, dismiss: dismissEmpty } = useEmptyTabOverlay(ref, emptyTabs);
     // Right-click a My Emojis emoji -> Remove (with Undo). The menu is a portal
@@ -390,6 +444,7 @@ const EmojiPickerPopover: React.FC<PickerProps> = ({ onEmojiSelect, onClose, anc
             <Picker
                 data={data}
                 custom={customCategories}
+                categories={categoryOrder}
                 onEmojiSelect={stableOnSelect}
                 theme={themeScheme}
                 set="native"
@@ -408,7 +463,7 @@ const EmojiPickerPopover: React.FC<PickerProps> = ({ onEmojiSelect, onClose, anc
                 // library widget" tell independent of color.
                 emojiButtonRadius="8px"
             />
-    ), [customCategories, stableOnSelect, themeScheme]);
+    ), [customCategories, categoryOrder, stableOnSelect, themeScheme]);
 
     return createPortal(
         <>

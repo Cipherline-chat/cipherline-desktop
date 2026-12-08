@@ -212,17 +212,106 @@ export function dmGroupRailBadges(
 
     const bucket = (owner: 'dm' | 'group'): BadgeState | null => {
         const m = (mentions.byOwner[owner] ?? 0) + (owner === 'dm' ? mentions.orphan : 0);
-        if (m > 0) return { count: m, tone: 'alert' };
-        const total = loud[owner] + quiet[owner];
-        if (total <= 0) return null;
-        // Red as soon as ANY of it came from a conversation still set to ping.
-        return { count: total, tone: loud[owner] > 0 ? 'alert' : 'quiet' };
+        return loudQuietBadge(m, loud[owner], quiet[owner]);
     };
     return { dm: bucket('dm'), group: bucket('group') };
 }
 
 /**
- * Per-server rail badge totals, count-driven rather than list-driven.
+ * The bucket rule for a rail tile that rolls up several sources (the DM and
+ * Group tiles over conversations, a server tile over its channels), each of
+ * which has its own notification mode.
+ *
+ * `loud` is plain unread from sources whose mode is 'all', `quiet` from
+ * sources on @mentions-only; a muted ('none') source is left out by the
+ * caller. Any mention wins and shows the mention count, red. Otherwise the
+ * pill shows everything new, and it is red as soon as ANY of it came from a
+ * source that would ping — grey only when all of it is from quiet sources.
+ * So the tile is red exactly when at least one of its sources, resolved on
+ * its own through resolveBadge, would be red.
+ */
+export function loudQuietBadge(mentions: number, loud: number, quiet: number): BadgeState | null {
+    if (mentions > 0) return { count: mentions, tone: 'alert' };
+    const total = loud + quiet;
+    if (total <= 0) return null;
+    return { count: total, tone: loud > 0 ? 'alert' : 'quiet' };
+}
+
+/**
+ * Per-server rail tile badges, resolved channel by channel.
+ *
+ * Each channel's plain unread is weighed in THAT channel's effective mode
+ * (`channelMode`, normally effectiveChannelMode: its own override, else the
+ * server's level, else the server default, else 'all') rather than the whole
+ * server sum in the server's level. Otherwise a server on "all" with one
+ * channel set to @mentions-only went red for that channel's plain messages,
+ * and a server on @mentions-only with one channel set to "all" stayed grey
+ * though that channel pings. A muted channel resolves to 'none' and adds no
+ * plain unread; its direct @mentions still count, as everywhere else.
+ *
+ * Channels `classify` can't place yet are dropped, as in serverChannelBadges
+ * (no server to blame them on). Servers with nothing to draw are absent.
+ */
+export function serverRailBadgeStates(
+    channelUnreadCounts: CountMap,
+    channelMentionCounts: CountMap,
+    classify: (channelId: string) => string | undefined,
+    channelMode: (channelId: string) => NotifMode,
+): Record<string, BadgeState> {
+    const mentions: Record<string, number> = {};
+    const loud: Record<string, number> = {};
+    const quiet: Record<string, number> = {};
+    for (const [id, n] of Object.entries(channelMentionCounts)) {
+        if (!n) continue;
+        const serverId = classify(id);
+        if (serverId === undefined) continue;
+        mentions[serverId] = (mentions[serverId] ?? 0) + n;
+    }
+    for (const [id, n] of Object.entries(channelUnreadCounts)) {
+        if (!n) continue;
+        const serverId = classify(id);
+        if (serverId === undefined) continue;
+        const mode = channelMode(id);
+        if (mode === 'none') continue;
+        const into = mode === 'mentions' ? quiet : loud;
+        into[serverId] = (into[serverId] ?? 0) + n;
+    }
+    const out: Record<string, BadgeState> = {};
+    for (const serverId of new Set([...Object.keys(mentions), ...Object.keys(loud), ...Object.keys(quiet)])) {
+        const badge = loudQuietBadge(mentions[serverId] ?? 0, loud[serverId] ?? 0, quiet[serverId] ?? 0);
+        if (badge) out[serverId] = badge;
+    }
+    return out;
+}
+
+/** How a Home deck card draws its count: red "named you" pill (a mention),
+ *  the counted lume pill (plain unread from a source that pings), or the grey
+ *  dot (plain unread from an @mentions-only source). */
+export interface HomePill {
+    count: number;
+    style: 'named' | 'unread' | 'quiet';
+}
+
+/**
+ * The Home deck's pill for a conversation or server, from the SAME resolved
+ * badge its rail tile draws (resolveBadge for a conversation in its own mode;
+ * serverRailBadgeStates for a server, channel by channel), so a source the
+ * rail shows nothing for (muted, or set to nothing) shows nothing on Home
+ * either, and a grey rail badge is a grey dot here. `mentions` only decides
+ * the "named you" look: when it is > 0 the badge already carries the mention
+ * count (a mention wins in both resolvers).
+ */
+export function homePill(badge: BadgeState | null | undefined, mentions: number): HomePill | null {
+    if (!badge || badge.count <= 0) return null;
+    if (mentions > 0) return { count: badge.count, style: 'named' };
+    return { count: badge.count, style: badge.tone === 'quiet' ? 'quiet' : 'unread' };
+}
+
+/**
+ * Per-server raw unread/mention totals, count-driven rather than list-driven.
+ * These feed the Home panel, "Mark as Read" and avatar warming; the rail tile
+ * itself resolves through serverRailBadgeStates, which weighs each channel in
+ * its own notification mode.
  *
  * `classify` maps a channel_id to its owning server_id — normally built from
  * the loaded `serverChannels` map. Unlike the DM/group split, orphaned ids

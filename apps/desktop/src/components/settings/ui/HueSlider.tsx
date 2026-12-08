@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import '../../../styles/colour-picker.css';
+import { t } from '../../../i18n';
 
 /**
  * The hue slider (owner: "the color slider is bad", 2026-10-24). One
@@ -125,7 +126,7 @@ export const HueSlider: React.FC<HueSliderProps> = ({
             aria-valuemin={0}
             aria-valuemax={max}
             aria-valuenow={Math.round(shown)}
-            aria-valuetext={valueText ?? `${Math.round(shown)} degrees`}
+            aria-valuetext={valueText ?? t('{shown} degrees', { shown: Math.round(shown) })}
             aria-disabled={disabled || undefined}
             data-dragging={drag !== null ? 'true' : undefined}
             data-unset={unset ? 'true' : undefined}
@@ -136,7 +137,7 @@ export const HueSlider: React.FC<HueSliderProps> = ({
             onPointerCancel={onUp}
             onKeyDown={onKey}
             onDoubleClick={onReset && !disabled ? () => onReset() : undefined}
-            title={onReset ? 'Double-click to reset' : undefined}
+            title={onReset ? t('Double-click to reset') : undefined}
         >
             <span className="hs-track" aria-hidden="true" />
             <span className="hs-thumb" aria-hidden="true" />

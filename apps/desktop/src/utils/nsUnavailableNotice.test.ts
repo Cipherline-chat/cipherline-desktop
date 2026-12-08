@@ -1,11 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createNsUnavailableHandler, NS_UNAVAILABLE_TOAST_KEY } from './nsUnavailableNotice';
+import { readEn } from '../test-support/enSource';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..');
-const read = (f: string) => readFileSync(join(SRC, f), 'utf8');
+const read = (f: string) => readEn(join(SRC, f));
 
 describe('"Noise suppression unavailable" notice', () => {
     it('repeated onNsUnavailable calls produce ONE toast but every telemetry count', () => {

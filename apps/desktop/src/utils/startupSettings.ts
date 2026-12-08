@@ -5,6 +5,7 @@
  * what the toggles DISPLAY, so it can be tested without React.
  */
 
+import { t } from '../i18n';
 export type HostPlatform = 'windows' | 'mac' | 'linux' | string | undefined;
 
 export interface LoginItemView {
@@ -19,32 +20,32 @@ export const INITIAL_START_MINIMIZED = true;
 export const INITIAL_MINIMIZE_TO_TRAY = true;
 
 export function loginToggleLabel(platform: HostPlatform): string {
-    if (platform === 'windows') return 'Start with Windows';
-    if (platform === 'mac') return 'Open at login';
-    return 'Start on login';
+    if (platform === 'windows') return t('Start with Windows');
+    if (platform === 'mac') return t('Open at login');
+    return t('Start on login');
 }
 
 export function loginToggleDesc(platform: HostPlatform, state: LoginItemView | null): string {
     if (state && !state.supported) {
-        return 'Only available in the installed app — a development build would register the bare Electron binary.';
+        return t('Only available in the installed app — a development build would register the bare Electron binary.');
     }
     if (state?.needsApproval) {
-        return 'Waiting for your OK: allow Cipherline in System Settings → General → Login Items.';
+        return t('Waiting for your OK: allow Cipherline in System Settings → General → Login Items.');
     }
-    if (platform === 'windows') return 'Launch Cipherline automatically when you sign in to Windows.';
-    if (platform === 'mac') return 'Launch Cipherline automatically when you log in to your Mac.';
-    return 'Launch Cipherline automatically when you log in.';
+    if (platform === 'windows') return t('Launch Cipherline automatically when you sign in to Windows.');
+    if (platform === 'mac') return t('Launch Cipherline automatically when you log in to your Mac.');
+    return t('Launch Cipherline automatically when you log in.');
 }
 
 export function startMinimizedDesc(platform: HostPlatform): string {
     const when = platform === 'windows' ? 'starts with Windows' : 'starts at login';
     const where = platform === 'mac' ? 'the Dock' : 'the taskbar';
-    return `When Cipherline ${when}, open to ${where} instead of the window. Opening it yourself always shows the window.`;
+    return t('When Cipherline {when}, open to {where} instead of the window. Opening it yourself always shows the window.', { when, where });
 }
 
 export function minimizeToTrayDesc(platform: HostPlatform): string {
-    if (platform === 'mac') return 'Closing the window keeps Cipherline running in the menu bar. Click its icon (or the Dock icon) to reopen.';
-    return 'Closing the window keeps Cipherline running in the system tray. Click the tray icon to reopen.';
+    if (platform === 'mac') return t('Closing the window keeps Cipherline running in the menu bar. Click its icon (or the Dock icon) to reopen.');
+    return t('Closing the window keeps Cipherline running in the system tray. Click the tray icon to reopen.');
 }
 
 /**

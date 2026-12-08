@@ -13,19 +13,20 @@
  *   'sync'  — signed in; conversations, friends and servers are loading
  *             (HydrationGate).
  */
+import * as i18n from '../i18n';
 export type LoadingStage = 'start' | 'auth' | 'sync';
 
 export const STAGE_LABEL: Readonly<Record<LoadingStage, string>> = {
-    start: 'Getting things ready',
-    auth: 'Signing you in',
-    sync: 'Catching up on your chats',
+    get start() { return i18n.t('Getting things ready'); },
+    get auth() { return i18n.t('Signing you in'); },
+    get sync() { return i18n.t('Catching up on your chats'); },
 };
 
-export const SLOW_LABEL = 'Taking a little longer than usual. Hang tight.';
+export const SLOW_LABEL = i18n.msg('Taking a little longer than usual. Hang tight.');
 
 /** The offline screen's copy for the game stage (OfflineScreen → AppLoadingScreen `offline`). */
-export const OFFLINE_LABEL = "You're offline";
-export const OFFLINE_SUB = 'Cipherline will reconnect automatically.';
+export const OFFLINE_LABEL = i18n.msg("You're offline");
+export const OFFLINE_SUB = i18n.msg('Cipherline will reconnect automatically.');
 
 /** Two screens mounted within this gap are one continuous wait. */
 export const HANDOFF_MS = 1500;

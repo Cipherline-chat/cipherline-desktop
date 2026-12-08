@@ -18,6 +18,7 @@ import { useCustomThemes } from '../../theme/customThemeLibrary';
 import { startThemePreview } from '../../theme/engine';
 import { isThemeCodeShape } from '../../theme/themeLink';
 import { CustomThemeImportDialog } from '../settings/panes/CustomThemeShareDialog';
+import { t } from '../../i18n';
 
 export const ThemeDeepLinkHost: React.FC = () => {
     const { userId, user } = useAuth();
@@ -36,7 +37,7 @@ export const ThemeDeepLinkHost: React.FC = () => {
 
     if (!code) return null;
     const decoded = decodeShareCode(code);
-    const title = decoded.ok ? `Preview “${decoded.def.name}”` : 'Theme link';
+    const title = decoded.ok ? t('Preview “{defName}”', { defName: decoded.def.name }) : t('Theme link');
     return (
         <CustomThemeImportDialog
             initialText={code}

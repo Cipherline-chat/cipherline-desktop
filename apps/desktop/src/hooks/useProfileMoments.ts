@@ -6,6 +6,7 @@ import {
     HIGH_FIVE_EVENT, HIGH_FIVE_PLAY_EVENT, anniversariesKey, anniversaryToastText, dueAnniversaries, parseLedger,
     registerFriendsSince, type FriendRow, type HighFiveEventDetail,
 } from '../utils/profileMoments';
+import * as i18n from '../i18n';
 
 interface Options {
     userId: string | null | undefined;
@@ -44,7 +45,7 @@ export function useProfileMoments({ userId, accepted, isDnd, pushToast }: Option
             if (text && dndRef.current()) return;
             doneFor.current = userId;
             if (!text) return;
-            toastRef.current({ kind: 'success', title: 'Friendiversary', message: text });
+            toastRef.current({ kind: 'success', title: i18n.t('Friendiversary'), message: text });
             for (const d of due) ledger[d.user_id] = now.getFullYear();
             try { secureLocalStore.setItem(anniversariesKey(userId), JSON.stringify(ledger)); } catch { /* non-fatal */ }
         });

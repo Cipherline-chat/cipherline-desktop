@@ -1,4 +1,5 @@
 import secureLocalStore from './secureLocalStore';
+import { t } from '../i18n';
 
 /**
  * Linux + Intel/AMD: the VA-API video ENCODER driver prompt (main: electron/video-encode-driver.ts).
@@ -53,7 +54,7 @@ export function shouldShowVideoEncodeDriverCard(s: VideoEncodeDriverStatus, dism
 
 export function videoEncodeDriverTitle(s: VideoEncodeDriverStatus): string {
     const who = s.vendor === 'amd' ? 'AMD' : s.vendor === 'intel' ? 'Intel' : 'graphics';
-    return s.state === 'restart' ? `Restart Cipherline to use the ${who} video encoder` : `Install the ${who} video encoder driver for smoother screen sharing`;
+    return s.state === 'restart' ? t('Restart Cipherline to use the {who} video encoder', { who }) : t('Install the {who} video encoder driver for smoother screen sharing', { who });
 }
 
 /** One sentence per outcome for the card / Settings row. */
@@ -65,7 +66,7 @@ export function videoEncodeDriverOutcomeText(o: VideoEncodeDriverOutcome, status
         case 'unavailable': return 'This system can’t install packages from here. Use the command below instead.';
         case 'busy': return 'An installation is already running.';
         case 'unsupported': return 'Nothing to install from here. Use the command below.';
-        default: return 'The installation didn’t complete. Use the command below instead.';
+        default: return t('The installation didn’t complete. Use the command below instead.');
     }
 }
 

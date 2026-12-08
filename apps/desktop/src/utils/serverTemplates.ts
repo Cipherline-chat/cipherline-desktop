@@ -14,6 +14,7 @@
  * PURE + injected I/O (policy crypto, http), like policyLists.ts, so the tests drive the real encode/verify path with fakes for the network only.
  */
 import type { PolicyCrypto, PolicyRow } from './rules/policyLists';
+import { t } from '../i18n';
 
 export const TEMPLATE_SCHEMA = 'cipherline.template/v1' as const;
 export const TEMPLATE_KINDS = ['welcome', 'level_up', 'role_added', 'call_ping', 'custom'] as const;
@@ -24,20 +25,20 @@ export interface TemplateBody { schema: typeof TEMPLATE_SCHEMA; server_id: strin
 
 /** The closed list of fill-ins. Anything else in braces is left as plain text (so a typo is visible, never silently dropped). */
 export const TEMPLATE_VARIABLES = [
-    { name: 'user', label: 'Member name', sample: 'Wren' },
-    { name: 'server', label: 'Server name', sample: 'Game night' },
-    { name: 'channel', label: 'Channel', sample: '#general' },
-    { name: 'role', label: 'Role', sample: 'Regular' },
+    { name: 'user', get label() { return t('Member name'); }, sample: 'Wren' },
+    { name: 'server', get label() { return t('Server name'); }, sample: 'Game night' },
+    { name: 'channel', get label() { return t('Channel'); }, sample: '#general' },
+    { name: 'role', get label() { return t('Role'); }, sample: 'Regular' },
 ] as const;
 export type TemplateVarName = (typeof TEMPLATE_VARIABLES)[number]['name'];
 export type TemplateVars = Partial<Record<TemplateVarName, string>>;
 
 /** Starter wordings per kind, shown in the editor and used when a setting has no template yet. */
 export const DEFAULT_TEMPLATE_TEXT: Record<TemplateKind, string> = {
-    welcome: 'Welcome to {server}, {user}! Say hi in {channel}.',
-    level_up: 'Nice one, {user}. You are now {role}.',
-    role_added: 'You now have the {role} role in {server}.',
-    call_ping: '{user} started a call in {channel}.',
+    get welcome() { return t('Welcome to \'{\'server\'}\', \'{\'user\'}\'! Say hi in \'{\'channel\'}\'.'); },
+    get level_up() { return t('Nice one, \'{\'user\'}\'. You are now \'{\'role\'}\'.'); },
+    get role_added() { return t('You now have the \'{\'role\'}\' role in \'{\'server\'}\'.'); },
+    get call_ping() { return t('\'{\'user\'}\' started a call in \'{\'channel\'}\'.'); },
     custom: '',
 };
 
@@ -77,9 +78,9 @@ export interface TemplateIo {
 export type SaveTemplateResult = { ok: true; id: string } | { ok: false; code: 'invalid' | 'keys' | 'error'; message: string };
 
 const SAVE_WORDS = {
-    invalid: 'Write the message first.',
-    keys: "This server's keys are still syncing, so the message could not be locked yet. Try again in a moment.",
-    error: 'The message did not save. Nothing was changed.',
+    get invalid() { return t('Write the message first.'); },
+    get keys() { return t('This server\'s keys are still syncing, so the message could not be locked yet. Try again in a moment.'); },
+    get error() { return t('The message did not save. Nothing was changed.'); },
 } as const;
 
 /** Encrypt and post one template. The id to store in the setting is the posted message's id. */

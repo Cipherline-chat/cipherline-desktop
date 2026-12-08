@@ -15,6 +15,7 @@ import React, { useState } from 'react';
 import { ShieldAlert } from 'lucide-react';
 import { ClButton } from '../cl';
 import { useEscape } from '../../hooks/useEscape';
+import { t } from '../../i18n';
 
 interface Props {
     channelName: string;
@@ -37,7 +38,7 @@ export const AgeGatePane: React.FC<Props> = ({ channelName, onConfirm, onBack })
         try {
             await onConfirm();
         } catch (e) {
-            setError(e instanceof Error && e.message ? e.message : "Couldn't save that. Check your connection and try again.");
+            setError(e instanceof Error && e.message ? e.message : t('Couldn\'t save that. Check your connection and try again.'));
             setBusy(false);
         }
     };
@@ -55,14 +56,11 @@ export const AgeGatePane: React.FC<Props> = ({ channelName, onConfirm, onBack })
                 </div>
                 <div>
                     <h2 id="age-gate-title" className="m-0 text-[20px] leading-tight font-display text-[var(--cl-text)]">
-                        This channel is age-restricted
-                    </h2>
+                        {t('This channel is age-restricted')}</h2>
                     <p className="mt-1 mb-0 text-[12px] text-cl-faint truncate" title={`#${channelName}`}>#{channelName}</p>
                 </div>
                 <p className="m-0 text-[13px] leading-relaxed text-cl-muted">
-                    You must be 18 or older to view it. We only remember that you confirmed, on your account, so
-                    this is asked once. Messages here stay hidden until you do.
-                </p>
+                    {t('You must be 18 or older to view it. We only remember that you confirmed, on your account, so this is asked once. Messages here stay hidden until you do.')}</p>
                 {error && (
                     <div role="alert" className="w-full text-[12px] text-cl-flash-text rounded-lg border border-cl-flash/30 bg-cl-flash/10 px-3 py-2" data-testid="age-gate-error">
                         {error}
@@ -71,13 +69,12 @@ export const AgeGatePane: React.FC<Props> = ({ channelName, onConfirm, onBack })
                 <div className="flex flex-col sm:flex-row-reverse gap-2 w-full justify-center items-center pt-1">
                     <span data-testid="age-gate-confirm">
                         <ClButton variant="primary" onClick={() => { void confirm(); }} loading={busy}>
-                            {busy ? 'Saving…' : error ? 'Try again' : "I'm 18 or older, continue"}
+                            {busy ? t('Saving…') : error ? t('Try again') : t('I\'m 18 or older, continue')}
                         </ClButton>
                     </span>
                     <span data-testid="age-gate-back">
                         <ClButton variant="ghost" onClick={onBack} disabled={busy} autoFocus>
-                            Go back
-                        </ClButton>
+                            {t('Go back')}</ClButton>
                     </span>
                 </div>
             </div>

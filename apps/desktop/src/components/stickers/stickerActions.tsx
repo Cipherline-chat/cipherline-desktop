@@ -11,6 +11,7 @@ import { stickerBytes } from '../../utils/stickers/bytes';
 import { uniqueEmojiName } from '../personalEmojiSaveItem';
 import type { StickerRef } from '../../utils/stickers/wire';
 import type { ContextMenuItem } from '../primitives/ContextMenu';
+import * as i18n from '../../i18n';
 
 type Push = (t: ToastInput) => void;
 
@@ -21,18 +22,18 @@ export async function saveBytesToMyStickers(bytes: Uint8Array, name: string, pus
     const res = await lib.add(bytes, uniqueEmojiName(taken, name));
     if (res.ok) {
         push(res.alreadyHad
-            ? { kind: 'info', message: `That sticker is already in My stickers as "${res.entry.name}".` }
-            : { kind: 'success', message: `Added "${res.entry.name}" to My stickers.` });
+            ? { kind: 'info', message: i18n.t('That sticker is already in My stickers as "{entryName}".', { entryName: res.entry.name }) }
+            : { kind: 'success', message: i18n.t('Added "{entryName}" to My stickers.', { entryName: res.entry.name }) });
         return true;
     }
     push({
         kind: 'error',
-        title: "Couldn't add sticker",
-        message: res.error === 'full' ? `My stickers is full (${PERSONAL_STICKER_LIBRARY_MAX} max). Remove one in Settings > Activity & Style first.`
-            : res.error === 'too_large' ? 'That sticker is too large to save.'
-            : res.error === 'signed_out' ? 'Sign in to save stickers.'
-            : res.error === 'explicit' ? 'That sticker looks explicit, so it was not added.'
-            : 'That sticker could not be saved.',
+        title: i18n.t('Couldn\'t add sticker'),
+        message: res.error === 'full' ? i18n.t('My stickers is full ({PERSONAL_STICKER_LIBRARY_MAX} max). Remove one in Settings > Activity & Style first.', { PERSONAL_STICKER_LIBRARY_MAX })
+            : res.error === 'too_large' ? i18n.t('That sticker is too large to save.')
+            : res.error === 'signed_out' ? i18n.t('Sign in to save stickers.')
+            : res.error === 'explicit' ? i18n.t('That sticker looks explicit, so it was not added.')
+            : i18n.t('That sticker could not be saved.'),
     });
     return false;
 }
@@ -42,13 +43,13 @@ export function addToMyStickersItem(ref: StickerRef, token: string | null, push:
     const inLibrary = ref.source === 'personal' && personalStickers().load().entries.some(e => e.id === ref.id);
     return {
         icon: <BookmarkPlus size={14} />,
-        label: inLibrary ? 'In My stickers' : 'Add to My stickers',
+        label: inLibrary ? i18n.t('In My stickers') : i18n.t('Add to My stickers'),
         disabled: inLibrary,
         onSelect: () => {
             if (inLibrary) return;
             void (async () => {
                 const bytes = await stickerBytes(ref, token);
-                if (!bytes) push({ kind: 'error', message: 'That sticker is not available to save.' });
+                if (!bytes) push({ kind: 'error', message: i18n.t('That sticker is not available to save.') });
                 else await saveBytesToMyStickers(bytes, ref.name, push);
             })();
         },

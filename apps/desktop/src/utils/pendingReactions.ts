@@ -35,6 +35,7 @@
 import { UNDELIVERED_AFTER_MS } from './undeliveredSend';
 import { retryAfterMs } from './deliveryQueue';
 import { sendFailureReason } from './pendingSend';
+import * as i18n from '../i18n';
 
 export type ReactionIntent = 'add' | 'remove';
 
@@ -75,19 +76,19 @@ const msgKeyOf = (convKey: string, msgId: string) => `${convKey}\u0000${msgId}`;
 /** What the server holds for this device's reaction, as far as we know. */
 const ackedOf = (e: PendingReaction): ReactionIntent => e.confirmed ?? (e.baseHad ? 'add' : 'remove');
 
-export const REACTION_ADD_FAILED = 'Reaction failed to send';
-export const REACTION_REMOVE_FAILED = "Couldn't remove reaction";
+export const REACTION_ADD_FAILED = i18n.msg('Reaction failed to send');
+export const REACTION_REMOVE_FAILED = i18n.msg("Couldn't remove reaction");
 
 /** The words on a red chip: what did not happen. */
 export const reactionFailureTitle = (kind: ReactionIntent): string =>
-    kind === 'add' ? REACTION_ADD_FAILED : REACTION_REMOVE_FAILED;
+    kind === 'add' ? i18n.tDynamic(REACTION_ADD_FAILED) : i18n.tDynamic(REACTION_REMOVE_FAILED);
 
 /** Short reason for a failed reaction, from whatever was thrown. */
 export function reactionFailureReason(err: unknown): string {
     const status = (err as { response?: { status?: number } })?.response?.status;
-    if (status === 403) return "You don't have permission to react here";
+    if (status === 403) return i18n.t('You don\'t have permission to react here');
     const r = sendFailureReason(err);
-    return r === 'Not delivered' ? 'Not sent' : r;
+    return r === 'Not delivered' ? i18n.t('Not sent') : r;
 }
 
 export interface ReactionStore {

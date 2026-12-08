@@ -17,6 +17,7 @@
  */
 
 /** getUserMedia / LiveKit createLocalTracks failures that mean "this device can't be opened right now". */
+import { t } from '../i18n';
 const DEVICE_ERROR_NAMES = new Set(['NotFoundError', 'NotReadableError', 'OverconstrainedError', 'DevicesNotFoundError', 'TrackStartError']);
 
 export function isMediaDeviceUnavailableError(err: unknown): boolean {
@@ -31,12 +32,12 @@ export function describeMediaDeviceUnavailable(err: unknown, videoRequested: boo
     const busy = name === 'NotReadableError' || name === 'TrackStartError';
     if (videoRequested) {
         return {
-            title: busy ? 'Microphone or camera is busy' : 'No microphone or camera found',
-            message: 'You joined the call with it off. Check the device in Settings → Voice & Video, then turn it on from the call controls.',
+            title: busy ? t('Microphone or camera is busy') : t('No microphone or camera found'),
+            message: t('You joined the call with it off. Check the device in Settings → Voice & Video, then turn it on from the call controls.'),
         };
     }
     return {
-        title: busy ? 'Your microphone is busy' : 'No microphone found',
-        message: 'You joined the call muted, so you can still listen. Plug one in or pick another in Settings → Voice & Video, then unmute.',
+        title: busy ? t('Your microphone is busy') : t('No microphone found'),
+        message: t('You joined the call muted, so you can still listen. Plug one in or pick another in Settings → Voice & Video, then unmute.'),
     };
 }

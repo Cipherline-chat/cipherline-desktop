@@ -4,6 +4,7 @@ import { ClButton, ClModal } from './cl';
 import { DialogHeader, DialogBody, DialogFooter, DialogText, DialogError, useInitialFocus } from './dialog/DialogFrame';
 import { useModalExit } from '../hooks/useModalExit';
 import { Keys } from './mascot/Keys';
+import * as i18n from '../i18n';
 
 /**
  * "That's… a DM with extra steps." — the friendly interception shown when
@@ -64,7 +65,7 @@ export const GroupOfTwoDialog: React.FC<GroupOfTwoDialogProps> = ({
             <DialogBody>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                     <span style={{ flexShrink: 0 }}>
-                        <Keys size={54} interactive={false} waveOnMount={false} ariaLabel="Keys, unimpressed" />
+                        <Keys size={54} interactive={false} waveOnMount={false} ariaLabel={i18n.t('Keys, unimpressed')} />
                     </span>
                     <DialogText>{body}</DialogText>
                 </div>
@@ -72,11 +73,10 @@ export const GroupOfTwoDialog: React.FC<GroupOfTwoDialogProps> = ({
             {error && <DialogError>{error}</DialogError>}
             <DialogFooter>
                 <ClButton variant="ghost" size="sm" disabled={busy} onClick={onProceed}>
-                    Make the group anyway
-                </ClButton>
+                    {i18n.t('Make the group anyway')}</ClButton>
                 <div className="dlg-focus-slot" ref={primarySlot}>
                     <ClButton size="sm" loading={busy} disabled={busy} onClick={onOpenDm}>
-                        Open DM with {name}
+                        {i18n.t('Open DM with {name}', { name })}
                     </ClButton>
                 </div>
             </DialogFooter>

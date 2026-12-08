@@ -32,6 +32,7 @@
  * already send us, and a 403 still drops the channel's calls at once.
  */
 import type { HuddleCallInfo } from '../hooks/useServers';
+import { t } from '../i18n';
 
 /** HTTP status of a failed request, when it got an answer at all. */
 function statusOf(err: unknown): number | null {
@@ -63,7 +64,7 @@ export function applyHuddleCallsLoadFailure(
 /** Short reason for the console line a kept roster leaves behind. */
 export function huddleCallsLoadFailureReason(err: unknown): string {
     const status = statusOf(err);
-    if (status !== null) return `HTTP ${status}`;
+    if (status !== null) return t('HTTP {status}', { status });
     const code = (err as { code?: unknown } | null)?.code;
     return typeof code === 'string' ? code : 'network';
 }

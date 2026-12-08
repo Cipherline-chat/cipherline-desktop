@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { sumCounts, splitCountsByOwner, dmGroupRailBadges, serverChannelBadges, clearCountsForIds, formatRailBadgeCount, resolveBadge, trayBadgeCount, hasUnreadMention, effectiveChannelMode, type TrayBadgeInput } from './unreadBadges';
+import { sumCounts, splitCountsByOwner, dmGroupRailBadges, serverChannelBadges, serverRailBadgeStates, loudQuietBadge, homePill, clearCountsForIds, formatRailBadgeCount, resolveBadge, trayBadgeCount, hasUnreadMention, effectiveChannelMode, type BadgeState, type CountMap, type NotifMode, type TrayBadgeInput } from './unreadBadges';
+import { aggregateFolderBadge } from '../components/rail/serverFolders';
 
 describe('sumCounts', () => {
     it('sums every value in the map', () => {
@@ -354,5 +355,144 @@ describe('effectiveChannelMode', () => {
         expect(effectiveChannelMode('c', {}, serverOf, () => 'mentions')).toBe('mentions');
         expect(effectiveChannelMode('c', {}, serverOf, () => undefined)).toBe('all');
         expect(effectiveChannelMode('orphan', {}, serverOf, () => 'mentions')).toBe('all');
+    });
+});
+
+describe('loudQuietBadge', () => {
+    it('a mention wins and shows the mention count', () => {
+        expect(loudQuietBadge(2, 5, 7)).toEqual({ count: 2, tone: 'alert' });
+    });
+    it('red when any of the plain unread is loud, counting loud + quiet', () => {
+        expect(loudQuietBadge(0, 1, 4)).toEqual({ count: 5, tone: 'alert' });
+    });
+    it('grey when all of it is quiet', () => {
+        expect(loudQuietBadge(0, 0, 4)).toEqual({ count: 4, tone: 'quiet' });
+    });
+    it('nothing when there is nothing', () => {
+        expect(loudQuietBadge(0, 0, 0)).toBeNull();
+    });
+});
+
+describe('serverRailBadgeStates (server rail tile, per-channel level)', () => {
+    // s1 owns c1 + c2, s2 owns c3; 'orphan' is a channel whose server list
+    // hasn't loaded yet.
+    const owner: Record<string, string> = { c1: 's1', c2: 's1', c3: 's2' };
+    const classify = (id: string) => owner[id];
+    /** The real precedence Dashboard wires in: channel override → server
+     *  level → 'all' (effectiveChannelMode). A mute shows up here as 'none'. */
+    const modeOf = (channelPrefs: Record<string, NotifMode>, serverPrefs: Record<string, NotifMode>) =>
+        (id: string) => effectiveChannelMode(id, channelPrefs, classify, sid => serverPrefs[sid]);
+    const tiles = (
+        unread: CountMap, mentions: CountMap,
+        channelPrefs: Record<string, NotifMode> = {}, serverPrefs: Record<string, NotifMode> = {},
+    ) => serverRailBadgeStates(unread, mentions, classify, modeOf(channelPrefs, serverPrefs));
+
+    it('server on all + channel on @mentions-only + a plain message → grey, not red', () => {
+        const t = tiles({ c1: 4 }, {}, { c1: 'mentions' }, { s1: 'all' });
+        expect(t.s1).toEqual({ count: 4, tone: 'quiet' });
+        // The old whole-server rule read the sum in the SERVER's level: red.
+        expect(resolveBadge(4, 0, 'all')).toEqual({ count: 4, tone: 'alert' });
+    });
+
+    it('server on @mentions-only + channel on all + a plain message → red', () => {
+        const t = tiles({ c1: 2, c2: 3 }, {}, { c1: 'all' }, { s1: 'mentions' });
+        // c2 inherits @mentions-only (quiet) but still counts; c1 pings, so red.
+        expect(t.s1).toEqual({ count: 5, tone: 'alert' });
+        // The old rule drew this grey though c1 pings.
+        expect(resolveBadge(5, 0, 'mentions')).toEqual({ count: 5, tone: 'quiet' });
+    });
+
+    it('a server whose only unread is in @mentions-only channels stays grey', () => {
+        expect(tiles({ c1: 1, c2: 1 }, {}, {}, { s1: 'mentions' }).s1).toEqual({ count: 2, tone: 'quiet' });
+    });
+
+    it('a mention anywhere → red with the MENTION count, whatever the levels', () => {
+        expect(tiles({ c1: 5, c2: 2 }, { c2: 1 }, {}, { s1: 'mentions' }).s1).toEqual({ count: 1, tone: 'alert' });
+        expect(tiles({ c1: 5 }, { c1: 1, c2: 2 }, { c1: 'mentions' }, { s1: 'all' }).s1).toEqual({ count: 3, tone: 'alert' });
+        // Even from a muted channel, or a server set to nothing.
+        expect(tiles({ c1: 9 }, { c1: 2 }, { c1: 'none' }).s1).toEqual({ count: 2, tone: 'alert' });
+        expect(tiles({ c1: 9 }, { c1: 1 }, {}, { s1: 'none' }).s1).toEqual({ count: 1, tone: 'alert' });
+    });
+
+    it('a muted channel adds nothing to the plain count', () => {
+        expect(tiles({ c1: 9, c2: 1 }, {}, { c1: 'none' }).s1).toEqual({ count: 1, tone: 'alert' });
+        expect(tiles({ c1: 9, c2: 1 }, {}, { c1: 'none' }, { s1: 'mentions' }).s1).toEqual({ count: 1, tone: 'quiet' });
+        expect(tiles({ c1: 9 }, {}, { c1: 'none' }).s1).toBeUndefined();
+    });
+
+    it('a server set to nothing shows nothing for plain unread — unless a channel overrides it', () => {
+        expect(tiles({ c1: 3 }, {}, {}, { s1: 'none' }).s1).toBeUndefined();
+        expect(tiles({ c1: 3, c2: 2 }, {}, { c2: 'all' }, { s1: 'none' }).s1).toEqual({ count: 2, tone: 'alert' });
+    });
+
+    it('keeps servers apart, drops orphans, and omits servers with nothing to draw', () => {
+        const t = tiles({ c1: 1, c3: 2, orphan: 9 }, { orphan: 4 }, { c3: 'mentions' });
+        expect(t).toEqual({ s1: { count: 1, tone: 'alert' }, s2: { count: 2, tone: 'quiet' } });
+    });
+
+    it('the tile is red iff some channel row is red (exhaustive over levels and counts)', () => {
+        const levels: (NotifMode | undefined)[] = [undefined, 'all', 'mentions', 'none'];
+        const counts = [0, 3];
+        const hits = [0, 1];
+        let checked = 0;
+        for (const srvLevel of levels) for (const l1 of levels) for (const l2 of levels)
+        for (const u1 of counts) for (const u2 of counts) for (const m1 of hits) for (const m2 of hits) {
+            const channelPrefs: Record<string, NotifMode> = {};
+            if (l1) channelPrefs.c1 = l1;
+            if (l2) channelPrefs.c2 = l2;
+            const serverPrefs: Record<string, NotifMode> = srvLevel ? { s1: srvLevel } : {};
+            const unread = { c1: u1, c2: u2 };
+            const mentions = { c1: m1, c2: m2 };
+            const mode = modeOf(channelPrefs, serverPrefs);
+            // A channel row, resolved on its own in its own level.
+            const rows = (['c1', 'c2'] as const).map(id => resolveBadge(unread[id], mentions[id], mode(id)));
+            const tile: BadgeState | undefined = tiles(unread, mentions, channelPrefs, serverPrefs).s1;
+
+            const label = JSON.stringify({ srvLevel, l1, l2, u1, u2, m1, m2 });
+            expect(tile?.tone === 'alert', label).toBe(rows.some(r => r?.tone === 'alert'));
+            expect(tile === undefined, label).toBe(rows.every(r => r === null));
+            if (m1 + m2 > 0) expect(tile, label).toEqual({ count: m1 + m2, tone: 'alert' });
+            checked++;
+        }
+        expect(checked).toBe(4 * 4 * 4 * 2 * 2 * 2 * 2);
+    });
+
+    it('folder aggregation reads the per-server result: a folder is red iff one of its servers is', () => {
+        const t = tiles({ c1: 4, c3: 2 }, {}, { c1: 'mentions' }, { s2: 'mentions' });
+        // Both servers grey → the folder is the quiet dot.
+        expect(aggregateFolderBadge([t.s1, t.s2])).toEqual({ count: 1, tone: 'quiet' });
+        // One channel on all in s2 → s2 red → the folder is red with s2's count.
+        const t2 = tiles({ c1: 4, c3: 2 }, {}, { c1: 'mentions', c3: 'all' }, { s2: 'mentions' });
+        expect(aggregateFolderBadge([t2.s1, t2.s2])).toEqual({ count: 2, tone: 'alert' });
+    });
+});
+
+describe('homePill (Home deck cards draw what the rail tile draws)', () => {
+    it('nothing for no badge', () => {
+        expect(homePill(null, 0)).toBeNull();
+        expect(homePill(undefined, 0)).toBeNull();
+    });
+    it('a mention → the red "named you" pill with the mention count', () => {
+        expect(homePill(resolveBadge(5, 2, 'all'), 2)).toEqual({ count: 2, style: 'named' });
+        // Even from a muted conversation: being named is never silenced.
+        expect(homePill(resolveBadge(5, 1, 'none'), 1)).toEqual({ count: 1, style: 'named' });
+    });
+    it('a conversation that pings → the counted pill; @mentions-only → the grey dot; muted → nothing', () => {
+        expect(homePill(resolveBadge(4, 0, 'all'), 0)).toEqual({ count: 4, style: 'unread' });
+        expect(homePill(resolveBadge(4, 0, 'mentions'), 0)).toEqual({ count: 4, style: 'quiet' });
+        expect(homePill(resolveBadge(4, 0, 'none'), 0)).toBeNull();
+    });
+    it('a server follows its tile, channel by channel', () => {
+        const owner: Record<string, string> = { c1: 's1', c2: 's1' };
+        const t = (unread: CountMap, mentions: CountMap, prefs: Record<string, NotifMode>, srv?: NotifMode) =>
+            serverRailBadgeStates(unread, mentions, id => owner[id],
+                id => effectiveChannelMode(id, prefs, cid => owner[cid], () => srv)).s1;
+        // Server on all, the only unread is in a channel set to @mentions only → grey dot.
+        expect(homePill(t({ c1: 3 }, {}, { c1: 'mentions' }), 0)).toEqual({ count: 3, style: 'quiet' });
+        // Server set to nothing, no channel override → nothing on Home either (it used to show a count).
+        expect(homePill(t({ c1: 3 }, {}, {}, 'none'), 0)).toBeNull();
+        // One channel on all inside an @mentions-only server → counted.
+        expect(homePill(t({ c1: 1, c2: 2 }, {}, { c2: 'all' }, 'mentions'), 0)).toEqual({ count: 3, style: 'unread' });
+        expect(homePill(t({ c1: 1 }, { c2: 1 }, {}, 'none'), 1)).toEqual({ count: 1, style: 'named' });
     });
 });

@@ -1,5 +1,6 @@
 import { bumpStreak, type Streak } from './eggStreak';
 import { KEYS_DEV_POOL, pickRotating } from './eggPools';
+import { msg, t, tDynamic } from '../i18n';
 
 /**
  * Egg: tap the app version in Settings → Advanced seven times (like Android's
@@ -17,7 +18,7 @@ export const VERSION_TAP_COUNTDOWN_FROM = 3;
 /** Ledger id: fired once = developer mode is on, forever (device-local). */
 export const DEV_MODE_EGG = 'dev-mode';
 
-export const DEV_MODE_ON_LINE = 'Developer mode on. It does absolutely nothing.';
+export const DEV_MODE_ON_LINE = msg('Developer mode on. It does absolutely nothing.');
 
 export interface VersionTapResult {
     streak: Streak;
@@ -37,11 +38,11 @@ export function versionTap(prev: Streak | undefined, now: number, devOn: boolean
         return { streak, note, activate: false };
     }
     if (streak.count >= VERSION_TAP_GOAL) {
-        return { streak: { count: 0, lastAt: now }, note: DEV_MODE_ON_LINE, activate: true };
+        return { streak: { count: 0, lastAt: now }, note: tDynamic(DEV_MODE_ON_LINE), activate: true };
     }
     if (streak.count >= VERSION_TAP_COUNTDOWN_FROM) {
         const left = VERSION_TAP_GOAL - streak.count;
-        return { streak, note: `${left} more tap${left === 1 ? '' : 's'} to go…`, activate: false };
+        return { streak, note: t('{left, plural, one {# more tap to go…} other {# more taps to go…}}', { left }), activate: false };
     }
     return { streak, note: null, activate: false };
 }

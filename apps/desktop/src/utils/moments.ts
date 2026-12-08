@@ -23,6 +23,7 @@ import {
     EGG_LEDGER_KEY, parseLedger, eggDue, recordEgg, dayNumber,
     type EggStore, type Ledger,
 } from './easterEggs';
+import * as i18n from '../i18n';
 
 // ── registry ─────────────────────────────────────────────────────────────────
 
@@ -134,142 +135,142 @@ export const MOMENTS = {
     'self-friend': moment({
         mode: 'stage', waitForIdle: false, timeline: tl(500, 4400, 2500, 1000, 600),
         shown: 'You played yourself.',
-        headline: 'Friend request from: you. To: you.',
-        line: 'You played yourself.',
+        get headline() { return i18n.t('Friend request from: you. To: you.'); },
+        get line() { return i18n.t('You played yourself.'); },
     }),
     /** First message ever sent to your own notes chat (on this device). */
     'note-to-self': moment({
         mode: 'stage', waitForIdle: false, timeline: tl(500, 4300, 2600, 1000, 600),
         shown: 'Read receipt: also you.',
-        headline: 'Note to self: delivered.',
-        line: 'Read receipt: also you.',
+        get headline() { return i18n.t('Note to self: delivered.'); },
+        get line() { return i18n.t('Read receipt: also you.'); },
     }),
     /** @everyone / @here sent in a server where you are the only member. */
     'echo-everyone': moment({
         mode: 'stage', waitForIdle: false, timeline: tl(500, 3700, 2600, 1000, 600),
         shown: 'It’s just you in here.',
-        headline: '@everyone… everyone… one…',
-        line: 'It’s just you in here.',
-        action: { label: 'Invite friends', event: 'cipherline:moment-invite', stays: true },
+        get headline() { return i18n.t('@everyone… everyone… one…'); },
+        get line() { return i18n.t('It’s just you in here.'); },
+        action: { get label() { return i18n.t('Invite friends'); }, event: 'cipherline:moment-invite', stays: true },
     }),
     /** A message that @mentions yourself. */
     'self-ping': moment({
         mode: 'passive', waitForIdle: false, timeline: tl(500, 2900, 2500, 1000, 600),
         shown: 'Ping! …it was you.',
-        headline: 'You pinged yourself.',
-        line: 'Notification delivered. To you.',
+        get headline() { return i18n.t('You pinged yourself.'); },
+        get line() { return i18n.t('Notification delivered. To you.'); },
     }),
     /** Joining a voice channel at 11:11 (am or pm), local time. */
     'wish': moment({
         mode: 'passive', waitForIdle: false, timeline: tl(500, 2100, 2500, 1000, 600),
         shown: '11:11 — make a wish.',
         headline: '11:11.',
-        line: 'Make a wish.',
+        get line() { return i18n.t('Make a wish.'); },
     }),
     /** Pushing a volume slider past its 200% ceiling, three times in a few seconds. */
     'volume-ceiling': moment({
         mode: 'passive', waitForIdle: false, timeline: tl(500, 1300, 2500, 1000, 600),
         shown: '200% is the ceiling.',
-        headline: '200% is the ceiling.',
-        line: 'Keys would like his ears back.',
+        get headline() { return i18n.t('200% is the ceiling.'); },
+        get line() { return i18n.t('Keys would like his ears back.'); },
     }),
     /** Your accepted-friends count crossing 100 (seen happen, not loaded at 100+). */
     'friends-100': moment({
         mode: 'passive', waitForIdle: true, timeline: tl(500, 2700, 3600, 1000, 700),
         shown: '100 friends. That’s officially a school.',
-        headline: '100 friends.',
-        line: 'That’s officially a school.',
+        get headline() { return i18n.t('100 friends.'); },
+        get line() { return i18n.t('That’s officially a school.'); },
     }),
     /** Your server count crossing 10 (seen happen). */
     'servers-10': moment({
         mode: 'passive', waitForIdle: true, timeline: tl(500, 2600, 3200, 1000, 700),
         shown: 'Ten servers. You’ve built a reef.',
-        headline: 'Ten servers.',
-        line: 'You’ve built a reef.',
+        get headline() { return i18n.t('Ten servers.'); },
+        get line() { return i18n.t('You’ve built a reef.'); },
     }),
     /** The app has been open for 12 hours straight. */
     'coffee': moment({
         mode: 'passive', waitForIdle: true, timeline: tl(500, 2200, 3600, 1000, 700),
         shown: 'Twelve hours straight. Coffee’s on Keys.',
-        headline: 'Twelve hours straight.',
-        line: 'Coffee’s on Keys.',
+        get headline() { return i18n.t('Twelve hours straight.'); },
+        get line() { return i18n.t('Coffee’s on Keys.'); },
     }),
     /** The first time the app is open on New Year's Day (local). */
     'new-year': moment({
         mode: 'passive', waitForIdle: true, timeline: tl(500, 2500, 3800, 1000, 700),
         shown: 'Happy New Year! Fireworks, but underwater.',
-        headline: 'Happy New Year!',
-        line: 'Fireworks, but underwater.',
+        get headline() { return i18n.t('Happy New Year!'); },
+        get line() { return i18n.t('Fireworks, but underwater.'); },
     }),
     /** The day your account turns another year older (local calendar). */
     'anniversary': moment({
         mode: 'passive', waitForIdle: true, timeline: tl(500, 2200, 4100, 1000, 700),
         shown: 'Happy Cipherversary. Thanks for sticking around.',
-        headline: 'Happy Cipherversary.',
-        line: 'Thanks for sticking around.',
+        get headline() { return i18n.t('Happy Cipherversary.'); },
+        get line() { return i18n.t('Thanks for sticking around.'); },
     }),
     /** Reacting to your own messages ten times inside two minutes. */
     'self-fan': moment({
         mode: 'passive', waitForIdle: false, timeline: tl(500, 2000, 3000, 1000, 600),
         shown: 'Your biggest fan. (It’s you.)',
-        headline: 'Ten reactions. All yours.',
-        line: 'Your biggest fan, as always.',
+        get headline() { return i18n.t('Ten reactions. All yours.'); },
+        get line() { return i18n.t('Your biggest fan, as always.'); },
     }),
     /** Creating a channel called "general" in a server that already has one. */
     'double-general': moment({
         mode: 'passive', waitForIdle: false, timeline: tl(500, 2100, 2700, 1000, 600),
         shown: '#general, meet #general.',
-        headline: '#general, meet #general.',
-        line: 'They’ll never tell each other apart.',
+        get headline() { return i18n.t('#general, meet #general.'); },
+        get line() { return i18n.t('They’ll never tell each other apart.'); },
     }),
     /** Leaving a server and rejoining it within a minute. */
     'revolving-door': moment({
         mode: 'passive', waitForIdle: false, timeline: tl(500, 3100, 3000, 1000, 600),
         shown: 'Welcome back. That was quick.',
-        headline: 'Back already?',
-        line: 'The door spins both ways.',
+        get headline() { return i18n.t('Back already?'); },
+        get line() { return i18n.t('The door spins both ways.'); },
     }),
     /** The first time you ban a member from a server, after the ban went through. */
     'first-ban': moment({
         mode: 'passive', waitForIdle: false, timeline: tl(500, 2600, 2700, 1000, 600),
         shown: 'Justice has been served.',
-        headline: 'Your first ban.',
-        line: 'Justice has been served.',
+        get headline() { return i18n.t('Your first ban.'); },
+        get line() { return i18n.t('Justice has been served.'); },
     }),
     /** The first server you create. */
     'first-server': moment({
         mode: 'passive', waitForIdle: false, timeline: tl(500, 3000, 2500, 1000, 600),
         shown: 'Population: 1.',
-        headline: 'Your first server.',
-        line: 'Population: 1.',
+        get headline() { return i18n.t('Your first server.'); },
+        get line() { return i18n.t('Population: 1.'); },
     }),
     /** The 100th call that connects. */
     'call-100': moment({
         mode: 'passive', waitForIdle: false, timeline: tl(500, 2900, 3200, 1000, 600),
         shown: '100 calls. Somebody was on mute.',
-        headline: 'Your 100th call.',
-        line: 'Somebody was on mute.',
+        get headline() { return i18n.t('Your 100th call.'); },
+        get line() { return i18n.t('Somebody was on mute.'); },
     }),
     /** March 14th, around 1:59 p.m. local. */
     'pi-day': moment({
         mode: 'passive', waitForIdle: true, timeline: tl(500, 2800, 3100, 1000, 700),
         shown: 'Happy Pi Day. Keys brought pie.',
         headline: '3/14, 1:59.',
-        line: 'Keys brought pie.',
+        get line() { return i18n.t('Keys brought pie.'); },
     }),
     /** February 29th, the first time the app is used that day. */
     'leap-day': moment({
         mode: 'passive', waitForIdle: true, timeline: tl(500, 3000, 3100, 1000, 700),
         shown: 'Bonus day. Try not to waste it.',
-        headline: 'February 29.',
-        line: 'Bonus day. Try not to waste it.',
+        get headline() { return i18n.t('February 29.'); },
+        get line() { return i18n.t('Bonus day. Try not to waste it.'); },
     }),
     /** Midnight on New Year's Eve, while you are in a call. */
     'nye-call': moment({
         mode: 'passive', waitForIdle: false, timeline: tl(500, 3000, 3300, 1000, 700),
         shown: 'Midnight, mid-call. Happy New Year!',
-        headline: 'Midnight, mid-call.',
-        line: 'Happy New Year!',
+        get headline() { return i18n.t('Midnight, mid-call.'); },
+        get line() { return i18n.t('Happy New Year!'); },
     }),
 } satisfies Record<string, MomentDef>;
 
@@ -301,8 +302,8 @@ export const CEREMONIES = {
     'safety-verified': moment({
         mode: 'stage', waitForIdle: false, timeline: tl(300, 1200, 1700, 400, 400),
         shown: 'Verified. Only you and {name} hold the keys.',
-        headline: 'Verified.',
-        line: 'Only you and {name} hold the keys.',
+        get headline() { return i18n.t('Verified.'); },
+        get line() { return i18n.t('Only you and \'{\'name\'}\' hold the keys.'); },
     }),
 } satisfies Record<string, MomentDef>;
 

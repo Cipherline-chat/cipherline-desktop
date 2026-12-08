@@ -18,6 +18,7 @@ import { useContextMenu } from '../../hooks/useContextMenu';
 import { useToast } from '../../contexts/ToastContext';
 import { MenuHost } from '../primitives/MenuHost';
 import { saveToMyEmojisItem } from '../personalEmojiSaveItem';
+import { t } from '../../i18n';
 
 interface PlaceholderProps {
     className?: string;
@@ -78,8 +79,8 @@ export const MissingEmojiPlaceholder: React.FC<MissingEmojiPlaceholderProps> = (
     style,
 }) => {
     const tipText = noServerContext
-        ? `:${label}: — emoji unavailable here`
-        : `:${label}: — emoji no longer available`;
+        ? t(':{label}: — emoji unavailable here', { label })
+        : t(':{label}: — emoji no longer available', { label });
     const { anchorProps, tooltip, describedBy } = useClTooltip(tipText);
     const { ref: tipRef, ...tipHandlers } = anchorProps;
 

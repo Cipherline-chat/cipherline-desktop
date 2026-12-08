@@ -3,6 +3,7 @@ import { KeyRound, Copy, Check, Eye, AlertTriangle } from 'lucide-react';
 import { ClButton } from './ClButton';
 import { useStepUp } from '../hooks/useStepUp';
 import { copyText } from '../utils/clipboard';
+import { t } from '../i18n';
 
 /**
  * Lets the user reveal and copy their device storage recovery key so they can
@@ -30,12 +31,12 @@ const RecoveryKeyCard: React.FC = () => {
         setBusy(true); setError('');
         try {
             const res = await window.electronAPI?.revealRecoveryKey?.();
-            if (!res) setError('Recovery key is unavailable on this device.');
+            if (!res) setError(t('Recovery key is unavailable on this device.'));
             else if (res.ok) setRevealed(res.keyB64);
-            else if (res.reason === 'locked') setError('Recovery key is unavailable on this device.');
+            else if (res.reason === 'locked') setError(t('Recovery key is unavailable on this device.'));
             // 'declined' / 'busy' — no error state; the dialog already spoke.
         } catch {
-            setError('Could not read the recovery key.');
+            setError(t('Could not read the recovery key.'));
         } finally {
             setBusy(false);
         }
@@ -59,17 +60,14 @@ const RecoveryKeyCard: React.FC = () => {
                     <KeyRound size={17} style={{ color: 'var(--cl-lume-text)' }} />
                 </div>
                 <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold" style={{ color: 'var(--cl-text)' }}>Storage Recovery Key</p>
+                    <p className="text-sm font-semibold" style={{ color: 'var(--cl-text)' }}>{t('Storage Recovery Key')}</p>
                     <p className="text-xs mt-0.5 leading-relaxed" style={{ color: 'var(--cl-faint)' }}>
-                        Save this in your password manager. It’s the only way to unlock your data on this
-                        device if your computer’s secure storage is ever reset (OS reinstall, keyring reset,
-                        new machine) and you have no other device or backup.
-                    </p>
+                        {t('Save this in your password manager. It’s the only way to unlock your data on this device if your computer’s secure storage is ever reset (OS reinstall, keyring reset, new machine) and you have no other device or backup.')}</p>
 
                     {!revealed ? (
                         <div className="mt-3">
                             <ClButton size="sm" variant="ghost" onClick={reveal} disabled={busy}>
-                                <Eye size={14} /> {busy ? 'Revealing…' : 'Reveal recovery key'}
+                                <Eye size={14} /> {(busy ? t('Revealing…') : t('Reveal recovery key'))}
                             </ClButton>
                             {error && <p className="text-xs mt-2" style={{ color: 'var(--cl-flash-text)' }}>{error}</p>}
                         </div>
@@ -86,17 +84,15 @@ const RecoveryKeyCard: React.FC = () => {
                                     {revealed}
                                 </code>
                                 <ClButton size="sm" variant="ghost" onClick={copy}>
-                                    {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Copied' : 'Copy'}
+                                    {copied ? <Check size={14} /> : <Copy size={14} />} {(copied ? t('Copied') : t('Copy'))}
                                 </ClButton>
                                 <ClButton size="sm" variant="ghost" onClick={() => setRevealed('')}>
-                                    Hide
-                                </ClButton>
+                                    {t('Hide')}</ClButton>
                             </div>
                             <div className="flex items-start gap-1.5 mt-2">
                                 <AlertTriangle size={13} style={{ color: 'var(--cl-glow-text)', marginTop: 1, flexShrink: 0 }} />
                                 <p className="text-xs leading-relaxed" style={{ color: 'var(--cl-glow-text)' }}>
-                                    Anyone with this key can decrypt your local data. Store it somewhere only you control.
-                                </p>
+                                    {t('Anyone with this key can decrypt your local data. Store it somewhere only you control.')}</p>
                             </div>
                         </div>
                     )}

@@ -36,8 +36,8 @@ const NAME_SETTLE_MS = 750;
 const BIO_MAX = 160;
 const TEMP_NAME_RE = /^user_[0-9a-f]{10}$/;
 
-const GREETING = 'Nice to meet you! 👋';
-const GREETING_2 = 'Let’s set up your profile.';
+const GREETING = i18n.msg('Nice to meet you! 👋');
+const GREETING_2 = i18n.msg('Let’s set up your profile.');
 const keysNameLine = (n: string) => [`Love it — ${n}!`, `${n} — great name!`, `Nice to meet you, ${n}!`][n.length % 3];
 
 /** The account already has a name of its own (not signup's temporary one). */
@@ -50,6 +50,7 @@ function hasRealName(user: OnboardingUser | null): boolean {
 }
 
 import { isExplicitImageError } from '../../../utils/explicitBlur/sharedAssetGate';
+import * as i18n from '../../../i18n';
 function apiMessage(e: unknown): string | null {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const m = (e as any)?.response?.data?.message;
@@ -135,7 +136,7 @@ export const ProfileStep: React.FC<StepProps> = ({ deps, flow, setFlow, reducedM
     const uploaded = useRef(new Map<Blob, string>());
 
     // ── Keys ────────────────────────────────────────────────────────────────
-    const [line, setLine] = useState(GREETING);
+    const [line, setLine] = useState(i18n.tDynamic(GREETING));
     const interacted = useRef(false);
     const kkRef = useRef<HTMLDivElement>(null);
     const say = useCallback((l: string) => { interacted.current = true; setLine(l); }, []);
@@ -147,7 +148,7 @@ export const ProfileStep: React.FC<StepProps> = ({ deps, flow, setFlow, reducedM
         el.classList.add('bounce');
     }, [reducedMotion]);
     useEffect(() => {
-        const t = window.setTimeout(() => { if (!interacted.current) setLine(GREETING_2); }, 1700);
+        const t = window.setTimeout(() => { if (!interacted.current) setLine(i18n.tDynamic(GREETING_2)); }, 1700);
         return () => window.clearTimeout(t);
     }, []);
 
@@ -187,7 +188,7 @@ export const ProfileStep: React.FC<StepProps> = ({ deps, flow, setFlow, reducedM
             const status = httpStatus(e);
             setNameError({
                 value,
-                message: apiMessage(e) || 'Couldn’t save your name. Check your connection and try again.',
+                message: apiMessage(e) || i18n.t('Couldn’t save your name. Check your connection and try again.'),
                 retryable: status === undefined || status >= 500,
             });
         } finally {
@@ -274,7 +275,7 @@ export const ProfileStep: React.FC<StepProps> = ({ deps, flow, setFlow, reducedM
             });
             onNext();
         } catch (e) {
-            if (mounted.current) setSaveError(apiMessage(e) || (isExplicitImageError(e) ? e.message : 'Couldn’t save your profile. Check your connection and try again.'));
+            if (mounted.current) setSaveError(apiMessage(e) || (isExplicitImageError(e) ? e.message : i18n.t('Couldn’t save your profile. Check your connection and try again.')));
         } finally {
             if (mounted.current) setBusy(false);
         }
@@ -290,13 +291,13 @@ export const ProfileStep: React.FC<StepProps> = ({ deps, flow, setFlow, reducedM
         nameMsg = (
             <>
                 {errFor.message}
-                {errFor.retryable && <button type="button" className="retry" onClick={() => setNameError(null)}>Try again</button>}
+                {errFor.retryable && <button type="button" className="retry" onClick={() => setNameError(null)}>{i18n.t('Try again')}</button>}
             </>
         );
     } else if (nameConfirmed) {
-        nameMsg = <>Friends find you by your tag, <b>{v}#{padDiscriminator(saved?.discriminator ?? 0)}</b>.</>;
+        nameMsg = <>{i18n.tx('Friends find you by your tag, <b>{v}#{padDiscriminator}</b>.', { v, padDiscriminator: padDiscriminator(saved?.discriminator ?? 0) }, { b: (chunks) => <b>{chunks}</b> })}</>;
     } else if (nameValid) {
-        nameMsg = <>Friends find you by your tag, <b>{v}</b><span className="pend">#····</span>.</>;
+        nameMsg = <>{i18n.tx('Friends find you by your tag, <b>{v}</b><span>#····</span>.', { v }, { b: (chunks) => <b>{chunks}</b>, span: (chunks) => <span className="pend">{chunks}</span> })}</>;
     } else nameMsg = 'Friends find you by name + #tag.';
 
     const hasAvatar = !!(avatar.url || avatar.savedId);
@@ -305,9 +306,9 @@ export const ProfileStep: React.FC<StepProps> = ({ deps, flow, setFlow, reducedM
     return (
         <div className="step step--profile" data-ob-step="profile">
             <div className="copy">
-                <p className="eyebrow">Profile</p>
-                <h1 className="h1">Make it yours.</h1>
-                <p className="lede">This is your card, what people see when they click your name. Add a photo and a banner, or keep it simple.</p>
+                <p className="eyebrow">{i18n.t('Profile')}</p>
+                <h1 className="h1">{i18n.t('Make it yours.')}</h1>
+                <p className="lede">{i18n.t('This is your card, what people see when they click your name. Add a photo and a banner, or keep it simple.')}</p>
 
                 <div className="pf-media">
                     <div className="pf-pick">
@@ -317,10 +318,10 @@ export const ProfileStep: React.FC<StepProps> = ({ deps, flow, setFlow, reducedM
                                     : avatar.savedId ? <EncryptedAvatar attachmentId={avatar.savedId} userId={deps.userId} token={deps.token} className="w-full h-full" disableClickProfile bypassFriendGate />
                                         : <Camera size={18} aria-hidden />}
                             </span>
-                            <span className="pf-t"><b>Photo</b><small>{hasAvatar ? 'Change · circle crop' : 'Add a photo'}</small></span>
+                            <span className="pf-t"><b>{i18n.t('Photo')}</b><small>{(hasAvatar ? i18n.t('Change · circle crop') : i18n.t('Add a photo'))}</small></span>
                         </button>
                         {hasAvatar && (
-                            <button type="button" className="pf-x" aria-label="Remove photo" title="Remove photo" onClick={() => remove('avatar')} disabled={busy}>
+                            <button type="button" className="pf-x" aria-label={i18n.t('Remove photo')} title={i18n.t('Remove photo')} onClick={() => remove('avatar')} disabled={busy}>
                                 <Trash2 size={13} />
                             </button>
                         )}
@@ -332,10 +333,10 @@ export const ProfileStep: React.FC<StepProps> = ({ deps, flow, setFlow, reducedM
                                     ? <Banner attachmentId={banner.url ? null : banner.savedId} fallbackUserId={deps.userId} token={deps.token} height={44} bypassFriendGate src={banner.url} />
                                     : <ImageIcon size={18} aria-hidden />}
                             </span>
-                            <span className="pf-t"><b>Banner</b><small>{hasBanner ? 'Change · wide crop' : 'Add a banner'}</small></span>
+                            <span className="pf-t"><b>{i18n.t('Banner')}</b><small>{(hasBanner ? i18n.t('Change · wide crop') : i18n.t('Add a banner'))}</small></span>
                         </button>
                         {hasBanner && (
-                            <button type="button" className="pf-x" aria-label="Remove banner" title="Remove banner" onClick={() => remove('banner')} disabled={busy}>
+                            <button type="button" className="pf-x" aria-label={i18n.t('Remove banner')} title={i18n.t('Remove banner')} onClick={() => remove('banner')} disabled={busy}>
                                 <Trash2 size={13} />
                             </button>
                         )}
@@ -346,13 +347,13 @@ export const ProfileStep: React.FC<StepProps> = ({ deps, flow, setFlow, reducedM
                 {fileError && <p className="fmsg err pf-file-err" role="alert">{fileError}</p>}
 
                 <div className="fgrp pf-name">
-                    <label className="lbl pf-lbl" htmlFor="ob-pf-name">Your name <span className="sub">· your username, sets your #tag</span></label>
+                    <label className="lbl pf-lbl" htmlFor="ob-pf-name">{i18n.tx('Your name <span>· your username, sets your #tag</span>', undefined, { span: (chunks) => <span className="sub">{chunks}</span> })}</label>
                     <ClInput
                         ref={nameRef}
                         id="ob-pf-name"
                         value={name}
                         onChange={e => { interacted.current = true; setName(e.target.value); }}
-                        placeholder="Pick a name"
+                        placeholder={i18n.t('Pick a name')}
                         maxLength={32}
                         autoComplete="off"
                         spellCheck={false}
@@ -365,7 +366,7 @@ export const ProfileStep: React.FC<StepProps> = ({ deps, flow, setFlow, reducedM
                 </div>
 
                 <div className="fgrp pf-bio">
-                    <label className="lbl pf-lbl" htmlFor="ob-pf-bio">Bio <span className="sub">· optional</span><span className="cnt" aria-hidden>{bio.length} / {BIO_MAX}</span></label>
+                    <label className="lbl pf-lbl" htmlFor="ob-pf-bio">{i18n.tx('Bio <span>· optional</span><span2>{count} / {BIO_MAX}</span2>', { count: bio.length, BIO_MAX }, { span: (chunks) => <span className="sub">{chunks}</span>, span2: (chunks) => <span className="cnt" aria-hidden>{chunks}</span> })}</label>
                     <ClTextarea
                         id="ob-pf-bio"
                         value={bio}
@@ -374,7 +375,7 @@ export const ProfileStep: React.FC<StepProps> = ({ deps, flow, setFlow, reducedM
                             setBio(e.target.value);
                             if (!had && e.target.value.trim()) bounce();   // Keys stays silent for the bio
                         }}
-                        placeholder="A line about you — show up however you like."
+                        placeholder={i18n.t('A line about you — show up however you like.')}
                         maxLength={BIO_MAX}
                         rows={3}
                         disabled={busy}
@@ -384,9 +385,7 @@ export const ProfileStep: React.FC<StepProps> = ({ deps, flow, setFlow, reducedM
                 <p className="pf-more">
                     <Sparkles size={14} aria-hidden="true" />
                     <span>
-                        There's a lot more later in <b>Settings</b>: themes, avatar decorations, links,
-                        a showcase, your own emojis and who sees what.
-                    </span>
+                        {i18n.tx('There\'s a lot more later in <b>Settings</b>: themes, avatar decorations, links, a showcase, your own emojis and who sees what.', undefined, { b: (chunks) => <b>{chunks}</b> })}</span>
                 </p>
 
                 {saveError && <p className="ob-err" role="alert">{saveError}</p>}
@@ -424,7 +423,7 @@ export const ProfileStep: React.FC<StepProps> = ({ deps, flow, setFlow, reducedM
                 outputWidth={cropTarget?.kind === 'banner' ? BANNER_OUTPUT.width : AVATAR_OUTPUT.width}
                 outputHeight={cropTarget?.kind === 'banner' ? BANNER_OUTPUT.height : AVATAR_OUTPUT.height}
                 shape={cropTarget?.kind === 'banner' ? 'rect' : 'circle'}
-                title={cropTarget?.kind === 'banner' ? 'Position your banner' : 'Position your avatar'}
+                title={cropTarget?.kind === 'banner' ? i18n.t('Position your banner') : i18n.t('Position your avatar')}
                 keepTransparency={cropTarget?.kind !== 'banner'}
                 onCancel={() => setCropTarget(null)}
                 onConfirm={onCropped}

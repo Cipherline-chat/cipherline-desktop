@@ -5,6 +5,7 @@ import { ClField, ClInput, ClModal } from './cl';
 import { DialogHeader, DialogBody, DialogFooter } from './dialog/DialogFrame';
 import { DialogForm } from './dialog/DialogExtras';
 import type { StepUpMethod } from '../services/stepUp';
+import { t } from '../i18n';
 
 /**
  * "Confirm it's you" — the re-verification shown before a stored secret is
@@ -58,17 +59,17 @@ export const StepUpModal: React.FC<StepUpModalProps> = ({
     const cancel = () => { if (!busy) onCancel(); };
 
     return (
-        <ClModal open={open} onClose={cancel} width={420} closeOnOverlay={false} label="Confirm it's you" cardClassName="dlg-card">
+        <ClModal open={open} onClose={cancel} width={420} closeOnOverlay={false} label={t('Confirm it\'s you')} cardClassName="dlg-card">
             <DialogHeader
                 icon={<ShieldCheck size={19} strokeWidth={2.2} />}
-                title="Confirm it's you"
+                title={t('Confirm it\'s you')}
                 subtitle={isTotp
-                    ? <>Enter a code from your authenticator app, or a backup code, to show {subject}.</>
-                    : <>Enter your account password to show {subject}.</>}
+                    ? <>{t('Enter a code from your authenticator app, or a backup code, to show {subject}.', { subject })}</>
+                    : <>{t('Enter your account password to show {subject}.', { subject })}</>}
             />
             <DialogForm onSubmit={() => submit()}>
                 <DialogBody>
-                    <ClField label={isTotp ? 'Authenticator or backup code' : 'Account password'} htmlFor={id}>
+                    <ClField label={isTotp ? t('Authenticator or backup code') : t('Account password')} htmlFor={id}>
                         <ClInput
                             ref={inputRef}
                             id={id}
@@ -92,11 +93,11 @@ export const StepUpModal: React.FC<StepUpModalProps> = ({
                     </div>
                 </DialogBody>
                 <DialogFooter hint={busy
-                    ? <>Checking…</>
-                    : <><Lock size={13} aria-hidden /> Never stored or saved</>}
+                    ? <>{t('Checking…')}</>
+                    : <><Lock size={13} aria-hidden /> {' '}{t('Never stored or saved')}</>}
                 >
-                    <ClButton type="button" variant="ghost" size="sm" onClick={cancel} disabled={busy}>Cancel</ClButton>
-                    <ClButton type="submit" size="sm" loading={busy} disabled={!canSubmit}>Confirm</ClButton>
+                    <ClButton type="button" variant="ghost" size="sm" onClick={cancel} disabled={busy}>{t('Cancel')}</ClButton>
+                    <ClButton type="submit" size="sm" loading={busy} disabled={!canSubmit}>{t('Confirm')}</ClButton>
                 </DialogFooter>
             </DialogForm>
         </ClModal>

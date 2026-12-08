@@ -17,6 +17,7 @@ import {
     globalShortcutNotice, globalShortcutCoverage, portalBindingNotice, hyprlandBindLines,
 } from '../utils/globalShortcutNotice';
 import { writeToClipboard } from '../utils/clipboard';
+import { t, tDynamic } from '../i18n';
 
 /**
  * Twilight · Keybinds — Descent redesign (phase 2).
@@ -35,14 +36,14 @@ const KeyCaps: React.FC<{ combo: string | null; capturing: boolean; onClick: () 
         onClick={onClick}
         className={`sd-kbd${capturing ? ' sd-rec' : ''}`}
         style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 0 }}
-        title={capturing ? 'Press a key combo — Esc cancels' : 'Click to rebind'}
+        title={capturing ? t('Press a key combo — Esc cancels') : t('Click to rebind')}
     >
         {capturing ? (
-            <i>Press keys…</i>
+            <i>{t('Press keys…')}</i>
         ) : combo ? (
             formatCombo(combo).split(' + ').map((k, i) => <i key={i}>{k}</i>)
         ) : (
-            <i style={{ color: 'var(--cl-faint)' }}>Not bound</i>
+            <i style={{ color: 'var(--cl-faint)' }}>{t('Not bound')}</i>
         )}
     </button>
 );
@@ -164,7 +165,7 @@ export const KeybindSettings: React.FC<KeybindSettingsProps> = ({ keybinds, voic
                 <div className="sd-card" role="status" data-testid="global-shortcuts-notice">
                     <div className="sd-row" style={{ padding: 0, border: 'none' }}>
                         <div className="sd-rl">
-                            <b>System-wide shortcuts are off</b>
+                            <b>{t('System-wide shortcuts are off')}</b>
                             <span>{globalNotice}</span>
                         </div>
                     </div>
@@ -181,22 +182,19 @@ export const KeybindSettings: React.FC<KeybindSettingsProps> = ({ keybinds, voic
                     {canConfigureDesktop && (
                         <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }} data-testid="desktop-shortcut-settings">
                             <ClButton size="sm" variant="ghost" onClick={openDesktopShortcuts}>
-                                <Keyboard size={13} /> Open desktop shortcut settings
-                            </ClButton>
+                                <Keyboard size={13} /> {' '}{t('Open desktop shortcut settings')}</ClButton>
                             {configureFailed && (
-                                <span className="sd-sub">Your desktop did not open them. Look for Cipherline in its System Settings, under Keyboard › Shortcuts.</span>
+                                <span className="sd-sub">{t('Your desktop did not open them. Look for Cipherline in its System Settings, under Keyboard › Shortcuts.')}</span>
                             )}
                         </div>
                     )}
                     {hyprlandLines.length > 0 && (
                         <div style={{ marginTop: 10 }} data-testid="hyprland-bind-lines">
                             <p className="sd-sub">
-                                Add these to your hyprland.conf, then run <code>hyprctl reload</code>. Each line uses the key shown
-                                for that shortcut below; change a key here and the lines update.
-                            </p>
+                                {t('Add these to your hyprland.conf, then run')}{' '}<code>hyprctl reload</code>{t('. Each line uses the key shown for that shortcut below; change a key here and the lines update.')}</p>
                             <pre style={{ margin: '6px 0', padding: '8px 10px', overflowX: 'auto', fontSize: 12, userSelect: 'text' }}>{hyprlandLines.join('\n')}</pre>
                             <ClButton size="sm" variant="ghost" onClick={copyLines}>
-                                {linesCopied ? <Check size={13} /> : <Copy size={13} />} {linesCopied ? 'Copied' : 'Copy lines'}
+                                {linesCopied ? <Check size={13} /> : <Copy size={13} />} {(linesCopied ? t('Copied') : t('Copy lines'))}
                             </ClButton>
                         </div>
                     )}
@@ -224,8 +222,7 @@ export const KeybindSettings: React.FC<KeybindSettingsProps> = ({ keybinds, voic
                                 <span>{action.description}</span>
                                 {elsewhere.has(action.id) && desktopKeys[action.id] && (
                                     <span data-testid="desktop-key-hint" style={{ color: 'var(--cl-glow-text)' }}>
-                                        System-wide your desktop uses {desktopKeys[action.id]} for this
-                                    </span>
+                                        {t('System-wide your desktop uses {desktopKey} for this', { desktopKey: desktopKeys[action.id] })}</span>
                                 )}
                             </div>
                             <div className="sd-rc">
@@ -235,7 +232,7 @@ export const KeybindSettings: React.FC<KeybindSettingsProps> = ({ keybinds, voic
                                         size="sm"
                                         variant="ghost"
                                         onClick={() => resetOne(action.id)}
-                                        tooltip="Reset to default"
+                                        tooltip={t('Reset to default')}
                                     >
                                         <RotateCcw size={12} />
                                     </ClButton>
@@ -246,7 +243,7 @@ export const KeybindSettings: React.FC<KeybindSettingsProps> = ({ keybinds, voic
                                         size="sm"
                                         variant="ghost"
                                         onClick={() => clearBind(action.id)}
-                                        tooltip="Remove shortcut"
+                                        tooltip={t('Remove shortcut')}
                                     >
                                         <Trash2 size={12} />
                                     </ClButton>
@@ -268,10 +265,10 @@ export const KeybindSettings: React.FC<KeybindSettingsProps> = ({ keybinds, voic
                         {cat.id === 'controls' && voice && (
                             <div className="sd-row" data-testid="ptt-keybind-row">
                                 <div className="sd-rl">
-                                    <b>Push to talk</b>
-                                    <span>Hold to transmit; your mic is closed otherwise. Any key, a numpad key or a mouse button (middle, 4, 5). Works while another program has focus (Windows, Linux X11, and Wayland desktops with the shortcuts portal). The same setting as Voice &amp; Video.{isWindowsPlatform() ? ` ${ELEVATED_GAME_HELP}` : ''}</span>
+                                    <b>{t('Push to talk')}</b>
+                                    <span>{(isWindowsPlatform() ? t('Hold to transmit; your mic is closed otherwise. Any key, a numpad key or a mouse button (middle, 4, 5). Works while another program has focus (Windows, Linux X11, and Wayland desktops with the shortcuts portal). The same setting as Voice & Video. {ELEVATED_GAME_HELP}', { ELEVATED_GAME_HELP }) : t('Hold to transmit; your mic is closed otherwise. Any key, a numpad key or a mouse button (middle, 4, 5). Works while another program has focus (Windows, Linux X11, and Wayland desktops with the shortcuts portal). The same setting as Voice & Video.'))}</span>
                                     {voice.settings.pushToTalk && !voice.settings.pushToTalkKey && (
-                                        <span role="status" data-testid="ptt-no-key-hint" style={{ color: 'var(--cl-glow-text)' }}>{PTT_NO_KEY_HINT}</span>
+                                        <span role="status" data-testid="ptt-no-key-hint" style={{ color: 'var(--cl-glow-text)' }}>{tDynamic(PTT_NO_KEY_HINT)}</span>
                                     )}
                                     {voice.settings.pushToTalkKey && pttFocusNote && (
                                         <span role="status" data-testid="ptt-background-hint" style={{ color: 'var(--cl-glow-text)' }}>{pttFocusNote}</span>
@@ -279,15 +276,15 @@ export const KeybindSettings: React.FC<KeybindSettingsProps> = ({ keybinds, voic
                                 </div>
                                 <div className="sd-rc">
                                     <PttKeybind value={voice.settings.pushToTalkKey} onSet={voice.setPushToTalkKey} captureSignal={pttCapture} />
-                                    <ClToggle checked={voice.settings.pushToTalk} onChange={(v) => { if (v && !voice.settings.pushToTalkKey) setPttCapture(n => n + 1); voice.setPushToTalk(v); }} aria-label="Push to talk" />
+                                    <ClToggle checked={voice.settings.pushToTalk} onChange={(v) => { if (v && !voice.settings.pushToTalkKey) setPttCapture(n => n + 1); voice.setPushToTalk(v); }} aria-label={t('Push to talk')} />
                                 </div>
                             </div>
                         )}
                         {cat.id === 'controls' && voice && (
                             <div className="sd-row" data-testid="push-to-mute-keybind-row">
                                 <div className="sd-rl">
-                                    <b>Push to mute</b>
-                                    <span>Hold to be muted; let go and your mic goes back to how it was (it never unmutes you if you were already muted). Works while another program has focus. Not used while Push to talk is on.</span>
+                                    <b>{t('Push to mute')}</b>
+                                    <span>{t('Hold to be muted; let go and your mic goes back to how it was (it never unmutes you if you were already muted). Works while another program has focus. Not used while Push to talk is on.')}</span>
                                     {ptmFocusNote && (
                                         <span role="status" data-testid="ptm-background-hint" style={{ color: 'var(--cl-glow-text)' }}>{ptmFocusNote}</span>
                                     )}
@@ -304,21 +301,15 @@ export const KeybindSettings: React.FC<KeybindSettingsProps> = ({ keybinds, voic
             <div className="sd-card">
                 <div className="sd-row" style={{ padding: 0, border: 'none' }}>
                     <div className="sd-rl">
-                        <b>Defaults not feeling right?</b>
+                        <b>{t('Defaults not feeling right?')}</b>
                         <span>
-                            {coverage === 'none' || coverage === 'some'
-                                ? 'See the note above for which call controls work system-wide on this desktop. '
-                                : 'Call controls work system-wide, even while another app is focused. '}
-                            Navigation shortcuts only fire when Cipherline is in the foreground. Esc cancels a capture. Press ? anywhere you are not typing to see them all.
-                        </span>
+                            {(coverage === 'none' || coverage === 'some' ? t('See the note above for which call controls work system-wide on this desktop. Navigation shortcuts only fire when Cipherline is in the foreground. Esc cancels a capture. Press ? anywhere you are not typing to see them all.') : t('Call controls work system-wide, even while another app is focused. Navigation shortcuts only fire when Cipherline is in the foreground. Esc cancels a capture. Press ? anywhere you are not typing to see them all.'))}</span>
                     </div>
                     <div className="sd-rc">
                         <ClButton size="sm" variant="ghost" onClick={() => window.dispatchEvent(new Event(OPEN_SHORTCUTS_EVENT))}>
-                            <Keyboard size={13} /> Cheat sheet
-                        </ClButton>
+                            <Keyboard size={13} /> {' '}{t('Cheat sheet')}</ClButton>
                         <ClButton size="sm" variant="ghost" onClick={resetAll}>
-                            <RotateCcw size={13} /> Reset all
-                        </ClButton>
+                            <RotateCcw size={13} /> {' '}{t('Reset all')}</ClButton>
                     </div>
                 </div>
             </div>

@@ -41,6 +41,13 @@ async function mount(withEvidence = true) {
         }));
     });
     await act(async () => { vi.advanceTimersByTime(80); });
+    await answerSubject();
+}
+
+/** A report with no message first asks what it is about (owner 2026-12-05); these tests are about the form after it. */
+async function answerSubject() {
+    const r = [...document.querySelectorAll('[data-testid="report-subject"] [role="radio"]')].find(b => b.textContent?.includes('Something else')) as HTMLButtonElement | undefined;
+    if (r) await act(async () => { r.click(); });
 }
 async function pickReason() {
     await act(async () => { (document.querySelector('button.selt') as HTMLButtonElement).click(); });

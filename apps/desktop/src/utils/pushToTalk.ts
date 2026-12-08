@@ -12,9 +12,10 @@
  */
 
 import { useSyncExternalStore } from 'react';
+import { msg } from '../i18n';
 
 /** Shown while push-to-talk is on but no key is bound: nothing transmits until one is set. */
-export const PTT_NO_KEY_HINT = 'Choose a key to use push to talk. Nothing transmits until a key is set.';
+export const PTT_NO_KEY_HINT = msg('Choose a key to use push to talk. Nothing transmits until a key is set.');
 
 // ── What the call UI shows ──────────────────────────────────────────────────
 

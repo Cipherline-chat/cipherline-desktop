@@ -16,10 +16,12 @@ import {
     type ActiveNowCard, type ActiveNowMedia, type FriendActivityEntry, type FriendCall,
 } from '../utils/friendActivity';
 import type { FriendStatusEntry } from '../utils/userStatusModel';
-import { detailSummary, needsTick, partyLine, timeLine, type GameDetail } from '../utils/richPresence';
+import { needsTick, type GameDetail } from '../utils/richPresence';
+import { detailSummary, partyLine, timeLine } from '../utils/richPresenceText';
 import { useGameArt } from '../hooks/useGameArt';
 import { safeImageSrc } from '../utils/safeMediaUrl';
 import '../styles/friends-activity.css';
+import * as i18n from '../i18n';
 
 /**
  * The right-hand panel while the Friends page is open: what friends are
@@ -133,14 +135,14 @@ const SoloCard: React.FC<{
 }> = ({ card, friend, token, onOpenProfile, index, rich = null }) => {
     const { game, media } = card;
     const kind: 'game' | 'listening' | 'watching' = game ? 'game' : media!.kind;
-    const kindLabel = kind === 'game' ? 'Playing' : kind === 'watching' ? 'Watching' : 'Listening to';
+    const kindLabel = kind === 'game' ? i18n.t('Playing') : kind === 'watching' ? i18n.t('Watching') : i18n.t('Listening to');
     const title = game ?? media!.track;
     const detail = kind === 'game' ? detailSummary(rich) : [media!.artist, kind === 'listening' ? sourceName(media!.source) : null].filter(Boolean).join(' · ');
     // Playing AND listening: the music as a small second line.
     const also = game && media
-        ? { icon: <ActivitySourceIcon kind={media.kind} source={media.source} size={11} />, text: `${media.kind === 'watching' ? 'Watching' : 'Listening to'} ${media.track}` }
+        ? { icon: <ActivitySourceIcon kind={media.kind} source={media.source} size={11} />, text: (media.kind === 'watching' ? i18n.t('Watching {track}', { track: media.track }) : i18n.t('Listening to {track}', { track: media.track })) }
         : null;
-    const label = `${friend.username}, ${kindLabel.toLowerCase()} ${title}${detail ? `, ${detail}` : ''}. Open profile`;
+    const label = (detail ? i18n.t('{username}, {kindLabel} {title}, {detail}. Open profile', { username: friend.username, kindLabel: kindLabel.toLowerCase(), title, detail }) : i18n.t('{username}, {kindLabel} {title}. Open profile', { username: friend.username, kindLabel: kindLabel.toLowerCase(), title }));
     return (
         <li className="fa-card" data-kind={kind} style={{ '--fa-i': Math.min(index, 8) } as React.CSSProperties}>
             <button type="button" className="fa-card-btn" aria-label={label} onClick={e => onOpenProfile(friend.user_id, anchorOf(e))}>
@@ -189,7 +191,7 @@ const CallCard: React.FC<{
                 <span className="fa-card-text">
                     <span className="fa-card-top">
                         <span className="fa-card-name fa-card-name--title" title={call.channelName}>{call.channelName}</span>
-                        <span className="fa-card-kind">In a call</span>
+                        <span className="fa-card-kind">{i18n.t('In a call')}</span>
                     </span>
                     <span className="fa-card-detail" title={call.serverName}>{call.serverName}</span>
                 </span>
@@ -197,7 +199,7 @@ const CallCard: React.FC<{
             <div className="fa-card-foot">
                 <span className="fa-faces">
                     {members.slice(0, 4).map(m => (
-                        <button key={m.user_id} type="button" className="fa-face" aria-label={`${m.username}, in ${call.channelName}. Open profile`}
+                        <button key={m.user_id} type="button" className="fa-face" aria-label={i18n.t('{username}, in {channelName}. Open profile', { username: m.username, channelName: call.channelName })}
                             title={m.username} onClick={e => onOpenProfile(m.user_id, anchorOf(e))}>
                             <Avatar friend={m} token={token} size={22} />
                         </button>
@@ -205,11 +207,10 @@ const CallCard: React.FC<{
                 </span>
                 <span className="fa-card-with" title={`${names.join(', ')}${extra}`}>{who}{extra && <span className="fa-faint">{extra}</span>}</span>
                 {call.mine
-                    ? <span className="fa-here">You&apos;re here</span>
+                    ? <span className="fa-here">{i18n.t('You\'re here')}</span>
                     : onJoinCall && canJoin && (
-                        <button type="button" className="fa-join" onClick={() => onJoinCall(call)} aria-label={`Join ${call.channelName} in ${call.serverName}`}>
-                            Join
-                        </button>
+                        <button type="button" className="fa-join" onClick={() => onJoinCall(call)} aria-label={i18n.t('Join {channelName} in {serverName}', { channelName: call.channelName, serverName: call.serverName })}>
+                            {i18n.t('Join')}</button>
                     )}
             </div>
         </li>
@@ -237,7 +238,7 @@ const RecentRow: React.FC<{
 }> = ({ e, friend, token, now, onOpenProfile }) => {
     const name = <b className="fa-who">{friend.username}</b>;
     const sentence = e.kind === 'new_friend'
-        ? <>You and {name} are now friends</>
+        ? <>{i18n.tx('You and {name} are now friends', { name })}</>
         : (
             <>
                 {name} {entryVerb(e)}
@@ -252,7 +253,7 @@ const RecentRow: React.FC<{
             </span>
         )
         : (e.kind === 'listening' || e.kind === 'watching') && e.detail ? <span className="fa-rsub fa-trunc">{e.detail}</span> : null;
-    const text = `${e.kind === 'new_friend' ? `You and ${friend.username} are now friends` : `${friend.username} ${entryVerb(e)}${e.title && e.kind !== 'renamed' ? ` ${e.title}` : ''}`}, ${longAgo(e.at, now)}. Open profile`;
+    const text = (e.kind === 'new_friend' ? i18n.t('You and {username} are now friends, {at}. Open profile', { username: friend.username, at: longAgo(e.at, now) }) : (e.title && e.kind !== 'renamed' ? i18n.t('{username} {e} {eTitle}, {at}. Open profile', { username: friend.username, at: longAgo(e.at, now), e: entryVerb(e), eTitle: e.title }) : i18n.t('{username} {e}, {at}. Open profile', { username: friend.username, at: longAgo(e.at, now), e: entryVerb(e) })));
     return (
         <li>
             <button type="button" className="fa-rrow" data-kind={e.kind} aria-label={text} onClick={ev => onOpenProfile(friend.user_id, anchorOf(ev))}>
@@ -309,7 +310,7 @@ export const FriendsActivityPanel: React.FC<FriendsActivityPanelProps> = ({
     if (loading && friends.length === 0) {
         return (
             <div className="fa-root" aria-busy="true">
-                <h4 className="fa-h">Active now</h4>
+                <h4 className="fa-h">{i18n.t('Active now')}</h4>
                 <Skeleton />
             </div>
         );
@@ -318,7 +319,7 @@ export const FriendsActivityPanel: React.FC<FriendsActivityPanelProps> = ({
     if (friends.length === 0) {
         return (
             <div className="fa-root fa-root--empty">
-                <MascotEmpty title="No friends to follow yet" sub="Add a few friends and you'll see their games, music and calls here." size={72} />
+                <MascotEmpty title={i18n.t('No friends to follow yet')} sub={i18n.t('Add a few friends and you\'ll see their games, music and calls here.')} size={72} />
             </div>
         );
     }
@@ -326,8 +327,8 @@ export const FriendsActivityPanel: React.FC<FriendsActivityPanelProps> = ({
     if (active.length === 0 && feed.length === 0 && today.length === 0) {
         return (
             <div className="fa-root fa-root--empty" data-testid="friends-activity-empty">
-                <MascotEmpty title="All quiet in the deep" sub="When friends start a game, put on some music or hop into a call, it'll surface here." size={72} />
-                <p className="fa-privacy">Seen only on this device. Nothing here is stored on a server.</p>
+                <MascotEmpty title={i18n.t('All quiet in the deep')} sub={i18n.t('When friends start a game, put on some music or hop into a call, it\'ll surface here.')} size={72} />
+                <p className="fa-privacy">{i18n.t('Seen only on this device. Nothing here is stored on a server.')}</p>
             </div>
         );
     }
@@ -336,11 +337,11 @@ export const FriendsActivityPanel: React.FC<FriendsActivityPanelProps> = ({
         <div className="fa-root" data-testid="friends-activity">
             <section aria-labelledby="fa-now-h">
                 <div className="fa-hrow">
-                    <h4 id="fa-now-h" className="fa-h">Active now</h4>
-                    {active.length > 0 && <span className="fa-n" aria-label={`${active.length} friends`}>{active.length}</span>}
+                    <h4 id="fa-now-h" className="fa-h">{i18n.t('Active now')}</h4>
+                    {active.length > 0 && <span className="fa-n" aria-label={i18n.t('{count} friends', { count: active.length })}>{active.length}</span>}
                 </div>
                 {active.length === 0 ? (
-                    <p className="fa-quiet">Nobody&apos;s in a game, a call or a song right now.</p>
+                    <p className="fa-quiet">{i18n.t('Nobody\'s in a game, a call or a song right now.')}</p>
                 ) : (
                     <ul className="fa-cards">
                         {groups.calls.map((g, i) => (
@@ -360,8 +361,8 @@ export const FriendsActivityPanel: React.FC<FriendsActivityPanelProps> = ({
 
             <section aria-labelledby="fa-recent-h" className="fa-recent">
                 <div className="fa-hrow">
-                    <h4 id="fa-recent-h" className="fa-h">Recent</h4>
-                    <span className="fa-hint" title="Seen on this device while Cipherline was open. Nothing here is stored on a server.">last 24h · this device</span>
+                    <h4 id="fa-recent-h" className="fa-h">{i18n.t('Recent')}</h4>
+                    <span className="fa-hint" title={i18n.t('Seen on this device while Cipherline was open. Nothing here is stored on a server.')}>{i18n.t('last 24h · this device')}</span>
                 </div>
                 {today.length > 0 && (
                     <ul className="fa-list">
@@ -371,13 +372,13 @@ export const FriendsActivityPanel: React.FC<FriendsActivityPanelProps> = ({
                             return (
                                 <li key={`anniv-${t.userId}`}>
                                     <button type="button" className="fa-rrow fa-rrow--today" onClick={ev => onOpenProfile(f.user_id, anchorOf(ev))}
-                                        aria-label={`${t.years === 1 ? 'One year' : `${t.years} years`} of friendship with ${f.username} today. Open profile`}>
+                                        aria-label={i18n.t('{years, plural, one {One year of friendship with {username} today. Open profile} other {# years of friendship with {username} today. Open profile}}', { username: f.username, years: t.years })}>
                                         <Avatar friend={f} token={token} size={30}>
                                             <span className="fa-badge" data-kind="anniversary"><Cake size={10} strokeWidth={2.6} aria-hidden="true" /></span>
                                         </Avatar>
                                         <span className="fa-rtext">
-                                            <span className="fa-rline"><b className="fa-what">{t.years === 1 ? 'One year' : `${t.years} years`}</b> of friendship with <b className="fa-who">{f.username}</b></span>
-                                            <span className="fa-rsub">Today <Sparkles size={11} aria-hidden="true" /></span>
+                                            <span className="fa-rline">{i18n.tx('{years, plural, one {<b>One year</b> of friendship with <b2>{username}</b2>} other {<b># years</b> of friendship with <b2>{username}</b2>}}', { username: f.username, years: t.years }, { b: (chunks) => <b className="fa-what">{chunks}</b>, b2: (chunks) => <b className="fa-who">{chunks}</b> })}</span>
+                                            <span className="fa-rsub">{i18n.t('Today')}{' '}<Sparkles size={11} aria-hidden="true" /></span>
                                         </span>
                                     </button>
                                 </li>
@@ -386,7 +387,7 @@ export const FriendsActivityPanel: React.FC<FriendsActivityPanelProps> = ({
                     </ul>
                 )}
                 {feed.length === 0 ? (
-                    <p className="fa-quiet">What friends get up to while you&apos;re here will show up here.</p>
+                    <p className="fa-quiet">{i18n.t('What friends get up to while you\'re here will show up here.')}</p>
                 ) : (
                     <ul className="fa-list">
                         {shown.map(e => {
@@ -397,7 +398,7 @@ export const FriendsActivityPanel: React.FC<FriendsActivityPanelProps> = ({
                 )}
                 {feed.length > RECENT_COLLAPSED && (
                     <button type="button" className="fa-more" onClick={() => setExpanded(v => !v)} aria-expanded={expanded}>
-                        {expanded ? 'Show less' : `Show ${feed.length - RECENT_COLLAPSED} more`}
+                        {(expanded ? i18n.t('Show less') : i18n.t('Show {value} more', { value: feed.length - RECENT_COLLAPSED }))}
                     </button>
                 )}
             </section>

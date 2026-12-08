@@ -9,6 +9,7 @@ import { CustomThemeEditor } from './CustomThemeEditor';
 import { CustomThemeExportDialog, CustomThemeImportDialog } from './CustomThemeShareDialog';
 import { CustomThemeMini } from './CustomThemePreview';
 import '../../../styles/custom-themes.css';
+import * as i18n from '../../../i18n';
 
 /**
  * Settings → Appearance → Theme → "Your themes": the custom theme library
@@ -88,17 +89,17 @@ export const CustomThemes: React.FC = () => {
         return true;
     };
     const canAdd = lib.ready && !lib.full;
-    const addHint = !lib.ready ? 'Your themes are loading…' : lib.full ? 'You have 24 themes. Delete one to add another.' : '';
+    const addHint = !lib.ready ? i18n.t('Your themes are loading…') : lib.full ? i18n.t('You have 24 themes. Delete one to add another.') : '';
 
     return (
         <div className="ctl" data-labels="Custom themes|Create theme|Import theme|Theme code">
             <div className="ctl-head">
                 <div>
-                    <h4>Your themes</h4>
-                    <p className="sd-sub">Make your own from a few colours. They are saved in your encrypted backups and follow you to your other devices.</p>
+                    <h4>{i18n.t('Your themes')}</h4>
+                    <p className="sd-sub">{i18n.t('Make your own from a few colours. They are saved in your encrypted backups and follow you to your other devices.')}</p>
                 </div>
                 <div className="ctl-head-actions">
-                    <ClButton variant="ghost" size="sm" onClick={() => setDialog({ kind: 'import' })} disabled={!canAdd}><Import size={14} /> Import</ClButton>
+                    <ClButton variant="ghost" size="sm" onClick={() => setDialog({ kind: 'import' })} disabled={!canAdd}><Import size={14} /> {' '}{i18n.t('Import')}</ClButton>
                 </div>
             </div>
             <div className="tp-grid ctl-grid">
@@ -116,20 +117,20 @@ export const CustomThemes: React.FC = () => {
                                 aria-pressed={t.id === shownId}
                                 onClick={() => pickTheme(t)}
                                 onKeyDown={(e) => onPickKeyDown(e, i)}
-                                aria-label={on ? `${t.name}, in use` : `Preview ${t.name}`}
+                                aria-label={on ? i18n.t('{tName}, in use', { tName: t.name }) : i18n.t('Preview {tName}', { tName: t.name })}
                             >
                                 <span className="tp-pic">
                                     <CustomThemeMini theme={mini} />
                                     {on && <span className="tp-check"><Check size={13} strokeWidth={3} /></span>}
                                 </span>
                                 <span className="tp-label">{t.name}</span>
-                                <span className="tp-desc">{isPreview ? 'Previewing. Press Keep to use it.' : `${t.base === 'dark' ? 'Dark' : 'Light'} base${t.glow ? ' · glow' : ''}`}</span>
+                                <span className="tp-desc">{i18n.t('{value}', { value: isPreview ? 'Previewing. Press Keep to use it.' : `${t.base === 'dark' ? 'Dark' : 'Light'} base${t.glow ? ' · glow' : ''}` })}</span>
                             </button>
                             <div className="ctl-actions">
-                                <ClButton variant="ghost" size="sm" icon ariaLabel={`Edit ${t.name}`} tooltip="Edit" onClick={() => setDialog({ kind: 'edit', theme: t })}><Pencil size={14} /></ClButton>
-                                <ClButton variant="ghost" size="sm" icon ariaLabel={`Duplicate ${t.name}`} tooltip="Duplicate" disabled={!canAdd} onClick={() => { lib.duplicate(t.id); }}><Copy size={14} /></ClButton>
-                                <ClButton variant="ghost" size="sm" icon ariaLabel={`Share ${t.name}`} tooltip="Share" onClick={() => setDialog({ kind: 'export', def: stripId(t) })}><Share2 size={14} /></ClButton>
-                                <ClButton variant="ghost" size="sm" icon ariaLabel={`Delete ${t.name}`} tooltip="Delete" onClick={() => setDialog({ kind: 'delete', theme: t })}><Trash2 size={14} /></ClButton>
+                                <ClButton variant="ghost" size="sm" icon ariaLabel={i18n.t('Edit {tName}', { tName: t.name })} tooltip={i18n.t('Edit')} onClick={() => setDialog({ kind: 'edit', theme: t })}><Pencil size={14} /></ClButton>
+                                <ClButton variant="ghost" size="sm" icon ariaLabel={i18n.t('Duplicate {tName}', { tName: t.name })} tooltip={i18n.t('Duplicate')} disabled={!canAdd} onClick={() => { lib.duplicate(t.id); }}><Copy size={14} /></ClButton>
+                                <ClButton variant="ghost" size="sm" icon ariaLabel={i18n.t('Share {tName}', { tName: t.name })} tooltip={i18n.t('Share')} onClick={() => setDialog({ kind: 'export', def: stripId(t) })}><Share2 size={14} /></ClButton>
+                                <ClButton variant="ghost" size="sm" icon ariaLabel={i18n.t('Delete {tName}', { tName: t.name })} tooltip={i18n.t('Delete')} onClick={() => setDialog({ kind: 'delete', theme: t })}><Trash2 size={14} /></ClButton>
                             </div>
                         </div>
                     );
@@ -143,8 +144,8 @@ export const CustomThemes: React.FC = () => {
                     data-create-theme
                 >
                     <span className="ctl-new-ic" aria-hidden="true"><Plus size={18} strokeWidth={2.5} /></span>
-                    <span className="tp-label">Create theme</span>
-                    <span className="tp-desc">{addHint || 'Pick any colours you like, with a live preview.'}</span>
+                    <span className="tp-label">{i18n.t('Create theme')}</span>
+                    <span className="tp-desc">{addHint || i18n.t('Pick any colours you like, with a live preview.')}</span>
                 </button>
             </div>
 
@@ -187,11 +188,11 @@ export const CustomThemes: React.FC = () => {
                 danger
                 onClose={() => setDialog(null)}
                 onConfirm={() => { if (dialog?.kind === 'delete') lib.remove(dialog.theme.id); setDialog(null); }}
-                title={dialog?.kind === 'delete' ? `Delete “${dialog.theme.name}”?` : 'Delete theme?'}
+                title={dialog?.kind === 'delete' ? i18n.t('Delete “{themeName}”?', { themeName: dialog.theme.name }) : i18n.t('Delete theme?')}
                 message={dialog?.kind === 'delete' && dialog.theme.id === activeId
-                    ? 'This is the theme you are using. Cipherline goes back to its base theme. It is also removed from your other devices.'
-                    : 'It is also removed from your other devices.'}
-                confirmLabel="Delete"
+                    ? i18n.t('This is the theme you are using. Cipherline goes back to its base theme. It is also removed from your other devices.')
+                    : i18n.t('It is also removed from your other devices.')}
+                confirmLabel={i18n.t('Delete')}
             />
         </div>
     );

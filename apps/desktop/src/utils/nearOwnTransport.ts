@@ -66,7 +66,7 @@ export interface OwnSendDeps {
     selfConversationId(): Promise<string>;
     /** `GET /conversations/:id/devices?claim_otp=1`. */
     listDevices(conversationId: string): Promise<{ device_id: string; spk_pub_b64: string; user_id: string }[]>;
-    encryptAndAddress(plaintext: string, userId: string, devices: { device_id: string; spk_pub_b64: string }[], senderDeviceId: string): Promise<{ ciphertext_b64: string; recipient_device_ids: string[] }>;
+    encryptAndAddress(plaintext: string, userId: string, devices: { device_id: string; spk_pub_b64: string }[], senderDeviceId: string, conversationId?: string): Promise<{ ciphertext_b64: string; recipient_device_ids: string[] }>;
     /** `POST /messages/send`. */
     post(body: { conversation_id: string; recipient_device_ids: string[]; envelope_type: 'signal_chat'; ciphertext_b64: string; sent_at_client: string }): Promise<void>;
 }
@@ -83,7 +83,7 @@ export function createOwnControlSender(deps: OwnSendDeps): (to: string, content:
             const id = await (conv ??= deps.selfConversationId().catch(e => { conv = null; throw e; }));
             const devices = (await deps.listDevices(id)).filter(d => d.user_id === deps.userId && d.device_id === to && d.device_id !== deps.deviceId);
             if (devices.length === 0) return false; // the target is not one of this account's other devices (or it is this one)
-            const { ciphertext_b64, recipient_device_ids } = await deps.encryptAndAddress(JSON.stringify({ client_msg_id: typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `near-${Date.now()}`, ...content }), deps.userId, devices, deps.deviceId);
+            const { ciphertext_b64, recipient_device_ids } = await deps.encryptAndAddress(JSON.stringify({ client_msg_id: typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `near-${Date.now()}`, ...content }), deps.userId, devices, deps.deviceId, id);
             if (!recipient_device_ids.includes(to)) return false;
             await deps.post({ conversation_id: id, recipient_device_ids: [to], envelope_type: 'signal_chat', ciphertext_b64, sent_at_client: new Date().toISOString() });
             return true;

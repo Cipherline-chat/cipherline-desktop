@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { KeyRound, Loader2, ShieldAlert } from 'lucide-react';
 import { ClButton } from './ClButton';
 import { walletScreenCopy, type KeyringStatus } from '../utils/walletPrompt';
+import { t } from '../i18n';
 
 /**
  * Shown (by StorageLockedScreen) when the encrypted storage is locked because
@@ -36,14 +37,14 @@ export const WalletLockedView: React.FC<{ status: KeyringStatus }> = ({ status }
 
     const useRecoveryKey = async () => {
         const candidate = key.trim();
-        if (!candidate) { setError('Paste your recovery key.'); return; }
+        if (!candidate) { setError(t('Paste your recovery key.')); return; }
         setBusy(true); setError('');
         try {
             const ok = await window.electronAPI?.recoverWithKey?.(candidate);
             if (ok) { window.location.reload(); return; }
-            setError('That recovery key didn’t work. Check for missing characters, or unlock your wallet instead.');
+            setError(t('That recovery key didn’t work. Check for missing characters, or unlock your wallet instead.'));
         } catch {
-            setError('Could not use that key. Please try again.');
+            setError(t('Could not use that key. Please try again.'));
         } finally {
             setBusy(false);
         }
@@ -92,8 +93,7 @@ export const WalletLockedView: React.FC<{ status: KeyringStatus }> = ({ status }
                                 color: 'var(--cl-flash-text)',
                             }}
                         >
-                            Couldn{'’'}t restart Cipherline. Close it and open it again to be asked for your password.
-                        </div>
+                            {t('Couldn’t restart Cipherline. Close it and open it again to be asked for your password.')}</div>
                     )}
                     <ClButton fullWidth onClick={tryAgain} disabled={retrying || busy}>
                         {retrying ? <Loader2 className="animate-spin" size={16} /> : copy.tryAgain}
@@ -108,8 +108,7 @@ export const WalletLockedView: React.FC<{ status: KeyringStatus }> = ({ status }
                     ) : (
                         <>
                             <p style={{ fontSize: 12, color: 'var(--cl-faint)', marginBottom: 10, lineHeight: 1.5 }}>
-                                Paste the recovery key you saved. Cipherline will open this session with it; your wallet stays locked until you unlock it.
-                            </p>
+                                {t('Paste the recovery key you saved. Cipherline will open this session with it; your wallet stays locked until you unlock it.')}</p>
                             {error && (
                                 <div
                                     role="alert"
@@ -129,8 +128,8 @@ export const WalletLockedView: React.FC<{ status: KeyringStatus }> = ({ status }
                                 <textarea
                                     value={key}
                                     onChange={e => setKey(e.target.value)}
-                                    placeholder="Paste the recovery key you saved"
-                                    aria-label="Recovery key"
+                                    placeholder={t('Paste the recovery key you saved')}
+                                    aria-label={t('Recovery key')}
                                     spellCheck={false}
                                     rows={2}
                                     disabled={busy}
@@ -145,7 +144,7 @@ export const WalletLockedView: React.FC<{ status: KeyringStatus }> = ({ status }
                                 />
                             </div>
                             <ClButton fullWidth variant="ghost" onClick={useRecoveryKey} disabled={busy || !key.trim()}>
-                                {busy ? <Loader2 className="animate-spin" size={16} /> : 'Continue with this key'}
+                                {busy ? <Loader2 className="animate-spin" size={16} /> : t('Continue with this key')}
                             </ClButton>
                         </>
                     )}

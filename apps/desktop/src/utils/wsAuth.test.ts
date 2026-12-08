@@ -19,6 +19,9 @@ describe('buildWsConnect (N-02)', () => {
         expect(r.url).toBe('wss://h/v1/ws?token=t&version=1&attest=a%2B&device_id=d');
         expect(r.protocols).toBeUndefined();
     });
+    it('names the call cities this build can reach, when given', () => {
+        expect(buildWsConnect({ base, token: 't', version: '1', callServers: ['nyc', 'la'] }).url).toBe('wss://h/v1/ws?version=1&call_servers=nyc,la');
+    });
     it('base64url output only uses subprotocol-token characters', () => {
         expect(toBase64Url('+/+/==')).toMatch(/^[A-Za-z0-9\-_]*$/);
     });

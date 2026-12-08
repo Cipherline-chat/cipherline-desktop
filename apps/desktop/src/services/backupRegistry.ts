@@ -60,6 +60,7 @@ export const KV_RULES: KvRule[] = [
     { pattern: 'cipherline_channel_notif_prefs_{uid}',  match: 'exact',  include: true,  why: 'Per-channel notification overrides' },
     { pattern: 'cipherline_mutes_{uid}',                match: 'exact',  include: true,  why: 'Mutes of channels, categories, servers, DMs and group chats (utils/muteSync.ts, v2: stamped entries + tombstones; also synced live through the `mutes` slot); lapsed entries become tombstones on read' },
     { pattern: 'cipherline_home_pins_{uid}',            match: 'exact',  include: true,  why: 'Home-screen pins' },
+    { pattern: 'cipherline_voice_note_speed_{uid}',     match: 'exact',  include: true,  why: 'Voice-note playback speed (1x / 1.5x / 2x), a preference (utils/voiceNote/playback.ts)' },
     // Messages builder (Automations -> Messages): the author's own saved card drafts and the source card of each message/series THEY scheduled. Both are
     // the author's plain words, so they go only into the ENCRYPTED backup. The scheduled-source copy is what lets a restored device top a repeating
     // message up (server:schedule_refill); without it the series just runs down its prepared queue.
@@ -103,6 +104,7 @@ export const KV_RULES: KvRule[] = [
     { pattern: 'kv_verify_v2_{uid}_',                   match: 'prefix', include: false, why: 'Safety-number verification pins — trust state, never imported from a vault (F2)' },
     { pattern: 'kv_warn_v1_{uid}',                      match: 'exact',  include: false, why: 'Unresolved sender-identity warnings — trust state, stays with the install that raised them (F2)' },
     { pattern: 'kv_newdev_ack_v1_{uid}_',                match: 'prefix', include: false, why: 'Answers to the new-device send hold (C-01) — trust state; a restored device starts from no answers and re-holds (safe direction)' },
+    { pattern: 'kv_cvbound_v1_{uid}',                   match: 'exact',  include: false, why: 'Which sender devices have sent conversation-bound (cv) envelopes (utils/conversationBinding.ts) — trust state; a restored device starts permissive and re-learns (safe direction)' },
     { pattern: 'kv_own_devices_v1_{uid}',               match: 'exact',  include: false, why: 'Own-device ledger — trust state; a restored device re-baselines and asks for review (F2)' },
     { pattern: 'cipherline_backup_cfg_{uid}',           match: 'exact',  include: true,  why: 'Backup destinations, schedule, filename' },
     { pattern: 'cipherline_onboarded_v2_{uid}',         match: 'exact',  include: true,  why: 'Skip onboarding again after a restore' },
@@ -126,6 +128,7 @@ export const KV_RULES: KvRule[] = [
     // into the same account. Unreadable values fall back to warning ON.
     { pattern: 'cipherline_link_warning_prefs_{uid}',   match: 'exact',  include: true,  why: 'Settings → Privacy → "Warn before opening links" + "Still warn about suspicious links"' },
     { pattern: 'cipherline_ambient_motion',             match: 'exact',  include: true,  why: 'Appearance' },
+    { pattern: 'cipherline_language',                   match: 'exact',  include: true,  why: 'Settings → Language: the app language ("system" or a code) — device-global, a portable preference' },
     { pattern: 'cipherline_motion_prefs',               match: 'exact',  include: true,  why: 'Accessibility → Motion & effects: reduce motion, animated images, celebrations (portable preferences)' },
     { pattern: 'cipherline_message_styles_mode',        match: 'exact',  include: true,  why: 'Appearance: Message styles (show all / without animation / plain)' },
     { pattern: 'cipherline_card_styles_{uid}',          match: 'exact',  include: true,  why: 'Message styles: "My styles" library of named card styles (re-validated on read)' },
@@ -240,6 +243,8 @@ export const KV_RULES: KvRule[] = [
     { pattern: 'cipherline_perf_offer',                 match: 'exact',  include: false, why: 'Performance offer snooze / don’t-ask — about this machine, never travels' },
     // The app version whose "What's new" dialog was last opened or skipped (utils/whatsNew.ts): about THIS install
     // (restoring a backup onto a newer or older build must not decide whether its dialog shows).
+    // "Not now" on the one-month birthday claim (utils/monthOne.ts): one day, this device only.
+    { pattern: 'cipherline_month_one_dismissed',        match: 'exact',  include: false, why: 'A one-day "Not now" on this device; the claim itself is server-side' },
     { pattern: 'cipherline_whats_new_seen',             match: 'exact',  include: false, why: 'Last app version whose What’s new was shown — describes this install, never travels' },
     // Crash / issue reporter (utils/diagnostics/autoSend.ts). Per account (the
     // report is linked to the account that sends it) but EXCLUDED: consent to
@@ -286,6 +291,7 @@ export const KV_RULES: KvRule[] = [
     { pattern: 'cipherline_status_pending_{uid}',       match: 'exact',  include: false, why: 'Unsent status change made while offline — device-local, settled on the next connect (utils/ownStatusSync.ts)' },
     { pattern: 'cipherline_storage_policy_{uid}',       match: 'exact',  include: false, why: 'Retention policy — per-device, never travels; only its explicitly SAVED ids ride in vault.retentionSaves (retentionPortability.ts)' },
     { pattern: 'cipherline_voice_settings',             match: 'exact',  include: false, why: 'vault.voiceSettings' },
+    { pattern: 'cipherline_voice_note_played_{uid}',    match: 'exact',  include: false, why: 'Which received voice notes were played on THIS device (the coral dot); kept on the device only, never sent anywhere (utils/voiceNote/playback.ts)' },
     { pattern: 'cipherline_keybinds',                   match: 'exact',  include: false, why: 'vault.keybinds' },
     { pattern: 'cipherline_echo_prompt_v1',                 match: 'exact',  include: false, why: 'in-call echo prompt nag state (dismissal count / never); per device, not worth restoring' },
     { pattern: 'cipherline_gate_cut_prompt_v1',             match: 'exact',  include: false, why: 'in-call "voice gate may be cutting you off" prompt nag state (dismissal count / never); not worth restoring' },
@@ -496,6 +502,9 @@ export const KV_RULES: KvRule[] = [
     // Mod inbox read / unread (components/modinbox/useInboxReadState.ts, INBOX-EMAIL-SPEC rule 1): `{ itemKey: readAtMs }` per account and
     // server, on THIS device only (not synced, never sent to the server). Excluded: short-lived triage state about report / alert ids, pruned
     // as items close; a restore simply shows the open items as unread, which is the safe direction.
+    // Turned-down join requests already read (utils/modState/deniedSeen.ts): request ids only, so the greyed rail tile stays gone for the
+    // day the API keeps listing them. Excluded: device-local "I read this" state about a one-day notice.
+    { pattern: 'cl_join_denied_seen_v1',                match: 'exact',  include: false, why: 'Turned-down join requests already read (ids only, one-day notice, device-local)' },
     { pattern: 'cl_mi_read_v1_',                        match: 'prefix', include: false, why: 'Mod inbox read / unread marks (device-local triage state about open moderation items, pruned as they close)' },
     { pattern: 'sent_avatar_',                         match: 'prefix', include: false, why: 'Legacy marker' },
     { pattern: 'kv_verify_',                            match: 'prefix', include: false, why: 'Legacy v1 verification keys (v2 above is included)' },
@@ -514,8 +523,7 @@ export const SECURE_STORE_EXCLUDED = [
     '__canary__', 'identity_priv', 'identity_pub', 'registration_id', 'signed_prekey_', 'otp_',
     'needs_bundle_reupload', '__eph_replay__', 'channel_keys:', 'protected_epochs:', 'avatar_key:',
     'backup_derived_keys', 'drive_backup_password', 'oauth:google:', 'loginItemDefaultApplied',
-    // "Connect an AI assistant" (electron/mcp/mcp-ipc.ts): whether AI access is ON, which account turned it on and the per-server "no AI
-    // changes" list. Machine-local and a security setting: restoring a backup must never turn assistant access on, or off, elsewhere.
+    // The removed local AI bridge's saved switch (deleted at startup, electron/main.ts); never restored from a backup.
     'mcp_assistant',
     // Excluded on purpose, and it is a security exclusion rather than a size
     // one. Restoring it would let a backup file silently move a machine onto

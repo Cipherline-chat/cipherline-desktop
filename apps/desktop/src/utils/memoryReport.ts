@@ -18,6 +18,7 @@ import { remoteImageCacheStats } from './remoteImageCache';
 import { avatarCacheStats } from '../hooks/useEncryptedAvatar';
 import { emojiCacheStats } from './serverEmojiLoader';
 import { historyStats } from './messageStore';
+import { t } from '../i18n';
 
 const mb = (bytes: number) => `${(bytes / 1048576).toFixed(1)}MB`;
 
@@ -63,5 +64,5 @@ export function rendererMemoryLine(src: MemorySources = browserSources): string 
     parts.push(`emoji ${mb(em.bytes)}/${em.entries}`);
     const h = historyStats();
     parts.push(`history ${h.threads} threads/${h.messages} msgs`);
-    return `renderer now: ${parts.join(' | ')}`;
+    return t('renderer now: {parts}', { parts: parts.join(' | ') });
 }

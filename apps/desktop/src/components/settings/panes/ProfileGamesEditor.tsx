@@ -2,6 +2,7 @@ import React, { useId, useState } from 'react';
 import { ReorderChips } from './ReorderChips';
 import { moveItem } from '../../../utils/moveItem';
 import { WIDGET_GAMES_MAX, WIDGET_GAME_MAX_LEN, cleanGameName } from '../../../utils/profileCosmetics';
+import { t } from '../../../i18n';
 
 /**
  * Favorite games as one tag input (owner round 2): the games are chips inside
@@ -23,9 +24,9 @@ export const ProfileGamesEditor: React.FC<{
     const commit = (raw: string): boolean => {
         if (!raw.trim()) return false;
         const name = cleanGameName(raw);
-        if (!name) { setError(raw.trim().length > WIDGET_GAME_MAX_LEN ? `Keep it under ${WIDGET_GAME_MAX_LEN + 1} characters.` : 'That name has characters we can’t show.'); return false; }
-        if (full) { setError(`That's the most games (${WIDGET_GAMES_MAX}).`); return false; }
-        if (games.some((g) => g.toLowerCase() === name.toLowerCase())) { setError('Already on your list.'); return false; }
+        if (!name) { setError(raw.trim().length > WIDGET_GAME_MAX_LEN ? t('Keep it under {value} characters.', { value: WIDGET_GAME_MAX_LEN + 1 }) : t('That name has characters we can’t show.')); return false; }
+        if (full) { setError(t('That\'s the most games ({WIDGET_GAMES_MAX}).', { WIDGET_GAMES_MAX })); return false; }
+        if (games.some((g) => g.toLowerCase() === name.toLowerCase())) { setError(t('Already on your list.')); return false; }
         setError('');
         onChange([...games, name]);
         return true;
@@ -37,14 +38,14 @@ export const ProfileGamesEditor: React.FC<{
             onClick={(e) => { if (e.target === e.currentTarget) (e.currentTarget.querySelector('input') as HTMLInputElement | null)?.focus(); }}>
             <ReorderChips
                 items={games.map((g) => ({ key: g, name: g, label: g }))} disabled={disabled}
-                label={`Your favorite games, ${games.length} of ${WIDGET_GAMES_MAX}`}
+                label={t('Your favorite games, {count} of {WIDGET_GAMES_MAX}', { count: games.length, WIDGET_GAMES_MAX })}
                 onMove={(a, b) => onChange(moveItem(games, a, b))}
                 onRemove={(i) => onChange(games.filter((_, k) => k !== i))}
             />
             <input
                 id="pc-game-input" className="ps-tagbox-input" value={draft} maxLength={WIDGET_GAME_MAX_LEN + 1} disabled={disabled || full}
-                placeholder={full ? '' : games.length ? 'Add another' : 'Type a game, press Enter'}
-                aria-label={`Add a favorite game, ${games.length} of ${WIDGET_GAMES_MAX}`}
+                placeholder={full ? '' : games.length ? t('Add another') : t('Type a game, press Enter')}
+                aria-label={t('Add a favorite game, {count} of {WIDGET_GAMES_MAX}', { count: games.length, WIDGET_GAMES_MAX })}
                 aria-invalid={!!error} aria-describedby={msgId}
                 onChange={(e) => {
                     const v = e.target.value;

@@ -14,8 +14,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
     Download, ExternalLink, FileText, ImageIcon as ImageIco, Link as LinkIcon,
-    FolderOpen, Play, X, Film, FileAudio, FileArchive, MessageSquare, Lock,
+    FolderOpen, Play, X, Film, FileAudio, FileArchive, MessageSquare, Lock, Mic,
 } from 'lucide-react';
+import { voiceNoteLabel } from '@cipherline/shared';
+import { voiceNoteOf } from '../utils/voiceNote/surfaces';
 import { ClModal, ClSegment, ClButton } from './cl';
 import { DialogHeader, DialogBody, DialogFooter } from './dialog/DialogFrame';
 import { ImageLightbox } from './ImageLightbox';
@@ -29,6 +31,7 @@ import { API_BASE } from '../constants';
 import { saveReceivedFile } from './executableDownloadGuard';
 import { safeDisplayFilename } from '../utils/fileSafety';
 import { sharedLinksOf } from '../utils/formatting/plainText';
+import * as i18n from '../i18n';
 
 export type SharedTab = 'media' | 'files' | 'links';
 
@@ -61,6 +64,8 @@ interface AttachmentItem {
     byteSize: number;
     at: number;
     senderId: string | null;
+    /** A voice note's length (ms): the row says "Voice message (0:12)" instead of its filename. */
+    voiceMs?: number | null;
 }
 
 interface LinkItem {
@@ -73,13 +78,13 @@ interface LinkItem {
 /** Coarse human label + icon for a mime type (details view). */
 function fileKind(mime: string, filename: string): { label: string; icon: React.ReactNode } {
     const ext = (filename.split('.').pop() || '').toUpperCase();
-    if (mime.startsWith('audio/')) return { label: ext || 'Audio', icon: <FileAudio size={16} /> };
-    if (mime.startsWith('video/')) return { label: ext || 'Video', icon: <Film size={16} /> };
-    if (mime.startsWith('image/')) return { label: ext || 'Image', icon: <ImageIco size={16} /> };
+    if (mime.startsWith('audio/')) return { label: ext || i18n.t('Audio'), icon: <FileAudio size={16} /> };
+    if (mime.startsWith('video/')) return { label: ext || i18n.t('Video'), icon: <Film size={16} /> };
+    if (mime.startsWith('image/')) return { label: ext || i18n.t('Image'), icon: <ImageIco size={16} /> };
     if (/zip|rar|7z|tar|gzip|compressed/.test(mime) || /^(ZIP|RAR|7Z|TAR|GZ)$/.test(ext)) {
-        return { label: ext || 'Archive', icon: <FileArchive size={16} /> };
+        return { label: ext || i18n.t('Archive'), icon: <FileArchive size={16} /> };
     }
-    return { label: ext || 'File', icon: <FileText size={16} /> };
+    return { label: ext || i18n.t('File'), icon: <FileText size={16} /> };
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt
@@ -90,9 +95,9 @@ function msgTime(m: any): number {
 function fmtBytes(n: number): string {
     if (!n || n <= 0) return '';
     if (n < 1024) return `${n} B`;
-    if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
-    if (n < 1024 * 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} MB`;
-    return `${(n / 1024 / 1024 / 1024).toFixed(2)} GB`;
+    if (n < 1024 * 1024) return i18n.t('{value} KB', { value: (n / 1024).toFixed(0) });
+    if (n < 1024 * 1024 * 1024) return i18n.t('{value} MB', { value: (n / 1024 / 1024).toFixed(1) });
+    return i18n.t('{value} GB', { value: (n / 1024 / 1024 / 1024).toFixed(2) });
 }
 
 function fmtDate(t: number): string {
@@ -261,7 +266,7 @@ const VideoLightbox: React.FC<{ src: string; onClose: () => void }> = ({ src, on
                 style={{ maxWidth: '90vw', maxHeight: '85vh', borderRadius: 14, outline: 'none', boxShadow: '0 24px 64px rgb(var(--cl-shade-rgb) / .6)' }}
             />
             <div style={{ position: 'fixed', top: 44, right: 16, zIndex: 10004 }}>
-                <ClButton icon variant="ghost" size="sm" onClick={onClose} tooltip="Close">
+                <ClButton icon variant="ghost" size="sm" onClick={onClose} tooltip={i18n.t('Close')}>
                     <X size={15} />
                 </ClButton>
             </div>
@@ -334,7 +339,7 @@ const MediaCell: React.FC<{
                        try (audio may play even when a frame can't be decoded). */
                     <div className="w-full h-full flex flex-col items-center justify-center gap-1 text-cl-faint">
                         {isVideo ? <Film size={18} /> : <ImageIco size={18} />}
-                        <span className="text-[10px]">{isVideo ? 'No preview' : 'Unavailable'}</span>
+                        <span className="text-[10px]">{(isVideo ? i18n.t('No preview') : i18n.t('Unavailable'))}</span>
                     </div>
                 ) : !url || (isVideo && !poster && !posterFailed) ? (
                     <div className="w-full h-full animate-pulse bg-white/[0.04]" />
@@ -381,8 +386,8 @@ const MediaCell: React.FC<{
                 <button
                     type="button"
                     onClick={(e) => { e.stopPropagation(); onJump(); }}
-                    title="Show in chat"
-                    aria-label="Show in chat"
+                    title={i18n.t('Show in chat')}
+                    aria-label={i18n.t('Show in chat')}
                     className="absolute top-1.5 right-1.5 z-10 flex items-center justify-center rounded-lg opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer border-none"
                     style={{ width: 24, height: 24, background: 'rgba(5,8,18,.72)', color: 'var(--cl-muted)' }}
                     onMouseEnter={e => (e.currentTarget.style.color = 'var(--cl-lume-text)')}
@@ -435,13 +440,13 @@ const FileRow: React.FC<{
                 if ((e.target as HTMLElement).closest('button')) return;
                 onJump?.();
             }}
-            title={onJump ? 'Show in chat' : undefined}
+            title={onJump ? i18n.t('Show in chat') : undefined}
         >
             <span className="flex items-center gap-2.5 min-w-0">
-                <span className="shrink-0 text-cl-lume-text flex">{kind.icon}</span>
-                <span className="text-[13px] font-semibold text-cl-text truncate">
-                    {safeDisplayFilename(item.filename)}
-                    {failed && <span className="text-cl-flash-text font-normal"> — couldn’t decrypt</span>}
+                <span className="shrink-0 text-cl-lume-text flex">{item.voiceMs != null ? <Mic size={16} /> : kind.icon}</span>
+                <span className="text-[13px] font-semibold text-cl-text truncate" title={item.voiceMs != null ? safeDisplayFilename(item.filename) : undefined}>
+                    {item.voiceMs != null ? voiceNoteLabel(item.voiceMs) : safeDisplayFilename(item.filename)}
+                    {failed && <span className="text-cl-flash-text font-normal"> {' '}{i18n.t('— couldn’t decrypt')}</span>}
                 </span>
             </span>
             <span className="text-[11.5px] text-cl-faint text-right" style={{ fontFamily: 'var(--cl-font-mono)' }}>{fmtBytes(item.byteSize) || '—'}</span>
@@ -450,8 +455,8 @@ const FileRow: React.FC<{
             <button
                 type="button"
                 className="msgbar-btn"
-                title={busy ? 'Decrypting…' : 'Decrypt & save'}
-                aria-label="Download"
+                title={busy ? i18n.t('Decrypting…') : i18n.t('Decrypt & save')}
+                aria-label={i18n.t('Download')}
                 onClick={save}
                 disabled={busy}
                 style={busy ? { opacity: 0.5, cursor: 'progress' } : undefined}
@@ -503,6 +508,7 @@ export const SharedContentModal: React.FC<SharedContentModalProps> = ({
                     fileNonceB64: c.file_nonce_b64,
                     mime: typeof c.mime === 'string' ? c.mime : '',
                     filename: c.filename || c.name || 'File',
+                    voiceMs: voiceNoteOf(c)?.durationMs ?? null,
                     byteSize: c.byte_size || 0,
                     at: msgTime(m),
                     senderId: m.sender_user_id ?? null,
@@ -534,23 +540,23 @@ export const SharedContentModal: React.FC<SharedContentModalProps> = ({
                 open={open}
                 onClose={onClose}
                 width={680}
-                label={`Shared in ${title}`}
+                label={i18n.t('Shared in {title}', { title })}
                 cardClassName="dlg-card"
                 cardStyle={{ minHeight: 'min(460px, calc(100vh - 48px))' }}
             >
                 <DialogHeader
                     icon={<FolderOpen size={19} strokeWidth={2.2} />}
-                    title={<>Shared in {title}</>}
-                    subtitle="Media, files and links from this chat."
+                    title={<>{i18n.t('Shared in {title}', { title })}</>}
+                    subtitle={i18n.t('Media, files and links from this chat.')}
                 />
                 <DialogBody>
                 <ClSegment<SharedTab>
                     value={tab}
                     onChange={setTab}
                     options={[
-                        { value: 'media', label: <span className="inline-flex items-center gap-1.5"><ImageIco size={13} />Media <span className="opacity-70" style={{ fontFamily: 'var(--cl-font-mono)', fontSize: 10 }}>{media.length}</span></span> },
-                        { value: 'files', label: <span className="inline-flex items-center gap-1.5"><FolderOpen size={13} />Files <span className="opacity-70" style={{ fontFamily: 'var(--cl-font-mono)', fontSize: 10 }}>{files.length}</span></span> },
-                        { value: 'links', label: <span className="inline-flex items-center gap-1.5"><LinkIcon size={13} />Links <span className="opacity-70" style={{ fontFamily: 'var(--cl-font-mono)', fontSize: 10 }}>{links.length}</span></span> },
+                        { value: 'media', label: <span className="inline-flex items-center gap-1.5"><ImageIco size={13} />{i18n.tx('Media <span>{count}</span>', { count: media.length }, { span: (chunks) => <span className="opacity-70" style={{ fontFamily: 'var(--cl-font-mono)', fontSize: 10 }}>{chunks}</span> })}</span> },
+                        { value: 'files', label: <span className="inline-flex items-center gap-1.5"><FolderOpen size={13} />{i18n.tx('Files <span>{count}</span>', { count: files.length }, { span: (chunks) => <span className="opacity-70" style={{ fontFamily: 'var(--cl-font-mono)', fontSize: 10 }}>{chunks}</span> })}</span> },
+                        { value: 'links', label: <span className="inline-flex items-center gap-1.5"><LinkIcon size={13} />{i18n.tx('Links <span>{count}</span>', { count: links.length }, { span: (chunks) => <span className="opacity-70" style={{ fontFamily: 'var(--cl-font-mono)', fontSize: 10 }}>{chunks}</span> })}</span> },
                     ]}
                 />
 
@@ -559,8 +565,8 @@ export const SharedContentModal: React.FC<SharedContentModalProps> = ({
                         shownMedia.length === 0 ? (
                             <EmptyTab
                                 icon={<ImageIco size={34} />}
-                                title="Nothing shared yet"
-                                sub="Photos and videos from this chat collect here — decrypted only on your devices."
+                                title={i18n.t('Nothing shared yet')}
+                                sub={i18n.t('Photos and videos from this chat collect here — decrypted only on your devices.')}
                             />
                         ) : (
                             <>
@@ -578,8 +584,7 @@ export const SharedContentModal: React.FC<SharedContentModalProps> = ({
                                 </div>
                                 {media.length > MEDIA_CAP && (
                                     <p className="text-[11px] text-cl-faint text-center mt-3 m-0">
-                                        Showing the {MEDIA_CAP} most recent of {media.length}.
-                                    </p>
+                                        {i18n.t('Showing the {MEDIA_CAP} most recent of {count}.', { MEDIA_CAP, count: media.length })}</p>
                                 )}
                             </>
                         )
@@ -589,8 +594,8 @@ export const SharedContentModal: React.FC<SharedContentModalProps> = ({
                         shownFiles.length === 0 ? (
                             <EmptyTab
                                 icon={<FolderOpen size={34} />}
-                                title="No files yet"
-                                sub="Anything attached to this chat shows up here."
+                                title={i18n.t('No files yet')}
+                                sub={i18n.t('Anything attached to this chat shows up here.')}
                             />
                         ) : (
                             <div className="rounded-xl border border-cl-border/40 bg-cl-sink/40 px-1.5 py-1.5">
@@ -628,8 +633,8 @@ export const SharedContentModal: React.FC<SharedContentModalProps> = ({
                         shownLinks.length === 0 ? (
                             <EmptyTab
                                 icon={<LinkIcon size={34} />}
-                                title="No links yet"
-                                sub="Links posted in this chat collect here."
+                                title={i18n.t('No links yet')}
+                                sub={i18n.t('Links posted in this chat collect here.')}
                             />
                         ) : (
                             <div className="flex flex-col gap-1.5">
@@ -651,15 +656,15 @@ export const SharedContentModal: React.FC<SharedContentModalProps> = ({
                                             <span className="flex-1 min-w-0">
                                                 <span className="block text-[13px] font-semibold text-cl-text truncate">{l.url.replace(/^https?:\/\//i, '')}</span>
                                                 <span className="block text-[11px] text-cl-faint mt-0.5 truncate">
-                                                    {[fmtDate(l.at), sender ? `from ${sender}` : null].filter(Boolean).join(' · ')}
+                                                    {[fmtDate(l.at), sender ? i18n.t('from {sender}', { sender }) : null].filter(Boolean).join(' · ')}
                                                 </span>
                                             </span>
                                             {onJumpToMessage && (
                                                 <button
                                                     type="button"
                                                     onClick={() => onJumpToMessage(l.msgId)}
-                                                    title="Show in chat"
-                                                    aria-label="Show in chat"
+                                                    title={i18n.t('Show in chat')}
+                                                    aria-label={i18n.t('Show in chat')}
                                                     className="shrink-0 flex items-center justify-center rounded-lg opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer border-none bg-transparent text-cl-faint hover:text-cl-lume-text"
                                                     style={{ width: 26, height: 26 }}
                                                 >
@@ -675,13 +680,13 @@ export const SharedContentModal: React.FC<SharedContentModalProps> = ({
                     )}
                 </div>
                 </DialogBody>
-                <DialogFooter hint={<><Lock size={13} /><span>Decrypted only on this device</span></>}>
-                    <ClButton size="sm" onClick={onClose}>Done</ClButton>
+                <DialogFooter hint={<><Lock size={13} /><span>{i18n.t('Decrypted only on this device')}</span></>}>
+                    <ClButton size="sm" onClick={onClose}>{i18n.t('Done')}</ClButton>
                 </DialogFooter>
             </ClModal>
 
             {lightboxUrl && (
-                <ImageLightbox src={lightboxUrl} alt="Shared media" onClose={() => setLightboxUrl(null)} />
+                <ImageLightbox src={lightboxUrl} alt={i18n.t('Shared media')} onClose={() => setLightboxUrl(null)} />
             )}
             {videoUrl && (
                 <VideoLightbox src={videoUrl} onClose={() => setVideoUrl(null)} />

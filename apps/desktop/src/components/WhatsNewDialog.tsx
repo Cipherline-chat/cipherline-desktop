@@ -24,6 +24,7 @@ import {
     CHANGELOG_URL, OPEN_WHATS_NEW_EVENT, decideWhatsNew, formatReleaseDate, notesForVersion, readSeenVersion, writeSeenVersion,
 } from '../utils/whatsNew';
 import '../styles/whats-new.css';
+import * as i18n from '../i18n';
 
 /** The unboxing: a box, its lid, and Keys coming out of it. */
 const UnboxArt: React.FC<{ reduced: boolean }> = ({ reduced }) => {
@@ -38,7 +39,7 @@ const UnboxArt: React.FC<{ reduced: boolean }> = ({ reduced }) => {
         <div className={`wn-art${reduced ? ' is-still' : ''}`} aria-hidden="true">
             <div className="wn-box-back" />
             <div className="wn-keys">
-                <Keys size={64} interactive={false} waveOnMount={false} wave={wave} idleSway={false} ariaLabel="Keys, out of the box" />
+                <Keys size={64} interactive={false} waveOnMount={false} wave={wave} idleSway={false} ariaLabel={i18n.t('Keys, out of the box')} />
             </div>
             <div className="wn-box-front" />
             <div className="wn-lid" />
@@ -57,7 +58,7 @@ export const WhatsNewDialog: React.FC<DialogProps> = ({ notes, onClose }) => {
     const primarySlot = useRef<HTMLDivElement>(null);
     useInitialFocus(primarySlot, !closing);
     const date = formatReleaseDate(notes.date);
-    const title = notes.version === 'Unreleased' ? 'What’s new (draft)' : `What’s new in ${notes.version}`;
+    const title = notes.version === 'Unreleased' ? i18n.t('What’s new (draft)') : i18n.t('What’s new in {version}', { version: notes.version });
 
     return (
         <ClModal
@@ -71,11 +72,11 @@ export const WhatsNewDialog: React.FC<DialogProps> = ({ notes, onClose }) => {
             <DialogHeader
                 icon={<Sparkles size={18} strokeWidth={2.2} />}
                 title={title}
-                subtitle={date ? `Released ${date}` : undefined}
+                subtitle={date ? i18n.t('Released {date}', { date }) : undefined}
             />
             <DialogBody>
                 <UnboxArt reduced={reduced} />
-                <div className="wn-scroll" tabIndex={0} role="region" aria-label="Release notes">
+                <div className="wn-scroll" tabIndex={0} role="region" aria-label={i18n.t('Release notes')}>
                     {notes.groups.map((g, gi) => (
                         <section key={gi} className="wn-group" aria-label={g.title ?? undefined}>
                             {g.title && <h3 className="wn-gtitle">{g.title}</h3>}
@@ -93,10 +94,9 @@ export const WhatsNewDialog: React.FC<DialogProps> = ({ notes, onClose }) => {
             </DialogBody>
             <DialogFooter>
                 <ClButton variant="ghost" size="sm" onClick={() => { openExternalLink(CHANGELOG_URL); }}>
-                    See all release notes
-                </ClButton>
+                    {i18n.t('See all release notes')}</ClButton>
                 <div className="dlg-focus-slot" ref={primarySlot}>
-                    <ClButton size="sm" onClick={handleClose}>Got it</ClButton>
+                    <ClButton size="sm" onClick={handleClose}>{i18n.t('Got it')}</ClButton>
                 </div>
             </DialogFooter>
         </ClModal>

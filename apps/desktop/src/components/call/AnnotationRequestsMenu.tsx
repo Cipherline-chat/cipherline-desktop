@@ -14,6 +14,7 @@ import { Users, Check, X, UserMinus } from 'lucide-react';
 import { useMaybeRoomContext } from '@livekit/components-react';
 import { annotationStore, useAnnotationStore, selectTrackGrants, selectTrackRequests } from '../../utils/annotationStore';
 import { useEscape } from '../../hooks/useEscape';
+import { t } from '../../i18n';
 
 export interface AnnotationRequestsMenuProps {
     trackKey: string;
@@ -50,8 +51,8 @@ export const AnnotationRequestsMenu: React.FC<AnnotationRequestsMenuProps> = ({ 
         <div ref={rootRef} className="relative pointer-events-auto" onClick={stop} onDoubleClick={stop} onPointerDown={stop}>
             <button
                 type="button"
-                title={requests.length ? `${requests.length} asking to draw` : `${grants.length} can draw`}
-                aria-label={requests.length ? `${requests.length} people asking to draw` : `${grants.length} people can draw`}
+                title={requests.length ? t('{count} asking to draw', { count: requests.length }) : t('{count} can draw', { count: grants.length })}
+                aria-label={requests.length ? t('{count} people asking to draw', { count: requests.length }) : t('{count} people can draw', { count: grants.length })}
                 aria-haspopup="menu"
                 aria-expanded={open}
                 onClick={() => setOpen(o => !o)}
@@ -64,26 +65,26 @@ export const AnnotationRequestsMenu: React.FC<AnnotationRequestsMenuProps> = ({ 
             {open && (
                 <div
                     role="menu"
-                    aria-label="Annotation access"
+                    aria-label={t('Annotation access')}
                     className="absolute right-0 mt-1 min-w-[220px] rounded-xl bg-cl-deep/95 backdrop-blur-md border border-pure-white/10 shadow-2xl p-1.5 text-[12px] text-cl-text z-30"
                 >
                     {requests.length > 0 && (
-                        <div className="px-2 pt-1 pb-0.5 text-[10px] uppercase tracking-wide text-cl-faint">Asking to draw</div>
+                        <div className="px-2 pt-1 pb-0.5 text-[10px] uppercase tracking-wide text-cl-faint">{t('Asking to draw')}</div>
                     )}
                     {requests.map(id => (
                         <div key={`r-${id}`} role="menuitem" className="flex items-center gap-2 px-2 py-1 rounded-lg hover:bg-pure-white/5">
                             <span className="flex-1 truncate">{label(id)}</span>
-                            <button type="button" title="Allow" aria-label={`Allow ${label(id)} to draw`} onClick={() => annotationStore.grant(trackKey, id)} className={`${rowBtn} text-cl-lume-text hover:bg-cl-lume/15`}><Check size={14} /></button>
-                            <button type="button" title="Decline — they cannot ask again for a minute" aria-label={`Decline ${label(id)}`} onClick={() => annotationStore.denyRequest(trackKey, id)} className={`${rowBtn} text-pure-white/70 hover:bg-pure-white/10`}><X size={14} /></button>
+                            <button type="button" title={t('Allow')} aria-label={t('Allow {label} to draw', { label: label(id) })} onClick={() => annotationStore.grant(trackKey, id)} className={`${rowBtn} text-cl-lume-text hover:bg-cl-lume/15`}><Check size={14} /></button>
+                            <button type="button" title={t('Decline — they cannot ask again for a minute')} aria-label={t('Decline {label}', { label: label(id) })} onClick={() => annotationStore.denyRequest(trackKey, id)} className={`${rowBtn} text-pure-white/70 hover:bg-pure-white/10`}><X size={14} /></button>
                         </div>
                     ))}
                     {grants.length > 0 && (
-                        <div className="px-2 pt-1.5 pb-0.5 text-[10px] uppercase tracking-wide text-cl-faint">Can draw</div>
+                        <div className="px-2 pt-1.5 pb-0.5 text-[10px] uppercase tracking-wide text-cl-faint">{t('Can draw')}</div>
                     )}
                     {grants.map(id => (
                         <div key={`g-${id}`} role="menuitem" className="flex items-center gap-2 px-2 py-1 rounded-lg hover:bg-pure-white/5">
                             <span className="flex-1 truncate">{label(id)}</span>
-                            <button type="button" title="Revoke" aria-label={`Stop ${label(id)} drawing`} onClick={() => annotationStore.revoke(trackKey, id)} className={`${rowBtn} text-cl-flash-text hover:bg-cl-flash/15`}><UserMinus size={14} /></button>
+                            <button type="button" title={t('Revoke')} aria-label={t('Stop {label} drawing', { label: label(id) })} onClick={() => annotationStore.revoke(trackKey, id)} className={`${rowBtn} text-cl-flash-text hover:bg-cl-flash/15`}><UserMinus size={14} /></button>
                         </div>
                     ))}
                 </div>

@@ -70,6 +70,8 @@ export interface CrashContext {
     appVersion: string;
     /** Lazy: building the scrubber reads the OS account name. */
     scrubber: () => Scrubber;
+    /** Is a camera being captured right now? Omitted = assume yes (nothing is demoted). */
+    cameraLive?: () => boolean;
 }
 
 /**
@@ -97,7 +99,7 @@ export function crashRecordFor(event: CrashEvent, quitting: boolean, ctx: CrashC
         case 'child-process-gone':
             if (isOsSessionEndExit(event.details)) return null;
             // A Utility service Chromium restarts on demand (UtilWin...) is a log line, not a prompt.
-            if (isRestartableUtilityGone(event.details)) return null;
+            if (isRestartableUtilityGone(event.details, ctx.cameraLive ? ctx.cameraLive() : true)) return null;
             return crashFromChildGone(event.details, ctx.now, ctx.appVersion);
         case 'main-exception':
             if (event.origin === 'unhandledRejection' && isTransientNetError(event.thrown)) return null;

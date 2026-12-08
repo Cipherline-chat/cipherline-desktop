@@ -16,6 +16,7 @@ import { computeIsAttentive } from './attentionState';
 import { getIdleThresholdSeconds, getPushPresenceThresholdSeconds, PUSH_PRESENCE_MAX_SECONDS } from './idleThreshold';
 import { getOsIdleReading } from './inputRecency';
 import { isSessionAway } from './sessionLock';
+import { t } from '../i18n';
 
 export interface AttentionDiagnostics {
     /** OS idle seconds; +Infinity = unknown (never read, failed, or stale). */
@@ -55,7 +56,7 @@ export function formatAttentionDiagnostics(d: AttentionDiagnostics): string {
         ? `away after ${d.awayAfterMinutes} min (phone after ${d.phoneAfterMinutes})`
         : `away after ${d.awayAfterMinutes} min`;
     const idle = d.sessionAway ? 'Locked or asleep' : `Idle for ${formatIdle(d.idleSeconds)}`;
-    return `${idle} · ${away} · phone notifications: ${d.held ? 'held' : 'sent'}`;
+    return (d.held ? t('{idle} · {away} · phone notifications: held', { idle, away }) : t('{idle} · {away} · phone notifications: sent', { idle, away }));
 }
 
 export { PUSH_PRESENCE_MAX_SECONDS };

@@ -17,6 +17,7 @@ import { startThemePreview } from '../../../theme/engine';
 import '../../../styles/custom-themes.css';
 import '../../../styles/theme-share.css';
 import { copyText } from '../../../utils/clipboard';
+import { t } from '../../../i18n';
 
 /**
  * Share a custom theme — send it to a friend (an E2EE DM holding the theme
@@ -71,46 +72,46 @@ export const CustomThemeExportDialog: React.FC<{ def: CustomThemeDef; onClose: (
     const copy = async (what: 'link' | 'code') => {
         const ok = await copyText(what === 'link' ? link : code);
         setCopied(ok ? what : null);
-        setStatus(ok ? '' : `Could not copy. Select the ${what} and copy it yourself.`);
+        setStatus(ok ? '' : t('Could not copy. Select the {what} and copy it yourself.', { what }));
     };
     if (step === 'send') return <ThemeSendStep def={def} onBack={() => setStep('share')} onClose={onClose} />;
     return (
-        <ClModal open onClose={onClose} width={560} label={`Share ${def.name}`} cardClassName="dlg-card cts-card">
-            <DialogHeader icon={<Share2 size={18} />} title={`Share “${def.name}”`} subtitle="Send it to a friend, or copy a link or code. It holds only a name and colours." />
+        <ClModal open onClose={onClose} width={560} label={t('Share {defName}', { defName: def.name })} cardClassName="dlg-card cts-card">
+            <DialogHeader icon={<Share2 size={18} />} title={t('Share “{defName}”', { defName: def.name })} subtitle={t('Send it to a friend, or copy a link or code. It holds only a name and colours.')} />
             <DialogBody>
                 <div className="cts-preview"><CustomThemePreview theme={theme} compact /></div>
                 {share.available && (
                     <div className="cts-send-cta">
                         <span className="cts-send-cta-ic" aria-hidden="true"><Send size={16} /></span>
                         <span className="cts-send-cta-text">
-                            <b>Send to a friend</b>
-                            <span>They get a card with this preview in your DM, end-to-end encrypted.</span>
+                            <b>{t('Send to a friend')}</b>
+                            <span>{t('They get a card with this preview in your DM, end-to-end encrypted.')}</span>
                         </span>
-                        <ClButton size="sm" onClick={() => setStep('send')}>Send to a friend</ClButton>
+                        <ClButton size="sm" onClick={() => setStep('send')}>{t('Send to a friend')}</ClButton>
                     </div>
                 )}
-                <label className="cte-label" htmlFor="cts-link">Theme link</label>
+                <label className="cte-label" htmlFor="cts-link">{t('Theme link')}</label>
                 <div className="cts-row">
                     <input id="cts-link" className="cts-link" value={link} readOnly onFocus={(e) => e.currentTarget.select()} spellCheck={false} aria-describedby="cts-privacy" />
                     <ClButton variant="ghost" size="sm" onClick={() => void copy('link')}>
-                        {copied === 'link' ? <><Check size={14} /> Copied</> : <><Link2 size={14} /> Copy link</>}
+                        {copied === 'link' ? <><Check size={14} /> {' '}{t('Copied')}</> : <><Link2 size={14} /> {' '}{t('Copy link')}</>}
                     </ClButton>
                 </div>
-                <p id="cts-privacy" className="cts-privacy">The theme rides in the part after #, which browsers never send to a server. Opened in a browser, the page reads it on that device.</p>
-                <label className="cte-label" htmlFor="cts-code">Theme code</label>
+                <p id="cts-privacy" className="cts-privacy">{t('The theme rides in the part after #, which browsers never send to a server. Opened in a browser, the page reads it on that device.')}</p>
+                <label className="cte-label" htmlFor="cts-code">{t('Theme code')}</label>
                 <div className="cts-row">
                     <ClTextarea id="cts-code" className="cts-code" value={code} readOnly rows={2} onFocus={(e) => e.currentTarget.select()} spellCheck={false} />
                     <ClButton variant="ghost" size="sm" onClick={() => void copy('code')}>
-                        {copied === 'code' ? <><Check size={14} /> Copied</> : <><Copy size={14} /> Copy code</>}
+                        {copied === 'code' ? <><Check size={14} /> {' '}{t('Copied')}</> : <><Copy size={14} /> {' '}{t('Copy code')}</>}
                     </ClButton>
                 </div>
             </DialogBody>
-            <DialogFooter hint={status || (copied ? 'Copied.' : '')}>
+            <DialogFooter hint={status || (copied ? t('Copied.') : '')}>
                 <ClButton variant="ghost" onClick={async () => {
                     const r = await saveJson(def.name, themeFileJson(def));
-                    setStatus(r === 'saved' ? 'Saved.' : r === 'failed' ? 'Could not save the file.' : '');
-                }}><Download size={14} /> Save as file…</ClButton>
-                <ClButton onClick={onClose}>Done</ClButton>
+                    setStatus(r === 'saved' ? t('Saved.') : r === 'failed' ? t('Could not save the file.') : '');
+                }}><Download size={14} /> {' '}{t('Save as file…')}</ClButton>
+                <ClButton onClick={onClose}>{t('Done')}</ClButton>
             </DialogFooter>
         </ClModal>
     );
@@ -163,7 +164,7 @@ const ThemeSendStep: React.FC<{ def: CustomThemeDef; onBack: () => void; onClose
         const ok = await share.sendText(who.user_id, themeShareMessage(def, note.slice(0, THEME_NOTE_MAX)));
         setSendingId(null);
         if (ok) { setSentTo(who.username); setPickedId(null); setNote(''); }
-        else setError(`Couldn't send to ${who.username}. Check your connection and try again.`);
+        else setError(t('Couldn\'t send to {username}. Check your connection and try again.', { username: who.username }));
     };
 
     const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -189,18 +190,18 @@ const ThemeSendStep: React.FC<{ def: CustomThemeDef; onBack: () => void; onClose
 
     let placeholder: React.ReactNode = null;
     if (share.friends.length === 0) {
-        placeholder = <PickerEmptyState icon={<Users size={24} />} title="No friends yet" body="Themes go to friends in your DMs. Add a friend first, or copy the link instead." />;
+        placeholder = <PickerEmptyState icon={<Users size={24} />} title={t('No friends yet')} body={t('Themes go to friends in your DMs. Add a friend first, or copy the link instead.')} />;
     } else if (ordered.length === 0) {
-        placeholder = <PickerEmptyState icon={<SearchX size={24} />} title={<>No friends match “{search.trim()}”</>} body="Check the spelling, or copy the link instead." />;
+        placeholder = <PickerEmptyState icon={<SearchX size={24} />} title={<>{t('No friends match “{search}”', { search: search.trim() })}</>} body={t('Check the spelling, or copy the link instead.')} />;
     }
     const activeDescendant = !placeholder && highlightedId ? optionId(highlightedId) : undefined;
 
     return (
-        <ClModal open onClose={onClose} width={520} label={`Send ${def.name} to a friend`} cardClassName="dlg-card cts-card">
-            <DialogHeader icon={<Send size={18} />} title={`Send “${def.name}” to a friend`} subtitle="They get a card with a preview in your DM. End-to-end encrypted, like every message." />
+        <ClModal open onClose={onClose} width={520} label={t('Send {defName} to a friend', { defName: def.name })} cardClassName="dlg-card cts-card">
+            <DialogHeader icon={<Send size={18} />} title={t('Send “{defName}” to a friend', { defName: def.name })} subtitle={t('They get a card with a preview in your DM. End-to-end encrypted, like every message.')} />
             <DialogBody>
                 {sentTo ? (
-                    <div className="cts-sent" role="status"><Check size={18} strokeWidth={3} />Sent to {sentTo}. They can preview it and save it from your DM.</div>
+                    <div className="cts-sent" role="status"><Check size={18} strokeWidth={3} />{t('Sent to {sentTo}. They can preview it and save it from your DM.', { sentTo })}</div>
                 ) : (
                     <>
                         <PeopleSearchField
@@ -209,15 +210,15 @@ const ThemeSendStep: React.FC<{ def: CustomThemeDef; onBack: () => void; onClose
                             query={search}
                             onQueryChange={setSearch}
                             onKeyDown={onKeyDown}
-                            placeholder="Search friends"
-                            ariaLabel="Search friends"
+                            placeholder={t('Search friends')}
+                            ariaLabel={t('Search friends')}
                             listboxId={listboxId}
                             activeDescendant={activeDescendant}
                             disabled={!!sendingId}
                         />
                         <PeopleListbox
                             id={listboxId}
-                            label="Friends"
+                            label={t('Friends')}
                             sections={sections}
                             highlightedId={highlightedId}
                             scrollSignal={scrollSignal}
@@ -235,22 +236,22 @@ const ThemeSendStep: React.FC<{ def: CustomThemeDef; onBack: () => void; onClose
                             now={now}
                             placeholder={placeholder}
                         />
-                        <label className="cte-label cts-note-label" htmlFor="cts-note">Add a note (optional)</label>
-                        <ClInput id="cts-note" value={note} maxLength={THEME_NOTE_MAX} onChange={(e) => setNote(e.target.value)} placeholder={`Try my ${def.base} theme`} disabled={!!sendingId} />
+                        <label className="cte-label cts-note-label" htmlFor="cts-note">{t('Add a note (optional)')}</label>
+                        <ClInput id="cts-note" value={note} maxLength={THEME_NOTE_MAX} onChange={(e) => setNote(e.target.value)} placeholder={t('Try my {base} theme', { base: def.base })} disabled={!!sendingId} />
                     </>
                 )}
             </DialogBody>
             {error && <DialogError>{error}</DialogError>}
-            <DialogFooter hint={sentTo ? '' : picked ? `To ${picked.username}` : 'Pick a friend'}>
+            <DialogFooter hint={sentTo ? '' : picked ? t('To {username}', { username: picked.username }) : t('Pick a friend')}>
                 {sentTo ? (
                     <>
-                        <ClButton variant="ghost" onClick={() => setSentTo(null)}>Send to someone else</ClButton>
-                        <ClButton onClick={onClose}>Done</ClButton>
+                        <ClButton variant="ghost" onClick={() => setSentTo(null)}>{t('Send to someone else')}</ClButton>
+                        <ClButton onClick={onClose}>{t('Done')}</ClButton>
                     </>
                 ) : (
                     <>
-                        <ClButton variant="ghost" onClick={onBack} disabled={!!sendingId}><ArrowLeft size={14} /> Back</ClButton>
-                        <ClButton onClick={() => void send(picked)} disabled={!picked} loading={!!sendingId}><Send size={14} /> Send</ClButton>
+                        <ClButton variant="ghost" onClick={onBack} disabled={!!sendingId}><ArrowLeft size={14} /> {' '}{t('Back')}</ClButton>
+                        <ClButton onClick={() => void send(picked)} disabled={!picked} loading={!!sendingId}><Send size={14} /> {' '}{t('Send')}</ClButton>
                     </>
                 )}
             </DialogFooter>
@@ -281,12 +282,12 @@ export const CustomThemeImportDialog: React.FC<{
         e.target.value = '';
         setFileError('');
         if (!f) return;
-        if (f.size > FILE_MAX_BYTES) { setFileError('That file is too large to be a theme.'); return; }
-        try { setText(await f.text()); } catch { setFileError('Could not read that file.'); }
+        if (f.size > FILE_MAX_BYTES) { setFileError(t('That file is too large to be a theme.')); return; }
+        try { setText(await f.text()); } catch { setFileError(t('Could not read that file.')); }
     };
     const save = (use: boolean) => {
         if (!parsed?.ok) return;
-        if (!onImport(parsed.def, use)) setSaveError('Could not save: your themes are still loading, or you already have 24.');
+        if (!onImport(parsed.def, use)) setSaveError(t('Could not save: your themes are still loading, or you already have 24.'));
     };
     const preview = () => {
         if (!parsed?.ok) return;
@@ -295,16 +296,16 @@ export const CustomThemeImportDialog: React.FC<{
     };
 
     return (
-        <ClModal open onClose={onClose} width={fromLink ? 680 : 600} label={fromLink?.title ?? 'Import a theme'} cardClassName="dlg-card cts-card">
+        <ClModal open onClose={onClose} width={fromLink ? 680 : 600} label={fromLink?.title ?? t('Import a theme')} cardClassName="dlg-card cts-card">
             <DialogHeader
                 icon={<Import size={18} />}
-                title={fromLink?.title ?? 'Import a theme'}
-                subtitle={fromLink ? 'From a theme link. Preview tries it on the whole app; nothing changes until you save it.' : 'Paste a theme code or link, or open a theme file. You will see it before it is saved.'}
+                title={fromLink?.title ?? t('Import a theme')}
+                subtitle={fromLink ? t('From a theme link. Preview tries it on the whole app; nothing changes until you save it.') : t('Paste a theme code or link, or open a theme file. You will see it before it is saved.')}
             />
             <DialogBody>
                 {!fromLink && (
                     <>
-                        <label className="cte-label" htmlFor="cts-paste">Theme code, link or file contents</label>
+                        <label className="cte-label" htmlFor="cts-paste">{t('Theme code, link or file contents')}</label>
                         <ClTextarea
                             id="cts-paste"
                             className="cts-code"
@@ -312,13 +313,13 @@ export const CustomThemeImportDialog: React.FC<{
                             maxLength={CUSTOM_THEME_SHARE_MAX * 2}
                             onChange={(e) => { setText(e.target.value); setSaveError(''); }}
                             rows={3}
-                            placeholder="clth1.…"
+                            placeholder={t('clth1.…')}
                             spellCheck={false}
                         />
                         <div className="cts-file-row">
-                            <ClButton variant="ghost" size="sm" onClick={() => fileRef.current?.click()}><FileUp size={14} /> Open file…</ClButton>
+                            <ClButton variant="ghost" size="sm" onClick={() => fileRef.current?.click()}><FileUp size={14} /> {' '}{t('Open file…')}</ClButton>
                             <input ref={fileRef} type="file" accept=".json,application/json" hidden tabIndex={-1} onChange={onFile} data-testid="theme-import-file" />
-                            <span className="cts-file-note">Only colours and a name are read. Nothing is fetched.</span>
+                            <span className="cts-file-note">{t('Only colours and a name are read. Nothing is fetched.')}</span>
                         </div>
                     </>
                 )}
@@ -328,7 +329,7 @@ export const CustomThemeImportDialog: React.FC<{
                     <div className="cts-result" aria-live="polite">
                         <div className="cts-result-head">
                             <b>{parsed.def.name}</b>
-                            <span>{parsed.def.base === 'dark' ? 'Dark' : 'Light'} base{parsed.def.glow ? ', glow' : ''}</span>
+                            <span>{(parsed.def.base === 'dark' ? (parsed.def.glow ? t('Dark base, glow') : t('Dark base')) : (parsed.def.glow ? t('Light base, glow') : t('Light base')))}</span>
                         </div>
                         <div className="cts-preview"><CustomThemePreview theme={theme} compact={!fromLink} /></div>
                     </div>
@@ -336,10 +337,10 @@ export const CustomThemeImportDialog: React.FC<{
                 {saveError && <DialogError>{saveError}</DialogError>}
             </DialogBody>
             <DialogFooter>
-                <ClButton variant="ghost" onClick={onClose}>{fromLink ? 'Close' : 'Cancel'}</ClButton>
-                <ClButton variant="ghost" onClick={preview} disabled={!parsed?.ok} tooltip="Try it on the whole app. Nothing is saved."><Eye size={14} /> Preview</ClButton>
-                <ClButton variant="ghost" onClick={() => save(false)} disabled={!parsed?.ok}>Save</ClButton>
-                <ClButton onClick={() => save(true)} disabled={!parsed?.ok}>Save and use</ClButton>
+                <ClButton variant="ghost" onClick={onClose}>{(fromLink ? t('Close') : t('Cancel'))}</ClButton>
+                <ClButton variant="ghost" onClick={preview} disabled={!parsed?.ok} tooltip={t('Try it on the whole app. Nothing is saved.')}><Eye size={14} /> {' '}{t('Preview')}</ClButton>
+                <ClButton variant="ghost" onClick={() => save(false)} disabled={!parsed?.ok}>{t('Save')}</ClButton>
+                <ClButton onClick={() => save(true)} disabled={!parsed?.ok}>{t('Save and use')}</ClButton>
             </DialogFooter>
         </ClModal>
     );

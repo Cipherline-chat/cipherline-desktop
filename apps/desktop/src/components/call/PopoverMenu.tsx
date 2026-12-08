@@ -13,6 +13,7 @@ import {
     annotationStore, useAnnotationStore, selectCanRevoke, selectCanGrantAnnotation,
     selectGrantTarget, isScreenShareTrack,
 } from '../../utils/annotationStore';
+import { t } from '../../i18n';
 
 /**
  * PopoverMenu — the right-click / click menu on a call participant. Shared
@@ -133,7 +134,7 @@ const ActionRow: React.FC<{
 const FillRow: React.FC<{ isFilled?: boolean; onToggle: () => void }> = ({ isFilled, onToggle }) => (
     <ActionRow
         icon={isFilled ? <Minimize size={15} /> : <Maximize size={15} />}
-        label={isFilled ? 'Exit Fill Screen' : 'Fill Entire Screen'}
+        label={isFilled ? t('Exit Fill Screen') : t('Fill Entire Screen')}
         onClick={onToggle}
     />
 );
@@ -172,13 +173,13 @@ const DisconnectRow: React.FC<{
     const [asking, setAsking] = React.useState(false);
     const copy = disconnectConfirmCopy(displayName);
     if (!asking) {
-        return <ActionRow danger icon={<PhoneOff size={15} />} label="Disconnect" onClick={() => setAsking(true)} />;
+        return <ActionRow danger icon={<PhoneOff size={15} />} label={t('Disconnect')} onClick={() => setAsking(true)} />;
     }
     return (
         <div role="group" aria-label={copy.message}>
             <div role="alert" className="px-3 py-1.5 text-[12px] leading-snug text-white/70">{copy.message}</div>
             <ActionRow danger icon={<PhoneOff size={15} />} label={copy.confirmLabel} onClick={onConfirm} />
-            <ActionRow icon={<X size={15} />} label="Cancel" onClick={() => setAsking(false)} />
+            <ActionRow icon={<X size={15} />} label={t('Cancel')} onClick={() => setAsking(false)} />
         </div>
     );
 };
@@ -259,7 +260,7 @@ export const PopoverMenu = ({
 
                 {streamRes && (
                     <div className="flex items-center justify-between px-[11px] py-1 mb-1 text-[10px]">
-                        <span className="text-cl-faint">Resolution</span>
+                        <span className="text-cl-faint">{t('Resolution')}</span>
                         <span className="ctxm-acc">{streamRes}</span>
                     </div>
                 )}
@@ -268,13 +269,13 @@ export const PopoverMenu = ({
                     perceptual gain curve in useParticipantAudio.ts converts slider
                     value → linear gain via x^1.5, so 200% lands at ≈+9 dB. */}
                 <div className="flex flex-col gap-1 px-[11px] mb-2.5">
-                    <PerUserVolumeSlider label="Volume" value={volume} onChange={onVolumeChange} />
+                    <PerUserVolumeSlider label={t('Volume')} value={volume} onChange={onVolumeChange} />
                 </div>
 
                 {/* Screenshare audio volume — same 200% ceiling. */}
                 {isScreenShare && onScreenShareVolumeChange && (
                     <div className="flex flex-col gap-1 px-[11px] mb-2.5 pt-2 border-t border-white/5">
-                        <PerUserVolumeSlider label="Screen Audio" value={screenShareVolume ?? DEFAULT_PER_USER_VOLUME} onChange={onScreenShareVolumeChange} />
+                        <PerUserVolumeSlider label={t('Screen Audio')} value={screenShareVolume ?? DEFAULT_PER_USER_VOLUME} onChange={onScreenShareVolumeChange} />
                     </div>
                 )}
 
@@ -282,24 +283,24 @@ export const PopoverMenu = ({
 
                 {onToggleFill && <FillRow isFilled={isFilled} onToggle={onToggleFill} />}
 
-                <CheckRow icon={<MicOff size={15} />} label="Mute" checked={isLocalMuted} onChange={onMuteChange} />
+                <CheckRow icon={<MicOff size={15} />} label={t('Mute')} checked={isLocalMuted} onChange={onMuteChange} />
 
                 {onNsEnabledChange !== undefined && (
-                    <CheckRow icon={<AudioLines size={15} />} label="Noise Suppression" checked={nsEnabled ?? false} onChange={onNsEnabledChange} />
+                    <CheckRow icon={<AudioLines size={15} />} label={t('Noise Suppression')} checked={nsEnabled ?? false} onChange={onNsEnabledChange} />
                 )}
 
                 {userId && (
-                    <CheckRow icon={<Music size={15} />} label="Mute Entrance Sound" checked={entranceMuted} onChange={v => setEntranceMuted(userId, v)} />
+                    <CheckRow icon={<Music size={15} />} label={t('Mute Entrance Sound')} checked={entranceMuted} onChange={v => setEntranceMuted(userId, v)} />
                 )}
 
                 {isScreenShare && onScreenShareMuteChange !== undefined && (
-                    <CheckRow icon={<Monitor size={15} />} label="Mute Stream" checked={isScreenShareMuted ?? false} onChange={onScreenShareMuteChange} />
+                    <CheckRow icon={<Monitor size={15} />} label={t('Mute Stream')} checked={isScreenShareMuted ?? false} onChange={onScreenShareMuteChange} />
                 )}
 
                 {hasVideo && onHideVideoChange && (
                     <ActionRow
                         icon={isVideoHidden ? <Eye size={15} /> : <EyeOff size={15} />}
-                        label={isVideoHidden ? 'Show Video' : 'Hide Video'}
+                        label={isVideoHidden ? t('Show Video') : t('Hide Video')}
                         onClick={() => onHideVideoChange(!isVideoHidden)}
                     />
                 )}
@@ -307,7 +308,7 @@ export const PopoverMenu = ({
                 {hasScreenShare && onHideScreenShareChange && (
                     <ActionRow
                         icon={isScreenShareHidden ? <Monitor size={15} /> : <EyeOff size={15} />}
-                        label={isScreenShareHidden ? 'Show Screen Share' : 'Hide Screen Share'}
+                        label={isScreenShareHidden ? t('Show Screen Share') : t('Hide Screen Share')}
                         onClick={() => onHideScreenShareChange(!isScreenShareHidden)}
                     />
                 )}
@@ -315,7 +316,7 @@ export const PopoverMenu = ({
                 {canViewProfile && (
                     <ActionRow
                         icon={<Users size={15} />}
-                        label="View Profile"
+                        label={t('View Profile')}
                         onClick={(e) => {
                             // Anchor the popover at the View-Profile button's own click point —
                             // it's inside the participant popover, which was itself positioned
@@ -347,7 +348,7 @@ export const PopoverMenu = ({
                     <ActionRow
                         danger
                         icon={<PencilOff size={15} />}
-                        label="Stop Annotating"
+                        label={t('Stop Annotating')}
                         onClick={() => {
                             annotationStore.revokeAllFrom(localIdentity!, userId!);
                             onRevokeAnnotation?.();
@@ -357,7 +358,7 @@ export const PopoverMenu = ({
                 {canGrantAnnotation && (
                     <ActionRow
                         icon={<PenLine size={15} />}
-                        label={grantTarget && isScreenShareTrack(grantTarget) ? 'Allow Annotating on Screen' : 'Allow Annotating'}
+                        label={grantTarget && isScreenShareTrack(grantTarget) ? t('Allow Annotating on Screen') : t('Allow Annotating')}
                         onClick={() => {
                             annotationStore.grantOnOwnedSurface(localIdentity!, userId!);
                             onRevokeAnnotation?.();
@@ -376,16 +377,16 @@ export const PopoverMenu = ({
                     <>
                         <div className="ctxm-sep" />
                         {onServerMuteAudio && (
-                            <CheckRow mod icon={<MicOff size={15} />} label="Server Mute" checked={serverMutedAudio} onChange={onServerMuteAudio} />
+                            <CheckRow mod icon={<MicOff size={15} />} label={t('Server Mute')} checked={serverMutedAudio} onChange={onServerMuteAudio} />
                         )}
                         {onServerDeafen && (
-                            <CheckRow mod icon={<HeadphoneOff size={15} />} label="Server Deafen" checked={serverDeafened} onChange={onServerDeafen} />
+                            <CheckRow mod icon={<HeadphoneOff size={15} />} label={t('Server Deafen')} checked={serverDeafened} onChange={onServerDeafen} />
                         )}
                         {onServerMuteVideo && (
-                            <CheckRow mod icon={<VideoOff size={15} />} label="Disable Video" checked={serverMutedVideo} onChange={onServerMuteVideo} />
+                            <CheckRow mod icon={<VideoOff size={15} />} label={t('Disable Video')} checked={serverMutedVideo} onChange={onServerMuteVideo} />
                         )}
                         {onServerMuteScreenShare && (
-                            <CheckRow mod icon={<MonitorOff size={15} />} label="Disable Screen Share" checked={serverMutedScreenShare} onChange={onServerMuteScreenShare} />
+                            <CheckRow mod icon={<MonitorOff size={15} />} label={t('Disable Screen Share')} checked={serverMutedScreenShare} onChange={onServerMuteScreenShare} />
                         )}
                     </>
                 )}
@@ -419,7 +420,7 @@ export const PopoverMenu = ({
                         <ActionRow
                             danger
                             icon={<Flag size={15} />}
-                            label="Report User"
+                            label={t('Report User')}
                             onClick={() => {
                                 // Every popover/tile in the call tree already
                                 // listens for this to self-close (cross-tile
@@ -472,7 +473,7 @@ export const SelfStreamMenu = ({ displayName, streamRes, ownShare, onHideOwnShar
                 <div className="ctxm-title" aria-hidden="true">{displayName}</div>
                 {streamRes && (
                     <div className="flex items-center justify-between px-[11px] py-1 mb-1 text-[10px]">
-                        <span className="text-cl-faint">Resolution</span>
+                        <span className="text-cl-faint">{t('Resolution')}</span>
                         <span className="ctxm-acc">{streamRes}</span>
                     </div>
                 )}
@@ -480,7 +481,7 @@ export const SelfStreamMenu = ({ displayName, streamRes, ownShare, onHideOwnShar
                 {ownShare && onHideOwnShareChange && (
                     <ActionRow
                         icon={ownShare === 'hide' ? <EyeOff size={15} /> : <Monitor size={15} />}
-                        label={ownShare === 'hide' ? 'Hide Screen Share' : 'Show Screen Share'}
+                        label={ownShare === 'hide' ? t('Hide Screen Share') : t('Show Screen Share')}
                         onClick={() => { onHideOwnShareChange(ownShare === 'hide'); onClose(); }}
                     />
                 )}

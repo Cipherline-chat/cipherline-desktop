@@ -70,6 +70,7 @@ export { BackupStoreUnreadableError, BACKUP_STORE_UNREADABLE_MESSAGE } from './b
 export type BackupShrinkConfirm = (warning: BackupShrinkWarning) => boolean | Promise<boolean>;
 
 import { APP_BACKUP_FOLDER, resolveDriveFolder, type DriveFolderResolution } from '../utils/driveFolders';
+import * as i18n from '../i18n';
 
 export { resolveDriveFolder };
 export type { DriveFolderResolution };
@@ -249,10 +250,10 @@ export function isLegacyChunkedFile(name: string, basePattern: string): boolean 
 /** A Drive backup file as the main process reports it. */
 export type DriveManifestFile = DriveBackupFile;
 
-const BRIDGE_MISSING = 'Desktop bridge not loaded. Fully quit and re-run the app.';
+const BRIDGE_MISSING = i18n.msg('Desktop bridge not loaded. Fully quit and re-run the app.');
 function driveBridge() {
     const a = window.electronAPI;
-    if (!a?.gdriveLocateBackup || !a.gdriveResolveBackupTarget || !a.gdriveEnsureFolder) throw new Error(BRIDGE_MISSING);
+    if (!a?.gdriveLocateBackup || !a.gdriveResolveBackupTarget || !a.gdriveEnsureFolder) throw new Error(i18n.tDynamic(BRIDGE_MISSING));
     return a;
 }
 /** Throws the user-facing "not connected" error unless a Google account is linked. */
@@ -291,7 +292,7 @@ export async function resolveDriveBackupTarget(
  */
 async function downloadDriveFileById(file: { id: string; name: string }): Promise<Uint8Array | null> {
     const api = window.electronAPI;
-    if (!api?.gdriveDownloadFile) throw new Error(BRIDGE_MISSING);
+    if (!api?.gdriveDownloadFile) throw new Error(i18n.tDynamic(BRIDGE_MISSING));
     let stagedPath: string;
     try { stagedPath = (await api.gdriveDownloadFile(file.id, file.name)).path; }
     catch (err) {
@@ -437,7 +438,7 @@ function driveDestination(
 ): SingleFileDestination & { fellBackToFolderId?: string } {
     const api = () => {
         const a = window.electronAPI;
-        if (!a?.backupStagingDir || !a.gdriveUploadFile || !a.gdriveStatFile || !a.gdriveFindFile) throw new Error(BRIDGE_MISSING);
+        if (!a?.backupStagingDir || !a.gdriveUploadFile || !a.gdriveStatFile || !a.gdriveFindFile) throw new Error(i18n.tDynamic(BRIDGE_MISSING));
         return a;
     };
     let pin = pinnedFile ?? null;
@@ -543,7 +544,7 @@ export interface HeldOutcome {
 
 /** A hold is in force and this destination's file cannot be opened to take the held records from. */
 export const HELD_UNVERIFIABLE_MESSAGE =
-    'Some of your data on this device couldn’t be read, and the backup already here couldn’t be opened to keep its copy of that data, so it was not replaced. Use the passphrase it was made with, or remove the damaged items in Settings → Backup, then back up again.';
+    i18n.msg('Some of your data on this device couldn’t be read, and the backup already here couldn’t be opened to keep its copy of that data, so it was not replaced. Use the passphrase it was made with, or remove the damaged items in Settings → Backup, then back up again.');
 
 export interface SingleFileRunOpts {
     destinations: SingleFileDestination[];
@@ -658,7 +659,7 @@ export async function runSingleFileBackup(opts: SingleFileRunOpts): Promise<{
     }
     if (active.length === 0) return finish();
 
-    onProgress?.({ phase: 'encrypt', message: 'Encrypting…' });
+    onProgress?.({ phase: 'encrypt', message: i18n.t('Encrypting…') });
 
     // Decide per destination: in-place update or fresh write.
     type Opened = { dest: SingleFileDestination; mode: WriteMode; existing?: OpenedContainer; sink?: DestinationSink };
@@ -687,7 +688,7 @@ export async function runSingleFileBackup(opts: SingleFileRunOpts): Promise<{
                 } catch { from = undefined; }
             }
             if (from) holdSources.push(from);
-            else { refused.add(d.label); errors[d.label] = HELD_UNVERIFIABLE_MESSAGE; continue; }
+            else { refused.add(d.label); errors[d.label] = i18n.tDynamic(HELD_UNVERIFIABLE_MESSAGE); continue; }
         }
         if (existingBytes[d.label] !== undefined) {
             shapes[d.label] = {
@@ -832,10 +833,10 @@ export async function runSingleFileBackup(opts: SingleFileRunOpts): Promise<{
         // any other destination in this loop, before or after it.
         let committed: { size: number; path?: string } | undefined;
         try {
-            onProgress?.({ phase: d.label === 'local' ? 'local' : 'upload', destination: d.label, message: d.label === 'local' ? 'Writing local backup…' : 'Uploading to Google Drive…' });
+            onProgress?.({ phase: d.label === 'local' ? 'local' : 'upload', destination: d.label, message: d.label === 'local' ? i18n.t('Writing local backup…') : i18n.t('Uploading to Google Drive…') });
             committed = await o.sink!.commit();
 
-            onProgress?.({ phase: 'verify', destination: d.label, message: 'Verifying…' });
+            onProgress?.({ phase: 'verify', destination: d.label, message: i18n.t('Verifying…') });
             await d.verify(fileName, { password, fingerprint: plan.fingerprint });
 
             // The new file is confirmed good — retire the chunked-era files.
@@ -916,7 +917,7 @@ export async function runBackup(opts: {
     const endKeysFiling = beginKeysActivity('backup');
     let betaStage = 'export';
     try {
-        onProgress?.({ phase: 'export', message: 'Gathering your data…' });
+        onProgress?.({ phase: 'export', message: i18n.t('Gathering your data…') });
         const plan = await buildBackupPlan(userId, { includeAttachments, token, maxAttachmentBytes });
         // Again after the export: message history loads in a second phase that
         // the export awaits, and that load can fail — the plan would then hold
@@ -1060,7 +1061,7 @@ export async function runBackup(opts: {
             ok: false, step: betaStage, err,
             dest: wantLocal && wantDrive ? 'both' : wantLocal ? 'local' : 'drive',
         });
-        onProgress?.({ phase: 'error', message: errorMessage(err) || 'Backup failed.' });
+        onProgress?.({ phase: 'error', message: errorMessage(err) || i18n.t('Backup failed.') });
         notifyBackupStateChanged(); // run failed — nothing was stamped, so subscribers keep their nudge
         // Beta diagnostics: the whole run failed. Per-destination setup errors
         // were already reported above only if the run got that far, so report
@@ -1255,7 +1256,7 @@ export async function restoreFromDrive(opts: {
     const onProgress = track.progress;
     try {
         await requireDriveLinked();
-        onProgress?.({ phase: 'download', message: 'Downloading from Google Drive…' });
+        onProgress?.({ phase: 'download', message: i18n.t('Downloading from Google Drive…') });
         // A stale stored folder (403/404) falls back to the app folder instead
         // of permanently failing restore. Nothing in the folder (or no folder
         // at all, e.g. a backup an older build wrote into a folder the user
@@ -1272,7 +1273,7 @@ export async function restoreFromDrive(opts: {
         // same helper so the two can't drift; a mismatch just means no floor.
         const site: FloorSite = { label: 'drive', target: backupTarget(folderId, file.name) };
         const api = window.electronAPI;
-        if (!api?.gdriveDownloadFile || !api.backupStat || !api.backupReadRange) throw new Error(BRIDGE_MISSING);
+        if (!api?.gdriveDownloadFile || !api.backupStat || !api.backupReadRange) throw new Error(i18n.tDynamic(BRIDGE_MISSING));
         // Stream to a staging file in the main process, then read it by range
         // like a local backup — a large vault never sits in renderer memory.
         const unsub = api.onGdriveTransferProgress?.(p => { if (p.kind === 'download') onProgress?.({ phase: 'download', transfer: p }); });
@@ -1292,7 +1293,7 @@ export async function restoreFromDrive(opts: {
         }
     } catch (err: unknown) {
         track.failed(err, 'drive');
-        onProgress?.({ phase: 'error', message: errorMessage(err) || 'Restore failed.' });
+        onProgress?.({ phase: 'error', message: errorMessage(err) || i18n.t('Restore failed.') });
         throw err;
     }
 }
@@ -1343,7 +1344,7 @@ export async function restoreFromLocalFile(opts: {
         return r;
     } catch (err: unknown) {
         track.failed(err, 'local');
-        onProgress?.({ phase: 'error', message: errorMessage(err) || 'Restore failed.' });
+        onProgress?.({ phase: 'error', message: errorMessage(err) || i18n.t('Restore failed.') });
         throw err;
     }
 }
@@ -1399,7 +1400,7 @@ export async function openBackupFile(file: Blob, password: string): Promise<Open
         return {
             userId: container.index.userId || asBackupString(meta.userId),
             apply: async (targetUserId, onProgress) => {
-                onProgress?.({ phase: 'apply', message: 'Restoring your data…' });
+                onProgress?.({ phase: 'apply', message: i18n.t('Restoring your data…') });
                 await applyBackupContainer(targetUserId, container, (done, total) =>
                     onProgress?.({ phase: 'apply', attachments: { done, total } }));
                 onProgress?.({ phase: 'done' });
@@ -1418,7 +1419,7 @@ export async function openBackupFile(file: Blob, password: string): Promise<Open
     return {
         userId: asBackupString(vault.userId),
         apply: async (targetUserId, onProgress) => {
-            onProgress?.({ phase: 'apply', message: 'Restoring your data…' });
+            onProgress?.({ phase: 'apply', message: i18n.t('Restoring your data…') });
             await importLocalHistory(targetUserId, new Blob([vaultStr], { type: 'application/json' }));
             onProgress?.({ phase: 'done' });
         },
@@ -1470,7 +1471,7 @@ async function applyContainer(
     onStaleBackup?: StaleBackupConfirm,
     beforeApply?: BeforeApply,
 ): Promise<{ restored: boolean; staleWarning?: BackupStaleWarning }> {
-    onProgress?.({ phase: 'decrypt', message: 'Decrypting…' });
+    onProgress?.({ phase: 'decrypt', message: i18n.t('Decrypting…') });
     const container = await openContainer(source, password); // throws on wrong password
 
     // Between opening (so the index is authenticated) and applying (so a
@@ -1491,7 +1492,7 @@ async function applyContainer(
     }
     if (beforeApply && !(await beforeApply())) return { restored: false, ...(staleWarning ? { staleWarning } : {}) };
 
-    onProgress?.({ phase: 'apply', message: 'Restoring your data…' });
+    onProgress?.({ phase: 'apply', message: i18n.t('Restoring your data…') });
     await applyBackupContainer(userId, container, (done, total) => onProgress?.({ phase: 'apply', attachments: { done, total } }));
     onProgress?.({ phase: 'done' });
     return { restored: true, ...(staleWarning ? { staleWarning } : {}) };
@@ -1513,14 +1514,14 @@ async function applyLegacy(
     onProgress?: (p: DriveBackupProgress) => void,
     beforeApply?: BeforeApply,
 ): Promise<{ restored: boolean }> {
-    onProgress?.({ phase: 'decrypt', message: 'Decrypting…' });
+    onProgress?.({ phase: 'decrypt', message: i18n.t('Decrypting…') });
     const vaultStr = await decryptBackup(encBlob, password); // throws on wrong password
     const parsed: unknown = JSON.parse(vaultStr);
 
     let finalVaultJson: string;
     if (isIncrementalManifest(parsed)) {
         if (!chunkDest) throw new Error('This backup references separate chunk files that could not be located — try restoring from the original folder.');
-        onProgress?.({ phase: 'download', message: 'Fetching backup data…' });
+        onProgress?.({ phase: 'download', message: i18n.t('Fetching backup data…') });
         const recovered = await recoverBackupKey(await encBlob.arrayBuffer(), password);
         if (!recovered) throw new BackupWrongPasswordError();
         const chunkJsonById: Record<string, string> = {};
@@ -1536,7 +1537,7 @@ async function applyLegacy(
     }
 
     if (beforeApply && !(await beforeApply())) return { restored: false };
-    onProgress?.({ phase: 'apply', message: 'Restoring your data…' });
+    onProgress?.({ phase: 'apply', message: i18n.t('Restoring your data…') });
     await importLocalHistory(userId, new Blob([finalVaultJson], { type: 'application/json' }));
     onProgress?.({ phase: 'done' });
     return { restored: true };

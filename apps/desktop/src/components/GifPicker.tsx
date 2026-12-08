@@ -77,6 +77,7 @@ import {
     type KlipyGif,
 } from '../utils/klipy';
 import { nextGridIndex } from '../utils/gifGridNav';
+import * as i18n from '../i18n';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -177,6 +178,7 @@ interface KlipyCellProps {
 const KlipyCell = memo(function KlipyCell({
     gif, index, focusable, saved, onSend, onToggleSave, onGridKey, onFocusIndex,
 }: KlipyCellProps) {
+    i18n.useLocale(); // memoised: repaint on a language switch
     const [failed, setFailed] = useState(false);
     const label = gif.title || 'GIF';
     return (
@@ -189,9 +191,9 @@ const KlipyCell = memo(function KlipyCell({
                 onClick={() => onSend(gif)}
                 onKeyDown={e => onGridKey(e, index)}
                 onFocus={() => onFocusIndex(index)}
-                aria-label={`Send ${label}`}
+                aria-label={i18n.t('Send {label}', { label })}
                 aria-keyshortcuts="S"
-                title={`${label} — Enter to send, S to ${saved ? 'unsave' : 'save'}`}
+                title={(saved ? i18n.t('{label} — Enter to send, S to unsave', { label }) : i18n.t('{label} — Enter to send, S to save', { label }))}
                 style={cellBtnStyle}
             >
                 {!failed ? (
@@ -208,8 +210,8 @@ const KlipyCell = memo(function KlipyCell({
                 tabIndex={-1}
                 onClick={e => { e.stopPropagation(); onToggleSave(gif); }}
                 aria-pressed={saved}
-                title={saved ? 'Remove from favorites' : 'Add to favorites'}
-                aria-label={saved ? 'Remove from favorites' : 'Add to favorites'}
+                title={saved ? i18n.t('Remove from favorites') : i18n.t('Add to favorites')}
+                aria-label={saved ? i18n.t('Remove from favorites') : i18n.t('Add to favorites')}
             >
                 <Bookmark style={{ width: 12, height: 12, fill: saved ? 'currentColor' : 'none' }} />
             </button>
@@ -245,7 +247,7 @@ const SavedKlipyThumb: React.FC<{ fav: FavoriteGif; enabled: boolean; online: bo
         return (
             <span className="gif-ref-tile" aria-hidden>
                 <span className="gif-ref-badge">KLIPY</span>
-                <span className="gif-ref-title">{state === 'gone' ? 'Unavailable' : (ref.title || 'GIF')}</span>
+                <span className="gif-ref-title">{state === 'gone' ? i18n.t('Unavailable') : (ref.title || 'GIF')}</span>
             </span>
         );
     }
@@ -286,6 +288,7 @@ function acquireSavedDecryptSlot(): Promise<() => void> {
  * and no decrypt, and revoked when the cache evicts it or on sign-out.
  */
 export const SavedLocalThumb = memo(function SavedLocalThumb({ fav }: { fav: FavoriteGif }) {
+    i18n.useLocale(); // memoised: repaint on a language switch
     const holderRef = useRef<HTMLSpanElement>(null);
     const favId = fav.id;
     const favFile = fav.fileName;
@@ -508,7 +511,7 @@ const GifPicker: React.FC<Props> = ({ anchorRect, onGifSelect, onKlipySelect, on
             await reload();
         } catch (err) {
             console.error('[GifPicker] import failed', err);
-            toast.push({ kind: 'error', title: 'Import Failed', message: 'Could not add that GIF.' });
+            toast.push({ kind: 'error', title: i18n.t('Import Failed'), message: i18n.t('Could not add that GIF.') });
         } finally {
             setLoading(false);
         }
@@ -536,7 +539,7 @@ const GifPicker: React.FC<Props> = ({ anchorRect, onGifSelect, onKlipySelect, on
             onGifSelect(new File([blob], name, { type: fav.mimeType }));
         } catch (err) {
             console.error('[GifPicker] select failed', err);
-            toast.push({ kind: 'error', title: 'GIF Error', message: 'Could not load that GIF. It may be missing or corrupted.' });
+            toast.push({ kind: 'error', title: i18n.t('GIF Error'), message: i18n.t('Could not load that GIF. It may be missing or corrupted.') });
         }
     };
 
@@ -565,7 +568,7 @@ const GifPicker: React.FC<Props> = ({ anchorRect, onGifSelect, onKlipySelect, on
             await reload();
         } catch (err) {
             console.error('[GifPicker] KLIPY save failed', (err as Error)?.message);
-            toast.push({ kind: 'error', title: existing ? "Couldn't remove favorite" : "Couldn't favorite GIF", message: 'Please try again.' });
+            toast.push({ kind: 'error', title: existing ? i18n.t('Couldn\'t remove favorite') : i18n.t('Couldn\'t favorite GIF'), message: i18n.t('Please try again.') });
         }
     }, [gifs, reload, toast]);
 
@@ -660,13 +663,11 @@ const GifPicker: React.FC<Props> = ({ anchorRect, onGifSelect, onKlipySelect, on
 
     const retryButton = (
         <ClButton variant="ghost" size="sm" className="gif-import-btn" onClick={() => void loadKlipy(debouncedQuery, 1)}>
-            Try again
-        </ClButton>
+            {i18n.t('Try again')}</ClButton>
     );
     const toSavedButton = (
         <ClButton variant="ghost" size="sm" className="gif-import-btn" onClick={() => switchTab('saved')}>
-            Show favorites
-        </ClButton>
+            {i18n.t('Show favorites')}</ClButton>
     );
 
     const renderKlipy = () => {
@@ -674,15 +675,13 @@ const GifPicker: React.FC<Props> = ({ anchorRect, onGifSelect, onKlipySelect, on
         if (!klipyEnabled) {
             // The opt-in. Nothing has been sent to KLIPY at this point.
             return (
-                <div className="gif-msg gif-optin" role="region" aria-label="Turn on GIF search">
+                <div className="gif-msg gif-optin" role="region" aria-label={i18n.t('Turn on GIF search')}>
                     <span style={{ fontSize: 13, lineHeight: 1.5, color: 'rgb(var(--cl-bright-rgb) / 0.7)' }}>{KLIPY_NOTICE_TEXT}</span>
                     <div style={{ display: 'flex', gap: 8 }}>
                         <ClButton variant="primary" size="sm" onClick={handleTurnOn}>
-                            Turn on
-                        </ClButton>
+                            {i18n.t('Turn on')}</ClButton>
                         <ClButton variant="ghost" size="sm" className="gif-import-btn" onClick={handleNotNow}>
-                            Not now
-                        </ClButton>
+                            {i18n.t('Not now')}</ClButton>
                     </div>
                 </div>
             );
@@ -700,7 +699,7 @@ const GifPicker: React.FC<Props> = ({ anchorRect, onGifSelect, onKlipySelect, on
         }
         if (klipy.status === 'idle' || klipy.status === 'loading') {
             return (
-                <div style={gridStyle} aria-busy="true" aria-label="Loading GIFs">
+                <div style={gridStyle} aria-busy="true" aria-label={i18n.t('Loading GIFs')}>
                     {Array.from({ length: 12 }, (_, i) => (
                         <div key={i} style={cellStyle}><span className="gif-skel" /></div>
                     ))}
@@ -709,12 +708,12 @@ const GifPicker: React.FC<Props> = ({ anchorRect, onGifSelect, onKlipySelect, on
         }
         if (klipy.results.length === 0) {
             return debouncedQuery
-                ? renderMessage('🔍', <>No GIFs found for “{debouncedQuery}”</>)
-                : renderMessage('🎞️', 'Nothing trending right now.', retryButton);
+                ? renderMessage('🔍', <>{i18n.t('No GIFs found for “{debouncedQuery}”', { debouncedQuery })}</>)
+                : renderMessage('🎞️', i18n.t('Nothing trending right now.'), retryButton);
         }
         return (
             <>
-                <div style={gridStyle} role="grid" aria-label={debouncedQuery ? `KLIPY results for ${debouncedQuery}` : 'Trending on KLIPY'}>
+                <div style={gridStyle} role="grid" aria-label={debouncedQuery ? i18n.t('KLIPY results for {debouncedQuery}', { debouncedQuery }) : i18n.t('Trending on KLIPY')}>
                     {klipy.results.map((gif, i) => (
                         <KlipyCell
                             key={gif.slug}
@@ -730,11 +729,11 @@ const GifPicker: React.FC<Props> = ({ anchorRect, onGifSelect, onKlipySelect, on
                     ))}
                 </div>
                 <div ref={sentinelRef} style={{ height: 1 }} />
-                {klipy.loadingMore && <div className="gif-more"><span className="gif-spinner gif-spinner--sm" /> Loading more…</div>}
+                {klipy.loadingMore && <div className="gif-more"><span className="gif-spinner gif-spinner--sm" /> {' '}{i18n.t('Loading more…')}</div>}
                 {klipy.moreError && (
                     <div className="gif-more">
-                        Couldn’t load more.{' '}
-                        <button type="button" className="gif-link" onClick={retryMore}>Retry</button>
+                        {i18n.t('Couldn’t load more.')}{' '}
+                        <button type="button" className="gif-link" onClick={retryMore}>{i18n.t('Retry')}</button>
                     </div>
                 )}
             </>
@@ -744,11 +743,11 @@ const GifPicker: React.FC<Props> = ({ anchorRect, onGifSelect, onKlipySelect, on
     const renderSaved = () => {
         if (savedFiltered.length === 0) {
             return search
-                ? renderMessage('🔍', <>No favorites match “{search}”</>)
-                : renderMessage('🎞️', <>No favorite GIFs yet.<br />Click <strong style={{ color: 'rgb(var(--cl-bright-rgb) / 0.4)' }}>+</strong> to add a GIF from your device{configured ? ', or favorite one from KLIPY' : ''}.</>);
+                ? renderMessage('🔍', <>{i18n.t('No favorites match “{search}”', { search })}</>)
+                : renderMessage('🎞️', <>{(configured ? i18n.tx('No favorite GIFs yet.<br/>Click <strong>+</strong> to add a GIF from your device, or favorite one from KLIPY.', undefined, { br: () => <br />, strong: (chunks) => <strong style={{ color: 'rgb(var(--cl-bright-rgb) / 0.4)' }}>{chunks}</strong> }) : i18n.tx('No favorite GIFs yet.<br/>Click <strong>+</strong> to add a GIF from your device.', undefined, { br: () => <br />, strong: (chunks) => <strong style={{ color: 'rgb(var(--cl-bright-rgb) / 0.4)' }}>{chunks}</strong> }))}</>);
         }
         return (
-            <div style={gridStyle} role="grid" aria-label="Your favorite GIFs">
+            <div style={gridStyle} role="grid" aria-label={i18n.t('Your favorite GIFs')}>
                 {savedFiltered.map((gif, i) => {
                     const isRef = isKlipyRefEntry(gif);
                     return (
@@ -761,8 +760,8 @@ const GifPicker: React.FC<Props> = ({ anchorRect, onGifSelect, onKlipySelect, on
                                 onClick={() => handleSelectSaved(gif)}
                                 onKeyDown={e => onGridKey(e, i)}
                                 onFocus={() => setFocusIndex(i)}
-                                title={`${gif.label ?? (isRef ? 'KLIPY GIF' : gif.fileName)} — Enter to send, Delete to remove`}
-                                aria-label={`Send ${gif.label ?? 'GIF'}${isRef ? ' (from KLIPY)' : ''}`}
+                                title={i18n.t('{value} — Enter to send, Delete to remove', { value: gif.label ?? (isRef ? 'KLIPY GIF' : gif.fileName) })}
+                                aria-label={(isRef ? i18n.t('Send {value} (from KLIPY)', { value: gif.label ?? 'GIF' }) : i18n.t('Send {value}', { value: gif.label ?? 'GIF' }))}
                                 aria-keyshortcuts="Delete"
                                 style={cellBtnStyle}
                             >
@@ -782,8 +781,8 @@ const GifPicker: React.FC<Props> = ({ anchorRect, onGifSelect, onKlipySelect, on
                                 onClick={e => handleRemove(e, gif.id)}
                                 disabled={removing === gif.id}
                                 tabIndex={-1}
-                                title="Remove from favorites"
-                                aria-label="Remove from favorites"
+                                title={i18n.t('Remove from favorites')}
+                                aria-label={i18n.t('Remove from favorites')}
                                 className="gif-bookmark-btn gif-remove-btn"
                             >
                                 <Bookmark style={{ width: 12, height: 12, fill: 'currentColor' }} />
@@ -802,7 +801,7 @@ const GifPicker: React.FC<Props> = ({ anchorRect, onGifSelect, onKlipySelect, on
         <div
             ref={containerRef}
             role="dialog"
-            aria-label="GIF picker"
+            aria-label={i18n.t('GIF picker')}
             style={{
                 ...popoverStyle,
                 width:          352,
@@ -819,7 +818,7 @@ const GifPicker: React.FC<Props> = ({ anchorRect, onGifSelect, onKlipySelect, on
         >
             {/* ── Header: tabs, then search (+ import on Saved) ─────────── */}
             <div style={{ padding: '8px 10px', borderBottom: '1px solid rgb(var(--cl-bright-rgb) / 0.07)', flexShrink: 0 }}>
-                <div role="tablist" aria-label="GIF source" className="gif-tabs" onKeyDown={onTabKey}>
+                <div role="tablist" aria-label={i18n.t('GIF source')} className="gif-tabs" onKeyDown={onTabKey}>
                     {([['klipy', 'KLIPY'], ['saved', `Favorites${gifs.length ? ` · ${gifs.length}` : ''}`]] as const).map(([t, label]) => (
                         <button
                             key={t}
@@ -846,10 +845,10 @@ const GifPicker: React.FC<Props> = ({ anchorRect, onGifSelect, onKlipySelect, on
                             onKeyDown={onSearchKey}
                             // "Search KLIPY" is a REQUIRED attribution string per
                             // KLIPY's guidelines — keep it verbatim.
-                            placeholder={tab === 'klipy' ? KLIPY_SEARCH_PLACEHOLDER : 'Search your favorites'}
+                            placeholder={tab === 'klipy' ? i18n.tDynamic(KLIPY_SEARCH_PLACEHOLDER) : i18n.t('Search your favorites')}
                             maxLength={tab === 'klipy' ? KLIPY_MAX_QUERY_LENGTH : undefined}
                             disabled={klipyInputDisabled}
-                            aria-label={tab === 'klipy' ? KLIPY_SEARCH_PLACEHOLDER : 'Search your favorites'}
+                            aria-label={tab === 'klipy' ? i18n.tDynamic(KLIPY_SEARCH_PLACEHOLDER) : i18n.t('Search your favorites')}
                             autoFocus
                             className="gif-search-input"
                         />
@@ -859,7 +858,7 @@ const GifPicker: React.FC<Props> = ({ anchorRect, onGifSelect, onKlipySelect, on
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => { setSearch(''); searchRef.current?.focus(); }}
-                                aria-label="Clear search"
+                                aria-label={i18n.t('Clear search')}
                                 className="gif-clear-btn"
                                 style={{ position: 'absolute', right: 4, top: '50%', transform: 'translateY(-50%)' }}
                             >
@@ -875,7 +874,7 @@ const GifPicker: React.FC<Props> = ({ anchorRect, onGifSelect, onKlipySelect, on
                             onClick={handleImport}
                             disabled={loading}
                             loading={loading}
-                            tooltip="Add GIF from file"
+                            tooltip={i18n.t('Add GIF from file')}
                             className="gif-import-btn"
                             style={{ flexShrink: 0 }}
                         >
@@ -900,8 +899,8 @@ const GifPicker: React.FC<Props> = ({ anchorRect, onGifSelect, onKlipySelect, on
             {/* ── Footer ───────────────────────────────────────────────── */}
             <div className="gif-footer">
                 {tab === 'klipy'
-                    ? <>Powered by <strong>KLIPY</strong></>
-                    : <>{gifs.length} GIF{gifs.length !== 1 ? 's' : ''} · encrypted on your device{syncing ? ' · syncing…' : ''}</>}
+                    ? <>{i18n.tx('Powered by <strong>KLIPY</strong>', undefined, { strong: (chunks) => <strong>{chunks}</strong> })}</>
+                    : <>{(syncing ? i18n.t('{count, plural, one {# GIF · encrypted on your device · syncing…} other {# GIFs · encrypted on your device · syncing…}}', { count: gifs.length }) : i18n.t('{count, plural, one {# GIF · encrypted on your device} other {# GIFs · encrypted on your device}}', { count: gifs.length }))}</>}
             </div>
 
             {/* Local styles — portal content can't use Tailwind here. */}

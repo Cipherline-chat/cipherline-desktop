@@ -28,12 +28,13 @@ import { acquireCallOfferSlot, releaseCallOfferSlot, CALL_OFFER_ENTER_CLASS } fr
 import {
     LONG_CALL_MS, createMilestone,
 } from '../../utils/callMilestones';
+import * as i18n from '../../i18n';
 
 /** How often the clocks are checked (they use wall time, so this is only latency). */
 export const MILESTONE_POLL_MS = 30_000;
 /** The long-call card fades itself after this long if left alone. */
 export const LONG_CALL_CARD_MS = 2 * 60 * 1000;
-export const LONG_CALL_COPY = 'Three hours in. Maybe stretch?';
+export const LONG_CALL_COPY = i18n.msg('Three hours in. Maybe stretch?');
 const SLOT_ID = 'longcall';
 
 /** In the call: connected, or riding out a brief reconnect. */
@@ -105,8 +106,8 @@ const LongCallCard: React.FC<{ room: Room }> = ({ room }) => {
                 <span className="shrink-0 w-7 h-7 rounded-lg grid place-items-center text-cl-lume-text bg-cl-lume/10" aria-hidden="true">
                     <Clock size={15} />
                 </span>
-                <p className="flex-1 min-w-0 text-[13px] font-semibold text-white leading-snug m-0">{LONG_CALL_COPY}</p>
-                <ClButton icon size="sm" variant="ghost" onClick={close} tooltip="Dismiss">
+                <p className="flex-1 min-w-0 text-[13px] font-semibold text-white leading-snug m-0">{i18n.tDynamic(LONG_CALL_COPY)}</p>
+                <ClButton icon size="sm" variant="ghost" onClick={close} tooltip={i18n.t('Dismiss')}>
                     <X size={14} />
                 </ClButton>
             </div>

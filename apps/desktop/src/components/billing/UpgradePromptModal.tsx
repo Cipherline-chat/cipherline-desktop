@@ -5,7 +5,9 @@ import type { LucideIcon } from 'lucide-react';
 import { ClModal, ClButton } from '../cl';
 import { useSubscription } from '../../contexts/SubscriptionContext';
 import { yearlyUpsellLabel } from './planInterval';
+import { formatPlanPrice } from '@cipherline/shared';
 import { FREE_UPLOAD_LIMIT_LABEL, PRO_UPLOAD_LIMIT_LABEL } from '../../utils/uploadLimitCopy';
+import { msg, t, tDynamic } from '../../i18n';
 
 /**
  * Every pro-gated affordance in the app routes through this one modal instead
@@ -32,36 +34,36 @@ interface Props {
 const COPY: Record<UpgradeReason, { Icon: LucideIcon; title: string; subtitle: string }> = {
     video: {
         Icon: Video,
-        title: 'Video calling is a Pro feature',
-        subtitle: 'Turn your camera on in calls with Cipherline Pro. Audio calls are always free.',
+        get title() { return t('Video calling is a Pro feature'); },
+        get subtitle() { return t('Turn your camera on in calls with Cipherline Pro. Audio calls are always free.'); },
     },
     screenshare: {
         Icon: MonitorUp,
-        title: 'Screen sharing is a Pro feature',
-        subtitle: 'Share your screen in calls with Cipherline Pro. Audio calls are always free.',
+        get title() { return t('Screen sharing is a Pro feature'); },
+        get subtitle() { return t('Share your screen in calls with Cipherline Pro. Audio calls are always free.'); },
     },
     video_call: {
         Icon: Video,
-        title: 'Video calls are a Pro feature',
-        subtitle: 'Start face-to-face calls with Cipherline Pro. Voice calls are always free.',
+        get title() { return t('Video calls are a Pro feature'); },
+        get subtitle() { return t('Start face-to-face calls with Cipherline Pro. Voice calls are always free.'); },
     },
     upload: {
         Icon: Upload,
-        title: 'File too large for the free plan',
-        subtitle: `This file exceeds the ${FREE_UPLOAD_LIMIT_LABEL} free-tier upload limit. Cipherline Pro lifts it to ${PRO_UPLOAD_LIMIT_LABEL}.`,
+        get title() { return t('File too large for the free plan'); },
+        get subtitle() { return t('This file exceeds the {FREE_UPLOAD_LIMIT_LABEL} free-tier upload limit. Cipherline Pro lifts it to {PRO_UPLOAD_LIMIT_LABEL}.', { FREE_UPLOAD_LIMIT_LABEL, PRO_UPLOAD_LIMIT_LABEL }); },
     },
     discriminator: {
         Icon: Hash,
-        title: 'Changing your #number is a Pro feature',
-        subtitle: 'Pick the number after your name (like #0042) with Cipherline Pro. It is not included in the free trial.',
+        get title() { return t('Changing your #number is a Pro feature'); },
+        get subtitle() { return t('Pick the number after your name (like #0042) with Cipherline Pro. It is not included in the free trial.'); },
     },
 };
 
 const PERKS: string[] = [
-    '**HD video calls** & screen sharing',
-    'Upload files up to **2 GB**',
-    '**Custom #0001 tags**: pick the number after your name',
-    '**Bigger saved storage** that grows with your server (100 MB to 10 GB)',
+    msg('**HD video calls** & screen sharing'),
+    msg('Upload files up to **2 GB**'),
+    msg('**Custom #0001 tags**: pick the number after your name'),
+    msg('**Bigger saved storage** that grows with your server (100 MB to 10 GB)'),
 ];
 
 /** Renders a perk string, bolding the **…** spans. */
@@ -139,28 +141,26 @@ export const UpgradePromptModal: React.FC<Props> = ({ open, reason, detail, onCl
 
                 <motion.div variants={perkCard} className="bg-cl-sink border border-white/[0.06] rounded-xl p-4 mb-5 space-y-2.5">
                     <p className="text-[11px] font-semibold text-cl-lume-text tracking-wide uppercase m-0 mb-3">
-                        What you get with Pro
-                    </p>
+                        {t('What you get with Pro')}</p>
                     {PERKS.map((perk, i) => (
                         <motion.div key={i} variants={rise} className="flex items-center gap-2 text-sm text-cl-text">
                             <Sparkles size={13} className="text-cl-lume-text shrink-0" />
-                            <span>{perkContent(perk)}</span>
+                            <span>{perkContent(tDynamic(perk))}</span>
                         </motion.div>
                     ))}
                 </motion.div>
 
                 <motion.div variants={rise} className="flex flex-col gap-2.5">
                     <ClButton fullWidth onClick={handleUpgrade}>
-                        Upgrade — $2.50/mo + tax
+                        {t('Upgrade — {plan_amount}', { plan_amount: formatPlanPrice(status?.plan_amount, status?.plan_currency) })}
                     </ClButton>
                     {yearly && (
                         <div className="text-[12.5px] text-cl-muted text-center m-0 leading-snug" data-testid="upgrade-yearly">
-                            or {yearly}
+                            {t('or {yearly}', { yearly })}
                         </div>
                     )}
                     <ClButton fullWidth variant="ghost" onClick={onClose}>
-                        Maybe later
-                    </ClButton>
+                        {t('Maybe later')}</ClButton>
                 </motion.div>
             </motion.div>
         </ClModal>

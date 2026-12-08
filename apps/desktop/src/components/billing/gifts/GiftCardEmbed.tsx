@@ -29,6 +29,7 @@ import { onGiftUpdated } from './giftEvents';
 import { useGiftsApi, isGiftNotFound } from './giftsApi';
 import { giftArtFor, giftCardCopy, giftCardKind, redeemedOutcomeLine, type GiftFetchState } from './giftCopy';
 import '../../../styles/gifts.css';
+import * as i18n from '../../../i18n';
 
 export interface GiftCardEmbedProps {
     giftId: string;
@@ -143,7 +144,7 @@ export const GiftCardEmbed: React.FC<GiftCardEmbedProps> = ({ giftId, isMine, se
             setRedeeming(false);
             // busy stays set: this gift is accepted, there is nothing left to click.
             const line = redeemedOutcomeLine(res.gift);
-            setAnnounce(`Gift accepted.${line ? ` ${line}.` : ''}`);
+            setAnnounce((line ? i18n.t('Gift accepted. {line}.', { line }) : i18n.t('Gift accepted.')));
             // Owner 2026-11-17: after the unwrap, the usual full-screen Pro
             // welcome plays. Only for a Pro TIME grant (a subscriber's credit
             // changes nothing they can see), only when this click redeemed it,
@@ -172,7 +173,7 @@ export const GiftCardEmbed: React.FC<GiftCardEmbedProps> = ({ giftId, isMine, se
                 setFetchState({ view: null, loading: false, notFound: true, failed: false });
                 return;
             }
-            setError(apiErrorMessage(err, 'Couldn’t accept the gift. Please try again.'));
+            setError(apiErrorMessage(err, i18n.t('Couldn’t accept the gift. Please try again.')));
             // The gift may have changed under us (refunded, accepted elsewhere).
             void load();
         }
@@ -186,7 +187,7 @@ export const GiftCardEmbed: React.FC<GiftCardEmbedProps> = ({ giftId, isMine, se
     const otherName = view ? nameFor(view.other_user_id) : null;
     const copy = giftCardCopy(shownKind, view, { senderName: isMine ? null : senderName, otherName });
     const art: GiftBoxState = unwrapping ? 'unwrapping' : giftArtFor(kind);
-    const label = isMine ? 'Cipherline Pro gift you sent' : 'Cipherline Pro gift';
+    const label = isMine ? i18n.t('Cipherline Pro gift you sent') : i18n.t('Cipherline Pro gift');
 
     return (
         <div
@@ -206,7 +207,7 @@ export const GiftCardEmbed: React.FC<GiftCardEmbedProps> = ({ giftId, isMine, se
             </div>
             <div className="gft-body">
                 {kind === 'loading' ? (
-                    <div className="gft-skel" aria-label="Loading gift">
+                    <div className="gft-skel" aria-label={i18n.t('Loading gift')}>
                         <ClSkeleton style={{ width: 110, height: 10 }} />
                         <ClSkeleton style={{ width: 210, height: 16 }} />
                     </div>
@@ -227,8 +228,7 @@ export const GiftCardEmbed: React.FC<GiftCardEmbedProps> = ({ giftId, isMine, se
                             disabled={unwrapping}
                         >
                             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                                <Gift size={16} aria-hidden /> Accept gift
-                            </span>
+                                <Gift size={16} aria-hidden /> {' '}{i18n.t('Accept gift')}</span>
                         </ClButton>
                     </div>
                 )}
@@ -236,7 +236,7 @@ export const GiftCardEmbed: React.FC<GiftCardEmbedProps> = ({ giftId, isMine, se
                 {kind === 'error' && (
                     <div className="gft-actions">
                         <button type="button" className="gft-link" onClick={() => { void load(); }} disabled={fetchState.loading}>
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><RefreshCw size={13} aria-hidden /> Try again</span>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><RefreshCw size={13} aria-hidden /> {' '}{i18n.t('Try again')}</span>
                         </button>
                     </div>
                 )}

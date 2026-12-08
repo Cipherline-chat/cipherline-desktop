@@ -1,5 +1,6 @@
 import React from 'react';
 import '../../../styles/moment-echo-everyone.css';
+import { t } from '../../../i18n';
 
 /**
  * "@everyone… everyone… one…" — pinging everyone in a server that is only you.
@@ -28,9 +29,9 @@ const Tumbleweed: React.FC = () => (
 export const EchoEveryoneMoment: React.FC = () => (
     <div className="mo-echo mo-view" aria-hidden="true">
         <div className="mo-anchor">
-            <div className="mo-echo-word mo-echo-w1 mo-punch">@everyone</div>
-            <div className="mo-echo-word mo-echo-w2 mo-punch">…everyone</div>
-            <div className="mo-echo-word mo-echo-w3 mo-punch">…one</div>
+            <div className="mo-echo-word mo-echo-w1 mo-punch">{t('@everyone')}</div>
+            <div className="mo-echo-word mo-echo-w2 mo-punch">{t('…everyone')}</div>
+            <div className="mo-echo-word mo-echo-w3 mo-punch">{t('…one')}</div>
             <div className="mo-echo-ground" />
             <div className="mo-echo-tw-x">
                 <div className="mo-echo-tw-y">
@@ -38,9 +39,9 @@ export const EchoEveryoneMoment: React.FC = () => (
                 </div>
             </div>
             {[0, 1, 2].map(i => <span key={i} className={`mo-echo-dust mo-echo-dust-${i}`} />)}
-            <div className="mo-echo-chirp mo-echo-chirp-1">chirp.</div>
-            <div className="mo-echo-chirp mo-echo-chirp-2">chirp.</div>
-            <div className="mo-echo-line mo-punch" data-read>It’s just you in here.</div>
+            <div className="mo-echo-chirp mo-echo-chirp-1">{t('chirp.')}</div>
+            <div className="mo-echo-chirp mo-echo-chirp-2">{t('chirp.')}</div>
+            <div className="mo-echo-line mo-punch" data-read>{t('It’s just you in here.')}</div>
         </div>
     </div>
 );

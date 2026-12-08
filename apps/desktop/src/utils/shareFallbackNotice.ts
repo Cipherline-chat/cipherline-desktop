@@ -23,6 +23,7 @@
  * track placeholder.
  */
 import type { ShareRxReason } from './shareLossFallback';
+import * as i18n from '../i18n';
 
 export type ShareFallbackNotice =
     /** Capped and the lighter copy is what is on screen; `shortSide` = its short side in px, null = not known. */
@@ -50,11 +51,11 @@ export function lighterNoticeCopy(shortSide: number | null): { full: string; sho
     const what = shortSide ? `lighter ${shortSide}p version` : 'lighter version';
     return {
         full: `Your connection can’t keep up with this stream, so it’s showing a ${what}.`,
-        short: `Showing a ${what}`,
+        short: i18n.t('Showing a {what}', { what }),
     };
 }
 
-export const KEEP_FULL_QUALITY_HINT = 'Stay on full quality for this stream. It may freeze or stutter.';
+export const KEEP_FULL_QUALITY_HINT = i18n.msg('Stay on full quality for this stream. It may freeze or stutter.');
 
 export class ShareFallbackNoticeStore {
     private notices = new Map<string, ShareFallbackNotice>();

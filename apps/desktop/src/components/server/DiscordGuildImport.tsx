@@ -27,6 +27,7 @@ import type {
     DiscordAppInfo, DiscordGuildListItem, DiscordImportApi, GuildImportRequest, GuildImportResponse, GuildPreview, GuildSnapshot,
 } from '../../utils/discordImport/types';
 import '../../styles/dialog-server.css';
+import * as i18n from '../../i18n';
 
 /**
  * What the host (Dashboard, through useServers) provides: everything that talks
@@ -115,7 +116,7 @@ const CopyFallback: React.FC<{ text: string; label: string; testId: string }> = 
     useEffect(() => { ref.current?.focus(); ref.current?.select(); }, []);
     return (
         <div className="flex flex-col gap-1 min-w-0" role="alert">
-            <span className="text-[12px] text-cl-muted">Couldn’t copy automatically. It’s selected below: press Ctrl+C (⌘C on a Mac).</span>
+            <span className="text-[12px] text-cl-muted">{i18n.t('Couldn’t copy automatically. It’s selected below: press Ctrl+C (⌘C on a Mac).')}</span>
             <textarea
                 ref={ref} readOnly value={text} aria-label={label} data-testid={testId} rows={3}
                 onFocus={e => e.currentTarget.select()}
@@ -132,26 +133,24 @@ const IntentRow: React.FC<{ on: boolean; name: string; why: string }> = ({ on, n
             ? <CheckCircle2 size={15} className="shrink-0 mt-[2px] text-cl-lume" aria-hidden="true" />
             : <AlertTriangle size={15} className="shrink-0 mt-[2px]" style={{ color: 'var(--cl-glow-text, var(--cl-glow))' }} aria-hidden="true" />}
         <span className="min-w-0">
-            <b className="text-cl-text">{name}</b>{' '}
-            <span className="text-cl-faint">{on ? 'is on' : 'is off'}</span>
-            <span className="block text-cl-muted">{why}</span>
+            {(on ? i18n.tx('<b>{name}</b> <span>is on</span><span2>{why}</span2>', { name, why }, { b: (chunks) => <b className="text-cl-text">{chunks}</b>, span: (chunks) => <span className="text-cl-faint">{chunks}</span>, span2: (chunks) => <span className="block text-cl-muted">{chunks}</span> }) : i18n.tx('<b>{name}</b> <span>is off</span><span2>{why}</span2>', { name, why }, { b: (chunks) => <b className="text-cl-text">{chunks}</b>, span: (chunks) => <span className="text-cl-faint">{chunks}</span>, span2: (chunks) => <span className="block text-cl-muted">{chunks}</span> }))}
         </span>
     </li>
 );
 
 const COPY_SUBTITLES: Partial<Record<WizardStep, string>> = {
-    preview: 'Choose which channels to fill',
-    run: 'Copying messages',
+    get preview() { return i18n.t('Choose which channels to fill'); },
+    get run() { return i18n.t('Copying messages'); },
 };
 
 const SUBTITLES: Record<WizardStep, string> = {
-    token: 'Create a bot on Discord and paste its token',
-    guild: 'Add the bot to your server, then pick it',
-    preview: 'Review what will be created',
-    consent: 'One last check',
-    run: 'Building your server',
-    done: 'All set',
-    keep: 'Imported messages are normal messages',
+    get token() { return i18n.t('Create a bot on Discord and paste its token'); },
+    get guild() { return i18n.t('Add the bot to your server, then pick it'); },
+    get preview() { return i18n.t('Review what will be created'); },
+    get consent() { return i18n.t('One last check'); },
+    get run() { return i18n.t('Building your server'); },
+    get done() { return i18n.t('All set'); },
+    get keep() { return i18n.t('Imported messages are normal messages'); },
 };
 
 /**
@@ -171,9 +170,9 @@ const VideoLink: React.FC<{ href: string | null; onOpen: (url: string) => void }
                 <PlayCircle size={20} aria-hidden="true" />
             </span>
             <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-semibold text-cl-text">Watch the walkthrough</span>
-                <span className="block text-[12px] text-cl-faint truncate">{VIDEO_TITLE}</span>
-                <span className="block text-[11.5px] text-cl-faint">Opens in your browser · YouTube</span>
+                <span className="block text-[13px] font-semibold text-cl-text">{i18n.t('Watch the walkthrough')}</span>
+                <span className="block text-[12px] text-cl-faint truncate">{i18n.tDynamic(VIDEO_TITLE)}</span>
+                <span className="block text-[11.5px] text-cl-faint">{i18n.t('Opens in your browser · YouTube')}</span>
             </span>
             <ExternalLink size={14} className="shrink-0 text-cl-faint" aria-hidden="true" />
         </button>
@@ -237,7 +236,7 @@ export const DiscordGuildImport: React.FC<DiscordGuildImportProps> = ({
 
     /** Re-read the token's application (id for the invite, which intents are on). */
     const checkApp = useCallback(async () => {
-        if (!api.checkApp) { setError('Restart Cipherline to finish updating, then try again.'); return; }
+        if (!api.checkApp) { setError(i18n.t('Restart Cipherline to finish updating, then try again.')); return; }
         setAppChecking(true); setError(null);
         const r = await api.checkApp();
         setAppChecking(false);
@@ -477,7 +476,7 @@ export const DiscordGuildImport: React.FC<DiscordGuildImportProps> = ({
     };
 
     const header = (
-        <DialogHeader icon={<Download size={18} strokeWidth={2.2} />} title={copyMode ? 'Copy messages from Discord' : 'Import from Discord'} subtitle={(copyMode ? COPY_SUBTITLES[step] : undefined) ?? SUBTITLES[step]} />
+        <DialogHeader icon={<Download size={18} strokeWidth={2.2} />} title={copyMode ? i18n.t('Copy messages from Discord') : i18n.t('Import from Discord')} subtitle={(copyMode ? COPY_SUBTITLES[step] : undefined) ?? SUBTITLES[step]} />
     );
     const idx = setupIndex(step);
     const hint = idx !== null ? <DialogSteps index={idx} count={SETUP_STEPS.length} /> : undefined;
@@ -494,34 +493,22 @@ export const DiscordGuildImport: React.FC<DiscordGuildImportProps> = ({
                             {!bot && (
                                 <>
                                     <DialogNote tone="info" icon={<ShieldCheck size={15} aria-hidden="true" />}>
-                                        Cipherline copies your Discord server through a bot that you create: channels, roles, permissions, emojis,
-                                        stickers, messages and your moderation setup (AutoMod and safety settings). The bot’s token stays on this
-                                        computer and is never sent to Cipherline. Use a bot, never your own Discord login.
-                                    </DialogNote>
+                                        {i18n.t('Cipherline copies your Discord server through a bot that you create: channels, roles, permissions, emojis, stickers, messages and your moderation setup (AutoMod and safety settings). The bot’s token stays on this computer and is never sent to Cipherline. Use a bot, never your own Discord login.')}</DialogNote>
                                     <VideoLink href={video} onOpen={onOpenExternal} />
-                                    <ol className="m-0 p-0 list-none space-y-2.5 text-[12.5px] leading-[1.5] text-cl-muted" aria-label="Get a bot token">
-                                        <GuideStep n={1} title="Create the bot">
-                                            In the Discord Developer Portal, press <b className="text-cl-text">New Application</b>, name it (for
-                                            example <Code>Cipherline Importer</Code>) and press <b className="text-cl-text">Create</b>.
-                                            <div className="mt-1.5 flex justify-start" data-testid="portal-link-row">
+                                    <ol className="m-0 p-0 list-none space-y-2.5 text-[12.5px] leading-[1.5] text-cl-muted" aria-label={i18n.t('Get a bot token')}>
+                                        <GuideStep n={1} title={i18n.t('Create the bot')}>
+                                            {i18n.tx('In the Discord Developer Portal, press <b>New Application</b>, name it (for example <code>Cipherline Importer</code>) and press <b2>Create</b2>.', undefined, { b: (chunks) => <b className="text-cl-text">{chunks}</b>, code: (chunks) => <Code>{chunks}</Code>, b2: (chunks) => <b className="text-cl-text">{chunks}</b> })}<div className="mt-1.5 flex justify-start" data-testid="portal-link-row">
                                                 <button type="button" className="dlg-linkbtn" onClick={() => onOpenExternal(DEVELOPER_PORTAL_URL)}>
-                                                    Open the Developer Portal <ExternalLink size={12} aria-hidden="true" />
+                                                    {i18n.t('Open the Developer Portal')}{' '}<ExternalLink size={12} aria-hidden="true" />
                                                 </button>
                                             </div>
                                         </GuideStep>
-                                        <GuideStep n={2} title="Turn on two switches">
-                                            Open <b className="text-cl-text">Bot</b> in the left menu. Under <b className="text-cl-text">Privileged Gateway
-                                            Intents</b>, turn on <b className="text-cl-text">Server Members Intent</b> (so roles land on the right people)
-                                            and <b className="text-cl-text">Message Content Intent</b> (without it Discord sends every message blank).
-                                            Press <b className="text-cl-text">Save Changes</b>.
-                                        </GuideStep>
-                                        <GuideStep n={3} title="Copy the token">
-                                            On the same page, press <b className="text-cl-text">Reset Token</b>, confirm, then <b className="text-cl-text">Copy</b>.
-                                            Treat it like a password.
-                                        </GuideStep>
-                                        <GuideStep n={4} title="Paste it here">
-                                            The invite link for your server is made from it in the next step.
-                                        </GuideStep>
+                                        <GuideStep n={2} title={i18n.t('Turn on two switches')}>
+                                            {i18n.tx('Open <b>Bot</b> in the left menu. Under <b2>Privileged Gateway Intents</b2>, turn on <b3>Server Members Intent</b3> (so roles land on the right people) and <b4>Message Content Intent</b4> (without it Discord sends every message blank). Press <b5>Save Changes</b5>.', undefined, { b: (chunks) => <b className="text-cl-text">{chunks}</b>, b2: (chunks) => <b className="text-cl-text">{chunks}</b>, b3: (chunks) => <b className="text-cl-text">{chunks}</b>, b4: (chunks) => <b className="text-cl-text">{chunks}</b>, b5: (chunks) => <b className="text-cl-text">{chunks}</b> })}</GuideStep>
+                                        <GuideStep n={3} title={i18n.t('Copy the token')}>
+                                            {i18n.tx('On the same page, press <b>Reset Token</b>, confirm, then <b2>Copy</b2>. Treat it like a password.', undefined, { b: (chunks) => <b className="text-cl-text">{chunks}</b>, b2: (chunks) => <b className="text-cl-text">{chunks}</b> })}</GuideStep>
+                                        <GuideStep n={4} title={i18n.t('Paste it here')}>
+                                            {i18n.t('The invite link for your server is made from it in the next step.')}</GuideStep>
                                     </ol>
                                 </>
                             )}
@@ -530,13 +517,13 @@ export const DiscordGuildImport: React.FC<DiscordGuildImportProps> = ({
                                     <KeyRound size={18} className="shrink-0 text-cl-lume" aria-hidden="true" />
                                     <div className="min-w-0 flex-1">
                                         <div className="text-[13.5px] font-bold text-cl-text truncate">{bot.name}</div>
-                                        <div className="text-[12px] text-cl-faint">Token saved, encrypted, on this computer only</div>
+                                        <div className="text-[12px] text-cl-faint">{i18n.t('Token saved, encrypted, on this computer only')}</div>
                                     </div>
-                                    <ClButton type="button" size="sm" variant="ghost" onClick={() => { void forgetToken(); }}>Use a different token</ClButton>
+                                    <ClButton type="button" size="sm" variant="ghost" onClick={() => { void forgetToken(); }}>{i18n.t('Use a different token')}</ClButton>
                                 </div>
                             ) : (
                                 <DialogField
-                                    label="Bot token"
+                                    label={i18n.t('Bot token')}
                                     htmlFor={ids.token}
                                     error={error}
                                     errorId={ids.err}
@@ -548,7 +535,7 @@ export const DiscordGuildImport: React.FC<DiscordGuildImportProps> = ({
                                             type={showToken ? 'text' : 'password'}
                                             value={token}
                                             onChange={e => { setToken(e.target.value); setError(null); }}
-                                            placeholder="Paste the token from the Bot page"
+                                            placeholder={i18n.t('Paste the token from the Bot page')}
                                             maxLength={220}
                                             spellCheck={false}
                                             autoComplete="off"
@@ -560,7 +547,7 @@ export const DiscordGuildImport: React.FC<DiscordGuildImportProps> = ({
                                             type="button" size="sm" variant="ghost"
                                             onClick={() => setShowToken(s => !s)}
                                             aria-pressed={showToken}
-                                            aria-label={showToken ? 'Hide token' : 'Show token'}
+                                            aria-label={showToken ? i18n.t('Hide token') : i18n.t('Show token')}
                                         >
                                             {showToken ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
                                         </ClButton>
@@ -568,21 +555,21 @@ export const DiscordGuildImport: React.FC<DiscordGuildImportProps> = ({
                                 </DialogField>
                             )}
                             {bot && app && (
-                                <section aria-label="Bot settings" className="flex flex-col gap-2" data-testid="intents">
+                                <section aria-label={i18n.t('Bot settings')} className="flex flex-col gap-2" data-testid="intents">
                                     <ul className="m-0 p-0 list-none space-y-2 text-[12.5px] leading-[1.45]">
-                                        <IntentRow on={app.intents.members} name="Server Members Intent"
+                                        <IntentRow on={app.intents.members} name={i18n.t('Server Members Intent')}
                                             why={app.intents.members ? 'Roles can land on the right people.' : 'Needed to see who has which role. Without it, roles come over but nobody is in them.'} />
-                                        <IntentRow on={app.intents.messageContent} name="Message Content Intent"
+                                        <IntentRow on={app.intents.messageContent} name={i18n.t('Message Content Intent')}
                                             why={app.intents.messageContent ? 'Messages can come over with their text.' : 'Needed to copy messages: without it Discord sends every message blank, so messages can’t be copied.'} />
                                     </ul>
                                     {intentsOff && (
                                         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px]">
-                                            <span className="text-cl-muted">Turn it on, press Save Changes, then check again.</span>
+                                            <span className="text-cl-muted">{i18n.t('Turn it on, press Save Changes, then check again.')}</span>
                                             <button type="button" className="dlg-linkbtn" onClick={() => onOpenExternal(botPageUrl(app.id))}>
-                                                Open the Bot page <ExternalLink size={12} aria-hidden="true" />
+                                                {i18n.t('Open the Bot page')}{' '}<ExternalLink size={12} aria-hidden="true" />
                                             </button>
                                             <button type="button" className="dlg-linkbtn" onClick={() => { void checkApp(); }} disabled={appChecking}>
-                                                <RefreshCw size={12} aria-hidden="true" /> {appChecking ? 'Checking…' : 'Check again'}
+                                                <RefreshCw size={12} aria-hidden="true" /> {(appChecking ? i18n.t('Checking…') : i18n.t('Check again'))}
                                             </button>
                                         </div>
                                     )}
@@ -590,35 +577,31 @@ export const DiscordGuildImport: React.FC<DiscordGuildImportProps> = ({
                             )}
                             {bot && !app && (
                                 <DialogNote tone="warn" icon={<AlertTriangle size={15} aria-hidden="true" />}>
-                                    {appChecking ? 'Reading the bot’s settings from Discord…' : 'Couldn’t read the bot’s settings from Discord yet.'}{' '}
+                                    {(appChecking ? i18n.t('Reading the bot’s settings from Discord…') : i18n.t('Couldn’t read the bot’s settings from Discord yet.'))}{' '}
                                     {!appChecking && (
                                         <button type="button" className="dlg-linkbtn" onClick={() => { void checkApp(); }}>
-                                            <RefreshCw size={12} aria-hidden="true" /> Try again
-                                        </button>
+                                            <RefreshCw size={12} aria-hidden="true" /> {' '}{i18n.t('Try again')}</button>
                                     )}
                                 </DialogNote>
                             )}
                             {!storageReady && (
                                 <DialogNote tone="warn" icon={<AlertTriangle size={15} aria-hidden="true" />} role="alert">
-                                    Secure storage is locked on this computer, so a token can’t be saved safely. Unlock it and try again.
-                                </DialogNote>
+                                    {i18n.t('Secure storage is locked on this computer, so a token can’t be saved safely. Unlock it and try again.')}</DialogNote>
                             )}
                             {bot && (
                                 <DialogNote id={ids.tokenHelp} tone="info" icon={<ShieldCheck size={15} aria-hidden="true" />}>
-                                    The token is checked with Discord from this computer and kept encrypted here. It is never sent to Cipherline.
-                                    Reset it in the Developer Portal when you are done.
-                                </DialogNote>
+                                    {i18n.t('The token is checked with Discord from this computer and kept encrypted here. It is never sent to Cipherline. Reset it in the Developer Portal when you are done.')}</DialogNote>
                             )}
                         </DialogStack>
                     </DialogBody>
                     {error && bot && <DialogError>{error}</DialogError>}
-                    <DialogFooter hint={busy ? 'Checking the token with Discord…' : hint}>
-                        <ClButton type="button" variant="ghost" size="sm" onClick={goBack} disabled={busy}>Back</ClButton>
+                    <DialogFooter hint={busy ? i18n.t('Checking the token with Discord…') : hint}>
+                        <ClButton type="button" variant="ghost" size="sm" onClick={goBack} disabled={busy}>{i18n.t('Back')}</ClButton>
                         {bot ? (
-                            <ClButton type="submit" size="sm" disabled={!can('token')}>Continue</ClButton>
+                            <ClButton type="submit" size="sm" disabled={!can('token')}>{i18n.t('Continue')}</ClButton>
                         ) : (
                             <ClButton type="submit" size="sm" disabled={!token.trim() || !storageReady} className={busy ? 'dlg-busy' : undefined}>
-                                <BusyLabel busy={busy}>Check token</BusyLabel>
+                                <BusyLabel busy={busy}>{i18n.t('Check token')}</BusyLabel>
                             </ClButton>
                         )}
                     </DialogFooter>
@@ -634,7 +617,7 @@ export const DiscordGuildImport: React.FC<DiscordGuildImportProps> = ({
         const picked = guilds?.find(g => g.id === guildId) ?? null;
         const openInvite = inviteUrl ? (
             <button type="button" className="dlg-linkbtn" onClick={() => onOpenExternal(inviteUrl)}>
-                Open the invite link <ExternalLink size={12} aria-hidden="true" />
+                {i18n.t('Open the invite link')}{' '}<ExternalLink size={12} aria-hidden="true" />
             </button>
         ) : null;
         return (
@@ -644,44 +627,34 @@ export const DiscordGuildImport: React.FC<DiscordGuildImportProps> = ({
                     <DialogBody className="dlg-body--scroll">
                         <DialogStack>
                             <VideoLink href={video} onOpen={onOpenExternal} />
-                            <ol className="m-0 p-0 list-none space-y-2.5 text-[12.5px] leading-[1.5] text-cl-muted" aria-label="Add the bot">
-                                <GuideStep n={1} title={`Invite ${botName} to your server`}>
-                                    Open the link, pick the Discord server you want to copy and press <b className="text-cl-text">Authorize</b>.
-                                    {inviteUrl && (
+                            <ol className="m-0 p-0 list-none space-y-2.5 text-[12.5px] leading-[1.5] text-cl-muted" aria-label={i18n.t('Add the bot')}>
+                                <GuideStep n={1} title={i18n.t('Invite {botName} to your server', { botName })}>
+                                    {i18n.tx('Open the link, pick the Discord server you want to copy and press <b>Authorize</b>.', undefined, { b: (chunks) => <b className="text-cl-text">{chunks}</b> })}{inviteUrl && (
                                         <div className="flex flex-wrap gap-2 mt-1.5" data-testid="invite-box">
                                             <ClButton type="button" size="sm" onClick={() => onOpenExternal(inviteUrl)}>
-                                                <ExternalLink size={13} aria-hidden="true" /> Open invite link
-                                            </ClButton>
+                                                <ExternalLink size={13} aria-hidden="true" /> {' '}{i18n.t('Open invite link')}</ClButton>
                                             <ClButton type="button" size="sm" variant="ghost" onClick={() => { void copyInvite(); }}>
-                                                <Copy size={13} aria-hidden="true" /> {copied === 'copied' ? 'Copied' : 'Copy link'}
+                                                <Copy size={13} aria-hidden="true" /> {(copied === 'copied' ? i18n.t('Copied') : i18n.t('Copy link'))}
                                             </ClButton>
                                             <span className="sr-only" data-testid="invite-url">{inviteUrl}</span>
                                         </div>
                                     )}
-                                    {inviteUrl && copied === 'failed' && <div className="mt-1.5"><CopyFallback text={inviteUrl} label="Invite link" testId="invite-fallback" /></div>}
+                                    {inviteUrl && copied === 'failed' && <div className="mt-1.5"><CopyFallback text={inviteUrl} label={i18n.t('Invite link')} testId="invite-fallback" /></div>}
                                 </GuideStep>
-                                <GuideStep n={2} title="Pick the server below">
-                                    It shows up here by itself a few seconds after you approve.
-                                </GuideStep>
+                                <GuideStep n={2} title={i18n.t('Pick the server below')}>
+                                    {i18n.t('It shows up here by itself a few seconds after you approve.')}</GuideStep>
                             </ol>
                             <DialogNote tone="info" icon={<ShieldCheck size={15} aria-hidden="true" />}>
-                                <b>Why Administrator?</b> The import copies everything: every channel (private ones too), roles, each
-                                member’s permissions and your AutoMod and safety settings (reading AutoMod needs Manage Server, which Administrator
-                                includes). Discord only shows a bot all of that when it is an Administrator. Cipherline only{' '}
-                                <b>reads</b> through it: it never posts, edits, deletes or changes anything on Discord. The token never leaves
-                                this computer. When you are done, you can kick the bot and reset its token.
-                            </DialogNote>
+                                {i18n.tx('<b>Why Administrator?</b> The import copies everything: every channel (private ones too), roles, each member’s permissions and your AutoMod and safety settings (reading AutoMod needs Manage Server, which Administrator includes). Discord only shows a bot all of that when it is an Administrator. Cipherline only <b2>reads</b2> through it: it never posts, edits, deletes or changes anything on Discord. The token never leaves this computer. When you are done, you can kick the bot and reset its token.', undefined, { b: (chunks) => <b>{chunks}</b>, b2: (chunks) => <b>{chunks}</b> })}</DialogNote>
                             <section aria-labelledby={ids.servers} className="flex flex-col gap-2">
                                 <div className="flex items-center gap-3 min-w-0">
                                     <h3 id={ids.servers} className="text-[12.5px] font-semibold text-cl-text m-0 truncate min-w-0 flex-1">
-                                        Servers {botName} is in
-                                    </h3>
+                                        {i18n.t('Servers {botName} is in', { botName })}</h3>
                                     <span className="text-[11.5px] text-cl-faint shrink-0" aria-live="polite" data-testid="poll-status">
-                                        {listing ? 'Checking…' : pollStopped ? '' : 'Updates by itself'}
+                                        {listing ? i18n.t('Checking…') : pollStopped ? '' : i18n.t('Updates by itself')}
                                     </span>
                                     <button type="button" className="dlg-linkbtn shrink-0" onClick={refreshGuilds} disabled={listing}>
-                                        <RefreshCw size={13} aria-hidden="true" /> Refresh
-                                    </button>
+                                        <RefreshCw size={13} aria-hidden="true" /> {' '}{i18n.t('Refresh')}</button>
                                 </div>
                                 {view.kind === 'loading' && (
                                     <div className="flex flex-col gap-2" aria-hidden="true">
@@ -700,7 +673,7 @@ export const DiscordGuildImport: React.FC<DiscordGuildImportProps> = ({
                                                 <span className="flex flex-col min-w-0">
                                                     <span className="text-[13.5px] font-semibold text-cl-text truncate">{g.name}</span>
                                                     {g.admin === false && (
-                                                        <span className="text-[11.5px]" style={{ color: 'var(--cl-glow-text, var(--cl-glow))' }}>Added without Administrator: private channels will be missing</span>
+                                                        <span className="text-[11.5px]" style={{ color: 'var(--cl-glow-text, var(--cl-glow))' }}>{i18n.t('Added without Administrator: private channels will be missing')}</span>
                                                     )}
                                                 </span>
                                             ),
@@ -708,40 +681,37 @@ export const DiscordGuildImport: React.FC<DiscordGuildImportProps> = ({
                                     />
                                 )}
                                 {view.kind === 'list' && listErr && (
-                                    <div className="text-[11.5px] text-cl-faint" role="status">Couldn’t refresh just now; trying again.</div>
+                                    <div className="text-[11.5px] text-cl-faint" role="status">{i18n.t('Couldn’t refresh just now; trying again.')}</div>
                                 )}
                                 {view.kind === 'no-servers' && (
                                     <DialogNote tone="warn" icon={<AlertTriangle size={15} aria-hidden="true" />} data-testid="no-servers">
-                                        <b>{botName}</b> isn’t in any server yet. Open the invite link above, pick your server and press Authorize;
-                                        it appears here within a few seconds. Only servers this exact bot (the one whose token you pasted) has
-                                        joined are listed, so if you added a different bot, add this one too. {openInvite}
+                                        {i18n.tx('<b>{botName}</b> isn’t in any server yet. Open the invite link above, pick your server and press Authorize; it appears here within a few seconds. Only servers this exact bot (the one whose token you pasted) has joined are listed, so if you added a different bot, add this one too. {openInvite}', { botName, openInvite }, { b: (chunks) => <b>{chunks}</b> })}
                                     </DialogNote>
                                 )}
                                 {view.kind === 'unreachable' && (
                                     <DialogNote tone="warn" icon={<AlertTriangle size={15} aria-hidden="true" />} data-testid="unreachable" role="alert">
-                                        <b>Couldn’t reach Discord.</b> {view.message} {pollStopped ? 'Press Refresh to try again.' : 'Trying again shortly.'}
+                                        {(pollStopped ? i18n.tx('<b>Couldn’t reach Discord.</b> {message} Press Refresh to try again.', { message: view.message }, { b: (chunks) => <b>{chunks}</b> }) : i18n.tx('<b>Couldn’t reach Discord.</b> {message} Trying again shortly.', { message: view.message }, { b: (chunks) => <b>{chunks}</b> }))}
                                     </DialogNote>
                                 )}
                                 {view.kind === 'token-problem' && (
                                     <DialogNote tone="warn" icon={<AlertTriangle size={15} aria-hidden="true" />} data-testid="token-problem" role="alert">
                                         {view.message}{' '}
-                                        <button type="button" className="dlg-linkbtn" onClick={() => { void forgetToken(); }}>Paste a new token</button>
+                                        <button type="button" className="dlg-linkbtn" onClick={() => { void forgetToken(); }}>{i18n.t('Paste a new token')}</button>
                                     </DialogNote>
                                 )}
                                 {picked?.admin === false && (
                                     <DialogNote tone="warn" icon={<AlertTriangle size={15} aria-hidden="true" />} data-testid="not-admin">
-                                        {botName} is in <b>{picked.name}</b> without Administrator, so it can’t see private channels or their
-                                        messages, and it may not be able to read your AutoMod rules (that needs Manage Server). Open the invite link again, pick the same server and approve it; Discord updates the bot. {openInvite}
+                                        {i18n.tx('{botName} is in <b>{pickedName}</b> without Administrator, so it can’t see private channels or their messages, and it may not be able to read your AutoMod rules (that needs Manage Server). Open the invite link again, pick the same server and approve it; Discord updates the bot. {openInvite}', { botName, pickedName: picked.name, openInvite }, { b: (chunks) => <b>{chunks}</b> })}
                                     </DialogNote>
                                 )}
                             </section>
                         </DialogStack>
                     </DialogBody>
                     {error && <DialogError>{error}</DialogError>}
-                    <DialogFooter hint={busy ? 'Reading the server…' : hint}>
-                        <ClButton type="button" variant="ghost" size="sm" onClick={goBack} disabled={busy}>Back</ClButton>
+                    <DialogFooter hint={busy ? i18n.t('Reading the server…') : hint}>
+                        <ClButton type="button" variant="ghost" size="sm" onClick={goBack} disabled={busy}>{i18n.t('Back')}</ClButton>
                         <ClButton type="submit" size="sm" disabled={!can('guild')} className={busy ? 'dlg-busy' : undefined}>
-                            <BusyLabel busy={busy}>{copyMode ? 'Choose channels' : 'Preview'}</BusyLabel>
+                            <BusyLabel busy={busy}>{(copyMode ? i18n.t('Choose channels') : i18n.t('Preview'))}</BusyLabel>
                         </ClButton>
                     </DialogFooter>
                 </DialogForm>
@@ -759,13 +729,12 @@ export const DiscordGuildImport: React.FC<DiscordGuildImportProps> = ({
                         <DialogStack>
                             {!contentOk && (
                                 <DialogNote tone="warn" icon={<AlertTriangle size={15} aria-hidden="true" />} data-testid="content-intent-off">
-                                    <b>Message Content Intent is off</b>, so Discord would send every message blank. Turn it on in the
-                                    bot’s settings, press Save Changes, then check again.{' '}
+                                    {i18n.tx('<b>Message Content Intent is off</b>, so Discord would send every message blank. Turn it on in the bot’s settings, press Save Changes, then check again.', undefined, { b: (chunks) => <b>{chunks}</b> })}{' '}
                                     <button type="button" className="dlg-linkbtn" onClick={() => onOpenExternal(botPageUrl(app?.id))}>
-                                        Open the Bot page <ExternalLink size={12} aria-hidden="true" />
+                                        {i18n.t('Open the Bot page')}{' '}<ExternalLink size={12} aria-hidden="true" />
                                     </button>{' '}
                                     <button type="button" className="dlg-linkbtn" onClick={() => { void checkApp(); }} disabled={appChecking}>
-                                        <RefreshCw size={12} aria-hidden="true" /> {appChecking ? 'Checking…' : 'Check again'}
+                                        <RefreshCw size={12} aria-hidden="true" /> {(appChecking ? i18n.t('Checking…') : i18n.t('Check again'))}
                                     </button>
                                 </DialogNote>
                             )}
@@ -791,8 +760,8 @@ export const DiscordGuildImport: React.FC<DiscordGuildImportProps> = ({
                     </DialogBody>
                     {error && <DialogError>{error}</DialogError>}
                     <DialogFooter hint={hint}>
-                        <ClButton type="button" variant="ghost" size="sm" onClick={goBack}>Back</ClButton>
-                        <ClButton type="submit" size="sm" disabled={!can('preview')}>Continue</ClButton>
+                        <ClButton type="button" variant="ghost" size="sm" onClick={goBack}>{i18n.t('Back')}</ClButton>
+                        <ClButton type="submit" size="sm" disabled={!can('preview')}>{i18n.t('Continue')}</ClButton>
                     </DialogFooter>
                 </DialogForm>
             </>
@@ -808,25 +777,23 @@ export const DiscordGuildImport: React.FC<DiscordGuildImportProps> = ({
                 <DialogForm onSubmit={() => { void goNext(); }}>
                     <DialogBody className="dlg-body--scroll">
                         <DialogStack>
-                            <ul className="m-0 pl-4 text-[13px] leading-[1.55] text-cl-muted space-y-1" aria-label="What will happen" data-testid="copy-consent-list">
-                                <li>Recent messages and every pin from <b className="text-cl-text">{n} Discord channel{n === 1 ? '' : 's'}</b> of <b className="text-cl-text">{snapshot.guild.name}</b> are
-                                    copied into <b className="text-cl-text">{plan.channels.map(c => `#${copyInto!.channels.find(t => t.channel_id === c.channelId)?.name ?? c.name}`).join(', ')}</b> in <b className="text-cl-text">{copyInto!.serverName}</b>.</li>
-                                <li>They appear under each person’s name and picture, encrypted on this computer before they are sent. Nothing in the server is deleted or changed.</li>
-                                <li>Your Discord server is <b className="text-cl-text">not changed</b>. The bot only reads.</li>
-                                {copyMap && <li>This uses one of the server’s {copyMap.imports.limit} message imports per {copyMap.imports.window_days} days ({copyMap.imports.used} used).</li>}
+                            <ul className="m-0 pl-4 text-[13px] leading-[1.55] text-cl-muted space-y-1" aria-label={i18n.t('What will happen')} data-testid="copy-consent-list">
+                                <li>{i18n.tx('{n, plural, one {Recent messages and every pin from <b># Discord channel</b> of <b2>{guildName}</b2> are copied into <b3>{map}</b3> in <b4>{serverName}</b4>.} other {Recent messages and every pin from <b># Discord channels</b> of <b2>{guildName}</b2> are copied into <b3>{map}</b3> in <b4>{serverName}</b4>.}}', { guildName: snapshot.guild.name, map: plan.channels.map(c => `#${copyInto!.channels.find(t => t.channel_id === c.channelId)?.name ?? c.name}`).join(', '), serverName: copyInto!.serverName, n }, { b: (chunks) => <b className="text-cl-text">{chunks}</b>, b2: (chunks) => <b className="text-cl-text">{chunks}</b>, b3: (chunks) => <b className="text-cl-text">{chunks}</b>, b4: (chunks) => <b className="text-cl-text">{chunks}</b> })}</li>
+                                <li>{i18n.t('They appear under each person’s name and picture, encrypted on this computer before they are sent. Nothing in the server is deleted or changed.')}</li>
+                                <li>{i18n.tx('Your Discord server is <b>not changed</b>. The bot only reads.', undefined, { b: (chunks) => <b className="text-cl-text">{chunks}</b> })}</li>
+                                {copyMap && <li>{i18n.t('This uses one of the server’s {limit} message imports per {window_days} days ({used} used).', { limit: copyMap.imports.limit, window_days: copyMap.imports.window_days, used: copyMap.imports.used })}</li>}
                             </ul>
                             <ClCheckbox className="text-left" checked={consent} onChange={v => { setConsent(v); setError(null); }} label={CONSENT_TEXT} />
-                            <ClCheckbox className="text-left" checked={consentMembers} onChange={v => { setConsentMembers(v); setError(null); }} label={HISTORY_CONSENT_MEMBERS} />
-                            <ClCheckbox className="text-left" checked={consentContent} onChange={v => { setConsentContent(v); setError(null); }} label={HISTORY_CONSENT_CONTENT} />
+                            <ClCheckbox className="text-left" checked={consentMembers} onChange={v => { setConsentMembers(v); setError(null); }} label={i18n.tDynamic(HISTORY_CONSENT_MEMBERS)} />
+                            <ClCheckbox className="text-left" checked={consentContent} onChange={v => { setConsentContent(v); setError(null); }} label={i18n.tDynamic(HISTORY_CONSENT_CONTENT)} />
                             <DialogNote tone="info" icon={<ShieldCheck size={15} aria-hidden="true" />}>
-                                Only copy a server you run. This is not a way to copy someone else’s community.
-                            </DialogNote>
+                                {i18n.t('Only copy a server you run. This is not a way to copy someone else’s community.')}</DialogNote>
                         </DialogStack>
                     </DialogBody>
                     {error && <DialogError>{error}</DialogError>}
-                    <DialogFooter hint={can('consent') ? hint : 'Tick all three boxes to continue'}>
-                        <ClButton type="button" variant="ghost" size="sm" onClick={goBack}>Back</ClButton>
-                        <ClButton type="submit" size="sm" disabled={!can('consent')}>Copy messages</ClButton>
+                    <DialogFooter hint={can('consent') ? hint : i18n.t('Tick all three boxes to continue')}>
+                        <ClButton type="button" variant="ghost" size="sm" onClick={goBack}>{i18n.t('Back')}</ClButton>
+                        <ClButton type="submit" size="sm" disabled={!can('consent')}>{i18n.t('Copy messages')}</ClButton>
                     </DialogFooter>
                 </DialogForm>
             </>
@@ -845,7 +812,7 @@ export const DiscordGuildImport: React.FC<DiscordGuildImportProps> = ({
                 <DialogForm onSubmit={() => { void goNext(); }}>
                     <DialogBody className="dlg-body--scroll">
                         <DialogStack>
-                            <DialogField label="New server name" htmlFor={ids.name} aside={`${name.length}/50`}>
+                            <DialogField label={i18n.t('New server name')} htmlFor={ids.name} aside={`${name.length}/50`}>
                                 <ClInput
                                     id={ids.name}
                                     autoComplete="off"
@@ -855,29 +822,25 @@ export const DiscordGuildImport: React.FC<DiscordGuildImportProps> = ({
                                 />
                             </DialogField>
                             <div className="dlg-help flex flex-wrap gap-x-1 min-w-0" data-testid="preview-counts">
-                                <span>From Discord server</span>
+                                <span>{i18n.t('From Discord server')}</span>
                                 <span className="text-cl-muted font-semibold truncate min-w-0">{snapshot.guild.name}</span>
                                 <span>
-                                    · {snapshot.counts.roles} role{snapshot.counts.roles === 1 ? '' : 's'}
-                                    {' · '}{snapshot.counts.categories} categor{snapshot.counts.categories === 1 ? 'y' : 'ies'}
-                                    {' · '}{snapshot.counts.channels} channel{snapshot.counts.channels === 1 ? '' : 's'}
-                                    {' · '}{snapshot.counts.emojis} emoji{snapshot.counts.emojis === 1 ? '' : 's'}
+                                    · {i18n.t('{count, plural, one {# role} other {# roles}}', { count: snapshot.counts.roles })}{' · '}{i18n.t('{count, plural, one {# category} other {# categories}}', { count: snapshot.counts.categories })}{' · '}{i18n.t('{count, plural, one {# channel} other {# channels}}', { count: snapshot.counts.channels })}{' · '}{i18n.t('{count, plural, one {# emoji} other {# emojis}}', { count: snapshot.counts.emojis })}
                                 </span>
                             </div>
                             {(modPlan.rules.length > 0 || !!modPlan.media || !!modPlan.safetySettings) && (
                                 <div className="dlg-help" data-testid="preview-moderation">
-                                    Your moderation setup comes over too. {modPlan.rules.length > 0 && <>Your AutoMod rules become {modPlan.rules.length} message filter{modPlan.rules.length === 1 ? '' : 's'} that run on each member’s device (your word lists stay encrypted). </>}
-                                    {modPlan.media && <>Explicit images are blurred for everyone. </>}
-                                    {modPlan.safetySettings && <>Join and raid settings follow your Discord setup. </>}
-                                    Anything that doesn’t carry over exactly is under “What won’t come over”.
-                                </div>
+                                    {i18n.t('Your moderation setup comes over too.')}{' '}{modPlan.rules.length > 0 && <>{i18n.t('{count, plural, one {Your AutoMod rules become # message filter that run on each member’s device (your word lists stay encrypted).} other {Your AutoMod rules become # message filters that run on each member’s device (your word lists stay encrypted).}}', { count: modPlan.rules.length })}{' '}</>}
+                                    {modPlan.media && <>{i18n.t('Explicit images are blurred for everyone.')}{' '}</>}
+                                    {modPlan.safetySettings && <>{i18n.t('Join and raid settings follow your Discord setup.')}{' '}</>}
+                                    {i18n.t('Anything that doesn’t carry over exactly is under “What won’t come over”.')}</div>
                             )}
                             <div className="grid gap-3 sm:grid-cols-[1.4fr_1fr]">
-                                <section aria-label="Channels" className="rounded-xl bg-cl-sink/60 border border-cl-border p-3 max-h-[200px] overflow-y-auto">
+                                <section aria-label={i18n.t('Channels')} className="rounded-xl bg-cl-sink/60 border border-cl-border p-3 max-h-[200px] overflow-y-auto">
                                     <ChannelTree preview={preview} />
                                 </section>
-                                <section aria-label="Roles" className="rounded-xl bg-cl-sink/60 border border-cl-border p-3 max-h-[200px] overflow-y-auto">
-                                    <h3 className="text-[11px] uppercase tracking-wide text-cl-faint font-semibold m-0 mb-2">Roles</h3>
+                                <section aria-label={i18n.t('Roles')} className="rounded-xl bg-cl-sink/60 border border-cl-border p-3 max-h-[200px] overflow-y-auto">
+                                    <h3 className="text-[11px] uppercase tracking-wide text-cl-faint font-semibold m-0 mb-2">{i18n.t('Roles')}</h3>
                                     <ul className="m-0 p-0 list-none space-y-1.5">
                                         {rolesForDisplay(bp).map(r => (
                                             <li key={r.ref} className="flex items-center gap-2 text-[13px] text-cl-text min-w-0">
@@ -887,58 +850,52 @@ export const DiscordGuildImport: React.FC<DiscordGuildImportProps> = ({
                                         ))}
                                         <li className="flex items-center gap-2 text-[13px] text-cl-muted">
                                             <span className="w-2.5 h-2.5 rounded-full shrink-0 border border-cl-border" aria-hidden="true" />
-                                            @everyone
-                                        </li>
+                                            {i18n.t('@everyone')}</li>
                                     </ul>
-                                    <div className="text-[11px] text-cl-faint mt-2 leading-snug">You’re the owner, above every role.</div>
+                                    <div className="text-[11px] text-cl-faint mt-2 leading-snug">{i18n.t('You’re the owner, above every role.')}</div>
                                 </section>
                             </div>
                             {(snapshot.guild.hasIcon || snapshot.guild.hasBanner || snapshot.emojis.length > 0 || (snapshot.stickers?.length ?? 0) > 0) && (
-                                <div className="flex flex-col gap-2" role="group" aria-label="Also copy">
+                                <div className="flex flex-col gap-2" role="group" aria-label={i18n.t('Also copy')}>
                                     {(snapshot.guild.hasIcon || snapshot.guild.hasBanner) && (
                                         <ClCheckbox checked={withImages} onChange={setWithImages}
-                                            label={`Copy the server ${snapshot.guild.hasIcon && snapshot.guild.hasBanner ? 'icon and banner' : snapshot.guild.hasIcon ? 'icon' : 'banner'}`} />
+                                            label={i18n.t('Copy the server {value}', { value: snapshot.guild.hasIcon && snapshot.guild.hasBanner ? 'icon and banner' : snapshot.guild.hasIcon ? 'icon' : 'banner' })} />
                                     )}
                                     {snapshot.emojis.length > 0 && (
                                         <ClCheckbox checked={withEmojis} onChange={setWithEmojis}
-                                            label={`Copy ${snapshot.emojis.length} custom emoji${snapshot.emojis.length === 1 ? '' : 's'} (animated ones stay animated when they fit)`} />
+                                            label={i18n.t('{count, plural, one {Copy # custom emoji (animated ones stay animated when they fit)} other {Copy # custom emojis (animated ones stay animated when they fit)}}', { count: snapshot.emojis.length })} />
                                     )}
                                     {(snapshot.stickers?.length ?? 0) > 0 && (
                                         <ClCheckbox checked={withStickers} onChange={setWithStickers}
-                                            label={`Copy ${snapshot.stickers!.length} sticker${snapshot.stickers!.length === 1 ? '' : 's'} as server stickers`} />
+                                            label={i18n.t('{count, plural, one {Copy # sticker as server stickers} other {Copy # stickers as server stickers}}', { count: snapshot.stickers!.length })} />
                                     )}
                                 </div>
                             )}
                             {history && historyChoices.length > 0 && (
                                 <section aria-labelledby={`${ids.notMapped}-msgs`} className="rounded-xl border border-cl-border p-3 flex flex-col gap-2" data-testid="history-section">
                                     <h3 id={`${ids.notMapped}-msgs`} className="text-[12px] uppercase tracking-wide text-cl-faint font-semibold m-0 flex items-center gap-1.5">
-                                        <MessageSquare size={13} aria-hidden="true" /> Messages
-                                    </h3>
+                                        <MessageSquare size={13} aria-hidden="true" /> {' '}{i18n.t('Messages')}</h3>
                                     {!contentOk && (
                                         <DialogNote tone="warn" icon={<AlertTriangle size={15} aria-hidden="true" />} data-testid="content-intent-off">
-                                            <b>Message Content Intent is off</b>, so Discord would send every message blank. Turn it on in the
-                                            bot’s settings, press Save Changes, then check again.{' '}
+                                            {i18n.tx('<b>Message Content Intent is off</b>, so Discord would send every message blank. Turn it on in the bot’s settings, press Save Changes, then check again.', undefined, { b: (chunks) => <b>{chunks}</b> })}{' '}
                                             <button type="button" className="dlg-linkbtn" onClick={() => onOpenExternal(botPageUrl(app?.id))}>
-                                                Open the Bot page <ExternalLink size={12} aria-hidden="true" />
+                                                {i18n.t('Open the Bot page')}{' '}<ExternalLink size={12} aria-hidden="true" />
                                             </button>{' '}
                                             <button type="button" className="dlg-linkbtn" onClick={() => { void checkApp(); }} disabled={appChecking}>
-                                                <RefreshCw size={12} aria-hidden="true" /> {appChecking ? 'Checking…' : 'Check again'}
+                                                <RefreshCw size={12} aria-hidden="true" /> {(appChecking ? i18n.t('Checking…') : i18n.t('Check again'))}
                                             </button>
                                         </DialogNote>
                                     )}
-                                    <ClCheckbox checked={withHistory && contentOk} onChange={setWithHistory} disabled={!contentOk} label="Bring over recent messages and every pinned message" />
+                                    <ClCheckbox checked={withHistory && contentOk} onChange={setWithHistory} disabled={!contentOk} label={i18n.t('Bring over recent messages and every pinned message')} />
                                     <div className="dlg-help">
-                                        {HISTORY_WINDOW_SUMMARY}{' '}
-                                        They arrive as normal messages under each person’s name and picture, so they delete 30 days after the import
-                                        (files after 14 days) unless you save them. Pins are saved for you.
-                                    </div>
+                                        {i18n.t('{HISTORY_WINDOW_SUMMARY} They arrive as normal messages under each person’s name and picture, so they delete 30 days after the import (files after 14 days) unless you save them. Pins are saved for you.', { HISTORY_WINDOW_SUMMARY })}</div>
                                     {withHistory && contentOk && (
                                         <fieldset className="m-0 p-0 border-0 flex flex-col gap-1 max-h-[160px] overflow-y-auto" data-testid="history-channels">
-                                            <legend className="sr-only">Channels to copy messages from</legend>
+                                            <legend className="sr-only">{i18n.t('Channels to copy messages from')}</legend>
                                             <div className="flex items-center gap-3 text-[12px] text-cl-faint mb-0.5">
-                                                <span>{historyPick.size} of {historyChoices.length} channels</span>
-                                                <button type="button" className="dlg-linkbtn" onClick={() => setHistoryPick(new Set(historyChoices.map(c => c.num)))}>All</button>
-                                                <button type="button" className="dlg-linkbtn" onClick={() => setHistoryPick(new Set())}>None</button>
+                                                <span>{i18n.t('{count} of {count2} channels', { count: historyPick.size, count2: historyChoices.length })}</span>
+                                                <button type="button" className="dlg-linkbtn" onClick={() => setHistoryPick(new Set(historyChoices.map(c => c.num)))}>{i18n.t('All')}</button>
+                                                <button type="button" className="dlg-linkbtn" onClick={() => setHistoryPick(new Set())}>{i18n.t('None')}</button>
                                             </div>
                                             {historyChoices.map(c => (
                                                 <ClCheckbox key={c.num} checked={historyPick.has(c.num)}
@@ -950,7 +907,7 @@ export const DiscordGuildImport: React.FC<DiscordGuildImportProps> = ({
                                 </section>
                             )}
                             {bp.warnings.length > 0 && (
-                                <ul className="m-0 p-0 list-none flex flex-col gap-2" aria-label="Before you create">
+                                <ul className="m-0 p-0 list-none flex flex-col gap-2" aria-label={i18n.t('Before you create')}>
                                     {bp.warnings.map(w => (
                                         <li key={w}><DialogNote tone="warn" icon={<AlertTriangle size={15} aria-hidden="true" />}>{w}</DialogNote></li>
                                     ))}
@@ -959,8 +916,7 @@ export const DiscordGuildImport: React.FC<DiscordGuildImportProps> = ({
                             <div>
                                 <button type="button" className="dlg-linkbtn" onClick={() => setShowNotMapped(s => !s)} aria-expanded={showNotMapped} aria-controls={ids.notMapped}>
                                     {showNotMapped ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                                    What won’t come over ({notMapped.length})
-                                </button>
+                                    {i18n.t('What won’t come over ({count})', { count: notMapped.length })}</button>
                                 {showNotMapped && (
                                     <ul id={ids.notMapped} className="m-0 mt-2 p-0 list-none space-y-1.5 max-h-[180px] overflow-y-auto" data-testid="not-mapped">
                                         {notMapped.map((s, i) => (
@@ -975,8 +931,8 @@ export const DiscordGuildImport: React.FC<DiscordGuildImportProps> = ({
                         </DialogStack>
                     </DialogBody>
                     <DialogFooter hint={hint}>
-                        <ClButton type="button" variant="ghost" size="sm" onClick={goBack}>Back</ClButton>
-                        <ClButton type="submit" size="sm" disabled={!canContinue('preview', facts)}>Continue</ClButton>
+                        <ClButton type="button" variant="ghost" size="sm" onClick={goBack}>{i18n.t('Back')}</ClButton>
+                        <ClButton type="submit" size="sm" disabled={!canContinue('preview', facts)}>{i18n.t('Continue')}</ClButton>
                     </DialogFooter>
                 </DialogForm>
             </>
@@ -991,49 +947,47 @@ export const DiscordGuildImport: React.FC<DiscordGuildImportProps> = ({
                 <DialogForm onSubmit={() => { void goNext(); }}>
                     <DialogBody className="dlg-body--scroll">
                         <DialogStack>
-                            <ul className="m-0 pl-4 text-[13px] leading-[1.55] text-cl-muted space-y-1" aria-label="What will happen">
-                                <li>A <b className="text-cl-text">new Cipherline server</b> called <b className="text-cl-text">{name.trim()}</b> is created, and you own it.</li>
-                                <li>Its roles, categories, channels, permissions, emojis and stickers are copied from <b className="text-cl-text">{snapshot.guild.name}</b>.</li>
-                                <li>Your moderation setup comes too: AutoMod word and pattern filters, mention and spam limits, a name filter, the explicit-image setting, and verification and raid settings. What doesn’t carry over exactly is listed on the last step.</li>
-                                <li>Your Discord server is <b className="text-cl-text">not changed</b>. The bot only reads.</li>
+                            <ul className="m-0 pl-4 text-[13px] leading-[1.55] text-cl-muted space-y-1" aria-label={i18n.t('What will happen')}>
+                                <li>{i18n.tx('A <b>new Cipherline server</b> called <b2>{name}</b2> is created, and you own it.', { name: name.trim() }, { b: (chunks) => <b className="text-cl-text">{chunks}</b>, b2: (chunks) => <b className="text-cl-text">{chunks}</b> })}</li>
+                                <li>{i18n.tx('Its roles, categories, channels, permissions, emojis and stickers are copied from <b>{guildName}</b>.', { guildName: snapshot.guild.name }, { b: (chunks) => <b className="text-cl-text">{chunks}</b> })}</li>
+                                <li>{i18n.t('Your moderation setup comes too: AutoMod word and pattern filters, mention and spam limits, a name filter, the explicit-image setting, and verification and raid settings. What doesn’t carry over exactly is listed on the last step.')}</li>
+                                <li>{i18n.tx('Your Discord server is <b>not changed</b>. The bot only reads.', undefined, { b: (chunks) => <b className="text-cl-text">{chunks}</b> })}</li>
                                 {historyOn ? (
                                     <>
-                                        <li>Recent messages and every pin from <b className="text-cl-text">{historyPick.size} channel{historyPick.size === 1 ? '' : 's'}</b> are
-                                            copied under each person’s name and picture, encrypted on this computer before they are sent.</li>
-                                        <li>Members are not copied. People join with an invite. Bans apply when that person links their Discord account.</li>
+                                        <li>{i18n.tx('{count, plural, one {Recent messages and every pin from <b># channel</b> are copied under each person’s name and picture, encrypted on this computer before they are sent.} other {Recent messages and every pin from <b># channels</b> are copied under each person’s name and picture, encrypted on this computer before they are sent.}}', { count: historyPick.size }, { b: (chunks) => <b className="text-cl-text">{chunks}</b> })}</li>
+                                        <li>{i18n.t('Members are not copied. People join with an invite. Bans apply when that person links their Discord account.')}</li>
                                     </>
                                 ) : (
-                                    <li>No messages, files or members are copied. People join with an invite. Bans apply when that person links their Discord account.</li>
+                                    <li>{i18n.t('No messages, files or members are copied. People join with an invite. Bans apply when that person links their Discord account.')}</li>
                                 )}
                             </ul>
                             <ClCheckbox className="text-left" checked={consent} onChange={v => { setConsent(v); setError(null); }} label={CONSENT_TEXT} />
                             {historyOn && (
                                 <>
-                                    <ClCheckbox className="text-left" checked={consentMembers} onChange={v => { setConsentMembers(v); setError(null); }} label={HISTORY_CONSENT_MEMBERS} />
-                                    <ClCheckbox className="text-left" checked={consentContent} onChange={v => { setConsentContent(v); setError(null); }} label={HISTORY_CONSENT_CONTENT} />
+                                    <ClCheckbox className="text-left" checked={consentMembers} onChange={v => { setConsentMembers(v); setError(null); }} label={i18n.tDynamic(HISTORY_CONSENT_MEMBERS)} />
+                                    <ClCheckbox className="text-left" checked={consentContent} onChange={v => { setConsentContent(v); setError(null); }} label={i18n.tDynamic(HISTORY_CONSENT_CONTENT)} />
                                     <div className="flex flex-wrap gap-x-4 gap-y-1">
                                         <button type="button" className="dlg-linkbtn" data-testid="copy-announcement" onClick={() => { void copyText(ANNOUNCEMENT_TEXT, setAnnCopied); }}>
                                             {annCopied === 'copied'
-                                                ? <><CheckCircle2 size={12} aria-hidden="true" /> Copied</>
-                                                : <><Copy size={12} aria-hidden="true" /> Copy an announcement for your members</>}
+                                                ? <><CheckCircle2 size={12} aria-hidden="true" /> {' '}{i18n.t('Copied')}</>
+                                                : <><Copy size={12} aria-hidden="true" /> {' '}{i18n.t('Copy an announcement for your members')}</>}
                                         </button>
-                                        <span className="sr-only" aria-live="polite">{annCopied === 'copied' ? 'Announcement copied' : ''}</span>
+                                        <span className="sr-only" aria-live="polite">{(annCopied === 'copied' ? i18n.t('Announcement copied') : '')}</span>
                                         <button type="button" className="dlg-linkbtn" onClick={() => onOpenExternal('https://cipherline.chat/terms')}>
-                                            Read the Terms <ExternalLink size={12} aria-hidden="true" />
+                                            {i18n.t('Read the Terms')}{' '}<ExternalLink size={12} aria-hidden="true" />
                                         </button>
                                     </div>
-                                    {annCopied === 'failed' && <CopyFallback text={ANNOUNCEMENT_TEXT} label="Announcement for your members" testId="announcement-fallback" />}
+                                    {annCopied === 'failed' && <CopyFallback text={ANNOUNCEMENT_TEXT} label={i18n.t('Announcement for your members')} testId="announcement-fallback" />}
                                 </>
                             )}
                             <DialogNote tone="info" icon={<ShieldCheck size={15} aria-hidden="true" />}>
-                                Only copy a server you run. This is not a way to copy someone else’s community.
-                            </DialogNote>
+                                {i18n.t('Only copy a server you run. This is not a way to copy someone else’s community.')}</DialogNote>
                         </DialogStack>
                     </DialogBody>
                     {error && <DialogError>{error}</DialogError>}
-                    <DialogFooter hint={canContinue('consent', facts) ? hint : historyOn ? 'Tick all three boxes to continue' : 'Tick the box to continue'}>
-                        <ClButton type="button" variant="ghost" size="sm" onClick={goBack}>Back</ClButton>
-                        <ClButton type="submit" size="sm" disabled={!canContinue('consent', facts)}>Import server</ClButton>
+                    <DialogFooter hint={canContinue('consent', facts) ? hint : historyOn ? i18n.t('Tick all three boxes to continue') : i18n.t('Tick the box to continue')}>
+                        <ClButton type="button" variant="ghost" size="sm" onClick={goBack}>{i18n.t('Back')}</ClButton>
+                        <ClButton type="submit" size="sm" disabled={!canContinue('consent', facts)}>{i18n.t('Import server')}</ClButton>
                     </DialogFooter>
                 </DialogForm>
             </>

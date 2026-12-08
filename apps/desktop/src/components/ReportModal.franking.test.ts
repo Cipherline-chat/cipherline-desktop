@@ -77,8 +77,15 @@ async function mount(props: Record<string, unknown> = {}) {
         while (document.body.textContent?.includes('Checking the message') && process.hrtime.bigint() - t0 < 30_000_000_000n) {
             await act(async () => { await realTick(); });
         }
-    }
+    }    await answerSubject();
 }
+
+/** A report with no message first asks what it is about (owner 2026-12-05); these tests are about the form after it. */
+async function answerSubject() {
+    const r = [...document.querySelectorAll('[data-testid="report-subject"] [role="radio"]')].find(b => b.textContent?.includes('Something else')) as HTMLButtonElement | undefined;
+    if (r) await act(async () => { r.click(); });
+}
+
 async function pickReason(label = 'Harassment') {
     await act(async () => { (document.querySelector('button.selt') as HTMLButtonElement).click(); });
     const opt = [...document.querySelectorAll('[role="option"]')].find(o => o.textContent?.includes(label)) as HTMLButtonElement;

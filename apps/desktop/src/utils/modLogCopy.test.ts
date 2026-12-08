@@ -132,6 +132,9 @@ describe('the words of the copy', () => {
         expect(describeRemovedContent({ type: 'text', text: 'hi' })).toBe('hi');
         expect(describeRemovedContent({ type: 'text', text: '   ' })).toBeNull();
         expect(describeRemovedContent({ type: 'attachment', filename: 'a.png' })).toBe('[File: a.png]');
+        // A voice note is named by what it is and how long, never its filename.
+        const voice = { duration_ms: 12_480, waveform_b64: btoa(String.fromCharCode(...new Array(64).fill(128))) };
+        expect(describeRemovedContent({ type: 'attachment', mime: 'audio/webm', filename: 'voice-message-2026-12-06-153012.webm', voice })).toBe('[Voice message (0:12)]');
         expect(describeRemovedContent({ type: 'card', text: '' })).toBe('[A card message]');
         for (const t of ['edit', 'delete', 'reaction', 'system']) expect(describeRemovedContent({ type: t })).toBeNull();
         expect(describeRemovedContent(null)).toBeNull();

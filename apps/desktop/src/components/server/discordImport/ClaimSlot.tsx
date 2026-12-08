@@ -17,6 +17,7 @@ import { Loader2 } from 'lucide-react';
 import { ClButton } from '../../cl';
 import { useDiscordLink } from '../../../hooks/useDiscordLink';
 import { CLAIMS_UNAVAILABLE_MESSAGE, claimErrorMessage, fetchClaimable, isUnavailable, type ClaimableAuthor } from '../../../utils/discordClaims';
+import { t, tDynamic } from '../../../i18n';
 
 export const ClaimSlot: React.FC<{
     token: string | null;
@@ -36,7 +37,7 @@ export const ClaimSlot: React.FC<{
         setMatch(undefined); setError(null);
         fetchClaimable(token, serverId)
             .then(r => { if (live) setMatch(r.authors.find(a => a.author_id === authorRef) ?? null); })
-            .catch(err => { if (live) { setMatch(null); setError(isUnavailable(err) ? CLAIMS_UNAVAILABLE_MESSAGE : claimErrorMessage(err, 'Could not check right now. Try again.')); } });
+            .catch(err => { if (live) { setMatch(null); setError(isUnavailable(err) ? tDynamic(CLAIMS_UNAVAILABLE_MESSAGE) : claimErrorMessage(err, t('Could not check right now. Try again.'))); } });
         return () => { live = false; };
     }, [linked, token, serverId, authorRef, link.linkedTick]);
 
@@ -47,40 +48,40 @@ export const ClaimSlot: React.FC<{
 
     if (!token || !serverId) return null;
     if (!link.status) return box(<div className="flex items-center gap-2">{line('Checking…')}</div>);
-    if (!link.status.available) return box(line('Claiming imported messages isn\'t available on this Cipherline server yet.'));
+    if (!link.status.available) return box(line(t('Claiming imported messages isn\'t available on this Cipherline server yet.')));
 
     if (!linked) {
         return box(link.waiting ? (
             <div className="flex items-center gap-2">
                 <Loader2 size={15} className="animate-spin shrink-0" aria-hidden="true" style={{ color: 'var(--cl-faint)' }} />
                 <div className="min-w-0 flex-1">
-                    <div className="text-[12.5px] font-semibold" style={{ color: 'var(--cl-bright)' }}>Finish in your browser</div>
-                    {line('Approve on Discord\'s page, then come back. This updates by itself.')}
+                    <div className="text-[12.5px] font-semibold" style={{ color: 'var(--cl-bright)' }}>{t('Finish in your browser')}</div>
+                    {line(t('Approve on Discord\'s page, then come back. This updates by itself.'))}
                 </div>
-                <ClButton size="sm" variant="ghost" onClick={link.cancel}>Cancel</ClButton>
+                <ClButton size="sm" variant="ghost" onClick={link.cancel}>{t('Cancel')}</ClButton>
             </div>
         ) : (
             <>
-                <div className="text-[12.5px] font-semibold" style={{ color: 'var(--cl-bright)' }}>Is this you?</div>
-                {line('Sign in with Discord to prove it. These messages then show with your Cipherline name and picture.')}
+                <div className="text-[12.5px] font-semibold" style={{ color: 'var(--cl-bright)' }}>{t('Is this you?')}</div>
+                {line(t('Sign in with Discord to prove it. These messages then show with your Cipherline name and picture.'))}
                 {link.error && <div className="mt-1 text-[12px]" role="alert" style={{ color: 'var(--cl-danger-text)' }}>{link.error}</div>}
                 <div className="mt-2">
-                    <ClButton size="sm" onClick={() => void link.connect()} loading={link.busy}>Claim with Discord</ClButton>
+                    <ClButton size="sm" onClick={() => void link.connect()} loading={link.busy}>{t('Claim with Discord')}</ClButton>
                 </div>
             </>
         ));
     }
 
-    if (match === undefined && !error) return box(<div className="flex items-center gap-2"><Loader2 size={14} className="animate-spin" aria-hidden="true" style={{ color: 'var(--cl-faint)' }} />{line('Checking your Discord account…')}</div>);
+    if (match === undefined && !error) return box(<div className="flex items-center gap-2"><Loader2 size={14} className="animate-spin" aria-hidden="true" style={{ color: 'var(--cl-faint)' }} />{line(t('Checking your Discord account…'))}</div>);
     if (error) return box(<div role="alert">{line(error)}</div>);
-    if (!match) return box(line('Your linked Discord account didn\'t write these messages.'));
-    if (match.claimed) return box(line('You already claimed these messages.'));
+    if (!match) return box(line(t('Your linked Discord account didn\'t write these messages.')));
+    if (match.claimed) return box(line(t('You already claimed these messages.')));
     return box(
         <>
-            <div className="text-[12.5px] font-semibold" style={{ color: 'var(--cl-bright)' }}>These are yours</div>
-            {line('Your linked Discord account wrote these messages.')}
+            <div className="text-[12.5px] font-semibold" style={{ color: 'var(--cl-bright)' }}>{t('These are yours')}</div>
+            {line(t('Your linked Discord account wrote these messages.'))}
             <div className="mt-2">
-                <ClButton size="sm" onClick={() => onClaim(match)}>Claim these messages</ClButton>
+                <ClButton size="sm" onClick={() => onClaim(match)}>{t('Claim these messages')}</ClButton>
             </div>
         </>,
     );

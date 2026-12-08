@@ -114,7 +114,7 @@ export const EffectCanvas: React.FC<{
             canvas.height = Math.max(1, Math.ceil(h * scale));
             if (over) { over.width = Math.round(w * dpr); over.height = Math.round(h * dpr); }
             const av = measureAvatar(card, w, h);
-            env = { w, h, avatar: { x: av.x, y: av.y, r: av.r }, banner: av.banner, tint, opts, image, imageRound };
+            env = { w, h, avatar: { x: av.x, y: av.y, r: av.r }, banner: av.banner, tint, opts, image, imageRound, pointer: env?.pointer ?? (program.pointer ? { x: 0, y: 0, active: false } : undefined) };
             const pr = probe();
             if (pr) pr.avatar = env.avatar;
             try { state = program.init(env, rng(seed)); } catch (e) { broken = true; console.warn('[profile effect] stopped:', e); return true; }
@@ -177,6 +177,25 @@ export const EffectCanvas: React.FC<{
             : null;
         io?.observe(host);
         document.addEventListener('visibilitychange', sync);
+        // Mouse-following programs: the pointer's position relative to this card
+        // (window-wide, so the lean starts before the mouse reaches the card).
+        // Position only; it never sees a click, a key or what is under the mouse.
+        const onPointer = (e: PointerEvent) => {
+            if (!env?.pointer || e.pointerType === 'touch') return;
+            const r = host.getBoundingClientRect();
+            if (r.width < 2) return;
+            const hw = r.width / 2, hh = r.height / 2;
+            const dx = (e.clientX - (r.left + hw)) / hw, dy = (e.clientY - (r.top + hh)) / hh;
+            const clamp = (v: number) => Math.max(-1, Math.min(1, v));
+            env.pointer.x = clamp(dx); env.pointer.y = clamp(dy);
+            // Near = over the card or within about half a card of it.
+            env.pointer.active = Math.abs(dx) < 2 && Math.abs(dy) < 2;
+        };
+        const onLeave = () => { if (env?.pointer) env.pointer.active = false; };
+        if (program.pointer) {
+            window.addEventListener('pointermove', onPointer, { passive: true });
+            document.documentElement.addEventListener('pointerleave', onLeave);
+        }
         const mq = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
         mq?.addEventListener?.('change', sync);
         return () => {
@@ -186,6 +205,8 @@ export const EffectCanvas: React.FC<{
             mo?.disconnect();
             io?.disconnect();
             document.removeEventListener('visibilitychange', sync);
+            window.removeEventListener('pointermove', onPointer);
+            document.documentElement.removeEventListener('pointerleave', onLeave);
             mq?.removeEventListener?.('change', sync);
         };
         // optsKey / tintKey stand in for the objects (a new object with the same content must not restart).

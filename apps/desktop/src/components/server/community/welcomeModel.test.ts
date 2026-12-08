@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     ACTIVITY_PRIVACY, DEFAULT_VIEW, activityBody, menuLine, modeWord, normaliseView, onboardingBody, onboardingSummary, onboardingToggleable, savedWords, sectionProblem, stickyBody, stickySummary,
-    welcomeBody, welcomeSummary, mapSettingsError, type RoleMenuRow,
+    welcomeBody, welcomeSavePatch, welcomeSummary, mapSettingsError, type RoleMenuRow,
 } from './welcomeModel';
 import { namesFrom } from './automationsModel';
 
@@ -24,7 +24,7 @@ describe('welcome', () => {
     it('says what it does with real names', () => {
         expect(welcomeSummary(DEFAULT_VIEW.welcome, names)).toBe('Off. New members just arrive.');
         expect(welcomeSummary({ ...DEFAULT_VIEW.welcome, enabled: true, role_ids: [ROLE], channel_id: CH, on: 'rules_accepted' }, names))
-            .toBe("Everyone gets Member once they accept the rules. A card appears in general, drawn by each member's own app.");
+            .toBe('Everyone gets Member once they accept the rules. A join line goes in #general, and the new member gets your message.');
     });
     it('a save carries over the fields this page does not edit', () => {
         const cur = { ...DEFAULT_VIEW.welcome, template_id: 'tpl1', variant_template_ids: ['a'], notice: false };
@@ -97,5 +97,23 @@ describe('settings errors', () => {
         expect(mapSettingsError(apiErr(400, { code: 'INVALID_SETTINGS', errors: [{ code: 'NO_MOD_LOG_CHANNEL', message: 'x' }] })).message).toBe('Create or choose a mod-log channel first.');
         expect(mapSettingsError(apiErr(503, { code: 'MIGRATION_PENDING' })).kind).toBe('pending');
         expect(mapSettingsError(apiErr(403)).kind).toBe('forbidden');
+    });
+});
+
+describe('welcomeSavePatch (audit 2026-12-07: saving a set-up welcome left it off)', () => {
+    const off = { ...DEFAULT_VIEW.welcome, enabled: false };
+    const ids = { template_id: 'tpl', variant_template_ids: [] };
+    it('turns the welcome on when it is saved with a channel, starting roles or a new message', () => {
+        expect(welcomeSavePatch(off, { on: 'join', role_ids: [], channel_id: 'c1' }, ids, false).enabled).toBe(true);
+        expect(welcomeSavePatch(off, { on: 'join', role_ids: ['r1'], channel_id: null }, ids, false).enabled).toBe(true);
+        expect(welcomeSavePatch(off, { on: 'join', role_ids: [], channel_id: null }, ids, true).enabled).toBe(true);
+    });
+    it('never switches it on when nothing is set up, and never touches the switch when it is already on', () => {
+        expect(welcomeSavePatch(off, { on: 'join', role_ids: [], channel_id: null }, ids, false)).not.toHaveProperty('enabled');
+        expect(welcomeSavePatch({ ...off, enabled: true }, { on: 'join', role_ids: [], channel_id: 'c1' }, ids, false)).not.toHaveProperty('enabled');
+    });
+    it('carries the edited fields and the template ids', () => {
+        expect(welcomeSavePatch(off, { on: 'rules_accepted', role_ids: ['r1'], channel_id: 'c1' }, ids, false))
+            .toEqual({ on: 'rules_accepted', role_ids: ['r1'], channel_id: 'c1', template_id: 'tpl', variant_template_ids: [], enabled: true });
     });
 });

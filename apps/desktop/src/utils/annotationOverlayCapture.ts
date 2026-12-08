@@ -34,6 +34,7 @@
  */
 import { useCallback, useSyncExternalStore } from 'react';
 import type { Stroke } from './annotationStore';
+import { t } from '../i18n';
 
 /** LiveKit participant attribute key (same `cl.` namespace as hevcNegotiation's `cl.vdec`). */
 export const ANNOT_OVERLAY_CAPTURED_ATTR = 'cl.annot_cap';
@@ -106,8 +107,8 @@ export function overlayStateAttributePatch(kind: 'idle' | 'choose' | 'off'): Rec
 export function overlayStateNote(state: OverlayDesktopState, sharerName: string): { short: string; long: string } {
     const who = sharerName.trim() || 'The sharer';
     return state === 'choose'
-        ? { short: 'Waiting for them to pick a screen', long: `${who} has not said which screen they are sharing yet, so your drawing is not on their desktop. They have been asked.` }
-        : { short: 'Not shown on their desktop', long: `${who}'s desktop cannot show your drawing. People in the call still see it here.` };
+        ? { short: t('Waiting for them to pick a screen'), long: t('{who} has not said which screen they are sharing yet, so your drawing is not on their desktop. They have been asked.', { who }) }
+        : { short: t('Not shown on their desktop'), long: t('{who}\'s desktop cannot show your drawing. People in the call still see it here.', { who }) };
 }
 
 /** Live `overlayDesktopState(p.attributes)`, re-rendering on attribute changes. */

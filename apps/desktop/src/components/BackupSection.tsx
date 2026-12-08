@@ -45,6 +45,7 @@ import { ClToggle, ClButton, ClInput, ClSelect, ClNote } from './cl';
 import type { ClSelectOption } from './cl';
 import { SettingsDisclosure } from './settings/SettingsDisclosure';
 import { formatDateTime } from '../utils/a11y/timeFormat';
+import { t, tx } from '../i18n';
 
 // Module-level cache — persists across BackupSection remounts within the same
 // Electron session. Reset only on explicit disconnect / reconnect.
@@ -79,12 +80,12 @@ const reveal = {
 
 type IntervalKey = '6h' | '12h' | '24h' | '3d' | '7d' | '30d';
 const INTERVALS: Record<IntervalKey, { label: string; ms: number }> = {
-    '6h': { label: 'Every 6 hours', ms: 6 * 3600_000 },
-    '12h': { label: 'Every 12 hours', ms: 12 * 3600_000 },
-    '24h': { label: 'Every 24 hours', ms: 24 * 3600_000 },
-    '3d': { label: 'Every 3 days', ms: 3 * 86400_000 },
-    '7d': { label: 'Every 7 days', ms: 7 * 86400_000 },
-    '30d': { label: 'Every 30 days', ms: 30 * 86400_000 },
+    '6h': { get label() { return t('Every 6 hours'); }, ms: 6 * 3600_000 },
+    '12h': { get label() { return t('Every 12 hours'); }, ms: 12 * 3600_000 },
+    '24h': { get label() { return t('Every 24 hours'); }, ms: 24 * 3600_000 },
+    '3d': { get label() { return t('Every 3 days'); }, ms: 3 * 86400_000 },
+    '7d': { get label() { return t('Every 7 days'); }, ms: 7 * 86400_000 },
+    '30d': { get label() { return t('Every 30 days'); }, ms: 30 * 86400_000 },
 };
 const INTERVAL_OPTIONS: ClSelectOption<IntervalKey>[] = (Object.keys(INTERVALS) as IntervalKey[]).map(k => ({
     value: k, label: INTERVALS[k].label,
@@ -95,11 +96,11 @@ const msToKey = (ms: number): IntervalKey => {
 };
 type AttachmentCapKey = '10m' | '25m' | '100m' | '500m' | 'none';
 const ATTACHMENT_CAPS: Record<AttachmentCapKey, { label: string; bytes: number }> = {
-    '10m': { label: '10 MB', bytes: 10 * 1024 * 1024 },
-    '25m': { label: '25 MB', bytes: 25 * 1024 * 1024 },
-    '100m': { label: '100 MB', bytes: 100 * 1024 * 1024 },
-    '500m': { label: '500 MB', bytes: 500 * 1024 * 1024 },
-    'none': { label: 'No limit', bytes: 0 },
+    '10m': { get label() { return t('10 MB'); }, bytes: 10 * 1024 * 1024 },
+    '25m': { get label() { return t('25 MB'); }, bytes: 25 * 1024 * 1024 },
+    '100m': { get label() { return t('100 MB'); }, bytes: 100 * 1024 * 1024 },
+    '500m': { get label() { return t('500 MB'); }, bytes: 500 * 1024 * 1024 },
+    'none': { get label() { return t('No limit'); }, bytes: 0 },
 };
 const ATTACHMENT_CAP_OPTIONS: ClSelectOption<AttachmentCapKey>[] = (Object.keys(ATTACHMENT_CAPS) as AttachmentCapKey[]).map(k => ({
     value: k, label: ATTACHMENT_CAPS[k].label,
@@ -110,18 +111,18 @@ const bytesToCapKey = (bytes: number): AttachmentCapKey => {
     return keys.find(k => bytes <= ATTACHMENT_CAPS[k].bytes) ?? '500m';
 };
 const fmtTime = (iso: string | null): string => {
-    if (!iso) return 'Never';
-    try { return formatDateTime(new Date(iso), undefined, { dateStyle: 'medium', timeStyle: 'short' }); } catch { return 'Unknown'; }
+    if (!iso) return t('Never');
+    try { return formatDateTime(new Date(iso), undefined, { dateStyle: 'medium', timeStyle: 'short' }); } catch { return t('Unknown'); }
 };
 const fmtBytes = (n: number): string => {
-    if (n >= 1024 ** 3) return `${(n / 1024 ** 3).toFixed(1)} GB`;
-    if (n >= 1024 ** 2) return `${(n / 1024 ** 2).toFixed(n >= 100 * 1024 ** 2 ? 0 : 1)} MB`;
-    if (n >= 1024) return `${Math.round(n / 1024)} KB`;
+    if (n >= 1024 ** 3) return t('{value} GB', { value: (n / 1024 ** 3).toFixed(1) });
+    if (n >= 1024 ** 2) return t('{value} MB', { value: (n / 1024 ** 2).toFixed(n >= 100 * 1024 ** 2 ? 0 : 1) });
+    if (n >= 1024) return t('{round} KB', { round: Math.round(n / 1024) });
     return `${n} B`;
 };
 const PROGRESS_LABEL: Record<string, string> = {
-    export: 'Gathering your data…', encrypt: 'Encrypting…', local: 'Writing local copy…',
-    upload: 'Uploading to Drive…', verify: 'Verifying…', download: 'Downloading…', decrypt: 'Decrypting…', apply: 'Restoring…',
+    get export() { return t('Gathering your data…'); }, get encrypt() { return t('Encrypting…'); }, get local() { return t('Writing local copy…'); },
+    get upload() { return t('Uploading to Drive…'); }, get verify() { return t('Verifying…'); }, get download() { return t('Downloading…'); }, get decrypt() { return t('Decrypting…'); }, get apply() { return t('Restoring…'); },
 };
 
 /** What a backup that had to keep records from the previous one says about them (HeldOutcome). */
@@ -160,7 +161,7 @@ export const BackupSection: React.FC = () => {
             const z = await loadZxcvbn();
             return judgeBackupPassphrase(password, savedPw, z, [accountName, accountEmail]).message;
         } catch {
-            return 'Could not check passphrase strength — try again.';
+            return t('Could not check passphrase strength — try again.');
         }
     }, [password, savedPw, accountName, accountEmail]);
     /**
@@ -232,11 +233,11 @@ export const BackupSection: React.FC = () => {
             const removed = await secureLocalStore.discardUnreadableRecords();
             recordBackupDiag('repair', { ok: true, step: 'done', held: removed });
             setDamagedCount(secureLocalStore.unreadableRecordCount());
-            if (removed > 0) toast.push({ kind: 'success', title: 'Damaged items removed', message: 'Cipherline can save there again. Restore from your backup to bring their contents back.' });
+            if (removed > 0) toast.push({ kind: 'success', title: t('Damaged items removed'), message: t('Cipherline can save there again. Restore from your backup to bring their contents back.') });
             return true;
         } catch (err) {
             recordBackupDiag('repair', { ok: false, step: 'delete', err, held });
-            toast.push({ kind: 'error', title: 'Couldn’t remove the damaged items', message: 'Nothing was changed. Restart Cipherline and try again.' });
+            toast.push({ kind: 'error', title: t('Couldn’t remove the damaged items'), message: t('Nothing was changed. Restart Cipherline and try again.') });
             return false;
         }
     }, [toast]);
@@ -312,7 +313,7 @@ export const BackupSection: React.FC = () => {
 
     const onConnect = useCallback(async () => {
         if (!window.electronAPI?.gdriveAuthStart) {
-            toast.push({ kind: 'error', title: 'Google Drive', message: 'Desktop bridge not loaded. Fully quit and re-run the app.' });
+            toast.push({ kind: 'error', title: 'Google Drive', message: t('Desktop bridge not loaded. Fully quit and re-run the app.') });
             return;
         }
         setConnecting(true);
@@ -332,7 +333,7 @@ export const BackupSection: React.FC = () => {
             const msg = typeof err?.message === 'string'
                 ? err.message.replace(/^Error invoking remote method '[^']*': (?:Error: )?/, '')
                 : '';
-            toast.push({ kind: 'error', title: 'Google Drive', message: msg || 'Connection failed or was cancelled.' });
+            toast.push({ kind: 'error', title: 'Google Drive', message: msg || t('Connection failed or was cancelled.') });
         } finally { setConnecting(false); }
     }, [toast, persist, userId]);
 
@@ -374,14 +375,14 @@ export const BackupSection: React.FC = () => {
         // good backup. runBackup refuses as well (backupStoreGuard.ts).
         const block = backupStoreBlock(userId);
         if (block) {
-            toast.push({ kind: 'error', title: 'Backup not started', message: backupStoreBlockMessage(block), durationMs: 0 });
+            toast.push({ kind: 'error', title: t('Backup not started'), message: backupStoreBlockMessage(block), durationMs: 0 });
             return;
         }
-        if (!password) { toast.push({ kind: 'error', title: 'Backup', message: 'Enter a backup passphrase first.' }); return; }
-        if (!wantLocal && !wantDrive) { toast.push({ kind: 'error', title: 'Backup', message: 'Pick a local folder and/or connect Google Drive.' }); return; }
+        if (!password) { toast.push({ kind: 'error', title: t('Backup'), message: t('Enter a backup passphrase first.') }); return; }
+        if (!wantLocal && !wantDrive) { toast.push({ kind: 'error', title: t('Backup'), message: t('Pick a local folder and/or connect Google Drive.') }); return; }
         // F9: a newly chosen passphrase must be strong; a saved one keeps working.
         const weak = await checkNewPassphrase();
-        if (weak) { toast.push({ kind: 'error', title: 'Backup', message: weak }); return; }
+        if (weak) { toast.push({ kind: 'error', title: t('Backup'), message: weak }); return; }
         // A saved folder this install may not write to (it came back inside a
         // restored backup) fails in main with "Path outside allowed root" after a
         // full export + encrypt. Find out first, and tell the user what to do.
@@ -394,7 +395,7 @@ export const BackupSection: React.FC = () => {
                 toast.push({
                     kind: wantDrive ? 'warning' : 'error',
                     title: BACKUP_ISSUE_COPY['folder-denied'].title,
-                    message: wantDrive ? 'Skipped the local folder; backing up to Google Drive. Choose the folder again to include it.' : 'Choose the backup folder again, then back up.',
+                    message: wantDrive ? t('Skipped the local folder; backing up to Google Drive. Choose the folder again to include it.') : t('Choose the backup folder again, then back up.'),
                 });
                 if (!wantDrive) return;
             }
@@ -431,8 +432,8 @@ export const BackupSection: React.FC = () => {
             if (res.driveFolderRecovered) {
                 toast.push({
                     kind: 'warning',
-                    title: 'Google Drive folder changed',
-                    message: `The Drive folder Cipherline was using is no longer accessible — backed up to the "${res.driveFolderRecovered.folderName}" folder in your Google Drive instead.`,
+                    title: t('Google Drive folder changed'),
+                    message: t('The Drive folder Cipherline was using is no longer accessible — backed up to the "{folderName}" folder in your Google Drive instead.', { folderName: res.driveFolderRecovered.folderName }),
                 });
             }
             // Say what actually happened per destination: an in-place update
@@ -443,7 +444,7 @@ export const BackupSection: React.FC = () => {
                     ? `local folder updated in place (+${fmtBytes(res.local.bytesWritten)})`
                     : `local folder written (${fmtBytes(res.local.bytes)})`);
             }
-            if (res.drive && !res.drive.skipped) parts.push(`Google Drive uploaded (${fmtBytes(res.drive.bytes)})`);
+            if (res.drive && !res.drive.skipped) parts.push(t('Google Drive uploaded ({bytes})', { bytes: fmtBytes(res.drive.bytes) }));
             const skippedAtt = res.attachments?.attachmentsSkipped ?? 0;
             const attNote = (skippedAtt > 0 ? ` ${skippedAtt} file${skippedAtt === 1 ? '' : 's'} over the size limit left out.` : '')
                 + heldNote(res.held);
@@ -452,28 +453,28 @@ export const BackupSection: React.FC = () => {
             // (auth expired, network down, 403/SCOPE_MISSING) never masks
             // whether the local destination actually ran, and vice versa.
             const failParts: string[] = [];
-            if (res.errors?.local) failParts.push(`Local backup failed: ${res.errors.local}`);
-            if (res.errors?.drive) failParts.push(`Google Drive backup failed: ${res.errors.drive}`);
+            if (res.errors?.local) failParts.push(t('Local backup failed: {local}', { local: res.errors.local }));
+            if (res.errors?.drive) failParts.push(t('Google Drive backup failed: {drive}', { drive: res.errors.drive }));
 
             if (shrinkDeclined.current && !parts.length) {
-                toast.push({ kind: 'info', title: 'Backup not replaced', message: 'Your existing backup was kept as it was.' });
+                toast.push({ kind: 'info', title: t('Backup not replaced'), message: t('Your existing backup was kept as it was.') });
             } else if (failParts.length && parts.length) {
-                toast.push({ kind: 'error', title: 'Backup partially failed', message: `${parts.join('; ')}. ${failParts.join(' ')}` });
+                toast.push({ kind: 'error', title: t('Backup partially failed'), message: `${parts.join('; ')}. ${failParts.join(' ')}` });
             } else if (failParts.length) {
-                toast.push({ kind: 'error', title: 'Backup failed', message: failParts.join(' ') });
+                toast.push({ kind: 'error', title: t('Backup failed'), message: failParts.join(' ') });
             } else {
                 toast.push(parts.length
-                    ? { kind: res.held && res.held.lost > 0 ? 'warning' : 'success', title: 'Backed up', message: `${res.fileName}: ${parts.join('; ')}.${attNote}` }
-                    : { kind: 'success', title: 'Already up to date', message: 'Nothing changed since your last backup.' });
+                    ? { kind: res.held && res.held.lost > 0 ? 'warning' : 'success', title: t('Backed up'), message: `${res.fileName}: ${parts.join('; ')}.${attNote}` }
+                    : { kind: 'success', title: t('Already up to date'), message: t('Nothing changed since your last backup.') });
             }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (err: any) {
             setRows(r => (r ? finishProgressRows(r, null) : r));
             if (shrinkDeclined.current && err?.name === 'AllDestinationsFailedError') {
                 // Every destination was one the user chose to keep: not a failure.
-                toast.push({ kind: 'info', title: 'Backup not replaced', message: 'Your existing backup was kept as it was.' });
+                toast.push({ kind: 'info', title: t('Backup not replaced'), message: t('Your existing backup was kept as it was.') });
             } else {
-                toast.push({ kind: 'error', title: 'Backup failed', message: err?.message || 'Unknown error.' });
+                toast.push({ kind: 'error', title: t('Backup failed'), message: err?.message || t('Unknown error.') });
             }
         } finally {
             setBusy(null); setProgress(null);
@@ -493,19 +494,19 @@ export const BackupSection: React.FC = () => {
         if (!password) {
             toast.push({
                 kind: 'error',
-                title: 'Automatic backups',
-                message: 'Enter a backup passphrase first — scheduled backups need it to encrypt.',
+                title: t('Automatic backups'),
+                message: t('Enter a backup passphrase first — scheduled backups need it to encrypt.'),
             });
             return;
         }
         const weak = await checkNewPassphrase();
-        if (weak) { toast.push({ kind: 'error', title: 'Automatic backups', message: weak }); return; }
+        if (weak) { toast.push({ kind: 'error', title: t('Automatic backups'), message: weak }); return; }
         try {
             await setCachedPassword(password);
             setSavedPw(password);
             setHasSavedPw(true); setShowPw(false);
         } catch {
-            toast.push({ kind: 'error', title: 'Automatic backups', message: "Couldn't save the passphrase securely." });
+            toast.push({ kind: 'error', title: t('Automatic backups'), message: t('Couldn\'t save the passphrase securely.') });
             return;
         }
         persist({ enabled: true });
@@ -560,16 +561,16 @@ export const BackupSection: React.FC = () => {
             // failure, so it gets no error toast and no reload.
             if (!applied) return;
             const themeName = takeRestoredThemeName();
-            toast.push({ kind: 'success', title: 'Restored', message: `Backup applied${themeName ? `. Theme restored: ${themeName}` : ''} — reloading…` });
+            toast.push({ kind: 'success', title: t('Restored'), message: (themeName ? t('Backup applied. Theme restored: {themeName} — reloading…', { themeName }) : t('Backup applied — reloading…')) });
             setTimeout(() => window.location.reload(), 1400);
         } catch (err: unknown) {
             if (err instanceof BackupWrongPasswordError) {
                 // Keep the prompt open (and the typed password editable) so the
                 // user can correct it.
-                setRestorePrompt({ source, filePath, error: "That password didn't unlock this backup" });
+                setRestorePrompt({ source, filePath, error: t('That password didn\'t unlock this backup') });
             } else {
                 setRestorePrompt(null);
-                toast.push({ kind: 'error', title: 'Restore failed', message: (err instanceof Error && err.message) || 'No backup found, or it could not be read.' });
+                toast.push({ kind: 'error', title: t('Restore failed'), message: (err instanceof Error && err.message) || t('No backup found, or it could not be read.') });
             }
         } finally { setBusy(null); setProgress(null); }
     }, [userId, restorePrompt, cfg.driveFolderId, cfg.backupFileBase, toast, persist, askAboutStaleBackup, beforeRestoreApply]);
@@ -592,52 +593,48 @@ export const BackupSection: React.FC = () => {
             <div className="flex items-start gap-3.5 p-5 pb-4">
                 <span className="sd-tile"><ShieldCheck size={17} /></span>
                 <div className="min-w-0">
-                    <h3 className="text-[16px] leading-tight" style={{ color: 'var(--cl-text)', fontFamily: 'var(--cl-font-display)', fontWeight: 500, margin: 0 }}>Encrypted backup</h3>
+                    <h3 className="text-[16px] leading-tight" style={{ color: 'var(--cl-text)', fontFamily: 'var(--cl-font-display)', fontWeight: 500, margin: 0 }}>{t('Encrypted backup')}</h3>
                     <p className="text-[12.5px] leading-relaxed mt-1" style={{ color: 'var(--cl-faint)' }}>
-                        Encrypted on this device with your passphrase, then saved where you choose.
-                        Nothing is stored on Cipherline's servers. Forget the passphrase and it's unrecoverable.
-                    </p>
+                        {t('Encrypted on this device with your passphrase, then saved where you choose. Nothing is stored on Cipherline\'s servers. Forget the passphrase and it\'s unrecoverable.')}</p>
                 </div>
             </div>
 
             <div className="px-5 pb-5 space-y-4">
                 {/* Passphrase */}
                 <div>
-                    <label className="text-[12px] font-bold" style={{ color: 'var(--cl-muted)' }}>Passphrase</label>
-                    <div className="relative mt-1.5">
-                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none z-10" style={{ color: 'var(--cl-faint)' }}>
+                    <label className="text-[12px] font-bold" style={{ color: 'var(--cl-muted)' }}>{t('Passphrase')}</label>
+                    {/* The field draws the box; the input and Show sit side by side inside it, so a long
+                        "Show" in any language never covers the passphrase being typed. */}
+                    <div className="bk-pw mt-1.5">
+                        <span className="bk-pw-lock" aria-hidden="true">
                             <Lock size={15} />
                         </span>
                         <ClInput
                             type={showPw ? 'text' : 'password'}
                             value={password}
                             onChange={e => setPassword(e.target.value)}
-                            placeholder={hasSavedPw ? '•••••••••••• (saved on this device)' : 'Choose a strong passphrase'}
-                            style={{ paddingLeft: 40, paddingRight: 56, width: '100%' }}
+                            placeholder={hasSavedPw ? t('•••••••••••• (saved on this device)') : t('Choose a strong passphrase')}
                         />
                         <ClButton
                             type="button"
                             variant="ghost"
                             size="sm"
                             onClick={() => { void onToggleShowPw(); }}
-                            style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', zIndex: 1 }}
                         >
-                            {showPw ? 'Hide' : 'Show'}
+                            {(showPw ? t('Hide') : t('Show'))}
                         </ClButton>
                     </div>
                     {/* F9: only for a passphrase being chosen, never for the saved one. */}
                     {pwVerdict && !pwVerdict.existing && (
                         <p className="text-[11.5px] mt-1.5" role="status" style={{ color: pwVerdict.ok ? 'var(--cl-faint)' : 'var(--cl-glow)' }}>
-                            {pwVerdict.ok
-                                ? 'Strong enough. Keep it somewhere safe — it can’t be recovered.'
-                                : 'Too easy to guess for a backup file. Use a few unrelated words.'}
+                            {(pwVerdict.ok ? t('Strong enough. Keep it somewhere safe — it can’t be recovered.') : t('Too easy to guess for a backup file. Use a few unrelated words.'))}
                         </p>
                     )}
                 </div>
 
                 {/* Destinations */}
                 <div className="space-y-2.5">
-                    <label className="text-[12px] font-bold" style={{ color: 'var(--cl-muted)' }}>Back up to</label>
+                    <label className="text-[12px] font-bold" style={{ color: 'var(--cl-muted)' }}>{t('Back up to')}</label>
 
                     {/* Local folder */}
                     <div className="rounded-xl overflow-hidden" style={{ border: '1px solid var(--cl-border)', background: 'rgb(var(--cl-shade-rgb) / .15)' }}>
@@ -646,8 +643,8 @@ export const BackupSection: React.FC = () => {
                                 <Folder size={15} style={{ color: 'var(--cl-muted)' }} />
                             </div>
                             <div className="flex-1 min-w-0">
-                                <div className="text-[13.5px] font-medium" style={{ color: 'var(--cl-text)' }}>Local folder</div>
-                                <div className="text-[11.5px]" style={{ color: 'var(--cl-faint)' }}>One encrypted file, updated in place — only what changed is written</div>
+                                <div className="text-[13.5px] font-medium" style={{ color: 'var(--cl-text)' }}>{t('Local folder')}</div>
+                                <div className="text-[11.5px]" style={{ color: 'var(--cl-faint)' }}>{t('One encrypted file, updated in place — only what changed is written')}</div>
                             </div>
                             <ClToggle checked={cfg.localEnabled} onChange={v => persist({ localEnabled: v })} />
                         </div>
@@ -666,12 +663,11 @@ export const BackupSection: React.FC = () => {
                             {cfg.localEnabled && (
                                 <motion.div {...reveal} className="overflow-hidden">
                                     <div className="px-3.5 pb-3.5 flex items-center gap-2">
-                                        <div className="flex-1 text-[12px] truncate rounded-lg px-3 py-2" style={{ color: 'var(--cl-muted)', background: 'rgb(var(--cl-shade-rgb) / .25)', border: '1px solid var(--cl-border)' }}>
-                                            {cfg.localDir || <span style={{ fontStyle: 'italic', color: 'var(--cl-faint)' }}>No folder selected</span>}
+                                        <div className="flex-1 min-w-0 text-[12px] truncate rounded-lg px-3 py-2" title={cfg.localDir || undefined} style={{ color: 'var(--cl-muted)', background: 'rgb(var(--cl-shade-rgb) / .25)', border: '1px solid var(--cl-border)' }}>
+                                            {cfg.localDir || <span style={{ fontStyle: 'italic', color: 'var(--cl-faint)' }}>{t('No folder selected')}</span>}
                                         </div>
                                         <ClButton size="sm" variant="ghost" onClick={onPickFolder}>
-                                            <FolderOpen size={13} /> Choose
-                                        </ClButton>
+                                            <FolderOpen size={13} /> {' '}{t('Choose')}</ClButton>
                                     </div>
                                 </motion.div>
                             )}
@@ -686,16 +682,14 @@ export const BackupSection: React.FC = () => {
                             </div>
                             <div className="flex-1 min-w-0">
                                 <div className="text-[13.5px] font-medium" style={{ color: 'var(--cl-text)' }}>Google Drive</div>
-                                <div className="text-[11.5px] truncate" style={{ color: 'var(--cl-faint)' }}>
-                                    {linked.linked ? `${linked.email} · one file; Drive keeps earlier versions ~30 days` : "Encrypted before upload — Google can't read it"}
+                                <div className="text-[11.5px] leading-snug break-words" style={{ color: 'var(--cl-faint)' }}>
+                                    {(linked.linked ? t('{email} · one file; Drive keeps earlier versions ~30 days', { email: linked.email }) : t('Encrypted before upload — Google can\'t read it'))}
                                 </div>
                                 {/* In-product privacy notice (Google API user-data policy):
                                     what connecting grants, in one breath. */}
                                 {!linked.linked && (
                                     <div className="text-[11px] mt-1 leading-snug" style={{ color: 'var(--cl-faint)', whiteSpace: 'normal' }}>
-                                        Connecting creates a “Cipherline Backups” folder in your Drive; the app only ever
-                                        reads files it created there. Your Google account stays on this device — never on our servers.
-                                    </div>
+                                        {t('Connecting creates a “Cipherline Backups” folder in your Drive; the app only ever reads files it created there. Your Google account stays on this device — never on our servers.')}</div>
                                 )}
                             </div>
                             {linked.linked
@@ -722,7 +716,7 @@ export const BackupSection: React.FC = () => {
                                                 <GoogleMark size={11} />
                                             </span>
                                         )}
-                                        {connecting ? 'Connecting…' : 'Connect'}
+                                        {(connecting ? t('Connecting…') : t('Connect'))}
                                     </ClButton>
                                 )}
                         </div>
@@ -745,27 +739,20 @@ export const BackupSection: React.FC = () => {
                                             <Folder size={13} className="shrink-0 mt-0.5" style={{ color: 'var(--cl-faint)' }} />
                                             <div className="text-[11.5px] leading-relaxed min-w-0" style={{ color: 'var(--cl-muted)' }}>
                                                 <p>
-                                                    Backups are saved to the &lsquo;Cipherline Backups&rsquo; folder in your Google Drive.
-                                                    You can move or rename it in Drive; Cipherline will keep finding it.
-                                                </p>
+                                                    {t('Backups are saved to the ‘Cipherline Backups’ folder in your Google Drive. You can move or rename it in Drive; Cipherline will keep finding it.')}</p>
                                                 {legacyDriveFolder && (
                                                     <p className="mt-1" style={{ color: 'var(--cl-faint)' }}>
-                                                        Your existing backup stays in the folder you chose earlier (<span className="break-all">{legacyDriveFolder}</span>) and keeps being updated there.
-                                                    </p>
+                                                        {tx('Your existing backup stays in the folder you chose earlier (<span>{legacyDriveFolder}</span>) and keeps being updated there.', { legacyDriveFolder }, { span: (chunks) => <span className="break-all">{chunks}</span> })}</p>
                                                 )}
                                             </div>
                                         </div>
                                         <div className="flex items-start gap-2 rounded-lg px-3 py-2" style={{ background: 'rgb(var(--cl-bright-rgb) / .04)', border: '1px solid var(--cl-border)' }}>
                                             <Info size={13} className="shrink-0 mt-0.5" style={{ color: 'var(--cl-lume-text)' }} />
                                             <p className="text-[11px] leading-relaxed" style={{ color: 'var(--cl-faint)' }}>
-                                                Drive can't update part of a file, so every backup uploads the whole file again
-                                                {stamps.drive?.bytes ? <> (last upload <span style={{ color: 'var(--cl-muted)' }}>{fmtBytes(stamps.drive.bytes)}</span>)</> : null}.
-                                                Nothing is uploaded when nothing has changed. If it's large, give Drive its own, less frequent schedule below.
-                                            </p>
+                                                {t('Drive can\'t update part of a file, so every backup uploads the whole file again')}{stamps.drive?.bytes ? <> {' '}{tx('(last upload <span>{bytes}</span>)', { bytes: fmtBytes(stamps.drive.bytes) }, { span: (chunks) => <span style={{ color: 'var(--cl-muted)' }}>{chunks}</span> })}</> : null}{t('. Nothing is uploaded when nothing has changed. If it\'s large, give Drive its own, less frequent schedule below.')}</p>
                                         </div>
                                         <ClButton variant="ghost" size="sm" onClick={onDisconnect}>
-                                            Disconnect Google Drive
-                                        </ClButton>
+                                            {t('Disconnect Google Drive')}</ClButton>
                                     </div>
                                 </motion.div>
                             )}
@@ -777,15 +764,15 @@ export const BackupSection: React.FC = () => {
                     with the current file name on the row so nothing is hidden. */}
                 <SettingsDisclosure
                     id="storage.backup-options"
-                    title="File name & attachments"
-                    summary={`${backupFileName(cfg.backupFileBase)}, ${cfg.includeAttachments ? 'images and files included' : 'messages only'}`}
+                    title={t('File name & attachments')}
+                    summary={(cfg.includeAttachments ? t('{backupFileName}, images and files included', { backupFileName: backupFileName(cfg.backupFileBase) }) : t('{backupFileName}, messages only', { backupFileName: backupFileName(cfg.backupFileBase) }))}
                     icon={<FileCog size={15} />}
                     labels={['Include images & files', 'Filename']}
                 >
                     <div className="space-y-4 pt-2 pb-1">
                         {/* Filename */}
                         <div>
-                            <label className="text-[12px] font-bold" style={{ color: 'var(--cl-muted)' }}>Filename</label>
+                            <label className="text-[12px] font-bold" style={{ color: 'var(--cl-muted)' }}>{t('Filename')}</label>
                             <div className="mt-1.5 space-y-1.5">
                                 <ClInput
                                     type="text"
@@ -795,7 +782,7 @@ export const BackupSection: React.FC = () => {
                                     style={{ width: '100%' }}
                                 />
                                 <p className="text-[11px]" style={{ color: 'var(--cl-faint)' }}>
-                                    One file, kept up to date: <span className="font-mono" style={{ color: 'var(--cl-muted)' }}>{backupFileName(cfg.backupFileBase)}</span>
+                                    {tx('One file, kept up to date: <span>{backupFileName}</span>', { backupFileName: backupFileName(cfg.backupFileBase) }, { span: (chunks) => <span className="font-mono" style={{ color: 'var(--cl-muted)' }}>{chunks}</span> })}
                                 </p>
                             </div>
                         </div>
@@ -804,14 +791,14 @@ export const BackupSection: React.FC = () => {
                         <div className="rounded-xl overflow-hidden" style={{ border: '1px solid var(--cl-border)', background: 'rgb(var(--cl-shade-rgb) / .1)' }}>
                             <div className="flex items-center gap-3 px-3.5 py-3">
                                 <ImageIcon size={15} style={{ color: 'var(--cl-faint)', flexShrink: 0 }} />
-                                <span className="text-[13px] flex-1" style={{ color: 'var(--cl-muted)' }}>Include images &amp; files</span>
+                                <span className="text-[13px] flex-1" style={{ color: 'var(--cl-muted)' }}>{t('Include images & files')}</span>
                                 <ClToggle checked={cfg.includeAttachments} onChange={v => persist({ includeAttachments: v })} />
                             </div>
                             <AnimatePresence initial={false}>
                                 {cfg.includeAttachments && (
                                     <motion.div {...reveal} className="overflow-hidden">
                                         <div className="px-3.5 pb-3.5 flex items-center gap-3">
-                                            <span className="text-[12px] flex-1" style={{ color: 'var(--cl-faint)' }}>Skip files larger than</span>
+                                            <span className="text-[12px] flex-1" style={{ color: 'var(--cl-faint)' }}>{t('Skip files larger than')}</span>
                                             <ClSelect<AttachmentCapKey>
                                                 value={bytesToCapKey(cfg.maxAttachmentBytes)}
                                                 onChange={k => persist({ maxAttachmentBytes: ATTACHMENT_CAPS[k].bytes })}
@@ -831,14 +818,11 @@ export const BackupSection: React.FC = () => {
                 {damagedCount > 0 && (
                     <div className="rounded-xl px-3.5 py-3 text-[12.5px] leading-relaxed" role="status" style={{ border: '1px solid var(--cl-border)', background: 'var(--cl-raise)', color: 'var(--cl-muted)' }}>
                         <div className="font-bold" style={{ color: 'var(--cl-text)' }}>
-                            {damagedCount} item{damagedCount === 1 ? '' : 's'} on this device couldn’t be read
-                        </div>
+                            {t('{damagedCount, plural, one {# item on this device couldn’t be read} other {# items on this device couldn’t be read}}', { damagedCount })}</div>
                         <p style={{ margin: '4px 0 0' }}>
-                            This usually follows a crash or a power loss. Backups still run and keep your previous backup’s copy of {damagedCount === 1 ? 'it' : 'them'}.
-                            To get {damagedCount === 1 ? 'it' : 'them'} back, restore from your backup; Cipherline asks before removing anything.
-                        </p>
+                            {t('{damagedCount, plural, one {This usually follows a crash or a power loss. Backups still run and keep your previous backup’s copy of it. To get it back, restore from your backup; Cipherline asks before removing anything.} other {This usually follows a crash or a power loss. Backups still run and keep your previous backup’s copy of them. To get them back, restore from your backup; Cipherline asks before removing anything.}}', { damagedCount })}</p>
                         <div className="mt-2">
-                            <ClButton variant="ghost" size="sm" onClick={() => { void onRemoveDamaged(); }} disabled={busy !== null}>Remove damaged items…</ClButton>
+                            <ClButton variant="ghost" size="sm" onClick={() => { void onRemoveDamaged(); }} disabled={busy !== null}>{t('Remove damaged items…')}</ClButton>
                         </div>
                     </div>
                 )}
@@ -851,23 +835,21 @@ export const BackupSection: React.FC = () => {
                         loading={busy === 'backup'}
                     >
                         <Upload size={15} />
-                        {busy === 'backup' ? (progressLabel || 'Backing up…') : 'Back up now'}
+                        {busy === 'backup' ? (progressLabel || t('Backing up…')) : t('Back up now')}
                     </ClButton>
                     {linked.linked && (
                         <ClButton variant="ghost" onClick={() => { void startRestore('drive'); }} disabled={busy !== null}>
-                            <Download size={14} /> Restore from Drive
-                        </ClButton>
+                            <Download size={14} /> {' '}{t('Restore from Drive')}</ClButton>
                     )}
                     <ClButton variant="ghost" onClick={() => { void startRestore('local'); }} disabled={busy !== null}>
-                        <FolderOpen size={14} /> Restore from file
-                    </ClButton>
+                        <FolderOpen size={14} /> {' '}{t('Restore from file')}</ClButton>
                 </div>
 
                 {/* Progress / attachments */}
                 <AnimatePresence>
                     {busy && progress?.attachments && (
                         <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="text-[11.5px] flex items-center gap-1.5" style={{ color: 'var(--cl-lume-text)', opacity: .8 }}>
-                            <Loader2 size={12} className="animate-spin" /> Bundling attachments {progress.attachments.done}/{progress.attachments.total}
+                            <Loader2 size={12} className="animate-spin" /> {' '}{t('Bundling attachments {done}/{total}', { done: progress.attachments.done, total: progress.attachments.total })}
                         </motion.div>
                     )}
                 </AnimatePresence>
@@ -882,8 +864,8 @@ export const BackupSection: React.FC = () => {
                             <Clock size={15} style={{ color: 'var(--cl-muted)' }} />
                         </div>
                         <div className="flex-1 min-w-0">
-                            <div className="text-[13.5px] font-medium" style={{ color: 'var(--cl-text)' }}>Automatic backups</div>
-                            <div className="text-[11.5px]" style={{ color: 'var(--cl-faint)' }}>Last backup: {fmtTime(lastBackup)}</div>
+                            <div className="text-[13.5px] font-medium" style={{ color: 'var(--cl-text)' }}>{t('Automatic backups')}</div>
+                            <div className="text-[11.5px]" style={{ color: 'var(--cl-faint)' }}>{t('Last backup: {lastBackup}', { lastBackup: fmtTime(lastBackup) })}</div>
                         </div>
                         <ClToggle checked={cfg.enabled} onChange={v => handleToggleAuto(v)} />
                     </div>
@@ -894,9 +876,9 @@ export const BackupSection: React.FC = () => {
                                     {wantLocal && (
                                         <div>
                                             <div className="flex items-center justify-between mb-1">
-                                                <label className="text-[11px] flex items-center gap-1.5" style={{ color: 'var(--cl-faint)' }}><Folder size={11} /> Local folder</label>
+                                                <label className="text-[11px] flex items-center gap-1.5" style={{ color: 'var(--cl-faint)' }}><Folder size={11} /> {' '}{t('Local folder')}</label>
                                                 <span className="text-[10.5px]" style={{ color: 'var(--cl-faint)' }}>
-                                                    Last: {fmtTime(stamps.local?.at ?? null)}{stamps.local?.bytes ? ` · ${fmtBytes(stamps.local.bytes)}` : ''}
+                                                    {(stamps.local?.bytes ? t('Last: {time} · {bytes}', { time: fmtTime(stamps.local?.at ?? null), bytes: fmtBytes(stamps.local.bytes) }) : t('Last: {time}', { time: fmtTime(stamps.local?.at ?? null) }))}
                                                 </span>
                                             </div>
                                             <ClSelect<IntervalKey>
@@ -912,7 +894,7 @@ export const BackupSection: React.FC = () => {
                                             <div className="flex items-center justify-between mb-1">
                                                 <label className="text-[11px] flex items-center gap-1.5" style={{ color: 'var(--cl-faint)' }}><GoogleMark size={11} /> Google Drive</label>
                                                 <span className="text-[10.5px]" style={{ color: 'var(--cl-faint)' }}>
-                                                    Last: {fmtTime(stamps.drive?.at ?? null)}{stamps.drive?.bytes ? ` · ${fmtBytes(stamps.drive.bytes)}` : ''}
+                                                    {(stamps.drive?.bytes ? t('Last: {time} · {bytes}', { time: fmtTime(stamps.drive?.at ?? null), bytes: fmtBytes(stamps.drive.bytes) }) : t('Last: {time}', { time: fmtTime(stamps.drive?.at ?? null) }))}
                                                 </span>
                                             </div>
                                             <ClSelect<IntervalKey>
@@ -921,13 +903,12 @@ export const BackupSection: React.FC = () => {
                                                 options={INTERVAL_OPTIONS}
                                                 style={{ width: '100%' }}
                                             />
-                                            <p className="text-[10.5px] mt-1" style={{ color: 'var(--cl-faint)' }}>Uploads the whole file each time — weekly is a sensible default for large backups.</p>
+                                            <p className="text-[10.5px] mt-1" style={{ color: 'var(--cl-faint)' }}>{t('Uploads the whole file each time — weekly is a sensible default for large backups.')}</p>
                                         </div>
                                     )}
                                     {!destinationsReady && (
                                         <div className="flex items-center gap-1.5 text-[11.5px]" style={{ color: 'var(--cl-glow-text)' }}>
-                                            <AlertTriangle size={12} /> Pick a destination above for scheduled backups to run.
-                                        </div>
+                                            <AlertTriangle size={12} /> {' '}{t('Pick a destination above for scheduled backups to run.')}</div>
                                     )}
                                 </div>
                             </motion.div>

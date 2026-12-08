@@ -17,6 +17,7 @@
 
 import { Permissions, hasPermission } from '@cipherline/shared';
 import { apiPath } from './apiPath';
+import { t } from '../i18n';
 
 export type DisconnectTarget =
     | { kind: 'huddle'; callId: string }
@@ -54,9 +55,9 @@ export function canOfferDisconnect(i: OfferDisconnectInput): boolean {
 export function disconnectConfirmCopy(displayName: string): { title: string; message: string; confirmLabel: string } {
     const name = displayName.trim() || 'this member';
     return {
-        title: `Disconnect ${name}?`,
-        message: `Disconnect ${name} from the call?`,
-        confirmLabel: 'Disconnect',
+        title: t('Disconnect {name}?', { name }),
+        message: t('Disconnect {name} from the call?', { name }),
+        confirmLabel: t('Disconnect'),
     };
 }
 
@@ -88,9 +89,9 @@ export function disconnectErrorToast(err: unknown): { kind: 'error'; title: stri
     const msg = (err as { response?: { data?: { message?: unknown } } } | null)?.response?.data?.message;
     return {
         kind: 'error',
-        title: "Couldn't disconnect them",
+        title: t('Couldn\'t disconnect them'),
         message: typeof msg === 'string' && msg
             ? msg
-            : 'The request was rejected - they may have left the call already.',
+            : t('The request was rejected - they may have left the call already.'),
     };
 }

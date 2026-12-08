@@ -23,6 +23,12 @@
 :root[data-a11y-font="atkinson"]{--cl-font-body:'Cipherline Atkinson Hyperlegible','Nunito',sans-serif;--cl-font-display:'Cipherline Atkinson Hyperlegible','Fredoka',sans-serif}
 :root[data-a11y-font="lexend"]{--cl-font-body:'Cipherline Lexend','Nunito',sans-serif;--cl-font-display:'Cipherline Lexend','Fredoka',sans-serif}
 :root[data-a11y-font="opendyslexic"]{--cl-font-body:'Cipherline OpenDyslexic','Nunito',sans-serif;--cl-font-display:'Cipherline OpenDyslexic','Fredoka',sans-serif}
+/* The design-system kit (cl-kit.css, generated, do not hand-edit) names its faces through its own
+   --body / --display tokens, hard-set to Nunito / Fredoka. Without this, every kit primitive (ClButton
+   caps such as the profile card's "Edit profile", inputs, toggles, segmented controls) stayed in Nunito
+   while the text around it switched to the chosen font. Same specificity as the rules above, so it
+   beats the kit's plain :root. */
+:root[data-a11y-font="atkinson"],:root[data-a11y-font="lexend"],:root[data-a11y-font="opendyslexic"]{--body:var(--cl-font-body);--display:var(--cl-font-display)}
 :root[data-a11y-font="atkinson"] .font-sans,:root[data-a11y-font="lexend"] .font-sans,:root[data-a11y-font="opendyslexic"] .font-sans{font-family:var(--cl-font-body)}
 :root[data-a11y-font="atkinson"] .font-display,:root[data-a11y-font="lexend"] .font-display,:root[data-a11y-font="opendyslexic"] .font-display{font-family:var(--cl-font-display)}
 /* Message text that sets no face of its own inherits the app body font; a message
@@ -67,6 +73,12 @@
 
 /* ── Settings → Accessibility controls (components/settings/panes/ReadabilityCards.tsx) ── */
 .a11y-rc{flex-wrap:wrap;justify-content:flex-end}
+/* A choice too wide to sit beside its label (a long language, three options) moves to its own line,
+   right-aligned, instead of squeezing the label column to a few letters (2026-11-29, i18n). */
+.a11y-row{flex-wrap:wrap}
+.a11y-row .sd-rl{flex:1 1 160px}
+.a11y-row .a11y-rc{flex:0 1 auto;max-width:100%;margin-left:auto}
+.a11y-choice{max-width:100%}
 .a11y-row--stack{flex-wrap:wrap}
 .a11y-row--stack .sd-rl{flex:1 1 60%}
 .a11y-row--stack .sd-rc{flex:1 1 100%;justify-content:flex-start;padding-left:50px}

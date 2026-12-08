@@ -9,6 +9,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { NSFW_CLASS_NAMES } from '../utils/explicitBlur/classifier';
 import type { WorkerReply, WorkerRequest } from '../utils/explicitBlur/protocol';
+import { labelFor } from '../utils/explicitBlur/sharedAssets';
 
 const calls = vi.hoisted(() => ({ order: [] as string[] }));
 const tf = vi.hoisted(() => {
@@ -18,6 +19,7 @@ const tf = vi.hoisted(() => {
         setBackend: vi.fn(async (_b: string) => true),
         ready: vi.fn(async () => {}),
         zeros: vi.fn(() => ({ dispose: vi.fn() })),
+        reverse: vi.fn((_t: unknown, _axis: number) => ({ mirrored: true, dispose: vi.fn() })),
         browser: { fromPixels: vi.fn(() => ({ dispose: vi.fn() })) },
         env: () => ({
             set: (k: string, v: boolean) => { flags[k] = v; },
@@ -63,7 +65,7 @@ beforeEach(async () => {
     glRenderer = 'NVIDIA GeForce RTX 2060/PCIe/SSE2'; failIfCaveatSeen = undefined;
     tf.flags.WASM_HAS_SIMD_SUPPORT = true; tf.flags.WASM_HAS_MULTITHREAD_SUPPORT = true;
     tf.setBackend.mockReset(); tf.setBackend.mockImplementation(async (b: string) => { calls.order.push(`backend:${b}`); return true; });
-    tf.zeros.mockClear(); tf.browser.fromPixels.mockClear();
+    tf.zeros.mockClear(); tf.reverse.mockClear(); tf.browser.fromPixels.mockClear();
     wasm.setWasmPaths.mockReset(); wasm.setWasmPaths.mockImplementation(() => { calls.order.push('paths'); });
     model.load.mockReset(); model.load.mockImplementation(async () => {});
     model.classify.mockReset(); model.classify.mockImplementation(async () => PREDS);
@@ -248,5 +250,59 @@ describe('D2 + privacy: the WASM binaries come from the bundled, same-origin fol
         expect(wasm.setWasmPaths).not.toHaveBeenCalled();
         expect(backendsTried()).toEqual(['cpu']);
         expect(sent[0]).toMatchObject({ type: 'ready', backend: 'cpu' });
+    });
+});
+
+describe('second look at a borderline hit (the cat-GIF false positive)', () => {
+    const preds = (Porn: number, Hentai = 0, Sexy = 0) => {
+        const m: Record<string, number> = { Drawing: 0, Hentai, Neutral: Math.max(0, 1 - Porn - Hentai - Sexy), Porn, Sexy };
+        return NSFW_CLASS_NAMES.map(className => ({ className, probability: m[className] }));
+    };
+    /** Classify one bitmap with the model answering `first`, then `mirrored`; returns the scores the worker sent back. */
+    async function run(first: ReturnType<typeof preds>, mirrored: ReturnType<typeof preds> | Error) {
+        model.classify.mockReset();
+        send(INIT);
+        send({ type: 'warm', id: 1 });
+        await settle(); await settle();
+        model.classify.mockReset();
+        model.classify.mockImplementationOnce(async () => first);
+        model.classify.mockImplementationOnce(async () => { if (mirrored instanceof Error) throw mirrored; return mirrored; });
+        send({ type: 'classify', id: 2, bitmap: bitmap() });
+        await settle(); await settle();
+        const r = sent.find(m => m.type === 'result') as Extract<WorkerReply, { type: 'result' }>;
+        const get = (n: typeof NSFW_CLASS_NAMES[number]) => r.scores[NSFW_CLASS_NAMES.indexOf(n)];
+        return labelFor({ Drawing: get('Drawing'), Hentai: get('Hentai'), Neutral: get('Neutral'), Porn: get('Porn'), Sexy: get('Sexy') });
+    }
+
+    it('false positive: a cat frame the mirrored look disagrees with is not labelled', async () => {
+        // Measured on the shipped model: one crop of the reported GIF scored 0.62, other views of it 0.07 and below.
+        expect(await run(preds(0.62, 0, 0.03), preds(0.07, 0, 0.02))).toBeNull();
+        expect(tf.reverse).toHaveBeenCalledWith(expect.anything(), 1); // mirrored left-right
+    });
+
+    it('true positive: a borderline hit that both looks agree on stays explicit', async () => {
+        expect(await run(preds(0.65, 0, 0.2), preds(0.5, 0, 0.3))).toBe('explicit');
+    });
+
+    it('true positive: drawn content (Hentai) is confirmed the same way', async () => {
+        expect(await run(preds(0.05, 0.55), preds(0.05, 0.5))).toBe('explicit');
+    });
+
+    it('true positive: a confident hit gets no second look at all', async () => {
+        expect(await run(preds(0.8), preds(0))).toBe('explicit');
+        expect(tf.reverse).not.toHaveBeenCalled();
+    });
+
+    it('below the explicit bar nothing changes: suggestive by Sexy alone keeps its label', async () => {
+        expect(await run(preds(0.31, 0, 0.5), preds(0))).toBe('suggestive');
+        expect(tf.reverse).not.toHaveBeenCalled();
+    });
+
+    it('an unconfirmed explicit hit with a lot of Sexy is still suggestive', async () => {
+        expect(await run(preds(0.5, 0, 0.45), preds(0.2, 0, 0.45))).toBe('suggestive');
+    });
+
+    it('a second look that fails keeps the first verdict', async () => {
+        expect(await run(preds(0.6), new Error('boom'))).toBe('explicit');
     });
 });

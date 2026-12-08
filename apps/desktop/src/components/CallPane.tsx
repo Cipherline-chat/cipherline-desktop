@@ -72,6 +72,7 @@ import { reportBeta } from '../utils/betaDiagnostics/reporter';
 import { logCallEvent } from '../utils/callEventLog';
 import { errorNameOf } from '../utils/betaDiagnostics/sanitize';
 import { announceCallConnected } from '../utils/milestones';
+import * as i18n from '../i18n';
 
 /**
  * Bridge: attaches the CipherlineVoiceProcessor to the mic track as soon as
@@ -812,7 +813,7 @@ export const CallPane = ({
         noteBetaCallEnd('error');
         const errName = errorNameOf(err);
         reportBeta('call_join_failed', { stage: errName === 'NotAllowedError' ? 'permission' : stage, ...(errName ? { name: errName } : {}) });
-        toast.push({ kind: 'error', title: failureTitleRef.current ?? 'Call connection failed', message });
+        toast.push({ kind: 'error', title: failureTitleRef.current ?? i18n.t('Call connection failed'), message });
         // stableOnLeave, not onDisconnect: this runs from a mount-time timer,
         // and the render-time closure it would capture is the FIRST render's.
         stableOnLeave();
@@ -832,7 +833,7 @@ export const CallPane = ({
         if (hasConnectedRef.current) reportBeta('call_e2ee_error', { stage: 'activation', reason: failure.kind });
         else reportBeta('call_join_failed', { stage: 'e2ee_key', reason: failure.kind });
         console.error('[CallPane] E2EE activation failed — leaving the call rather than continuing unencrypted:', failure);
-        toast.push({ kind: 'error', title: 'Call not encrypted', message: describeE2EEActivationFailure(failure) });
+        toast.push({ kind: 'error', title: i18n.t('Call not encrypted'), message: describeE2EEActivationFailure(failure) });
         stableOnLeave();
     };
     useEffect(() => {
@@ -845,7 +846,7 @@ export const CallPane = ({
             // outright, which no amount of retrying fixes client-side (see
             // livekit.prod.yaml's `turn:` block for the server-side TURN
             // fallback this hints at, when the server has it configured).
-            failConnection("Couldn't connect — check your network and try again. If you're on a restrictive network (corporate/hotel Wi-Fi, some VPNs), it may be blocking the call's connection.", 'ice');
+            failConnection(i18n.t('Couldn\'t connect — check your network and try again. If you\'re on a restrictive network (corporate/hotel Wi-Fi, some VPNs), it may be blocking the call\'s connection.'), 'ice');
         }, CONNECT_TIMEOUT_MS);
         return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -872,14 +873,14 @@ export const CallPane = ({
                 toast.push(active ? {
                     key: 'call-ns-auto-bypass', // paused <-> resumed replace each other; never stack
                     kind: 'warning',
-                    title: 'Noise suppression paused',
-                    message: 'Your device is under heavy load — background noise may come through until it recovers.',
+                    title: i18n.t('Noise suppression paused'),
+                    message: i18n.t('Your device is under heavy load — background noise may come through until it recovers.'),
                     durationMs: 0, // sticky while active
                 } : {
                     key: 'call-ns-auto-bypass',
                     kind: 'success',
-                    title: 'Noise suppression resumed',
-                    message: 'Back to normal.',
+                    title: i18n.t('Noise suppression resumed'),
+                    message: i18n.t('Back to normal.'),
                 });
             },
             // Once per call (the handler is created once per pane; see nsUnavailableNotice).
@@ -896,8 +897,8 @@ export const CallPane = ({
                 toast.push({
                     key: 'call-audio-fallback', // "for the rest of this call" notices: the newest replaces the last
                     kind: 'info',
-                    title: 'Switched to Light noise suppression',
-                    message: 'Your PC is too busy to run Strong noise suppression smoothly, so Light is on for the rest of this call. Pick a mode in Settings to change it.',
+                    title: i18n.t('Switched to Light noise suppression'),
+                    message: i18n.t('Your PC is too busy to run Strong noise suppression smoothly, so Light is on for the rest of this call. Pick a mode in Settings to change it.'),
                 });
             },
             onEngineFallback: () => {
@@ -905,8 +906,8 @@ export const CallPane = ({
                 toast.push({
                     key: 'call-audio-fallback', // "for the rest of this call" notices: the newest replaces the last
                     kind: 'info',
-                    title: 'Switched to basic audio processing',
-                    message: 'The audio engine hit a problem, so a simpler chain is on for the rest of this call. Your voice kept going the whole time.',
+                    title: i18n.t('Switched to basic audio processing'),
+                    message: i18n.t('The audio engine hit a problem, so a simpler chain is on for the rest of this call. Your voice kept going the whole time.'),
                 });
             },
             onNativeFallback: ({ reason }) => {
@@ -914,8 +915,8 @@ export const CallPane = ({
                 toast.push({
                     key: 'call-audio-fallback', // "for the rest of this call" notices: the newest replaces the last
                     kind: 'info',
-                    title: 'Strong has switched to Light',
-                    message: 'This PC could not keep up with Strong, so Light is on for the rest of this call. Your voice kept going the whole time.',
+                    title: i18n.t('Strong has switched to Light'),
+                    message: i18n.t('This PC could not keep up with Strong, so Light is on for the rest of this call. Your voice kept going the whole time.'),
                 });
             },
             onAudioRender: ({ underrunMs, underrunEvents, windowS, ns }) => {
@@ -931,11 +932,11 @@ export const CallPane = ({
                 snoozeNoisePrompt(now);
                 toast.push({
                     kind: 'info',
-                    title: 'Lots of background noise',
-                    message: "There's a lot of background noise. Switch to Strong noise suppression?",
+                    title: i18n.t('Lots of background noise'),
+                    message: i18n.t('There\'s a lot of background noise. Switch to Strong noise suppression?'),
                     durationMs: 20000,
                     action: {
-                        label: 'Switch',
+                        label: i18n.t('Switch'),
                         onClick: () => {
                             voice?.setNoiseSuppression(true);
                             voice?.setNoiseSuppressionMode('strong');
@@ -1223,8 +1224,7 @@ export const CallPane = ({
     if (!token || !livekitUrl) {
         return (
             <div className="w-full h-full bg-cl-abyss flex items-center justify-center text-slate-500 font-medium text-sm animate-pulse">
-                Initializing Call Session...
-            </div>
+                {i18n.t('Initializing Call Session...')}</div>
         );
     }
 

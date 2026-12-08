@@ -40,6 +40,7 @@ import { serverOrderIndex } from './messageOrder';
 import { frankingFieldsAfterEdit, withoutFranking } from './franking';
 import { withEditFont } from './formatting/messageFont';
 import { isEmbedsOnlyEdit, withEditCardStyle, withEditEmbeds } from '@cipherline/shared';
+import * as i18n from '../i18n';
 
 export type ThreadMap = messageStore.ThreadMap;
 /** One stored DM row (the shape the thread arrays hold). */
@@ -109,10 +110,10 @@ export function conversationBindingMismatch(bound: string | undefined | null, de
 export function placeholderText(reason: unknown): string {
     // F1: decrypted, but claimed to come from this account and not from any
     // device this install knows as the user's own (utils/selfSenderTrust.ts).
-    if (reason === 'unverified_own_device') return 'A message from a device not confirmed as yours wasn’t shown';
+    if (reason === 'unverified_own_device') return i18n.t('A message from a device not confirmed as yours wasn’t shown');
     return typeof reason === 'string' && NOT_SHOWABLE_REASONS.has(reason)
-        ? 'A message couldn’t be shown'
-        : 'A message couldn’t be decrypted on this device';
+        ? i18n.t('A message couldn’t be shown')
+        : i18n.t('A message couldn’t be decrypted on this device');
 }
 
 /**

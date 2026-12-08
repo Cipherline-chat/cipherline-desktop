@@ -23,6 +23,7 @@ import { useContextMenu } from './useContextMenu';
 import type { ContextMenuItem } from '../components/primitives/ContextMenu';
 import { unreadConversationIds, type ConversationScope } from '../utils/markAllRead';
 import type { CountMap } from '../utils/unreadBadges';
+import { t } from '../i18n';
 
 export interface ConversationRailMenuArgs {
     unreadCounts: CountMap;
@@ -42,8 +43,8 @@ export interface RailTileMenuProps {
 }
 
 const MENU_TITLE: Record<ConversationScope, string> = {
-    dm: 'Direct messages',
-    group: 'Group chats',
+    get dm() { return t('Direct messages'); },
+    get group() { return t('Group chats'); },
 };
 
 /** Pure: the menu rows for one button. Exported for tests. */
@@ -58,7 +59,7 @@ export function buildConversationRailMenuItems(p: {
     return [
         {
             icon: React.createElement(CheckCheck),
-            label: 'Mark all as read',
+            label: t('Mark all as read'),
             // Same wording style as the server rail's disabled "Mark as Read",
             // plus a visible reason so a greyed row never reads as broken.
             accessory: has ? String(p.unreadCount) : 'All caught up',
@@ -68,8 +69,8 @@ export function buildConversationRailMenuItems(p: {
         { divider: true },
         // Each button offers only its OWN kind of create.
         p.scope === 'dm'
-            ? { icon: React.createElement(MessageSquarePlus), label: 'New message', onSelect: p.onNewDM }
-            : { icon: React.createElement(Users), label: 'New group chat', onSelect: p.onNewGroup },
+            ? { icon: React.createElement(MessageSquarePlus), label: t('New message'), onSelect: p.onNewDM }
+            : { icon: React.createElement(Users), label: t('New group chat'), onSelect: p.onNewGroup },
     ];
 }
 

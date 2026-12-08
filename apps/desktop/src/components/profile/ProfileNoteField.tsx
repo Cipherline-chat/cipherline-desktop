@@ -2,6 +2,7 @@ import React, { useState, useSyncExternalStore } from 'react';
 import { Lock, NotebookPen } from 'lucide-react';
 import { NOTE_MAX, getNotes, noteOf, setNote, subscribeNotes } from '../../utils/profileNotes';
 import '../../styles/profile-card.css';
+import { t } from '../../i18n';
 
 /**
  * A private note on someone, visible only to you. Saved on this device
@@ -23,18 +24,18 @@ export const ProfileNoteField: React.FC<{ userId: string; className?: string }> 
             <button
                 type="button" className={`pcd-note-add${className ? ` ${className}` : ''}`} onClick={(e) => { e.stopPropagation(); setOpen(true); }}
                 data-testid="profile-note-add"
-            ><NotebookPen size={13} aria-hidden="true" /><span>Add a private note</span></button>
+            ><NotebookPen size={13} aria-hidden="true" /><span>{t('Add a private note')}</span></button>
         );
     }
     return (
         <section className={`pcd-sec${className ? ` ${className}` : ''}`} data-testid="profile-note">
             <div className="pcd-sec-head">
-                <h3 className="pcd-sec-title">Private note <Lock size={11} aria-label="Only you can see this" /></h3>
+                <h3 className="pcd-sec-title">{t('Private note')}{' '}<Lock size={11} aria-label={t('Only you can see this')} /></h3>
             </div>
             <textarea
                 value={draft} maxLength={NOTE_MAX} rows={3} autoFocus={open && !saved}
-                aria-label="Private note. Only you can see this."
-                placeholder="Only you can see this"
+                aria-label={t('Private note. Only you can see this.')}
+                placeholder={t('Only you can see this')}
                 onChange={(e) => setDraft(e.target.value)}
                 onBlur={commit}
                 onKeyDown={(e) => {
@@ -44,7 +45,7 @@ export const ProfileNoteField: React.FC<{ userId: string; className?: string }> 
                 className="pcd-note-input"
                 data-testid="profile-note-input"
             />
-            <p className="pcd-note-meta">{draft.length}/{NOTE_MAX} · encrypted on your devices, never on our servers</p>
+            <p className="pcd-note-meta">{t('{count}/{NOTE_MAX} · encrypted on your devices, never on our servers', { count: draft.length, NOTE_MAX })}</p>
         </section>
     );
 };

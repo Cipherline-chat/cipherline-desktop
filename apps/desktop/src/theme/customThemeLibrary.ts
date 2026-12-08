@@ -27,6 +27,7 @@ import { cleanThemeName, normalizeCustomTheme, type CustomThemeDef, type StoredC
 import { writeActiveThemeMirror } from './activeThemeMirror';
 import { getActiveCustomThemeId, getTheme, setCustomTheme, setThemePreference } from './engine';
 import { randomHex } from '../utils/randomId';
+import * as i18n from '../i18n';
 
 /** The library changed under the UI (a sync pull, a restore): re-read, do NOT publish. */
 export const CUSTOM_THEMES_CHANGED_EVENT = 'cipherline:custom-themes-changed';
@@ -168,7 +169,7 @@ export function useCustomThemes(userId: string | null | undefined): CustomThemeL
         if (!src) return null;
         const { id: _drop, ...def } = src;
         void _drop;
-        return create({ ...def, name: `${def.name.slice(0, 33)} copy` });
+        return create({ ...def, name: i18n.t('{defName} copy', { defName: def.name.slice(0, 33) }) });
     }, [userId, create]);
 
     const remove = useCallback((id: string): boolean => {

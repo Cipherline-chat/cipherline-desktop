@@ -4,6 +4,7 @@ import {
     canOpenServerSettings,
     canCreateInvite,
     serverSettingsTabVisibility,
+    insightsSections,
     type ServerSettingsTab,
 } from './serverSettingsAccess';
 
@@ -91,19 +92,28 @@ describe('the entry point and the tabs cannot disagree', () => {
 });
 
 describe('serverSettingsTabVisibility', () => {
-    it('has no "My activity" tab (it is the server menu\'s "Leaderboard & my activity" page), so an ordinary member has no settings entry', () => {
+    it('has no "My activity" tab (it is the server menu\'s "Leaderboard" page), so an ordinary member has no settings entry', () => {
         expect('activity' in serverSettingsTabVisibility(0n, NOT_OWNER)).toBe(false);
         expect('activity' in serverSettingsTabVisibility(0n, true)).toBe(false);
         expect(canOpenServerSettings(DEFAULT_EVERYONE_PERMISSIONS, NOT_OWNER)).toBe(false);
     });
 
-    it('Insights (the activity heatmap) follows VIEW_AUDIT_LOG exactly, like the API gate', () => {
+    it('Insights & activity opens for either half: the heatmap (VIEW_AUDIT_LOG) or the leaderboard & levels (MANAGE_SERVER)', () => {
         expect(serverSettingsTabVisibility(Permissions.VIEW_AUDIT_LOG, NOT_OWNER).insights).toBe(true);
+        expect(serverSettingsTabVisibility(Permissions.MANAGE_SERVER, NOT_OWNER).insights).toBe(true);
         expect(serverSettingsTabVisibility(Permissions.ADMINISTRATOR, NOT_OWNER).insights).toBe(true);
         expect(serverSettingsTabVisibility(0n, true).insights).toBe(true);
-        // A write right does not imply the read-only oversight page, and an ordinary member never sees it.
-        expect(serverSettingsTabVisibility(Permissions.MANAGE_SERVER, NOT_OWNER).insights).toBe(false);
+        expect(serverSettingsTabVisibility(Permissions.KICK_MEMBERS | Permissions.BAN_MEMBERS, NOT_OWNER).insights).toBe(false);
         expect(serverSettingsTabVisibility(DEFAULT_EVERYONE_PERMISSIONS, NOT_OWNER).insights).toBe(false);
+        expect('leaderboard' in serverSettingsTabVisibility(0n, true)).toBe(false);
+    });
+
+    it('each half of Insights & activity keeps its own gate, exactly the API\'s', () => {
+        expect(insightsSections(Permissions.VIEW_AUDIT_LOG, NOT_OWNER)).toEqual({ activity: true, leaderboard: false });
+        expect(insightsSections(Permissions.MANAGE_SERVER, NOT_OWNER)).toEqual({ activity: false, leaderboard: true });
+        expect(insightsSections(Permissions.ADMINISTRATOR, NOT_OWNER)).toEqual({ activity: true, leaderboard: true });
+        expect(insightsSections(0n, true)).toEqual({ activity: true, leaderboard: true });
+        expect(insightsSections(DEFAULT_EVERYONE_PERMISSIONS, NOT_OWNER)).toEqual({ activity: false, leaderboard: false });
     });
 
     it('gives the owner every tab', () => {

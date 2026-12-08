@@ -8,6 +8,7 @@ import {
     LINK_PLATFORMS, PLATFORM_RULES, PROFILE_LINKS_MAX, checkLinkInput, detectPlatform, displayHandle, platformLabel,
     type LinkPlatform, type ProfileLink,
 } from '../../../utils/profileLinks';
+import { t } from '../../../i18n';
 
 /**
  * Links editor (round 2, owner: "the UI just kinda sucks"): one combined
@@ -64,7 +65,7 @@ export const ProfileLinksEditor: React.FC<{
     const pick = (p: LinkPlatform) => { setPlatform(p); setPicking(false); setTried(false); inputRef.current?.focus(); };
 
     const chips = links.map((l) => ({
-        key: `${l.platform}:${l.handle}`, name: `${platformLabel(l.platform)} link ${displayHandle(l)}`,
+        key: `${l.platform}:${l.handle}`, name: t('{platformLabel} link {l}', { platformLabel: platformLabel(l.platform), l: displayHandle(l) }),
         icon: <ProfileLinkIcon platform={l.platform} size={14} />, label: displayHandle(l),
     }));
 
@@ -72,13 +73,13 @@ export const ProfileLinksEditor: React.FC<{
         <div className="ps-linked" data-testid="links-editor">
             {steam && <SteamLinkRow {...steam} disabled={disabled || steam.disabled} />}
             <ReorderChips
-                items={chips} disabled={disabled} label={`Your links, ${links.length} of ${PROFILE_LINKS_MAX}`}
+                items={chips} disabled={disabled} label={t('Your links, {count} of {PROFILE_LINKS_MAX}', { count: links.length, PROFILE_LINKS_MAX })}
                 onMove={(a, b) => onChange(moveItem(links, a, b))}
                 onRemove={(i) => onChange(links.filter((_, k) => k !== i))}
             />
             <div className="ps-combo" data-invalid={error ? 'true' : undefined} data-disabled={disabled || full ? 'true' : undefined}>
                 <button
-                    type="button" className="ps-combo-pick" aria-label={`Platform: ${platformLabel(platform)}. Change`}
+                    type="button" className="ps-combo-pick" aria-label={t('Platform: {platformLabel}. Change', { platformLabel: platformLabel(platform) })}
                     aria-expanded={picking} aria-controls={pickId} disabled={disabled || full}
                     onClick={() => setPicking((v) => !v)}
                 >
@@ -87,14 +88,14 @@ export const ProfileLinksEditor: React.FC<{
                 </button>
                 <input
                     ref={inputRef} id="pc-link-input" className="ps-combo-input" value={draft} maxLength={200}
-                    placeholder={full ? 'Remove one to add another' : `${platformLabel(platform)}: ${PLATFORM_RULES[platform].placeholder}, or paste a link`}
+                    placeholder={full ? t('Remove one to add another') : t('{platformLabel}: {placeholder}, or paste a link', { platformLabel: platformLabel(platform), placeholder: PLATFORM_RULES[platform].placeholder })}
                     disabled={disabled || full} aria-invalid={!!error} aria-describedby={msgId}
-                    aria-label={`Add a ${platformLabel(platform)} link`}
+                    aria-label={t('Add a {platformLabel} link', { platformLabel: platformLabel(platform) })}
                     onChange={(e) => onType(e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }}
                 />
                 {ready && check?.ok && (
-                    <button type="button" className="ps-combo-preview" onClick={add} aria-label={`Add ${platformLabel(platform)} ${displayHandle({ platform, handle: check.handle })}`}>
+                    <button type="button" className="ps-combo-preview" onClick={add} aria-label={t('Add {platformLabel} {displayHandle}', { platformLabel: platformLabel(platform), displayHandle: displayHandle({ platform, handle: check.handle }) })}>
                         <ProfileLinkIcon platform={platform} size={12} />
                         <span>{displayHandle({ platform, handle: check.handle })}</span>
                         <CornerDownLeft size={12} aria-hidden="true" />
@@ -103,7 +104,7 @@ export const ProfileLinksEditor: React.FC<{
                 {!ready && !draft && <span className="ps-combo-count" aria-hidden="true">{links.length}/{PROFILE_LINKS_MAX}</span>}
             </div>
             {picking && (
-                <div id={pickId} className="ps-plats" role="listbox" aria-label="Platform">
+                <div id={pickId} className="ps-plats" role="listbox" aria-label={t('Platform')}>
                     {LINK_PLATFORMS.map((p) => (
                         <button key={p} type="button" role="option" aria-selected={p === platform} className="ps-plat" onClick={() => pick(p)}>
                             <ProfileLinkIcon platform={p} size={14} /><span>{platformLabel(p)}</span>
@@ -112,7 +113,7 @@ export const ProfileLinksEditor: React.FC<{
                 </div>
             )}
             <p id={msgId} className={error ? 'ps-inline-err' : 'ps-inline-hint'} role={error ? 'alert' : undefined}>
-                {error || (links.length === 0 ? 'Paste a profile link or type a handle. Links show as unverified.' : ' ')}
+                {error || (links.length === 0 ? t('Paste a profile link or type a handle. Links show as unverified.') : ' ')}
             </p>
         </div>
     );

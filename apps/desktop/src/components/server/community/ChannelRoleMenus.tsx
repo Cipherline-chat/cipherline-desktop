@@ -5,6 +5,7 @@ import { RoleMenuView } from './RoleMenuViews';
 import { menusForChannel, type MemberMenu } from './roleMenuModel';
 import { claimRoleMenuOption, fetchMemberMenus } from './roleMenuClaim';
 import '../../../styles/mod-build3b.css';
+import { t } from '../../../i18n';
 
 const collapsed = new Set<string>();
 
@@ -47,10 +48,9 @@ export const ChannelRoleMenus: React.FC<{ serverId: string; channelId: string; t
     if (menus.length === 0) return null;
     const toggle = () => { setOpen(o => { if (o) collapsed.add(channelId); else collapsed.delete(channelId); return !o; }); };
     return (
-        <section className="mcm-chanmenus" aria-label="Role menus" data-testid="channel-role-menus">
+        <section className="mcm-chanmenus" aria-label={t('Role menus')} data-testid="channel-role-menus">
             <button type="button" className="mk-link mcm-chanmenus-toggle" aria-expanded={open} onClick={toggle}>
-                <ChevronDown size={14} aria-hidden="true" style={{ transform: open ? undefined : 'rotate(-90deg)' }} /> Pick your roles ({menus.length})
-            </button>
+                <ChevronDown size={14} aria-hidden="true" style={{ transform: open ? undefined : 'rotate(-90deg)' }} /> {' '}{t('Pick your roles ({count})', { count: menus.length })}</button>
             {open && (
                 <div className="mcm-chanmenus-body">
                     {menus.map(m => <RoleMenuView key={m.id} menu={m} busy={busy} onPick={rid => void pick(m, rid)} testId="channel-role-menu" />)}

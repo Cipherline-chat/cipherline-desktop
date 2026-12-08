@@ -18,6 +18,7 @@
  * subscription instead, and say nothing about a trial it does not show.
  */
 
+import { msg, t, tDynamic } from '../../../i18n';
 const DAY_MS = 24 * 3600_000;
 /** The base trial finalize() grants (auth.service TRIAL_DAYS). */
 export const BASE_TRIAL_DAYS = 7;
@@ -50,7 +51,7 @@ export type TrialBeat =
     }
     | { kind: 'withheld'; title: string; sub: string };
 
-const FREE_STAYS = 'When it ends, everything free stays free.';
+const FREE_STAYS = msg('When it ends, everything free stays free.');
 
 /** "sam" → "Sam" (the prototype's "Sam’s link"). */
 export function linkOwner(name: string | null | undefined): string {
@@ -71,8 +72,8 @@ function started(days: number | null, why: string, voucher: boolean, bonus: bool
     return {
         kind: 'started',
         days,
-        title: days ? `Your ${days}-day Pro trial has started.` : 'Your Pro trial has started.',
-        sub: `${why} ${FREE_STAYS}`,
+        title: days ? t('Your {days}-day Pro trial has started.', { days }) : t('Your Pro trial has started.'),
+        sub: `${why} ${tDynamic(FREE_STAYS)}`,
         voucher,
         bonus,
     };
@@ -90,20 +91,20 @@ export function decideTrialBeat(i: TrialFactsInput): TrialBeat | null {
 
     if (i.trialGranted === false) {
         // The referral acts as a voucher for a fresh trial of its own length.
-        if (refBonus) return started(bonusDays, `Started by ${who}.`, true, false);
+        if (refBonus) return started(bonusDays, t('Started by {who}.', { who }), true, false);
         return {
             kind: 'withheld',
-            title: 'Your free trial didn’t start this time.',
-            sub: 'Only a few trials can start from one network each day, and yours hit that limit. Everything free is still yours, and you can go Pro any time in Settings → Billing.',
+            title: t('Your free trial didn’t start this time.'),
+            sub: t('Only a few trials can start from one network each day, and yours hit that limit. Everything free is still yours, and you can go Pro any time in Settings → Billing.'),
         };
     }
 
     if (i.trialGranted === true) {
-        if (!refBonus) return started(BASE_TRIAL_DAYS, 'No card needed.', false, false);
+        if (!refBonus) return started(BASE_TRIAL_DAYS, t('No card needed.'), false, false);
         // finalize() reports the voucher as granted; the live end date tells.
         const left = liveDaysLeft(i.subscription, now);
         if (left !== null && left < bonusDays + BASE_TRIAL_DAYS / 2) {
-            return started(bonusDays, `Started by ${who}.`, true, false);
+            return started(bonusDays, t('Started by {who}.', { who }), true, false);
         }
         return started(BASE_TRIAL_DAYS + bonusDays, `${BASE_TRIAL_DAYS} days, plus ${bonusDays} from ${who}.`, false, true);
     }
@@ -112,7 +113,7 @@ export function decideTrialBeat(i: TrialFactsInput): TrialBeat | null {
     if (i.subscription?.status === 'trial') {
         const left = liveDaysLeft(i.subscription, now);
         const days = left !== null && left > 0 ? Math.max(1, Math.round(left)) : null;
-        return started(days, 'No card needed.', false, false);
+        return started(days, t('No card needed.'), false, false);
     }
     return null;
 }

@@ -11,6 +11,7 @@ import {
     moveFailureTitle,
     parseForceDisconnect,
     parseFromCallId,
+    runCallDestroyed,
     runForceDisconnect,
     runForceMove,
     shouldActOnPaneDisconnect,
@@ -549,5 +550,75 @@ describe('isDisplacedByOtherConnection', () => {
         undefined,
     ])('is false for %s (the server must still be told)', (reason) => {
         expect(isDisplacedByOtherConnection(reason)).toBe(false);
+    });
+});
+
+// ── huddle:call_destroyed for the call we are in (security report 2026-12-05) ─
+
+describe('call_destroyed for the active call leaves it (not just its card)', () => {
+    function make(callId: string | null = SRC) {
+        const tr = createCallTransitionTracker();
+        const calls: string[] = [];
+        const toasts: Array<{ kind: string; title: string; message: string }> = [];
+        const ports = {
+            activeCallId: () => callId,
+            leave: () => calls.push('leave'),
+            toast: (t: { kind: 'info'; title: string; message: string }) => { calls.push('toast'); toasts.push(t); },
+            playLeaveCue: () => calls.push('cue'),
+        };
+        return { tr, calls, toasts, ports };
+    }
+
+    it('in that call: leaves, plays the neutral cue, says the call ended, and marks the disconnect as expected', () => {
+        const d = make();
+        expect(runCallDestroyed({ call_id: SRC }, d.ports, d.tr)).toBe('left');
+        expect(d.calls).toEqual(['leave', 'cue', 'toast']);
+        expect(d.toasts[0]).toEqual({ kind: 'info', title: 'Call ended', message: 'The call was ended for everyone.' });
+        // The server's room delete after the grace must not read as a kick.
+        expect(d.tr.isExpectedDisconnect(SRC)).toBe(true);
+    });
+
+    it('a second copy of the event does nothing (no double leave, no second toast)', () => {
+        const d = make();
+        runCallDestroyed({ call_id: SRC }, d.ports, d.tr);
+        expect(runCallDestroyed({ call_id: SRC }, d.ports, d.tr)).toBe('already-leaving');
+        expect(d.calls.filter(c => c === 'leave')).toHaveLength(1);
+    });
+
+    it('after a force_disconnect for the same call (sent first by a current server): already handled', () => {
+        const d = make();
+        d.tr.begin({ kind: 'disconnect', fromCallId: SRC, toCallId: null });
+        expect(runCallDestroyed({ call_id: SRC }, d.ports, d.tr)).toBe('already-leaving');
+        expect(d.calls).toEqual([]);
+    });
+
+    it('a call we are not in: only the card goes (nothing else happens)', () => {
+        const d = make(DST);
+        expect(runCallDestroyed({ call_id: SRC }, d.ports, d.tr)).toBe('not-in-that-call');
+        const idle = make(null);
+        expect(runCallDestroyed({ call_id: SRC }, idle.ports, idle.tr)).toBe('not-in-that-call');
+        expect([...d.calls, ...idle.calls]).toEqual([]);
+    });
+
+    it('being moved out of a call that the move emptied: the move owns it, we do not leave', () => {
+        const d = make();
+        d.tr.begin({ kind: 'move', fromCallId: SRC, toCallId: DST });
+        expect(runCallDestroyed({ call_id: SRC }, d.ports, d.tr)).toBe('moving-away');
+        expect(d.calls).toEqual([]);
+    });
+
+    it('a move INTO this call does not shield it if it is destroyed', () => {
+        const d = make(DST);
+        d.tr.begin({ kind: 'move', fromCallId: SRC, toCallId: DST });
+        expect(runCallDestroyed({ call_id: DST }, d.ports, d.tr)).toBe('left');
+    });
+
+    it('force_disconnect reason "ended" is honoured and names who ended it', () => {
+        expect(parseForceDisconnect({ call_id: 'c', channel_id: 'h', by_name: 'Ollie', reason: 'ended' }))
+            .toEqual({ call_id: 'c', channel_id: 'h', by_name: 'Ollie', reason: 'ended' });
+        const d = make();
+        const disc = { ...d.ports, activeVoiceChannelId: () => null };
+        runForceDisconnect({ call_id: SRC, channel_id: 'h', by_name: 'Ollie', reason: 'ended' }, disc, d.tr);
+        expect(d.toasts[0]).toEqual({ kind: 'info', title: 'Call ended', message: 'Ollie ended the call for everyone.' });
     });
 });

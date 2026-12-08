@@ -22,6 +22,7 @@ import { SLUR_SEED } from '../rules/presetLists';
 import { PROFANITY_SEED, SEXUAL_SEED } from '../rules/wordPresetLists';
 import type { GuildSnapshot, NotMappedItem } from './types';
 import { PROFILE_APPLIES } from '../rules/profileFilter';
+import { t } from '../../i18n';
 
 /** Ids of what this import adds to the rule set. Distinct from the `preset.*` rules the Rules screen manages, so neither overwrites the other. */
 export const IMPORT_RULE_PREFIX = 'import.';
@@ -31,9 +32,9 @@ export const IMPORT_SEXUAL_LIST_ID = 'import.sexual';
 
 /** Discord's AutoMod word-list presets and the built-in Cipherline list each one becomes. */
 const PRESET_LISTS = {
-    slurs: { id: IMPORT_SLUR_LIST_ID, name: 'Slurs (imported)', seed: SLUR_SEED, label: 'slurs' },
-    profanity: { id: IMPORT_PROFANITY_LIST_ID, name: 'Profanity (imported)', seed: PROFANITY_SEED, label: 'profanity' },
-    sexual_content: { id: IMPORT_SEXUAL_LIST_ID, name: 'Sexual content (imported)', seed: SEXUAL_SEED, label: 'sexual content' },
+    slurs: { id: IMPORT_SLUR_LIST_ID, get name() { return t('Slurs (imported)'); }, seed: SLUR_SEED, label: 'slurs' },
+    profanity: { id: IMPORT_PROFANITY_LIST_ID, get name() { return t('Profanity (imported)'); }, seed: PROFANITY_SEED, label: 'profanity' },
+    sexual_content: { id: IMPORT_SEXUAL_LIST_ID, get name() { return t('Sexual content (imported)'); }, seed: SEXUAL_SEED, get label() { return t('sexual content'); } },
 } as const;
 export const IMPORT_SHARED_ALLOW_LIST_ID = 'import.allow';
 
@@ -173,11 +174,11 @@ export function planModeration(snapshot: GuildSnapshot): ModerationPlan {
             const r = isProfile ? { ...r0, trigger: 'keyword' as const, block: false, blockMessage: undefined, alert: false, onProfile: false } : r0;
             const label = q(r.name);
             if (r.trigger === 'other') {
-                note(`AutoMod rule ${label}`, `Discord rule type ${r.otherType ?? '?'} is not one this version of Cipherline knows, so it was not copied`);
+                note(t('AutoMod rule {label}', { label }), t('Discord rule type {count} is not one this version of Cipherline knows, so it was not copied', { count: r.otherType ?? '?' }));
                 continue;
             }
             if (plan.rules.length >= RULE_BUDGET) {
-                note(`AutoMod rule ${label}`, `Over the number of filters one Cipherline server can hold (${RULES_LIMITS.maxRules}, including its built-in ones)`);
+                note(t('AutoMod rule {label}', { label }), t('Over the number of filters one Cipherline server can hold ({maxRules}, including its built-in ones)', { maxRules: RULES_LIMITS.maxRules }));
                 continue;
             }
 
@@ -207,15 +208,15 @@ export function planModeration(snapshot: GuildSnapshot): ModerationPlan {
                 if (keywords.length) {
                     const id = `import.kw.${ruleSeq + 1}`;
                     if (addList({ id, name: `Imported: ${r.name}`.slice(0, 60), kind: 'keywords', source: 'client_part' }, keywords)) lists.push(id);
-                    else note(`AutoMod rule ${label} (words)`, `Over the number of word lists one Cipherline server can hold (${RULES_LIMITS.maxLists}, including its built-in ones)`);
+                    else note(t('AutoMod rule {label} (words)', { label }), t('Over the number of word lists one Cipherline server can hold ({maxLists}, including its built-in ones)', { maxLists: RULES_LIMITS.maxLists }));
                 }
                 if (r.trigger === 'preset') {
                     for (const p of r.presets) {
                         const pl = PRESET_LISTS[p];
-                        if (pl.seed.length === 0) { note(`AutoMod ${label}: ${pl.label}`, 'The built-in list is empty in this version of the app'); continue; }
+                        if (pl.seed.length === 0) { note(t('AutoMod {label}: {plLabel}', { label, plLabel: pl.label }), t('The built-in list is empty in this version of the app')); continue; }
                         if (!presetListAdded.has(pl.id) && addList({ id: pl.id, name: pl.name, kind: 'keywords', source: 'client_part' }, [...pl.seed])) presetListAdded.add(pl.id);
                         if (presetListAdded.has(pl.id)) lists.push(pl.id);
-                        else note(`AutoMod ${label}: ${pl.label}`, `Over the number of word lists one Cipherline server can hold (${RULES_LIMITS.maxLists}, including its built-in ones)`);
+                        else note(t('AutoMod {label}: {plLabel}', { label, plLabel: pl.label }), t('Over the number of word lists one Cipherline server can hold ({maxLists}, including its built-in ones)', { maxLists: RULES_LIMITS.maxLists }));
                     }
                 }
                 if (lists.length) {
@@ -224,7 +225,7 @@ export function planModeration(snapshot: GuildSnapshot): ModerationPlan {
                         else {
                             const id = `import.allow.${ruleSeq + 1}`;
                             if (addList({ id, name: `Imported exceptions: ${r.name}`.slice(0, 60), kind: 'keywords', source: 'client_part' }, allow)) allowLists.push(id);
-                            else note(`AutoMod rule ${label} (exceptions)`, 'Over the number of word lists one Cipherline server can hold, so the exceptions were not copied and the rule may block words Discord allowed');
+                            else note(t('AutoMod rule {label} (exceptions)', { label }), t('Over the number of word lists one Cipherline server can hold, so the exceptions were not copied and the rule may block words Discord allowed'));
                         }
                     }
                     const def = common(rid('words'), r.name);
@@ -238,8 +239,8 @@ export function planModeration(snapshot: GuildSnapshot): ModerationPlan {
                     const tooLong = r.regex.length - ok.length;
                     const room = Math.max(0, RULES_LIMITS.maxRegexes - regexUsed);
                     const take = ok.slice(0, room);
-                    if (tooLong > 0) note(`${plural(tooLong, 'pattern')} in ${label}`, `Longer than the ${RULES_LIMITS.maxRegexChars} characters a Cipherline pattern can have`);
-                    if (ok.length > take.length) note(`${plural(ok.length - take.length, 'pattern')} in ${label}`, `Over the ${RULES_LIMITS.maxRegexes} patterns one Cipherline server can hold`);
+                    if (tooLong > 0) note(`${plural(tooLong, 'pattern')} in ${label}`, t('Longer than the {maxRegexChars} characters a Cipherline pattern can have', { maxRegexChars: RULES_LIMITS.maxRegexChars }));
+                    if (ok.length > take.length) note(`${plural(ok.length - take.length, 'pattern')} in ${label}`, t('Over the {maxRegexes} patterns one Cipherline server can hold', { maxRegexes: RULES_LIMITS.maxRegexes }));
                     if (take.length) {
                         const id = `import.rx.${ruleSeq + 1}`;
                         if (addList({ id, name: `Imported patterns: ${r.name}`.slice(0, 60), kind: 'regex', source: 'client_part' }, take)) {
@@ -248,16 +249,16 @@ export function planModeration(snapshot: GuildSnapshot): ModerationPlan {
                             def.kind = 'regex';
                             def.params = { lists: [id], target: 'raw' };
                             made.push(def);
-                        } else note(`Patterns in ${label}`, `Over the number of word lists one Cipherline server can hold (${RULES_LIMITS.maxLists}, including its built-in ones)`);
+                        } else note(t('Patterns in {label}', { label }), t('Over the number of word lists one Cipherline server can hold ({maxLists}, including its built-in ones)', { maxLists: RULES_LIMITS.maxLists }));
                     }
                 }
-                if (badWords > 0) note(`${plural(badWords, 'word')} in ${label}`, `Too long, or with a * inside the word; Cipherline allows * only at the start or end`);
+                if (badWords > 0) note(`${plural(badWords, 'word')} in ${label}`, t('Too long, or with a * inside the word; Cipherline allows * only at the start or end'));
                 if (r.trigger === 'preset' && r.presets.length > 0 && r.presets.some(p => p !== 'slurs')) {
-                    note(`AutoMod ${label}: Discord’s word lists`, 'Discord\u2019s lists are far longer than Cipherline\u2019s own short lists, which leave out words with an ordinary meaning. Add any extra words under Server settings, Rules, Block your own words');
+                    note(t('AutoMod {label}: Discord’s word lists', { label }), t('Discord’s lists are far longer than Cipherline’s own short lists, which leave out words with an ordinary meaning. Add any extra words under Server settings, Rules, Block your own words'));
                 }
             } else if (r.trigger === 'mentions') {
                 if (r.mentionLimit === undefined) {
-                    note(`AutoMod rule ${label}`, 'It had no mention limit set, so there was nothing to copy');
+                    note(t('AutoMod rule {label}', { label }), t('It had no mention limit set, so there was nothing to copy'));
                 } else {
                     const def = common(rid('mentions'), r.name);
                     def.kind = 'mentions';
@@ -266,48 +267,48 @@ export function planModeration(snapshot: GuildSnapshot): ModerationPlan {
                     made.push(def);
                 }
                 if (r.mentionRaid && r.mentionLimit !== undefined) {
-                    note(`Mention-raid protection in ${label}`, `Discord detects a raid of mentions from many accounts. Cipherline stops one member mentioning more than ${Math.min(r.mentionLimit * 2, 100)} people across messages in a minute (checked on the sender’s device); many accounts together are not detected`);
+                    note(t('Mention-raid protection in {label}', { label }), t('Discord detects a raid of mentions from many accounts. Cipherline stops one member mentioning more than {min} people across messages in a minute (checked on the sender’s device); many accounts together are not detected', { min: Math.min(r.mentionLimit * 2, 100) }));
                 }
             } else if (r.trigger === 'spam') {
                 const def = common(rid('spam'), r.name);
                 def.kind = 'duplicate';
                 def.params = { count: 3, window_secs: 60, min_chars: 4 };
                 made.push(def);
-                note(`AutoMod ${label}: spam detection`, 'Discord’s detector is a machine-learning check that reads messages on Discord’s servers. Cipherline never does that. Its closest filter, the same message sent 3 times in a minute, was turned on instead and will not catch everything Discord’s does');
+                note(t('AutoMod {label}: spam detection', { label }), t('Discord’s detector is a machine-learning check that reads messages on Discord’s servers. Cipherline never does that. Its closest filter, the same message sent 3 times in a minute, was turned on instead and will not catch everything Discord’s does'));
             }
 
             if (made.length === 0 && r.trigger === 'keyword' && !keywords.length && !r.regex.length) {
-                note(`AutoMod rule ${label}`, 'It had no words or patterns left to copy');
+                note(t('AutoMod rule {label}', { label }), t('It had no words or patterns left to copy'));
             }
             if (made.length) {
                 imported++;
                 plan.rules.push(...made);
-                if (isProfile) note(`AutoMod ${label}: member names`, 'Names and nicknames are checked on a moderator\u2019s device, against the same words: members whose name matches are listed under Moderation, Reports & tools, to warn or time out. It is not automatic when someone joins or changes their name, and it only flags: Cipherline cannot refuse a name');
-                if (r0.blockInteraction) note(`Block member interaction in ${label}`, 'Cipherline has no equivalent; the rule only flags');
-                if (!r.enabled) note(`AutoMod rule ${label}`, 'It was switched off in Discord. It came over in try-out mode: it counts what it would have caught but blocks nothing, until you turn it on in Server settings, Rules');
+                if (isProfile) note(t('AutoMod {label}: member names', { label }), t('Names and nicknames are checked on a moderator’s device, against the same words: members whose name matches are listed under Moderation, Reports & tools, to warn or time out. It is not automatic when someone joins or changes their name, and it only flags: Cipherline cannot refuse a name'));
+                if (r0.blockInteraction) note(t('Block member interaction in {label}', { label }), t('Cipherline has no equivalent; the rule only flags'));
+                if (!r.enabled) note(t('AutoMod rule {label}', { label }), t('It was switched off in Discord. It came over in try-out mode: it counts what it would have caught but blocks nothing, until you turn it on in Server settings, Rules'));
                 if (r.alert) {
                     if (r.alertChannel !== undefined) { alertChannels.add(r.alertChannel); wantsAlertChannel ??= r.alertChannel; }
-                    else if (r.alertChannelLost) note(`Alert channel of ${label}`, 'The channel Discord posted alerts in no longer exists or did not come over');
+                    else if (r.alertChannelLost) note(t('Alert channel of {label}', { label }), t('The channel Discord posted alerts in no longer exists or did not come over'));
                 }
                 if (r.timeoutSecs !== undefined) {
                     longestTimeout = Math.max(longestTimeout, r.timeoutSecs);
-                    note(`AutoMod ${label}: timing the member out for ${duration(r.timeoutSecs)}`,
-                        `Cipherline\u2019s filters block or flag a message but do not time a member out by themselves. ${r.block ? 'The message is still blocked and flagged' : 'Moderators are alerted instead'}, and your moderators\u2019 default timeout was set to ${duration(Math.max(60, Math.min(r.timeoutSecs, 28 * 86_400)))}, so timing the member out from the alert starts at Discord\u2019s length`);
+                    note(t('AutoMod {label}: timing the member out for {timeoutSecs}', { label, timeoutSecs: duration(r.timeoutSecs) }),
+                        (r.block ? t('Cipherline’s filters block or flag a message but do not time a member out by themselves. The message is still blocked and flagged, and your moderators’ default timeout was set to {duration}, so timing the member out from the alert starts at Discord’s length', { duration: duration(Math.max(60, Math.min(r.timeoutSecs, 28 * 86_400))) }) : t('Cipherline’s filters block or flag a message but do not time a member out by themselves. Moderators are alerted instead, and your moderators’ default timeout was set to {duration}, so timing the member out from the alert starts at Discord’s length', { duration: duration(Math.max(60, Math.min(r.timeoutSecs, 28 * 86_400))) })));
                 }
-                if (r.exemptDropped > 0) note(`${plural(r.exemptDropped, 'exemption')} in ${label}`, 'The role or channel is a bot role or did not come over');
-                if (r.entriesCut > 0) note(`${plural(r.entriesCut, 'entry', 'entries')} in ${label}`, 'Over Discord’s own size caps or too long to read, so left out');
+                if (r.exemptDropped > 0) note(`${plural(r.exemptDropped, 'exemption')} in ${label}`, t('The role or channel is a bot role or did not come over'));
+                if (r.entriesCut > 0) note(`${plural(r.entriesCut, 'entry', 'entries')} in ${label}`, t('Over Discord’s own size caps or too long to read, so left out'));
             }
         }
         if (sharedAllowNeeded && sharedAllow.length) {
-            if (addList({ id: IMPORT_SHARED_ALLOW_LIST_ID, name: 'Imported exceptions', kind: 'keywords', source: 'client_part' }, sharedAllow)) {
-                note('Exceptions of your AutoMod word rules', 'There was not room for one list per rule, so all exceptions were merged into one list that applies to every imported word rule');
+            if (addList({ id: IMPORT_SHARED_ALLOW_LIST_ID, name: t('Imported exceptions'), kind: 'keywords', source: 'client_part' }, sharedAllow)) {
+                note(t('Exceptions of your AutoMod word rules'), t('There was not room for one list per rule, so all exceptions were merged into one list that applies to every imported word rule'));
             } else {
                 for (const d of plan.rules) if (Array.isArray((d.params as { allow_lists?: string[] } | undefined)?.allow_lists)) delete (d.params as { allow_lists?: string[] }).allow_lists;
-                note('Exceptions of your AutoMod word rules', 'Over the number of word lists one Cipherline server can hold, so no exceptions were copied and the rules may block words Discord allowed');
+                note(t('Exceptions of your AutoMod word rules'), t('Over the number of word lists one Cipherline server can hold, so no exceptions were copied and the rules may block words Discord allowed'));
             }
         }
-        if (am.rules.length > 0 && imported === 0 && plan.notMapped.length === 0) note('AutoMod rules', 'None of them could be turned into Cipherline filters');
-        if (staff.length > 0 && imported > 0) plan.carriedFilters.push('Moderators with Administrator or Manage Server are exempt from the imported filters, as in Discord.');
+        if (am.rules.length > 0 && imported === 0 && plan.notMapped.length === 0) note('AutoMod rules', t('None of them could be turned into Cipherline filters'));
+        if (staff.length > 0 && imported > 0) plan.carriedFilters.push(t('Moderators with Administrator or Manage Server are exempt from the imported filters, as in Discord.'));
     }
 
     // ── Guild-level settings ─────────────────────────────────────────────
@@ -315,28 +316,28 @@ export function planModeration(snapshot: GuildSnapshot): ModerationPlan {
     if (mod) {
         if (mod.verificationLevel >= 4) {
             settings.join = { min_account_age_hours: 168, require_verified_email: true, pow_difficulty: 14, approval: 'failing_gate' };
-            note('Verified phone number', 'Cipherline has no phone verification. The closest, new accounts must be a week old, verify their email and solve a short puzzle, or wait for a moderator’s approval, was set under Server settings, Safety');
+            note(t('Verified phone number'), t('Cipherline has no phone verification. The closest, new accounts must be a week old, verify their email and solve a short puzzle, or wait for a moderator’s approval, was set under Server settings, Safety'));
         } else if (mod.verificationLevel === 3) {
-            note('Verification: member for 10 minutes', 'Cipherline lets new members talk at once. Its default join checks (verified email, account at least a day old) are on and cover the rest of Discord’s “high” level');
+            note(t('Verification: member for 10 minutes'), t('Cipherline lets new members talk at once. Its default join checks (verified email, account at least a day old) are on and cover the rest of Discord’s “high” level'));
         } else if (mod.verificationLevel >= 1) {
-            plan.carried.push(`Join checks: Discord’s ${['', 'low', 'medium'][mod.verificationLevel]} verification is covered by Cipherline’s default (verified email, account at least a day old).`);
+            plan.carried.push(t('Join checks: Discord’s {value} verification is covered by Cipherline’s default (verified email, account at least a day old).', { value: ['', 'low', 'medium'][mod.verificationLevel] }));
         }
         if (mod.raidAlertsDisabled) {
             settings.raid = { mode: 'off' };
-            plan.carried.push('Raid alerts were off in Discord, so raid detection is off here too (Server settings, Safety).');
+            plan.carried.push(t('Raid alerts were off in Discord, so raid detection is off here too (Server settings, Safety).'));
         }
         if (mod.invitesDisabled) {
-            note('Invites paused', 'Discord had invites paused (usually a short-term raid response). Cipherline’s invites stay open so your people can join; pause them any time under Server settings, Safety');
+            note('Invites paused', t('Discord had invites paused (usually a short-term raid response). Cipherline’s invites stay open so your people can join; pause them any time under Server settings, Safety'));
         }
         if (mod.mfaLevel >= 1) {
-            note('Two-factor sign-in for moderators', 'Discord requires it before a moderator can kick, ban or change the server. Cipherline cannot require that yet; ask your moderators to turn on two-factor sign-in in their own account settings');
+            note(t('Two-factor sign-in for moderators'), t('Discord requires it before a moderator can kick, ban or change the server. Cipherline cannot require that yet; ask your moderators to turn on two-factor sign-in in their own account settings'));
         }
         if (mod.explicitContentFilter >= 1) {
             plan.media = { explicit_blur: 'required' };
-            note('Explicit image filter', `Discord scans ${mod.explicitContentFilter === 1 ? 'images from members without a role' : 'every image'} and deletes the bad ones. Cipherline never scans images on a server: instead, every member’s app blurs explicit images itself (they can tap Show), for everyone in the server${mod.explicitContentFilter === 1 ? ', including members with a role' : ''}`);
+            note(t('Explicit image filter'), t('{explicitContentFilter, plural, one {Discord scans images from members without a role and deletes the bad ones. Cipherline never scans images on a server: instead, every member’s app blurs explicit images itself (they can tap Show), for everyone in the server, including members with a role} other {Discord scans every image and deletes the bad ones. Cipherline never scans images on a server: instead, every member’s app blurs explicit images itself (they can tap Show), for everyone in the server}}', { explicitContentFilter: mod.explicitContentFilter }));
         }
         if (mod.membershipScreening) {
-            note('Membership screening (accept the rules first)', 'Not turned on, because the rules text is not readable by the bot. Add your rules under Server settings, Rules, then switch on “Members must accept the rules”');
+            note(t('Membership screening (accept the rules first)'), t('Not turned on, because the rules text is not readable by the bot. Add your rules under Server settings, Rules, then switch on “Members must accept the rules”'));
         }
         // The alerts channel: raid alerts from Discord's own safety setting first, else where the first AutoMod alert went.
         const logChannel = mod.safetyAlertsChannel ?? wantsAlertChannel;
@@ -344,14 +345,14 @@ export function planModeration(snapshot: GuildSnapshot): ModerationPlan {
             const where = chanName.get(logChannel) ? `#${chanName.get(logChannel)}` : 'The alerts channel';
             if (channelIsPrivate(snapshot, logChannel)) {
                 plan.modLogChannelRef = `c:${logChannel}`;
-                note('Alert channels', `Cipherline sends filter alerts to the Moderator inbox, not into a channel. ${where} was set as the mod log, where moderator actions are recorded`);
+                note('Alert channels', t('Cipherline sends filter alerts to the Moderator inbox, not into a channel. {where} was set as the mod log, where moderator actions are recorded', { where }));
             } else {
-                note('Alert channels', `Cipherline sends filter alerts to the Moderator inbox, not into a channel. ${where} can be seen by every member, and the mod log lists moderator actions, so it was not made the mod log. Pick a private moderators channel under Server settings, Moderation, Logs`);
+                note('Alert channels', t('Cipherline sends filter alerts to the Moderator inbox, not into a channel. {where} can be seen by every member, and the mod log lists moderator actions, so it was not made the mod log. Pick a private moderators channel under Server settings, Moderation, Logs', { where }));
             }
         }
         const others = new Set(alertChannels); if (mod.safetyAlertsChannel !== undefined) others.add(mod.safetyAlertsChannel);
         if (logChannel !== undefined) others.delete(logChannel);
-        if (others.size > 0) note('Other alert channels', `${plural(others.size, 'more alert channel')} cannot be used: Cipherline has one mod log channel`);
+        if (others.size > 0) note(t('Other alert channels'), `${plural(others.size, 'more alert channel')} cannot be used: Cipherline has one mod log channel`);
     }
     if (Object.keys(settings).length) plan.safetySettings = settings;
     if (longestTimeout >= 60) plan.defaultTimeoutSecs = Math.min(longestTimeout, 28 * 86_400);
@@ -389,8 +390,8 @@ export function bindModerationPlan(plan: ModerationPlan, refs: { roleRefs?: Reco
         }
         return out;
     });
-    if (lostRoles > 0) notes.push({ item: `${plural(lostRoles, 'role exemption')}`, reason: 'The role was not created on the new server, so it is not exempt from the filter' });
-    if (lostChannels > 0) notes.push({ item: `${plural(lostChannels, 'channel exemption')}`, reason: 'The channel was not created on the new server, so the filter also applies there' });
+    if (lostRoles > 0) notes.push({ item: `${plural(lostRoles, 'role exemption')}`, reason: t('The role was not created on the new server, so it is not exempt from the filter') });
+    if (lostChannels > 0) notes.push({ item: `${plural(lostChannels, 'channel exemption')}`, reason: t('The channel was not created on the new server, so the filter also applies there') });
     return {
         rules, lists: plan.lists, listEntries: plan.listEntries, ...(plan.media ? { media: plan.media } : {}),
         ...(plan.modLogChannelRef && refs.channelRefs?.[plan.modLogChannelRef] ? { modLogChannelId: refs.channelRefs[plan.modLogChannelRef] } : {}),

@@ -107,7 +107,7 @@ describe('no KLIPY host outside the allowlist appears in source', () => {
         }
         expect(scanned).toBeGreaterThan(100);   // the walk really covered the tree
         expect(offenders).toEqual([]);
-    });
+    }, 30_000);   // reads the whole tree, now incl. ~19 MB of translation catalogs (src/i18n/locales)
 
     it('positive control: the scanner flags a look-alike', () => {
         const hits = [...'x https://static.klipy.com.evil.net/a y'.matchAll(/[a-z0-9*.-]*klipy\.com[a-z0-9.-]*/gi)]

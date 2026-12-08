@@ -65,6 +65,16 @@ async function pickReason(label: string) {
     await act(async () => { opt.click(); });
     await act(async () => { vi.advanceTimersByTime(400); });
 }
+/** An account report (no message) first says what it is about, then needs a description. */
+async function pickSubject(label = 'Something else') {
+    const r = [...document.querySelectorAll('[data-testid="report-subject"] [role="radio"]')].find(b => b.textContent?.includes(label)) as HTMLButtonElement;
+    await act(async () => { r.click(); });
+}
+async function describe_(text = 'They keep messaging me after I said stop.') {
+    const ta = document.querySelector('#report-description') as HTMLTextAreaElement;
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
+    await act(async () => { setter.call(ta, text); ta.dispatchEvent(new Event('input', { bubbles: true })); });
+}
 async function submit() {
     await act(async () => { document.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
     for (let i = 0; i < 8; i++) await act(async () => { await Promise.resolve(); });
@@ -77,6 +87,7 @@ const urls = () => post.mock.calls.map(c => String(c[0]));
 describe('all 12 report categories', () => {
     it('the dialog offers exactly the API\'s 12, after the placeholder', async () => {
         await mount();
+        await pickSubject();
         const opts = (await openReasons()).map(o => o.textContent ?? '');
         const real = opts.filter(t => !/Select a reason/.test(t));
         expect(real).toHaveLength(12);
@@ -88,7 +99,9 @@ describe('all 12 report categories', () => {
 
     it.each(REPORT_CATEGORIES.map(c => [c.label, c.value]))('"%s" is sent as report_type %s', async (label, value) => {
         await mount();
+        await pickSubject();
         await pickReason(label as string);
+        await describe_();
         await submit();
         expect(post).toHaveBeenCalledTimes(1);
         expect((post.mock.calls[0][1] as { report_type: string }).report_type).toBe(value);
@@ -202,10 +215,14 @@ describe('what "Report sent" says about the moderators is what actually happened
 
     it('a PERSON reported from a server (member list / profile) reaches that server\'s moderators too, as a member report', async () => {
         await mount({ server: { serverId: SERVER, serverName: 'Game night' } });
-        expect(cb('report-destinations')).not.toBeNull();
         expect(document.body.textContent).toContain('Moderators never see who reported.');
         expect(document.querySelectorAll('.dlg-note')).toHaveLength(1); // one short privacy line, not two long notes
+        // No message rides along here, so it first asks what the report is about.
+        expect(document.querySelector('[data-testid="report-subject"]')).not.toBeNull();
+        await pickSubject('Their profile');
+        expect(cb('report-destinations')).not.toBeNull();
         await pickReason('Harassment');
+        await describe_();
         await submit();
         const call = post.mock.calls.find(c => String(c[0]).includes(`/servers/${SERVER}/reports`));
         expect(call).toBeDefined();
@@ -216,8 +233,10 @@ describe('what "Report sent" says about the moderators is what actually happened
 
     it('without a server (a DM, the friends list) a person report goes to Cipherline only, as before', async () => {
         await mount();
+        await pickSubject('Their profile');
         expect(cb('report-destinations')).toBeNull();
         await pickReason('Harassment');
+        await describe_();
         await submit();
         expect(urls().some(u => u.includes('/servers/'))).toBe(false);
     });

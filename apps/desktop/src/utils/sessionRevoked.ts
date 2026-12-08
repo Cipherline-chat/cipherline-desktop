@@ -1,3 +1,4 @@
+import { msg, tDynamic } from '../i18n';
 /**
  * What to tell someone whose live connection the server closed with
  * WS_CLOSE_SESSION_REVOKED (4403).
@@ -16,9 +17,9 @@
  */
 export const ACCOUNT_DISABLED_CLOSE_REASON = 'Account disabled';
 
-export const ACCOUNT_DISABLED_MESSAGE = 'Your account has been disabled. Please contact support.';
-export const SIGNED_OUT_MESSAGE = 'You were signed out. Please sign in again.';
+export const ACCOUNT_DISABLED_MESSAGE = msg('Your account has been disabled. Please contact support.');
+export const SIGNED_OUT_MESSAGE = msg('You were signed out. Please sign in again.');
 
 export function sessionRevokedMessage(closeReason: string | undefined | null): string {
-    return closeReason === ACCOUNT_DISABLED_CLOSE_REASON ? ACCOUNT_DISABLED_MESSAGE : SIGNED_OUT_MESSAGE;
+    return closeReason === ACCOUNT_DISABLED_CLOSE_REASON ? tDynamic(ACCOUNT_DISABLED_MESSAGE) : tDynamic(SIGNED_OUT_MESSAGE);
 }

@@ -25,7 +25,7 @@ export const PANE_IDS = [
     'advanced', 'danger',
 ] as const satisfies readonly PaneId[];
 
-export type LegacyPaneId = 'connections' | 'personalize' | 'steam';
+export type LegacyPaneId = 'connections' | 'personalize' | 'steam' | 'language';
 
 /** Anything `requestOpenSettings` / `SettingsScreen.initialTab` accepts. */
 export type SettingsTarget = PaneId | LegacyPaneId;
@@ -43,6 +43,8 @@ export const PANE_ALIASES: Readonly<Record<LegacyPaneId, ResolvedSettingsTarget>
     personalize: { pane: 'activityStyle', setting: 'My Emojis' },
     /** Your Steam account: Profile > Showcase > Steam ("Connect accounts" on your own full profile). */
     steam: { pane: 'profile', setting: 'Steam account' },
+    /** The Language pane of the Next builds (2026-11-29): now the first card of Appearance (owner 2026-12-07). */
+    language: { pane: 'appearance', setting: 'App language' },
 };
 
 const PANES: ReadonlySet<string> = new Set(PANE_IDS);

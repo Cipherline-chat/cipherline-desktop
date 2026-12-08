@@ -37,6 +37,7 @@
  * server mute.
  */
 
+import { t } from '../i18n';
 export interface ServerMuteMic {
     /** The mic publication exists and is unmuted. */
     isEnabled(): boolean;
@@ -197,9 +198,9 @@ export function serverMutedMicView(selfMuted: boolean): {
     return {
         iconOff: selfMuted,
         title: selfMuted
-            ? "Server muted by a moderator. You're also muted yourself - click to unmute for when they lift it"
-            : "Server muted by a moderator. You'll be live again when they lift it - click to stay muted",
-        notice: 'Server muted by a moderator',
+            ? t('Server muted by a moderator. You\'re also muted yourself - click to unmute for when they lift it')
+            : t('Server muted by a moderator. You\'ll be live again when they lift it - click to stay muted'),
+        notice: t('Server muted by a moderator'),
         noticeDetail: selfMuted
             ? "You muted yourself too - you'll stay muted when it's lifted"
             : "You'll be live again when it's lifted",

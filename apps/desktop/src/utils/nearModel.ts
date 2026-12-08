@@ -8,6 +8,7 @@
  */
 import type { NearAttempt, NearRefusal, NearSnapshot, NearState, NearTransferStatus } from '../types/near';
 import { nt, type NearStringKey } from './nearStrings';
+import * as i18n from '../i18n';
 
 // ── Screens ────────────────────────────────────────────────────────────────
 
@@ -167,7 +168,7 @@ export function platformName(p: string | null | undefined): string {
         case 'macos': return 'Mac';
         case 'windows': return 'Windows PC';
         case 'linux': return 'Linux PC';
-        default: return 'Device';
+        default: return i18n.t('Device');
     }
 }
 
@@ -373,10 +374,10 @@ export function percent(t: Pick<NearTransferStatus, 'bytesDone' | 'bytesTotal'>)
 /** "about 4 min left", never seconds. */
 export function formatEta(remainingMs: number): string {
     const min = Math.max(1, Math.ceil(remainingMs / 60_000));
-    if (min < 60) return `about ${min} min left`;
+    if (min < 60) return i18n.t('about {min} min left', { min });
     const h = Math.floor(min / 60);
     const m = min % 60;
-    return m === 0 ? `about ${h} h left` : `about ${h} h ${m} min left`;
+    return m === 0 ? i18n.t('about {h} h left', { h }) : i18n.t('about {h} h {m} min left', { h, m });
 }
 
 /**

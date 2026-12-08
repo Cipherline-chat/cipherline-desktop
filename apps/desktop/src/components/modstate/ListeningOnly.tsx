@@ -9,6 +9,7 @@ import { useListeningOnlyUntil } from '../../hooks/useListeningOnlyUntil';
 import * as copy from '../../utils/modState/copy';
 import { formatWhen } from '../../utils/modState/formatUntil';
 import { ModStateLeft } from './ModState';
+import { t } from '../../i18n';
 
 export function ListeningOnlyPill({ until, onDone }: { until: number; onDone?: () => void }) {
     const c = useCountdown(until, onDone);
@@ -17,7 +18,7 @@ export function ListeningOnlyPill({ until, onDone }: { until: number; onDone?: (
         <div className="ms ms-pill" role="status" data-testid="listening-only-pill">
             <Headphones size={14} aria-hidden="true" />
             <span>{copy.LISTENING_ONLY} <span className="ms-when">{formatWhen(until, c.now)}</span></span>
-            <span className="ms-pill__left"><ModStateLeft leftMs={c.leftMs} className="" /> left</span>
+            <span className="ms-pill__left"><ModStateLeft leftMs={c.leftMs} className="" /> {' '}{t('left')}</span>
         </div>
     );
 }

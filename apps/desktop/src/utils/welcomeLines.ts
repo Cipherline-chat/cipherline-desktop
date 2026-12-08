@@ -1,3 +1,4 @@
+import * as i18n from '../i18n';
 /**
  * The words on a member join / leave row ("welcome rows", owner 2026-12-04:
  * "make them look more like a welcome ... some random welcome every time with a
@@ -148,8 +149,8 @@ export type WelcomeKind = 'join' | 'leave';
  * A deleted account's row reads plainly, not as a cheery welcome ("Deleted
  * user is here! Everyone say hi." greets nobody). Part of the parity contract.
  */
-export const GONE_JOIN_LINE = '{name} joined the server.';
-export const GONE_LEAVE_LINE = '{name} left the server.';
+export const GONE_JOIN_LINE = i18n.msg('{name} joined the server.');
+export const GONE_LEAVE_LINE = i18n.msg('{name} left the server.');
 
 /** The pool index for a row (exported for the parity tests). */
 export function welcomeLineIndex(rowId: string, kind: WelcomeKind): number {
@@ -162,7 +163,7 @@ export function welcomeLineIndex(rowId: string, kind: WelcomeKind): number {
  * everywhere - or the plain line when the account was deleted (`accountGone`).
  */
 export function welcomeTemplate(rowId: string, kind: WelcomeKind, accountGone = false): string {
-    if (accountGone) return kind === 'join' ? GONE_JOIN_LINE : GONE_LEAVE_LINE;
+    if (accountGone) return kind === 'join' ? i18n.tDynamic(GONE_JOIN_LINE) : i18n.tDynamic(GONE_LEAVE_LINE);
     const pool = kind === 'join' ? JOIN_LINES : LEAVE_LINES;
     return pool[welcomeLineIndex(rowId, kind)];
 }

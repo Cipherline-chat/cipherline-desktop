@@ -11,6 +11,7 @@ import { ProfilePopoutCard } from './ProfilePopoutCard';
 import { buildProfileCardData } from './buildProfileCardData';
 import type { ProfileFullTab } from './profileCardData';
 import { ProfilePresence, ProfileAvatarBadge } from './ProfilePresence';
+import { t } from '../../i18n';
 
 /**
  * The profile card in the RIGHT-HAND panel of a DM: the SAME card the preview
@@ -90,7 +91,7 @@ export const DmProfileCard: React.FC<{
             isSelf={false}
             className="ppo--panel"
             testId="dm-profile-card"
-            label={fallbackName ? `${fallbackName}'s profile` : 'Profile'}
+            label={fallbackName ? t('{fallbackName}\'s profile', { fallbackName }) : t('Profile')}
             enter={false}
             data={data}
             avatarId={profile ? profile.avatar_url : fallbackAvatarId ?? null}

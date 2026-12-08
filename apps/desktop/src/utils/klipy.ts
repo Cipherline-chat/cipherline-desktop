@@ -37,6 +37,7 @@ import {
     type KlipyGifRef,
 } from '@cipherline/shared';
 import { isKlipyEnabled } from '../hooks/useGifSettings';
+import { msg, t } from '../i18n';
 
 // ── User-facing copy (pinned by tests; mirrored in docs/klipy-client-contract.md) ──
 
@@ -44,9 +45,9 @@ import { isKlipyEnabled } from '../hooks/useGifSettings';
 export const KLIPY_NOTICE_TEXT =
     'GIF search connects your device directly to KLIPY. KLIPY will see your IP address and what you search for.';
 /** REQUIRED by KLIPY's attribution guidelines — the search field placeholder. */
-export const KLIPY_SEARCH_PLACEHOLDER = 'Search KLIPY';
+export const KLIPY_SEARCH_PLACEHOLDER = msg('Search KLIPY');
 /** Optional KLIPY attribution, shown in the picker footer. */
-export const KLIPY_POWERED_BY = 'Powered by KLIPY';
+export const KLIPY_POWERED_BY = msg('Powered by KLIPY');
 export const KLIPY_NOT_AVAILABLE_TEXT = 'GIF search isn’t available in this build.';
 
 // ── Config ──────────────────────────────────────────────────────────────────
@@ -338,7 +339,7 @@ export function klipyErrorMessage(kind: KlipyErrorKind): string {
         case 'auth': return 'GIF search isn’t available right now.';
         case 'bad_response':
         case 'unavailable':
-        default: return 'Couldn’t reach KLIPY. Try again in a moment.';
+        default: return t('Couldn’t reach KLIPY. Try again in a moment.');
     }
 }
 

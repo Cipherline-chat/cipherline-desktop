@@ -80,9 +80,9 @@ export function serverSettingsTabVisibility(
         // manager right (API: rules-permissions.ts maps MANAGE_SAFETY / MANAGE_AUTOMATIONS onto MANAGE_SERVER for now).
         rules:    all || has(Permissions.MANAGE_SERVER),
         audit:    all || has(Permissions.VIEW_AUDIT_LOG),
-        // Insights (the aggregate activity heatmap): the same read-only oversight bit as the audit log, exactly the API's gate
-        // (ActivityHeatmapService INSIGHTS_READ_BIT = VIEW_AUDIT_LOG; owner and ADMINISTRATOR hold every bit).
-        insights: all || has(Permissions.VIEW_AUDIT_LOG),
+        // Insights & activity (owner 2026-12-06: one page for "when people are active" and the leaderboard & levels). Shown to anyone
+        // who can use either half; each half keeps its own gate (`insightsSections`).
+        insights: all || has(Permissions.VIEW_AUDIT_LOG) || has(Permissions.MANAGE_SERVER),
         // Community (welcome, starting / sticky roles, role menus). Managers only: the API maps the automation rights onto owner /
         // ADMINISTRATOR / MANAGE_SERVER (`canManageAutomations`, docs/plans/mod-automations-api.md section 1).
         welcome:  all || has(Permissions.MANAGE_SERVER),
@@ -93,8 +93,7 @@ export function serverSettingsTabVisibility(
             || has(Permissions.KICK_MEMBERS)
             || has(Permissions.BAN_MEMBERS)
             || has(Permissions.MANAGE_MESSAGES),
-        // (No "My activity" tab: every member's own counts, milestones and the leaderboard are the server menu's "Leaderboard & my
-        // activity" page, not a settings page. UX round 2026-12-02.)
+        // (No "My activity" tab: every member's own counts, milestones and the leaderboard are the server menu's "Leaderboard" page, not a settings page. UX round 2026-12-02.)
         emojis:   all || has(Permissions.MANAGE_EMOJIS),
         // Stickers share the emoji permission ("Manage emojis & stickers").
         stickers: all || has(Permissions.MANAGE_EMOJIS),
@@ -123,4 +122,17 @@ export function canCreateInvite(perms: bigint, isOwner: boolean): boolean {
     return isOwner
         || hasPermission(perms, Permissions.ADMINISTRATOR)
         || hasPermission(perms, Permissions.CREATE_INVITE);
+}
+
+/**
+ * The two halves of Settings → "Insights & activity" and who may use each. Mirrors the API: the activity heatmap is the read-only
+ * oversight bit (ActivityHeatmapService INSIGHTS_READ_BIT = VIEW_AUDIT_LOG), the leaderboard & levels are automation settings
+ * (`canManageAutomations` = MANAGE_SERVER). Owner and ADMINISTRATOR get both. UX only; the server checks every read and write.
+ */
+export function insightsSections(perms: bigint, isOwner: boolean): { activity: boolean; leaderboard: boolean } {
+    const all = isOwner || hasPermission(perms, Permissions.ADMINISTRATOR);
+    return {
+        activity: all || hasPermission(perms, Permissions.VIEW_AUDIT_LOG),
+        leaderboard: all || hasPermission(perms, Permissions.MANAGE_SERVER),
+    };
 }

@@ -133,9 +133,9 @@ describe('red rows follow their group', () => {
         expect(tickedRequired(req, new Set([2]))).toBe(0);
         expect(tickedRequired(req, new Set([0, 2]))).toBe(1);
         const gate = { visibleForMs: 5000, focused: true, busy: false };
-        expect(applyBlockedReason(v, { ...gate, ticked: 0, required: req.length })).toMatch(/Tick the 2 red items/);
+        expect(applyBlockedReason(v, { ...gate, ticked: 0, required: req.length })).toMatch(/^2 changes need your OK/);
         expect(applyBlockedReason(v, { ...gate, ticked: 2, required: req.length })).toBeNull();
-        expect(applyBlockedReason(v, { ...gate, ticked: 2 })).toMatch(/Tick the 1 red item\b/); // default: every red row
+        expect(applyBlockedReason(v, { ...gate, ticked: 2 })).toMatch(/^1 change needs your OK/); // default: every red row
     });
 });
 
@@ -152,5 +152,31 @@ describe('the diff that is shown is what gets applied', () => {
         expect(leaveOutNotes(none, v.groups)).toEqual([]);
         expect(leaveOutNotes(new Set<ReviewGroupId>(['structure']), viewOf(review({ plan: plan([...ops, { op: 'set_welcome', channel: null, starting_roles: [], after: 'join' }]) })).groups).join(' ')).toMatch(/apply nothing/);
         expect(leaveOutNotes(new Set<ReviewGroupId>(['structure']), v.groups)).toEqual([]); // nothing kept that could depend on it
+    });
+});
+
+describe('edits, deletes and member actions (direct group)', () => {
+    const direct = [
+        { key: 'edit_channel:c', kind: 'edit', text: 'Change #general', lines: ['Topic: “a” → “b”'], red: false },
+        { key: 'delete:c', kind: 'delete', text: 'Delete the channel #old and all its messages', lines: [], red: false }, // a payload that forgets the flag: deletes are red anyway
+        { key: 'member:m:kick', kind: 'member', text: 'Remove Bob from the server', lines: [], red: true },
+        { key: 'x', kind: 'weird', text: 'ignored', lines: [] },
+    ];
+    const rv = review({ plan: null, filters: [], lockdown: null, direct, dangerous: ['Delete the channel #old', 'Remove Bob'], dangerous_groups: ['direct', 'direct'], changes: 3 });
+    it('parses defensively; delete and member rows are always red', () => {
+        const v = viewOf(rv);
+        expect(v.direct.map((r) => [r.kind, r.red])).toEqual([['edit', false], ['delete', true], ['member', true]]);
+        expect(viewOf(review({ direct: 'nope' })).direct).toEqual([]);
+        expect(BATCH_GROUPS).toContain('direct');
+    });
+    it('is a group that can be left out; its red rows then need no tick, and they need one while it stays', () => {
+        const v = viewOf(rv);
+        expect(v.groups).toEqual([]); // a single group is not offered as a choice
+        const v2 = viewOf(review({ ...rv.payload, plan: plan() }));
+        expect(v2.groups.map((g) => g.id)).toEqual(['structure', 'safety', 'direct']);
+        expect(requiredReds(v2, none)).toEqual([0, 1]);
+        expect(requiredReds(v2, new Set<ReviewGroupId>(['direct']))).toEqual([]);
+        expect(applyBlockedReason(v2, { visibleForMs: 5000, focused: true, ticked: 1, busy: false, required: 2 })).toMatch(/^1 change needs your OK/);
+        expect(applyBlockedReason(v2, { visibleForMs: 5000, focused: true, ticked: 2, busy: false, required: 2 })).toBeNull();
     });
 });

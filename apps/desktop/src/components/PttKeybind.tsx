@@ -4,6 +4,7 @@ import { ClButton } from './cl';
 import { useEscape } from '../hooks/useEscape';
 import { setPttUiState } from '../utils/pushToTalk';
 import { createHoldKeyRecorder } from '../utils/holdKeys';
+import { t } from '../i18n';
 
 /**
  * The push-to-talk key field. ONE component for both places the key is edited
@@ -91,7 +92,7 @@ export const PttKeybind: React.FC<{
                     variant="ghost"
                     size="sm"
                     onClick={() => onSet(null)}
-                    tooltip="Clear keybind"
+                    tooltip={t('Clear keybind')}
                 >
                     ×
                 </ClButton>
@@ -101,15 +102,15 @@ export const PttKeybind: React.FC<{
                 onClick={() => setRecording(r => !r)}
                 className={`sd-kbd vv-kbd${recording ? ' sd-rec' : ''}`}
                 style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 0 }}
-                title={recording ? 'Press a key, a combo or a mouse button (middle, 4, 5), then let go. Esc cancels' : 'Click to rebind'}
-                aria-label={recording ? `Recording ${what} key, press a key, combo or mouse button, Escape cancels` : value ? `${what} key: ${formatCombo(value)}. Click to change` : `Set ${what} key`}
+                title={recording ? t('Press a key, a combo or a mouse button (middle, 4, 5), then let go. Esc cancels') : t('Click to rebind')}
+                aria-label={recording ? t('Recording {what} key, press a key, combo or mouse button, Escape cancels', { what }) : value ? t('{what} key: {combo}. Click to change', { what, combo: formatCombo(value) }) : t('Set {what} key', { what })}
             >
                 {recording ? (
-                    <i>Press keys…</i>
+                    <i>{t('Press keys…')}</i>
                 ) : value ? (
                     formatCombo(value).split(' + ').map((k, i) => <i key={i}>{k}</i>)
                 ) : (
-                    <i className="vv-kbd-empty">Set keybind</i>
+                    <i className="vv-kbd-empty">{t('Set keybind')}</i>
                 )}
             </button>
         </div>

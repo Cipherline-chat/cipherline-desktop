@@ -49,6 +49,7 @@ import { apiUrl } from '../../../utils/apiPath';
 import type { ServerInfo } from '../../../hooks/useServers';
 import '../../../styles/mod-kit.css';
 import '../../../styles/server-members.css';
+import * as i18n from '../../../i18n';
 
 const ROW_H = 56;
 /** Settings > Members refetch delay after a roster poke (a burst of joins costs one request). */
@@ -307,7 +308,7 @@ export const ServerMembersPage: React.FC<ServerMembersPageProps> = ({
             onServerUpdated({ owner_user_id: target });
             closeTransfer();
         } catch (e: unknown) {
-            setTransferError((e as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Failed to transfer ownership');
+            setTransferError((e as { response?: { data?: { message?: string } } })?.response?.data?.message ?? i18n.t('Failed to transfer ownership'));
         } finally { setTransferring(false); }
     };
 
@@ -318,7 +319,7 @@ export const ServerMembersPage: React.FC<ServerMembersPageProps> = ({
             value: r.role_id, label: r.name, count: counts.byRole.get(r.role_id) ?? 0,
             icon: <span className="smp-role-dot" style={{ background: roleSwatchBackground(r) ?? 'var(--cl-faint)' }} />,
         })),
-        { value: NO_ROLE, label: 'No roles', count: counts.noRole },
+        { value: NO_ROLE, label: i18n.t('No roles'), count: counts.noRole },
     ], [ordered, counts]);
     const statusOptions: ClFilterOption[] = STATUS_FILTERS.map(s => ({ value: s.id, label: s.label, count: counts.byStatus[s.id] }));
     const joinedOptions: ClFilterOption[] = JOINED_WINDOWS.map(w => ({ value: w.id, label: w.label }));
@@ -346,22 +347,22 @@ export const ServerMembersPage: React.FC<ServerMembersPageProps> = ({
                     value={view}
                     onChange={v => { setView(v); setMenu(null); }}
                     options={[
-                        { value: 'members', label: <>Members{roster && <span className="smp-viewcount">{formatCount(members.length)}</span>}</> },
-                        ...(caps.ban ? [{ value: 'banned' as const, label: 'Banned' }] : []),
+                        { value: 'members', label: <>{i18n.t('Members')}{roster && <span className="smp-viewcount">{formatCount(members.length)}</span>}</> },
+                        ...(caps.ban ? [{ value: 'banned' as const, label: i18n.t('Banned') }] : []),
                     ]}
                 />
                 {onOpenModInbox && (
-                    <button type="button" className="mk-pill" onClick={onOpenModInbox} title="Join requests are in the Moderation inbox">
-                        <Hourglass size={13} aria-hidden="true" />Waiting to join{waitingCount ? <span className="smp-pill-count">{waitingCount}</span> : null}
+                    <button type="button" className="mk-pill" onClick={onOpenModInbox} title={i18n.t('Join requests are in the Moderation inbox')}>
+                        <Hourglass size={13} aria-hidden="true" />{i18n.t('Waiting to join')}{waitingCount ? <span className="smp-pill-count">{waitingCount}</span> : null}
                     </button>
                 )}
                 <span className="smp-top-spacer" />
-                {caps.ban && <ClButton size="sm" variant="ghost" onClick={() => setBanById(true)} tooltip="Ban people by pasting their IDs, even if they never joined"><IdCard size={13} />Ban by ID…</ClButton>}
+                {caps.ban && <ClButton size="sm" variant="ghost" onClick={() => setBanById(true)} tooltip={i18n.t('Ban people by pasting their IDs, even if they never joined')}><IdCard size={13} />{i18n.t('Ban by ID…')}</ClButton>}
             </div>
 
             {view === 'banned' ? (
                 <>
-                    <p className="m-0 text-sm text-cl-muted">Banned members. Unban here, or open the audit log to undo a ban with its history.</p>
+                    <p className="m-0 text-sm text-cl-muted">{i18n.t('Banned members. Unban here, or open the audit log to undo a ban with its history.')}</p>
                     <div className="smp-bans custom-scrollbar">{renderBans()}</div>
                 </>
             ) : (
@@ -377,29 +378,29 @@ export const ServerMembersPage: React.FC<ServerMembersPageProps> = ({
                                 }}
                                 onFocus={() => setSearchFocused(true)}
                                 onBlur={() => setSearchFocused(false)}
-                                placeholder="Search by name, nickname or user ID"
-                                aria-label="Search members"
+                                placeholder={i18n.t('Search by name, nickname or user ID')}
+                                aria-label={i18n.t('Search members')}
                                 data-testid="members-search"
                             />
-                            {filters.query && <button type="button" className="smp-search-x" aria-label="Clear search" onClick={() => setFilter('query', '')}><X size={14} /></button>}
+                            {filters.query && <button type="button" className="smp-search-x" aria-label={i18n.t('Clear search')} onClick={() => setFilter('query', '')}><X size={14} /></button>}
                         </div>
-                        <span className="smp-sort" title="Sort">
-                            <ClFilterMenu label="Sort" icon={<ArrowUpDown size={13} />} options={sortOptions} value={[sort]} onChange={v => { if (v[0]) setSort(v[0] as MemberSort); }} align="end" searchable={false} />
+                        <span className="smp-sort" title={i18n.t('Sort')}>
+                            <ClFilterMenu label={i18n.t('Sort')} icon={<ArrowUpDown size={13} />} options={sortOptions} value={[sort]} onChange={v => { if (v[0]) setSort(v[0] as MemberSort); }} align="end" searchable={false} />
                         </span>
                     </div>
 
-                    <div className="smp-filters" role="group" aria-label="Filter members" data-testid="members-filters">
-                        <ClFilterMenu label="Role" icon={<Tags size={13} />} options={roleOptions} value={filters.roleIds} onChange={v => setFilter('roleIds', v)} multi noun="roles" searchPlaceholder="Find a role" emptyText="This server has no roles yet." />
-                        <ClFilterMenu label="Status" options={statusOptions} value={filters.statuses} onChange={v => setFilter('statuses', v as StatusFilter[])} multi noun="statuses" searchable={false} />
-                        <ClFilterMenu label="Joined" icon={<Clock size={13} />} options={joinedOptions} value={filters.joined ? [filters.joined] : []} onChange={v => setFilter('joined', (v[0] ?? '') as JoinedWindow)} clearLabel="Any time" searchable={false} />
+                    <div className="smp-filters" role="group" aria-label={i18n.t('Filter members')} data-testid="members-filters">
+                        <ClFilterMenu label={i18n.t('Role')} icon={<Tags size={13} />} options={roleOptions} value={filters.roleIds} onChange={v => setFilter('roleIds', v)} multi noun="roles" searchPlaceholder="Find a role" emptyText={i18n.t('This server has no roles yet.')} />
+                        <ClFilterMenu label={i18n.t('Status')} options={statusOptions} value={filters.statuses} onChange={v => setFilter('statuses', v as StatusFilter[])} multi noun="statuses" searchable={false} />
+                        <ClFilterMenu label={i18n.t('Joined')} icon={<Clock size={13} />} options={joinedOptions} value={filters.joined ? [filters.joined] : []} onChange={v => setFilter('joined', (v[0] ?? '') as JoinedWindow)} clearLabel="Any time" searchable={false} />
                         {showTimedOut && (
                             <button type="button" className={`mk-pill${filters.timedOut ? ' is-active' : ''}`} aria-pressed={filters.timedOut} onClick={() => setFilter('timedOut', !filters.timedOut)}>
-                                <ShieldAlert size={13} aria-hidden="true" />Timed out<span className="smp-pill-count">{counts.timedOut}</span>
+                                <ShieldAlert size={13} aria-hidden="true" />{i18n.tx('Timed out<span>{timedOut}</span>', { timedOut: counts.timedOut }, { span: (chunks) => <span className="smp-pill-count">{chunks}</span> })}
                             </button>
                         )}
                         {showImported && (
-                            <button type="button" className={`mk-pill${filters.imported ? ' is-active' : ''}`} aria-pressed={filters.imported} onClick={() => setFilter('imported', !filters.imported)} title="Members who kept their Discord join date when this server was imported">
-                                From Discord<span className="smp-pill-count">{formatCount(counts.imported)}</span>
+                            <button type="button" className={`mk-pill${filters.imported ? ' is-active' : ''}`} aria-pressed={filters.imported} onClick={() => setFilter('imported', !filters.imported)} title={i18n.t('Members who kept their Discord join date when this server was imported')}>
+                                {i18n.tx('From Discord<span>{imported}</span>', { imported: formatCount(counts.imported) }, { span: (chunks) => <span className="smp-pill-count">{chunks}</span> })}
                             </button>
                         )}
                         {showPro && proSet!.size > 0 && (
@@ -407,30 +408,28 @@ export const ServerMembersPage: React.FC<ServerMembersPageProps> = ({
                                 <Sparkles size={12} aria-hidden="true" />Pro<span className="smp-pill-count">{proSet!.size}</span>
                             </button>
                         )}
-                        {nFilters > 0 && <button type="button" className="smp-clear" onClick={clearFilters}>Clear filters</button>}
+                        {nFilters > 0 && <button type="button" className="smp-clear" onClick={clearFilters}>{i18n.t('Clear filters')}</button>}
                     </div>
 
                     {showPro && (
                         <div className="smp-pro" data-pro-filter>
-                            <p>{proSet!.size === 0
-                                ? 'No members have Pro yet. Transferring to a member on the free plan keeps the storage countdown running.'
-                                : 'Transferring ownership to a member with Pro ends the storage countdown with nothing removed.'}</p>
+                            <p>{(proSet!.size === 0 ? i18n.t('No members have Pro yet. Transferring to a member on the free plan keeps the storage countdown running.') : i18n.t('Transferring ownership to a member with Pro ends the storage countdown with nothing removed.'))}</p>
                         </div>
                     )}
 
                     <div className="smp-card" data-testid="members-list">
                         <div className="smp-head" role="presentation">
                             <span className="smp-cell-check">
-                                {caps.bulk && <HeaderCheck state={selState} disabled={!listed.length} label={selState === 'all' ? 'Clear the selection' : `Select all ${formatCount(listed.length)} listed`} onToggle={() => setSelected(s => toggleAllListed(s, listedIds, selectable))} />}
+                                {caps.bulk && <HeaderCheck state={selState} disabled={!listed.length} label={selState === 'all' ? i18n.t('Clear the selection') : i18n.t('Select all {count} listed', { count: formatCount(listed.length) })} onToggle={() => setSelected(s => toggleAllListed(s, listedIds, selectable))} />}
                             </span>
-                            <span>Member<span className="smp-head-count">{roster ? (hasAnyFilter(filters) ? `${formatCount(listed.length)} of ${formatCount(members.length)}` : formatCount(members.length)) : ''}</span></span>
-                            <span className="smp-cell-roles">Roles</span>
-                            <span className="smp-cell-joined">Joined</span>
+                            <span>{i18n.t('Member')}<span className="smp-head-count">{roster ? (hasAnyFilter(filters) ? i18n.t('{count} of {count2}', { count: formatCount(listed.length), count2: formatCount(members.length) }) : formatCount(members.length)) : ''}</span></span>
+                            <span className="smp-cell-roles">{i18n.t('Roles')}</span>
+                            <span className="smp-cell-joined">{i18n.t('Joined')}</span>
                             <span />
                         </div>
 
                         {loading ? (
-                            <div className="smp-scroll" aria-busy="true" aria-label="Loading members">
+                            <div className="smp-scroll" aria-busy="true" aria-label={i18n.t('Loading members')}>
                                 {Array.from({ length: 7 }, (_, i) => (
                                     <div key={i} className="smp-skel"><i style={{ width: 34, height: 34, borderRadius: 12 }} /><i style={{ width: 120 + (i * 37) % 90, height: 12 }} /><span style={{ flex: 1 }} /><i style={{ width: 70, height: 12 }} /></div>
                                 ))}
@@ -438,23 +437,23 @@ export const ServerMembersPage: React.FC<ServerMembersPageProps> = ({
                         ) : loadError && !roster ? (
                             <div className="smp-state is-error" role="alert">
                                 <span className="smp-state-ico"><AlertTriangle size={20} /></span>
-                                <p className="smp-state-title">Couldn’t load the member list</p>
-                                <p className="smp-state-text">Check your connection, then try again.</p>
-                                <ClButton size="sm" variant="ghost" onClick={retry} disabled={retrying}><RefreshCw size={13} className={retrying ? 'animate-spin' : ''} />Try again</ClButton>
+                                <p className="smp-state-title">{i18n.t('Couldn’t load the member list')}</p>
+                                <p className="smp-state-text">{i18n.t('Check your connection, then try again.')}</p>
+                                <ClButton size="sm" variant="ghost" onClick={retry} disabled={retrying}><RefreshCw size={13} className={retrying ? 'animate-spin' : ''} />{i18n.t('Try again')}</ClButton>
                             </div>
                         ) : listed.length === 0 ? (
                             <div className="smp-state" role="status">
                                 <span className="smp-state-ico">{isEmptyServer ? <Users size={20} /> : <Search size={20} />}</span>
-                                <p className="smp-state-title">{isEmptyServer ? 'It’s just you so far' : filters.timedOut && nFilters === 1 && !filters.query ? 'Nobody is timed out right now' : 'No members match'}</p>
-                                <p className="smp-state-text">{isEmptyServer ? 'Invite people from the Invites page and they’ll show up here.' : 'Try a different search, or clear the filters.'}</p>
-                                {!isEmptyServer && hasAnyFilter(filters) && <ClButton size="sm" variant="ghost" onClick={() => { clearFilters(); setFilter('query', ''); }}>Clear search and filters</ClButton>}
+                                <p className="smp-state-title">{isEmptyServer ? i18n.t('It’s just you so far') : filters.timedOut && nFilters === 1 && !filters.query ? i18n.t('Nobody is timed out right now') : i18n.t('No members match')}</p>
+                                <p className="smp-state-text">{(isEmptyServer ? i18n.t('Invite people from the Invites page and they’ll show up here.') : i18n.t('Try a different search, or clear the filters.'))}</p>
+                                {!isEmptyServer && hasAnyFilter(filters) && <ClButton size="sm" variant="ghost" onClick={() => { clearFilters(); setFilter('query', ''); }}>{i18n.t('Clear search and filters')}</ClButton>}
                             </div>
                         ) : (
                             <div
                                 ref={setScrollEl}
                                 className="smp-scroll custom-scrollbar"
                                 role="grid"
-                                aria-label="Members"
+                                aria-label={i18n.t('Members')}
                                 aria-rowcount={listed.length}
                                 aria-multiselectable={caps.bulk || undefined}
                                 aria-activedescendant={focusIdx >= 0 ? rowDomId(listedIds[focusIdx]) : undefined}
@@ -498,24 +497,23 @@ export const ServerMembersPage: React.FC<ServerMembersPageProps> = ({
                         )}
 
                         {selected.size > 0 && (
-                            <div className="smp-bulk" role="toolbar" aria-label="Selected members" data-testid="members-bulkbar">
-                                <span className="smp-bulk-count" aria-live="polite">{formatCount(selected.size)} selected</span>
+                            <div className="smp-bulk" role="toolbar" aria-label={i18n.t('Selected members')} data-testid="members-bulkbar">
+                                <span className="smp-bulk-count" aria-live="polite">{i18n.t('{count} selected', { count: formatCount(selected.size) })}</span>
                                 {selState !== 'all' && listed.length > 1 && (
                                     <button type="button" className="smp-bulk-all" onClick={() => setSelected(s => selectAllListed(s, listedIds, selectable))}>
-                                        Select all {formatCount(listedIds.filter(selectable).length)}
+                                        {i18n.t('Select all {count}', { count: formatCount(listedIds.filter(selectable).length) })}
                                     </button>
                                 )}
                                 <span className="smp-bulk-spacer" />
                                 {canAssignRoles && assignable.length > 0 && (
                                     <button ref={bulkRolesBtn} type="button" className="smp-bulk-btn" aria-haspopup="menu" aria-expanded={bulkRolesOpen} onClick={() => setBulkRolesOpen(o => !o)}>
-                                        <Shield size={13} />Roles
-                                    </button>
+                                        <Shield size={13} />{i18n.t('Roles')}</button>
                                 )}
-                                {caps.warn && <button type="button" className="smp-bulk-btn" onClick={() => startBulk('warn')}><TriangleAlert size={13} />Warn</button>}
-                                {caps.timeout && <button type="button" className="smp-bulk-btn" onClick={() => startBulk('timeout')}><Clock size={13} />Time out</button>}
-                                {caps.kick && <button type="button" className="smp-bulk-btn is-danger" onClick={() => startBulk('kick')}><UserMinus size={13} />Kick</button>}
-                                {caps.ban && <button type="button" className="smp-bulk-btn is-danger" onClick={() => startBulk('ban')}><Gavel size={13} />Ban</button>}
-                                <button type="button" className="smp-bulk-x" aria-label="Clear the selection" title="Clear the selection (Esc)" onClick={() => setSelected(new Set())}><X size={15} /></button>
+                                {caps.warn && <button type="button" className="smp-bulk-btn" onClick={() => startBulk('warn')}><TriangleAlert size={13} />{i18n.t('Warn')}</button>}
+                                {caps.timeout && <button type="button" className="smp-bulk-btn" onClick={() => startBulk('timeout')}><Clock size={13} />{i18n.t('Time out')}</button>}
+                                {caps.kick && <button type="button" className="smp-bulk-btn is-danger" onClick={() => startBulk('kick')}><UserMinus size={13} />{i18n.t('Kick')}</button>}
+                                {caps.ban && <button type="button" className="smp-bulk-btn is-danger" onClick={() => startBulk('ban')}><Gavel size={13} />{i18n.t('Ban')}</button>}
+                                <button type="button" className="smp-bulk-x" aria-label={i18n.t('Clear the selection')} title={i18n.t('Clear the selection (Esc)')} onClick={() => setSelected(new Set())}><X size={15} /></button>
                             </div>
                         )}
                     </div>
@@ -523,10 +521,10 @@ export const ServerMembersPage: React.FC<ServerMembersPageProps> = ({
             )}
 
             {/* Bulk roles: add or remove one role for everyone selected. */}
-            <ClMenu open={bulkRolesOpen} onClose={() => setBulkRolesOpen(false)} anchorRef={bulkRolesBtn} align="end" label="Roles for the selected members" contentWidth={240}>
-                <div className="smp-rolemode" role="group" aria-label="Add or remove">
-                    <button type="button" data-mk-item="" className={bulkRoleMode === 'add' ? 'is-on' : ''} aria-pressed={bulkRoleMode === 'add'} onClick={() => setBulkRoleMode('add')}>Add a role</button>
-                    <button type="button" data-mk-item="" className={bulkRoleMode === 'remove' ? 'is-on' : ''} aria-pressed={bulkRoleMode === 'remove'} onClick={() => setBulkRoleMode('remove')}>Remove a role</button>
+            <ClMenu open={bulkRolesOpen} onClose={() => setBulkRolesOpen(false)} anchorRef={bulkRolesBtn} align="end" label={i18n.t('Roles for the selected members')} contentWidth={240}>
+                <div className="smp-rolemode" role="group" aria-label={i18n.t('Add or remove')}>
+                    <button type="button" data-mk-item="" className={bulkRoleMode === 'add' ? 'is-on' : ''} aria-pressed={bulkRoleMode === 'add'} onClick={() => setBulkRoleMode('add')}>{i18n.t('Add a role')}</button>
+                    <button type="button" data-mk-item="" className={bulkRoleMode === 'remove' ? 'is-on' : ''} aria-pressed={bulkRoleMode === 'remove'} onClick={() => setBulkRoleMode('remove')}>{i18n.t('Remove a role')}</button>
                 </div>
                 {assignable.map(r => (
                     <ClMenuItem key={r.role_id} icon={<span className="smp-role-dot" style={{ background: roleSwatchBackground(r) ?? 'var(--cl-faint)' }} />}
@@ -535,7 +533,7 @@ export const ServerMembersPage: React.FC<ServerMembersPageProps> = ({
             </ClMenu>
 
             {/* One member's menu. */}
-            <ClMenu open={!!menuMember} onClose={() => setMenu(null)} anchorRef={menuAnchor} align="end" label={menuMember ? `Actions for ${displayName(menuMember)}` : 'Member actions'} contentWidth={230}>
+            <ClMenu open={!!menuMember} onClose={() => setMenu(null)} anchorRef={menuAnchor} align="end" label={menuMember ? i18n.t('Actions for {displayName}', { displayName: displayName(menuMember) }) : i18n.t('Member actions')} contentWidth={230}>
                 {menuMember && (() => {
                     const m = menuMember;
                     const self = m.user_id === userId;
@@ -545,20 +543,20 @@ export const ServerMembersPage: React.FC<ServerMembersPageProps> = ({
                     const at = () => rowAnchor(m.user_id);
                     return (
                         <>
-                            <ClMenuItem icon={<UserRound size={15} />} onSelect={() => { const a = at(); close(); showProfile(m, a); }}>View profile</ClMenuItem>
-                            {(self || (caps.nickname && act)) && <ClMenuItem icon={<Pencil size={15} />} onSelect={() => { const a = at(); close(); showProfile(m, a, true); }}>{self ? 'Change my nickname' : 'Change nickname'}</ClMenuItem>}
-                            {canAssignRoles && <ClMenuItem icon={<Shield size={15} />} onSelect={() => { const el = menu?.el; close(); if (el) openRoles(m, el); }}>Roles…</ClMenuItem>}
-                            <ClMenuItem icon={<Copy size={15} />} onSelect={() => { close(); void writeToClipboard(m.user_id).then(() => toast.push({ kind: 'success', message: 'User ID copied.' })).catch(() => undefined); }}>Copy user ID</ClMenuItem>
+                            <ClMenuItem icon={<UserRound size={15} />} onSelect={() => { const a = at(); close(); showProfile(m, a); }}>{i18n.t('View profile')}</ClMenuItem>
+                            {(self || (caps.nickname && act)) && <ClMenuItem icon={<Pencil size={15} />} onSelect={() => { const a = at(); close(); showProfile(m, a, true); }}>{(self ? i18n.t('Change my nickname') : i18n.t('Change nickname'))}</ClMenuItem>}
+                            {canAssignRoles && <ClMenuItem icon={<Shield size={15} />} onSelect={() => { const el = menu?.el; close(); if (el) openRoles(m, el); }}>{i18n.t('Roles…')}</ClMenuItem>}
+                            <ClMenuItem icon={<Copy size={15} />} onSelect={() => { close(); void writeToClipboard(m.user_id).then(() => toast.push({ kind: 'success', message: i18n.t('User ID copied.') })).catch(() => undefined); }}>{i18n.t('Copy user ID')}</ClMenuItem>
                             {act && (caps.warn || caps.timeout || caps.kick || caps.ban) && <ClMenuSeparator />}
-                            {act && caps.warn && <ClMenuItem icon={<TriangleAlert size={15} />} onSelect={() => { close(); setMemberAction({ action: 'warn', member: m }); }}>Warn…</ClMenuItem>}
-                            {act && tOut && canEndTimeout(myPermissions, isOwner) && <ClMenuItem icon={<Clock size={15} />} onSelect={() => { close(); setMemberAction({ action: 'timeout', member: m, endTimeout: true }); }}>End timeout</ClMenuItem>}
-                            {act && caps.timeout && <ClMenuItem icon={<Clock size={15} />} onSelect={() => { close(); setMemberAction({ action: 'timeout', member: m }); }}>{tOut ? 'Change timeout…' : 'Time out…'}</ClMenuItem>}
-                            {act && caps.kick && <ClMenuItem danger icon={<UserMinus size={15} />} onSelect={() => { close(); setMemberAction({ action: 'kick', member: m }); }}>Kick…</ClMenuItem>}
-                            {act && caps.ban && <ClMenuItem danger icon={<BanIcon size={15} />} onSelect={() => { close(); setMemberAction({ action: 'ban', member: m }); }}>Ban…</ClMenuItem>}
+                            {act && caps.warn && <ClMenuItem icon={<TriangleAlert size={15} />} onSelect={() => { close(); setMemberAction({ action: 'warn', member: m }); }}>{i18n.t('Warn…')}</ClMenuItem>}
+                            {act && tOut && canEndTimeout(myPermissions, isOwner) && <ClMenuItem icon={<Clock size={15} />} onSelect={() => { close(); setMemberAction({ action: 'timeout', member: m, endTimeout: true }); }}>{i18n.t('End timeout')}</ClMenuItem>}
+                            {act && caps.timeout && <ClMenuItem icon={<Clock size={15} />} onSelect={() => { close(); setMemberAction({ action: 'timeout', member: m }); }}>{(tOut ? i18n.t('Change timeout…') : i18n.t('Time out…'))}</ClMenuItem>}
+                            {act && caps.kick && <ClMenuItem danger icon={<UserMinus size={15} />} onSelect={() => { close(); setMemberAction({ action: 'kick', member: m }); }}>{i18n.t('Kick…')}</ClMenuItem>}
+                            {act && caps.ban && <ClMenuItem danger icon={<BanIcon size={15} />} onSelect={() => { close(); setMemberAction({ action: 'ban', member: m }); }}>{i18n.t('Ban…')}</ClMenuItem>}
                             {!act && !self && m.user_id !== ownerId && (caps.warn || caps.kick || caps.ban) && (
-                                <ClMenuItem disabled onSelect={() => undefined} icon={<ShieldAlert size={15} />} description="Their highest role is equal to or above yours">Can’t moderate</ClMenuItem>
+                                <ClMenuItem disabled onSelect={() => undefined} icon={<ShieldAlert size={15} />} description={i18n.t('Their highest role is equal to or above yours')}>{i18n.t('Can’t moderate')}</ClMenuItem>
                             )}
-                            {isOwner && !self && <><ClMenuSeparator /><ClMenuItem icon={<Crown size={15} />} onSelect={() => { close(); setTransferTo(m); }}>Transfer ownership…</ClMenuItem></>}
+                            {isOwner && !self && <><ClMenuSeparator /><ClMenuItem icon={<Crown size={15} />} onSelect={() => { close(); setTransferTo(m); }}>{i18n.t('Transfer ownership…')}</ClMenuItem></>}
                         </>
                     );
                 })()}
@@ -612,25 +610,23 @@ export const ServerMembersPage: React.FC<ServerMembersPageProps> = ({
                 onClose={closeTransfer}
                 onSubmit={() => { if (transferTo && !transferring) void doTransfer(transferTo.user_id); }}
                 overlayStyle={{ zIndex: 1100 }}
-                label="Transfer ownership"
+                label={i18n.t('Transfer ownership')}
                 tone="warn"
                 icon={<Crown size={18} strokeWidth={2.2} />}
-                title={<>Transfer ownership to {transferShown ? displayName(transferShown) : 'this member'}?</>}
-                subtitle={<>You become a regular member of {server.name}.</>}
+                title={<>{i18n.t('Transfer ownership to')}{' '}{transferShown ? displayName(transferShown) : i18n.t('this member')}?</>}
+                subtitle={<>{i18n.t('You become a regular member of {serverName}.', { serverName: server.name })}</>}
                 password={transferPassword}
                 onPasswordChange={(v) => { setTransferPassword(v); setTransferError(null); }}
                 error={transferError}
                 busy={transferring}
                 submitLabel="Transfer ownership"
-                busyLabel="Transferring…"
+                busyLabel={i18n.t('Transferring…')}
                 submitVariant="primary"
-                hint="Only they can transfer it back"
+                hint={i18n.t('Only they can transfer it back')}
             >
                 <DialogText>
-                    You are about to transfer ownership of <strong>{server.name}</strong> to{' '}
-                    <strong>{transferShown ? displayName(transferShown) : 'this member'}</strong>.
-                    Only {transferShown ? displayName(transferShown) : 'they'} can transfer it back.
-                </DialogText>
+                    {i18n.tx('You are about to transfer ownership of <strong>{serverName}</strong> to', { serverName: server.name }, { strong: (chunks) => <strong>{chunks}</strong> })}{' '}
+                    <strong>{transferShown ? displayName(transferShown) : i18n.t('this member')}</strong>{i18n.t('. Only')}{' '}{transferShown ? displayName(transferShown) : 'they'} {' '}{i18n.t('can transfer it back.')}</DialogText>
                 <DialogText>{transferStorageNote()}</DialogText>
             </PasswordConfirmDialog>
         </div>

@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { readEn } from '../test-support/enSource';
 
-const src = readFileSync(resolve(__dirname, './ChatPane.tsx'), 'utf8');
+const src = readEn(resolve(__dirname, './ChatPane.tsx'));
 const start = src.indexOf('const handleContextMenu = (e: React.MouseEvent, msg: any)');
 // 18000: the menu grew by the card-style items (Edit style, Show plain), 2026-11-17.
 const menu = src.slice(start, start + 18000);
@@ -39,14 +39,14 @@ describe('hover bar + pasted links — KLIPY GIFs', () => {
 
     it('routes a pasted KLIPY media link to the KLIPY embed, not the generic image-link fetcher that stores bytes', () => {
         // The per-URL embed dispatcher moved out of ChatPane to embeds/MessageEmbed.tsx (2026-11-23).
-        const embed = readFileSync(resolve(__dirname, './embeds/MessageEmbed.tsx'), 'utf8');
+        const embed = readEn(resolve(__dirname, './embeds/MessageEmbed.tsx'));
         expect(embed).toContain('if (isKlipyMediaUrl(url)) return <KlipyLinkEmbed url={url} />;');
         expect(src).toMatch(/import \{ MessageEmbed \} from '\.\/embeds\/MessageEmbed'/);
     });
 });
 
 describe('GIF wording — "favorites", not "saved"', () => {
-    const read = (f: string) => readFileSync(resolve(__dirname, f), 'utf8');
+    const read = (f: string) => readEn(resolve(__dirname, f));
     const picker = read('./GifPicker.tsx');
     it('the picker tab, empty states and search placeholder say Favorites', () => {
         expect(picker).toContain("`Favorites${gifs.length ? ` · ${gifs.length}` : ''}`");

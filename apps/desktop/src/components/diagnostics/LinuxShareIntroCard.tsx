@@ -12,6 +12,7 @@ import howToVideo from '../../assets/linux-share-report.webm';
 import howToPoster from '../../assets/linux-share-report-poster.webp';
 import './reportProblem.css';
 import './linuxShareIntro.css';
+import { msg, t, tDynamic, tx } from '../../i18n';
 
 /**
  * "Screen sharing on Linux is new" — shown ONCE per device, the first time it shares its screen on Linux, whatever the
@@ -31,12 +32,12 @@ import './linuxShareIntro.css';
  */
 
 const BACKEND_LINE: Record<ShareBackendKind, { text: string; tone: 'ok' | 'new' }> = {
-    nvenc: { text: 'This share is using your NVIDIA card’s hardware encoder.', tone: 'ok' },
-    vaapi: { text: 'This share is using your AMD or Intel card’s hardware encoder, the least-tested path. Your reports help most here.', tone: 'new' },
-    normal: { text: 'This share is using the standard screen share, not Cipherline’s hardware one.', tone: 'ok' },
+    nvenc: { get text() { return t('This share is using your NVIDIA card’s hardware encoder.'); }, tone: 'ok' },
+    vaapi: { get text() { return t('This share is using your AMD or Intel card’s hardware encoder, the least-tested path. Your reports help most here.'); }, tone: 'new' },
+    normal: { get text() { return t('This share is using the standard screen share, not Cipherline’s hardware one.'); }, tone: 'ok' },
 };
 
-const VIDEO_LABEL = 'How to send a report: open the screen share menu, choose Report a Quality Problem, say what happened, review the report and send it.';
+const VIDEO_LABEL = msg('How to send a report: open the screen share menu, choose Report a Quality Problem, say what happened, review the report and send it.');
 
 /** Loads the bundled clip into a blob: URL; null until ready (or with no asset), 'failed' when it could not be loaded (the poster stays). */
 function useVideoBlobUrl(asset: string | null): string | null | 'failed' {
@@ -99,10 +100,10 @@ export const LinuxShareIntroCardView: React.FC<LinuxShareIntroCardViewProps> = (
                 <div className="rp-prompt-head">
                     <div className="rp-tile" style={{ width: 38, height: 38, borderRadius: 12 }} aria-hidden><MonitorUp size={18} /></div>
                     <div style={{ minWidth: 0 }}>
-                        <h3 id="lsi-title">{gpu ? 'Help us make screen sharing smoother' : 'Screen sharing on Linux is new'}<span className="lsi-new">New</span></h3>
+                        <h3 id="lsi-title">{(gpu ? tx('Help us make screen sharing smoother<span>New</span>', undefined, { span: (chunks) => <span className="lsi-new">{chunks}</span> }) : tx('Screen sharing on Linux is new<span>New</span>', undefined, { span: (chunks) => <span className="lsi-new">{chunks}</span> }))}</h3>
                     </div>
                 </div>
-                <button type="button" className="rp-close" onClick={onDismiss} aria-label="Close"><X size={17} aria-hidden /></button>
+                <button type="button" className="rp-close" onClick={onDismiss} aria-label={t('Close')}><X size={17} aria-hidden /></button>
 
                 <div className="lsi-video">
                     {src ? (
@@ -116,13 +117,13 @@ export const LinuxShareIntroCardView: React.FC<LinuxShareIntroCardViewProps> = (
                             autoPlay={started}
                             controls={started}
                             preload="auto"
-                            aria-label={VIDEO_LABEL}
+                            aria-label={tDynamic(VIDEO_LABEL)}
                         />
                     ) : (
-                        <img src={howToPoster} alt={VIDEO_LABEL} />
+                        <img src={howToPoster} alt={tDynamic(VIDEO_LABEL)} />
                     )}
                     {showPlay && (
-                        <button type="button" className="lsi-play" onClick={play} aria-label="Play the how-to video">
+                        <button type="button" className="lsi-play" onClick={play} aria-label={t('Play the how-to video')}>
                             <span><Play size={22} fill="currentColor" aria-hidden /></span>
                         </button>
                     )}
@@ -132,35 +133,31 @@ export const LinuxShareIntroCardView: React.FC<LinuxShareIntroCardViewProps> = (
                     {gpu ? (
                         <>
                             <p className="lsi-body">
-                                Screen sharing is tuned most on <b>NVIDIA</b> graphics cards. We need more data from <b>AMD</b> and <b>Intel</b> to make it smoother and sharper.
-                            </p>
+                                {tx('Screen sharing is tuned most on <b>NVIDIA</b> graphics cards. We need more data from <b2>AMD</b2> and <b3>Intel</b3> to make it smoother and sharper.', undefined, { b: (chunks) => <b>{chunks}</b>, b2: (chunks) => <b>{chunks}</b>, b3: (chunks) => <b>{chunks}</b> })}</p>
                             <div className="lsi-backend lsi-backend--gpu" data-tone="new">
                                 <Cpu size={14} aria-hidden />
-                                <span>{vendor ? `Your ${vendor} graphics are what we need more data on.` : 'Your reports help the most.'}</span>
+                                <span>{(vendor ? t('Your {vendor} graphics are what we need more data on.', { vendor }) : t('Your reports help the most.'))}</span>
                             </div>
                             <p className="lsi-body">
-                                If something looks off (stutter, blur, lag), send a report from the share menu, as the video shows.
-                            </p>
+                                {t('If something looks off (stutter, blur, lag), send a report from the share menu, as the video shows.')}</p>
                         </>
                     ) : (
                         <>
                             <p className="lsi-body">
-                                It’s tested on <b>NVIDIA</b> graphics cards, less so on <b>AMD</b> and <b>Intel</b>. We need test data to make it smoother and sharper.
-                            </p>
+                                {tx('It’s tested on <b>NVIDIA</b> graphics cards, less so on <b2>AMD</b2> and <b3>Intel</b3>. We need test data to make it smoother and sharper.', undefined, { b: (chunks) => <b>{chunks}</b>, b2: (chunks) => <b>{chunks}</b>, b3: (chunks) => <b>{chunks}</b> })}</p>
                             <div className={`lsi-backend lsi-backend--${backend}`} data-tone={line.tone}>
                                 <Cpu size={14} aria-hidden />
                                 <span>{line.text}</span>
                             </div>
                             <p className="lsi-body">
-                                If something looks wrong, send a report from the share menu, as the video shows.
-                            </p>
+                                {t('If something looks wrong, send a report from the share menu, as the video shows.')}</p>
                         </>
                     )}
                 </div>
 
                 <div className="lsi-foot">
-                    <span className="lsi-never"><ShieldCheck size={14} aria-hidden /> Reports contain diagnostics, never your messages.</span>
-                    <ClButton onClick={onDismiss}>Got it</ClButton>
+                    <span className="lsi-never"><ShieldCheck size={14} aria-hidden /> {' '}{t('Reports contain diagnostics, never your messages.')}</span>
+                    <ClButton onClick={onDismiss}>{t('Got it')}</ClButton>
                 </div>
             </div>
         </div>

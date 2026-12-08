@@ -15,12 +15,13 @@ import { DialogStack, DialogNote } from '../../dialog/DialogExtras';
 import { ConfirmDialog } from '../../primitives/ConfirmDialog';
 import { fetchImportMemberGrants, revokeImportMemberGrants, grantsBarLabel, type ImportGrantPerson } from '../../../utils/importMemberGrants';
 import { claimErrorMessage } from '../../../utils/discordClaims';
+import * as i18n from '../../../i18n';
 
 const STATE_LABEL: Record<string, string> = {
-    pending: 'Waiting', applied: 'Given', held: 'Already theirs', revoked: 'Revoked',
+    get pending() { return i18n.t('Waiting'); }, get applied() { return i18n.t('Given'); }, get held() { return i18n.t('Already theirs'); }, get revoked() { return i18n.t('Revoked'); },
 };
 const KIND_LABEL: Record<string, string> = {
-    role: 'Role', channel: 'Channel', category: 'Category', nickname: 'Nickname', ban: 'Ban',
+    get role() { return i18n.t('Role'); }, get channel() { return i18n.t('Channel'); }, get category() { return i18n.t('Category'); }, get nickname() { return i18n.t('Nickname'); }, get ban() { return i18n.t('Ban'); },
 };
 
 export const ImportedRoleGrantsBar: React.FC<{ serverId: string; token: string | null; canManage: boolean }> = ({ serverId, token, canManage }) => {
@@ -48,15 +49,14 @@ export const ImportedRoleGrantsBar: React.FC<{ serverId: string; token: string |
             <div className="flex items-center gap-2 px-4 py-2 border-b border-cl-border/40 text-[12.5px]" data-import-grants-bar style={{ color: 'var(--cl-muted)' }}>
                 <Download size={14} aria-hidden="true" />
                 <span className="flex-1 min-w-0 truncate">{label}</span>
-                <ClButton size="sm" variant="ghost" onClick={() => setOpen(true)}>Review</ClButton>
+                <ClButton size="sm" variant="ghost" onClick={() => setOpen(true)}>{i18n.t('Review')}</ClButton>
             </div>
-            <ClModal open={open} onClose={() => setOpen(false)} width={560} label="Discord import: people">
-                <DialogHeader icon={<Download size={18} />} title="From the Discord import" subtitle={label} />
+            <ClModal open={open} onClose={() => setOpen(false)} width={560} label={i18n.t('Discord import: people')} cardClassName="dlg-card">
+                <DialogHeader icon={<Download size={18} />} title={i18n.t('From the Discord import')} subtitle={label} />
                 <DialogBody className="dlg-body--scroll">
                     <DialogStack>
                         <DialogNote tone="info">
-                            Each person gets what they had on Discord when they join and link the same Discord account. Revoke stops that (and takes back anything already given). People who have not claimed their Discord account have no name here: Cipherline never keeps who they are.
-                        </DialogNote>
+                            {i18n.t('Each person gets what they had on Discord when they join and link the same Discord account. Revoke stops that (and takes back anything already given). People who have not claimed their Discord account have no name here: Cipherline never keeps who they are.')}</DialogNote>
                         <ul className="m-0 p-0 list-none rounded-lg border divide-y" style={{ borderColor: 'var(--cl-border)' }} data-import-grants-list>
                             {people.map((p, i) => {
                                 const live = p.items.filter(it => it.state !== 'revoked');
@@ -64,7 +64,7 @@ export const ImportedRoleGrantsBar: React.FC<{ serverId: string; token: string |
                                     <li key={p.author_id} className="flex items-start gap-3 px-3 py-2" style={{ borderColor: 'var(--cl-border)' }}>
                                         <div className="min-w-0 flex-1">
                                             <div className="text-[13px] font-semibold truncate" style={{ color: 'var(--cl-bright)' }}>
-                                                {p.claimed_user ? `@${p.claimed_user.username}` : `Discord member ${i + 1} (not claimed)`}
+                                                {(p.claimed_user ? i18n.t('@{username}', { username: p.claimed_user.username }) : i18n.t('Discord member {value} (not claimed)', { value: i + 1 }))}
                                             </div>
                                             <div className="text-[11.5px] flex flex-wrap gap-x-2" style={{ color: 'var(--cl-faint)' }}>
                                                 {p.items.map(it => (
@@ -73,7 +73,7 @@ export const ImportedRoleGrantsBar: React.FC<{ serverId: string; token: string |
                                             </div>
                                         </div>
                                         {live.length > 0 && (
-                                            <ClButton size="sm" variant="ghost" onClick={() => setConfirm(p)}>Revoke</ClButton>
+                                            <ClButton size="sm" variant="ghost" onClick={() => setConfirm(p)}>{i18n.t('Revoke')}</ClButton>
                                         )}
                                     </li>
                                 );
@@ -83,21 +83,21 @@ export const ImportedRoleGrantsBar: React.FC<{ serverId: string; token: string |
                 </DialogBody>
                 {error && <DialogError>{error}</DialogError>}
                 <DialogFooter>
-                    <ClButton onClick={() => setOpen(false)}>Done</ClButton>
+                    <ClButton onClick={() => setOpen(false)}>{i18n.t('Done')}</ClButton>
                 </DialogFooter>
             </ClModal>
             {confirm && (
                 <ConfirmDialog
-                    title="Revoke what the import holds for this person?"
+                    title={i18n.t('Revoke what the import holds for this person?')}
                     message={confirm.claimed_user
-                        ? `@${confirm.claimed_user.username} loses the roles, permissions and nickname the import gave them, and never gets them from the import again.`
-                        : 'This person will not get these roles, permissions or nickname when they link their Discord account.'}
-                    confirmLabel="Revoke"
+                        ? i18n.t('@{username} loses the roles, permissions and nickname the import gave them, and never gets them from the import again.', { username: confirm.claimed_user.username })
+                        : i18n.t('This person will not get these roles, permissions or nickname when they link their Discord account.')}
+                    confirmLabel={i18n.t('Revoke')}
                     onConfirm={async () => {
                         const target = confirm;
                         setConfirm(null); setError(null);
                         try { await revokeImportMemberGrants(token!, serverId, target.author_id); load(); }
-                        catch (e) { setError(claimErrorMessage(e, 'Could not revoke. Try again.')); }
+                        catch (e) { setError(claimErrorMessage(e, i18n.t('Could not revoke. Try again.'))); }
                     }}
                     onCancel={() => setConfirm(null)}
                 />

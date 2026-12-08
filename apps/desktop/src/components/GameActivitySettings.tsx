@@ -8,7 +8,9 @@ import { SettingsDisclosure } from './settings/SettingsDisclosure';
 import { usePlayfulLine } from '../hooks/useEasterEggs';
 import { NO_GAME_POOL } from '../utils/eggPools';
 import { dayNumber } from '../utils/easterEggs';
-import { detailLines, needsTick, sharedPreviewLines, type GameDetail } from '../utils/richPresence';
+import { needsTick, type GameDetail } from '../utils/richPresence';
+import { detailLines, sharedPreviewLines } from '../utils/richPresenceText';
+import * as i18n from '../i18n';
 
 /**
  * Twilight · Game Activity — Descent redesign (phase 2): sd-card sections,
@@ -46,7 +48,7 @@ function useTick(active: boolean): number {
 
 const GameActivitySettings: React.FC<GameActivitySettingsProps> = ({ gameSettings, currentGame, currentGameProcess, onIgnoreCurrentGame, currentGameDetail = null, currentGameSource = null }) => {
     // Egg: the "nothing detected" hint rotates by day (the plain line is always first in the pool).
-    const noGameLine = usePlayfulLine(NO_GAME_POOL[0], NO_GAME_POOL, dayNumber(new Date()));
+    const noGameLine = usePlayfulLine(i18n.tDynamic(NO_GAME_POOL[0]), NO_GAME_POOL, dayNumber(new Date()));
     const { settings, setShowGameActivity, setShareGameDetails, addCustomGame, removeCustomGame, addIgnoredProcess, removeIgnoredProcess } = gameSettings;
 
     const [processes, setProcesses] = useState<string[]>([]);
@@ -95,7 +97,7 @@ const GameActivitySettings: React.FC<GameActivitySettingsProps> = ({ gameSetting
     );
 
     const processOptions: ClSelectOption<string>[] = [
-        { value: '', label: 'Select a running process…' },
+        { value: '', label: i18n.t('Select a running process…') },
         ...availableProcesses.map(p => ({ value: p, label: p })),
     ];
 
@@ -103,34 +105,34 @@ const GameActivitySettings: React.FC<GameActivitySettingsProps> = ({ gameSetting
         <>
             {/* Rich presence: the switch, then what it would share right now. */}
             <div className="sd-card" data-labels="Detected game">
-                <h3>Rich presence</h3>
-                <p className="sd-sub">Detection is an executable-name lookup on this machine, plus what games and apps that support Rich Presence announce to this computer. Nothing leaves unless you share it.</p>
+                <h3>{i18n.t('Rich presence')}</h3>
+                <p className="sd-sub">{i18n.t('Detection is an executable-name lookup on this machine, plus what games and apps that support Rich Presence announce to this computer. Nothing leaves unless you share it.')}</p>
                 <div className="sd-row" style={{ borderTop: 'none' }}>
                     <span className={`sd-tile${settings.showGameActivity ? '' : ' sd-tile--dim'}`}><Gamepad2 size={16} /></span>
                     <div className="sd-rl">
-                        <b>Share what you’re playing</b>
-                        <span>Friends see the game name as your status. Turn it off and nothing is sent.</span>
+                        <b>{i18n.t('Share what you’re playing')}</b>
+                        <span>{i18n.t('Friends see the game name as your status. Turn it off and nothing is sent.')}</span>
                     </div>
                     <div className="sd-rc">
                         <ClToggle
                             checked={settings.showGameActivity}
                             onChange={setShowGameActivity}
-                            aria-label="Show game activity"
+                            aria-label={i18n.t('Show game activity')}
                         />
                     </div>
                 </div>
                 <div className="sd-row" data-testid="share-game-details-row">
                     <span className={`sd-tile${settings.showGameActivity && shareDetails ? '' : ' sd-tile--dim'}`}><Radio size={16} /></span>
                     <div className="sd-rl">
-                        <b>Share game details (round, score, party)</b>
-                        <span>From games and apps that support Rich Presence. Off: friends see the game name only. Their pictures and links are never loaded or shared.</span>
+                        <b>{i18n.t('Share game details (round, score, party)')}</b>
+                        <span>{i18n.t('From games and apps that support Rich Presence. Off: friends see the game name only. Their pictures and links are never loaded or shared.')}</span>
                     </div>
                     <div className="sd-rc">
                         <ClToggle
                             checked={settings.showGameActivity && shareDetails}
                             onChange={setShareGameDetails}
                             disabled={!settings.showGameActivity}
-                            aria-label="Share game details"
+                            aria-label={i18n.t('Share game details')}
                         />
                     </div>
                 </div>
@@ -139,20 +141,20 @@ const GameActivitySettings: React.FC<GameActivitySettingsProps> = ({ gameSetting
                         {currentGame ? <PlayCircle size={16} /> : <Gamepad2 size={16} />}
                     </span>
                     <div className="sd-rl">
-                        <b>{currentGame ?? 'Nothing detected'}</b>
+                        <b>{currentGame ?? i18n.t('Nothing detected')}</b>
                         {localLines.map((l, i) => (
                             <span key={i} data-testid="game-detail-line" style={{ color: 'var(--cl-text)', fontVariantNumeric: 'tabular-nums' }}>{l}</span>
                         ))}
                         <span>
                             {currentGame
                                 ? settings.showGameActivity
-                                    ? 'Showing as your status to friends right now.'
-                                    : 'Detected, but not shared — "Share what you\'re playing" is off above.'
+                                    ? i18n.t('Showing as your status to friends right now.')
+                                    : i18n.t('Detected, but not shared — "Share what you\'re playing" is off above.')
                                 : noGameLine}
                         </span>
                         {currentGame && (viaRpc || exeLabel) && (
                             <span style={{ fontFamily: 'var(--cl-font-mono)', fontSize: 11, color: 'var(--cl-faint)', marginTop: 2 }}>
-                                {viaRpc ? `announced over Rich Presence${exeLabel ? ` by ${exeLabel}` : ''}` : `matched ${exeLabel}`}
+                                {(viaRpc ? (exeLabel ? i18n.t('announced over Rich Presence by {exeLabel}', { exeLabel }) : i18n.t('announced over Rich Presence')) : i18n.t('matched {exeLabel}', { exeLabel }))}
                             </span>
                         )}
                     </div>
@@ -162,10 +164,9 @@ const GameActivitySettings: React.FC<GameActivitySettingsProps> = ({ gameSetting
                                 size="sm"
                                 variant="ghost"
                                 onClick={onIgnoreCurrentGame}
-                                tooltip={exeLabel ? `Never match ${exeLabel} again` : viaRpc ? "Never show this app's Rich Presence again" : undefined}
+                                tooltip={exeLabel ? i18n.t('Never match {exeLabel} again', { exeLabel }) : viaRpc ? i18n.t('Never show this app\'s Rich Presence again') : undefined}
                             >
-                                <EyeOff size={12} /> Ignore this
-                            </ClButton>
+                                <EyeOff size={12} /> {' '}{i18n.t('Ignore this')}</ClButton>
                         </div>
                     )}
                 </div>
@@ -173,10 +174,10 @@ const GameActivitySettings: React.FC<GameActivitySettingsProps> = ({ gameSetting
                     <div className="sd-row" data-testid="game-share-preview">
                         <span className={`sd-tile${shared ? '' : ' sd-tile--dim'}`}><Users size={16} /></span>
                         <div className="sd-rl">
-                            <b>What friends see</b>
+                            <b>{i18n.t('What friends see')}</b>
                             {shared
                                 ? shared.map((l, i) => <span key={i} data-testid="game-share-line" style={{ fontVariantNumeric: 'tabular-nums' }}>{l}</span>)
-                                : <span>Nothing. Your game is not shared.</span>}
+                                : <span>{i18n.t('Nothing. Your game is not shared.')}</span>}
                         </div>
                     </div>
                 )}
@@ -185,12 +186,11 @@ const GameActivitySettings: React.FC<GameActivitySettingsProps> = ({ gameSetting
             {/* Custom Games */}
             <div className="sd-card">
                 <div className="flex items-center justify-between">
-                    <h3>Your games</h3>
+                    <h3>{i18n.t('Your games')}</h3>
                     <ClButton size="sm" variant="ghost" onClick={() => setAddingGame(true)}>
-                        <Plus size={12} /> Add game
-                    </ClButton>
+                        <Plus size={12} /> {' '}{i18n.t('Add game')}</ClButton>
                 </div>
-                <p className="sd-sub">Processes you’ve tagged as games by hand.</p>
+                <p className="sd-sub">{i18n.t('Processes you’ve tagged as games by hand.')}</p>
 
                 {addingGame && (
                     <div className="mb-3 p-3 rounded-lg space-y-2" style={{ background: 'rgb(var(--cl-shade-rgb) / .2)', border: '1px solid var(--cl-border)' }}>
@@ -208,7 +208,7 @@ const GameActivitySettings: React.FC<GameActivitySettingsProps> = ({ gameSetting
                                 variant="ghost"
                                 onClick={fetchProcesses}
                                 disabled={loadingProcesses}
-                                tooltip="Refresh process list"
+                                tooltip={i18n.t('Refresh process list')}
                             >
                                 <RefreshCw size={14} className={loadingProcesses ? 'animate-spin' : ''} />
                             </ClButton>
@@ -217,7 +217,7 @@ const GameActivitySettings: React.FC<GameActivitySettingsProps> = ({ gameSetting
                             type="text"
                             value={displayName}
                             onChange={e => setDisplayName(e.target.value)}
-                            placeholder="Display name (e.g. Counter-Strike 2)"
+                            placeholder={i18n.t('Display name (e.g. Counter-Strike 2)')}
                             onKeyDown={e => { if (e.key === 'Enter') handleAddGame(); }}
                         />
                         <div className="flex items-center gap-2 justify-end">
@@ -226,15 +226,13 @@ const GameActivitySettings: React.FC<GameActivitySettingsProps> = ({ gameSetting
                                 variant="ghost"
                                 onClick={() => { setAddingGame(false); setSelectedProcess(''); setDisplayName(''); }}
                             >
-                                Cancel
-                            </ClButton>
+                                {i18n.t('Cancel')}</ClButton>
                             <ClButton
                                 size="sm"
                                 disabled={!selectedProcess || !displayName.trim()}
                                 onClick={handleAddGame}
                             >
-                                Add
-                            </ClButton>
+                                {i18n.t('Add')}</ClButton>
                         </div>
                     </div>
                 )}
@@ -242,7 +240,7 @@ const GameActivitySettings: React.FC<GameActivitySettingsProps> = ({ gameSetting
                 {settings.customGames.length === 0 && !addingGame ? (
                     <div className="sx-empty">
                         <Keys size={44} waveOnMount={false} lively={false} />
-                        <p><b>Nothing tagged yet</b>If Cipherline misses a game, “Add game” or the running list below turns its process into one.</p>
+                        <p>{i18n.tx('<b>Nothing tagged yet</b>If Cipherline misses a game, “Add game” or the running list below turns its process into one.', undefined, { b: (chunks) => <b>{chunks}</b> })}</p>
                     </div>
                 ) : (
                     <div className="space-y-1">
@@ -258,7 +256,7 @@ const GameActivitySettings: React.FC<GameActivitySettingsProps> = ({ gameSetting
                                     size="sm"
                                     variant="ghost"
                                     onClick={() => removeCustomGame(game.processName)}
-                                    tooltip="Remove"
+                                    tooltip={i18n.t('Remove')}
                                     className="opacity-0 group-hover:opacity-100"
                                 >
                                     <Trash2 size={13} />
@@ -270,14 +268,14 @@ const GameActivitySettings: React.FC<GameActivitySettingsProps> = ({ gameSetting
 
                 <SettingsDisclosure
                     id="activity.running"
-                    title="Running now"
-                    summary="Every process on this machine, to tag as a game or ignore."
+                    title={i18n.t('Running now')}
+                    summary={i18n.t('Every process on this machine, to tag as a game or ignore.')}
                     icon={<ListTree size={15} />}
                     badge={processes.length ? `${processes.length}` : null}
                     labels={['Custom games']}
                 >
                         <div className="flex items-center justify-between gap-3 pt-3">
-                            <p className="sd-sub" style={{ margin: 0 }}>Click a process to tag it as a game; right-click to ignore it.</p>
+                            <p className="sd-sub" style={{ margin: 0 }}>{i18n.t('Click a process to tag it as a game; right-click to ignore it.')}</p>
                             <ClButton
                                 size="sm"
                                 variant="ghost"
@@ -285,14 +283,13 @@ const GameActivitySettings: React.FC<GameActivitySettingsProps> = ({ gameSetting
                                 disabled={loadingProcesses}
                             >
                                 <RefreshCw size={11} className={loadingProcesses ? 'animate-spin' : ''} />
-                                Refresh
-                            </ClButton>
+                                {i18n.t('Refresh')}</ClButton>
                         </div>
                     <div className="mt-2">
                         <div className="max-h-60 overflow-y-auto rounded-lg" style={{ background: 'rgb(var(--cl-shade-rgb) / .2)', border: '1px solid var(--cl-border)' }}>
                             {processes.length === 0 ? (
                                 <p className="sd-empty">
-                                    {loadingProcesses ? 'Listening for processes…' : 'No processes found.'}
+                                    {(loadingProcesses ? i18n.t('Listening for processes…') : i18n.t('No processes found.'))}
                                 </p>
                             ) : (
                                 processes.map(proc => {
@@ -338,9 +335,9 @@ const GameActivitySettings: React.FC<GameActivitySettingsProps> = ({ gameSetting
                                                 (e.currentTarget as HTMLDivElement).style.background = isCustomGame ? 'rgba(37,224,200,.04)' : 'transparent';
                                             }}
                                             title={
-                                                isCustomGame ? 'Already added as game'
-                                                : isIgnored ? 'Right-click to un-ignore'
-                                                : 'Click to add as game, right-click to ignore'
+                                                isCustomGame ? i18n.t('Already added as game')
+                                                : isIgnored ? i18n.t('Right-click to un-ignore')
+                                                : i18n.t('Click to add as game, right-click to ignore')
                                             }
                                         >
                                             {isCustomGame && <Gamepad2 size={11} style={{ color: 'var(--cl-lume-text)', opacity: .5, flexShrink: 0 }} />}
@@ -359,15 +356,15 @@ const GameActivitySettings: React.FC<GameActivitySettingsProps> = ({ gameSetting
             <SettingsDisclosure
                 id="activity.ignored"
                 variant="card"
-                title="Ignored processes"
-                summary="Never detected as games, no matter what they’re named."
+                title={i18n.t('Ignored processes')}
+                summary={i18n.t('Never detected as games, no matter what they’re named.')}
                 icon={<EyeOff size={15} />}
                 badge={`${settings.ignoredProcesses.length}`}
                 labels={['Ignored games']}
             >
                 <div className="pt-2">
                     {settings.ignoredProcesses.length === 0 ? (
-                        <p className="sd-empty">Nothing ignored. Right-click a process under Running now to add one.</p>
+                        <p className="sd-empty">{i18n.t('Nothing ignored. Right-click a process under Running now to add one.')}</p>
                     ) : (
                         <div className="space-y-1 mb-3">
                             {settings.ignoredProcesses.map(proc => (
@@ -379,7 +376,7 @@ const GameActivitySettings: React.FC<GameActivitySettingsProps> = ({ gameSetting
                                         size="sm"
                                         variant="ghost"
                                         onClick={() => removeIgnoredProcess(proc)}
-                                        tooltip="Remove from ignore list"
+                                        tooltip={i18n.t('Remove from ignore list')}
                                         className="opacity-0 group-hover:opacity-100"
                                     >
                                         <X size={13} />

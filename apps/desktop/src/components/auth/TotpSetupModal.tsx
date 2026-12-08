@@ -23,6 +23,7 @@ import { Keys } from '../mascot/Keys';
 import { writeToClipboard } from '../../utils/clipboard';
 import { DialogHeader, DialogBody, DialogFooter, DialogError } from '../dialog/DialogFrame';
 import { DialogStack, DialogNote, DialogLinkButton, DialogSteps } from '../dialog/DialogExtras';
+import { t, tx } from '../../i18n';
 
 interface Props {
     onClose: () => void;
@@ -88,7 +89,7 @@ export const TotpSetupModal: React.FC<Props> = ({ onClose, onDone }) => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (err: any) {
             if (err?.code === 'ERR_CANCELED' || axios.isCancel(err)) return;
-            setError(err?.response?.data?.message || 'Could not send verification code.');
+            setError(err?.response?.data?.message || t('Could not send verification code.'));
         } finally {
             if (!signal?.aborted) setSendingCode(false);
         }
@@ -132,7 +133,7 @@ export const TotpSetupModal: React.FC<Props> = ({ onClose, onDone }) => {
             const msg: string = Array.isArray(rawMsg) ? (rawMsg[0] || '') : (typeof rawMsg === 'string' ? rawMsg : '');
             setEmailCodeError(true);
             setEmailCode('');
-            setError(msg || 'Verification code was incorrect or expired. Request a new one and try again.');
+            setError(msg || t('Verification code was incorrect or expired. Request a new one and try again.'));
         } finally {
             setLoading(false);
         }
@@ -163,12 +164,12 @@ export const TotpSetupModal: React.FC<Props> = ({ onClose, onDone }) => {
             const msg: string = Array.isArray(rawMsg) ? (rawMsg[0] || '') : (typeof rawMsg === 'string' ? rawMsg : '');
             if (msg.toLowerCase().includes('session expired') || msg.toLowerCase().includes('start over')) {
                 // setup_token expired (>30 min) — restart the whole flow
-                setError('Setup session expired. Close and reopen this dialog to start over.');
+                setError(t('Setup session expired. Close and reopen this dialog to start over.'));
             } else {
                 setTotpError(true);
                 setTimeout(() => setTotpError(false), 900);
                 setTotpCode('');
-                setError(msg || 'Authenticator code didn\'t match. Try the latest code from your app.');
+                setError(msg || t('Authenticator code didn\'t match. Try the latest code from your app.'));
             }
         } finally {
             setLoading(false);
@@ -188,7 +189,7 @@ export const TotpSetupModal: React.FC<Props> = ({ onClose, onDone }) => {
     };
 
     const downloadBackupCodes = async () => {
-        const text = `Cipherline backup codes — keep these safe!\nEach code can be used once to sign in if you lose your authenticator.\n\n${backupCodes.join('\n')}\n`;
+        const text = t('Cipherline backup codes — keep these safe!\nEach code can be used once to sign in if you lose your authenticator.\n\n{backupCodes}', { backupCodes: backupCodes.join('\n') }) + '\n';
         const bytes = new TextEncoder().encode(text);
         if (window.electronAPI?.saveFileAs) {
             // saveFileAs shows the OS dialog AND writes the file in the main process —
@@ -219,30 +220,30 @@ export const TotpSetupModal: React.FC<Props> = ({ onClose, onDone }) => {
     const head: { icon: React.ReactNode; title: string; subtitle: React.ReactNode; tone: string } =
         step === 'email-verify' ? {
             icon: <Mail size={19} strokeWidth={2.2} />, tone: '',
-            title: "Confirm it's you",
+            title: t('Confirm it\'s you'),
             subtitle: codeSent
-                ? <>We sent a 6-digit code to <strong style={{ color: 'var(--cl-text)' }}>{emailAddress}</strong>.</>
-                : 'Sending a verification code to your email…',
+                ? <>{tx('We sent a 6-digit code to <strong>{emailAddress}</strong>.', { emailAddress }, { strong: (chunks) => <strong style={{ color: 'var(--cl-text)' }}>{chunks}</strong> })}</>
+                : t('Sending a verification code to your email…'),
         } : step === 'setup' ? {
             icon: <Smartphone size={19} strokeWidth={2.2} />, tone: '',
-            title: 'Scan with your authenticator',
-            subtitle: 'Open Google Authenticator, Authy, or 1Password and scan this QR code.',
+            title: t('Scan with your authenticator'),
+            subtitle: t('Open Google Authenticator, Authy, or 1Password and scan this QR code.'),
         } : step === 'verify' ? {
             icon: <ShieldCheck size={19} strokeWidth={2.2} />, tone: '',
-            title: 'Enter the code from your app',
-            subtitle: 'Type the 6-digit code your authenticator shows for Cipherline.',
+            title: t('Enter the code from your app'),
+            subtitle: t('Type the 6-digit code your authenticator shows for Cipherline.'),
         } : step === 'warning' ? {
             icon: <AlertTriangle size={19} strokeWidth={2.2} />, tone: ' dlg-tone-warn',
-            title: 'Read this before continuing',
-            subtitle: "Next you'll see 10 backup codes. Save them somewhere safe before closing.",
+            title: t('Read this before continuing'),
+            subtitle: t('Next you\'ll see 10 backup codes. Save them somewhere safe before closing.'),
         } : {
             icon: <CheckCheck size={19} strokeWidth={2.2} />, tone: ' dlg-tone-ok',
-            title: 'Save your backup codes',
-            subtitle: <>Each code works <strong style={{ color: 'var(--cl-text)' }}>once</strong> if you lose your authenticator.</>,
+            title: t('Save your backup codes'),
+            subtitle: <>{tx('Each code works <strong>once</strong> if you lose your authenticator.', undefined, { strong: (chunks) => <strong style={{ color: 'var(--cl-text)' }}>{chunks}</strong> })}</>,
         };
 
     return (
-        <ClModal open onClose={onClose} width={440} label="Set up authenticator app" cardClassName={`dlg-card${head.tone}`}>
+        <ClModal open onClose={onClose} width={440} label={t('Set up authenticator app')} cardClassName={`dlg-card${head.tone}`}>
             <DialogHeader icon={head.icon} title={head.title} subtitle={head.subtitle} />
 
             <DialogBody className="dlg-body--scroll">
@@ -258,7 +259,7 @@ export const TotpSetupModal: React.FC<Props> = ({ onClose, onDone }) => {
                         />
                         <DialogLinkButton disabled={sendingCode || resendCooldown > 0} onClick={() => sendCode()}>
                             <RefreshCw size={13} />
-                            {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : sendingCode ? 'Sending…' : 'Resend code'}
+                            {resendCooldown > 0 ? t('Resend in {resendCooldown}s', { resendCooldown }) : sendingCode ? t('Sending…') : t('Resend code')}
                         </DialogLinkButton>
                     </DialogStack>
                 )}
@@ -266,9 +267,9 @@ export const TotpSetupModal: React.FC<Props> = ({ onClose, onDone }) => {
                 {/* ── Step 2: QR code ──────────────────────────────────────────── */}
                 {step === 'setup' && (
                     <DialogStack center>
-                        <img src={qrDataUrl} alt="TOTP QR code" style={{ width: 188, height: 188, borderRadius: 12, background: 'white', padding: 8 }} />
+                        <img src={qrDataUrl} alt={t('TOTP QR code')} style={{ width: 188, height: 188, borderRadius: 12, background: 'white', padding: 8 }} />
                         <DialogStack tight>
-                            <div className="dlg-help">Can&rsquo;t scan? Enter this secret manually:</div>
+                            <div className="dlg-help">{t('Can’t scan? Enter this secret manually:')}</div>
                             <code className="dlg-code">{secretB32}</code>
                         </DialogStack>
                     </DialogStack>
@@ -300,8 +301,7 @@ export const TotpSetupModal: React.FC<Props> = ({ onClose, onDone }) => {
                         </motion.div>
                         <div style={{ width: '100%', textAlign: 'left' }}>
                             <DialogNote tone="warn" icon={<AlertTriangle size={16} aria-hidden />}>
-                                If you <strong>lose your authenticator app</strong> and <strong>don't have backup codes</strong>, your account is <strong style={{ color: 'var(--cl-glow-text)' }}>permanently unrecoverable</strong>.
-                            </DialogNote>
+                                {tx('If you <strong>lose your authenticator app</strong> and <strong2>don\'t have backup codes</strong2>, your account is <strong3>permanently unrecoverable</strong3>.', undefined, { strong: (chunks) => <strong>{chunks}</strong>, strong2: (chunks) => <strong>{chunks}</strong>, strong3: (chunks) => <strong style={{ color: 'var(--cl-glow-text)' }}>{chunks}</strong> })}</DialogNote>
                         </div>
                     </DialogStack>
                 )}
@@ -316,16 +316,15 @@ export const TotpSetupModal: React.FC<Props> = ({ onClose, onDone }) => {
                         </div>
                         <div style={{ display: 'flex', gap: 8 }}>
                             <ClButton variant="ghost" size="sm" fullWidth onClick={copyBackupCodes}>
-                                <Copy size={13} /> {copied ? 'Copied' : 'Copy all'}
+                                <Copy size={13} /> {(copied ? t('Copied') : t('Copy all'))}
                             </ClButton>
                             <ClButton variant="ghost" size="sm" fullWidth onClick={downloadBackupCodes}>
-                                <Download size={13} /> Download
-                            </ClButton>
+                                <Download size={13} /> {' '}{t('Download')}</ClButton>
                         </div>
                         <ClCheckbox
                             checked={acknowledged}
                             onChange={setAcknowledged}
-                            label="I've saved my backup codes somewhere safe."
+                            label={t('I\'ve saved my backup codes somewhere safe.')}
                         />
                     </DialogStack>
                 )}
@@ -334,52 +333,47 @@ export const TotpSetupModal: React.FC<Props> = ({ onClose, onDone }) => {
             {error && <DialogError>{error}</DialogError>}
 
             <DialogFooter hint={step === 'codes'
-                ? <>We won&rsquo;t show these again</>
-                : <DialogSteps index={STEP_INDEX[step]} count={5} label={`${STEP_INDEX[step] + 1} of 5`} />}
+                ? <>{t('We won’t show these again')}</>
+                : <DialogSteps index={STEP_INDEX[step]} count={5} label={t('{value} of 5', { value: STEP_INDEX[step] + 1 })} />}
             >
                 {step === 'email-verify' && (
                     <>
-                        <ClButton variant="ghost" size="sm" onClick={onClose}>Cancel</ClButton>
+                        <ClButton variant="ghost" size="sm" onClick={onClose}>{t('Cancel')}</ClButton>
                         <ClButton
                             size="sm"
                             disabled={emailCode.length < 6 || loading || sendingCode}
                             loading={loading}
                             onClick={() => handleEmailCodeSubmit(emailCode)}
                         >
-                            Continue
-                        </ClButton>
+                            {t('Continue')}</ClButton>
                     </>
                 )}
                 {step === 'setup' && (
                     <>
-                        <ClButton variant="ghost" size="sm" onClick={onClose}>Cancel</ClButton>
+                        <ClButton variant="ghost" size="sm" onClick={onClose}>{t('Cancel')}</ClButton>
                         <ClButton size="sm" onClick={() => { setError(''); setTotpCode(''); setStep('verify'); }}>
-                            I scanned it
-                        </ClButton>
+                            {t('I scanned it')}</ClButton>
                     </>
                 )}
                 {step === 'verify' && (
                     <>
-                        <ClButton type="button" variant="ghost" size="sm" onClick={() => { setError(''); setStep('setup'); }}>← Back</ClButton>
+                        <ClButton type="button" variant="ghost" size="sm" onClick={() => { setError(''); setStep('setup'); }}>{t('← Back')}</ClButton>
                         <ClButton
                             size="sm"
                             disabled={totpCode.length < 6 || loading}
                             loading={loading}
                             onClick={() => handleEnable(totpCode)}
                         >
-                            Enable
-                        </ClButton>
+                            {t('Enable')}</ClButton>
                     </>
                 )}
                 {step === 'warning' && (
                     <ClButton size="sm" onClick={() => setStep('codes')}>
-                        I understand — show my codes
-                    </ClButton>
+                        {t('I understand — show my codes')}</ClButton>
                 )}
                 {step === 'codes' && (
                     <ClButton size="sm" disabled={!acknowledged} onClick={() => { onDone(); onClose(); }}>
-                        Done
-                    </ClButton>
+                        {t('Done')}</ClButton>
                 )}
             </DialogFooter>
         </ClModal>

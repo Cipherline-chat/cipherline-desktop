@@ -5,11 +5,13 @@ import type { GifSettingsHook } from '../../../hooks/useGifSettings';
 import { BACKUP_RESTORED_EVENT } from '../../../services/backupRegistry';
 import { MessageStylesSettings } from './MessageStylesSettings';
 import { ThemePicker } from './ThemePicker';
+import { LanguageCard } from './LanguageCard';
 import { setEmbedCompact, useEmbedPrefs } from '../../../utils/embedPrefs';
 import {
     INITIAL_START_MINIMIZED, INITIAL_MINIMIZE_TO_TRAY, loginToggleLabel, loginToggleDesc,
     startMinimizedDesc, minimizeToTrayDesc, loginStateAfterSet, type LoginItemView,
 } from '../../../utils/startupSettings';
+import { t } from '../../../i18n';
 
 /**
  * Surface · Appearance — Descent redesign (phase 4): sd-card sections with
@@ -75,17 +77,19 @@ export const AppearancePane: React.FC<AppearancePaneProps> = () => {
 
     const rows = [
         { icon: <Rocket size={16} />, label: loginToggleLabel(platform), desc: loginToggleDesc(platform, loginState), checked: loginState?.enabled ?? false, onChange: handleStartWithWindows, disabled: !loginState || !loginState.supported },
-        { icon: <PanelBottomClose size={16} />, label: 'Start minimized', desc: startMinimizedDesc(platform), checked: startMinimized, onChange: handleStartMinimized, disabled: false },
-        { icon: <Monitor size={16} />, label: 'Minimize to tray', desc: minimizeToTrayDesc(platform), checked: minimizeToTray, onChange: handleMinimizeToTray, disabled: false },
+        { icon: <PanelBottomClose size={16} />, label: t('Start minimized'), desc: startMinimizedDesc(platform), checked: startMinimized, onChange: handleStartMinimized, disabled: false },
+        { icon: <Monitor size={16} />, label: t('Minimize to tray'), desc: minimizeToTrayDesc(platform), checked: minimizeToTray, onChange: handleMinimizeToTray, disabled: false },
     ];
 
     return (
         <>
+            {/* Language first (owner 2026-12-07: no tab of its own; same spot on the phones). */}
+            <LanguageCard />
             <ThemePicker />
             {window.electronAPI && (
                 <div className="sd-card">
-                    <h3>Startup &amp; window</h3>
-                    <p className="sd-sub">How the window behaves at startup and close.</p>
+                    <h3>{t('Startup & window')}</h3>
+                    <p className="sd-sub">{t('How the window behaves at startup and close.')}</p>
                     {rows.map((row, i) => (
                         <div key={row.label} className="sd-row" style={i === 0 ? { borderTop: 'none' } : undefined}>
                             <span className={`sd-tile${row.checked ? '' : ' sd-tile--dim'}`}>{row.icon}</span>
@@ -103,18 +107,16 @@ export const AppearancePane: React.FC<AppearancePaneProps> = () => {
 
             {/* Link previews (utils/embedPrefs.ts): per device, not backed up. */}
             <div className="sd-card" data-labels="Link previews|Compact embeds">
-                <h3>Link previews</h3>
-                <p className="sd-sub">How videos linked in messages appear. Nothing loads from a video's site until you press play.</p>
+                <h3>{t('Link previews')}</h3>
+                <p className="sd-sub">{t('How videos linked in messages appear. Nothing loads from a video\'s site until you press play.')}</p>
                 <div className="sd-row" style={{ borderTop: 'none' }}>
                     <span className={`sd-tile${embedPrefs.compact ? '' : ' sd-tile--dim'}`}><GalleryHorizontal size={16} /></span>
                     <div className="sd-rl">
-                        <b>Compact embeds</b>
-                        <span>{embedPrefs.compact
-                            ? 'Videos show as a small card and open into a player when you press play.'
-                            : 'Videos always show at full player size. Turn on to show them as a small card instead.'}</span>
+                        <b>{t('Compact embeds')}</b>
+                        <span>{(embedPrefs.compact ? t('Videos show as a small card and open into a player when you press play.') : t('Videos always show at full player size. Turn on to show them as a small card instead.'))}</span>
                     </div>
                     <div className="sd-rc">
-                        <ClToggle checked={embedPrefs.compact} onChange={setEmbedCompact} aria-label="Compact embeds" />
+                        <ClToggle checked={embedPrefs.compact} onChange={setEmbedCompact} aria-label={t('Compact embeds')} />
                     </div>
                 </div>
             </div>

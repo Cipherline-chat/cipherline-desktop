@@ -12,6 +12,7 @@
 import { createRoot } from 'react-dom/client';
 import { ConfirmDialog } from './primitives/ConfirmDialog';
 import { effectiveExtension, isExecutableFilename, safeDisplayFilename } from '../utils/fileSafety';
+import { t } from '../i18n';
 
 /** Resolves true when the file may be saved (always, unless it is executable and the user cancels). */
 export function confirmExecutableDownload(filename: unknown): Promise<boolean> {
@@ -31,9 +32,9 @@ export function confirmExecutableDownload(filename: unknown): Promise<boolean> {
         };
         root.render(
             <ConfirmDialog
-                title={`Save “${name}”?`}
-                message={`This is a .${ext} file: opening it can run a program on your computer. Only save it if you trust the sender and were expecting it.`}
-                confirmLabel="Save anyway"
+                title={t('Save “{name}”?', { name })}
+                message={t('This is a .{ext} file: opening it can run a program on your computer. Only save it if you trust the sender and were expecting it.', { ext })}
+                confirmLabel={t('Save anyway')}
                 onConfirm={() => done(true)}
                 onCancel={() => done(false)}
             />,

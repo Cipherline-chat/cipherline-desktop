@@ -18,6 +18,7 @@ import { onGiftUpdated } from './giftEvents';
 import { useGiftsApi } from './giftsApi';
 import { canResendCard, giftRowDetail, giftRowTitle, giftStatusChip, giftedProUntilLine } from './giftCopy';
 import '../../../styles/gifts.css';
+import * as i18n from '../../../i18n';
 
 type ResendNote = { kind: 'ok' | 'bad'; text: string };
 
@@ -51,7 +52,7 @@ export const GiftsSection: React.FC = () => {
             setError(null);
         } catch (err) {
             if (!alive.current || mine !== seq.current) return;
-            setError(apiErrorMessage(err, 'Couldn’t load your gifts.'));
+            setError(apiErrorMessage(err, i18n.t('Couldn’t load your gifts.')));
         } finally {
             if (alive.current && mine === seq.current) setBusy(false);
         }
@@ -78,7 +79,7 @@ export const GiftsSection: React.FC = () => {
         const ok = await sendGiftCard(g.other_user_id, g.gift_id);
         if (!alive.current) return;
         setResending((r) => ({ ...r, [g.gift_id]: false }));
-        setNotes((n) => ({ ...n, [g.gift_id]: ok ? { kind: 'ok', text: 'Card sent' } : { kind: 'bad', text: 'Couldn’t send — try again' } }));
+        setNotes((n) => ({ ...n, [g.gift_id]: ok ? { kind: 'ok', text: i18n.t('Card sent') } : { kind: 'bad', text: i18n.t('Couldn’t send — try again') } }));
         const prev = noteTimers.current.get(g.gift_id);
         if (prev) clearTimeout(prev);
         noteTimers.current.set(g.gift_id, setTimeout(() => {
@@ -98,7 +99,7 @@ export const GiftsSection: React.FC = () => {
             await api.redeem(g.gift_id);
             if (alive.current) setError(null);
         } catch (err) {
-            if (alive.current) setError(apiErrorMessage(err, 'Couldn’t accept this gift. Please try again.'));
+            if (alive.current) setError(apiErrorMessage(err, i18n.t('Couldn’t accept this gift. Please try again.')));
         } finally {
             if (alive.current) setAccepting(null);
             void load();
@@ -131,8 +132,7 @@ export const GiftsSection: React.FC = () => {
                 {g.role === 'recipient' && g.status === 'paid' && (
                     <div className="sd-rc">
                         <ClButton size="sm" onClick={() => { void accept(g); }} loading={accepting === g.gift_id} disabled={accepting !== null && accepting !== g.gift_id}>
-                            Accept gift
-                        </ClButton>
+                            {i18n.t('Accept gift')}</ClButton>
                     </div>
                 )}
                 {canResendCard(g) && g.other_user_id && (
@@ -141,7 +141,7 @@ export const GiftsSection: React.FC = () => {
                             <span className={`gft-resend-note gft-resend-note--${note.kind}`} role="status">{note.text}</span>
                         )}
                         <ClButton variant="ghost" size="sm" onClick={() => { void resend(g); }} loading={!!resending[g.gift_id]}>
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Send size={13} aria-hidden /> Resend card</span>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Send size={13} aria-hidden /> {' '}{i18n.t('Resend card')}</span>
                         </ClButton>
                     </div>
                 )}
@@ -156,15 +156,14 @@ export const GiftsSection: React.FC = () => {
             <div className="gft-sec-head">
                 <span className="sd-tile sd-tile--warm"><Gift size={16} /></span>
                 <div>
-                    <h3 style={{ margin: 0 }}>Gift Pro</h3>
+                    <h3 style={{ margin: 0 }}>{i18n.t('Gift Pro')}</h3>
                     <p className="sd-sub" style={{ margin: 0 }}>
-                        Give a friend 1 or 12 months of Cipherline Pro. One payment, nothing renews.
-                    </p>
+                        {i18n.t('Give a friend 1 or 12 months of Cipherline Pro. One payment, nothing renews.')}</p>
                 </div>
                 {buyable && (
                     <div className="gft-sec-cta">
                         <ClButton onClick={() => setModalOpen(true)}>
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Gift size={15} aria-hidden /> Gift Pro to a friend</span>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Gift size={15} aria-hidden /> {' '}{i18n.t('Gift Pro to a friend')}</span>
                         </ClButton>
                     </div>
                 )}
@@ -175,7 +174,7 @@ export const GiftsSection: React.FC = () => {
                     <Crown size={22} style={{ color: 'var(--cl-glow-text)', flex: 'none' }} aria-hidden />
                     <div>
                         <b>{until}</b>
-                        <span>A friend gave you Pro. Enjoy video, screen share and big uploads.</span>
+                        <span>{i18n.t('A friend gave you Pro. Enjoy video, screen share and big uploads.')}</span>
                     </div>
                 </div>
             )}
@@ -184,28 +183,28 @@ export const GiftsSection: React.FC = () => {
                 <div className="gft-empty" role="alert" style={{ borderStyle: 'solid' }}>
                     <div style={{ marginBottom: 8 }}>{error}</div>
                     <ClButton variant="ghost" size="sm" onClick={() => { void load(); }} loading={busy}>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><RefreshCw size={13} aria-hidden /> Try again</span>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><RefreshCw size={13} aria-hidden /> {' '}{i18n.t('Try again')}</span>
                     </ClButton>
                 </div>
             ) : data === null ? (
-                <div className="flex flex-col gap-2 mt-4" aria-busy="true" aria-label="Loading gifts">
+                <div className="flex flex-col gap-2 mt-4" aria-busy="true" aria-label={i18n.t('Loading gifts')}>
                     <ClSkeleton style={{ width: '100%', height: 44, borderRadius: 12 }} />
                     <ClSkeleton style={{ width: '100%', height: 44, borderRadius: 12 }} />
                 </div>
             ) : sent.length === 0 && received.length === 0 ? (
-                <div className="gft-empty">No gifts yet. Gifts you send and receive show up here.</div>
+                <div className="gft-empty">{i18n.t('No gifts yet. Gifts you send and receive show up here.')}</div>
             ) : (
                 <>
                     {error && <p className="sd-sub" role="alert" style={{ margin: '12px 0 0', color: 'var(--cl-flash-text)' }}>{error}</p>}
                     {sent.length > 0 && (
                         <>
-                            <div className="gft-list-h">Sent</div>
+                            <div className="gft-list-h">{i18n.t('Sent')}</div>
                             {sent.map(row)}
                         </>
                     )}
                     {received.length > 0 && (
                         <>
-                            <div className="gft-list-h">Received</div>
+                            <div className="gft-list-h">{i18n.t('Received')}</div>
                             {received.map(row)}
                         </>
                     )}

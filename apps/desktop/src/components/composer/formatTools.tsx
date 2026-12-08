@@ -11,6 +11,7 @@ import {
 import type { FormatAction } from '../../utils/formatting/composerFormat';
 import { MARK, isHeadingType } from '../../utils/formatting/richDoc';
 import type { ActiveFormats } from './RichComposer';
+import { t } from '../../i18n';
 
 export interface ToolDef { action: FormatAction; label: string; icon: React.ReactNode }
 
@@ -19,26 +20,26 @@ const I = { size: 16, strokeWidth: 2.3 } as const;
 /** Groups, separated by a divider in the bar. Order follows Slack's bar. */
 export const TOOL_GROUPS: readonly (readonly ToolDef[])[] = [
     [
-        { action: 'bold', label: 'Bold', icon: <Bold {...I} /> },
-        { action: 'italic', label: 'Italic', icon: <Italic {...I} /> },
-        { action: 'underline', label: 'Underline', icon: <Underline {...I} /> },
-        { action: 'strike', label: 'Strikethrough', icon: <Strikethrough {...I} /> },
+        { action: 'bold', get label() { return t('Bold'); }, icon: <Bold {...I} /> },
+        { action: 'italic', get label() { return t('Italic'); }, icon: <Italic {...I} /> },
+        { action: 'underline', get label() { return t('Underline'); }, icon: <Underline {...I} /> },
+        { action: 'strike', get label() { return t('Strikethrough'); }, icon: <Strikethrough {...I} /> },
     ],
     [
-        { action: 'link', label: 'Link', icon: <Link {...I} /> },
-        { action: 'bullet', label: 'Bulleted list', icon: <List {...I} /> },
-        { action: 'number', label: 'Numbered list', icon: <ListOrdered {...I} /> },
-        { action: 'quote', label: 'Quote', icon: <TextQuote {...I} /> },
+        { action: 'link', get label() { return t('Link'); }, icon: <Link {...I} /> },
+        { action: 'bullet', get label() { return t('Bulleted list'); }, icon: <List {...I} /> },
+        { action: 'number', get label() { return t('Numbered list'); }, icon: <ListOrdered {...I} /> },
+        { action: 'quote', get label() { return t('Quote'); }, icon: <TextQuote {...I} /> },
     ],
     [
-        { action: 'code', label: 'Code', icon: <Code {...I} /> },
-        { action: 'codeBlock', label: 'Code block', icon: <SquareCode {...I} /> },
+        { action: 'code', get label() { return t('Code'); }, icon: <Code {...I} /> },
+        { action: 'codeBlock', get label() { return t('Code block'); }, icon: <SquareCode {...I} /> },
     ],
     [
-        { action: 'spoiler', label: 'Spoiler', icon: <EyeOff {...I} /> },
+        { action: 'spoiler', get label() { return t('Spoiler'); }, icon: <EyeOff {...I} /> },
         // A heading icon (H with its level), never a bare letter. Headings come ONLY
         // from this button (owner, 2026-11-16): nothing typed makes one.
-        { action: 'heading', label: 'Heading', icon: <Heading1 {...I} /> },
+        { action: 'heading', get label() { return t('Heading'); }, icon: <Heading1 {...I} /> },
     ],
 ];
 
@@ -46,9 +47,9 @@ export const TOOL_HINTS: Partial<Record<FormatAction, string>> = {
     // The heading button's tooltip is just "Heading" (owner, 2026-11-16); its icon shows the
     // level at the caret (H1 / H2 / H3) and each click steps to the next one.
     // The composer's Enter rule (composerFormat enterAction): Enter sends, Shift+Enter continues a list.
-    bullet: 'Shift+Enter adds the next item, Enter sends',
-    number: 'Shift+Enter adds the next item, Enter sends',
-    spoiler: 'Hidden until someone clicks it',
+    get bullet() { return t('Shift+Enter adds the next item, Enter sends'); },
+    get number() { return t('Shift+Enter adds the next item, Enter sends'); },
+    get spoiler() { return t('Hidden until someone clicks it'); },
 };
 
 /** Whether a button's style is on, from what the box reports at the caret. */

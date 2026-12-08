@@ -25,6 +25,7 @@ import { StorageConvAvatar } from './StorageConvAvatar';
 import { ServerStorageSection, type ServerStorageData } from './ServerStorageSection';
 import { formatBytes } from '../utils/formatBytes';
 import { SettingsDisclosure } from './settings/SettingsDisclosure';
+import * as i18n from '../i18n';
 
 const ATTACHMENT_OPTIONS: AttachmentRetention[] = ['never', '1y', '6mo', '3mo', '1mo', '1wk', '24h'];
 const MESSAGE_OPTIONS: MessageRetention[]       = ['never', '1y', '6mo', '3mo', '1mo', '1wk'];
@@ -229,28 +230,24 @@ export const StorageSettings: React.FC<StorageSettingsProps> = ({
             <div className={sectionCls} style={sectionStyle}>
                 <div className="flex items-center gap-3 mb-2">
                     <Clock className="w-5 h-5" style={{ color: 'var(--cl-lume-text)' }} />
-                    <h3 className="text-base" style={{ color: 'var(--cl-text)', fontFamily: 'var(--cl-font-display)', fontWeight: 500, margin: 0 }}>Default retention</h3>
+                    <h3 className="text-base" style={{ color: 'var(--cl-text)', fontFamily: 'var(--cl-font-display)', fontWeight: 500, margin: 0 }}>{i18n.t('Default retention')}</h3>
                 </div>
                 <p className="text-xs mb-5" style={{ color: 'var(--cl-faint)' }}>
-                    How long messages and attachments are kept on this device, by chat type.
-                    Individual conversations can override these from their info panel.
-                    These settings apply to this device only — they don’t sync to your other
-                    devices and aren’t included in backups.
-                </p>
+                    {i18n.t('How long messages and attachments are kept on this device, by chat type. Individual conversations can override these from their info panel. These settings apply to this device only — they don’t sync to your other devices and aren’t included in backups.')}</p>
 
                 {(() => {
                     const rows: { type: ConvType; label: string }[] = [
-                        { type: 'dm',     label: 'Direct Messages' },
-                        { type: 'group',  label: 'Group Chats'     },
-                        { type: 'server', label: 'Server Channels' },
+                        { type: 'dm',     label: i18n.t('Direct Messages') },
+                        { type: 'group',  label: i18n.t('Group Chats')     },
+                        { type: 'server', label: i18n.t('Server Channels') },
                     ];
 
                     return (
                         <div className="flex flex-col gap-2">
                             <div className="grid grid-cols-[1fr_140px_140px] gap-3 items-center px-1 mb-0.5">
                                 <span />
-                                <span className="text-[10px] font-bold uppercase tracking-widest text-center" style={{ color: 'var(--cl-faint)' }}>Messages</span>
-                                <span className="text-[10px] font-bold uppercase tracking-widest text-center" style={{ color: 'var(--cl-faint)' }}>Attachments</span>
+                                <span className="min-w-0 break-words text-[10px] font-bold uppercase tracking-widest text-center" style={{ color: 'var(--cl-faint)' }}>{i18n.t('Messages')}</span>
+                                <span className="min-w-0 break-words text-[10px] font-bold uppercase tracking-widest text-center" style={{ color: 'var(--cl-faint)' }}>{i18n.t('Attachments')}</span>
                             </div>
 
                             {rows.map(({ type, label }) => {
@@ -284,13 +281,10 @@ export const StorageSettings: React.FC<StorageSettingsProps> = ({
                                         </div>
                                         <div className="flex-1 min-w-0">
                                             <p className="text-[13px] font-semibold leading-snug" style={{ color: 'var(--cl-text)' }}>
-                                                Shortening {TYPE_LABELS[pendingChange.type]} to {pendingChange.label}
+                                                {i18n.t('Shortening {TYPE_LABELS} to {pendingChangeLabel}', { TYPE_LABELS: TYPE_LABELS[pendingChange.type], pendingChangeLabel: pendingChange.label })}
                                             </p>
                                             <p className="text-[12px] mt-0.5 leading-snug" style={{ color: 'var(--cl-muted)' }}>
-                                                {pendingChange.count > 0
-                                                    ? `${pendingChange.count.toLocaleString()} ${pendingChange.noun} are outside this window right now. The automatic cleanup will remove them within a few minutes; or remove them immediately.`
-                                                    : `No existing ${pendingChange.noun} fall outside this window yet.`
-                                                }
+                                                {(pendingChange.count > 0 ? i18n.t('{count} {noun} are outside this window right now. The automatic cleanup will remove them within a few minutes; or remove them immediately.', { count: pendingChange.count.toLocaleString(), noun: pendingChange.noun }) : i18n.t('No existing {noun} fall outside this window yet.', { noun: pendingChange.noun }))}
                                             </p>
                                         </div>
                                         <ClButton
@@ -298,7 +292,7 @@ export const StorageSettings: React.FC<StorageSettingsProps> = ({
                                             size="sm"
                                             variant="ghost"
                                             onClick={() => setPendingChange(null)}
-                                            tooltip="Dismiss"
+                                            tooltip={i18n.t('Dismiss')}
                                         >
                                             <X size={13} />
                                         </ClButton>
@@ -310,7 +304,7 @@ export const StorageSettings: React.FC<StorageSettingsProps> = ({
                                             fullWidth
                                             onClick={() => { pendingChange.apply(); setPendingChange(null); }}
                                         >
-                                            {pendingChange.count > 0 ? 'Let Cleanup Handle It' : 'Apply'}
+                                            {(pendingChange.count > 0 ? i18n.t('Let Cleanup Handle It') : i18n.t('Apply'))}
                                         </ClButton>
                                         {pendingChange.count > 0 && (
                                             <ClButton
@@ -319,8 +313,7 @@ export const StorageSettings: React.FC<StorageSettingsProps> = ({
                                                 fullWidth
                                                 onClick={() => { pendingChange.apply(); onPurgeTypeNow(pendingChange.type); setPendingChange(null); }}
                                             >
-                                                Remove {pendingChange.count.toLocaleString()} Now
-                                            </ClButton>
+                                                {i18n.t('Remove {count} Now', { count: pendingChange.count.toLocaleString() })}</ClButton>
                                         )}
                                     </div>
                                 </div>
@@ -335,8 +328,8 @@ export const StorageSettings: React.FC<StorageSettingsProps> = ({
             <SettingsDisclosure
                 id="storage.breakdown"
                 variant="card"
-                title="Space used on this device"
-                summary="See which chats and servers take the most room, and clear old history."
+                title={i18n.t('Space used on this device')}
+                summary={i18n.t('See which chats and servers take the most room, and clear old history.')}
                 icon={<BarChart2 size={15} />}
                 badge={formatBytes(totalStats.totalBytes)}
                 labels={['Clear history', 'Server storage', 'Conversation storage']}
@@ -346,21 +339,19 @@ export const StorageSettings: React.FC<StorageSettingsProps> = ({
                     <div className="flex items-center justify-between mb-4">
                         <div className="flex items-center gap-3">
                             <BarChart2 className="w-5 h-5" style={{ color: 'var(--cl-lume-text)' }} />
-                            <h3 className="text-base" style={{ color: 'var(--cl-text)', fontFamily: 'var(--cl-font-display)', fontWeight: 500, margin: 0 }}>Conversation storage</h3>
+                            <h3 className="text-base" style={{ color: 'var(--cl-text)', fontFamily: 'var(--cl-font-display)', fontWeight: 500, margin: 0 }}>{i18n.t('Conversation storage')}</h3>
                         </div>
                         <span className="text-[11px]" style={{ color: 'var(--cl-faint)' }}>
-                            {formatBytes(totalStats.totalBytes)} · {totalStats.messageCount.toLocaleString()} msgs
-                        </span>
+                            {i18n.t('{totalBytes} · {messageCount} msgs', { totalBytes: formatBytes(totalStats.totalBytes), messageCount: totalStats.messageCount.toLocaleString() })}</span>
                     </div>
 
                     {top10.length === 0 ? (
                         <div className="text-xs italic py-4 text-center rounded-lg" style={{ color: 'var(--cl-faint)', background: 'rgb(var(--cl-shade-rgb) / .2)', border: '1px solid var(--cl-border)' }}>
-                            No messages stored locally yet.
-                        </div>
+                            {i18n.t('No messages stored locally yet.')}</div>
                     ) : (
                         <div className="flex flex-col gap-3">
                             {top10.map(stats => {
-                                const title = convTitleMap[stats.conversationId] || 'Unknown Chat';
+                                const title = convTitleMap[stats.conversationId] || i18n.t('Unknown Chat');
                                 const isOrphaned = !knownIds.has(stats.conversationId);
                                 const barPct = maxBytes > 0 ? Math.round((stats.totalBytes / maxBytes) * 100) : 0;
                                 return (
@@ -399,14 +390,13 @@ export const StorageSettings: React.FC<StorageSettingsProps> = ({
                             onClick={() => {
                                 setPendingPurge({
                                     count: totalStats.messageCount,
-                                    label: 'Everything',
+                                    label: i18n.t('Everything'),
                                     commit: onClearAllMessages,
                                 });
                             }}
                         >
                             <Trash2 className="w-4 h-4" />
-                            Clear All Local Messages
-                        </ClButton>
+                            {i18n.t('Clear All Local Messages')}</ClButton>
                     </div>
                 </div>
 
@@ -424,7 +414,7 @@ export const StorageSettings: React.FC<StorageSettingsProps> = ({
                     >
                         <div className="flex items-center gap-3">
                             <Archive className="w-5 h-5" style={{ color: 'var(--cl-glow-text)' }} />
-                            <h3 className="text-base" style={{ color: 'var(--cl-text)', fontFamily: 'var(--cl-font-display)', fontWeight: 500, margin: 0 }}>Orphaned chats</h3>
+                            <h3 className="text-base" style={{ color: 'var(--cl-text)', fontFamily: 'var(--cl-font-display)', fontWeight: 500, margin: 0 }}>{i18n.t('Orphaned chats')}</h3>
                             <span className="text-[11px] font-bold rounded-full px-2 py-0.5" style={{ color: 'var(--cl-glow-text)', background: 'rgba(245,158,11,.1)', border: '1px solid rgba(245,158,11,.3)' }}>{orphaned.length}</span>
                         </div>
                         {orphanOpen
@@ -436,15 +426,13 @@ export const StorageSettings: React.FC<StorageSettingsProps> = ({
                     {orphanOpen && (
                         <div className="mt-4">
                             <p className="text-xs mb-3" style={{ color: 'var(--cl-faint)' }}>
-                                These are conversations from unfriended contacts or deleted DMs
-                                that still have local message history stored on your device.
-                            </p>
+                                {i18n.t('These are conversations from unfriended contacts or deleted DMs that still have local message history stored on your device.')}</p>
                             <div className="flex flex-col gap-2">
                                 {orphaned.map(stats => (
                                     <div key={stats.conversationId} className="flex items-center gap-3 px-3 py-2.5 rounded-xl" style={{ background: 'rgb(var(--cl-shade-rgb) / .2)', border: '1px solid var(--cl-border)' }}>
                                         <div className="flex-1 min-w-0">
-                                            <div className="text-sm font-medium truncate" style={{ color: 'var(--cl-muted)' }}>Unknown Chat</div>
-                                            <div className="text-[11px]" style={{ color: 'var(--cl-faint)' }}>{formatBytes(stats.totalBytes)} · {stats.messageCount} messages</div>
+                                            <div className="text-sm font-medium truncate" style={{ color: 'var(--cl-muted)' }}>{i18n.t('Unknown Chat')}</div>
+                                            <div className="text-[11px]" style={{ color: 'var(--cl-faint)' }}>{i18n.t('{totalBytes} · {messageCount} messages', { totalBytes: formatBytes(stats.totalBytes), messageCount: stats.messageCount })}</div>
                                         </div>
                                         <ClButton
                                             size="sm"
@@ -452,14 +440,13 @@ export const StorageSettings: React.FC<StorageSettingsProps> = ({
                                             onClick={() => {
                                                 setPendingPurge({
                                                     count: stats.messageCount,
-                                                    label: 'Everything',
+                                                    label: i18n.t('Everything'),
                                                     convTitle: 'this orphaned chat',
                                                     commit: () => onPurgeConversation(stats.conversationId, 0),
                                                 });
                                             }}
                                         >
-                                            Delete History
-                                        </ClButton>
+                                            {i18n.t('Delete History')}</ClButton>
                                     </div>
                                 ))}
                             </div>

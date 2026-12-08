@@ -1,4 +1,5 @@
 import { secureLocalStore } from '../../utils/secureLocalStore';
+import { randomHex } from '../../utils/randomId';
 import { parseWaves, pruneWaves, WATCH_MAX_IDS, type WatchedWave } from './raidSignals';
 
 /**
@@ -23,7 +24,7 @@ function save(selfId: string, serverId: string, waves: WatchedWave[]): void {
 
 export function addWatchedWave(selfId: string | null, serverId: string, userIds: readonly string[], label: string, now = Date.now()): WatchedWave[] {
     if (!selfId || userIds.length === 0) return loadWatchedWaves(selfId, serverId, now);
-    const wave: WatchedWave = { id: `${now.toString(36)}${Math.random().toString(36).slice(2, 7)}`, createdAt: now, label: label.slice(0, 80), userIds: [...new Set(userIds)].slice(0, WATCH_MAX_IDS) };
+    const wave: WatchedWave = { id: `${now.toString(36)}${randomHex(4)}`, createdAt: now, label: label.slice(0, 80), userIds: [...new Set(userIds)].slice(0, WATCH_MAX_IDS) };
     const next = pruneWaves([...loadWatchedWaves(selfId, serverId, now), wave], now);
     save(selfId, serverId, next);
     return next;

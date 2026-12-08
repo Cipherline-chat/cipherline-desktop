@@ -187,6 +187,6 @@ describe('honest placeholders, tombstones, stale-epoch sends (owner report 2026-
         // (a run of key_missing rows collapses to one counted row — keyMissingRuns)
         expect(pane).toContain('<span>{keyRun ? keyMissingRunLabel(keyRun) : placeholderLabel(placeholderReason(msg))}</span>');
         expect(pane).not.toContain("<span>Couldn't decrypt — waiting on this channel's key</span>");
-        expect(pane.split('isStaleEpochError(err)').length - 1).toBe(4); // delivery queue, composer send, dispatchAction, reaction send
+        expect(pane.split('isStaleEpochError(err)').length - 1).toBe(5); // delivery queue, composer send, dispatchAction, reaction send, voice-note send
     });
 });

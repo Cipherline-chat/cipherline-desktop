@@ -6,6 +6,7 @@
  */
 
 /** Must match MAX_PASSWORD_LENGTH in electron/staging-lock.ts. */
+import { msg, t } from '../i18n';
 export const STAGING_PASSWORD_MAX_LENGTH = 256;
 
 /** Matches STAGING_LOCKED_ERROR in electron/staging-lock.ts. Electron wraps a
@@ -30,13 +31,13 @@ export function formatRetryAfter(ms: number): string {
 /** The inline error under the password field. */
 export function unlockErrorText(result: { ok: boolean; retryAfterMs: number }): string | null {
     if (result.ok) return null;
-    if (result.retryAfterMs > 0) return `Too many attempts — try again in ${formatRetryAfter(result.retryAfterMs)}`;
-    return 'Wrong password';
+    if (result.retryAfterMs > 0) return t('Too many attempts — try again in {retryAfterMs}', { retryAfterMs: formatRetryAfter(result.retryAfterMs) });
+    return t('Wrong password');
 }
 
 /** Copy shown to anyone who is not a tester. Plain text — never a link that opens itself. */
 export const STAGING_NON_TESTER_NOTE =
-    'This is a pre-release test build. Get the stable release at cipherline.chat/download.';
+    msg('This is a pre-release test build. Get the stable release at cipherline.chat/download.');
 
 export interface StagingLockStatusLike {
     enforced: boolean;

@@ -7,6 +7,7 @@
 import { AUTOMATION_LIMITS, ROLE_MENU_MODES, validateRoleMenu, type RoleMenu, type RoleMenuMode, type RoleMenuOption } from '@cipherline/shared';
 import { mapAutomationError, roleIsDangerous, type AutoError, type RoleLite } from './automationsModel';
 import type { RoleMenuRow } from './welcomeModel';
+import { t } from '../../../i18n';
 
 export const MAX_OPTIONS = AUTOMATION_LIMITS.roleMenuOptions;
 export const MAX_MENUS = AUTOMATION_LIMITS.roleMenus;
@@ -16,12 +17,12 @@ export const MAX_MENUS = AUTOMATION_LIMITS.roleMenus;
 export interface ModeCard { mode: RoleMenuMode; title: string; body: string; example: string }
 /** Plain names first; the technical word never shows. Order = how often people want it. */
 export const MODE_CARDS: readonly ModeCard[] = [
-    { mode: 'multi', title: 'Pick any', body: 'Members turn roles on and off, as many as they like.', example: 'Game and ping roles' },
-    { mode: 'unique', title: 'Pick one', body: 'Choosing a role swaps out their other pick from this menu.', example: 'Colours, regions' },
-    { mode: 'add_only', title: 'Add only (verify)', body: 'A button that gives a role. It never takes one away.', example: 'A "I agree" button' },
-    { mode: 'remove_only', title: 'Remove only', body: 'Lets members give up a role. It never adds one.', example: 'Leave a spoiler role' },
-    { mode: 'permanent', title: 'Pick one, forever', body: 'One choice that cannot be changed through the menu afterwards.', example: 'Choose a team for a season' },
-    { mode: 'timed', title: 'For a while', body: 'Like Pick any, but every role runs out after a number of days.', example: 'A 7 day event role' },
+    { mode: 'multi', get title() { return t('Pick any'); }, get body() { return t('Members turn roles on and off, as many as they like.'); }, example: 'Game and ping roles' },
+    { mode: 'unique', get title() { return t('Pick one'); }, get body() { return t('Choosing a role swaps out their other pick from this menu.'); }, example: 'Colours, regions' },
+    { mode: 'add_only', get title() { return t('Add only (verify)'); }, get body() { return t('A button that gives a role. It never takes one away.'); }, example: 'A "I agree" button' },
+    { mode: 'remove_only', get title() { return t('Remove only'); }, get body() { return t('Lets members give up a role. It never adds one.'); }, example: 'Leave a spoiler role' },
+    { mode: 'permanent', get title() { return t('Pick one, forever'); }, get body() { return t('One choice that cannot be changed through the menu afterwards.'); }, example: 'Choose a team for a season' },
+    { mode: 'timed', get title() { return t('For a while'); }, get body() { return t('Like Pick any, but every role runs out after a number of days.'); }, example: 'A 7 day event role' },
 ];
 export const MODE_TITLE: Record<RoleMenuMode, string> = Object.fromEntries(MODE_CARDS.map(c => [c.mode, c.title])) as Record<RoleMenuMode, string>;
 
@@ -57,9 +58,9 @@ export function blankDraft(channelId: string | null = null): MenuDraft {
 export interface Starter { id: 'colour' | 'region' | 'verify'; title: string; blurb: string; draft: (channelId: string | null) => MenuDraft }
 const opts = (labels: string[], emoji: string[] = []): DraftOption[] => labels.reduce<DraftOption[]>((acc, label, i) => [...acc, blankOption(acc, { label, emoji: emoji[i] ?? '' })], []);
 export const STARTERS: readonly Starter[] = [
-    { id: 'colour', title: 'Colour roles', blurb: 'Pick one colour. Create a role for each, then choose it here.', draft: c => ({ ...blankDraft(c), name: 'Pick a colour', mode: 'unique', options: opts(['Red', 'Blue', 'Green']) }) },
-    { id: 'region', title: 'Region', blurb: 'Members say roughly where they are, so people can find others online at the same time.', draft: c => ({ ...blankDraft(c), name: 'Region', mode: 'unique', options: opts(['Americas', 'Europe & Africa', 'Asia & Oceania'], ['🌎', '🌍', '🌏']) }) },
-    { id: 'verify', title: 'Verify', blurb: 'One button that gives a role, like "Member".', draft: c => ({ ...blankDraft(c), name: 'Verify', mode: 'add_only', options: opts(['I agree to the rules']) }) },
+    { id: 'colour', get title() { return t('Colour roles'); }, get blurb() { return t('Pick one colour. Create a role for each, then choose it here.'); }, draft: c => ({ ...blankDraft(c), name: t('Pick a colour'), mode: 'unique', options: opts(['Red', 'Blue', 'Green']) }) },
+    { id: 'region', get title() { return t('Region'); }, get blurb() { return t('Members say roughly where they are, so people can find others online at the same time.'); }, draft: c => ({ ...blankDraft(c), name: t('Region'), mode: 'unique', options: opts(['Americas', 'Europe & Africa', 'Asia & Oceania'], ['🌎', '🌍', '🌏']) }) },
+    { id: 'verify', get title() { return t('Verify'); }, get blurb() { return t('One button that gives a role, like "Member".'); }, draft: c => ({ ...blankDraft(c), name: t('Verify'), mode: 'add_only', options: opts(['I agree to the rules']) }) },
 ];
 
 /** Stored menu -> editable draft (editing an existing menu). */
@@ -102,19 +103,19 @@ export function withMode(d: MenuDraft, mode: RoleMenuMode): MenuDraft {
 // ── Problems, in words ──────────────────────────────────────────────────────────────────────────────
 
 const FIELD_WORD: Record<string, string> = {
-    NAME: 'Give the menu a name (up to 60 characters).',
-    OPTIONS: `A menu needs 1 to ${MAX_OPTIONS} roles. Pick one and Pick one forever need at least two.`,
-    ROLE_ID: 'Choose a role for every row.',
-    LABEL: 'Every row needs a label (up to 40 characters).',
-    DUPLICATE_ROLE: 'A role can be offered only once in a menu.',
-    DUPLICATE: 'Two rows share the same id. Remove one and add it again.',
-    MAX_PICKS: `"Most picks" must be a number from 1 to ${MAX_OPTIONS}.`,
-    TIMED_DAYS: 'Choose how many days (1 to 365) a role lasts.',
-    SELF_REMOVE: 'A menu cannot take away a role it also offers.',
-    LIMIT: 'A cap must be 1 or more.',
-    EMOJI: 'That emoji is too long.',
-    EXPIRES: 'That end date is not valid.',
-    GROUP: 'A link name uses letters, numbers, dots, dashes and underscores only.',
+    get NAME() { return t('Give the menu a name (up to 60 characters).'); },
+    get OPTIONS() { return t('A menu needs 1 to {MAX_OPTIONS} roles. Pick one and Pick one forever need at least two.', { MAX_OPTIONS }); },
+    get ROLE_ID() { return t('Choose a role for every row.'); },
+    get LABEL() { return t('Every row needs a label (up to 40 characters).'); },
+    get DUPLICATE_ROLE() { return t('A role can be offered only once in a menu.'); },
+    get DUPLICATE() { return t('Two rows share the same id. Remove one and add it again.'); },
+    get MAX_PICKS() { return t('"Most picks" must be a number from 1 to {MAX_OPTIONS}.', { MAX_OPTIONS }); },
+    get TIMED_DAYS() { return t('Choose how many days (1 to 365) a role lasts.'); },
+    get SELF_REMOVE() { return t('A menu cannot take away a role it also offers.'); },
+    get LIMIT() { return t('A cap must be 1 or more.'); },
+    get EMOJI() { return t('That emoji is too long.'); },
+    get EXPIRES() { return t('That end date is not valid.'); },
+    get GROUP() { return t('A link name uses letters, numbers, dots, dashes and underscores only.'); },
 };
 
 /** What stops "Publish", as plain sentences, first the ones in the order a person fills the page. Empty = ready. */
@@ -180,13 +181,13 @@ export function summaryLine(d: Pick<MenuDraft, 'mode' | 'options' | 'max_picks' 
 export const saveBody = (d: MenuDraft): { menu: RoleMenu } => ({ menu: menuFromDraft(d) });
 
 const MENU_CODE_WORD: Record<string, string> = {
-    ROLE_MENU_CAP: `A server can have at most ${MAX_MENUS} role menus. Delete one first.`,
-    ROLE_DANGEROUS: 'A role with a powerful permission can never be handed out by a menu.',
-    ROLE_ABOVE_EDITOR: 'One of those roles is at or above your highest role, so you cannot offer it.',
-    ROLE_NOT_FOUND: 'One of those roles no longer exists. Choose it again.',
-    ROLE_IS_EVERYONE: '@everyone cannot be offered.',
-    CHANNEL_NOT_FOUND: 'That channel no longer exists. Choose another.',
-    INVALID_ROLE_MENU: 'The server did not accept that menu.',
+    get ROLE_MENU_CAP() { return t('A server can have at most {MAX_MENUS} role menus. Delete one first.', { MAX_MENUS }); },
+    get ROLE_DANGEROUS() { return t('A role with a powerful permission can never be handed out by a menu.'); },
+    get ROLE_ABOVE_EDITOR() { return t('One of those roles is at or above your highest role, so you cannot offer it.'); },
+    get ROLE_NOT_FOUND() { return t('One of those roles no longer exists. Choose it again.'); },
+    get ROLE_IS_EVERYONE() { return t('@everyone cannot be offered.'); },
+    get CHANNEL_NOT_FOUND() { return t('That channel no longer exists. Choose another.'); },
+    get INVALID_ROLE_MENU() { return t('The server did not accept that menu.'); },
 };
 export function mapMenuError(e: unknown): AutoError {
     const r = (e as { response?: { status?: number; data?: { code?: string; errors?: Array<{ code?: string; message?: string }> } } })?.response;
@@ -194,7 +195,7 @@ export function mapMenuError(e: unknown): AutoError {
     const code = first?.code ?? r?.data?.code ?? '';
     if (code && MENU_CODE_WORD[code]) return { kind: code === 'ROLE_MENU_CAP' ? 'cap' : 'invalid', code, message: code === 'INVALID_ROLE_MENU' && first?.message ? first.message : MENU_CODE_WORD[code] };
     if (first?.code && FIELD_WORD[first.code]) return { kind: 'invalid', code: first.code, message: FIELD_WORD[first.code] };
-    return mapAutomationError(e, 'The role menu did not save. Check your connection and try again.');
+    return mapAutomationError(e, t('The role menu did not save. Check your connection and try again.'));
 }
 
 // ── The member side ─────────────────────────────────────────────────────────────────────────────────
@@ -224,11 +225,11 @@ export function pickHint(menu: RoleMenu): string {
 /** Why the whole menu is closed for this member, or null. (The server decides again on every click.) */
 export function menuLockedReason(m: MemberMenu, heldRoleIds: ReadonlySet<string> | null, now: number = Date.now()): string | null {
     const menu = m.menu;
-    if (menu.paused) return 'This menu is paused right now.';
-    if (menu.expires_at && Date.parse(menu.expires_at) <= now) return 'This menu has ended.';
+    if (menu.paused) return t('This menu is paused right now.');
+    if (menu.expires_at && Date.parse(menu.expires_at) <= now) return t('This menu has ended.');
     if (heldRoleIds) {
-        if (menu.required_role_id && !heldRoleIds.has(menu.required_role_id.toLowerCase())) return 'You need a specific role to use this menu.';
-        if (menu.blocked_role_ids.some(b => heldRoleIds.has(b.toLowerCase()))) return 'A role you have stops you using this menu.';
+        if (menu.required_role_id && !heldRoleIds.has(menu.required_role_id.toLowerCase())) return t('You need a specific role to use this menu.');
+        if (menu.blocked_role_ids.some(b => heldRoleIds.has(b.toLowerCase()))) return t('A role you have stops you using this menu.');
     }
     return null;
 }
@@ -260,36 +261,36 @@ export function viewMenu(m: MemberMenu, heldRoleIds: ReadonlySet<string> | null 
 export const selectBody = (roleId: string): { role_ids: string[] } => ({ role_ids: [roleId] });
 
 const SKIP_WORD: Record<string, string> = {
-    ALREADY_HAS: 'You already have that role.', DOES_NOT_HAVE: 'You do not have that role.', MENU_FULL: 'That role is full.', MAX_PICKS: 'You are at the most picks for this menu.',
-    ROLE_DANGEROUS: 'That role cannot be given by a menu.', ROLE_NOT_FOUND: 'That role no longer exists.', MENU_LOCKED: 'This pick is permanent.',
+    get ALREADY_HAS() { return t('You already have that role.'); }, get DOES_NOT_HAVE() { return t('You do not have that role.'); }, get MENU_FULL() { return t('That role is full.'); }, get MAX_PICKS() { return t('You are at the most picks for this menu.'); },
+    get ROLE_DANGEROUS() { return t('That role cannot be given by a menu.'); }, get ROLE_NOT_FOUND() { return t('That role no longer exists.'); }, get MENU_LOCKED() { return t('This pick is permanent.'); },
 };
 export interface SelectAnswer { added?: string[]; removed?: string[]; skipped?: Array<{ role_id: string; code: string }> }
 /** What happened, as one sentence for a toast. */
 export function selectWords(a: SelectAnswer | null | undefined, nameOf: (roleId: string) => string): { ok: boolean; text: string } {
     const added = a?.added ?? [], removed = a?.removed ?? [], skipped = a?.skipped ?? [];
     const bits: string[] = [];
-    if (added.length) bits.push(`You now have ${added.map(nameOf).join(', ')}.`);
+    if (added.length) bits.push(t('You now have {nameOf}.', { nameOf: added.map(nameOf).join(', ') }));
     if (removed.length) bits.push(`Removed ${removed.map(nameOf).join(', ')}.`);
-    if (!bits.length && skipped.length) return { ok: false, text: SKIP_WORD[skipped[0].code] ?? 'Nothing changed.' };
-    return { ok: true, text: bits.join(' ') || 'Nothing changed.' };
+    if (!bits.length && skipped.length) return { ok: false, text: SKIP_WORD[skipped[0].code] ?? t('Nothing changed.') };
+    return { ok: true, text: bits.join(' ') || t('Nothing changed.') };
 }
 
 const SELECT_CODE_WORD: Record<string, string> = {
-    MENU_FULL: 'That role is full.',
-    MENU_LOCKED: 'This menu is not available to you right now.',
-    NOT_IN_MENU: 'That role is not in this menu any more. The menu has been refreshed.',
+    get MENU_FULL() { return t('That role is full.'); },
+    get MENU_LOCKED() { return t('This menu is not available to you right now.'); },
+    get NOT_IN_MENU() { return t('That role is not in this menu any more. The menu has been refreshed.'); },
 };
 const LOCK_REASON_WORD: Record<string, string> = {
-    PAUSED: 'This menu is paused right now.', EXPIRED: 'This menu has ended.', REQUIRED_ROLE: 'You need a specific role to use this menu.', BLOCKED_ROLE: 'A role you have stops you using this menu.', PERMANENT: 'This pick is permanent.',
+    get PAUSED() { return t('This menu is paused right now.'); }, get EXPIRED() { return t('This menu has ended.'); }, get REQUIRED_ROLE() { return t('You need a specific role to use this menu.'); }, get BLOCKED_ROLE() { return t('A role you have stops you using this menu.'); }, get PERMANENT() { return t('This pick is permanent.'); },
 };
 export function mapSelectError(e: unknown): { message: string; refresh: boolean } {
     const r = (e as { response?: { status?: number; data?: { code?: string; reason?: string } } })?.response;
     const code = r?.data?.code ?? '';
     if (code === 'MENU_LOCKED' && r?.data?.reason && LOCK_REASON_WORD[r.data.reason]) return { message: LOCK_REASON_WORD[r.data.reason], refresh: true };
     if (code && SELECT_CODE_WORD[code]) return { message: SELECT_CODE_WORD[code], refresh: code === 'NOT_IN_MENU' || code === 'MENU_FULL' };
-    if (r?.status === 429) return { message: 'Slow down a little, then try again.', refresh: false };
-    if (r?.status === 404) return { message: 'That menu no longer exists. The list has been refreshed.', refresh: true };
-    return { message: 'That did not work. Check your connection and try again.', refresh: false };
+    if (r?.status === 429) return { message: t('Slow down a little, then try again.'), refresh: false };
+    if (r?.status === 404) return { message: t('That menu no longer exists. The list has been refreshed.'), refresh: true };
+    return { message: t('That did not work. Check your connection and try again.'), refresh: false };
 }
 
 /** The rows of a channel's menus (a member sees every menu the server has; the channel only decides where it is shown). */

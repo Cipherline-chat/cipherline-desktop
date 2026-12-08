@@ -11,6 +11,7 @@ import type { RulesRuntime } from '../rules/rulesRuntime';
 import { bindRulesSession, getRulesEngine, getRulesSession, noteServerChannels, openRulesRuntime, policyCrypto, publishIoFor } from '../rules/rulesRegistry';
 import { CardStepError, mergeTemplateRules, type ClientStepsIo } from './clientSteps';
 import type { BlueprintApi } from './blueprintApi';
+import { t } from '../../i18n';
 
 /** The refusals the channel-message route gives for a rule-set reason (apps/api/src/servers/rules/rules-post-gate.ts). */
 const RULES_REFUSALS = new Set(['RULESET_STALE', 'RULESET_ENGINE_TOO_OLD']);
@@ -30,7 +31,7 @@ export function deviceClientStepsIo(a: { serverId: string; token: string | null;
     const auth = { headers: { Authorization: `Bearer ${token ?? ''}` } };
     return {
         async publishRules(step) {
-            if (!token || !userId || !deviceId) return { ok: false, message: 'Sign in again to publish the filters.' };
+            if (!token || !userId || !deviceId) return { ok: false, message: t('Sign in again to publish the filters.') };
             if (!getRulesSession() || getRulesSession()!.userId !== userId) bindRulesSession({ token, userId, deviceId });
             const rt = await openRulesRuntime(serverId);
             await rt?.refresh(true); // the head we chain onto is the server's CURRENT one

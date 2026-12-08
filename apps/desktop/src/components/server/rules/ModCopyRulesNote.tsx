@@ -4,6 +4,7 @@ import { apiUrl } from '../../../utils/apiPath';
 import { MOD_COPY_CHIP_TEXT } from '../../../utils/modLogCopy';
 import { KitNote } from '../kit/ModKit';
 import { coverageSummary, readModCopy } from '../audit/modCopySettings';
+import { tx } from '../../../i18n';
 
 /**
  * The Rules screen says it too (owner decision D4: no silent logging). When the owner has turned on "Keep a copy of messages moderators
@@ -29,7 +30,7 @@ export function ModCopyRulesNote({ serverId, token }: { serverId: string; token:
     if (days === null) return null;
     return (
         <KitNote>
-            <span data-testid="rules-mod-copy-note"><strong>{MOD_COPY_CHIP_TEXT}.</strong> They are kept encrypted in your log channel for {days} days. {where} Change it under Audit log, Removed messages.</span>
+            <span data-testid="rules-mod-copy-note">{tx('<strong>{MOD_COPY_CHIP_TEXT}.</strong> They are kept encrypted in your log channel for {days} days. {where} Change it under Audit log, Removed messages.', { MOD_COPY_CHIP_TEXT, days, where }, { strong: (chunks) => <strong>{chunks}</strong> })}</span>
         </KitNote>
     );
 }

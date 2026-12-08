@@ -13,8 +13,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { readEn } from '../../test-support/enSource';
 
 const store = vi.hoisted(() => new Map<string, string>());
 vi.mock('../../utils/secureLocalStore', () => {
@@ -47,7 +47,7 @@ const { PANE_IDS, PANE_ALIASES, resolveSettingsTarget, isPaneId } = await import
 const { SETTINGS_INDEX, searchSettingsIndex } = await import('./settingsSearchIndex');
 const { findSettingTarget } = await import('./revealSetting');
 
-const read = (rel: string) => readFileSync(resolve(__dirname, rel), 'utf8');
+const read = (rel: string) => readEn(resolve(__dirname, rel));
 const navIds = () => [...read('DepthGauge.tsx').matchAll(/\{ id: '([a-zA-Z]+)',\s+label:/g)].map(m => m[1]);
 
 describe('pane ids: nav, pane list, search index agree', () => {
@@ -77,6 +77,10 @@ describe('old pane ids are aliases', () => {
     });
     it('steam -> Profile, revealing the Steam card', () => {
         expect(resolveSettingsTarget('steam')).toEqual({ pane: 'profile', setting: 'Steam account' });
+    });
+    it('the old Language pane id opens Appearance on the language row (owner 2026-12-07: no Language tab)', () => {
+        expect(resolveSettingsTarget('language')).toEqual({ pane: 'appearance', setting: 'App language' });
+        expect(PANE_IDS).not.toContain('language');
     });
     it('a current id passes through untouched; Game Activity is NOT swallowed by the new section', () => {
         for (const id of PANE_IDS) expect(resolveSettingsTarget(id)).toEqual({ pane: id });
@@ -123,6 +127,13 @@ describe('search finds moved settings in their new home', () => {
         expectIn('ring color', 'Speaking ring');
         expectIn('join sound', 'Entrance sound');
     });
+    it('imported Discord messages are found ONLY under Activity & Style', () => {
+        for (const q of ['discord', 'imported discord messages', 'claim imported messages', 'auto claim']) {
+            expect(Object.keys(searchSettingsIndex(q)), q).toEqual(['activityStyle']);
+        }
+        expect(read('panes/ProfilePane.tsx')).not.toContain('<ProfileDiscordSection');
+        expect(read('panes/ActivityStylePane.tsx')).toContain('<ProfileDiscordSection');
+    });
     it('the old section names still find the new section', () => {
         expect(Object.keys(searchSettingsIndex('personalize'))).toContain('activityStyle');
         expect(Object.keys(searchSettingsIndex('connections'))).toContain('activityStyle');
@@ -154,10 +165,12 @@ describe('ActivityStylePane', () => {
         const groups = [...host.querySelectorAll('section.as-group')];
         expect(groups.map(g => g.querySelector('h2')!.textContent)).toEqual(['Activity', 'Style']);
         const titles = (g: Element) => [...g.querySelectorAll('.sx-disc-head b')].map(b => b.textContent);
-        expect(titles(groups[0])).toEqual(['Most played', 'Listening status', 'Spotify showcase']);
+        expect(titles(groups[0])).toEqual(['Most played', 'Listening status', 'Spotify showcase', 'Discord']);
+        // imported Discord messages live here now, not under Profile (owner, 2026-12-07)
+        expect(groups[0].querySelector('[data-testid="profile-discord"]')).not.toBeNull();
         // every card starts expanded (nothing remembered yet) and its body is visible
         const discs = [...host.querySelectorAll('.sx-disc')];
-        expect(discs).toHaveLength(6);
+        expect(discs).toHaveLength(7);
         for (const d of discs) {
             expect(d.getAttribute('data-open')).toBe('true');
             expect(d.querySelector('.sx-disc-head')!.getAttribute('aria-expanded')).toBe('true');

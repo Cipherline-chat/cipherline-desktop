@@ -19,7 +19,7 @@
 import * as tf from '@tensorflow/tfjs';
 import { setWasmPaths } from '@tensorflow/tfjs-backend-wasm';
 import { NSFWJS } from 'nsfwjs/core';
-import { MODEL_INPUT_SIZE, NSFW_CLASS_NAMES, scoresFromPredictions } from '../utils/explicitBlur/classifier';
+import { averageScores, MODEL_INPUT_SIZE, NSFW_CLASS_NAMES, needsSecondLook, scoresFromPredictions, type ExplicitScores } from '../utils/explicitBlur/classifier';
 import type { TfBackend, WasmOptions, WorkerReply, WorkerRequest } from '../utils/explicitBlur/protocol';
 
 // Typed by hand rather than `lib: webworker` (which collides with the DOM lib the rest of the app compiles under).
@@ -121,16 +121,31 @@ function toTensor(bitmap: ImageBitmap): tf.Tensor3D {
     return tf.browser.fromPixels(g.getImageData(0, 0, MODEL_INPUT_SIZE, MODEL_INPUT_SIZE));
 }
 
+/** One score of the input; a borderline hit is scored again mirrored and averaged (classifier.ts SECOND_LOOK_BELOW). */
+async function score(model: NSFWJS, input: tf.Tensor3D): Promise<ExplicitScores> {
+    const first = scoresFromPredictions(await model.classify(input, NSFW_CLASS_NAMES.length));
+    if (!first) throw new Error('malformed model output');
+    if (!needsSecondLook(first)) return first;
+    let mirrored: tf.Tensor3D | null = null;
+    try {
+        mirrored = tf.reverse(input, 1);
+        const second = scoresFromPredictions(await model.classify(mirrored, NSFW_CLASS_NAMES.length));
+        return second ? averageScores(first, second) : first;
+    } catch {
+        return first; // a second look that fails never clears a hit
+    } finally {
+        mirrored?.dispose();
+    }
+}
+
 async function classify(id: number, bitmap: ImageBitmap): Promise<void> {
     try {
         const { model } = await load();
         const t0 = performance.now();
         const input = toTensor(bitmap);
         bitmap.close();
-        const preds = await model.classify(input, NSFW_CLASS_NAMES.length);
+        const scores = await score(model, input);
         input.dispose();
-        const scores = scoresFromPredictions(preds);
-        if (!scores) throw new Error('malformed model output');
         reply({ type: 'result', id, scores: NSFW_CLASS_NAMES.map(n => scores[n]), inferMs: performance.now() - t0 });
     } catch (err) {
         try { bitmap.close(); } catch { /* already closed */ }

@@ -3,10 +3,10 @@
  * scaffolding (capability probe, audit-log fallback, `reason_public`, bare-array history) is gone, and the new pieces are wired in.
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readEn } from '../../../test-support/enSource';
 
-const read = (...p: string[]) => readFileSync(join(__dirname, '..', '..', '..', ...p), 'utf8');
+const read = (...p: string[]) => readEn(join(__dirname, '..', '..', '..', ...p));
 const mod = (f: string) => read('components', 'server', 'moderate', f);
 const NEW_FILES = [
     ['components', 'server', 'moderate', 'moderateModel.ts'], ['components', 'server', 'moderate', 'useModHistory.ts'], ['components', 'server', 'moderate', 'useModSettings.ts'],

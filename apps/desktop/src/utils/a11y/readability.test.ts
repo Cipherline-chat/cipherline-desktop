@@ -9,9 +9,10 @@ import {
 } from './readability';
 import { toastDurationMs } from './toastDuration';
 import { classifyKvKey } from '../../services/backupRegistry';
+import { readEn } from '../../test-support/enSource';
 
 const root = path.resolve(__dirname, '..', '..', '..');
-const read = (rel: string) => fs.readFileSync(path.join(root, rel), 'utf8');
+const read = (rel: string) => readEn(path.join(root, rel));
 
 describe('defaults are today\'s behaviour', () => {
     it('every default is the first/neutral value and the state default matches the table', () => {
@@ -124,6 +125,17 @@ describe('CSS: defaults change nothing; each setting is behind its attribute', (
         }
         expect(code).not.toMatch(/https?:\/\//);
         expect(code).not.toMatch(/--cl-font-mono|\.font-mono|data-msg-font/);
+    });
+    it('fonts: the design-system kit tokens (--body / --display) follow the chosen font, for every choice', () => {
+        // cl-kit.css hard-sets --body:'Nunito' and its button caps use var(--body); without this the
+        // profile card's "Edit profile" (and every ClButton) stayed Nunito under Lexend etc. (2026-12-05 report).
+        expect(read('src/styles/cl-kit.css')).toMatch(/\.cap\{[^}]*font-family:var\(--body\)/);
+        for (const f of ['atkinson', 'lexend', 'opendyslexic']) {
+            const rule = code.match(new RegExp(`[^}]*:root\\[data-a11y-font="${f}"\\][^{]*\\{([^}]*--body:[^}]*)\\}`));
+            expect(rule, f).not.toBeNull();
+            expect(rule![1]).toContain('--body:var(--cl-font-body)');
+            expect(rule![1]).toContain('--display:var(--cl-font-display)');
+        }
     });
     it('font licences ship with the app and are OFL 1.1', () => {
         for (const f of ['Lexend-OFL.license', 'OpenDyslexic-OFL.license']) {

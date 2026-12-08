@@ -13,6 +13,7 @@ import React from 'react';
 import { PhoneCall } from 'lucide-react';
 import { ClBanner } from './ClBanner';
 import { describeRejoinTarget, type CallRejoinDescriptor } from '../utils/callRejoinPolicy';
+import { t } from '../i18n';
 
 interface Props {
     offer: CallRejoinDescriptor | null;
@@ -28,11 +29,11 @@ export const CallRejoinBanner: React.FC<Props> = ({ offer, busy, onRejoin, onDis
             id="call-rejoin"
             tone="success"
             priority={88}
-            ariaLabel="Rejoin call"
+            ariaLabel={t('Rejoin call')}
             icon={<PhoneCall size={15} />}
-            title={`Cipherline restarted while you were in ${describeRejoinTarget(offer)}.`}
-            description="It's still going — rejoin?"
-            actions={[{ key: 'rejoin', label: 'Rejoin', variant: 'ok', loading: busy, onClick: onRejoin }]}
+            title={t('Cipherline restarted while you were in {offer}.', { offer: describeRejoinTarget(offer) })}
+            description={t('It\'s still going — rejoin?')}
+            actions={[{ key: 'rejoin', label: t('Rejoin'), variant: 'ok', loading: busy, onClick: onRejoin }]}
             dismissDisabled={busy}
             onDismiss={onDismiss}
         />

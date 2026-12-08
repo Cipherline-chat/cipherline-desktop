@@ -14,6 +14,7 @@
  *   - neither                an ordinary same-channel reply (unchanged).
  */
 import { Permissions } from '@cipherline/shared';
+import { msg, t, tDynamic } from '../i18n';
 
 /** channelHistoryMerge's "couldn't decrypt" placeholder test, inlined (importing it would close a module cycle through
  *  pendingSend, which imports this file). */
@@ -172,7 +173,7 @@ export interface CrossQuoteView {
     aria: string;
 }
 
-export const HIDDEN_REPLY_LINE = "Replying to a message you can't see";
+export const HIDDEN_REPLY_LINE = msg("Replying to a message you can't see");
 
 /**
  * Build the quote. `channel` is the source as found in the reader's OWN channel list (null = not in it: they lost
@@ -190,37 +191,37 @@ export function crossQuoteView(input: {
     const { source } = input;
     if (source.kind === 'same') return null;
     if (source.kind === 'hidden') {
-        return { state: 'hidden', channelName: null, author: null, line: HIDDEN_REPLY_LINE, action: null, aria: HIDDEN_REPLY_LINE };
+        return { state: 'hidden', channelName: null, author: null, line: tDynamic(HIDDEN_REPLY_LINE), action: null, aria: tDynamic(HIDDEN_REPLY_LINE) };
     }
     if (!input.channel || !canReadChannel(input.channel) || input.status === 'forbidden') {
-        const line = "You no longer have access to this message";
-        return { state: 'forbidden', channelName: null, author: null, line, action: null, aria: `Reply. ${line}` };
+        const line = t('You no longer have access to this message');
+        return { state: 'forbidden', channelName: null, author: null, line, action: null, aria: t('Reply. {line}', { line }) };
     }
     const channelName = `#${input.channel.name}`;
     if (input.status === 'deleted') {
-        const line = 'Original message was deleted';
-        return { state: 'deleted', channelName, author: null, line, action: null, aria: `Reply to a message in ${channelName}. ${line}` };
+        const line = t('Original message was deleted');
+        return { state: 'deleted', channelName, author: null, line, action: null, aria: t('Reply to a message in {channelName}. {line}', { channelName, line }) };
     }
     if (input.target) {
         const author = input.author ?? null;
         if (isUndecryptablePlaceholder(input.target)) {
-            const line = "Waiting for this channel's key";
-            return { state: input.opening ? 'opening' : 'locked', channelName, author, line, action: 'open', aria: `Reply to ${author ?? 'a message'} in ${channelName}. ${line}. Open the original` };
+            const line = t('Waiting for this channel\'s key');
+            return { state: input.opening ? 'opening' : 'locked', channelName, author, line, action: 'open', aria: t('Reply to {value} in {channelName}. {line}. Open the original', { value: author ?? 'a message', channelName, line }) };
         }
         const line = input.lineOf(input.target.content);
-        return { state: input.opening ? 'opening' : 'resolved', channelName, author, line, action: 'open', aria: `Reply to ${author ?? 'a message'} in ${channelName}: ${line}. Open the original` };
+        return { state: input.opening ? 'opening' : 'resolved', channelName, author, line, action: 'open', aria: t('Reply to {value} in {channelName}: {line}. Open the original', { value: author ?? 'a message', channelName, line }) };
     }
     if (input.status === 'error') {
-        const line = "Couldn't load the original. Retry";
-        return { state: 'error', channelName, author: null, line, action: 'retry', aria: `Reply to a message in ${channelName}. ${line}` };
+        const line = t('Couldn\'t load the original. Retry');
+        return { state: 'error', channelName, author: null, line, action: 'retry', aria: t('Reply to a message in {channelName}. {line}', { channelName, line }) };
     }
-    const line = 'Loading the original…';
-    return { state: input.opening ? 'opening' : 'loading', channelName, author: null, line, action: 'open', aria: `Reply to a message in ${channelName}. Loading. Open the original` };
+    const line = t('Loading the original…');
+    return { state: input.opening ? 'opening' : 'loading', channelName, author: null, line, action: 'open', aria: t('Reply to a message in {channelName}. Loading. Open the original', { channelName }) };
 }
 
 /** The toast for a jump that could not land. */
 export function crossJumpFailureToast(result: 'deleted' | 'forbidden' | 'error'): { title: string; message: string } {
-    if (result === 'deleted') return { title: 'Message deleted', message: 'The message this replies to was deleted.' };
-    if (result === 'forbidden') return { title: 'No access', message: "You no longer have access to the channel that message is in." };
-    return { title: "Couldn't open that message", message: 'Check your connection and try again.' };
+    if (result === 'deleted') return { title: t('Message deleted'), message: t('The message this replies to was deleted.') };
+    if (result === 'forbidden') return { title: t('No access'), message: t('You no longer have access to the channel that message is in.') };
+    return { title: t('Couldn\'t open that message'), message: t('Check your connection and try again.') };
 }

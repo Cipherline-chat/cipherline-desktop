@@ -6,10 +6,10 @@
  * electron/share-platform.audio.test.ts; the addon in electron/linuxAudioCapture.wiring.test.ts.
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { readEn } from '../test-support/enSource';
 
-const read = (rel: string) => readFileSync(resolve(__dirname, rel), 'utf8');
+const read = (rel: string) => readEn(resolve(__dirname, rel));
 const sc = read('SidebarConference.tsx');
 const picker = read('ScreenSharePickerModal.tsx');
 const body = (name: string): string => {
@@ -24,7 +24,7 @@ describe('Linux: system audio is offered only when the PipeWire addon is support
         const h = body('handleScreenShareSelect');
         expect(h).toContain("window.electronAPI?.platform === 'linux' && window.electronAPI.isAudioCaptureSupported");
         expect(h).toMatch(/shareAudioUnavailableReason\(window\.electronAPI\?\.platform, linuxNativeAudio\)/);
-        expect(h).toMatch(/options\.audio = false;\s*logShareAudio\(\{ step: 'skipped', why: 'no_native' \}\);\s*setScreenShareNotice\(\{ tone: 'info', text: `\$\{noAudioWhy\} Sharing without audio\.` \}\);/);
+        expect(h).toMatch(/options\.audio = false;\s*logShareAudio\(\{ step: 'skipped', why: 'no_native' \}\);\s*setScreenShareNotice\(\{ tone: 'info', text: '\{noAudioWhy\} Sharing without audio\.' \}\);/);
     });
     it('the in-call audio toggle is offered only when the addon is supported', () => {
         expect(sc).toContain('onToggleScreenShareAudio={shareAudioUnavailableReason(window.electronAPI?.platform, nativeAudioSupported) ? undefined : toggleScreenShareAudio}');

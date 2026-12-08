@@ -13,8 +13,15 @@ import { draftKey } from '../utils/composerDrafts';
 import { freeTierTooLargeDetail } from '../utils/uploadLimitCopy';
 import { uploadQuotaRefusal } from '../utils/uploadQuotaRefusal';
 import { backlogPartialNotice } from '../utils/backlogFull';
-import React, { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, useSyncExternalStore } from 'react';
 import { playIco } from '../utils/clPhysics';
+// Voice notes (docs/plans/voice-notes.md): the composer's mic, the recording bar, and the labels.
+import VoiceRecorderBar from './voice/VoiceRecorderBar';
+import { VoiceNoteLabel } from './voice/VoiceNoteLabel';
+import { voiceNoteOf, voicePreviewText } from '../utils/voiceNote/surfaces';
+import { voiceMetaOf, voiceTakeFile, type VoiceTake } from '../utils/voiceNote/take';
+import { getHasActiveCall, subscribeActiveCall } from '../utils/activeCallRegistry';
+import type { VoiceNoteMeta } from '@cipherline/shared';
 import {
     ENCRYPTING_POOL, uploadLabel,
     DRAFT_ERASED_POOL, DRAFT_ERASED_AT, DRAFT_MIN_CHARS, pickRotating,
@@ -31,14 +38,14 @@ import { SenderEmbed } from './embeds/SenderEmbed';
 import { senderEmbedsFor } from './embeds/senderEmbeds';
 import { ComposerEmbedPreviews } from './embeds/ComposerEmbedPreviews';
 import { useComposerEmbeds, awaitFinalPreview, SEND_DEADLINE_MS } from '../hooks/useComposerEmbeds';
-import { runLateAttach, type LateAttachJob } from '../utils/linkEmbeds/lateAttach';
+import { runLateAttach, sentRowIn, type LateAttachJob } from '../utils/linkEmbeds/lateAttach';
 import { linkPreviewsEnabled } from '../hooks/usePrivacySettings';
 import { finalizeEmbeds, takeAndFinalize } from '../utils/linkEmbeds/prepare';
 import { createThumbUploader } from '../utils/linkEmbeds/uploadThumb';
 import { useExplicitView } from './explicit/ExplicitContext';
 import { ExplicitGuard } from './explicit/ExplicitMedia';
 import { blockedUploadMessage, gateBlockedUploads, sendIsBlocked } from '../utils/explicitBlur/uploadGate';
-import { explicitLabelField, explicitLabelForKey, explicitLabelForSend } from '../utils/explicitBlur/sharedAssetGate';
+import { explicitLabelField, explicitLabelForKey, explicitLabelForSend, warmSendClassifier } from '../utils/explicitBlur/sharedAssetGate';
 import { sanitizeLinkEmbeds, type LinkEmbed } from '@cipherline/shared';
 import { EmbedPlaybackContext, PlaybackScope } from './embeds/embedPlayback';
 import { safeDisplayFilename } from '../utils/fileSafety';
@@ -101,7 +108,7 @@ import { ChannelRulesChip } from './server/ChannelRulesChip';
 import { ModCopyChip } from './server/ModCopyChip';
 import { useModCopyStatus } from '../hooks/useModCopyStatus';
 import { copyRemovedMessageDetailed, describeCopyFailure, realCopyDeps } from '../utils/modLogCopy';
-import { HiddenByRule } from './server/HiddenByRule';
+import { HiddenByRule, HiddenFromOthersNote } from './server/HiddenByRule';
 import { useChannelMutes } from '../contexts/ChannelMuteContext';
 import { buildMuteItems } from './server/muteMenu';
 import { useOpenProfile } from '../contexts/ProfileOpenContext';
@@ -168,12 +175,12 @@ import { deliveryQueue, withRateLimitRetry, SEND_POST_TIMEOUT_MS } from '../util
 import {
     slowmodeSecondsOf, isSlowmodeExempt, isSlowmodeError, slowmodeRetryMs, startSlowmode, slowmodeLeftMs, clampSlowmode, formatCountdown,
 } from '../utils/channelModeration';
-import { slowmodeLabel, slowmodeShort } from '@cipherline/shared';
+import { slowmodeLabel, slowmodeShort, formatPlanPrice } from '@cipherline/shared';
 import { sendClock, markDelivered, wasDelivered, markCancelled, wasCancelled, clearCancelled, undeliveredMenu } from '../utils/undeliveredSend';
 import { useUndeliveredSends } from '../hooks/useUndeliveredSends';
 import { UndeliveredIndicator } from './UndeliveredIndicator';
 import { recipientBundles, recipientBundleKey, type RecipientDevice } from '../utils/recipientBundles';
-import { clampFutureTimestamp } from '../utils/retentionSweeper';
+import { clampFutureTimestamp, CONTROL_TYPES } from '../utils/retentionSweeper';
 import { GroupSettingsModal } from './GroupSettingsModal';
 import FileViewer from './FileViewer';
 // The light wrapper — the picker itself (emoji-mart + dataset) loads on demand.
@@ -224,6 +231,7 @@ import PinnedMessagesPanel from './PinnedMessagesPanel';
 import SaveCoachMark from './SaveCoachMark';
 import { nudges } from '../utils/firstWeekNudgeStore';
 import { isBareMediaLinkMessage } from '../utils/formatting/bareMediaLink';
+import { stripImportUrlEcho } from '../utils/discordImport/urlEcho';
 import { setMediaCopyUploadLimit } from '../utils/linkEmbeds/mediaCopy';
 
 import { API_BASE, MAX_TEXT_MESSAGE_LENGTH } from '../constants';
@@ -238,7 +246,7 @@ import {
     Settings, Bell, BellDot, BellOff, LogOut, Hash,
     AlertTriangle, RotateCcw, Image as ImageIcon,
     Play, FileText, Flag, HelpCircle, Copy, Download, Volume2,
-    ArrowBigUp, Square, Palette,
+    ArrowBigUp, Square, Palette, Mic,
 } from "lucide-react";
 import '../styles/member-groups.css';
 import type { FriendStatusEntry } from '../hooks/useUserStatus';
@@ -330,6 +338,7 @@ import { ImportedAuthorAvatar, UnclaimedAuthorCard, type UnclaimedCardTarget } f
 import { ClaimSlot } from './server/discordImport/ClaimSlot';
 import { ClaimImportDialog } from './server/discordImport/ClaimImportDialog';
 import { requestOpenImportedMessage, type ClaimableAuthor } from '../utils/discordClaims';
+import * as i18n from '../i18n';
 
 /** Stable empty map for memberRoleSecondary outside a server channel. */
 const NO_ROLE_SECONDARY: Record<string, string> = Object.freeze({}) as Record<string, string>;
@@ -993,7 +1002,7 @@ export function ReactionPill({
             <button
                 ref={btnRef}
                 type="button"
-                aria-label={failure ? `${reactionFailureTitle(failure.kind)}: ${emoji} ${count}. Press Enter for options.` : undefined}
+                aria-label={failure ? i18n.t('{reactionFailureTitle}: {emoji} {count}. Press Enter for options.', { reactionFailureTitle: reactionFailureTitle(failure.kind), emoji, count }) : undefined}
                 aria-haspopup={failure ? 'dialog' : undefined}
                 aria-expanded={failure ? card !== null : undefined}
                 onClick={(e) => {
@@ -1502,6 +1511,9 @@ interface ChatPaneProps {
     /** Instant send: update the marker on a message already shown (sending →
      *  delivered / failed). See utils/pendingSend.ts. */
     onPatchSentMessage?: (kind: 'dm' | 'channel', conversationId: string, clientMsgId: string, patch: SendPatch) => void;
+    /** A conversation's rows as the app holds them NOW, even after this pane has unmounted (late link previews). */
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- message rows are untyped REST/WS payloads (tracked typing debt)
+    readThread: (kind: 'dm' | 'channel', conversationId: string) => any[];
     /** userId → hex role colour; when set, sender names are tinted by their top role. */
     memberRoleColors?: Record<string, string | null>;
     /** userId → server nickname; when set, server channel messages show the
@@ -1597,7 +1609,7 @@ const NOOP_TYPING: (event: 'typing:start' | 'typing:stop', cid: string) => void 
 /** A reply whose original is in the channel it was posted in (or not a reply at all): today's quote. */
 const SAME_CHANNEL_REPLY = { kind: 'same' } as const;
 
-const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, keyChangedSenders, senderWarnings = {}, onKeyChangeResolved, messages, messagesFetching = false, onMessageSent, onAddToGroup, typingUsers, sendTypingEvent: sendTypingEventProp, activeCall, onCallChange, getCallKey, onStartingCallChange, chatSearch = '', friendRemovedEvent, onCloseChatRequest, notifPref = 'all', onSetNotifMode, retention, friendStatuses, pinnedMsgIds, onPinMessage, onUnpinMessage, serverSavedIds = [], onServerSaveMessage, onServerUnsaveMessage, pinnedSidebarExpanded, onTogglePinnedSidebar, onOpenPinnedCallOverlay, pinnedSearchQuery, jumpToMessageRef, onOpenProfile, avatarUpdatedEvent, activeChannel = null, emojisChangedEvent, serverChannels, serverCategories, onNavigateToChannel, onChannelMessageSent, onPatchSentMessage, memberRoleColors, serverMemberNicknames, channelMessageRetention, channelAttachmentRetention, convType, servers = [], onInviteJoin, onInviteCodeClick, channelPermissions: channelPermissionsProp, channelKeyMissing = false, channelKeyCoolingOff = false, onChannelKeyMissing, onRetryChannelKeys, historyGaps = NO_HISTORY_GAPS, historyStart = false, onFillHistoryGap, onLoadMessageContext, pendingReply, onPendingReplyChange, crossReplies, pendingJump, onPendingJumpConsumed, readReceipts = {}, sendReadReceipt, showReadReceipts = true, myUserId = '', onReport }) => {
+const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, keyChangedSenders, senderWarnings = {}, onKeyChangeResolved, messages, messagesFetching = false, onMessageSent, onAddToGroup, typingUsers, sendTypingEvent: sendTypingEventProp, activeCall, onCallChange, getCallKey, onStartingCallChange, chatSearch = '', friendRemovedEvent, onCloseChatRequest, notifPref = 'all', onSetNotifMode, retention, friendStatuses, pinnedMsgIds, onPinMessage, onUnpinMessage, serverSavedIds = [], onServerSaveMessage, onServerUnsaveMessage, pinnedSidebarExpanded, onTogglePinnedSidebar, onOpenPinnedCallOverlay, pinnedSearchQuery, jumpToMessageRef, onOpenProfile, avatarUpdatedEvent, activeChannel = null, emojisChangedEvent, serverChannels, serverCategories, onNavigateToChannel, onChannelMessageSent, onPatchSentMessage, readThread, memberRoleColors, serverMemberNicknames, channelMessageRetention, channelAttachmentRetention, convType, servers = [], onInviteJoin, onInviteCodeClick, channelPermissions: channelPermissionsProp, channelKeyMissing = false, channelKeyCoolingOff = false, onChannelKeyMissing, onRetryChannelKeys, historyGaps = NO_HISTORY_GAPS, historyStart = false, onFillHistoryGap, onLoadMessageContext, pendingReply, onPendingReplyChange, crossReplies, pendingJump, onPendingJumpConsumed, readReceipts = {}, sendReadReceipt, showReadReceipts = true, myUserId = '', onReport }) => {
     // Timestamps are formatted on render: re-render them when the Time format setting changes.
     useTimeFormatRevision();
     const { token, deviceId, user, userId: authUserId } = useAuth();
@@ -1621,7 +1633,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     const sendTypingEvent = affordances.typingIndicators ? sendTypingEventProp : NOOP_TYPING;
     // Free tier caps uploads at 100 MB (paid/trial = 2 GB). Server enforces it
     // on initiate; this is the friendly pre-upload check + upgrade nudge.
-    const { maxUploadBytes, isFreeTier, promptUpgrade } = useSubscription();
+    const { maxUploadBytes, isFreeTier, promptUpgrade, status: subStatus } = useSubscription();
     // Copies of expiring linked media (utils/linkEmbeds/mediaCopy.ts) never exceed the account's per-file limit.
     useEffect(() => { setMediaCopyUploadLimit(maxUploadBytes); }, [maxUploadBytes]);
 
@@ -1870,7 +1882,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
 
     /** ↑ on an empty composer, with no message of yours to edit: a shrug and a line. */
     const shrugNothingToEdit = () => {
-        flashPlaceholder(ARROW_UP_NOTHING_LINES[arrowUpSeqRef.current++ % ARROW_UP_NOTHING_LINES.length]);
+        flashPlaceholder(i18n.tDynamic(ARROW_UP_NOTHING_LINES[arrowUpSeqRef.current++ % ARROW_UP_NOTHING_LINES.length]));
         if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
             replayClass(composerFormRef.current, 'cmp-pill-shrug');
         }
@@ -1895,7 +1907,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                 recordEggFound('on-the-hour');
                 setSendChime(c => c + 1);
                 funLater(() => setSendChime(0), 1300);
-                line = ON_THE_HOUR_LINES[now.getHours() % ON_THE_HOUR_LINES.length];
+                line = i18n.tDynamic(ON_THE_HOUR_LINES[now.getHours() % ON_THE_HOUR_LINES.length]);
             }
             // Claimed every day either way, so a miss can't re-roll on the next send.
             if (claimFirstSendOfDay(now) && rollRare(FIRST_TODAY_CHANCE)) {
@@ -1954,19 +1966,19 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     // transmitted by rendering it (rule 8).
     const emptyChatCopy = activeChannel
         ? {
-            title: `#${activeChannel.name} is empty`,
-            sub: 'First message sets the tone. It’s encrypted either way.',
+            title: i18n.t('#{activeChannelName} is empty', { activeChannelName: activeChannel.name }),
+            sub: i18n.t('First message sets the tone. It’s encrypted either way.'),
         }
         : convType === 'group'
             ? {
-                title: 'No messages yet',
-                sub: 'Everyone here has their own keys. Nothing leaves this device readable.',
+                title: i18n.t('No messages yet'),
+                sub: i18n.t('Everyone here has their own keys. Nothing leaves this device readable.'),
             }
             : {
-                title: 'No messages yet',
+                title: i18n.t('No messages yet'),
                 sub: activeChat?.title
-                    ? `Whatever you send ${activeChat.title} is encrypted on this machine before it leaves.`
-                    : 'Anything you send is encrypted on this machine before it leaves.',
+                    ? i18n.t('Whatever you send {activeChatTitle} is encrypted on this machine before it leaves.', { activeChatTitle: activeChat.title })
+                    : i18n.t('Anything you send is encrypted on this machine before it leaves.'),
             };
 
     // Pools live in utils/eggPools.ts (testable; the doctrine's ≥3-line and
@@ -4083,7 +4095,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         const code = err instanceof AttachmentDownloadError ? err.code : 'decrypt_failed';
                         const message = err instanceof AttachmentDownloadError
                             ? describeDownloadError(err)
-                            : (err instanceof Error ? err.message : 'Decryption failed');
+                            : (err instanceof Error ? err.message : i18n.t('Decryption failed'));
                         setDecryptErrors(prev => ({ ...prev, [msgId]: { code, message } }));
                     }
                 } finally {
@@ -4178,7 +4190,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             const code = err instanceof AttachmentDownloadError ? err.code : 'decrypt_failed';
             const message = err instanceof AttachmentDownloadError
                 ? describeDownloadError(err)
-                : (err instanceof Error ? err.message : 'Decryption failed');
+                : (err instanceof Error ? err.message : i18n.t('Decryption failed'));
             setDecryptErrors(prev => ({ ...prev, [msgId]: { code, message } }));
         } finally {
             decryptAbortRef.current.delete(msgId);
@@ -4491,10 +4503,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                 const names = tooBig.length === 1 ? `"${tooBig[0]}"` : tooBig.join('\n');
                 toast.push({
                     kind: 'error',
-                    title: tooBig.length === 1 ? 'File too large' : `${tooBig.length} files too large`,
-                    message: tooBig.length === 1
-                        ? `${names} exceeds the ${cap} upload limit and won't be attached.`
-                        : `These files exceed the ${cap} upload limit and won't be attached:\n${names}`,
+                    title: i18n.t('{count, plural, one {File too large} other {# files too large}}', { count: tooBig.length }),
+                    message: i18n.t('{count, plural, one {{names} exceeds the {cap} upload limit and won\'t be attached.} other {These files exceed the {cap} upload limit and won\'t be attached:\n{names}}}', { names, cap, count: tooBig.length }),
                 });
             }
         }
@@ -4541,8 +4551,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         if (!canAttach) {
             toast.push({
                 kind: 'warning',
-                title: 'No permission',
-                message: "You don't have permission to attach files in this channel.",
+                title: i18n.t('No permission'),
+                message: i18n.t('You don\'t have permission to attach files in this channel.'),
             });
             return;
         }
@@ -4598,8 +4608,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             if (!canAttach) {
                 toast.push({
                     kind: 'warning',
-                    title: 'No permission',
-                    message: "You don't have permission to attach files in this channel.",
+                    title: i18n.t('No permission'),
+                    message: i18n.t('You don\'t have permission to attach files in this channel.'),
                 });
                 return true;
             }
@@ -4613,14 +4623,14 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             const fits = Math.max(0, MAX_TEXT_MESSAGE_LENGTH - inputText.length);
             toast.push({
                 kind: 'warning',
-                title: 'Paste truncated',
-                message: `Messages are capped at ${MAX_TEXT_MESSAGE_LENGTH.toLocaleString()} characters. Only the first ${fits.toLocaleString()} of your paste were kept.`,
+                title: i18n.t('Paste truncated'),
+                message: i18n.t('Messages are capped at {MAX_TEXT_MESSAGE_LENGTH} characters. Only the first {fits} of your paste were kept.', { MAX_TEXT_MESSAGE_LENGTH: MAX_TEXT_MESSAGE_LENGTH.toLocaleString(), fits: fits.toLocaleString() }),
             });
         } else if (text && claimBigPasteChip(text.length)) {
             // Once per session, for a long paste that fits: a short chip. Reads
             // the paste's LENGTH only (and never on the truncation path, which
             // already has its own toast).
-            setPasteChip(BIG_PASTE_LINES[Math.floor(Date.now() / 1000) % BIG_PASTE_LINES.length]);
+            setPasteChip(i18n.tDynamic(BIG_PASTE_LINES[Math.floor(Date.now() / 1000) % BIG_PASTE_LINES.length]));
             funLater(() => setPasteChip(null), 2700);
         }
         return false;
@@ -4657,7 +4667,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         }
     };
 
-    const uploadFile = async (file: File, devices: { device_id: string; spk_pub_b64: string }[]): Promise<void> => {
+    /** `extra.voice`: a voice note's duration + waveform, carried inside the encrypted content (packages/shared/voice-note.ts). */
+    const uploadFile = async (file: File, devices: { device_id: string; spk_pub_b64: string }[], extra?: { voice?: VoiceNoteMeta }): Promise<void> => {
         // Show "Encrypting…" state immediately (progress = 0).
         setUploadProgress(prev => ({ ...prev, [file.name]: 0 }));
         beginUploadLabel(file.name);
@@ -4812,11 +4823,12 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             chunk_size: 0,
             ...(fileSha256 ? { content_sha256_b64: fileSha256 } : {}),
             ...labelField,
+            ...(extra?.voice ? { voice: extra.voice } : {}),
         };
         // Message franking (utils/franking.ts): seal kf inside the payload, send c beside it.
         const franked = await frankForSend(JSON.stringify(content), { contextKind: 'dm', contextId: activeChat.id, senderUserId: user?.user_id, senderDeviceId: deviceId });
         // RC-2: address exactly the devices that got wrapped.
-        const { ciphertext_b64, recipient_device_ids } = await encryptAndAddress(franked.contentJson, user!.user_id, devices, deviceId ?? undefined);
+        const { ciphertext_b64, recipient_device_ids } = await encryptAndAddress(franked.contentJson, user!.user_id, devices, deviceId ?? undefined, activeChat.id);
 
         const sendRes = await axios.post(`${API_BASE}/messages/send`, {
             conversation_id: activeChat.id,
@@ -4844,7 +4856,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         });
     };
 
-    const uploadFileToChannel = async (file: File, channelId: string): Promise<void> => {
+    const uploadFileToChannel = async (file: File, channelId: string, extra?: { voice?: VoiceNoteMeta }): Promise<void> => {
         // Show "Encrypting…" state immediately (progress = 0).
         setUploadProgress(prev => ({ ...prev, [file.name]: 0 }));
         beginUploadLabel(file.name);
@@ -4994,6 +5006,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             chunk_size: 0,
             ...(fileSha256 ? { content_sha256_b64: fileSha256 } : {}),
             ...labelField,
+            ...(extra?.voice ? { voice: extra.voice } : {}),
         });
         const franked = await frankForSend(contentJson, { contextKind: 'channel', contextId: channelId, senderUserId: user?.user_id, senderDeviceId: deviceId });
 
@@ -5061,7 +5074,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             if (activeChannel && (isStaleEpochError(err) || /No channel key|Channel key for epoch/.test(msg))) {
                 reportStaleEpochRefused(err, content.type);
                 onChannelKeyMissing?.(activeChannel.server_id, activeChannel.channel_id);
-                toast.push({ kind: 'error', title: 'Not sent', message: 'This channel’s newest encryption key hasn’t reached this device yet. Try again in a moment.' });
+                toast.push({ kind: 'error', title: i18n.t('Not sent'), message: i18n.t('This channel’s newest encryption key hasn’t reached this device yet. Try again in a moment.') });
             }
             return false;
         }
@@ -5152,7 +5165,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         const devices = await takeRecipients(activeChat.id);
         // RC-2: address exactly the devices that got wrapped.
         const franked = await frankForSend(await serializeForSend(content, personalEmojis().store), { contextKind: 'dm', contextId: activeChat.id, senderUserId: user?.user_id, senderDeviceId: deviceId });
-        const { ciphertext_b64, recipient_device_ids } = await encryptAndAddress(franked.contentJson, user!.user_id, devices, deviceId ?? undefined);
+        const { ciphertext_b64, recipient_device_ids } = await encryptAndAddress(franked.contentJson, user!.user_id, devices, deviceId ?? undefined, activeChat.id);
         const postDm = () => axios.post(`${API_BASE}/messages/send`, {
             conversation_id: activeChat.id,
             recipient_device_ids,
@@ -5198,7 +5211,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         // client for the picker, so this reads the same rendition. A load that fails sends no label.
         const label = await explicitLabelForKey(`klipy:${clean.slug}`, async () => (await fetch(clean.media.url)).blob());
         if (label === 'explicit' && explicitSendBlocked()) {
-            toast.push({ kind: 'warning', title: 'Not sent', message: blockedUploadMessage(['That GIF']) });
+            toast.push({ kind: 'warning', title: i18n.t('Not sent'), message: blockedUploadMessage(['That GIF']) });
             return;
         }
         const content: ClientContent = {
@@ -5218,8 +5231,18 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
      * (every member can resolve it); anywhere else (a DM, a group, another
      * server) it is sent as personal bytes so a recipient who is not a member
      * still sees it. A personal sticker's bytes are added at encryption time.
+     *
+     * INSTANT, like plain text: the sticker is in the feed (marked 'sending')
+     * the moment it is picked, and the sender-side explicit label, the
+     * encryption and the POST run behind it through the same ordered lane
+     * (enqueueDelivery). The label used to be awaited first, with nothing on
+     * screen: measured (harness/sticker-send-bench.mjs) at 0.7-1.3 s for the
+     * first sticker of a session on WASM and 7-9 s on the CPU fallback, then
+     * 0.12-0.16 s (WASM) / ~3 s (CPU) per frame, up to 3 frames for an
+     * animated one, all before the upload of the bytes even started.
      */
     const handleSendSticker = async (pick: StickerPick) => {
+        if (!bundleReady) throw new Error('Your encryption keys are still syncing. Try again in a moment.');
         let ref: StickerRef;
         if (pick.kind === 'personal') {
             ref = { source: 'personal', id: pick.entry.id, name: pick.entry.name, mime: pick.entry.mime, animated: pick.entry.animated };
@@ -5232,17 +5255,42 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             ref = asPersonal;
         }
         const replyTo = replyTargetId;
-        // The sender's device labels the sticker once (D3a); receivers never classify. A Block server refuses an 'explicit' one.
-        const stickerLabel = await explicitLabelForKey(`sticker:${ref.source}:${ref.id}`, async () => {
-            const bytes = await stickerBytes(ref, token);
-            return bytes ? new Blob([bytes as BlobPart], { type: ref.mime ?? 'image/webp' }) : null;
-        });
-        if (stickerLabel === 'explicit' && explicitSendBlocked()) {
-            toast.push({ kind: 'warning', title: 'Not sent', message: blockedUploadMessage(['That sticker']) });
-            return;
+        const content = { client_msg_id: crypto.randomUUID(), ...(buildStickerContent(ref, replyTo) as ClientContent) } as ClientContent;
+        const clientMsgId = content.client_msg_id!;
+        // The sender's device labels the sticker once (D3a); receivers never classify. A Block server refuses an 'explicit' one
+        // (the shown row is then taken back). Runs inside the delivery job, so it never holds the row back.
+        const finalize = async (): Promise<ClientContent | null> => {
+            const stickerLabel = await explicitLabelForKey(`sticker:${ref.source}:${ref.id}`, async () => {
+                const bytes = await stickerBytes(ref, token);
+                return bytes ? new Blob([bytes as BlobPart], { type: ref.mime ?? 'image/webp' }) : null;
+            });
+            if (stickerLabel === 'explicit' && explicitSendBlocked()) {
+                toast.push({ kind: 'warning', title: i18n.t('Not sent'), message: blockedUploadMessage(['That sticker']) });
+                return null;
+            }
+            // Unlabelled = the same object, so the shown row is not patched.
+            return stickerLabel ? { ...content, ...(stickerLabel ? { explicit: stickerLabel } : {}) } as ClientContent : content;
+        };
+        if (activeChannel) {
+            onChannelMessageSent?.({
+                id: clientMsgId,
+                content,
+                sender_device_id: deviceId,
+                sender_user_id: user?.user_id ?? null,
+                timestamp: new Date().toISOString(),
+                conversation_id: activeChannel.channel_id,
+                send_state: 'sending',
+                ...replyChannelField,
+            });
+        } else {
+            onMessageSent({ id: clientMsgId, content, sender_device_id: deviceId, timestamp: new Date().toISOString(), conversation_id: activeChat.id, send_state: 'sending' });
         }
-        await sendClientContent({ ...(buildStickerContent(ref, replyTo) as ClientContent), ...(stickerLabel ? { explicit: stickerLabel } : {}) } as ClientContent, crossReply ? { replyChannelId: crossReply.channelId } : undefined);
+        sendTimestamps.current.push(Date.now()); // the composer's rate limiter counts it NOW, like an instant text send
         if (replyTo) setReplyingId(null);
+        requestAnimationFrame(() => revealNewMessage());
+        enqueueDelivery(activeChannel
+            ? { kind: 'channel', conversationId: activeChannel.channel_id, serverId: activeChannel.server_id, content, replyChannelId: crossReply?.channelId, finalize }
+            : { kind: 'dm', conversationId: activeChat.id, content, finalize });
         rememberRecentSticker(pick.kind === 'personal'
             ? { source: 'personal', id: pick.entry.id, name: pick.entry.name }
             : { source: 'server', id: pick.sticker.sticker_id, name: pick.sticker.name, server_id: pick.sticker.server_id });
@@ -5282,7 +5330,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         const devs = devicesRes.data as { device_id: string; spk_pub_b64: string }[];
         guardDmRecipients(user.user_id, activeChat.id, devs);
         const { ciphertext_b64, recipient_device_ids } =
-            await encryptAndAddress(JSON.stringify(content), user.user_id, devs, deviceId ?? undefined);
+            await encryptAndAddress(JSON.stringify(content), user.user_id, devs, deviceId ?? undefined, activeChat.id);
         await axios.post(`${API_BASE}/messages/send`, {
             conversation_id: activeChat.id,
             recipient_device_ids,
@@ -5369,7 +5417,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                 ensureChannelKey: (modLogChannelId) => ensureHiddenChannelKey(activeChannel.server_id, modLogChannelId),
             }));
             // Persistent (durationMs 0): a moderator must not miss that the copy they expected was not kept.
-            if (copy.outcome === 'failed') toast.push({ kind: 'error', title: 'Removed, but not logged', message: describeCopyFailure(copy.reason), durationMs: 0, key: 'mod-copy-failed' });
+            if (copy.outcome === 'failed') toast.push({ kind: 'error', title: i18n.t('Removed, but not logged'), message: describeCopyFailure(copy.reason), durationMs: 0, key: 'mod-copy-failed' });
         }
         // An explicit delete is the ONE place the server copy of a file goes.
         // Retention sweeps are per-device and local-only (Dashboard), so the
@@ -5474,7 +5522,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             void onLoadMessageContext(channelId, resolvedId).then(ok => {
                 if (ok || pendingJumpRef.current !== resolvedId) return;
                 pendingJumpRef.current = null;
-                toast.push({ kind: 'info', title: 'Message unavailable', message: 'That message is no longer available in this channel.' });
+                toast.push({ kind: 'info', title: i18n.t('Message unavailable'), message: i18n.t('That message is no longer available in this channel.') });
             });
             return;
         }
@@ -5791,7 +5839,14 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             .then(devs => { guardDmRecipients(user?.user_id ?? '', conversationId, devs); return devs; });
 
     /** `replyChannelId`: a cross-channel reply's source, declared in the POST body (never in the content). */
-    type DeliveryJob = { kind: 'dm' | 'channel'; conversationId: string; serverId?: string; content: ClientContent; replyChannelId?: string; rulesVersion?: number };
+    type DeliveryJob = {
+        kind: 'dm' | 'channel'; conversationId: string; serverId?: string; content: ClientContent; replyChannelId?: string; rulesVersion?: number;
+        /** Work that must finish before encryption but must NOT hold the shown row back (a sticker's
+         *  sender-side explicit label). Runs at once, inside this job's PREPARE, so the job keeps its
+         *  place in the lane. Resolves the content to send (the row is patched to it when it differs),
+         *  or null = refused: the row is taken back and nothing is sent. */
+        finalize?: () => Promise<ClientContent | null>;
+    };
     /** One delivery lane per conversation, shared by every ChatPane mount. */
     const deliveryKey = (kind: 'dm' | 'channel', conversationId: string) => `${deviceId ?? ''}:${kind}:${conversationId}`;
 
@@ -5806,7 +5861,17 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         const headers = { Authorization: `Bearer ${token}`, 'x-device-id': deviceId };
         // Personal emojis' bytes are added here, at the last moment, so the in-feed
         // copy and the retry queue never carry them.
-        const contentJsonP = serializeForSend(job.content, personalEmojis().store);
+        const finalContentP: Promise<ClientContent | null> = job.finalize ? job.finalize() : Promise.resolve(job.content);
+        const contentJsonP: Promise<string | null> = finalContentP.then(c => {
+            if (c === null) {
+                // Refused before anything left this device: take the shown row back (local only).
+                markCancelled(clientMsgId);
+                discardUnsent({ id: clientMsgId, content: job.content });
+                return null;
+            }
+            if (c !== job.content) onPatchSentMessage?.(job.kind, job.conversationId, clientMsgId, { content: c });
+            return serializeForSend(c, personalEmojis().store);
+        });
         // Beta diagnostics: msg_pending_stuck if this is still unsettled in 30 s.
         let sendFailed = false;
         watchPendingSend(() => sendFailed || wasDelivered(clientMsgId) || wasCancelled(clientMsgId), { kind: job.kind });
@@ -5830,12 +5895,16 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             const containsUrl = /https?:\/\/[^\s<>"{}|\\^`[\]]+/.test(c.text ?? '');
             void deliveryQueue.enqueue(deliveryKey('channel', job.conversationId), {
                 prepare: async () => {
-                    const franked = await frankForSend(await contentJsonP, { contextKind: 'channel', contextId: job.conversationId, senderUserId: user?.user_id, senderDeviceId: deviceId });
+                    const contentJson = await contentJsonP;
+                    if (contentJson === null) return null; // refused (finalize): nothing to send
+                    const franked = await frankForSend(contentJson, { contextKind: 'channel', contextId: job.conversationId, senderUserId: user?.user_id, senderDeviceId: deviceId });
                     const enc = await trackActivity('send:encrypt', () => window.electronAPI!.encryptChannelMessage(franked.contentJson, job.conversationId, { user_id: user?.user_id, device_id: deviceId }));
                     // The commitment travels beside the ciphertext, in the POST header.
                     return { ...enc, franked };
                 },
-                post: async ({ epoch, nonce_b64, ciphertext_b64, signature_b64, franked }) => {
+                post: async (prepared) => {
+                    if (!prepared) return;
+                    const { epoch, nonce_b64, ciphertext_b64, signature_b64, franked } = prepared;
                     // The commitment rides in a header; `headers` is this job's own object.
                     Object.assign(headers, frankingHeaders(franked));
                     // An earlier attempt already landed (late) or the user discarded it.
@@ -5869,14 +5938,18 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         } else {
             void deliveryQueue.enqueue(deliveryKey('dm', job.conversationId), {
                 prepare: async () => {
+                    const contentJson = await contentJsonP;
+                    if (contentJson === null) return null; // refused (finalize): no recipients claimed, nothing sent
                     const devices = await takeRecipients(job.conversationId);
                     // RC-2: address exactly the devices that got wrapped.
-                    const franked = await frankForSend(await contentJsonP, { contextKind: 'dm', contextId: job.conversationId, senderUserId: user?.user_id, senderDeviceId: deviceId });
-                    const enc = await trackActivity('send:encrypt', () => encryptAndAddress(franked.contentJson, user!.user_id, devices, deviceId ?? undefined));
+                    const franked = await frankForSend(contentJson, { contextKind: 'dm', contextId: job.conversationId, senderUserId: user?.user_id, senderDeviceId: deviceId });
+                    const enc = await trackActivity('send:encrypt', () => encryptAndAddress(franked.contentJson, user!.user_id, devices, deviceId ?? undefined, job.conversationId));
                     // The commitment travels beside the ciphertext, in the POST header.
                     return { ...enc, franked };
                 },
-                post: async ({ ciphertext_b64, recipient_device_ids, franked }) => {
+                post: async (prepared) => {
+                    if (!prepared) return;
+                    const { ciphertext_b64, recipient_device_ids, franked } = prepared;
                     Object.assign(headers, frankingHeaders(franked));
                     if (wasDelivered(clientMsgId) || wasCancelled(clientMsgId)) return;
                     const resp = await trackActivity('send:post', () => withRateLimitRetry(() => axios.post(`${API_BASE}/messages/send`, {
@@ -5930,7 +6003,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             .then((r) => {
                 if (r?.note) {
                     onPatchSentMessage?.(kind, conversationId, clientMsgId, { send_state: 'failed', send_error: r.note.text });
-                    toast.push({ kind: 'warning', title: r.note.kind === 'update' ? 'Update Cipherline to chat here' : 'Message not sent', message: r.note.text });
+                    toast.push({ kind: 'warning', title: r.note.kind === 'update' ? i18n.t('Update Cipherline to chat here') : i18n.t('Message not sent'), message: r.note.text });
                     return;
                 }
                 send(r?.version);
@@ -5986,15 +6059,17 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
      * still being taken) is ATTACHED to the sent message when it arrives,
      * within LATE_EMBED_WAIT_MS: an embeds-only edit (same text, refs, font
      * and size; `embeds_only: true`) that readers do not mark "(edited)"
-     * (link-embeds.ts isEmbedsOnlyEdit). Given up when the chat changed, the
-     * message was edited / had a preview removed meanwhile, never delivered,
-     * or nothing better came. Never throws, never toasts.
+     * (link-embeds.ts isEmbedsOnlyEdit). Carries on when the person leaves the
+     * chat (this pane unmounts): the row is read from the app's store and the
+     * edit goes through this pane's last send, still aimed at its own chat.
+     * Given up when the message was edited / deleted / had a preview removed
+     * meanwhile, never delivered, or nothing better came. Never throws, never
+     * toasts.
      */
-    const lateEmbedCtxRef = useRef<{ convKey: string; messages: readonly { id: string; content?: unknown; send_state?: string }[]; send: (c: ClientContent) => Promise<void> } | null>(null);
+    const lateEmbedCtxRef = useRef<{ convKey: string; send: (c: ClientContent) => Promise<void> } | null>(null);
     useLayoutEffect(() => {
         lateEmbedCtxRef.current = {
             convKey: activeChannel ? `c:${activeChannel.channel_id}` : `d:${activeChat.id}`,
-            messages,
             send: (c) => sendClientContent(c),
         };
     });
@@ -6003,11 +6078,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             await runLateAttach(job, {
                 awaitFinal: awaitFinalPreview,
                 finalize: finalizeEmbeds,
-                findRow: () => {
-                    const ctx = lateEmbedCtxRef.current;
-                    if (!ctx || ctx.convKey !== job.convKey) return null;
-                    return ctx.messages.find((m) => m.id === job.clientMsgId || (m.content as { client_msg_id?: unknown } | undefined)?.client_msg_id === job.clientMsgId) ?? null;
-                },
+                findRow: () => sentRowIn(readThread(job.convKey.startsWith('c:') ? 'channel' : 'dm', job.convKey.slice(2)), job.clientMsgId),
                 send: async (edit) => {
                     const ctx = lateEmbedCtxRef.current;
                     if (!ctx || ctx.convKey !== job.convKey) return;
@@ -6046,7 +6117,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         // text (what older clients render best); mixed sizes stay [small] /
         // [large] spans in the text, with no field.
         const sized = extractUniformSize(inputText);
-        if (!bundleReady) { toast.push({ kind: 'info', title: 'Please Wait', message: 'Establishing secure session — please wait a moment' }); return; }
+        if (!bundleReady) { toast.push({ kind: 'info', title: i18n.t('Please Wait'), message: i18n.t('Establishing secure session — please wait a moment') }); return; }
         if (sending || (stagedFiles.length === 0 && !inputText.trim())) {
             if (!sending && stagedFiles.length === 0 && !inputText.trim()) {
                 // Empty send egg — every 3rd poke crashes the icon + cycles placeholder
@@ -6065,8 +6136,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         if (inputText.length > MAX_TEXT_MESSAGE_LENGTH) {
             toast.push({
                 kind: 'warning',
-                title: 'Message too long',
-                message: `Messages are capped at ${MAX_TEXT_MESSAGE_LENGTH.toLocaleString()} characters. This one is ${inputText.length.toLocaleString()}.`,
+                title: i18n.t('Message too long'),
+                message: i18n.t('Messages are capped at {MAX_TEXT_MESSAGE_LENGTH} characters. This one is {count}.', { MAX_TEXT_MESSAGE_LENGTH: MAX_TEXT_MESSAGE_LENGTH.toLocaleString(), count: inputText.length.toLocaleString() }),
             });
             return;
         }
@@ -6087,7 +6158,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                 catch { /* a failed check never blocks a send */ }
                 finally { explicitGateBusy.current = false; }
                 if (refused.length) {
-                    toast.push({ kind: 'warning', title: 'Not sent', message: blockedUploadMessage(refused.map(f => f.name)) });
+                    toast.push({ kind: 'warning', title: i18n.t('Not sent'), message: blockedUploadMessage(refused.map(f => f.name)) });
                     setStagedFiles(prev => prev.filter(f => !refused.includes(f)));
                     return;
                 }
@@ -6107,7 +6178,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                 try { ruleNote = composerRules.check(mentionsToDisplayText(toWireText(sized.text))); } catch { /* the typed text was checked */ }
             }
             if (ruleNote) {
-                toast.push({ kind: 'warning', title: ruleNote.kind === 'update' ? 'Update Cipherline to chat here' : 'Message not sent', message: ruleNote.text });
+                toast.push({ kind: 'warning', title: ruleNote.kind === 'update' ? i18n.t('Update Cipherline to chat here') : i18n.t('Message not sent'), message: ruleNote.text });
                 return;
             }
             checkedRulesVersion = composerRules.version();
@@ -6206,6 +6277,11 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             sendTimestamps.current.push(Date.now()); // the rate limiter counts it NOW, not after the round trip
             emojiTokenMapRef.current = {}; // picks belong to the message just sent
             setInputText('');
+            // Left the chat while the preview was being waited for: the pane is gone and
+            // cannot clear its saved draft itself, so the sent text would come back.
+            if (draftUserId && draftConvKey && composerDrafts.get(draftUserId, draftConvKey) === inputText) {
+                composerDrafts.clear(draftUserId, draftConvKey);
+            }
             // Nothing sticks after a send: the next message starts at the
             // default font and size, with no style switched on, and the
             // card back on the saved style (a one-message override is spent).
@@ -6296,8 +6372,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                     if (mentionsEveryone && !canMention) {
                         toast.push({
                             kind: 'error',
-                            title: 'No permission',
-                            message: "You don't have permission to mention @everyone in this channel.",
+                            title: i18n.t('No permission'),
+                            message: i18n.t('You don\'t have permission to mention @everyone in this channel.'),
                         });
                         return;
                     }
@@ -6320,8 +6396,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                     if (isServerChannel && !canEmbed && containsUrl) {
                         toast.push({
                             kind: 'warning',
-                            title: 'No link permission',
-                            message: "Your message contains a URL but you don't have permission to send links in this channel. Remove the URL to send.",
+                            title: i18n.t('No link permission'),
+                            message: i18n.t('Your message contains a URL but you don\'t have permission to send links in this channel. Remove the URL to send.'),
                         });
                         return;
                     }
@@ -6408,7 +6484,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         const devices = await takeRecipients(activeChat.id);
                         // RC-2: address exactly the devices that got wrapped.
                         const franked = await frankForSend(await serializeForSend(content, personalEmojis().store), { contextKind: 'dm', contextId: activeChat.id, senderUserId: user?.user_id, senderDeviceId: deviceId });
-                        const { ciphertext_b64, recipient_device_ids } = await trackActivity('send:encrypt', async () => encryptAndAddress(franked.contentJson, user!.user_id, devices, deviceId ?? undefined));
+                        const { ciphertext_b64, recipient_device_ids } = await trackActivity('send:encrypt', async () => encryptAndAddress(franked.contentJson, user!.user_id, devices, deviceId ?? undefined, activeChat.id));
                         const sendRes = await trackActivity('send:post', () => axios.post(`${API_BASE}/messages/send`, {
                             conversation_id: activeChat.id,
                             recipient_device_ids,
@@ -6478,8 +6554,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                 // the draft / staged files were already consumed by this flow).
                 toast.push({
                     kind: 'warning',
-                    title: 'Slowmode is on',
-                    message: `You can send another message in ${formatCountdown(slowmodeRetryMs(err) ?? 0)}.`,
+                    title: i18n.t('Slowmode is on'),
+                    message: i18n.t('You can send another message in {countdown}.', { countdown: formatCountdown(slowmodeRetryMs(err) ?? 0) }),
                 });
                 return;
             }
@@ -6508,8 +6584,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                 // hasn't received the channel's Sender Key yet.
                 toast.push({
                     kind: 'error',
-                    title: 'Channel key not received yet',
-                    message: 'Your device is still waiting for this channel\'s encryption key — it arrives automatically once another member is online.',
+                    title: i18n.t('Channel key not received yet'),
+                    message: i18n.t('Your device is still waiting for this channel\'s encryption key — it arrives automatically once another member is online.'),
                 });
                 if (activeChannel) onChannelKeyMissing?.(activeChannel.server_id, activeChannel.channel_id);
             } else if (uploadQuotaRefusal(err)) {
@@ -6520,14 +6596,14 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             } else if (status === 403) {
                 toast.push({
                     kind: 'error',
-                    title: 'No permission',
-                    message: serverMsg || "You don't have permission to perform that action in this channel.",
+                    title: i18n.t('No permission'),
+                    message: serverMsg || i18n.t('You don\'t have permission to perform that action in this channel.'),
                 });
             } else {
                 toast.push({
                     kind: 'error',
-                    title: 'Send failed',
-                    message: serverMsg || 'Failed to send one or more items.',
+                    title: i18n.t('Send failed'),
+                    message: serverMsg || i18n.t('Failed to send one or more items.'),
                 });
             }
         } finally {
@@ -6564,6 +6640,94 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
 
     const [pendingCallMode, setPendingCallMode] = useState<boolean | null>(null);
 
+    // ── Voice notes (docs/plans/voice-notes.md) ─────────────────────────────
+    // The mic next to Send opens VoiceRecorderBar over the composer; the take is
+    // sent through the SAME attachment pipeline as any file (both paths above),
+    // with `voice: { duration_ms, waveform_b64 }` inside the encrypted content.
+    // Off while this device is in any call (DM call, voice channel, huddle): two
+    // mic captures would fight over echo cancelling.
+    const [voiceOpen, setVoiceOpen] = useState(false);
+    const [voiceFileName, setVoiceFileName] = useState<string | null>(null);
+    const inAnyCall = useSyncExternalStore(subscribeActiveCall, getHasActiveCall) || !!activeCall;
+    const closeVoice = useCallback(() => {
+        setVoiceOpen(false);
+        setTimeout(() => inputRef.current?.focus(), 0);
+    }, []);
+    /** Plain words for a failed voice-note send; the take stays in the composer with a Retry. */
+    const voiceSendErrorText = (err: unknown): string => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
+        const resp = (err as any)?.response;
+        const status = resp?.status as number | undefined;
+        const serverMsg = typeof resp?.data?.message === 'string' ? resp.data.message as string : null;
+        const msg = err instanceof Error ? err.message : String(err);
+        if (isSlowmodeError(err)) return i18n.t('Slowmode is on. You can send again in {countdown}.', { countdown: formatCountdown(slowmodeRetryMs(err) ?? 0) });
+        if (status === 429) {
+            const retry = parseInt(String(resp?.headers?.['retry-after'] ?? '3'), 10) || 3;
+            startCooldown(retry * 1000);
+            return i18n.t('Too many messages at once. Try again in {retry} s.', { retry });
+        }
+        if (/No channel key|Channel key for epoch/.test(msg) || isStaleEpochError(err)) {
+            if (activeChannel) onChannelKeyMissing?.(activeChannel.server_id, activeChannel.channel_id);
+            return i18n.t('This channel’s encryption key hasn’t reached this device yet. Try again in a moment.');
+        }
+        const quota = uploadQuotaRefusal(err);
+        if (quota) return quota.message;
+        if (status === 403) return serverMsg || i18n.t('You don’t have permission to send files here.');
+        // upgrade_required / file_too_large (POST /attachments/initiate) carry their own plain words.
+        if (serverMsg) return serverMsg;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return i18n.t('You’re offline. Your recording is kept: retry when you’re back online.');
+        return i18n.t('Couldn’t send your voice message. Your recording is kept: try again.');
+    };
+    const sendVoiceNote = async (take: VoiceTake): Promise<void> => {
+        if (!bundleReady) throw new Error('Establishing a secure session. Try again in a moment.');
+        if (!canSend || !canAttach) throw new Error('You can’t send voice messages here.');
+        const wait = getRateLimitDelay();
+        if (wait > 0) {
+            startCooldown(wait);
+            throw new Error(`Slow down a little. Try again in ${Math.ceil(wait / 1000)} s.`);
+        }
+        if (activeChannel && slowmodeSecs > 0 && !slowmodeExempt) {
+            const left = slowmodeLeftMs(slowUserId, activeChannel.channel_id);
+            if (left > 0) {
+                setSlowLeftMs(left);
+                setSlowNudge(n => n + 1);
+                throw new Error(`Slowmode is on. You can send again in ${formatCountdown(left)}.`);
+            }
+        }
+        const file = voiceTakeFile(take);
+        // Server rules (a "Block risky files" rule, say) judge the voice note on its own, before the upload.
+        if (isServerChannel && activeChannel) {
+            await composerRules.ready();
+            const note = composerRules.check('', { attachments: [{ name: file.name, mime: file.type, size: file.size }] });
+            if (note) throw new Error(note.text || 'A server rule stops this message.');
+        }
+        const voice = voiceMetaOf(take);
+        setVoiceFileName(file.name);
+        followBottomRef.current = true;
+        try {
+            if (activeChannel) {
+                await deliveryQueue.idle(deliveryKey('channel', activeChannel.channel_id));
+                noteSlowmodeSend();
+                await trackActivity('upload:send', () => uploadFileToChannel(file, activeChannel.channel_id, { voice }));
+            } else {
+                await deliveryQueue.idle(deliveryKey('dm', activeChat.id));
+                const recipients = await takeRecipients(activeChat.id);
+                await trackActivity('upload:send', () => uploadFile(file, recipients, { voice }));
+            }
+            sendTimestamps.current.push(Date.now());
+            hasSentOnce.current = true;
+            requestAnimationFrame(() => revealNewMessage());
+        } catch (err) {
+            if (activeChannel) syncSlowmodeFromError(err, activeChannel.channel_id);
+            console.error('[voice-note] send failed:', err instanceof Error ? `${err.name}: ${err.message}` : err);
+            reportStaleEpochRefused(err, 'send_awaited');
+            throw new Error(voiceSendErrorText(err));
+        } finally {
+            setUploadProgress(prev => { const n = { ...prev }; delete n[file.name]; return n; });
+            setVoiceFileName(null);
+        }
+    };
+
     const handleStartCall = async (videoEnabled: boolean, _e?: React.MouseEvent<HTMLButtonElement>) => {
         if (sending) return;
 
@@ -6576,7 +6740,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     };
 
     const executeStartCall = async (videoEnabled: boolean) => {
-        if (!bundleReady) { toast.push({ kind: 'info', title: 'Please Wait', message: 'Establishing secure session — please wait a moment' }); return; }
+        if (!bundleReady) { toast.push({ kind: 'info', title: i18n.t('Please Wait'), message: i18n.t('Establishing secure session — please wait a moment') }); return; }
         setSending(true);
         // Optimistic flag — fires Dashboard's panel transition immediately so
         // the user sees the call section appear (with a "Connecting…"
@@ -6650,7 +6814,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                 ).send;
                 if (callDevices.length > 0) {
                     // RC-2: address exactly the devices that got wrapped.
-                    const { ciphertext_b64, recipient_device_ids } = await encryptAndAddress(JSON.stringify(content), user!.user_id, callDevices, deviceId ?? undefined);
+                    const { ciphertext_b64, recipient_device_ids } = await encryptAndAddress(JSON.stringify(content), user!.user_id, callDevices, deviceId ?? undefined, activeChat.id);
 
                     // 5. Post Envelope
                     await axios.post(`${API_BASE}/messages/send`, {
@@ -6690,7 +6854,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             console.log(`[ChatPane] Transitioning to LiveKit call. Session: ${initRes.data.session_id}, URL: ${initRes.data.livekit_url}, Mode: sfu, Joined: ${joined}`);
 
             if (!initRes.data.livekit_url) {
-                toast.push({ kind: 'error', title: 'Call Error', message: 'The server did not return a LiveKit connection URL. Check API configuration.' });
+                toast.push({ kind: 'error', title: i18n.t('Call Error'), message: i18n.t('The server did not return a LiveKit connection URL. Check API configuration.') });
                 setSending(false);
                 onStartingCallChange?.(false);
                 return;
@@ -6710,8 +6874,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (err: any) {
             console.error('Failed to start LiveKit session', err);
-            const msg = err.response?.data?.message || err.message || 'Unknown error';
-            toast.push({ kind: 'error', title: 'Call Failed', message: `Could not start call. Error: ${msg}` });
+            const msg = err.response?.data?.message || err.message || i18n.t('Unknown error');
+            toast.push({ kind: 'error', title: i18n.t('Call Failed'), message: i18n.t('Could not start call. Error: {msg}', { msg }) });
             // Clear optimistic flag so the panel falls back to out-of-call layout.
             onStartingCallChange?.(false);
         } finally {
@@ -6740,6 +6904,19 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         !(m.content?.type === 'attachment' && removedAttachmentMsgIds.has(m.id))
         && !(m.content?.type === 'system' && hiddenSystemRowIds.includes(m.id)),
     );
+    /** Voice notes: each one's next CONSECUTIVE voice note in this feed (the row right
+     *  below it; control rows are not rows), started when it ends (VoiceNotePlayer). */
+    const nextVoiceKey: Record<string, string> = {};
+    {
+        let prevVoiceId: string | null = null;
+        for (const m of displayMessages) {
+            const t = m?.content?.type;
+            if (typeof t === 'string' && CONTROL_TYPES.has(t)) continue;
+            const isVoice = t === 'attachment' && !!voiceNoteOf(m.content);
+            if (isVoice && prevVoiceId) nextVoiceKey[prevVoiceId] = m.id;
+            prevVoiceId = isVoice ? m.id : null;
+        }
+    }
     /** Consecutive "waiting on this channel's key" rows render as ONE compact
      *  row (count on the run's first row, 0 = hidden), never across a
      *  history-gap marker (utils/channelKeyWait.ts keyMissingRuns). */
@@ -6963,7 +7140,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             groups.push([{ custom: (
                 <div className="px-1 py-0.5 text-[11px] text-cl-glow-text/80 select-none flex items-center gap-1.5">
                     <Archive className="w-3 h-3" strokeWidth={2} />
-                    {isPinned ? 'Saved to server · pinned' : 'Saved to server'}
+                    {(isPinned ? i18n.t('Saved to server · pinned') : i18n.t('Saved to server'))}
                 </div>
             ) }]);
         } else if (deletionText) {
@@ -6974,15 +7151,13 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             groups.push([{ custom: (
                 <div className="px-1 py-0.5 text-[11px] text-cl-lume-text/70 select-none flex items-center gap-1.5">
                     <Save className="w-3 h-3" strokeWidth={2} />
-                    Pinned · kept on this device
-                </div>
+                    {i18n.t('Pinned · kept on this device')}</div>
             ) }]);
         } else if (saved) {
             groups.push([{ custom: (
                 <div className="px-1 py-0.5 text-[11px] text-cl-lume-text/70 select-none flex items-center gap-1.5">
                     <Save className="w-3 h-3" strokeWidth={2} />
-                    Saved
-                </div>
+                    {i18n.t('Saved')}</div>
             ) }]);
         }
 
@@ -6996,7 +7171,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                             type="button"
                             className="w-7 h-7 flex items-center justify-center rounded-md text-[16px] leading-none hover:bg-white/10 transition-colors"
                             onClick={() => { handleAddReaction(msg.id, emoji); msgContextMenu.close(); }}
-                            aria-label={`React with ${emoji}`}
+                            aria-label={i18n.t('React with {emoji}', { emoji })}
                         >
                             {emoji}
                         </button>
@@ -7010,8 +7185,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                             setReactionPickerAnchor(rowEl);
                             msgContextMenu.close();
                         }}
-                        aria-label="More reactions"
-                        title="More reactions"
+                        aria-label={i18n.t('More reactions')}
+                        title={i18n.t('More reactions')}
                     >
                         <SmilePlus className="w-4 h-4" />
                     </button>
@@ -7023,7 +7198,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         const composeGroup: ContextMenuItem[] = [];
         if (canReplyToMessage(gateCtx) && canStartReply) {
             composeGroup.push({
-                icon: <Reply />, label: 'Reply',
+                icon: <Reply />, label: i18n.t('Reply'),
                 onSelect: () => beginReply(msg.id),
             });
         }
@@ -7037,7 +7212,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                 myDeviceIds,
             })?.id === msg.id;
             composeGroup.push({
-                icon: <Edit2 />, label: 'Edit',
+                icon: <Edit2 />, label: i18n.t('Edit'),
                 accessory: isArrowUpTarget ? '↑' : undefined,
                 onSelect: () => startEdit(msg),
             });
@@ -7045,7 +7220,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             // edit carrying the new card style, same text).
             if (msg.content?.type === 'text' && cardGate.allowed) {
                 composeGroup.push({
-                    icon: <Palette />, label: cardStyleOfContent(msg.content) ? 'Edit style' : 'Add a style',
+                    icon: <Palette />, label: cardStyleOfContent(msg.content) ? i18n.t('Edit style') : i18n.t('Add a style'),
                     onSelect: () => setCardDialog({ mode: 'restyle', msg }),
                 });
             }
@@ -7059,24 +7234,24 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         }
         if (isTextLike && !isKlipyGif && !isStickerMsg) {
             utilGroup.push({
-                icon: <Copy />, label: 'Copy Text',
+                icon: <Copy />, label: i18n.t('Copy Text'),
                 onSelect: () => {
                     const text = displayTextOf(msg.content) ?? '';
                     writeToClipboard(text).catch(() =>
-                        toast.push({ kind: 'error', message: 'Could not copy — try selecting and copying manually.' }));
+                        toast.push({ kind: 'error', message: i18n.t('Could not copy — try selecting and copying manually.') }));
                 },
             });
         }
         if (klipyRef) {
             // The KLIPY media URL — a public KLIPY CDN link, nothing of ours.
             utilGroup.push({
-                icon: <LinkIcon />, label: 'Copy GIF link',
+                icon: <LinkIcon />, label: i18n.t('Copy GIF link'),
                 onSelect: () => writeToClipboard(klipyRef.media.url).catch(() =>
-                    toast.push({ kind: 'error', message: 'Could not copy — try selecting and copying manually.' })),
+                    toast.push({ kind: 'error', message: i18n.t('Could not copy — try selecting and copying manually.') })),
             });
             const klipyFav = findKlipyFavorite(loadFavorites(), klipyRef.slug);
             utilGroup.push({
-                icon: <Bookmark />, label: klipyFav ? 'Remove from favorites' : 'Favorite GIF',
+                icon: <Bookmark />, label: klipyFav ? i18n.t('Remove from favorites') : i18n.t('Favorite GIF'),
                 onSelect: () => {
                     try {
                         if (klipyFav) void removeFavorite(klipyFav.id);
@@ -7092,14 +7267,14 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         if (cardStyleOfContent(msg.content) && cardModeFor(cardCtx, false) !== 'plain') {
             const plainNow = isShownPlain(msg.id);
             utilGroup.push({
-                icon: <Square />, label: plainNow ? 'Show style' : 'Show plain',
+                icon: <Square />, label: plainNow ? i18n.t('Show style') : i18n.t('Show plain'),
                 onSelect: () => setShownPlain(msg.id, !plainNow),
             });
         }
         utilGroup.push({
-            icon: <LinkIcon />, label: 'Copy Message ID',
+            icon: <LinkIcon />, label: i18n.t('Copy Message ID'),
             onSelect: () => writeToClipboard(msg.id).catch(() =>
-                toast.push({ kind: 'error', message: 'Could not copy — try selecting and copying manually.' })),
+                toast.push({ kind: 'error', message: i18n.t('Could not copy — try selecting and copying manually.') })),
         });
         // Copy image: only an on-screen, decrypted/loaded local image (utils/copyImage.ts).
         const copyImageUrl = copyImageSourceFor({
@@ -7110,13 +7285,13 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         });
         if (copyImageUrl) {
             utilGroup.push({
-                icon: <ImageIcon />, label: 'Copy image',
+                icon: <ImageIcon />, label: i18n.t('Copy image'),
                 onSelect: () => { void copyImageWithToast(copyImageUrl, toast); },
             });
         }
         if (isAttachment && attId && objectUrls[msg.id]) {
             utilGroup.push({
-                icon: <Download />, label: 'Download',
+                icon: <Download />, label: i18n.t('Download'),
                 onSelect: () => downloadAttachment(msg),
             });
         }
@@ -7129,7 +7304,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         const authorGroup: ContextMenuItem[] = [];
         if (nameTargetId && (openProfileCtx || onOpenProfile)) {
             authorGroup.push({
-                icon: <User />, label: 'View Profile',
+                icon: <User />, label: i18n.t('View Profile'),
                 onSelect: () => {
                     if (openProfileCtx) openProfileCtx(nameTargetId, { x: e.clientX, y: e.clientY }, serverProfileCtx);
                     else onOpenProfile!(nameTargetId);
@@ -7154,7 +7329,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         const pinSaveGroup: ContextMenuItem[] = [];
         if ((isTextLike || (isAttachment && attId)) && canPinInThisChat) {
             pinSaveGroup.push({
-                icon: <Pin />, label: isPinned ? 'Unpin' : 'Pin',
+                icon: <Pin />, label: isPinned ? i18n.t('Unpin') : i18n.t('Pin'),
                 onSelect: () => {
                     if (isPinned) {
                         onUnpinMessage(msg.id);
@@ -7174,24 +7349,24 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         const saveAction = (isTextLike || (isAttachment && attId)) ? serverSaveActionFor(msg.id) : 'hidden';
         if (saveAction === 'save') {
             pinSaveGroup.push({
-                icon: <Archive />, label: 'Save to server',
+                icon: <Archive />, label: i18n.t('Save to server'),
                 onSelect: () => onServerSaveMessage?.(msg.id),
             });
         } else if (saveAction === 'unsave') {
             pinSaveGroup.push({
-                icon: <Archive />, label: 'Remove from server',
+                icon: <Archive />, label: i18n.t('Remove from server'),
                 onSelect: () => onServerUnsaveMessage?.(msg.id),
             });
         } else if (saveAction === 'pinned') {
             pinSaveGroup.push({
-                icon: <Archive />, label: 'Saved (pinned)', accessory: 'Unpin first',
+                icon: <Archive />, label: i18n.t('Saved (pinned)'), accessory: 'Unpin first',
                 disabled: true,
                 onSelect: () => { /* disabled — unpin first */ },
             });
         }
         if (isTextLike || (isAttachment && attId)) {
             pinSaveGroup.push({
-                icon: <Save />, label: saved ? 'Remove from my saves' : 'Save for me',
+                icon: <Save />, label: saved ? i18n.t('Remove from my saves') : i18n.t('Save for me'),
                 onSelect: () => {
                     if (isTextLike) {
                         if (saved) retention.unsaveMessage(msg.id);
@@ -7221,9 +7396,11 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                 ? (stickerReportText(msg.content) ?? '')
                 : isTextLike
                 ? (msg.content?.text ?? '')
+                : voicePreviewText(msg.content)
+                ? `[${voicePreviewText(msg.content)}, sent ${formatFullDateTime(sentMsSafe)}]`
                 : `[Attachment: ${msg.content?.filename ?? 'file'}, sent ${formatFullDateTime(sentMsSafe)}]`;
             groups.push([{
-                icon: <Flag />, label: 'Report Message', danger: true,
+                icon: <Flag />, label: i18n.t('Report Message'), danger: true,
                 // The message row itself rides along (not just the excerpt) so the report
                 // can carry its franking proof: the API then verifies the message instead of
                 // trusting this client's text (utils/franking.ts).
@@ -7241,7 +7418,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         // ── Delete — destructive, always last ────────────────────────────────
         if (canDeleteMessage({ ...gateCtx, isOwnMessage: isMe || isClaimant, isClaimant })) {
             groups.push([{
-                icon: <Trash2 />, label: (isMe || isClaimant) ? 'Delete' : 'Delete (moderator)', danger: true,
+                icon: <Trash2 />, label: (isMe || isClaimant) ? i18n.t('Delete') : i18n.t('Delete (moderator)'), danger: true,
                 onSelect: () => {
                     const activation: DeleteActivation = { entryPoint: 'contextmenu', shiftKey: false };
                     requestDelete(msg, activation, isMe || isClaimant);
@@ -7298,7 +7475,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             onDiscard: () => discardUnsent(msg),
             onCopyText: isText ? () => {
                 writeToClipboard(displayTextOf(msg.content) ?? '').catch(() =>
-                    toast.push({ kind: 'error', message: 'Could not copy — try selecting and copying manually.' }));
+                    toast.push({ kind: 'error', message: i18n.t('Could not copy — try selecting and copying manually.') }));
             } : undefined,
             icons: { retry: <RotateCcw />, discard: <Trash2 />, copy: <Copy /> },
         });
@@ -7427,7 +7604,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     const composerLeftControls = (
         <>
             {canAttach && canSend && (
-                <button ref={clipRef} type="button" className="cmp-ico" onClick={() => fileInputRef.current?.click()} disabled={sending || cooldownSecs > 0} title="Attach File">
+                <button ref={clipRef} type="button" className="cmp-ico" onClick={() => fileInputRef.current?.click()} disabled={sending || cooldownSecs > 0} title={i18n.t('Attach File')}>
                     <Paperclip className="w-[18px] h-[18px]" />
                 </button>
             )}
@@ -7493,7 +7670,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                             <polyline points="17 8 12 3 7 8" />
                             <line x1="12" y1="3" x2="12" y2="15" />
                         </svg>
-                        <span className="text-[15px] font-semibold" style={{ opacity: 0.85 }}>Drop to attach</span>
+                        <span className="text-[15px] font-semibold" style={{ opacity: 0.85 }}>{i18n.t('Drop to attach')}</span>
                     </div>
                 </div>
             )}
@@ -7519,12 +7696,12 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                             <h3 className="text-[var(--cl-text)] text-[15px] truncate leading-tight m-0 font-display flex items-center gap-1.5">
                                 <span className="truncate cl-chan-headname">{activeChannel.name}</span>
                                 {activeChannel.age_restricted && (
-                                    <span className="cl-chan-chip shrink-0" title="Age-restricted channel (18+)" data-testid="age-chip">18+</span>
+                                    <span className="cl-chan-chip shrink-0" title={i18n.t('Age-restricted channel (18+)')} data-testid="age-chip">18+</span>
                                 )}
                                 {slowmodeSecs > 0 && (
                                     <span
                                         className="cl-chan-chip shrink-0"
-                                        title={`Slowmode: ${slowmodeLabel(slowmodeSecs).toLowerCase()} between messages${slowmodeExempt ? ' (you are exempt)' : ''}`}
+                                        title={(slowmodeExempt ? i18n.t('Slowmode: {slowmodeLabel} between messages (you are exempt)', { slowmodeLabel: slowmodeLabel(slowmodeSecs).toLowerCase() }) : i18n.t('Slowmode: {slowmodeLabel} between messages', { slowmodeLabel: slowmodeLabel(slowmodeSecs).toLowerCase() }))}
                                         data-testid="slowmode-chip-header"
                                     >
                                         <Clock className="w-2.5 h-2.5" aria-hidden="true" />{slowmodeShort(slowmodeSecs)}
@@ -7573,7 +7750,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         />
                         <div className="flex flex-col gap-0">
                             <h3 className={`text-[var(--cl-text)] text-[15.5px] truncate leading-tight m-0 font-display ${activeChat.type === 'dm' && onOpenProfile ? 'group-hover/hdr:text-cl-lume-text transition-colors' : ''}`} style={{ fontWeight: 600 }}>
-                                {activeChat.title || 'Unknown Chat'}
+                                {activeChat.title || i18n.t('Unknown Chat')}
                             </h3>
                             {(() => {
                                 const partnerStatus = activeChat.type === 'dm' && activeChat.other_user_id
@@ -7585,16 +7762,14 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                 if (dmGame) {
                                     return (
                                         <p className="text-[12px] text-cl-muted truncate leading-tight m-0 mt-0.5">
-                                            Playing {dmGame}
+                                            {i18n.t('Playing {dmGame}', { dmGame })}
                                         </p>
                                     );
                                 }
                                 if (activeChat.type !== 'dm') {
                                     return (
                                         <p className="text-[12px] text-cl-faint truncate leading-tight flex items-center gap-1.5 m-0 mt-0.5">
-                                            <span className="w-1.5 h-1.5 rounded-full bg-cl-lume/70"></span>
-                                            Group Chat
-                                        </p>
+                                            {i18n.tx('<span></span>Group Chat', undefined, { span: (chunks) => <span className="w-1.5 h-1.5 rounded-full bg-cl-lume/70">{chunks}</span> })}</p>
                                     );
                                 }
                                 return null;
@@ -7605,7 +7780,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         <span
                             className="shrink-0 flex cursor-pointer"
                             style={{ color: 'var(--cl-lume-text)' }}
-                            title="End-to-end encrypted"
+                            title={i18n.t('End-to-end encrypted')}
                             onClick={pokeLock}
                         >
                             <Lock size={13} strokeWidth={2.4} />
@@ -7627,7 +7802,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                 icon
                                 onClick={(e: React.MouseEvent<HTMLButtonElement>) => handleStartCall(false, e)}
                                 disabled={sending || (!isFriend && activeChat?.type === 'dm')}
-                                tooltip={!isFriend && activeChat?.type === 'dm' ? 'You must be friends to call' : 'Start Audio Call'}
+                                tooltip={!isFriend && activeChat?.type === 'dm' ? i18n.t('You must be friends to call') : i18n.t('Start Audio Call')}
                                 variant="ghost"
                             >
                                 <Phone className="w-5 h-5" />
@@ -7641,10 +7816,10 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                 disabled={sending || (!isFriend && activeChat?.type === 'dm')}
                                 tooltip={
                                     !isFriend && activeChat?.type === 'dm'
-                                        ? 'You must be friends to call'
+                                        ? i18n.t('You must be friends to call')
                                         : isFreeTier
-                                        ? 'Video calls are a Pro feature — upgrade for $2.50/mo + tax'
-                                        : 'Start Video Call'
+                                        ? i18n.t('Video calls are a Pro feature — upgrade for {plan_amount}', { plan_amount: formatPlanPrice(subStatus?.plan_amount, subStatus?.plan_currency) })
+                                        : i18n.t('Start Video Call')
                                 }
                                 variant="ghost"
                                 style={isFreeTier ? { opacity: 0.55 } : undefined}
@@ -7680,7 +7855,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                     <span className="relative inline-flex">
                                         <TrustBadge
                                             trust={trust}
-                                            displayName={activeChat.title || 'This contact'}
+                                            displayName={activeChat.title || i18n.t('This contact')}
                                             size={20}
                                             onClick={() => setSafetyModalOpen(true)}
                                             className="px-2"
@@ -7705,18 +7880,18 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
 
                     {pendingCallMode !== null && (
                         <div className="absolute top-12 right-12 w-64 bg-cl-surface border border-white/10 rounded-xl shadow-2xl p-4 z-50 fade-pop-enter">
-                            <h3 className="text-sm font-bold text-white mb-2 m-0">Leave Current Call?</h3>
-                            <p className="text-xs text-cl-muted mb-4 m-0 leading-tight">You are already in an active call. Do you want to leave it and start a new call here?</p>
+                            <h3 className="text-sm font-bold text-white mb-2 m-0">{i18n.t('Leave Current Call?')}</h3>
+                            <p className="text-xs text-cl-muted mb-4 m-0 leading-tight">{i18n.t('You are already in an active call. Do you want to leave it and start a new call here?')}</p>
                             {/* Centered under the text (owner: right-aligned read as off-center) —
                                 intrinsic-width sm buttons, matching the Dashboard
                                 twin and every other confirm in the app. */}
                             <div className="flex items-center justify-center" style={{ gap: 12 }}>
-                                <ClButton size="sm" variant="ghost" onClick={() => setPendingCallMode(null)}>Cancel</ClButton>
+                                <ClButton size="sm" variant="ghost" onClick={() => setPendingCallMode(null)}>{i18n.t('Cancel')}</ClButton>
                                 <ClButton size="sm" onClick={() => {
                                     const vid = pendingCallMode;
                                     setPendingCallMode(null);
                                     executeStartCall(vid);
-                                }}>Leave &amp; Call</ClButton>
+                                }}>{i18n.t('Leave & Call')}</ClButton>
                             </div>
                         </div>
                     )}
@@ -7729,7 +7904,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         <ClButton
                             icon
                             onClick={onTogglePinnedSidebar}
-                            tooltip={pinnedSidebarExpanded ? 'Hide pinned messages' : 'Pinned messages'}
+                            tooltip={pinnedSidebarExpanded ? i18n.t('Hide pinned messages') : i18n.t('Pinned messages')}
                             variant={pinnedSidebarExpanded ? 'primary' : 'ghost'}
                             active={pinnedSidebarExpanded}
                         >
@@ -7752,7 +7927,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                             // Pinned Messages — in header menu for DMs/groups
                             items.push({
                                 icon: <Pin />,
-                                label: 'Pinned Messages',
+                                label: i18n.t('Pinned Messages'),
                                 accessory: pinnedMsgIds.length > 0 ? `${pinnedMsgIds.length}` : undefined,
                                 onSelect: () => {
                                     if (activeCall) onOpenPinnedCallOverlay();
@@ -7762,35 +7937,35 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                             items.push({ divider: true });
 
                             if (activeChat.type === 'group') {
-                                items.push({ icon: <Settings />, label: 'Manage Group', onSelect: () => setGroupSettingsOpen(true) });
+                                items.push({ icon: <Settings />, label: i18n.t('Manage Group'), onSelect: () => setGroupSettingsOpen(true) });
                                 items.push({
                                     icon: notifPref === 'none' ? <BellOff /> : notifPref === 'mentions' ? <BellDot /> : <Bell />,
-                                    label: 'Notifications',
+                                    label: i18n.t('Notifications'),
                                     onSelect: () => {},
                                     submenu: [
-                                        { icon: <Bell />, label: 'All Messages', checked: notifPref === 'all', onSelect: () => { onSetNotifMode?.('all'); } },
-                                        { icon: <BellDot />, label: '@Mentions Only', checked: notifPref === 'mentions', onSelect: () => { onSetNotifMode?.('mentions'); } },
+                                        { icon: <Bell />, label: i18n.t('All Messages'), checked: notifPref === 'all', onSelect: () => { onSetNotifMode?.('all'); } },
+                                        { icon: <BellDot />, label: i18n.t('@Mentions Only'), checked: notifPref === 'mentions', onSelect: () => { onSetNotifMode?.('mentions'); } },
                                         // Timed mute, shared with channels and the phones (utils/muteSync.ts).
                                         ...buildMuteItems(chatMute, activeChat.id, activeChat.type === 'group' ? 'Group' : 'Conversation'),
                                     ],
                                 });
                                 items.push({ divider: true });
                                 items.push({
-                                    icon: <LogOut />, label: 'Leave Group', danger: true,
+                                    icon: <LogOut />, label: i18n.t('Leave Group'), danger: true,
                                     onSelect: () => onCloseChatRequest?.(),
                                 });
                             } else if (isSelfChat) {
                                 // Your own chat: no profile / friend / block / report / group-add /
                                 // notification entries — only pins (above) and closing it.
                                 items.push({
-                                    icon: <X />, label: 'Close DM',
+                                    icon: <X />, label: i18n.t('Close DM'),
                                     onSelect: () => onCloseChatRequest?.(),
                                 });
                             } else {
                                 // DM — branches by friend status
                                 if (friendStatus === 'accepted') {
                                     items.push({
-                                        icon: <User />, label: 'View Profile',
+                                        icon: <User />, label: i18n.t('View Profile'),
                                         onSelect: () => {
                                             if (otherId) {
                                                 if (openProfileCtx) openProfileCtx(otherId, { x: e.clientX, y: e.clientY });
@@ -7798,10 +7973,10 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                             }
                                         },
                                     });
-                                    items.push({ icon: <Users />, label: 'Add to Group Chat', onSelect: () => onAddToGroup?.() });
+                                    items.push({ icon: <Users />, label: i18n.t('Add to Group Chat'), onSelect: () => onAddToGroup?.() });
                                     items.push({ divider: true });
                                     items.push({
-                                        icon: <UserMinus />, label: 'Remove Friend',
+                                        icon: <UserMinus />, label: i18n.t('Remove Friend'),
                                         onSelect: () => {
                                             if (!otherId) return;
                                             setFriendAction({
@@ -7812,27 +7987,27 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                         setIsFriend(false);
                                                         setFriendStatus('none');
                                                     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
-                                                    } catch (err: any) { toast.push({ kind: 'error', title: 'Remove Failed', message: err?.response?.data?.message || 'Failed to remove friend.' }); }
+                                                    } catch (err: any) { toast.push({ kind: 'error', title: i18n.t('Remove Failed'), message: err?.response?.data?.message || i18n.t('Failed to remove friend.') }); }
                                                 },
                                             });
                                         },
                                     });
                                 } else if (friendStatus === 'blocked') {
                                     items.push({
-                                        icon: <Ban />, label: 'Unblock',
+                                        icon: <Ban />, label: i18n.t('Unblock'),
                                         onSelect: async () => {
                                             if (!otherId) return;
                                             try {
                                                 await axios.post(`${API_BASE}/friends/unblock`, { target_id: otherId }, { headers: { Authorization: `Bearer ${token}` } });
                                                 setFriendStatus('none');
-                                            } catch { toast.push({ kind: 'error', title: 'Unblock Failed', message: 'Failed to unblock' }); }
+                                            } catch { toast.push({ kind: 'error', title: i18n.t('Unblock Failed'), message: i18n.t('Failed to unblock') }); }
                                         },
                                     });
                                     if (otherId && sentFriendRequests.has(otherId)) {
-                                        items.push({ icon: <User />, label: 'Pending…', disabled: true, onSelect: () => {} });
+                                        items.push({ icon: <User />, label: i18n.t('Pending…'), disabled: true, onSelect: () => {} });
                                     } else {
                                         items.push({
-                                            icon: <UserPlus />, label: 'Add Friend',
+                                            icon: <UserPlus />, label: i18n.t('Add Friend'),
                                             onSelect: async () => {
                                                 if (!otherId) return;
                                                 try {
@@ -7846,10 +8021,10 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                         });
                                     }
                                 } else if (friendStatus === 'pending' || (otherId && sentFriendRequests.has(otherId))) {
-                                    items.push({ icon: <User />, label: 'Pending…', disabled: true, onSelect: () => {} });
+                                    items.push({ icon: <User />, label: i18n.t('Pending…'), disabled: true, onSelect: () => {} });
                                 } else {
                                     items.push({
-                                        icon: <UserPlus />, label: 'Add Friend',
+                                        icon: <UserPlus />, label: i18n.t('Add Friend'),
                                         onSelect: async () => {
                                             if (!otherId) return;
                                             try {
@@ -7864,7 +8039,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
 
                                 if (friendStatus !== 'blocked') {
                                     items.push({
-                                        icon: <Ban />, label: 'Block', danger: true,
+                                        icon: <Ban />, label: i18n.t('Block'), danger: true,
                                         onSelect: () => {
                                             if (!otherId) return;
                                             setFriendAction({
@@ -7875,7 +8050,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                         setIsFriend(false);
                                                         setFriendStatus('blocked');
                                                     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
-                                                    } catch (err: any) { toast.push({ kind: 'error', title: 'Block Failed', message: err?.response?.data?.message || 'Failed to block user.' }); }
+                                                    } catch (err: any) { toast.push({ kind: 'error', title: i18n.t('Block Failed'), message: err?.response?.data?.message || i18n.t('Failed to block user.') }); }
                                                 },
                                             });
                                         },
@@ -7890,32 +8065,32 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                 // report entry point in the app.
                                 if (onReport && otherId) {
                                     items.push({
-                                        icon: <Flag />, label: 'Report User', danger: true,
+                                        icon: <Flag />, label: i18n.t('Report User'), danger: true,
                                         onSelect: () => onReport(otherId, activeChat.title || 'this user'),
                                     });
                                 }
 
                                 items.push({
                                     icon: notifPref === 'none' ? <BellOff /> : notifPref === 'mentions' ? <BellDot /> : <Bell />,
-                                    label: 'Notifications',
+                                    label: i18n.t('Notifications'),
                                     onSelect: () => {},
                                     submenu: [
-                                        { icon: <Bell />, label: 'All Messages', checked: notifPref === 'all', onSelect: () => { onSetNotifMode?.('all'); } },
-                                        { icon: <BellDot />, label: '@Mentions Only', checked: notifPref === 'mentions', onSelect: () => { onSetNotifMode?.('mentions'); } },
+                                        { icon: <Bell />, label: i18n.t('All Messages'), checked: notifPref === 'all', onSelect: () => { onSetNotifMode?.('all'); } },
+                                        { icon: <BellDot />, label: i18n.t('@Mentions Only'), checked: notifPref === 'mentions', onSelect: () => { onSetNotifMode?.('mentions'); } },
                                         // Timed mute, shared with channels and the phones (utils/muteSync.ts).
                                         ...buildMuteItems(chatMute, activeChat.id, activeChat.type === 'group' ? 'Group' : 'Conversation'),
                                     ],
                                 });
                                 items.push({ divider: true });
                                 items.push({
-                                    icon: <X />, label: 'Close DM',
+                                    icon: <X />, label: i18n.t('Close DM'),
                                     onSelect: () => onCloseChatRequest?.(),
                                 });
                             }
 
                             moreMenu.open(e, items, activeChat.title);
                         }}
-                        tooltip="More options"
+                        tooltip={i18n.t('More options')}
                     >
                         <MoreVertical className="w-5 h-5" />
                     </ClButton>
@@ -8026,8 +8201,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         }}
                         style={{ alignSelf: 'center', marginBottom: 12, fontSize: 11, borderRadius: 999, padding: '6px 12px' }}
                     >
-                        Load earlier messages ({messages.length - pagination.visibleCount} older)
-                    </ClButton>
+                        {i18n.t('Load earlier messages ({count} older)', { count: messages.length - pagination.visibleCount })}</ClButton>
                 )}
 
                 {/* Local window exhausted and the server has nothing older: the
@@ -8035,8 +8209,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                     some, is the gap row rendered above the first message.) */}
                 {isServerChannel && historyStart && !pagination.hasMore && !chatSearch.trim() && messages.length > 0 && !keyWait.holdList && (
                     <div className="text-center text-[11px] select-none" style={{ color: 'var(--cl-faint)', margin: '4px 0 14px' }}>
-                        This is the beginning of {activeChannel?.name ? `#${activeChannel.name}` : 'this channel'}.
-                    </div>
+                        {(activeChannel?.name ? i18n.t('This is the beginning of #{activeChannelName}.', { activeChannelName: activeChannel.name }) : i18n.t('This is the beginning of this channel.'))}</div>
                 )}
 
                 {/* Search runs over the messages loaded on this device (they are
@@ -8045,7 +8218,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                 {isServerChannel && chatSearch.trim() && !keyWait.holdList && (
                     <div className="flex items-center justify-center gap-2 select-none" style={{ margin: '0 0 12px' }}>
                         <span className="text-[11px]" style={{ color: 'var(--cl-faint)' }}>
-                            {historyStart && historyGaps.length === 0 ? 'Searched the whole channel.' : 'Searching loaded messages only.'}
+                            {(historyStart && historyGaps.length === 0 ? i18n.t('Searched the whole channel.') : i18n.t('Searching loaded messages only.'))}
                         </span>
                         {olderHistoryGap && (
                             <ClButton
@@ -8055,8 +8228,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                 onClick={() => { void fillGap(olderHistoryGap, 'click'); }}
                                 style={{ fontSize: 11, borderRadius: 999, padding: '6px 12px' }}
                             >
-                                Search older messages
-                            </ClButton>
+                                {i18n.t('Search older messages')}</ClButton>
                         )}
                     </div>
                 )}
@@ -8515,8 +8687,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                         </div>
                                         <button
                                             type="button"
-                                            aria-label="Remove from my view"
-                                            title="Remove from my view"
+                                            aria-label={i18n.t('Remove from my view')}
+                                            title={i18n.t('Remove from my view')}
                                             className="w-5 h-5 flex items-center justify-center rounded text-cl-faint opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-red-400 transition-opacity"
                                             onClick={(e) => requestDelete(msg, { entryPoint: e.detail === 0 ? 'msgbar-keyboard' : 'msgbar-mouse', shiftKey: e.shiftKey }, true)}
                                         >
@@ -8547,19 +8719,19 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                             <PhoneCall className={`w-3 h-3 flex-shrink-0 ${active ? 'text-cl-ok-text' : 'text-cl-faint'}`} />
                                             {active ? (
                                                 <>
-                                                    <span>{callerName} started a call</span>
+                                                    <span>{i18n.t('{callerName} started a call', { callerName })}</span>
                                                     <span className="opacity-50">·</span>
                                                     {/* Seconds since the message's timestamp. */}
                                                     <LiveCallDuration startMs={msgMs} />
                                                 </>
                                             ) : callState ? (
                                                 <>
-                                                    <span>Call ended</span>
+                                                    <span>{i18n.t('Call ended')}</span>
                                                     <span className="opacity-50">·</span>
                                                     <span className="font-mono tabular-nums">{formatCallClock(callState.duration)}</span>
                                                 </>
                                             ) : (
-                                                <span className="min-w-0 [overflow-wrap:anywhere]">{callerName} started a call</span>
+                                                <span className="min-w-0 [overflow-wrap:anywhere]">{i18n.t('{callerName} started a call', { callerName })}</span>
                                             )}
                                             {SysTimeLabel && <span className="min-w-0">{SysTimeLabel}</span>}
                                         </div>
@@ -8693,8 +8865,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                             const isYesterday = d.getDate() === yesterday.getDate() && d.getMonth() === yesterday.getMonth() && d.getFullYear() === yesterday.getFullYear();
                             // Cached formatter — this ran per row per render (see utils/messageTimeFormat).
                             const timeStr = formatHourMinute(d);
-                            if (isToday) return `Today at ${timeStr}`;
-                            if (isYesterday) return `Yesterday at ${timeStr}`;
+                            if (isToday) return i18n.t('Today at {time}', { time: timeStr });
+                            if (isYesterday) return i18n.t('Yesterday at {time}', { time: timeStr });
                             return `${formatNumericDate(d)} ${timeStr}`;
                         })();
 
@@ -8911,7 +9083,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                     {!showHeader && (isServerSaved || pinnedMsgIds.includes(msg.id) || saved || compactExpiry) && (
                                         <span className="cl-msg-gutter-icons absolute top-1/2 -translate-y-1/2 flex items-center gap-0.5 pointer-events-none right-full pr-2">
                                             {isServerSaved && (
-                                                <span className="inline-flex shrink-0" title="Saved to server">
+                                                <span className="inline-flex shrink-0" title={i18n.t('Saved to server')}>
                                                     <Archive className="w-2.5 h-2.5 text-cl-glow-text" />
                                                 </span>
                                             )}
@@ -8921,7 +9093,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                 tells it apart from a message that is only saved.
                                                 DM/group: the local pin's only indicator. */}
                                             {pinnedMsgIds.includes(msg.id) && (
-                                                <span className="inline-flex shrink-0" title="Pinned">
+                                                <span className="inline-flex shrink-0" title={i18n.t('Pinned')}>
                                                     <Pin className="w-2.5 h-2.5 text-white/40" />
                                                 </span>
                                             )}
@@ -8998,14 +9170,14 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                             )}
                                             {/* Saved to server (amber) — channel only. Pinned or not. */}
                                             {isServerSaved && (
-                                                <span className="inline-flex shrink-0" title="Saved to server">
+                                                <span className="inline-flex shrink-0" title={i18n.t('Saved to server')}>
                                                     <Archive className="w-2.5 h-2.5 text-cl-glow-text" />
                                                 </span>
                                             )}
                                             {/* Pinned — channel (shared, and always also saved, so it
                                                 sits next to the amber icon) or DM/group (local). */}
                                             {pinnedMsgIds.includes(msg.id) && (
-                                                <span className="inline-flex shrink-0" title="Pinned">
+                                                <span className="inline-flex shrink-0" title={i18n.t('Pinned')}>
                                                     <Pin className="w-2.5 h-2.5 text-white/40" />
                                                 </span>
                                             )}
@@ -9038,7 +9210,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                             <div
                                                 onClick={(e) => { e.stopPropagation(); jumpToMessage(msg.content.reply_to_id); }}
                                                 data-testid="reply-quote"
-                                                aria-label={`Reply to ${replyWho ?? 'a message'}: ${replyLine}`}
+                                                aria-label={i18n.t('Reply to {count}: {replyLine}', { count: replyWho ?? 'a message', replyLine })}
                                                 style={{ fontSize: msgTextPx(12) }}
                                                 className="flex flex-col gap-0.5 px-2 py-1.5 rounded-lg mb-1 opacity-80 border-l-2 border-cl-lume/50 bg-white/[0.03] w-fit max-w-full min-w-0 overflow-hidden cursor-pointer hover:bg-white/[0.06] hover:opacity-95 transition-colors"
                                             >
@@ -9092,7 +9264,9 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                 // text (a masked link stays). Display only: copy / edit /
                                                 // quote keep `msg.content.text`. Everything below (long-
                                                 // message collapse, jumbo emoji) sees this post-removal text.
-                                                const rawText: string = stripBareCardLinks(sourceText);
+                                                // An imported Discord row drops a quote that only repeats its own link
+                                                // (a Tenor gifv, utils/discordImport/urlEcho.ts), so a GIF link shows as the GIF.
+                                                const rawText: string = stripBareCardLinks(msg.import_mark ? stripImportUrlEcho(sourceText) : sourceText);
                                                 const trimmed = rawText.trim();
                                                 const inviteOnly = sourceText.trim() !== '' && trimmed === '';
                                                 if (inviteOnly) return null;
@@ -9272,6 +9446,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                     </EmbedPlaybackContext.Provider>
                                                 );
                                             })()}
+                                            {isMe && !undelivered && receiverRules.hiddenFromOthers(msg) && <HiddenFromOthersNote />}
                                         </>
                                     ) : msg.content?.type === 'attachment' ? (
                                         <div className="flex flex-col w-full items-start">
@@ -9291,7 +9466,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                     </div>
                                                     <div className="flex-1 min-w-0">
                                                         <p className="text-[12px] font-semibold text-cl-text leading-tight truncate">
-                                                            Couldn't decrypt {safeDisplayFilename(msg.content.filename)}
+                                                            {voiceNoteOf(msg.content) ? i18n.t('Couldn’t load this voice message') : i18n.t('Couldn\'t decrypt {safeDisplayFilename}', { safeDisplayFilename: safeDisplayFilename(msg.content.filename) })}
                                                         </p>
                                                         <p className="text-[11px] text-cl-flash-text/70 mt-0.5 leading-snug">
                                                             {decryptErrors[msg.id].message}
@@ -9302,10 +9477,21 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                             onClick={() => retryDecrypt(msg)}
                                                             style={{ marginTop: 8 }}
                                                         >
-                                                            <RotateCcw size={11} /> Retry
-                                                        </ClButton>
+                                                            <RotateCcw size={11} /> {' '}{i18n.t('Retry')}</ClButton>
                                                     </div>
                                                 </div>
+                                            ) : decryptingIds[msg.id] !== undefined && voiceNoteOf(msg.content) ? (
+                                                /* A voice note shows its own bubble while it downloads: the
+                                                   waveform is already known, the play button rings the progress. */
+                                                <FileViewer
+                                                    objectUrl={null}
+                                                    filename={msg.content.filename}
+                                                    mime={msg.content.mime}
+                                                    voice={voiceNoteOf(msg.content)}
+                                                    voiceKey={msg.id}
+                                                    voiceOwn={isMe}
+                                                    voiceProgress={decryptingIds[msg.id]}
+                                                />
                                             ) : decryptingIds[msg.id] !== undefined ? (
                                                 <div className="flex items-center gap-3 p-3 bg-white/5 rounded-xl min-w-[260px]">
                                                     <Clock className="w-5 h-5 text-white/50 animate-pulse shrink-0" />
@@ -9321,7 +9507,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                         size="sm"
                                                         variant="ghost"
                                                         onClick={() => cancelDecrypt(msg.id)}
-                                                        tooltip="Cancel"
+                                                        tooltip={i18n.t('Cancel')}
                                                     >
                                                         <X size={12} />
                                                     </ClButton>
@@ -9332,12 +9518,11 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                         <Lock className="w-6 h-6 text-cl-lume-text" />
                                                         <div className="flex flex-col">
                                                             <span className="text-[13px] font-semibold">{safeDisplayFilename(msg.content.filename)}</span>
-                                                            <span className="text-[11px] opacity-50">Large file encrypted</span>
+                                                            <span className="text-[11px] opacity-50">{i18n.t('Large file encrypted')}</span>
                                                         </div>
                                                     </div>
                                                     <ClButton fullWidth size="sm" onClick={() => decryptManual(msg)}>
-                                                        Decrypt &amp; View
-                                                    </ClButton>
+                                                        {i18n.t('Decrypt & View')}</ClButton>
                                                 </div>
                                             ) : (
                                                 <FileViewer
@@ -9346,6 +9531,10 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                     mime={msg.content.mime}
                                                     explicitLabel={explicitLabelOf(msg.content)}
                                                     explicitKey={msg.id}
+                                                    voice={voiceNoteOf(msg.content)}
+                                                    voiceKey={msg.id}
+                                                    voiceOwn={isMe}
+                                                    voiceNextKey={nextVoiceKey[msg.id] ?? null}
                                                 />
                                             )}
                                         </div>
@@ -9353,12 +9542,10 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                         <div className="inline-flex items-center gap-2 py-2 px-3 bg-white/5 rounded-xl text-[12px] opacity-80 border border-white/5 w-fit">
                                             <PhoneCall className="w-4 h-4 text-cl-lume-text" />
                                             <div className="flex flex-col">
-                                                <span>{isMe ? (user?.username ?? 'You') : (msg.sender_user_id ? userIdToUsername[msg.sender_user_id] : deviceToUsername[msg.sender_device_id]) || 'Someone'} started a call.</span>
+                                                <span>{isMe ? (user?.username ?? i18n.t('You')) : (msg.sender_user_id ? userIdToUsername[msg.sender_user_id] : deviceToUsername[msg.sender_device_id]) || i18n.t('Someone')} {' '}{i18n.t('started a call.')}</span>
                                                 {callDurations[msg.content.call_id!] && (
                                                     <span className="text-[10px] opacity-60 font-semibold mt-0.5 text-cl-lume-text">
-                                                        {callDurations[msg.content.call_id!].active
-                                                            ? "Call in progress..."
-                                                            : `Call ended • ${Math.floor(callDurations[msg.content.call_id!].duration / 60)}m ${callDurations[msg.content.call_id!].duration % 60}s`}
+                                                        {(callDurations[msg.content.call_id!].active ? i18n.t('Call in progress...') : i18n.t('Call ended • {floor}m {count}s', { floor: Math.floor(callDurations[msg.content.call_id!].duration / 60), count: callDurations[msg.content.call_id!].duration % 60 }))}
                                                     </span>
                                                 )}
                                             </div>
@@ -9453,7 +9640,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                         />
                                         );
                                     })() : (
-                                        <span className="opacity-30 italic text-[12px]">Unsupported message variant</span>
+                                        <span className="opacity-30 italic text-[12px]">{i18n.t('Unsupported message variant')}</span>
                                     )}
 
                                     {/* Reactions row — bigger, thinner border, tooltip of reactors. */}
@@ -9512,7 +9699,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                         {earlyComposerState.kind === 'timeout' && (isMe || isClaimantRow) && (
                                             <MsgBarBtn
                                                 icon={<Trash2 />}
-                                                label="Delete — Shift to skip prompt"
+                                                label={i18n.t('Delete — Shift to skip prompt')}
                                                 danger
                                                 onClick={(e) => requestDelete(msg, { entryPoint: e.detail === 0 ? 'msgbar-keyboard' : 'msgbar-mouse', shiftKey: e.shiftKey }, true)}
                                             />
@@ -9522,14 +9709,14 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                         {(isServerChannel ? canReactServer : (isFriend || activeChat?.type === 'group')) && (
                                             <MsgBarBtn
                                                 icon={<SmilePlus />}
-                                                label="React"
+                                                label={i18n.t('React')}
                                                 onClick={(e) => { setShowEmojiPicker(msg.id); setReactionPickerAnchor(e.currentTarget); }}
                                             />
                                         )}
                                         {canStartReply && (
                                             <MsgBarBtn
                                                 icon={<Reply style={{ transform: 'translateY(-1px)' }} /* optical nudge: the short, bottom-heavy arrow reads ~1px low (owner 2026-11-16, measured) */ />}
-                                                label="Reply"
+                                                label={i18n.t('Reply')}
                                                 onClick={() => beginReply(msg.id)}
                                             />
                                         )}
@@ -9552,10 +9739,10 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                 icon={<Pin />}
                                                 label={
                                                     pinnedMsgIds.includes(msg.id)
-                                                        ? (activeChannel ? 'Unpin — stays saved to the server' : 'Unpin')
+                                                        ? (activeChannel ? i18n.t('Unpin — stays saved to the server') : i18n.t('Unpin'))
                                                         : activeChannel
-                                                            ? 'Pin — visible to everyone, also saves it to the server'
-                                                            : 'Pin'
+                                                            ? i18n.t('Pin — visible to everyone, also saves it to the server')
+                                                            : i18n.t('Pin')
                                                 }
                                                 active={pinnedMsgIds.includes(msg.id)}
                                                 warm={!!activeChannel}
@@ -9592,7 +9779,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                 return (
                                                     <MsgBarBtn
                                                         icon={<Archive />}
-                                                        label="Saved (pinned) — Unpin first to remove it from the server"
+                                                        label={i18n.t('Saved (pinned) — Unpin first to remove it from the server')}
                                                         active
                                                         warm
                                                         disabled
@@ -9605,8 +9792,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                 <MsgBarBtn
                                                     icon={<Archive />}
                                                     label={isSaved
-                                                        ? 'Remove from server — it will be deleted 30 days after it was sent'
-                                                        : 'Save to server — keep it permanently instead of deleting it after 30 days'}
+                                                        ? i18n.t('Remove from server — it will be deleted 30 days after it was sent')
+                                                        : i18n.t('Save to server — keep it permanently instead of deleting it after 30 days')}
                                                     active={isSaved}
                                                     warm
                                                     onClick={() => {
@@ -9638,7 +9825,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                         {(isTextLike || (msg.content?.type === 'attachment' && attId)) && (
                                             <MsgBarBtn
                                                 icon={<Save strokeWidth={saved ? 2.5 : 2} />}
-                                                label={saved ? 'Remove from my saves' : 'Save for me'}
+                                                label={saved ? i18n.t('Remove from my saves') : i18n.t('Save for me')}
                                                 active={saved}
                                                 onClick={() => {
                                                     if (isTextLike) {
@@ -9657,13 +9844,13 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                         )}
                                         {/* D6: no Edit during a timeout (the server answers 403 TIMED_OUT_CANNOT_EDIT either way). */}
                                         {isMe && !modPause && msg.content?.type === 'text' && !msg.import_mark && !msg.content.sticker && (
-                                            <MsgBarBtn icon={<Edit2 />} label="Edit" onClick={() => startEdit(msg)} />
+                                            <MsgBarBtn icon={<Edit2 />} label={i18n.t('Edit')} onClick={() => startEdit(msg)} />
                                         )}
                                         {/* During a timeout the dedicated Delete above already covers your own message: never render a second one. */}
                                         {(isMe || isClaimantRow || (canManageMessages && !isMe)) && !(modPause && (isMe || isClaimantRow)) && (
                                             <MsgBarBtn
                                                 icon={<Trash2 />}
-                                                label={(isMe || isClaimantRow) ? 'Delete — Shift to skip prompt' : 'Delete (moderator) — Shift to skip prompt'}
+                                                label={(isMe || isClaimantRow) ? i18n.t('Delete — Shift to skip prompt') : i18n.t('Delete (moderator) — Shift to skip prompt')}
                                                 danger
                                                 onClick={(e) => {
                                                     // `detail === 0` is how the DOM distinguishes a click
@@ -9712,7 +9899,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                 messages in a DM, so it can only ever appear where it makes
                                 sense. */}
                             {index === lastSeenMsgIndex && showReadReceipts && (
-                                <span className="text-[11px] text-cl-faint select-none mt-0.5">Seen</span>
+                                <span className="text-[11px] text-cl-faint select-none mt-0.5">{i18n.t('Seen')}</span>
                             )}
                             </div>
                             </React.Fragment>
@@ -9768,8 +9955,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                     <div className="flex items-center justify-center gap-3 py-4 px-6 bg-cl-surface border border-white/[0.06] rounded-xl text-center pointer-events-auto shadow-2xl">
                         <UserMinus className="w-4 h-4 text-cl-faint shrink-0" />
                         <p className="text-[13px] text-cl-faint">
-                            You are no longer friends with <span className="text-cl-muted font-medium">{activeChat.title}</span>. Send a friend request to message again.
-                        </p>
+                            {i18n.tx('You are no longer friends with <span>{activeChatTitle}</span>. Send a friend request to message again.', { activeChatTitle: activeChat.title }, { span: (chunks) => <span className="text-cl-muted font-medium">{chunks}</span> })}</p>
                     </div>
                 ) : (
                     <div className="flex flex-col gap-2 pointer-events-auto">
@@ -9796,9 +9982,9 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                             <div className="flex items-center justify-between px-3 py-2 bg-cl-surface border border-cl-lume/30 rounded-[14px] relative">
                                 <div className="flex items-center gap-2 text-[13px]">
                                     <Edit2 className="w-4 h-4 text-cl-lume-text" />
-                                    <span className="font-semibold text-cl-lume-text">Editing Message</span>
+                                    <span className="font-semibold text-cl-lume-text">{i18n.t('Editing Message')}</span>
                                 </div>
-                                <ClButton variant="ghost" size="sm" onClick={cancelEdit} style={{ fontSize: 12 }}>✕ Cancel</ClButton>
+                                <ClButton variant="ghost" size="sm" onClick={cancelEdit} style={{ fontSize: 12 }}>{i18n.t('✕ Cancel')}</ClButton>
                             </div>
                         )}
                         {/* Cross-channel reply: the reply picked in another channel of this server follows the user here
@@ -9819,16 +10005,17 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         })()}
                         {replyingId && canReplyHere && (() => {
                             const replyTarget = messages.find(m => m.id === replyingId);
-                            const replyText   = previewSnippet(toPlainText(replyTarget?.content?.text)) || (replyTarget?.content?.type === 'attachment' ? safeDisplayFilename(replyTarget?.content?.filename) : 'Message');
+                            const replyVoice  = voiceNoteOf(replyTarget?.content);
+                            const replyText   = previewSnippet(toPlainText(replyTarget?.content?.text)) || (replyTarget?.content?.type === 'attachment' ? safeDisplayFilename(replyTarget?.content?.filename) : i18n.t('Message'));
                             return (
                                 <div className="flex items-center justify-between px-3 py-2 bg-cl-surface border border-[var(--cl-border)] rounded-[14px] relative min-w-0">
                                     <div className="flex items-center gap-2 text-[13px] min-w-0 overflow-hidden">
                                         <CornerUpLeft className="w-4 h-4 text-cl-muted shrink-0" />
-                                        <span className="text-cl-muted shrink-0">Replying to</span>
-                                        <span className="font-semibold text-cl-text truncate">{replyText}</span>
+                                        <span className="text-cl-muted shrink-0">{i18n.t('Replying to')}</span>
+                                        <span className="font-semibold text-cl-text truncate">{replyVoice ? <VoiceNoteLabel durationMs={replyVoice.durationMs} /> : replyText}</span>
                                     </div>
                                     <ClButton variant="ghost" size="sm" onClick={() => setReplyingId(null)} style={{ fontSize: 12, gap: 4, flexShrink: 0, marginLeft: 12 }}>
-                                        <span>✕</span><span>Cancel</span>
+                                        <span>✕</span><span>{i18n.t('Cancel')}</span>
                                     </ClButton>
                                 </div>
                             );
@@ -9851,7 +10038,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                             <ComposerStateBar state={earlyComposerState} channelName={activeChannel?.name ?? ''} totalMs={timeoutTotalMs} serverId={rulesServerId} serverName={rulesServerName}
                                 actions={{
                                     onRules: rulesAccept.card ? () => setRulesDialogOpen(true) : undefined,
-                                    onUpdate: () => { void window.electronAPI?.checkForUpdatesNow?.(); toast.push({ kind: 'info', title: UPDATE_TITLE, message: 'Checking for an update…' }); },
+                                    onUpdate: () => { void window.electronAPI?.checkForUpdatesNow?.(); toast.push({ kind: 'info', title: i18n.tDynamic(UPDATE_TITLE), message: i18n.t('Checking for an update…') }); },
                                 }} />
                         )}
                         <RulesDialog open={rulesDialogOpen} onClose={() => setRulesDialogOpen(false)} serverName={rulesServerName} rules={rulesAccept.card?.rules ?? []} />
@@ -9874,7 +10061,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                             <button
                                                 type="button"
                                                 onClick={(e: React.MouseEvent) => { e.preventDefault(); removeStagedFile(i); }}
-                                                title="Remove"
+                                                title={i18n.t('Remove')}
                                                 className="absolute top-1.5 right-1.5 z-20 flex items-center justify-center w-[22px] h-[22px] rounded-full bg-pure-black/55 text-pure-white/80 opacity-0 group-hover:opacity-100 transition-all duration-150 hover:bg-pure-black/75 hover:text-pure-white active:scale-90"
                                                 style={{ backdropFilter: 'blur(6px)' }}
                                             >
@@ -9885,7 +10072,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                         const uploadOverlay = uploading && (
                                             <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-1.5 bg-pure-black/55" style={{ backdropFilter: 'blur(2px)' }}>
                                                 {pct === 0 ? (
-                                                    <span className="text-[10px] font-medium text-white/80 tracking-wide animate-pulse">{uploadLabels[f.name] ?? ENCRYPTING_POOL[0]}</span>
+                                                    <span className="text-[10px] font-medium text-white/80 tracking-wide animate-pulse">{uploadLabels[f.name] ?? i18n.tDynamic(ENCRYPTING_POOL[0])}</span>
                                                 ) : (
                                                     <>
                                                         <span className="text-[12px] font-bold text-cl-lume-text tabular-nums">{pct}%</span>
@@ -9949,7 +10136,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                             {cooldownSecs > 0 && (
                                 <div className="ms ms-hint" role="status" aria-live="polite" data-testid="ms-hint-ratelimit">
                                     <Clock className="w-4 h-4 shrink-0" aria-hidden="true" />
-                                    <div><b>That was a lot at once.</b> <span className="ms-hint__tail">Try again in {cooldownSecs} s.</span></div>
+                                    <div><b>{i18n.t('That was a lot at once.')}</b> <span className="ms-hint__tail">{i18n.t('Try again in {cooldownSecs} s.', { cooldownSecs })}</span></div>
                                 </div>
                             )}
 
@@ -9965,10 +10152,9 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                 <div className="mx-2 mb-1 px-3 py-2 rounded-xl bg-cl-glow/[0.08] border border-cl-glow/20 flex items-center gap-2.5">
                                     <Lock className="w-3.5 h-3.5 text-cl-glow-text/80 shrink-0" />
                                     <div className="flex-1 min-w-0 leading-tight">
-                                        <p className="text-[11.5px] font-semibold text-cl-glow-text">No link permission</p>
+                                        <p className="text-[11.5px] font-semibold text-cl-glow-text">{i18n.t('No link permission')}</p>
                                         <p className="text-[10.5px] text-cl-glow-text/55 mt-0.5">
-                                            You can't send links in this channel. Remove the URL to send your message.
-                                        </p>
+                                            {i18n.t('You can\'t send links in this channel. Remove the URL to send your message.')}</p>
                                     </div>
                                 </div>
                             )}
@@ -10026,6 +10212,15 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                 }}
                             >
                                 {composerRipple > 0 && <ComposerRipple key={composerRipple} />}
+                                {voiceOpen && (
+                                    <VoiceRecorderBar
+                                        onSend={sendVoiceNote}
+                                        onClose={closeVoice}
+                                        sendProgress={voiceFileName ? (uploadProgress[voiceFileName] ?? null) : null}
+                                        onNotice={(text) => toast.push({ kind: 'info', message: text })}
+                                        inCall={inAnyCall}
+                                    />
+                                )}
                                 <input type="file" multiple ref={fileInputRef} className="hidden" onChange={(e) => { if (!canAttach) return; handleFileSelect(e); }} />
 
                                 {/* Attach + "Aa" (+ the style chip): before the box normally; on the control
@@ -10060,7 +10255,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                 )}
                                 {cardDialog && <CardStyleDialog
                                     open
-                                    title={cardDialog?.mode === 'restyle' ? (cardStyleOfContent(cardDialog.msg.content) ? 'Edit style' : 'Add a style') : 'Style this message'}
+                                    title={cardDialog?.mode === 'restyle' ? (cardStyleOfContent(cardDialog.msg.content) ? i18n.t('Edit style') : i18n.t('Add a style')) : i18n.t('Style this message')}
                                     applyLabel={cardDialog?.mode === 'restyle' ? 'Save style' : 'Use for this message'}
                                     initial={cardDialog?.mode === 'restyle' ? cardStyleOfContent(cardDialog.msg.content) : (cardOverride?.style ?? null)}
                                     previewText={cardDialog?.mode === 'restyle' ? mentionsToDisplayText(String(cardDialog.msg.content?.text ?? '')) : inputText}
@@ -10094,17 +10289,17 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                     placeholder={
                                         flashedPlaceholder ?? (keyMissing
                                             ? (channelKeyCoolingOff
-                                                ? "Couldn't install channel key — retrying automatically…"
-                                                : 'Waiting for channel keys — they arrive automatically…')
+                                                ? i18n.t('Couldn\'t install channel key — retrying automatically…')
+                                                : i18n.t('Waiting for channel keys — they arrive automatically…'))
                                             : rulesAccept.needsAccept
-                                                ? 'Accept the rules above to chat'
+                                                ? i18n.t('Accept the rules above to chat')
                                             : !canSend
-                                                ? "You can't send messages here"
+                                                ? i18n.t('You can\'t send messages here')
                                                 : stagedFiles.length > 0
-                                                    ? 'Add a caption…'
-                                                    : isSelfChat ? 'Message yourself…' : (lateNightPlaceholder ?? 'Message…'))
+                                                    ? i18n.t('Add a caption…')
+                                                    : isSelfChat ? i18n.t('Message yourself…') : (lateNightPlaceholder ?? i18n.t('Message…')))
                                     }
-                                    ariaLabel={editingId ? 'Edit message' : 'Message'}
+                                    ariaLabel={editingId ? i18n.t('Edit message') : i18n.t('Message')}
                                     value={inputText}
                                     onChange={handleComposerChange}
                                     onFocus={() => setComposerFocused(true)}
@@ -10229,7 +10424,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                             ),
                                             // Always the underscore shortcode: `:red_heart:`, never ":red heart:".
                                             label: `:${s.shortcode ?? toShortcode(s.name)}:`,
-                                            hint: s.personal ? 'My Emojis' : s.custom ? resolveCustomEmojiHint(emojiServerId, servers) : undefined,
+                                            hint: s.personal ? i18n.t('My Emojis') : s.custom ? resolveCustomEmojiHint(emojiServerId, servers) : undefined,
                                             onSelect: () => insertEmojiSuggestion(s),
                                         }))}
                                     />
@@ -10255,7 +10450,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                             ),
                                             label: c.channel.name,
                                             title: c.channel.topic ? `#${c.channel.name} - ${c.channel.topic}` : `#${c.channel.name}`,
-                                            hint: c.categoryName ?? (c.group === 'call' ? 'Calls' : undefined),
+                                            hint: c.categoryName ?? (c.group === 'call' ? i18n.t('Calls') : undefined),
                                             onSelect: () => insertChannelSuggestion(c),
                                         }))}
                                     />
@@ -10281,9 +10476,9 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                             const isRole = s.type === 'role';
                                             const userText = s.type === 'user' ? describeMentionUserRow(s, mentionSuggestions) : null;
                                             const hint = isSpecial
-                                                ? (s.type === 'everyone' ? 'Notify all members' : 'Notify online members')
+                                                ? (s.type === 'everyone' ? i18n.t('Notify all members') : i18n.t('Notify online members'))
                                                 : isRole
-                                                    ? 'Role'
+                                                    ? i18n.t('Role')
                                                     : userText?.secondary;
                                             return {
                                                 key: `${s.type}-${s.id}`,
@@ -10332,7 +10527,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                             type="button"
                                             className="cmp-ico"
                                             onClick={() => setShowKeyHelpPopover(v => !v)}
-                                            title="Why can't I send yet?"
+                                            title={i18n.t('Why can\'t I send yet?')}
                                         >
                                             <HelpCircle className="w-[18px] h-[18px]" />
                                         </button>
@@ -10355,30 +10550,19 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                     <div className="flex items-center gap-2 mb-1.5">
                                                         <Lock className="w-3.5 h-3.5 text-cl-lume-text shrink-0" />
                                                         <span className="text-[12.5px] font-semibold text-cl-text">
-                                                            {channelKeyCoolingOff ? "Couldn't install channel key" : 'Waiting for channel keys'}
+                                                            {(channelKeyCoolingOff ? i18n.t('Couldn\'t install channel key') : i18n.t('Waiting for channel keys'))}
                                                         </span>
                                                     </div>
                                                     {channelKeyCoolingOff ? (
                                                         <p className="text-[11.5px] leading-relaxed text-white/60">
-                                                            The key arrived but couldn't be installed after a few tries —
-                                                            usually a temporary hiccup on the sending device's end.
-                                                            Cipherline will automatically request it again shortly; no
-                                                            action needed.
-                                                        </p>
+                                                            {i18n.t('The key arrived but couldn\'t be installed after a few tries — usually a temporary hiccup on the sending device\'s end. Cipherline will automatically request it again shortly; no action needed.')}</p>
                                                     ) : (
                                                     <p className="text-[11.5px] leading-relaxed text-white/60">
-                                                        This channel is end-to-end encrypted with a key only members'
-                                                        devices hold — the server never sees it. Your device hasn't
-                                                        received it yet, which happens if you're new here, just joined,
-                                                        or were just given access to this channel.
-                                                    </p>
+                                                        {i18n.t('This channel is end-to-end encrypted with a key only members\' devices hold — the server never sees it. Your device hasn\'t received it yet, which happens if you\'re new here, just joined, or were just given access to this channel.')}</p>
                                                     )}
                                                     {!channelKeyCoolingOff && (
                                                     <p className="text-[11.5px] leading-relaxed text-white/60 mt-1.5">
-                                                        No action needed — another member's device delivers it
-                                                        automatically the moment it's online, and sending unlocks
-                                                        right away.
-                                                    </p>
+                                                        {i18n.t('No action needed — another member\'s device delivers it automatically the moment it\'s online, and sending unlocks right away.')}</p>
                                                     )}
                                                 </div>
                                             );
@@ -10426,8 +10610,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                     console.error('[GifPicker] Failed to send GIF:', err);
                                                     toast.push({
                                                         kind: 'error',
-                                                        title: "Couldn't send GIF",
-                                                        message: err?.response?.data?.message || err?.message || 'The upload failed. Please try again.',
+                                                        title: i18n.t('Couldn\'t send GIF'),
+                                                        message: err?.response?.data?.message || err?.message || i18n.t('The upload failed. Please try again.'),
                                                     });
                                                 }
                                             }}
@@ -10441,8 +10625,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                     console.error('[GifPicker] Failed to send KLIPY GIF:', err?.message);
                                                     toast.push({
                                                         kind: 'error',
-                                                        title: "Couldn't send GIF",
-                                                        message: err?.response?.data?.message || err?.message || 'Please try again.',
+                                                        title: i18n.t('Couldn\'t send GIF'),
+                                                        message: err?.response?.data?.message || err?.message || i18n.t('Please try again.'),
                                                     });
                                                 }
                                             }}
@@ -10455,13 +10639,16 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                             type="button"
                                             className="cmp-ico"
                                             onClick={() => {
+                                                // Opening it: load the label model now, while the user browses, so
+                                                // the first sticker's label does not start with a cold model load.
+                                                if (!stickerAnchorRect) warmSendClassifier();
                                                 setStickerAnchorRect(r => (r ? null : stickerButtonRef.current?.getBoundingClientRect() ?? null));
                                                 setShowGifPicker(false);
                                                 setShowInputEmojiPicker(false);
                                             }}
                                             disabled={sending || cooldownSecs > 0}
-                                            title="Stickers"
-                                            aria-label="Stickers"
+                                            title={i18n.t('Stickers')}
+                                            aria-label={i18n.t('Stickers')}
                                             aria-haspopup="dialog"
                                             aria-expanded={!!stickerAnchorRect}
                                         >
@@ -10484,8 +10671,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                     console.error('[StickerPicker] Failed to send sticker:', err?.message);
                                                     toast.push({
                                                         kind: 'error',
-                                                        title: "Couldn't send sticker",
-                                                        message: err?.response?.data?.message || err?.message || 'Please try again.',
+                                                        title: i18n.t('Couldn\'t send sticker'),
+                                                        message: err?.response?.data?.message || err?.message || i18n.t('Please try again.'),
                                                     });
                                                 }
                                                 requestAnimationFrame(() => inputRef.current?.focus());
@@ -10495,7 +10682,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                     )}
                                     {canSend && (
                                         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped cast across a dynamic boundary (REST/WS payload, DOM, or third-party type gap)
-                                        <button ref={emojiButtonRef as any} type="button" className="cmp-ico" onClick={() => { setShowInputEmojiPicker(v => !v); setShowGifPicker(false); setStickerAnchorRect(null); }} disabled={sending || cooldownSecs > 0} title="Emoji">
+                                        <button ref={emojiButtonRef as any} type="button" className="cmp-ico" onClick={() => { setShowInputEmojiPicker(v => !v); setShowGifPicker(false); setStickerAnchorRect(null); }} disabled={sending || cooldownSecs > 0} title={i18n.t('Emoji')}>
                                             <Smile className="w-[18px] h-[18px]" />
                                         </button>
                                     )}
@@ -10530,6 +10717,31 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                             onClose={() => { pickerJustClosedRef.current = true; setShowInputEmojiPicker(false); }}
                                         />
                                     )}
+                                    {canSend && canAttach && !editingId && (() => {
+                                        // Voice note: just left of Send. Same gates as the attach button
+                                        // (ATTACH_FILES, can send, not mid-send / cooldown), plus: not in a
+                                        // call on this device, not while slowmode is counting down. The
+                                        // server rules judge the recording itself at send time.
+                                        const why = inAnyCall ? 'You’re in a call. Voice messages are off until it ends.'
+                                            : (activeChannel && slowLeftMs > 0) ? 'Slowmode is on. Wait for the timer.'
+                                            : cooldownSecs > 0 ? 'Slow down a little.'
+                                            : !bundleReady ? 'Establishing a secure session…'
+                                            : null;
+                                        return (
+                                            <button
+                                                type="button"
+                                                className="cmp-ico cmp-mic"
+                                                onClick={() => { if (!why && !sending) { setShowGifPicker(false); setShowInputEmojiPicker(false); setStickerAnchorRect(null); setVoiceOpen(true); } }}
+                                                aria-disabled={why || sending ? true : undefined}
+                                                disabled={voiceOpen}
+                                                title={why ?? i18n.t('Record a voice message')}
+                                                aria-label={why ? i18n.t('Record a voice message ({why})', { why }) : i18n.t('Record a voice message')}
+                                                data-testid="composer-mic"
+                                            >
+                                                <Mic className="w-[18px] h-[18px]" />
+                                            </button>
+                                        );
+                                    })()}
                                     {canSend && (() => {
                                         if (activeChannel && slowLeftMs > 0) return (
                                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minWidth: 40, height: 34, flexShrink: 0 }} data-testid="slowmode-chip">
@@ -10558,10 +10770,10 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                         aria-hidden="true"
                                                         data-char-counter=""
                                                     >
-                                                        {counter.full ? 'Limit reached' : `${counter.remaining.toLocaleString('en-US')} left`}
+                                                        {(counter.full ? i18n.t('Limit reached') : i18n.t('{remaining} left', { remaining: counter.remaining.toLocaleString('en-US') }))}
                                                     </span>
                                                 )}
-                                                <span className="sr-only" role="status">{counter?.full ? 'Character limit reached' : ''}</span>
+                                                <span className="sr-only" role="status">{(counter?.full ? i18n.t('Character limit reached') : '')}</span>
                                                 <span className="cmp-send-wrap">
                                                     {sendChime > 0 && <SendChime key={sendChime} />}
                                                     {spamReaction && <SendSpamReaction key={spamReaction.n} stage={spamReaction.stage} line={spamReaction.line} />}
@@ -10571,8 +10783,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                         aria-disabled={emptyOnly ? true : undefined}
                                                         onClick={emptyOnly ? onDisabledSendClick : undefined}
                                                         className={`cl-send-btn${spamReaction?.stage === 'wobble' ? ' spam-wobble' : ''}${sulking ? ' spam-sulk' : ''}`}
-                                                        title={blockedByRules ? (composerRules.note?.text ?? 'A server rule stops this message.') : blockedByEmbed ? "Remove the URL to send." : 'Send'}
-                                                        aria-label="Send"
+                                                        title={blockedByRules ? (composerRules.note?.text ?? i18n.t('A server rule stops this message.')) : blockedByEmbed ? i18n.t('Remove the URL to send.') : i18n.t('Send')}
+                                                        aria-label={i18n.t('Send')}
                                                     >
                                                         <Send ref={sendIcoRef as React.Ref<SVGSVGElement>} className="cl-ico w-[17px] h-[17px]" style={{ marginRight: 1, marginTop: 1 }} />
                                                     </button>
@@ -10699,8 +10911,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         {renderReactionGlyph(reactionTooltip.emoji, resolveEmoji, token, serverEmojisLoading, noServerEmojiContext)}
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--cl-faint)', marginBottom: 4, textAlign: 'center', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                        Reacted
-                    </div>
+                        {i18n.t('Reacted')}</div>
                     {reactionTooltip.names.map((name, i) => (
                         <div key={i} style={{ fontSize: 13, color: 'var(--cl-text)', padding: '1px 0', textAlign: 'center' }}>
                             {name}

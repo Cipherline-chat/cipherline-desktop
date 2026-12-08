@@ -22,6 +22,7 @@
  * The client mirrors the server rule for UX only; the server enforces it.
  */
 import { isMemberEventContent, isEphemeralMemberEventId } from './systemMessages';
+import { t } from '../i18n';
 
 export type SystemRowDeleteMode = 'server' | 'local' | null;
 
@@ -53,7 +54,7 @@ export function systemRowDeleteMode(
 /** Right-click menu label. A stored row is simply "Delete message" (it goes for
  *  everyone with access to the channel); a client-only line is hidden locally. */
 export function systemRowDeleteLabel(mode: Exclude<SystemRowDeleteMode, null>): string {
-    return mode === 'server' ? 'Delete message' : 'Remove from my view';
+    return mode === 'server' ? t('Delete message') : t('Remove from my view');
 }
 
 /** Parse the stored JSON defensively; anything malformed reads as empty. */

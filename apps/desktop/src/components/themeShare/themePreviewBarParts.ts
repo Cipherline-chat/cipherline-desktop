@@ -6,6 +6,7 @@
  */
 
 /** The host element's tag: a custom element name no app stylesheet targets. */
+import { t } from '../../i18n';
 export const PREVIEW_BAR_HOST_TAG = 'cl-theme-preview-bar';
 
 /** Fixed colours, independent of every theme (the point of the bar). */
@@ -94,11 +95,11 @@ button:focus-visible { outline: 3px solid ${C.focus}; outline-offset: 2px; }
 export const secondsLeft = (revertAt: number, now: number): number => Math.max(0, Math.ceil((revertAt - now) / 1000));
 
 /** The bar's countdown line. */
-export const countdownText = (secs: number): string => `Reverting in ${secs}s`;
+export const countdownText = (secs: number): string => t('Reverting in {secs}s', { secs });
 
 /** What a screen reader hears when a preview starts. */
 export const startAnnouncement = (name: string, secs: number): string =>
-    `Previewing theme ${name}. Your theme comes back in ${secs} seconds unless you press Keep. Press Escape to revert now.`;
+    t('Previewing theme {name}. Your theme comes back in {secs} seconds unless you press Keep. Press Escape to revert now.', { name, secs });
 
 /** Seconds-left marks announced to a screen reader. */
 export const ANNOUNCE_AT = new Set([10, 5]);

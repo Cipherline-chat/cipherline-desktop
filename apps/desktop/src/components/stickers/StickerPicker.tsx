@@ -31,6 +31,7 @@ import { AddStickerDialog } from './AddStickerDialog';
 import { emojiFileProblem } from '../../utils/personalEmoji/pickFile';
 import { ServerIcon } from '../server/ServerIcon';
 import { stickerSectionServer, type StickerServerLite, type StickerSectionServer } from '../../utils/stickers/sectionServer';
+import * as i18n from '../../i18n';
 
 export type StickerPick =
     | { kind: 'personal'; entry: Pick<EmojiEntry, 'id' | 'name' | 'mime' | 'animated'> }
@@ -164,7 +165,7 @@ export const StickerPicker: React.FC<Props> = ({ anchorRect, token, currentServe
                     if (s) tiles.push(serverTile(s, 'recent'));
                 }
             }
-            if (tiles.length) out.push({ id: 'recent', title: 'Recent', icon: <Clock size={16} />, tiles });
+            if (tiles.length) out.push({ id: 'recent', title: i18n.t('Recent'), icon: <Clock size={16} />, tiles });
         }
 
         const serverSection = (id: string, title: string): Section | null => {
@@ -178,9 +179,9 @@ export const StickerPicker: React.FC<Props> = ({ anchorRect, token, currentServe
             if (sec) out.push(sec);
             else if (!q && stickerListCache.has(currentServerId)) {
                 out.push({
-                    id: `server:${currentServerId}`, title: `${serverName(currentServerId)} (this server)`,
+                    id: `server:${currentServerId}`, title: i18n.t('{serverName} (this server)', { serverName: serverName(currentServerId) }),
                     server: stickerSectionServer(currentServerId, servers), tiles: [],
-                    empty: <span>No stickers on this server yet. People who can manage emojis and stickers add them in Server Settings → Stickers.</span>,
+                    empty: <span>{i18n.t('No stickers on this server yet. People who can manage emojis and stickers add them in Server Settings → Stickers.')}</span>,
                 });
             }
         }
@@ -188,8 +189,8 @@ export const StickerPicker: React.FC<Props> = ({ anchorRect, token, currentServe
         const mineTiles = mine.filter(e => stickerMatches(q, { name: e.name })).map(e => personalTile(e, 'mine'));
         if (mineTiles.length || !q) {
             out.push({
-                id: 'mine', title: 'My stickers', icon: <User size={16} />, tiles: mineTiles,
-                empty: <span>No stickers of your own yet. Add a picture, or right-click a sticker someone sent and choose Add to My stickers.</span>,
+                id: 'mine', title: i18n.t('My stickers'), icon: <User size={16} />, tiles: mineTiles,
+                empty: <span>{i18n.t('No stickers of your own yet. Add a picture, or right-click a sticker someone sent and choose Add to My stickers.')}</span>,
             });
         }
 
@@ -284,7 +285,7 @@ export const StickerPicker: React.FC<Props> = ({ anchorRect, token, currentServe
             <div
                 ref={containerRef}
                 role="dialog"
-                aria-label="Sticker picker"
+                aria-label={i18n.t('Sticker picker')}
                 className="cl-sticker-picker flex flex-col overflow-hidden rounded-xl border border-cl-border bg-cl-surface text-cl-text shadow-cl-menu"
                 style={style}
                 onClick={e => e.stopPropagation()}
@@ -298,13 +299,13 @@ export const StickerPicker: React.FC<Props> = ({ anchorRect, token, currentServe
                             value={query}
                             onChange={e => setQuery(e.target.value)}
                             onKeyDown={onSearchKey}
-                            placeholder="Search stickers"
-                            aria-label="Search stickers"
+                            placeholder={i18n.t('Search stickers')}
+                            aria-label={i18n.t('Search stickers')}
                             maxLength={64}
                             className="w-full rounded-lg border border-cl-border bg-cl-deep pl-8 pr-7 py-1.5 text-[13px] text-cl-text placeholder:text-cl-faint focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-lume"
                         />
                         {query && (
-                            <button type="button" aria-label="Clear search" onClick={() => { setQuery(''); searchRef.current?.focus(); }}
+                            <button type="button" aria-label={i18n.t('Clear search')} onClick={() => { setQuery(''); searchRef.current?.focus(); }}
                                 className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-cl-faint hover:text-cl-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-cl-lume">
                                 <X size={12} />
                             </button>
@@ -314,18 +315,17 @@ export const StickerPicker: React.FC<Props> = ({ anchorRect, token, currentServe
                         type="button"
                         onClick={() => void startAdd()}
                         disabled={mineFull}
-                        title={mineFull ? `My stickers is full (${PERSONAL_STICKER_LIBRARY_MAX}). Remove one to add another.` : 'Add a sticker to My stickers'}
-                        aria-label="Add a sticker to My stickers"
+                        title={mineFull ? i18n.t('My stickers is full ({PERSONAL_STICKER_LIBRARY_MAX}). Remove one to add another.', { PERSONAL_STICKER_LIBRARY_MAX }) : i18n.t('Add a sticker to My stickers')}
+                        aria-label={i18n.t('Add a sticker to My stickers')}
                         className="inline-flex items-center gap-1 rounded-lg border border-cl-border px-2 py-1.5 text-[12px] text-cl-muted hover:text-cl-text hover:bg-white/5 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cl-lume"
                     >
-                        <Plus size={14} aria-hidden="true" /> Add
-                    </button>
+                        <Plus size={14} aria-hidden="true" /> {' '}{i18n.t('Add')}</button>
                     <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onFilePicked} aria-hidden="true" tabIndex={-1} />
                 </div>
                 {fileError && <div className="px-3 py-1.5 text-[12px] text-cl-flash-text border-b border-cl-border" role="alert">{fileError}</div>}
 
                 <div className="flex flex-1 min-h-0">
-                    <nav aria-label="Sticker sections" className="flex flex-col items-center gap-1 py-2 px-1.5 border-r border-cl-border overflow-y-auto" style={{ width: 48 }}>
+                    <nav aria-label={i18n.t('Sticker sections')} className="flex flex-col items-center gap-1 py-2 px-1.5 border-r border-cl-border overflow-y-auto" style={{ width: 48 }}>
                         {sections.map(s => (
                             <button
                                 key={s.id}
@@ -354,8 +354,7 @@ export const StickerPicker: React.FC<Props> = ({ anchorRect, token, currentServe
                                             <div className="mt-2">
                                                 <button type="button" onClick={() => void startAdd()} disabled={mineFull}
                                                     className="inline-flex items-center gap-1 rounded-lg bg-cl-lume px-2.5 py-1 text-[12px] font-semibold text-cl-on-lume hover:bg-cl-lume-hi disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cl-lume">
-                                                    <Plus size={13} aria-hidden="true" /> Add a sticker
-                                                </button>
+                                                    <Plus size={13} aria-hidden="true" /> {' '}{i18n.t('Add a sticker')}</button>
                                             </div>
                                         )}
                                     </div>
@@ -374,7 +373,7 @@ export const StickerPicker: React.FC<Props> = ({ anchorRect, token, currentServe
                                                     role="gridcell"
                                                     tabIndex={tabbable ? 0 : -1}
                                                     title={t.hint}
-                                                    aria-label={`Send sticker ${t.hint}`}
+                                                    aria-label={i18n.t('Send sticker {hint}', { hint: t.hint })}
                                                     onClick={() => pick(t)}
                                                     onFocus={() => setFocusKey(t.key)}
                                                     onKeyDown={e => onGridKey(e, t)}
@@ -398,23 +397,19 @@ export const StickerPicker: React.FC<Props> = ({ anchorRect, token, currentServe
                         {showIndexLoading && (
                             <div className="flex items-center gap-2 px-1 py-3 text-[12px] text-cl-faint" role="status">
                                 <span className="h-4 w-4 animate-spin rounded-full border-2 border-cl-border border-t-cl-lume" aria-hidden="true" />
-                                Loading server stickers…
-                            </div>
+                                {i18n.t('Loading server stickers…')}</div>
                         )}
                         {indexState === 'error' && (
                             <div className="flex items-center gap-2 px-1 py-3 text-[12px] text-cl-flash-text" role="alert">
-                                Couldn't load server stickers.
-                                <button type="button" onClick={() => void loadIndex()}
+                                {i18n.t('Couldn\'t load server stickers.')}<button type="button" onClick={() => void loadIndex()}
                                     className="inline-flex items-center gap-1 rounded border border-cl-border px-2 py-0.5 text-cl-text hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cl-lume">
-                                    <RefreshCw size={12} aria-hidden="true" /> Retry
-                                </button>
+                                    <RefreshCw size={12} aria-hidden="true" /> {' '}{i18n.t('Retry')}</button>
                             </div>
                         )}
                         {query.trim() && flat.length === 0 && !showIndexLoading && (
                             <div className="flex flex-col items-center gap-2 py-10 text-[13px] text-cl-faint" role="status">
                                 <StickerIcon size={22} aria-hidden="true" />
-                                No stickers match “{query.trim()}”.
-                            </div>
+                                {i18n.t('No stickers match “{query}”.', { query: query.trim() })}</div>
                         )}
                     </div>
                 </div>

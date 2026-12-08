@@ -20,6 +20,7 @@
 
 // ── Tokens ───────────────────────────────────────────────────────────────────
 
+import * as i18n from '../i18n';
 export const GENERIC_MODIFIERS = ['ctrl', 'alt', 'shift', 'meta'] as const;
 type GenericModifier = typeof GENERIC_MODIFIERS[number];
 
@@ -149,7 +150,7 @@ export function isWindowsPlatform(): boolean { return platformName() === 'win'; 
 export function holdTokenLabel(token: string): string | undefined {
     const t = token.toLowerCase();
     const plat = platformName();
-    if (t === 'meta') return plat === 'win' ? 'Win' : plat === 'mac' ? '⌘' : 'Super';
+    if (t === 'meta') return plat === 'win' ? i18n.t('Win') : plat === 'mac' ? '⌘' : i18n.t('Super');
     if (t === 'metaleft' || t === 'metaright') {
         const side = t === 'metaleft' ? 'Left' : 'Right';
         return `${side} ${plat === 'win' ? 'Win' : plat === 'mac' ? '⌘' : 'Super'}`;
@@ -359,27 +360,27 @@ export function supportFromSetResult(r: { ok: boolean; watching?: boolean; reaso
 
 /** The sentence after "Only works while Cipherline is focused:". */
 const REASON_COPY: Readonly<Record<HoldKeyFocusReason, string>> = {
-    'unsupported-os': 'macOS does not let Cipherline watch keys while another app is in front.',
-    xwayland: 'on this Wayland desktop Cipherline runs through XWayland, which cannot see keys pressed in other windows.',
-    'no-watcher': 'this version of Cipherline cannot watch keys in the background. Updating should fix it.',
-    'unmapped-key': 'this key was set by an older version and cannot be watched in the background. Click the key and press it again.',
-    'wayland-modifier': 'your desktop’s shortcut system cannot use a modifier on its own. Pick a key, or a combo such as Ctrl+Space.',
-    'wayland-mouse': 'your desktop’s shortcut system cannot use mouse buttons. Pick a keyboard key.',
-    'wayland-key': 'your desktop’s shortcut system cannot use this key. Pick a letter, a number or an F key (with Ctrl, Alt or Shift if you like).',
-    'wayland-not-bound': 'your desktop has not allowed this shortcut. Allow it when your desktop asks, or set it in your desktop’s shortcut settings.',
-    failed: 'Cipherline could not watch keys in the background on this system.',
+    get 'unsupported-os'() { return i18n.t('macOS does not let Cipherline watch keys while another app is in front.'); },
+    get xwayland() { return i18n.t('on this Wayland desktop Cipherline runs through XWayland, which cannot see keys pressed in other windows.'); },
+    get 'no-watcher'() { return i18n.t('this version of Cipherline cannot watch keys in the background. Updating should fix it.'); },
+    get 'unmapped-key'() { return i18n.t('this key was set by an older version and cannot be watched in the background. Click the key and press it again.'); },
+    get 'wayland-modifier'() { return i18n.t('your desktop’s shortcut system cannot use a modifier on its own. Pick a key, or a combo such as Ctrl+Space.'); },
+    get 'wayland-mouse'() { return i18n.t('your desktop’s shortcut system cannot use mouse buttons. Pick a keyboard key.'); },
+    get 'wayland-key'() { return i18n.t('your desktop’s shortcut system cannot use this key. Pick a letter, a number or an F key (with Ctrl, Alt or Shift if you like).'); },
+    get 'wayland-not-bound'() { return i18n.t('your desktop has not allowed this shortcut. Allow it when your desktop asks, or set it in your desktop’s shortcut settings.'); },
+    get failed() { return i18n.t('Cipherline could not watch keys in the background on this system.'); },
 };
 
-export const HOLD_KEY_FOCUSED_ONLY_TITLE = 'Only works while Cipherline is focused';
+export const HOLD_KEY_FOCUSED_ONLY_TITLE = i18n.msg('Only works while Cipherline is focused');
 
 /** The settings / keybinds line for a support value, or null when the key works everywhere. */
 export function holdKeyFocusNote(s: HoldKeySupport | null): string | null {
     if (!s || s.status === 'ok') return null;
-    return `${HOLD_KEY_FOCUSED_ONLY_TITLE}: ${REASON_COPY[s.reason]}`;
+    return `${i18n.tDynamic(HOLD_KEY_FOCUSED_ONLY_TITLE)}: ${REASON_COPY[s.reason]}`;
 }
 
 /** Shown (Windows) when the focused game runs as administrator and Cipherline does not. */
-export const ELEVATED_GAME_HINT = 'This game runs as administrator — start Cipherline as administrator too for push to talk to work in it.';
+export const ELEVATED_GAME_HINT = i18n.msg('This game runs as administrator — start Cipherline as administrator too for push to talk to work in it.');
 
 /** Static help line for the push-to-talk row on Windows (the detection needs a call to be running). */
-export const ELEVATED_GAME_HELP = 'If a game runs as administrator, Windows hides your key presses from Cipherline while it is in front: start Cipherline as administrator too.';
+export const ELEVATED_GAME_HELP = i18n.msg('If a game runs as administrator, Windows hides your key presses from Cipherline while it is in front: start Cipherline as administrator too.');

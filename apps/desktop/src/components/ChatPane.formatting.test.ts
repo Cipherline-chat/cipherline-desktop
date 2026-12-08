@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { readEn } from '../test-support/enSource';
 
 /**
  * ChatPane's wiring for message formatting, pinned at the source level (the
@@ -8,7 +9,7 @@ import { join } from 'node:path';
  * components/formatting + components/composer render tests, and the real
  * components are driven in a browser by harness/text-formatting-shots.mjs).
  */
-const src = readFileSync(join(__dirname, 'ChatPane.tsx'), 'utf8');
+const src = readEn(join(__dirname, 'ChatPane.tsx'));
 const textarea = src.slice(src.indexOf('<RichComposer\n'), src.indexOf('{emojiSuggestions.length > 0 && composerEl && ('));
 const body = src.slice(src.indexOf('const renderLeaf = (leaf: string'), src.indexOf('{/* URL embeds'));
 const send = src.slice(src.indexOf('const handleSendAll = async'), src.indexOf('const handleSendAllRef'));
@@ -122,7 +123,7 @@ describe('no HTML pass-through anywhere on the formatting path', () => {
         expect(files.length).toBeGreaterThan(6);
         for (const f of files) {
             // Code only: the doc comments say what is NOT used.
-            const text = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+            const text = readEn(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
             expect(text, f).not.toMatch(/dangerouslySetInnerHTML|\.innerHTML\s*=|insertAdjacentHTML|document\.write/);
         }
     });
@@ -130,11 +131,11 @@ describe('no HTML pass-through anywhere on the formatting path', () => {
 
 describe('previews strip formatting', () => {
     it('conversation list, notification, pinned panel', () => {
-        const dash = readFileSync(join(__dirname, 'Dashboard.tsx'), 'utf8');
+        const dash = readEn(join(__dirname, 'Dashboard.tsx'));
         expect(dash).toContain("text={toPlainText(lastMsg.content.text, { tokens: 'keep' })}");
-        const notif = readFileSync(join(__dirname, '..', 'hooks', 'useNotificationDispatch.ts'), 'utf8');
+        const notif = readEn(join(__dirname, '..', 'hooks', 'useNotificationDispatch.ts'));
         expect(notif).toContain('const displayText = toPlainText(text);');
-        const pinned = readFileSync(join(__dirname, 'PinnedMessagesPanel.tsx'), 'utf8');
+        const pinned = readEn(join(__dirname, 'PinnedMessagesPanel.tsx'));
         expect(pinned).toContain('? toPlainText(msg.content.text)');
     });
 });

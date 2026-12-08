@@ -7,6 +7,7 @@ import { motion } from 'framer-motion';
 import { PresenceIsolation } from './presenceMotion';
 import { ROW_JOIN_FROM, ROW_SHOWN, TILE_JOIN_FROM, CALL_JOIN_S, CALL_EASE_ENTER } from './presenceVariants';
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion';
+import { t } from '../../i18n';
 
 /**
  * The call, as it will look once connected — rendered before the LiveKit room
@@ -185,8 +186,8 @@ export const RingingTile = ({ title, avatarId, userId, isGroup, token }: { title
             <div className="absolute inset-[-10px] z-[0] border border-cl-lume/20 rounded-full animate-[ping_2s_cubic-bezier(0,0,0.2,1)_infinite] pointer-events-none" style={{ animationDelay: '0.5s' }}></div>
         </div>
         <span className={`flex items-center gap-1.5 text-[10px] font-semibold text-cl-muted px-2 py-0.5 rounded-full bg-white/5 truncate max-w-[150px]`}>
-            <span className="truncate max-w-[100px]">{title || 'User'}</span>
-            <span className="text-cl-lume-text tracking-widest uppercase animate-pulse" style={{ fontSize: '9px' }}>Calling...</span>
+            <span className="truncate max-w-[100px]">{title || t('User')}</span>
+            <span className="text-cl-lume-text tracking-widest uppercase animate-pulse" style={{ fontSize: '9px' }}>{t('Calling...')}</span>
         </span>
     </div>
 );

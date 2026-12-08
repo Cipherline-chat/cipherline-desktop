@@ -21,6 +21,7 @@ import { decryptBlob, importKeyFromBase64 } from '../../../utils/crypto';
 import { importedHue, importedInitials } from '../../../utils/importedAuthor';
 import { useEscape } from '../../../hooks/useEscape';
 import { useDismissOnOutsideClick } from '../../../hooks/useDismissOnOutsideClick';
+import { t } from '../../../i18n';
 
 /** One download per avatar file for the life of the window (rows re-render a lot). */
 const avatarUrls = new Map<string, Promise<string | null>>();
@@ -81,7 +82,7 @@ export function ImportedAuthorAvatar({ authorRef, name, avatar, token, size = 40
         <button
             type="button"
             onClick={onClick}
-            aria-label={`About ${name}`}
+            aria-label={t('About {name}', { name })}
             data-imported-author-avatar
             className={`inline-flex shrink-0 rounded-full overflow-hidden p-0 border-0 bg-transparent cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cl-glow)] ${className}`}
             style={{ width: size, height: size }}
@@ -158,12 +159,10 @@ export function UnclaimedAuthorCard({ target, token, onClose, claimSlot }: {
                 </div>
             </div>
             <h2 id="imported-author-card-title" className="mt-3 text-[13px] font-semibold" style={{ color: 'var(--cl-bright)' }}>
-                {isPerson ? 'Not on Cipherline yet' : 'An app, not a person'}
+                {(isPerson ? t('Not on Cipherline yet') : t('An app, not a person'))}
             </h2>
             <p className="mt-1 text-[12.5px] leading-relaxed" style={{ color: 'var(--cl-muted)' }}>
-                {isPerson
-                    ? 'These messages were copied over when this server moved to Cipherline. This person has no Cipherline account linked to them, so they can\'t be messaged, mentioned or added here.'
-                    : 'These messages were posted by a bot or webhook on the old server and copied over when this server moved to Cipherline.'}
+                {(isPerson ? t('These messages were copied over when this server moved to Cipherline. This person has no Cipherline account linked to them, so they can\'t be messaged, mentioned or added here.') : t('These messages were posted by a bot or webhook on the old server and copied over when this server moved to Cipherline.'))}
             </p>
             {claimSlot}
             <div className="mt-3 flex justify-end">
@@ -173,8 +172,7 @@ export function UnclaimedAuthorCard({ target, token, onClose, claimSlot }: {
                     className="text-[12.5px] px-3 py-1.5 rounded-md border focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--cl-glow)]"
                     style={{ borderColor: 'var(--cl-border)', color: 'var(--cl-text)' }}
                 >
-                    Close
-                </button>
+                    {t('Close')}</button>
             </div>
         </div>,
         document.body,

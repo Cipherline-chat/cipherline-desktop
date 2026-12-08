@@ -203,6 +203,7 @@
  "src/utils/integrations/coverImage.ts": 1,
  "src/utils/inviteFriends.ts": 2,
  "src/utils/linkEmbeds/designedThumb.ts": 6,
+ "src/utils/linkEmbeds/musicLinks.ts": 7,
  "src/utils/nativeShareDummy.ts": 2,
  "src/utils/nightDive.ts": 1,
  "src/utils/profileCosmetics.ts": 31,
@@ -221,5 +222,8 @@
  "electron/overlay-glyphs.ts": 3,
  "electron/splash-style.ts": 17,
  "electron/tray.ts": 17,
- "electron/update-applying.ts": 1
+ "electron/update-applying.ts": 1,
+ "src/components/cosmetics/effects/monthOne.ts": 4,
+ "src/components/monthOne/monthOneConfetti.ts": 7,
+ "src/styles/month-one.css": 27
 }

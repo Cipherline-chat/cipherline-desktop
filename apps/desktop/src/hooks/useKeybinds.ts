@@ -2,6 +2,7 @@ import secureLocalStore from '../utils/secureLocalStore';
 import { readGlobalShortcutStatus, type GlobalShortcutStatus } from '../utils/globalShortcutNotice';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { holdComboAsKeybind, holdTokenLabel } from '../utils/holdKeys';
+import { t } from '../i18n';
 
 // ── Bindable actions ──────────────────────────────────────────────────────────
 
@@ -41,28 +42,28 @@ export interface ActionMeta {
 
 export const ACTIONS: ActionMeta[] = [
     // Controls — global shortcuts (work even when Cipherline is not focused)
-    { id: 'toggle-mute',        label: 'Mute / Unmute',            category: 'controls', description: 'Toggle your microphone',                        global: true },
-    { id: 'toggle-deafen',      label: 'Deafen / Undeafen',       category: 'controls', description: 'Toggle deafen (mutes audio from others)',       global: true },
-    { id: 'toggle-camera',      label: 'Camera On / Off',          category: 'controls', description: 'Toggle your camera (during a call)',                          global: true },
-    { id: 'toggle-screenshare', label: 'Screen Share',             category: 'controls', description: 'Open the screen share picker',                  global: true },
-    { id: 'leave-call',         label: 'Leave Call',               category: 'controls', description: 'Leave the current call',                        global: true },
-    { id: 'quick-screenshare',  label: 'Quick Screen Share',       category: 'controls', description: 'Share the active window with audio (default quality)', global: true },
-    { id: 'lock-screen',       label: 'Lock Cipherline',          category: 'controls', description: 'Instantly lock the app (requires your PIN to reopen)', global: true },
+    { id: 'toggle-mute',        get label() { return t('Mute / Unmute'); },            category: 'controls', get description() { return t('Toggle your microphone'); },                        global: true },
+    { id: 'toggle-deafen',      get label() { return t('Deafen / Undeafen'); },       category: 'controls', get description() { return t('Toggle deafen (mutes audio from others)'); },       global: true },
+    { id: 'toggle-camera',      get label() { return t('Camera On / Off'); },          category: 'controls', get description() { return t('Toggle your camera (during a call)'); },                          global: true },
+    { id: 'toggle-screenshare', get label() { return t('Screen Share'); },             category: 'controls', get description() { return t('Open the screen share picker'); },                  global: true },
+    { id: 'leave-call',         get label() { return t('Leave Call'); },               category: 'controls', get description() { return t('Leave the current call'); },                        global: true },
+    { id: 'quick-screenshare',  get label() { return t('Quick Screen Share'); },       category: 'controls', get description() { return t('Share the active window with audio (default quality)'); }, global: true },
+    { id: 'lock-screen',       get label() { return t('Lock Cipherline'); },          category: 'controls', get description() { return t('Instantly lock the app (requires your PIN to reopen)'); }, global: true },
     // Drawing requests — global, but only registered while someone is waiting on an answer
-    { id: 'approve-annotation-request', label: 'Allow drawing request',   category: 'annotation', description: 'Allow the oldest waiting request to draw on your screen or video. Only works while someone is asking to draw on your share', global: true, armedOnly: true },
-    { id: 'decline-annotation-request', label: 'Decline drawing request', category: 'annotation', description: 'Decline the oldest waiting request to draw. Only works while someone is asking to draw on your share', global: true, armedOnly: true },
+    { id: 'approve-annotation-request', get label() { return t('Allow drawing request'); },   category: 'annotation', get description() { return t('Allow the oldest waiting request to draw on your screen or video. Only works while someone is asking to draw on your share'); }, global: true, armedOnly: true },
+    { id: 'decline-annotation-request', get label() { return t('Decline drawing request'); }, category: 'annotation', get description() { return t('Decline the oldest waiting request to draw. Only works while someone is asking to draw on your share'); }, global: true, armedOnly: true },
     // Navigation — local shortcuts (only when Cipherline is focused)
-    { id: 'open-settings',      label: 'Open Settings',            category: 'navigation', description: 'Open the settings panel',                     global: false },
-    { id: 'close-panel',        label: 'Close / Go Back',          category: 'navigation', description: 'Close the current modal or panel (Escape)',   global: false },
-    { id: 'focus-chat-input',   label: 'Focus Chat Input',         category: 'navigation', description: 'Focus the message input box',                 global: false },
-    { id: 'toggle-gif-picker',  label: 'GIF Picker',               category: 'navigation', description: 'Open or close the GIF picker',               global: false },
-    { id: 'toggle-emoji-picker', label: 'Emoji Picker',            category: 'navigation', description: 'Open or close the emoji picker',             global: false },
+    { id: 'open-settings',      get label() { return t('Open Settings'); },            category: 'navigation', get description() { return t('Open the settings panel'); },                     global: false },
+    { id: 'close-panel',        get label() { return t('Close / Go Back'); },          category: 'navigation', get description() { return t('Close the current modal or panel (Escape)'); },   global: false },
+    { id: 'focus-chat-input',   get label() { return t('Focus Chat Input'); },         category: 'navigation', get description() { return t('Focus the message input box'); },                 global: false },
+    { id: 'toggle-gif-picker',  get label() { return t('GIF Picker'); },               category: 'navigation', get description() { return t('Open or close the GIF picker'); },               global: false },
+    { id: 'toggle-emoji-picker', get label() { return t('Emoji Picker'); },            category: 'navigation', get description() { return t('Open or close the emoji picker'); },             global: false },
 ];
 
 export const ACTION_CATEGORIES: { id: ActionCategory; label: string; hint: string }[] = [
-    { id: 'controls',   label: 'Controls',   hint: 'Work even when Cipherline is in the background' },
-    { id: 'annotation', label: 'Drawing requests', hint: 'Work even when Cipherline is in the background, but only while someone is asking to draw on your share. The keys are left alone the rest of the time.' },
-    { id: 'navigation', label: 'Navigation',  hint: 'Only work when Cipherline is focused' },
+    { id: 'controls',   get label() { return t('Controls'); },   get hint() { return t('Work even when Cipherline is in the background'); } },
+    { id: 'annotation', get label() { return t('Drawing requests'); }, get hint() { return t('Work even when Cipherline is in the background, but only while someone is asking to draw on your share. The keys are left alone the rest of the time.'); } },
+    { id: 'navigation', get label() { return t('Navigation'); },  get hint() { return t('Only work when Cipherline is focused'); } },
 ];
 
 /** Set of action IDs that should be registered as Electron global shortcuts. */
@@ -136,7 +137,7 @@ export function eventToCombo(e: KeyboardEvent): KeyCombo {
 
 /** Pretty-print a combo for display. */
 export function formatCombo(combo: KeyCombo): string {
-    if (!combo) return 'None';
+    if (!combo) return t('None');
     return combo
         .split('+')
         .map(part => {

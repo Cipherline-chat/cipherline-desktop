@@ -6,7 +6,7 @@ import { Permissions } from '../permissions';
 import { BLUEPRINT_FEATURE_TAGS } from './capabilities';
 import { BLUEPRINT_SCHEMA } from './types';
 
-const ref = { type: 'string', pattern: '^[rkcami]:[a-z0-9][a-z0-9-]{0,63}$' };
+const ref = { type: 'string', pattern: '^[rkcamid]:[a-z0-9][a-z0-9-]{0,63}$' };
 const perm = { enum: Object.keys(Permissions) };
 const perms = { type: 'array', items: perm, uniqueItems: true };
 const override = {
@@ -46,12 +46,12 @@ export const BLUEPRINT_JSON_SCHEMA = {
                     type: 'array', maxItems: 250,
                     items: {
                         type: 'object', additionalProperties: false, required: ['ref', 'name', 'color', 'hoisted', 'mentionable', 'permissions', 'position'],
-                        properties: { ref, name: { type: 'string', minLength: 1, maxLength: 50 }, color: { type: ['string', 'null'], pattern: '^#[0-9a-fA-F]{6}$' }, hoisted: { type: 'boolean' }, mentionable: { type: 'boolean' }, permissions: perms, position: { type: 'integer', minimum: 1 }, icon_emoji: { type: ['string', 'null'], maxLength: 64 } },
+                        properties: { ref, name: { type: 'string', minLength: 1, maxLength: 50 }, color: { type: ['string', 'null'], pattern: '^#[0-9a-fA-F]{6}$' }, hoisted: { type: 'boolean' }, mentionable: { type: 'boolean' }, permissions: perms, position: { type: 'integer', minimum: 1 }, icon_emoji: { type: ['string', 'null'], maxLength: 64 }, secondary_color: { type: ['string', 'null'], pattern: '^#[0-9a-fA-F]{6}$' } },
                     },
                 },
                 categories: {
                     type: 'array', maxItems: 100,
-                    items: { type: 'object', additionalProperties: false, required: ['ref', 'name', 'kind', 'position', 'overrides'], properties: { ref, name: { type: 'string', minLength: 1, maxLength: 50 }, kind: { enum: ['text', 'huddle'] }, position: { type: 'integer', minimum: 0 }, overrides: { type: 'array', items: override }, parent: { oneOf: [ref, { type: 'null' }] } } },
+                    items: { type: 'object', additionalProperties: false, required: ['ref', 'name', 'kind', 'position', 'overrides'], properties: { ref, name: { type: 'string', minLength: 1, maxLength: 50 }, kind: { enum: ['text', 'huddle'] }, position: { type: 'integer', minimum: 0 }, overrides: { type: 'array', items: override }, parent: { oneOf: [ref, { type: 'null' }] }, icon_name: { type: ['string', 'null'] }, header_style: { enum: ['label', 'header', 'pill', 'text', null] }, header_color: { type: ['string', 'null'], pattern: '^#[0-9a-fA-F]{6}$' } } },
                 },
                 channels: {
                     type: 'array', maxItems: 500,
@@ -60,7 +60,11 @@ export const BLUEPRINT_JSON_SCHEMA = {
                         properties: { ref, name: { type: 'string', minLength: 1, maxLength: 50 }, kind: { enum: ['text', 'huddle'] }, category: { oneOf: [ref, { type: 'null' }] }, position: { type: 'integer', minimum: 0 }, topic: { type: ['string', 'null'], maxLength: 500 }, icon_name: { type: ['string', 'null'] }, slowmode_seconds: { type: 'integer', minimum: 0 }, age_restricted: { type: 'boolean' }, member_limit: { type: ['integer', 'null'], minimum: 1, maximum: 99 }, overrides: { type: 'array', items: override } },
                     },
                 },
-                dividers: { type: 'array' }, layout: {},
+                dividers: {
+                    type: 'array', maxItems: 100,
+                    items: { type: 'object', additionalProperties: false, required: ['ref', 'category', 'style'], properties: { ref, category: { oneOf: [ref, { type: 'null' }] }, style: { enum: ['label', 'header', 'pill', 'text', 'line', 'dots', 'space'] }, label: { type: ['string', 'null'], maxLength: 32 }, color: { type: ['string', 'null'], pattern: '^#[0-9a-fA-F]{6}$' }, list: { enum: ['text', 'calls'] }, before: { oneOf: [ref, { type: 'null' }] }, position: { type: 'integer' } } },
+                },
+                layout: {},
             },
         },
         safety: {

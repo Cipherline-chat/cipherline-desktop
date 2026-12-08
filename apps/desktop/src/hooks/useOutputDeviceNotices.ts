@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useToast } from '../contexts/ToastContext';
 import { setOutputDeviceFailureHandler } from '../utils/audioOutput';
+import { t } from '../i18n';
 
 /**
  * Session-long toast for a rejected output-device (`setSinkId`) switch.
@@ -21,8 +22,8 @@ export function useOutputDeviceNotices(): void {
         setOutputDeviceFailureHandler(() => {
             toast.push({
                 kind: 'warning',
-                title: 'Speaker switch failed',
-                message: "Couldn't route audio to your selected output device - falling back to the system default.",
+                title: t('Speaker switch failed'),
+                message: t('Couldn\'t route audio to your selected output device - falling back to the system default.'),
             });
         });
         return () => setOutputDeviceFailureHandler(null);

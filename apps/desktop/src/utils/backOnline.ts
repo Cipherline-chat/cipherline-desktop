@@ -13,6 +13,7 @@
  */
 
 /** Offline at least this long before the return is worth a note. */
+import { t } from '../i18n';
 export const BACK_ONLINE_MIN_OFFLINE_MS = 2 * 60 * 1000;
 /** Never two notes closer together than this. */
 export const BACK_ONLINE_MIN_GAP_MS = 10 * 60 * 1000;
@@ -53,9 +54,9 @@ export function createBackOnlineTracker(
 /** "2 minutes", "47 minutes", "3 hours": rounded, never in seconds. */
 export function formatOutage(ms: number): string {
     const minutes = Math.max(1, Math.round(ms / 60_000));
-    if (minutes < 90) return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
+    if (minutes < 90) return t('{minutes, plural, one {# minute} other {# minutes}}', { minutes });
     const hours = Math.round(minutes / 60);
-    if (hours < 48) return `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
+    if (hours < 48) return t('{hours, plural, one {# hour} other {# hours}}', { hours });
     const days = Math.round(hours / 24);
-    return `${days} days`;
+    return t('{days} days', { days });
 }

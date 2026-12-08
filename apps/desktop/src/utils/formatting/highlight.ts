@@ -1,3 +1,4 @@
+/* i18n-ignore-file — language keywords and token classes, not copy */
 /**
  * A small, in-house syntax highlighter for fenced code blocks.
  *

@@ -2,6 +2,7 @@ import React from 'react';
 import { AlertCircle, AlertTriangle, CheckCircle2, Download, Loader2, RotateCw } from 'lucide-react';
 import type { ImportPillModel } from './importPillModel';
 import '../../../styles/discord-import-pill.css';
+import { t } from '../../../i18n';
 
 /**
  * The background Discord import's pill, centred in the title bar
@@ -38,7 +39,7 @@ export const ImportPill: React.FC<ImportPillProps> = ({ model: m, onClick, title
             data-testid="import-pill"
             data-tone={m.tone}
             onClick={onClick}
-            aria-label={`${m.label}. Open the import`}
+            aria-label={t('{mLabel}. Open the import', { mLabel: m.label })}
             title={title}
         >
             {m.percent !== null && (

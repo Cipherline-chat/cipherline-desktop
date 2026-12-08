@@ -26,6 +26,7 @@ import {
     type IntervalChangePreview,
     type PlanIntervalStatus,
 } from '@cipherline/shared';
+import { t } from '../../i18n';
 
 export interface IntervalPrice { amount: number; currency: string }
 export type IntervalPrices = Partial<Record<BillingInterval, IntervalPrice>>;
@@ -72,7 +73,8 @@ export function yearlySavingsBadge(prices: IntervalPrices): string | null {
 
 export interface IntervalOption {
     interval: BillingInterval;
-    label: 'Monthly' | 'Yearly';
+    /** 'Monthly' / 'Yearly' in the app language. */
+    label: string;
     /** "$2.50/mo" or "$30.00/yr" (tax is stated once, in the quote line below). */
     priceLabel: string;
     badge: string | null;
@@ -85,7 +87,7 @@ export function intervalOptions(prices: IntervalPrices): IntervalOption[] {
         const p = quoteFor(interval, prices);
         return {
             interval,
-            label: interval === 'year' ? 'Yearly' : 'Monthly',
+            label: interval === 'year' ? t('Yearly') : t('Monthly'),
             priceLabel: formatPlanPrice(p.amount, p.currency, { period: intervalPeriod(interval), tax: false }),
             badge: interval === 'year' ? badge : null,
         };
@@ -103,7 +105,7 @@ export function currentInterval(s: PlanIntervalView | null | undefined): Billing
 
 /** "billed yearly" / "billed monthly" (monthly only when we already say something about yearly). */
 export function billedLabel(interval: BillingInterval): string {
-    return interval === 'year' ? 'billed yearly' : 'billed monthly';
+    return interval === 'year' ? t('billed yearly') : t('billed monthly');
 }
 
 /** Plan name line: "Cipherline Pro, billed yearly". Monthly stays "Cipherline Pro" (unchanged). */
@@ -129,7 +131,7 @@ export function canSwitchInterval(s: {
 }
 
 export function switchActionLabel(current: BillingInterval): string {
-    return current === 'year' ? 'Switch to monthly' : 'Switch to yearly';
+    return current === 'year' ? t('Switch to monthly') : t('Switch to yearly');
 }
 
 export function targetInterval(current: BillingInterval): BillingInterval {
@@ -173,20 +175,20 @@ export function switchConfirmCopy(input: {
         const today = formatMoney(preview.amount_due_now, preview.currency);
         const yearly = formatPlanPrice(preview.new_price, preview.currency, { period: 'yr' });
         return {
-            title: 'Switch to yearly billing?',
+            title: t('Switch to yearly billing?'),
             lines: [
                 `You'll be charged ${today} today (prorated credit for the unused part of this month applied), then ${yearly} from ${date}.${keep}`,
             ],
-            confirmLabel: `Switch and pay ${today}`,
+            confirmLabel: t('Switch and pay {today}', { today }),
         };
     }
     if (preview.interval !== 'month' || !date) return null;
     return {
-        title: 'Switch to monthly billing?',
+        title: t('Switch to monthly billing?'),
         lines: [
             `Your plan switches to monthly on ${date} (the end of the year you've paid for). Nothing changes today and there is no refund.${keep}`,
         ],
-        confirmLabel: 'Switch to monthly',
+        confirmLabel: t('Switch to monthly'),
     };
 }
 
@@ -194,7 +196,7 @@ export function switchConfirmCopy(input: {
 export function pendingSwitchLine(s: PlanIntervalView | null | undefined): string | null {
     if (!s?.pending_interval) return null;
     const date = formatSwitchDate(s.pending_interval_at);
-    return `Switches to ${intervalAdverbLower(s.pending_interval)} on ${date ?? 'the end of your paid period'}.`;
+    return t('Switches to {pending_interval} on {value}.', { pending_interval: intervalAdverbLower(s.pending_interval), value: date ?? 'the end of your paid period' });
 }
 
 function intervalAdverbLower(i: BillingInterval): string {
@@ -209,16 +211,16 @@ export function switchResultMessage(
 ): string {
     if (kind === 'undo') {
         return r.pending_interval
-            ? `Your switch to ${intervalAdverbLower(r.pending_interval)} is still scheduled. Please try again.`
-            : `Switch cancelled. You stay on ${r.plan_interval === 'year' ? 'yearly' : 'monthly'} billing.`;
+            ? t('Your switch to {pending_interval} is still scheduled. Please try again.', { pending_interval: intervalAdverbLower(r.pending_interval) })
+            : (r.plan_interval === 'year' ? t('Switch cancelled. You stay on yearly billing.') : t('Switch cancelled. You stay on monthly billing.'));
     }
-    if (requested === 'year' && r.plan_interval === 'year') return 'You are now on yearly billing.';
+    if (requested === 'year' && r.plan_interval === 'year') return t('You are now on yearly billing.');
     if (requested === 'month' && r.pending_interval === 'month') {
         const d = formatSwitchDate(r.pending_interval_at);
-        return `Done. Your plan switches to monthly on ${d ?? 'the end of your paid year'}.`;
+        return t('Done. Your plan switches to monthly on {value}.', { value: d ?? 'the end of your paid year' });
     }
-    if (requested === 'month' && r.plan_interval === 'month') return 'You are now on monthly billing.';
-    return 'Your billing interval was updated.';
+    if (requested === 'month' && r.plan_interval === 'month') return t('You are now on monthly billing.');
+    return t('Your billing interval was updated.');
 }
 
 /** Upsell suffix for a not-yet-subscribed user: "$30.00/yr + tax" / "$49.99/yr + tax (2 months free)". Null when yearly isn't offered. */

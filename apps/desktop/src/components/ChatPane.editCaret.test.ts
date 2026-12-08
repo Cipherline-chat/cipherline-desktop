@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readEn } from '../test-support/enSource';
 
 /*
  * The caret behaviour itself (RichComposer.placeCaretAtEnd: caret to the end,
@@ -13,7 +13,7 @@ import { join } from 'node:path';
  * request the end-of-text caret.
  */
 describe('ChatPane edit entry points all place the caret at the end', () => {
-    const src = readFileSync(join(__dirname, 'ChatPane.tsx'), 'utf8');
+    const src = readEn(join(__dirname, 'ChatPane.tsx'));
     const startEdit = src.slice(src.indexOf('const startEdit = (msg: any)'), src.indexOf('const cancelEdit = () =>'));
 
     it('startEdit requests the end-of-text caret', () => {

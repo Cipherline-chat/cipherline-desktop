@@ -54,6 +54,7 @@ import { GifPlayer } from '../GifPlayer';
 import { isSameSite } from '../../utils/linkEmbeds/sameSite';
 import { LinkFallbackCard } from './LinkFallbackCard';
 import type { MediaCopyState } from './useEmbedMediaCopy';
+import { t } from '../../i18n';
 
 type State = { phase: 'idle' } | { phase: 'ready'; src: string } | { phase: 'error' };
 
@@ -129,7 +130,7 @@ export const GifLoopEmbed: React.FC<{ url: string; sender?: GifLoopSender }> = (
     const poster = sender?.thumbUrl ?? null;
     // Nothing that can play here, or it failed: the sender's picture, else the visible link card (never nothing).
     if ((!copy && (!link && !generic)) || (!copy && !mediaHost) || shown.phase === 'error') {
-        if (!poster) return <LinkFallbackCard url={url} reason={shown.phase === 'error' ? "Couldn't play this GIF" : undefined} />;
+        if (!poster) return <LinkFallbackCard url={url} reason={shown.phase === 'error' ? t('Couldn\'t play this GIF') : undefined} />;
         return (
             <div className="mt-2 cl-gif" data-embed="gif-loop" data-picture="real" data-embed-rendered="media" data-copy={copy ? (copy.failed ? 'failed' : 'loading') : undefined}>
                 <img src={poster} alt="" draggable={false} decoding="async" data-gif-poster="true"
@@ -168,7 +169,7 @@ export const GifLoopEmbed: React.FC<{ url: string; sender?: GifLoopSender }> = (
             >
                 {posterImg}
                 <ImageIcon className="w-5 h-5" style={{ opacity: 0.6, ...over }} />
-                <span style={{ fontSize: 12, ...over }}>Load GIF</span>
+                <span style={{ fontSize: 12, ...over }}>{t('Load GIF')}</span>
                 <span style={{ fontSize: 10, opacity: 0.6, ...over }}>{mediaHost}</span>
             </button>
         );

@@ -24,6 +24,7 @@
  */
 import { secureLocalStore } from './secureLocalStore';
 import type { TrustLevel } from './contactTrust';
+import { msg } from '../i18n';
 
 export const SAFETY_HINT_DONE_PREFIX = 'cipherline_safety_hint_done_';
 /** Same-window change event, so the card closes the moment anything marks the hint done. */
@@ -36,11 +37,11 @@ export const HINT_QUIET_START_MS = 60_000;
 /** On screen this long counts as seen: the hint is then done even if the card is just left there. */
 export const HINT_SEEN_MS = 4_000;
 
-export const SAFETY_HINT_TITLE = 'Make sure it’s really them';
+export const SAFETY_HINT_TITLE = msg('Make sure it’s really them');
 export const safetyHintBody = (name: string) =>
     `Compare safety numbers with ${name} once, in person or on a call. If they match, nobody is sitting in the middle.`;
-export const SAFETY_HINT_PRIMARY = 'Compare now';
-export const SAFETY_HINT_SECONDARY = 'Not now';
+export const SAFETY_HINT_PRIMARY = msg('Compare now');
+export const SAFETY_HINT_SECONDARY = msg('Not now');
 
 export interface HintFacts {
     /** A real 1:1 DM: not a group, not a server channel. */

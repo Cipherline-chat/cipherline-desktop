@@ -16,8 +16,9 @@ import { DialogHeader, DialogBody, DialogFooter, DialogError, DialogText } from 
 import { DialogStack, DialogNote } from '../../dialog/DialogExtras';
 import { formatLongMonthDayYear } from '../../../utils/messageTimeFormat';
 import type { DiscordLinkHook } from '../../../hooks/useDiscordLink';
+import * as i18n from '../../../i18n';
 
-const TITLE = 'Your Discord link was moved';
+const TITLE = i18n.msg('Your Discord link was moved');
 
 export const DiscordLinkMovedNotice: React.FC<{ link: DiscordLinkHook }> = ({ link }) => {
     const [busy, setBusy] = useState(false);
@@ -30,7 +31,7 @@ export const DiscordLinkMovedNotice: React.FC<{ link: DiscordLinkHook }> = ({ li
     useEffect(() => {
         if (!at) return;
         const pull = () => {
-            const d = document.querySelector<HTMLElement>(`[role="dialog"][aria-label="${TITLE}"]`);
+            const d = document.querySelector<HTMLElement>(`[role="dialog"][aria-label="${i18n.tDynamic(TITLE)}"]`);
             if (d && !d.contains(document.activeElement)) d.querySelector<HTMLButtonElement>('button')?.focus();
         };
         const t = window.setTimeout(pull, 50);
@@ -49,21 +50,16 @@ export const DiscordLinkMovedNotice: React.FC<{ link: DiscordLinkHook }> = ({ li
     };
 
     return (
-        <ClModal open onClose={() => void ok()} width={460} label={TITLE}>
-            <DialogHeader icon={<Unlink size={18} strokeWidth={2.2} />} title={TITLE} subtitle={when ? `On ${when}` : undefined} />
+        <ClModal open onClose={() => void ok()} width={460} label={i18n.tDynamic(TITLE)}>
+            <DialogHeader icon={<Unlink size={18} strokeWidth={2.2} />} title={i18n.tDynamic(TITLE)} subtitle={when ? i18n.t('On {when}', { when }) : undefined} />
             <DialogBody>
                 <DialogStack>
                     <DialogText>
-                        The Discord account that was linked here is now linked to <b>another Cipherline account</b>. Someone signed in to
-                        that Discord account there and chose to move it.
-                    </DialogText>
+                        {i18n.tx('The Discord account that was linked here is now linked to <b>another Cipherline account</b>. Someone signed in to that Discord account there and chose to move it.', undefined, { b: (chunks) => <b>{chunks}</b> })}</DialogText>
                     <DialogText>
-                        Imported Discord messages it claimed no longer show as you.
-                    </DialogText>
+                        {i18n.t('Imported Discord messages it claimed no longer show as you.')}</DialogText>
                     <DialogNote tone="info">
-                        Not you? Change your Discord password, then link Discord again from Settings, Profile, Discord to move it back.
-                        A Discord account can move once a day.
-                    </DialogNote>
+                        {i18n.t('Not you? Change your Discord password, then link Discord again from Settings, Activity & Style, Discord to move it back. A Discord account can move once a day.')}</DialogNote>
                 </DialogStack>
             </DialogBody>
             {link.error && <DialogError>{link.error}</DialogError>}

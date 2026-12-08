@@ -9,14 +9,15 @@
 import { AUTOMATION_LIMITS, isValidTimeZone, nextScheduleRun, nextScheduleRuns, scheduleProblem } from '@cipherline/shared';
 import { formatDateTime } from '../../../utils/a11y/timeFormat';
 import { mapAutomationError, type AutoError } from './automationsModel';
+import * as i18n from '../../../i18n';
 
 export type Repeat = 'none' | 'daily' | 'weekdays' | 'weekly' | 'monthly';
 export const REPEAT_OPTIONS: ReadonlyArray<{ value: Repeat; label: string }> = [
-    { value: 'none', label: 'Once' }, { value: 'daily', label: 'Every day' }, { value: 'weekdays', label: 'Weekdays' }, { value: 'weekly', label: 'Every week' }, { value: 'monthly', label: 'Every month' },
+    { value: 'none', get label() { return i18n.t('Once'); } }, { value: 'daily', get label() { return i18n.t('Every day'); } }, { value: 'weekdays', get label() { return i18n.t('Weekdays'); } }, { value: 'weekly', get label() { return i18n.t('Every week'); } }, { value: 'monthly', get label() { return i18n.t('Every month'); } },
 ];
 export const WEEKDAYS: ReadonlyArray<{ n: number; short: string; long: string }> = [
-    { n: 1, short: 'Mon', long: 'Monday' }, { n: 2, short: 'Tue', long: 'Tuesday' }, { n: 3, short: 'Wed', long: 'Wednesday' }, { n: 4, short: 'Thu', long: 'Thursday' },
-    { n: 5, short: 'Fri', long: 'Friday' }, { n: 6, short: 'Sat', long: 'Saturday' }, { n: 0, short: 'Sun', long: 'Sunday' },
+    { n: 1, get short() { return i18n.t('Mon'); }, get long() { return i18n.t('Monday'); } }, { n: 2, get short() { return i18n.t('Tue'); }, get long() { return i18n.t('Tuesday'); } }, { n: 3, get short() { return i18n.t('Wed'); }, get long() { return i18n.t('Wednesday'); } }, { n: 4, get short() { return i18n.t('Thu'); }, get long() { return i18n.t('Thursday'); } },
+    { n: 5, get short() { return i18n.t('Fri'); }, get long() { return i18n.t('Friday'); } }, { n: 6, get short() { return i18n.t('Sat'); }, get long() { return i18n.t('Saturday'); } }, { n: 0, get short() { return i18n.t('Sun'); }, get long() { return i18n.t('Sunday'); } },
 ];
 
 export interface ScheduleDraft {
@@ -131,18 +132,18 @@ export function resolveOnce(date: string, time: string, tz: string): OnceResolve
 /** Everything that stops "Schedule", as sentences. Empty = ready. */
 export function scheduleProblems(d: ScheduleDraft, now: Date = new Date()): string[] {
     const out: string[] = [];
-    if (!isValidTimeZone(d.tz)) { out.push('Choose a time zone.'); return out; }
-    if (!timeParts(d.time)) out.push('Choose a time like 09:00.');
-    if (!dateParts(d.date)) out.push('Choose a date.');
+    if (!isValidTimeZone(d.tz)) { out.push(i18n.t('Choose a time zone.')); return out; }
+    if (!timeParts(d.time)) out.push(i18n.t('Choose a time like 09:00.'));
+    if (!dateParts(d.date)) out.push(i18n.t('Choose a date.'));
     if (out.length) return out;
-    if (d.repeat === 'weekly' && !d.weekdays.length) out.push('Choose at least one day of the week.');
-    if (d.repeat === 'monthly' && !(d.dom >= 1 && d.dom <= 28)) out.push('Choose a day of the month from 1 to 28.');
+    if (d.repeat === 'weekly' && !d.weekdays.length) out.push(i18n.t('Choose at least one day of the week.'));
+    if (d.repeat === 'monthly' && !(d.dom >= 1 && d.dom <= 28)) out.push(i18n.t('Choose a day of the month from 1 to 28.'));
     if (out.length) return out;
     const first = firstOccurrences(d, now, 1)[0];
     if (!first) { out.push(d.repeat === 'none' ? 'That time is not a real time in that zone.' : 'That schedule never runs.'); return out; }
     if (d.repeat === 'none') {
-        if (first.getTime() < now.getTime() + 60_000) out.push('Choose a time at least a minute from now.');
-        if (first.getTime() > now.getTime() + AUTOMATION_LIMITS.scheduledMaxAheadDays * 86_400_000) out.push('A message can be scheduled at most a year ahead.');
+        if (first.getTime() < now.getTime() + 60_000) out.push(i18n.t('Choose a time at least a minute from now.'));
+        if (first.getTime() > now.getTime() + AUTOMATION_LIMITS.scheduledMaxAheadDays * 86_400_000) out.push(i18n.t('A message can be scheduled at most a year ahead.'));
     } else { const cron = cronFor(d); const p = cron ? scheduleProblem(cron, d.tz) : 'Choose how often.'; if (p) out.push(p.charAt(0).toUpperCase() + p.slice(1) + '.'); }
     return out;
 }
@@ -217,7 +218,7 @@ export function toItems(list: SchedList, now: Date = new Date()): SchedItem[] {
     const items: SchedItem[] = [];
     for (const m of list.messages) {
         if (m.series_id) continue;
-        items.push({ id: m.id, kind: 'once', channel_id: m.channel_id, next: new Date(m.release_at), label: 'One-time message', failed: m.status === 'failed', released: m.status === 'released', created_by: m.created_by, automations: m.automations ?? [] });
+        items.push({ id: m.id, kind: 'once', channel_id: m.channel_id, next: new Date(m.release_at), label: i18n.t('One-time message'), failed: m.status === 'failed', released: m.status === 'released', created_by: m.created_by, automations: m.automations ?? [] });
     }
     for (const s of list.series) {
         const times = (pendingBy.get(s.id) ?? []).sort((a, b) => a.getTime() - b.getTime());
@@ -237,7 +238,7 @@ export function scheduledTitle(card: { title?: string; body?: string } | null | 
     const t = (card?.title ?? '').replace(/\s+/g, ' ').trim();
     if (t) return clip(t);
     const b = (card?.body ?? '').replace(/\s+/g, ' ').trim();
-    return b ? clip(b) : 'Scheduled message';
+    return b ? clip(b) : i18n.t('Scheduled message');
 }
 
 /**
@@ -247,14 +248,14 @@ export function scheduledTitle(card: { title?: string; body?: string } | null | 
  */
 export function scheduledChoiceLabel(card: { title?: string; body?: string } | null | undefined, channel: string, when: string): string {
     const named = card ? scheduledTitle(card) : '';
-    const title = named && named !== 'Scheduled message' ? named : 'Untitled message';
+    const title = named && named !== 'Scheduled message' ? named : i18n.t('Untitled message');
     return `${title} \u00b7 ${channel} \u00b7 ${when}`;
 }
 
 /** The line under a row that an automation posts: "From automation: Weekly rules". Empty when none does. */
 export function fromAutomationLine(refs: readonly SchedAutomationRef[] | undefined): string | null {
     const names = (refs ?? []).map(r => r.name).filter(Boolean);
-    return names.length ? `From automation: ${names.join(', ')}` : null;
+    return names.length ? i18n.t('From automation: {names}', { names: names.join(', ') }) : null;
 }
 
 /** What cancelling will break: plain words for the confirm, or null when nothing posts it. */
@@ -287,25 +288,25 @@ export function describeCron(cron: string, tz: string): string {
 // ── Errors ──────────────────────────────────────────────────────────────────────────────────────────
 
 const SCHED_WORD: Record<string, string> = {
-    RELEASE_IN_PAST: 'That time is too soon. Choose a time at least a minute from now.',
-    RELEASE_TOO_FAR: 'A message can be scheduled at most a year ahead.',
-    NOT_A_RUN_TIME: 'The server did not agree with that schedule. Check the time zone and try again.',
-    SCHEDULE: 'That schedule is not valid.',
-    ONE_OFF_NEEDS_ONE: 'A one-time message has exactly one time.',
-    SCHEDULE_CAP: 'This server already has the most scheduled messages it can have. Cancel one first.',
-    MIGRATION_PENDING: "Scheduled messages aren't switched on for this server yet. Nothing was saved.",
+    get RELEASE_IN_PAST() { return i18n.t('That time is too soon. Choose a time at least a minute from now.'); },
+    get RELEASE_TOO_FAR() { return i18n.t('A message can be scheduled at most a year ahead.'); },
+    get NOT_A_RUN_TIME() { return i18n.t('The server did not agree with that schedule. Check the time zone and try again.'); },
+    get SCHEDULE() { return i18n.t('That schedule is not valid.'); },
+    get ONE_OFF_NEEDS_ONE() { return i18n.t('A one-time message has exactly one time.'); },
+    get SCHEDULE_CAP() { return i18n.t('This server already has the most scheduled messages it can have. Cancel one first.'); },
+    get MIGRATION_PENDING() { return i18n.t('Scheduled messages aren\'t switched on for this server yet. Nothing was saved.'); },
 };
 export function mapScheduleError(e: unknown): AutoError {
     const r = (e as { response?: { status?: number; data?: { code?: string; message?: string } } })?.response;
     const code = r?.data?.code ?? '';
     if (code && SCHED_WORD[code]) return { kind: code === 'SCHEDULE_CAP' ? 'cap' : code === 'MIGRATION_PENDING' ? 'pending' : 'invalid', code, message: code === 'SCHEDULE' && r?.data?.message ? r.data.message : SCHED_WORD[code] };
-    if (r?.status === 404) return { kind: 'not_found', code: 'NOT_FOUND', message: 'That scheduled message is gone. The list has been refreshed.' };
-    if (r?.status === 403) return { kind: 'forbidden', code: 'FORBIDDEN', message: 'You cannot post in that channel, so you cannot schedule a message there.' };
-    return mapAutomationError(e, 'The message did not schedule. Check your connection and try again.');
+    if (r?.status === 404) return { kind: 'not_found', code: 'NOT_FOUND', message: i18n.t('That scheduled message is gone. The list has been refreshed.') };
+    if (r?.status === 403) return { kind: 'forbidden', code: 'FORBIDDEN', message: i18n.t('You cannot post in that channel, so you cannot schedule a message there.') };
+    return mapAutomationError(e, i18n.t('The message did not schedule. Check your connection and try again.'));
 }
 
 export const FAILURE_WORD: Record<string, string> = {
-    SENDER_DEVICE_GONE: 'The device that wrote it was removed, so it could not be posted.',
-    SENDER_LOST_PERMISSION: 'The author can no longer post in that channel, so it could not be posted.',
+    get SENDER_DEVICE_GONE() { return i18n.t('The device that wrote it was removed, so it could not be posted.'); },
+    get SENDER_LOST_PERMISSION() { return i18n.t('The author can no longer post in that channel, so it could not be posted.'); },
 };
-export const failureWords = (code: string | null | undefined): string => (code ? (FAILURE_WORD[code] ?? 'It could not be posted.') : 'It could not be posted.');
+export const failureWords = (code: string | null | undefined): string => (code ? (FAILURE_WORD[code] ?? i18n.t('It could not be posted.')) : i18n.t('It could not be posted.'));

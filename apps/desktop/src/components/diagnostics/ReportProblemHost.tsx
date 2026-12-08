@@ -18,6 +18,7 @@ import {
 } from '../../utils/diagnostics/autoSend';
 import { ReportProblemModal } from './ReportProblemModal';
 import { CrashPrompt } from './CrashPrompt';
+import * as i18n from '../../i18n';
 
 /** Wait this long after sign-in before touching crash records — startup first. */
 const BOOT_DELAY_MS = 4_000;
@@ -71,7 +72,8 @@ export const ReportProblemHost: React.FC = () => {
 
     const autoSend = useCallback(async (uid: string, tok: string, pending: PendingCrashEntry[]) => {
         const plan = planAutoSend({ enabled: true, signedIn: true, pending, log: readAutoSendLog(uid), now: Date.now(), currentVersion: APP_VERSION });
-        if (plan.duplicates.length) await api?.diagClearPendingCrashes?.(plan.duplicates.map(p => p.signature)).catch(() => {});
+        const drop = [...plan.duplicates, ...plan.quiet];
+        if (drop.length) await api?.diagClearPendingCrashes?.(drop.map(p => p.signature)).catch(() => {});
         if (!plan.send.length) return;
         const prepared = await prepareReportInputs(liveRef.current);
         let sent = 0;
@@ -88,12 +90,12 @@ export const ReportProblemHost: React.FC = () => {
         if (sent > 0) {
             toast.push({
                 kind: 'info',
-                title: sent > 1 ? 'Crash reports sent' : 'Crash report sent',
+                title: i18n.t('{sent, plural, one {Crash report sent} other {Crash reports sent}}', { sent }),
                 // A handled GPU restart (graphics driver reset) is a crash
                 // record, but the app never closed — say what happened.
                 message: sentClosed > 0
-                    ? 'Cipherline closed unexpectedly last time, so a crash report was sent automatically. You can turn this off in Settings → Advanced.'
-                    : 'A graphics driver reset during your last session was reported automatically. You can turn this off in Settings → Advanced.',
+                    ? i18n.t('Cipherline closed unexpectedly last time, so a crash report was sent automatically. You can turn this off in Settings → Advanced.')
+                    : i18n.t('A graphics driver reset during your last session was reported automatically. You can turn this off in Settings → Advanced.'),
                 durationMs: 7000,
             });
         }

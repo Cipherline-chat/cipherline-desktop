@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { publishIdentityBundle, isRetryableUploadError } from '../utils/keyBundleUpload';
+import { t } from '../i18n';
 
 /**
  * Ensures the device's Signal key bundle is uploaded to the server on every
@@ -48,7 +49,7 @@ export function useKeyBundleSync(): { bundleReady: boolean; bundleError: string 
                     return; // Success — exit retry loop
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
                 } catch (err: any) {
-                    const msg = err?.response?.data?.message || err?.message || 'Unknown error';
+                    const msg = err?.response?.data?.message || err?.message || t('Unknown error');
                     console.error(`[E2EE] Key bundle sync: attempt ${attempt} failed —`, msg);
 
                     // A 4xx is the server's settled answer about this body;
@@ -58,7 +59,7 @@ export function useKeyBundleSync(): { bundleReady: boolean; bundleError: string 
                         await new Promise(r => setTimeout(r, 1000 * Math.pow(2, attempt - 1)));
                     } else {
                         console.error(`[E2EE] Key bundle sync: gave up after attempt ${attempt}`);
-                        setBundleError(`Key bundle upload failed: ${msg}`);
+                        setBundleError(t('Key bundle upload failed: {msg}', { msg }));
                         // Still set bundleReady so the UI isn't permanently locked —
                         // individual encryption calls will show their own errors
                         setBundleReady(true);

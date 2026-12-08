@@ -7,11 +7,11 @@
  * friend data, and the send path.
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readEn } from '../../test-support/enSource';
 
-const dash = readFileSync(join(__dirname, '..', 'Dashboard.tsx'), 'utf8');
-const modal = readFileSync(join(__dirname, 'ServerInviteModal.tsx'), 'utf8');
+const dash = readEn(join(__dirname, '..', 'Dashboard.tsx'));
+const modal = readEn(join(__dirname, 'ServerInviteModal.tsx'));
 
 /** The body of `openServerRailMenu` (the server-rail right-click handler). */
 function railMenu(): string {

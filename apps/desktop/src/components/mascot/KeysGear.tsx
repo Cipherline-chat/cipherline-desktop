@@ -1,6 +1,7 @@
 import React from 'react';
 import type { Gear, PileTier } from '../../utils/keysMirror';
 import { BROWS } from '../../utils/keysBrain';
+import { t } from '../../i18n';
 
 /**
  * The gear Keys wears, holds and has beside him on the Home deck, in three
@@ -44,7 +45,7 @@ export const GearBack: React.FC<{ on: On }> = ({ on }) => (
                 <b className="hkg-tv-pix" />
             </span>
             {/* Sharing your game in a call: you're live. */}
-            <span className={cls('hkg-live', on('live'))}><i />LIVE</span>
+            <span className={cls('hkg-live', on('live'))}><i />{t('LIVE')}</span>
         </span>
         {/* Camera on: a ring light on a stand to his right. */}
         <span className={cls('hkg-ring', on('ringlight'))}>
@@ -321,10 +322,10 @@ export const GearFront: React.FC<{
             <i className="hkg-eq" /><i className="hkg-eq hkg-eq--b" /><i className="hkg-eq hkg-eq--c" />
         </span>
         {/* Napping. */}
-        <span className={cls('hkg-zzz', on('zzz'))}><i>z</i><i>z</i><i>Z</i></span>
+        <span className={cls('hkg-zzz', on('zzz'))}><i>{t('z')}</i><i>{t('z')}</i><i>{t('Z')}</i></span>
         {/* One-shot puffs (Web Animations from HomeKeys; invisible at rest). */}
         <span ref={reg('bang')} className="hkg-puff hkg-bang">!</span>
-        <span ref={reg('shh')} className="hkg-puff hkg-shh">shh</span>
+        <span ref={reg('shh')} className="hkg-puff hkg-shh">{t('shh')}</span>
         <span ref={reg('stars')} className="hkg-puff hkg-stars"><i>✦</i><i>✧</i><i>✦</i></span>
         <span ref={reg('ping')} className="hkg-puff hkg-ping" />
         {/* A message arrived while you're on Home: a paper plane flies by. */}

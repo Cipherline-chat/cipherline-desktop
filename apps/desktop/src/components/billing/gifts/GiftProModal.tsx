@@ -68,6 +68,7 @@ import {
 } from './giftCopy';
 import '../../../styles/checkout.css'; // .ckt-close (the X), shared with InAppCheckout
 import '../../../styles/gifts.css';
+import { t } from '../../../i18n';
 
 export interface GiftProModalProps {
     onClose: () => void;
@@ -126,12 +127,12 @@ export const GiftProModal: React.FC<GiftProModalProps> = ({ onClose, initialReci
         api.config().then((cfg) => {
             if (cancelled) return;
             if (!cfg?.publishable_key || giftOffers(cfg).length === 0) {
-                setConfigError('Gifts aren’t available right now.');
+                setConfigError(t('Gifts aren’t available right now.'));
                 return;
             }
             setConfig(cfg);
         }, (err) => {
-            if (!cancelled) setConfigError(apiErrorMessage(err, 'Couldn’t load gift prices.'));
+            if (!cancelled) setConfigError(apiErrorMessage(err, t('Couldn’t load gift prices.')));
         });
         return () => { cancelled = true; };
     }, [api, attempt]);
@@ -146,7 +147,7 @@ export const GiftProModal: React.FC<GiftProModalProps> = ({ onClose, initialReci
 
     const recipientFriend = friends.find((f) => f.user_id === recipientId) ?? null;
     const recipient: Recipient | null = recipientId
-        ? { userId: recipientId, name: recipientFriend ? friendDisplayName(recipientFriend, nameFor) : (nameFor(recipientId) ?? 'your friend'), avatarUrl: recipientFriend?.avatar_url ?? null }
+        ? { userId: recipientId, name: recipientFriend ? friendDisplayName(recipientFriend, nameFor) : (nameFor(recipientId) ?? t('your friend')), avatarUrl: recipientFriend?.avatar_url ?? null }
         : null;
 
     // Esc must not abandon a charge in flight; the X button is never guarded.
@@ -257,9 +258,9 @@ export const GiftModalFrame: React.FC<{ onClose: () => void; onCloseButton?: () 
             closeOnOverlay={false}
             cardClassName="gft-mcard"
             overlayStyle={{ zIndex: 2100, background: 'rgba(5,8,16,0.78)', backdropFilter: 'blur(6px)' }}
-            label="Gift Cipherline Pro"
+            label={t('Gift Cipherline Pro')}
         >
-            <button type="button" onClick={onCloseButton ?? onClose} className="ckt-close" aria-label="Close">
+            <button type="button" onClick={onCloseButton ?? onClose} className="ckt-close" aria-label={t('Close')}>
                 <X size={18} aria-hidden />
             </button>
             <div className="gft-modal">{children}</div>
@@ -317,23 +318,23 @@ export const GiftPickStep: React.FC<GiftPickStepProps> = ({
 
     return (
         <>
-            <ModalHead title="Gift Cipherline Pro" sub="Pick a friend and a length. They open it from your DM, whenever they like." />
+            <ModalHead title={t('Gift Cipherline Pro')} sub={t('Pick a friend and a length. They open it from your DM, whenever they like.')} />
             <div className="gft-m-body">
-                <div className="gft-m-label" id="gft-who">Who’s it for?</div>
+                <div className="gft-m-label" id="gft-who">{t('Who’s it for?')}</div>
                 {friends.length > 6 && (
                     <ClSearch
                         icon={<Search size={15} aria-hidden />}
-                        placeholder="Search friends"
-                        aria-label="Search friends"
+                        placeholder={t('Search friends')}
+                        aria-label={t('Search friends')}
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                     />
                 )}
                 <div className="gft-friends" role="radiogroup" aria-labelledby="gft-who" ref={listRef} onKeyDown={onListKey} data-testid="gift-friends">
                     {friends.length === 0 ? (
-                        <div className="gft-friends-empty">Add a friend first — gifts can only go to friends.</div>
+                        <div className="gft-friends-empty">{t('Add a friend first — gifts can only go to friends.')}</div>
                     ) : shown.length === 0 ? (
-                        <div className="gft-friends-empty">No friends match “{query.trim()}”.</div>
+                        <div className="gft-friends-empty">{t('No friends match “{query}”.', { query: query.trim() })}</div>
                     ) : shown.map((f) => {
                         const name = friendDisplayName(f, (id) => nameFor(id));
                         const tag = friendTag(f.discriminator);
@@ -355,17 +356,17 @@ export const GiftPickStep: React.FC<GiftPickStepProps> = ({
                     })}
                 </div>
 
-                <div className="gft-m-label" id="gft-len">How long?</div>
+                <div className="gft-m-label" id="gft-len">{t('How long?')}</div>
                 {error ? (
                     <div className="gft-alert" role="alert" style={{ alignItems: 'center' }}>
                         <AlertTriangle size={14} aria-hidden style={{ flexShrink: 0 }} />
                         <span style={{ flex: 1 }}>{error}</span>
                         <button type="button" className="gft-link" onClick={onRetry}>
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><RefreshCw size={13} aria-hidden /> Try again</span>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><RefreshCw size={13} aria-hidden /> {' '}{t('Try again')}</span>
                         </button>
                     </div>
                 ) : loading ? (
-                    <div className="gft-len" aria-busy="true" aria-label="Loading prices">
+                    <div className="gft-len" aria-busy="true" aria-label={t('Loading prices')}>
                         <ClSkeleton style={{ height: 62, borderRadius: 14 }} />
                         <ClSkeleton style={{ height: 62, borderRadius: 14 }} />
                     </div>
@@ -390,10 +391,10 @@ export const GiftPickStep: React.FC<GiftPickStepProps> = ({
             <div className="gft-m-foot">
                 <ClButton fullWidth size="lg" onClick={onContinue} disabled={!recipientId || !offer || !!error || loading}>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                        <Gift size={16} aria-hidden /> {offer ? `Continue · ${offerPriceLabel(offer, automaticTax)}` : 'Continue'}
+                        <Gift size={16} aria-hidden /> {(offer ? t('Continue · {offerPriceLabel}', { offerPriceLabel: offerPriceLabel(offer, automaticTax) }) : t('Continue'))}
                     </span>
                 </ClButton>
-                <div className="gft-fine">{recipientId ? giftFinePrint(recipientName) : `One-time payment. Nothing renews. ${GIFT_REFUND_NOTICE}`}</div>
+                <div className="gft-fine">{recipientId ? giftFinePrint(recipientName) : t('One-time payment. Nothing renews. {GIFT_REFUND_NOTICE}', { GIFT_REFUND_NOTICE })}</div>
             </div>
         </>
     );
@@ -430,11 +431,11 @@ const PayStep: React.FC<PayStepProps> = (props) => {
     if (loadFailed) {
         return (
             <>
-                <ModalHead title="Pay for your gift" sub={giftProductLine(props.offer.months)} />
+                <ModalHead title={t('Pay for your gift')} sub={giftProductLine(props.offer.months)} />
                 <div className="gft-m-body">
                     <div className="gft-wait" role="alert">
-                        <b>The payment system couldn’t load</b>
-                        <span>Check your connection and try again.</span>
+                        <b>{t('The payment system couldn’t load')}</b>
+                        <span>{t('Check your connection and try again.')}</span>
                     </div>
                 </div>
                 <div className="gft-m-foot">
@@ -443,10 +444,10 @@ const PayStep: React.FC<PayStepProps> = (props) => {
                         setRetry((n) => n + 1);
                         setStripePromise(loadStripe(props.publishableKey).catch(() => null));
                     }}>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><RefreshCw size={16} aria-hidden /> Try again</span>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><RefreshCw size={16} aria-hidden /> {' '}{t('Try again')}</span>
                     </ClButton>
                     <div style={{ marginTop: 8 }}>
-                        <ClButton variant="ghost" fullWidth onClick={props.onBack}>Back</ClButton>
+                        <ClButton variant="ghost" fullWidth onClick={props.onBack}>{t('Back')}</ClButton>
                     </div>
                 </div>
             </>
@@ -499,7 +500,7 @@ const PayForm: React.FC<PayStepProps> = ({ offer, automaticTax, recipient, api, 
         });
         if (error) { fail(friendlyPaymentError(error.message)); return; }
         if (!paymentIntent || (paymentIntent.status !== 'succeeded' && paymentIntent.status !== 'processing')) {
-            fail('Payment did not complete. Please try again.');
+            fail(t('Payment did not complete. Please try again.'));
             return;
         }
         if (!closed.current) setPhase('finishing');
@@ -510,7 +511,7 @@ const PayForm: React.FC<PayStepProps> = ({ offer, automaticTax, recipient, api, 
         });
         if (out.outcome === 'paid') onPaid(quote.gift_id);
         else if (out.outcome === 'slow') onSlow(quote.gift_id);
-        else fail('This payment didn’t go through. Please try again.');
+        else fail(t('This payment didn’t go through. Please try again.'));
     }, [stripe, elements, api, fail, onPaid, onSlow]);
 
     const submit = useCallback(async () => {
@@ -550,26 +551,26 @@ const PayForm: React.FC<PayStepProps> = ({ offer, automaticTax, recipient, api, 
 
     return (
         <>
-            <ModalHead title="Pay for your gift" sub="A one-time payment. Nothing renews." />
+            <ModalHead title={t('Pay for your gift')} sub="A one-time payment. Nothing renews." />
             <div className="gft-m-body">
                 <div className="gft-for" data-testid="gift-pay-summary">
                     <GiftAvatar userId={recipient.userId} name={recipient.name} avatarUrl={recipient.avatarUrl} />
                     <div style={{ flex: 1, minWidth: 0 }}>
                         <b>{giftProductLine(offer.months)}</b>
-                        <span>for {recipient.name} · {offerPriceLabel(offer, automaticTax)}</span>
+                        <span>{t('for {recipientName} · {offerPriceLabel}', { recipientName: recipient.name, offerPriceLabel: offerPriceLabel(offer, automaticTax) })}</span>
                     </div>
-                    <button type="button" className="gft-link" onClick={onBack} disabled={locked}>Change</button>
+                    <button type="button" className="gft-link" onClick={onBack} disabled={locked}>{t('Change')}</button>
                 </div>
                 {phase === 'finishing' ? (
                     <div className="gft-wait" role="status">
                         <Loader2 size={22} className="animate-spin" style={{ color: 'var(--cl-lume-text)' }} aria-hidden />
-                        <b>Payment received</b>
-                        <span>Wrapping your gift…</span>
+                        <b>{t('Payment received')}</b>
+                        <span>{t('Wrapping your gift…')}</span>
                     </div>
                 ) : (
                     <>
                         {!ready && (
-                            <div className="space-y-2.5" aria-busy="true" aria-label="Loading payment form">
+                            <div className="space-y-2.5" aria-busy="true" aria-label={t('Loading payment form')}>
                                 <ClSkeleton style={{ height: 44, borderRadius: 12 }} />
                                 <ClSkeleton style={{ height: 44, borderRadius: 12 }} />
                                 <ClSkeleton style={{ height: 44, borderRadius: 12 }} />
@@ -605,16 +606,16 @@ const PayForm: React.FC<PayStepProps> = ({ offer, automaticTax, recipient, api, 
                     <div data-testid="gift-tax-confirm">
                         <div className="gft-total">
                             <div>
-                                <small>Your total</small>
+                                <small>{t('Your total')}</small>
                                 <span>{formatTotalBreakdown(prepared)}</span>
                             </div>
                             <b>{total}</b>
                         </div>
                         <ClButton fullWidth size="lg" onClick={() => { void confirmTotal(); }}>
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Lock size={16} aria-hidden /> Confirm {total}</span>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Lock size={16} aria-hidden /> {' '}{t('Confirm {total}', { total })}</span>
                         </ClButton>
                         <div style={{ marginTop: 8 }}>
-                            <ClButton variant="ghost" size="sm" fullWidth onClick={() => { setPhase('ready'); setPrepared(null); }}>Back</ClButton>
+                            <ClButton variant="ghost" size="sm" fullWidth onClick={() => { setPhase('ready'); setPrepared(null); }}>{t('Back')}</ClButton>
                         </div>
                     </div>
                 ) : phase !== 'finishing' ? (
@@ -626,12 +627,12 @@ const PayForm: React.FC<PayStepProps> = ({ offer, automaticTax, recipient, api, 
                         loading={phase === 'preparing' || phase === 'processing'}
                     >
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                            <Lock size={16} aria-hidden /> {phase === 'error' ? 'Try again' : giftPayLabel(offer, automaticTax)}
+                            <Lock size={16} aria-hidden /> {phase === 'error' ? t('Try again') : giftPayLabel(offer, automaticTax)}
                         </span>
                     </ClButton>
                 ) : null}
                 <div className="gft-fine">{giftFinePrint(recipient.name)}</div>
-                <div className="gft-secured"><ShieldCheck size={12} aria-hidden /> Secured by Stripe · your card never touches our servers</div>
+                <div className="gft-secured"><ShieldCheck size={12} aria-hidden /> {' '}{t('Secured by Stripe · your card never touches our servers')}</div>
             </div>
         </>
     );
@@ -671,25 +672,25 @@ export const GiftSuccessPanel: React.FC<GiftSuccessPanelProps> = ({ recipientNam
                 <GiftBox state="tying" size={150} burst />
             </div>
             <div className="gft-done-copy" role="status" aria-live="polite">
-                <h2>{failed ? 'Your gift is paid' : cardSend === 'sent' ? `Sent to ${recipientName}` : 'Gift paid!'}</h2>
+                <h2>{failed ? t('Your gift is paid') : cardSend === 'sent' ? t('Sent to {recipientName}', { recipientName }) : t('Gift paid!')}</h2>
                 <div className="gft-done-sub">
                     {failed
-                        ? <>We couldn’t send the card to {recipientName}. Your gift is safe — send the card again, or later from Settings → Subscription.</>
+                        ? <>{t('We couldn’t send the card to {recipientName}. Your gift is safe — send the card again, or later from Settings → Subscription.', { recipientName })}</>
                         : cardSend === 'sent'
-                            ? <>{giftLengthLabel(months)} of Cipherline Pro is waiting in your DM. {recipientName} can open it whenever they like.</>
-                            : <>Sending the card to {recipientName}…</>}
+                            ? <>{t('{giftLengthLabel} of Cipherline Pro is waiting in your DM. {recipientName} can open it whenever they like.', { giftLengthLabel: giftLengthLabel(months), recipientName })}</>
+                            : <>{t('Sending the card to {recipientName}…', { recipientName })}</>}
                 </div>
             </div>
             <div className="gft-done-actions" style={{ width: '100%', padding: '22px 0 20px' }}>
                 {failed ? (
                     <>
                         <ClButton fullWidth size="lg" onClick={onResend}>
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Send size={16} aria-hidden /> Resend card</span>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Send size={16} aria-hidden /> {' '}{t('Resend card')}</span>
                         </ClButton>
-                        <div style={{ marginTop: 8 }}><ClButton variant="ghost" fullWidth onClick={onDone}>Close</ClButton></div>
+                        <div style={{ marginTop: 8 }}><ClButton variant="ghost" fullWidth onClick={onDone}>{t('Close')}</ClButton></div>
                     </>
                 ) : (
-                    <ClButton fullWidth size="lg" onClick={onDone} loading={cardSend === 'sending'}>Done</ClButton>
+                    <ClButton fullWidth size="lg" onClick={onDone} loading={cardSend === 'sending'}>{t('Done')}</ClButton>
                 )}
             </div>
         </div>
@@ -699,18 +700,17 @@ export const GiftSuccessPanel: React.FC<GiftSuccessPanelProps> = ({ recipientNam
 /** Paid at Stripe, not yet confirmed by the server after ~30 s. Honest, no celebration. */
 export const GiftSlowPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => (
     <>
-        <ModalHead title="Almost there" sub="Your gift is on its way through." />
+        <ModalHead title={t('Almost there')} sub={t('Your gift is on its way through.')} />
         <div className="gft-m-body">
             <div className="gft-wait" role="status">
                 <Loader2 size={22} className="animate-spin" style={{ color: 'var(--cl-glow-text)' }} aria-hidden />
-                <b>Payment received, finishing up</b>
+                <b>{t('Payment received, finishing up')}</b>
                 <span>
-                    It’ll appear under Sent gifts in Settings → Subscription, where you can send the card. Please don’t pay again.
-                </span>
+                    {t('It’ll appear under Sent gifts in Settings → Subscription, where you can send the card. Please don’t pay again.')}</span>
             </div>
         </div>
         <div className="gft-m-foot">
-            <ClButton fullWidth onClick={onClose}>Close</ClButton>
+            <ClButton fullWidth onClick={onClose}>{t('Close')}</ClButton>
         </div>
     </>
 );

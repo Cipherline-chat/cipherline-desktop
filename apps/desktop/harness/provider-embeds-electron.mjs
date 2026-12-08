@@ -84,7 +84,7 @@ if (PHASES.includes('sender')) {
         await win.goto(PAGE(`role=sender&theme=${theme}`));
         await win.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
         const t0 = Date.now();
-        await win.waitForFunction(() => document.querySelectorAll('.cl-cep-item').length >= 8 && !document.querySelector('.cl-cep-item[data-status="loading"]'), null, { timeout: 60000 }).catch(() => { results[`senderPreviewTimeout_${theme}`] = true; });
+        await win.waitForFunction(() => document.querySelectorAll('.cl-cep-item').length >= 9 && !document.querySelector('.cl-cep-item[data-status="loading"]'), null, { timeout: 60000 }).catch(() => { results[`senderPreviewTimeout_${theme}`] = true; });
         results[`senderPreviewsReadyMs_${theme}`] = Date.now() - t0;
         await sleep(500);
         await win.screenshot({ path: path.join(OUT, `composer-previews-${theme}-1366x768@${SCALE}.png`) });
@@ -105,7 +105,7 @@ if (PHASES.includes('sender')) {
 }
 
 // ── request log in main ─────────────────────────────────────────────────────
-const LINKED = /(^|\.)(twitch\.tv|jtvnw\.net|twitchcdn\.net|ttvnw\.net|x\.com|twitter\.com|twimg\.com|tiktok\.com|tiktokcdn\.com|tiktokcdn-us\.com|tiktokv\.com|ttwstatic\.com|byteoversea\.com|ibytedtos\.com|reddit\.com|redd\.it|redditmedia\.com|redditstatic\.com|imgur\.com|tenor\.com|example\.com)$/i;
+const LINKED = /(^|\.)(twitch\.tv|jtvnw\.net|twitchcdn\.net|ttvnw\.net|x\.com|twitter\.com|twimg\.com|tiktok\.com|tiktokcdn\.com|tiktokcdn-us\.com|tiktokv\.com|ttwstatic\.com|byteoversea\.com|ibytedtos\.com|reddit\.com|redd\.it|redditmedia\.com|redditstatic\.com|instagram\.com|cdninstagram\.com|fbcdn\.net|imgur\.com|tenor\.com|example\.com)$/i;
 async function installRequestLog(app) {
     await app.evaluate(({ session }) => {
         globalThis.__reqLog = [];
@@ -158,6 +158,20 @@ if (['receiver', 'off', 'settings', 'play'].some((p) => PHASES.includes(p))) {
             await shootFeed(app, win, `receiver-${layout}-${theme}`);
             all.push(...(await takeLog(app)));
         }
+        // The Instagram card before play, at each size and layout (2026-12-05).
+        for (const layout of LAYOUTS) {
+            await win.goto(PAGE(`role=receiver&theme=dark&layout=${layout}`));
+            await waitRows(win);
+            for (const [w, h] of SIZES) {
+                await setSize(app, w, h);
+                await sleep(900);
+                await win.evaluate(() => document.querySelector('[data-embed="instagram"]')?.scrollIntoView({ block: 'center' }));
+                await sleep(700);
+                results[`instagramCard_${layout}_${w}x${h}`] = await win.evaluate(() => { const e = document.querySelector('[data-embed="instagram"]'); const r = e?.getBoundingClientRect(); return r ? { w: r.width, h: r.height, right: r.right, vw: innerWidth, overflowX: document.documentElement.scrollWidth > innerWidth, pic: !!e.querySelector('img') } : null; });
+                await win.screenshot({ path: path.join(OUT, `instagram-card-${layout}-${w}x${h}@${SCALE}.png`) });
+            }
+        }
+        await takeLog(app);
         results.receiverRows = await win.evaluate(() => [...document.querySelectorAll('[data-row]')].map((r) => ({
             row: r.getAttribute('data-row'),
             cards: [...r.querySelectorAll('[data-embed]')].map((e) => `${e.getAttribute('data-embed')}${e.getAttribute('data-provider') ? `:${e.getAttribute('data-provider')}` : ''}`),
@@ -241,6 +255,29 @@ if (['receiver', 'off', 'settings', 'play'].some((p) => PHASES.includes(p))) {
         results.playTwitchClip = await playFrame('[data-row="0"] [data-embed="twitch"]', 'clips.twitch.tv', `play-twitch-clip-dark-1366x768@${SCALE}.png`);
         results.playTwitchVod = await playFrame('[data-row="0"] .cl-sevid:nth-of-type(2) [data-embed="twitch"]', 'player.twitch.tv', `play-twitch-vod-dark-1366x768@${SCALE}.png`);
         results.playTiktok = await playFrame('[data-embed="tiktok"]', 'tiktok.com', `play-tiktok-dark-1366x768@${SCALE}.png`);
+        results.playInstagram = await playFrame('[data-embed="instagram"]', 'instagram.com', `play-instagram-dark-1366x768@${SCALE}.png`);
+        // Instagram's embed does not autoplay: the viewer presses its own play button inside the frame.
+        {
+            const box = await win.evaluate(() => { const r = document.querySelector('[data-embed="instagram"] iframe').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height * 0.4 }; });
+            await win.mouse.click(box.x, box.y);
+            await sleep(5000);
+            results.playInstagramAfterFrameClick = await frameState('instagram.com');
+            results.instagramFrameScroll = await app.evaluate(async ({ BrowserWindow }) => {
+                const bw = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().includes('127.0.0.1'));
+                const f = bw.webContents.mainFrame.framesInSubtree.find((x) => x.url.includes('instagram.com'));
+                return f ? f.executeJavaScript('({ sh: document.scrollingElement.scrollHeight, ch: document.scrollingElement.clientHeight })') : null;
+            });
+            await win.screenshot({ path: path.join(OUT, `play-instagram-playing-dark-1366x768@${SCALE}.png`) });
+        }
+        for (const [w, h] of SIZES) {
+            await setSize(app, w, h);
+            await sleep(800);
+            await win.evaluate(() => document.querySelector('[data-embed="instagram"]')?.scrollIntoView({ block: 'center' }));
+            await sleep(300);
+            results[`instagramBox_${w}x${h}`] = await win.evaluate(() => { const e = document.querySelector('[data-embed="instagram"]'); const r = e?.getBoundingClientRect(); const f = document.getElementById('feed').getBoundingClientRect(); return r ? { x: r.x, w: r.width, h: r.height, right: r.right, feedRight: f.right, overflowX: document.documentElement.scrollWidth > innerWidth } : null; });
+            await win.screenshot({ path: path.join(OUT, `play-instagram-dark-${w}x${h}@${SCALE}.png`) });
+        }
+        await setSize(app, 1366, 768);
 
         // X video: the sender's mp4 through main (clmedia), only now.
         const playPost = async (sel, shot) => {

@@ -3,6 +3,7 @@ import { Keys } from './mascot/Keys';
 import { EggScrim } from './EggScrim';
 import { useEggSkip } from '../hooks/useEggSkip';
 import '../styles/first-friend.css';
+import * as i18n from '../i18n';
 
 /**
  * First friend, ever (Dashboard owns the trigger, the once-per-account flag,
@@ -34,8 +35,8 @@ const EXIT_MS = FIRST_FRIEND_MS - EXIT_AT_MS;
 /** Keys' wave is a rising edge on his `wave` prop, after he has popped up. */
 const WAVE_AT_MS = 350;
 
-export const FIRST_FRIEND_HEADLINE = 'You made a friend.';
-export const FIRST_FRIEND_LINE = 'Say hi. Only they can read it.';
+export const FIRST_FRIEND_HEADLINE = i18n.msg('You made a friend.');
+export const FIRST_FRIEND_LINE = i18n.msg('Say hi. Only they can read it.');
 
 /** The ocean half of the brand: Lume, its highlights, deep-water blue, a little warm glow. Never a rainbow. */
 const PALETTE = ['#25E0C8', '#3BEAD6', '#A8FFF1', '#5E8EE0', '#25E0C8', '#8FB8FF', '#3BEAD6', '#FFC94D'];
@@ -117,8 +118,8 @@ export const FirstFriendCelebration: React.FC<{ onDone: () => void }> = ({ onDon
                         </div>
                     </div>
                     <div className="ff-text">
-                        <div className="ff-headline" data-read>{FIRST_FRIEND_HEADLINE}</div>
-                        <div className="ff-line" data-read>{FIRST_FRIEND_LINE}</div>
+                        <div className="ff-headline" data-read>{i18n.tDynamic(FIRST_FRIEND_HEADLINE)}</div>
+                        <div className="ff-line" data-read>{i18n.tDynamic(FIRST_FRIEND_LINE)}</div>
                     </div>
                 </div>
             </div>

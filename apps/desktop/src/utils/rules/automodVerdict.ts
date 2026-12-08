@@ -27,6 +27,7 @@ import type { RuleEvalAuthor, RuleEvalMessage, RuleEvalMode, RuleVerdict } from 
 import { ruleMentionsFromContent } from './ruleMentions';
 import { mentionsToDisplayText } from '../mentionTokens';
 import type { RulesRuntime } from './rulesRuntime';
+import { t } from '../../i18n';
 
 export type AutomodBypassAction = 'delete' | 'delete_timeout' | 'delete_kick' | 'delete_ban';
 
@@ -154,7 +155,7 @@ export function decideAutomod(msg: FlaggedMessage, rules: VerifierRules, setting
                 warn: false,
                 kick: punishable && action === 'delete_kick',
                 ban: punishable && action === 'delete_ban',
-                reason: clipReason(`Automod: sent from a modified app (${name})`),
+                reason: clipReason(t('Automod: sent from a modified app ({name})', { name })),
             };
         }
     }

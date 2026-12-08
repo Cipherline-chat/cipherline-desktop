@@ -27,6 +27,7 @@ import PrivacySettings from '../PrivacySettings';
 import { BillingTab } from '../billing/BillingTab';
 import { BackupSection } from '../BackupSection';
 import { MoveHistoryCard, RESTORE_ANCHOR_ID } from '../near/MoveHistoryCard';
+import { StorageLocationCard } from './StorageLocationCard';
 import { NotificationsTab } from '../NotificationsTab';
 import type { RetentionHook, MessageRetention, AttachmentRetention } from '../../hooks/useRetentionPolicy';
 import type { KeybindHook } from '../../hooks/useKeybinds';
@@ -35,6 +36,7 @@ import type { GameSettingsHook } from '../../hooks/useGameSettings';
 import type { PrivacySettingsHook } from '../../hooks/usePrivacySettings';
 import type { ScreenLockHook } from '../../hooks/useScreenLock';
 import type { GifSettingsHook } from '../../hooks/useGifSettings';
+import * as i18n from '../../i18n';
 
 /**
  * “The Descent” — the settings experience.
@@ -59,20 +61,20 @@ export type PaneId =
     | 'advanced' | 'danger';
 
 const PANE_META: Record<PaneId, { title: string; desc: string }> = {
-    profile:       { title: 'Profile',          desc: 'How you show up to the people who can actually see you.' },
-    activityStyle: { title: 'Activity & Style', desc: 'What you share with friends, and the touches that are yours alone.' },
-    appearance:    { title: 'Appearance',       desc: 'The window, the tray, and how the app behaves around your OS.' },
-    accessibility: { title: 'Accessibility',    desc: 'Sizes you can actually read. More ways to make it yours are on the way.' },
-    devices:       { title: 'Security & devices', desc: 'Your sign-in protections, and every device that carries your keys. This is the list, and the axe.' },
-    voice:         { title: 'Voice & Video',    desc: 'Tuned on-device. Encrypted per frame on the way out.' },
-    notifications: { title: 'Notifications',    desc: 'What’s allowed to glow, and when.' },
-    keybinds:      { title: 'Keybinds',         desc: 'Muscle memory, formalized.' },
-    activity:      { title: 'Game Activity',    desc: 'Rich presence, detected locally, shared only if you say so.' },
-    privacy:       { title: 'Privacy & Safety', desc: 'Who can reach you, and what your devices admit to.' },
-    storage:       { title: 'Storage',          desc: 'Your history: encrypted, backed up, and disposable on your schedule.' },
-    billing:       { title: 'Subscription',     desc: 'One plan. Encryption was never the paid part.' },
-    advanced:      { title: 'Advanced',         desc: 'The machinery. Mind the pressure at this depth.' },
-    danger:        { title: 'Danger Zone',      desc: 'Everything below this line is permanent. Read twice, click once.' },
+    profile:       { get title() { return i18n.t('Profile'); },          get desc() { return i18n.t('How you show up to the people who can actually see you.'); } },
+    activityStyle: { get title() { return i18n.t('Activity & Style'); }, get desc() { return i18n.t('What you share with friends, and the touches that are yours alone.'); } },
+    appearance:    { get title() { return i18n.t('Appearance'); },       get desc() { return i18n.t('The window, the tray, and how the app behaves around your OS.'); } },
+    accessibility: { get title() { return i18n.t('Accessibility'); },    get desc() { return i18n.t('Sizes you can actually read. More ways to make it yours are on the way.'); } },
+    devices:       { get title() { return i18n.t('Security & devices'); }, get desc() { return i18n.t('Your sign-in protections, and every device that carries your keys. This is the list, and the axe.'); } },
+    voice:         { get title() { return i18n.t('Voice & Video'); },    get desc() { return i18n.t('Tuned on-device. Encrypted per frame on the way out.'); } },
+    notifications: { get title() { return i18n.t('Notifications'); },    get desc() { return i18n.t('What’s allowed to glow, and when.'); } },
+    keybinds:      { get title() { return i18n.t('Keybinds'); },         get desc() { return i18n.t('Muscle memory, formalized.'); } },
+    activity:      { get title() { return i18n.t('Game Activity'); },    get desc() { return i18n.t('Rich presence, detected locally, shared only if you say so.'); } },
+    privacy:       { get title() { return i18n.t('Privacy & Safety'); }, get desc() { return i18n.t('Who can reach you, and what your devices admit to.'); } },
+    storage:       { get title() { return i18n.t('Storage'); },          get desc() { return i18n.t('Your history: encrypted, backed up, and disposable on your schedule.'); } },
+    billing:       { get title() { return i18n.t('Subscription'); },     get desc() { return i18n.t('One plan. Encryption was never the paid part.'); } },
+    advanced:      { get title() { return i18n.t('Advanced'); },         get desc() { return i18n.t('The machinery. Mind the pressure at this depth.'); } },
+    danger:        { get title() { return i18n.t('Danger Zone'); },      get desc() { return i18n.t('Everything below this line is permanent. Read twice, click once.'); } },
 };
 
 function formatDepth(m: number): string {
@@ -205,7 +207,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
     // Unsaved profile edits: every way out (Esc, veil click, X, pane switch)
     // asks first. DangerPane's post-logout/delete close bypasses this on purpose.
-    const unsaved = useUnsavedChangesGuard('Your profile changes');
+    const unsaved = useUnsavedChangesGuard(i18n.t('Your profile changes'));
     const requestClose = useCallback(() => unsaved.guard(handleClose), [unsaved.guard, handleClose]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // Escape goes through the shared stack, calling the GUARDED close path so
@@ -337,6 +339,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                                 {pane === 'storage' && (
                                     <>
                                         <MoveHistoryCard />
+                                        <StorageLocationCard />
                                         <div id={RESTORE_ANCHOR_ID}><BackupSection /></div>
                                         <StorageSettings
                                             retention={retention}
@@ -361,10 +364,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 </div>
 
                 <div className="sd-exit">
-                    <ClButton icon variant="ghost" onClick={requestClose} tooltip="Return to surface">
+                    <ClButton icon variant="ghost" onClick={requestClose} tooltip={i18n.t('Return to surface')}>
                         <X size={16} />
                     </ClButton>
-                    <small>ESC</small>
+                    <small>{i18n.t('ESC')}</small>
                 </div>
                 {unsaved.dialog}
             </div>

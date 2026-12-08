@@ -1,5 +1,6 @@
 import React from 'react';
 import '../../../styles/moment-nye-call.css';
+import { tx } from '../../../i18n';
 
 /**
  * "Midnight, mid-call. Happy New Year!" — midnight on New Year's Eve, while you
@@ -46,7 +47,7 @@ export const NyeCallMoment: React.FC = () => (
                 </div>
             ))}
             <div className="mo-nye-year mo-punch">{newYear(new Date())}</div>
-            <div className="mo-pill mo-nye-pill" data-read><b>Midnight, mid-call.</b> Happy New Year!</div>
+            <div className="mo-pill mo-nye-pill" data-read>{tx('<b>Midnight, mid-call.</b> Happy New Year!', undefined, { b: (chunks) => <b>{chunks}</b> })}</div>
         </div>
     </div>
 );

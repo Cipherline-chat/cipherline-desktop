@@ -10,6 +10,7 @@ import {
 } from '../utils/eggProgress';
 import { EggTierIcon } from './EggTierIcon';
 import { resolveProfileBadgeColor } from '../utils/profileBadges';
+import * as i18n from '../i18n';
 
 /**
  * The signed-in app's side of the Egg hunter badge, mounted once next to
@@ -71,8 +72,8 @@ export const EggProgressHost: React.FC = () => {
             invalidateProfile(userId);
             pushRef.current({
                 kind: 'success',
-                title: `New badge: ${t.name}`,
-                message: `${d.count} easter eggs found`,
+                title: i18n.t('New badge: {tName}', { tName: t.name }),
+                message: i18n.t('{count} easter eggs found', { count: d.count }),
                 durationMs: 7000,
                 icon: (
                     <span

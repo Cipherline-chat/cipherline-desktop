@@ -5,6 +5,7 @@ import type { CardStyle } from './card-style';
 import type { ImportedFrom } from './import-history';
 import type { LinkEmbed } from './link-embeds';
 import type { InfoCard } from './info-card';
+import type { VoiceNoteMeta } from './voice-note';
 
 /**
  * Embedded mention tokens stored in message text (encrypted):
@@ -202,6 +203,13 @@ export type ClientContent =
         explicit?: ExplicitLabel;
         /** Imported history only (import-history.ts): the original author. */
         imported_from?: ImportedFrom;
+        /**
+         * Voice note (additive, optional; 2026-12-06): this attachment is a recorded voice message. The
+         * sender's duration and waveform peaks, carried only inside the encrypted content. Readers MUST
+         * validate with `parseVoiceNote` (voice-note.ts) and show the ordinary audio card when it fails. An
+         * older reader ignores the field and shows a normal audio file. Retention treats it as any attachment.
+         */
+        voice?: VoiceNoteMeta;
     }
     | {
         client_msg_id?: string;

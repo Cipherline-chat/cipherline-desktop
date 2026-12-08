@@ -10,6 +10,7 @@ import { nt } from '../../utils/nearStrings';
 import { safeLabel } from '../../utils/nearModel';
 import { secondsUntilNextTotpStep } from '../../utils/totpStep';
 import type { NearGatePrompt as GatePrompt } from '../../types/near';
+import * as i18n from '../../i18n';
 
 /**
  * The approval gate on a computer with no fingerprint / face sign-in (spec `bio.pw.*`): "enter your account password to
@@ -92,12 +93,12 @@ export const NearGatePrompt: React.FC = () => {
                 icon={<ShieldCheck size={19} strokeWidth={2.2} />}
                 title={nt('bio.pw.title')}
                 subtitle={totp
-                    ? <>Enter a code from your authenticator app, or a backup code, to approve {device}.</>
+                    ? <>{i18n.t('Enter a code from your authenticator app, or a backup code, to approve {device}.', { device })}</>
                     : <>{nt('bio.pw.body', { device })}</>}
             />
             <DialogForm onSubmit={() => { void submit(); }}>
                 <DialogBody>
-                    <ClField label={totp ? 'Authenticator or backup code' : nt('bio.pw.label')} htmlFor={id}>
+                    <ClField label={totp ? i18n.t('Authenticator or backup code') : nt('bio.pw.label')} htmlFor={id}>
                         <ClInput
                             ref={input}
                             id={id}
@@ -121,9 +122,9 @@ export const NearGatePrompt: React.FC = () => {
                         {nextCodeAt !== null && error ? <> {nt('bio.totp.next', { s: Math.max(1, Math.ceil((nextCodeAt - now) / 1000)) })}</> : null}
                     </div>
                 </DialogBody>
-                <DialogFooter hint={busy ? <>Checking…</> : <><Lock size={13} aria-hidden /> Never stored or saved</>}>
-                    <ClButton type="button" variant="ghost" size="sm" onClick={cancel} disabled={busy}>Cancel</ClButton>
-                    <ClButton type="submit" size="sm" loading={busy} disabled={busy || value.trim().length === 0}>Confirm</ClButton>
+                <DialogFooter hint={busy ? <>{i18n.t('Checking…')}</> : <><Lock size={13} aria-hidden /> {' '}{i18n.t('Never stored or saved')}</>}>
+                    <ClButton type="button" variant="ghost" size="sm" onClick={cancel} disabled={busy}>{i18n.t('Cancel')}</ClButton>
+                    <ClButton type="submit" size="sm" loading={busy} disabled={busy || value.trim().length === 0}>{i18n.t('Confirm')}</ClButton>
                 </DialogFooter>
             </DialogForm>
         </ClModal>

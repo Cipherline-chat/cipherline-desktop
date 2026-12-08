@@ -31,6 +31,7 @@ import type { ActiveFormats } from './RichComposer';
 import type { ResolvedCardStyle } from '@cipherline/shared';
 import { MessageCard } from '../messageCard/MessageCard';
 import '../../styles/formatting.css';
+import * as i18n from '../../i18n';
 
 /** A tiny live card (static: no animation) for the bar button and the composer chip. */
 function CardSwatch({ resolved }: { resolved: ResolvedCardStyle | null }) {
@@ -288,7 +289,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({ open, onOpenChange
                 {...toggleTip.anchorProps}
                 type="button"
                 className="cmp-ico fmt-toggle"
-                aria-label="Text formatting"
+                aria-label={i18n.t('Text formatting')}
                 aria-expanded={open}
                 aria-controls={open ? barId : undefined}
                 aria-describedby={toggleTip.describedBy}
@@ -297,7 +298,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({ open, onOpenChange
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => { setMenu(null); onOpenChange(!open); }}
             >
-                <span className="fmt-toggle-aa" aria-hidden="true">Aa</span>
+                <span className="fmt-toggle-aa" aria-hidden="true">{i18n.t('Aa')}</span>
                 <ChevronUp size={12} strokeWidth={2.8} className="fmt-toggle-chev" aria-hidden="true" />
             </button>
             {toggleTip.tooltip}
@@ -307,7 +308,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({ open, onOpenChange
                     <button
                         type="button"
                         className="cmp-card-chip-open"
-                        aria-label={`Card style: ${cardLabel}. Edit`}
+                        aria-label={i18n.t('Card style: {cardLabel}. Edit', { cardLabel })}
                         disabled={disabled}
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={card.onOpen}
@@ -318,7 +319,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({ open, onOpenChange
                     <button
                         type="button"
                         className="cmp-card-chip-x"
-                        aria-label="Remove the card style from this message"
+                        aria-label={i18n.t('Remove the card style from this message')}
                         disabled={disabled}
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={card.onClear}
@@ -329,7 +330,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({ open, onOpenChange
             )}
 
             {open && (
-                <div ref={barRef} id={barId} className="fmt-bar" role="toolbar" aria-label="Text formatting" aria-orientation="horizontal" onKeyDown={onBarKeyDown}>
+                <div ref={barRef} id={barId} className="fmt-bar" role="toolbar" aria-label={i18n.t('Text formatting')} aria-orientation="horizontal" onKeyDown={onBarKeyDown}>
                     {TOOL_GROUPS.map((group, g) => {
                         const offset = TOOL_GROUPS.slice(0, g).reduce((n, gr) => n + gr.length, 0);
                         return (
@@ -365,7 +366,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({ open, onOpenChange
                             data-font-button=""
                             aria-haspopup="menu"
                             aria-expanded={menu === 'font'}
-                            aria-label={`Message font: ${fontLabelFor(font)}`}
+                            aria-label={i18n.t('Message font: {font}', { font: fontLabelFor(font) })}
                             aria-describedby={fontTip.describedBy}
                             tabIndex={activeIdx === fontIdx ? 0 : -1}
                             onMouseDown={(e) => e.preventDefault()}
@@ -380,7 +381,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({ open, onOpenChange
                         {fontTip.tooltip}
                         {menu === 'font' && (
                             <OptionMenu
-                                label="Message font"
+                                label={i18n.t('Message font')}
                                 options={FONT_MENU}
                                 value={font}
                                 buttonAttr="data-font-button"
@@ -401,7 +402,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({ open, onOpenChange
                                 data-size={size ?? 'normal'}
                                 aria-haspopup="menu"
                                 aria-expanded={menu === 'size'}
-                                aria-label={`Text size: ${sizeLabelFor(size)}`}
+                                aria-label={i18n.t('Text size: {size}', { size: sizeLabelFor(size) })}
                                 aria-describedby={sizeTip.describedBy}
                                 tabIndex={activeIdx === sizeIdx ? 0 : -1}
                                 onMouseDown={(e) => e.preventDefault()}
@@ -409,14 +410,14 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({ open, onOpenChange
                                 onClick={() => setMenu(m => (m === 'size' ? null : 'size'))}
                                 onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); setMenu('size'); } }}
                             >
-                                <span className="fmt-size-glyph" aria-hidden="true"><small>A</small>A</span>
+                                <span className="fmt-size-glyph" aria-hidden="true"><small>{i18n.t('A')}</small>{i18n.t('A')}</span>
                                 {sizeLabelFor(size)}
                                 <ChevronDown size={13} strokeWidth={2.6} aria-hidden="true" />
                             </button>
                             {sizeTip.tooltip}
                             {menu === 'size' && (
                                 <OptionMenu
-                                    label="Text size"
+                                    label={i18n.t('Text size')}
                                     options={SIZE_MENU}
                                     value={size === 'mixed' ? undefined : size}
                                     buttonAttr="data-size-button"
@@ -438,7 +439,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({ open, onOpenChange
                                 data-card-button=""
                                 data-card-active={cardLabel ? '' : undefined}
                                 aria-haspopup="dialog"
-                                aria-label={cardLabel ? `Card style: ${cardLabel}. Edit` : 'Style this message'}
+                                aria-label={cardLabel ? i18n.t('Card style: {cardLabel}. Edit', { cardLabel }) : i18n.t('Style this message')}
                                 aria-describedby={cardTip.describedBy}
                                 tabIndex={activeIdx === cardIdx ? 0 : -1}
                                 onMouseDown={(e) => e.preventDefault()}
@@ -446,7 +447,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({ open, onOpenChange
                                 onClick={() => { setMenu(null); card.onOpen(); }}
                             >
                                 <CardSwatch resolved={card.preview} />
-                                {cardLabel ?? 'Style'}
+                                {cardLabel ?? i18n.t('Style')}
                             </button>
                             {cardTip.tooltip}
                         </>

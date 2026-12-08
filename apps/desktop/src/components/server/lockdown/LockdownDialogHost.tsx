@@ -5,6 +5,7 @@ import { SAFETY_ALERT_EVENT, type SafetyAlertDetail } from '../../../utils/safet
 import { LiftLockdownSheet, LockdownSheet } from './LockdownSheet';
 import { LOCKDOWN_LIFT_EVENT, LOCKDOWN_OPEN_EVENT, openLockdownDialog, openModMode, type LockdownOpenDetail } from './lockdownBus';
 import '../../../styles/mod-lockdown.css';
+import { t } from '../../../i18n';
 
 /**
  * Mounted ONCE (Dashboard). Hosts the lockdown dialogs for `openLockdownDialog(serverId)` / `openLiftLockdownDialog(serverId)` from
@@ -59,12 +60,12 @@ export function RaidAlertCard({ serverName, joins, locked, onModMode, onLockdown
     return (
         <div className="ld-raid" role="alert" data-testid="raid-alert">
             <span className="ld-raid-ico" aria-hidden="true"><ShieldAlert size={18} /></span>
-            <span className="ld-raid-title">Raid detected in {serverName}</span>
-            <span className="ld-raid-sub">{joins ? `${joins} joins in the last minute. ` : ''}{locked ? 'It locked down automatically with your saved settings.' : 'Nothing has been locked yet.'}</span>
+            <span className="ld-raid-title">{t('Raid detected in {serverName}', { serverName })}</span>
+            <span className="ld-raid-sub">{(joins ? (locked ? t('{joins} joins in the last minute. It locked down automatically with your saved settings.', { joins }) : t('{joins} joins in the last minute. Nothing has been locked yet.', { joins })) : (locked ? t('It locked down automatically with your saved settings.') : t('Nothing has been locked yet.')))}</span>
             <span className="ld-raid-actions">
-                <ClButton size="sm" onClick={onModMode}>Open Moderation</ClButton>
-                {onLockdown && <ClButton size="sm" variant="danger" onClick={onLockdown}><Lock size={13} style={{ marginRight: 6 }} />Lock down</ClButton>}
-                <ClButton size="sm" variant="ghost" onClick={onDismiss} aria-label="Dismiss"><X size={14} /></ClButton>
+                <ClButton size="sm" onClick={onModMode}>{t('Open Moderation')}</ClButton>
+                {onLockdown && <ClButton size="sm" variant="danger" onClick={onLockdown}><Lock size={13} style={{ marginRight: 6 }} />{t('Lock down')}</ClButton>}
+                <ClButton size="sm" variant="ghost" onClick={onDismiss} aria-label={t('Dismiss')}><X size={14} /></ClButton>
             </span>
         </div>
     );

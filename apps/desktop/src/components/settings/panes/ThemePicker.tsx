@@ -6,6 +6,7 @@ import {
 } from '../../../theme/themes';
 import '../../../styles/theme-picker.css';
 import { CustomThemes } from './CustomThemes';
+import * as i18n from '../../../i18n';
 
 /**
  * Settings → Appearance → Theme: Dark, Light, Midnight, High contrast dark,
@@ -27,12 +28,12 @@ import { CustomThemes } from './CustomThemes';
 
 const LABEL = THEME_PREFERENCE_LABELS;
 const DESC: Record<ThemePreference, string> = {
-    dark: 'Glow in the deep.',
-    light: 'Cream and white, like cipherline.chat.',
-    midnight: 'True black. Easy on OLED screens at night.',
-    'hc-dark': 'White on black, strong edges and focus rings.',
-    'hc-light': 'Black on white, strong edges and focus rings.',
-    system: 'Follows your computer’s light or dark mode, and its high contrast setting.',
+    get dark() { return i18n.t('Glow in the deep.'); },
+    get light() { return i18n.t('Cream and white, like cipherline.chat.'); },
+    get midnight() { return i18n.t('True black. Easy on OLED screens at night.'); },
+    get 'hc-dark'() { return i18n.t('White on black, strong edges and focus rings.'); },
+    get 'hc-light'() { return i18n.t('Black on white, strong edges and focus rings.'); },
+    get system() { return i18n.t('Follows your computer’s light or dark mode, and its high contrast setting.'); },
 };
 
 /** The palette of one theme as the preview's CSS variables. */
@@ -87,9 +88,9 @@ export const ThemePicker: React.FC = () => {
 
     return (
         <div className="sd-card" data-labels="Theme|Light mode|Dark mode|Midnight|High contrast|Sync with system|Custom theme|Create theme">
-            <h3>Theme</h3>
-            <p className="sd-sub">How Cipherline looks on this device. Picking one previews it: press Keep to use it, or it goes back by itself. Profile cards, celebrations and the call stage stay dark in every theme.</p>
-            <div className="tp-grid" role="group" aria-label="Theme" data-theme-picker>
+            <h3>{i18n.t('Theme')}</h3>
+            <p className="sd-sub">{i18n.t('How Cipherline looks on this device. Picking one previews it: press Keep to use it, or it goes back by itself. Profile cards, celebrations and the call stage stay dark in every theme.')}</p>
+            <div className="tp-grid" role="group" aria-label={i18n.t('Theme')} data-theme-picker>
                 {THEME_PREFERENCES.map((p, i) => {
                     const on = pref === p;
                     const isPreview = preview?.builtin === p;
@@ -116,7 +117,7 @@ export const ThemePicker: React.FC = () => {
                                 {on && <span className="tp-check"><Check size={13} strokeWidth={3} /></span>}
                             </span>
                             <span className="tp-label">{LABEL[p]}</span>
-                            <span className="tp-desc">{isPreview ? 'Previewing. Press Keep to use it.' : DESC[p]}</span>
+                            <span className="tp-desc">{isPreview ? i18n.t('Previewing. Press Keep to use it.') : DESC[p]}</span>
                         </button>
                     );
                 })}

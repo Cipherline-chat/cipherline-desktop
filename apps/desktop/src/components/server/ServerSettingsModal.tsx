@@ -50,7 +50,7 @@ import { useAttachments } from '../../hooks/useAttachments';
 import { assertSharedAssetAllowed } from '../../utils/explicitBlur/sharedAssetGate';
 import { IMAGE_ACCEPT_ATTR, validateImageUpload, validateEmojiUpload } from '../../utils/imageUploadValidation';
 import { AVATAR_OUTPUT, BANNER_OUTPUT, cssAspectRatio } from '../../utils/imageCrop';
-import { serverSettingsTabVisibility, type ServerSettingsTab } from '../../utils/serverSettingsAccess';
+import { insightsSections, serverSettingsTabVisibility, type ServerSettingsTab } from '../../utils/serverSettingsAccess';
 import { Permissions, hasPermission, formatBytes, type ServerMessageStyles } from '@cipherline/shared';
 import { ServerIcon } from './ServerIcon';
 import { EmojiImage } from './EmojiImage';
@@ -77,14 +77,16 @@ import { ServerMembersPage } from './members/ServerMembersPage';
 import type { FriendStatusEntry } from '../../utils/userStatusModel';
 import { ServerSafetyTab } from './ServerSafetyTab';
 import { ServerTemplatesSection } from './templates/TemplatesBackupCard';
-import { ServerRulesTab } from './ServerRulesTab';
+import { ServerRulesTab, type RulesPage } from './ServerRulesTab';
+import { openServerPage } from './menu/serverPages';
 import { useSlurPrompt } from '../../hooks/useSlurPrompt';
 import { AutomationsTab } from './community/AutomationsTab';
 import { WelcomeRolesTab } from './community/WelcomeRolesTab';
-import { ActivityHeatmapTab } from './insights/ActivityHeatmapTab';
+import { InsightsActivityTab, type InsightsView } from './insights/InsightsActivityTab';
 import { searchSettings, type SettingsSearchEntry } from './settingsSearch';
 import { SETTINGS_HELP } from './settingsHelp';
 import { HelpButton } from './safety/parts';
+import type { SafetyTarget } from './safety/safetyLogic';
 import { useModInboxCounts } from '../modinbox/useModInboxCounts';
 import '../../styles/mod-settings-ia.css';
 import { AuditLogTab } from './audit/AuditLogTab';
@@ -92,6 +94,7 @@ import { EMOJI_NAME_RE, sanitizeEmojiNameInput, toShortcode } from '../../utils/
 import { BulkEmojiDialog } from '../emoji/BulkEmojiDialog';
 import { ServerStickersTab } from '../stickers/ServerStickersTab';
 import { serverCreateGapMs } from '../../utils/emojiBulk/batch';
+import * as i18n from '../../i18n';
 
 // ── Helper Types ─────────────────────────────────────────────────────────────
 
@@ -181,33 +184,33 @@ type Tab = ServerSettingsTab;
  *  they do on the vessel: steering it, managing who crews it, and the ship's
  *  papers. Grouping only; tab ids/labels/permission gating are unchanged. */
 const TAB_SECTIONS: { name: string; ids: Tab[] }[] = [
-    { name: 'Server',                ids: ['overview', 'storage'] },
-    { name: 'People',                ids: ['members', 'roles', 'invites'] },
-    { name: 'Customise',             ids: ['emojis', 'stickers'] },
+    { get name() { return i18n.t('Server'); },                ids: ['overview', 'storage'] },
+    { get name() { return i18n.t('People'); },                ids: ['members', 'roles', 'invites'] },
+    { get name() { return i18n.t('Customise'); },             ids: ['emojis', 'stickers'] },
     // Moderation UX (SPEC 1.1): five moderation destinations, not nine. Bans are a Members filter chip (UX-1).
-    { name: 'Safety & moderation',   ids: ['safety', 'rules', 'moderation', 'audit'] },
+    { get name() { return i18n.t('Safety & moderation'); },   ids: ['safety', 'rules', 'moderation', 'audit'] },
     // (No "My activity": a member's own page, it moved to the server menu as "Leaderboard & my activity", UX round 2026-12-02.)
-    { name: 'Community',             ids: ['welcome', 'automations', 'insights'] },
+    { get name() { return i18n.t('Community'); },             ids: ['welcome', 'automations', 'insights'] },
 ];
 
 /** Tabs that render their own page header (ModKit PageHeader) instead of the dock's. */
 const OWN_HEADER_TABS: ReadonlySet<ServerSettingsTab> = new Set<ServerSettingsTab>(['audit', 'safety', 'rules', 'moderation', 'welcome', 'automations']);
 
 const TABS: { id: Tab; label: string; icon: React.ReactNode; description?: string }[] = [
-    { id: 'overview',  label: 'Overview',   icon: <Server size={18} />,        description: 'Server identity, icon & banner' },
-    { id: 'storage',   label: 'Storage',    icon: <HardDrive size={18} />,     description: 'Saved storage, emojis & limits' },
-    { id: 'roles',     label: 'Roles',      icon: <Shield size={18} />,        description: 'Hierarchy, permissions & members' },
-    { id: 'members',   label: 'Members',    icon: <Users size={18} />,         description: 'Browse, moderate, ban, assign roles' },
-    { id: 'invites',   label: 'Invites',    icon: <Link size={18} />,          description: 'Every invite, active and past' },
-    { id: 'emojis',    label: 'Emojis',     icon: <Smile size={18} />,         description: 'Custom emojis for this server' },
-    { id: 'stickers',  label: 'Stickers',   icon: <StickerIcon size={18} />,   description: 'Stickers for this server' },
-    { id: 'safety',    label: 'Safety',     icon: <ShieldCheck size={18} />,   description: 'Protection level, lockdown & joins' },
-    { id: 'rules',     label: 'Rules & filters', icon: <ScrollText size={18} />, description: 'Server rules, filters & word lists' },
-    { id: 'moderation', label: 'Moderation', icon: <ShieldAlert size={18} />,   description: 'Cases, reports, bulk ban & purge' },
-    { id: 'audit',     label: 'Audit log',  icon: <ClipboardList size={18} />, description: 'Admin and moderation history' },
-    { id: 'welcome',   label: 'Welcome & roles', icon: <HandHeart size={18} />, description: 'Starting roles, sticky roles & role menus' },
-    { id: 'automations', label: 'Automations', icon: <Bot size={18} />,        description: 'Recipes, your automations & their run log' },
-    { id: 'insights',  label: 'Insights',   icon: <CalendarClock size={18} />, description: 'When your community is most active' },
+    { id: 'overview',  get label() { return i18n.t('Overview'); },   icon: <Server size={18} />,        get description() { return i18n.t('Server identity, icon & banner'); } },
+    { id: 'storage',   get label() { return i18n.t('Storage'); },    icon: <HardDrive size={18} />,     get description() { return i18n.t('Saved storage, emojis & limits'); } },
+    { id: 'roles',     get label() { return i18n.t('Roles'); },      icon: <Shield size={18} />,        get description() { return i18n.t('Hierarchy, permissions & members'); } },
+    { id: 'members',   get label() { return i18n.t('Members'); },    icon: <Users size={18} />,         get description() { return i18n.t('Browse, moderate, ban, assign roles'); } },
+    { id: 'invites',   get label() { return i18n.t('Invites'); },    icon: <Link size={18} />,          get description() { return i18n.t('Every invite, active and past'); } },
+    { id: 'emojis',    get label() { return i18n.t('Emojis'); },     icon: <Smile size={18} />,         get description() { return i18n.t('Custom emojis for this server'); } },
+    { id: 'stickers',  get label() { return i18n.t('Stickers'); },   icon: <StickerIcon size={18} />,   get description() { return i18n.t('Stickers for this server'); } },
+    { id: 'safety',    get label() { return i18n.t('Safety'); },     icon: <ShieldCheck size={18} />,   get description() { return i18n.t('Protection level, lockdown & joins'); } },
+    { id: 'rules',     get label() { return i18n.t('Rules & filters'); }, icon: <ScrollText size={18} />, get description() { return i18n.t('Server rules, filters & word lists'); } },
+    { id: 'moderation', get label() { return i18n.t('Moderation'); }, icon: <ShieldAlert size={18} />,   get description() { return i18n.t('Cases, reports, bulk ban & purge'); } },
+    { id: 'audit',     get label() { return i18n.t('Audit log'); },  icon: <ClipboardList size={18} />, get description() { return i18n.t('Admin and moderation history'); } },
+    { id: 'welcome',   get label() { return i18n.t('Welcome & roles'); }, icon: <HandHeart size={18} />, get description() { return i18n.t('Starting roles, sticky roles & role menus'); } },
+    { id: 'automations', get label() { return i18n.t('Automations'); }, icon: <Bot size={18} />,        get description() { return i18n.t('Recipes, your automations & their run log'); } },
+    { id: 'insights',  get label() { return i18n.t('Insights & activity'); }, icon: <CalendarClock size={18} />, get description() { return i18n.t('When people are active, the leaderboard & level roles'); } },
 ];
 
 // ── Overview Tab ─────────────────────────────────────────────────────────────
@@ -279,7 +282,7 @@ function OverviewTab({ server, token, userId, onServerUpdated, canManageServer, 
             onDeleted?.();
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (e: any) {
-            setDeleteError(e?.response?.data?.message ?? 'Failed to delete server');
+            setDeleteError(e?.response?.data?.message ?? i18n.t('Failed to delete server'));
         } finally {
             setDeleting(false);
         }
@@ -348,7 +351,7 @@ function OverviewTab({ server, token, userId, onServerUpdated, canManageServer, 
             else                   { setBannerAttachment(attachmentId); setBannerKeyB64(keyB64); setBannerNonceB64(nonceB64); }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (e: any) {
-            toast.push({ kind: 'error', message: e?.message ?? 'Upload failed' });
+            toast.push({ kind: 'error', message: e?.message ?? i18n.t('Upload failed') });
         } finally {
             setUploading(null);
         }
@@ -421,7 +424,7 @@ function OverviewTab({ server, token, userId, onServerUpdated, canManageServer, 
             setTimeout(() => setSaved(false), 2000);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (e: any) {
-            toast.push({ kind: 'error', message: e?.response?.data?.message ?? 'Failed to save' });
+            toast.push({ kind: 'error', message: e?.response?.data?.message ?? i18n.t('Failed to save') });
         } finally {
             setSaving(false);
         }
@@ -443,7 +446,7 @@ function OverviewTab({ server, token, userId, onServerUpdated, canManageServer, 
             <div className="dock-card rounded-[14px] border border-cl-border/40 bg-cl-surface/40 p-5">
               <div className="flex flex-wrap items-start gap-x-6 gap-y-5">
                 <div className="w-full min-w-0" style={{ maxWidth: BANNER_PREVIEW_MAX_W }}>
-                    <p className={sectionLabel}>Banner</p>
+                    <p className={sectionLabel}>{i18n.t('Banner')}</p>
                     <div className="relative">
                         <button
                             type="button"
@@ -451,10 +454,10 @@ function OverviewTab({ server, token, userId, onServerUpdated, canManageServer, 
                             className="block w-full p-0 rounded-xl bg-cl-surface overflow-hidden border border-cl-border cursor-pointer group relative focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cl-lume"
                             style={{ aspectRatio: BANNER_ASPECT }}
                             onClick={() => bannerInputRef.current?.click()}
-                            aria-label={bannerAttachment || bannerPreview ? 'Change server banner' : 'Upload server banner'}
+                            aria-label={bannerAttachment || bannerPreview ? i18n.t('Change server banner') : i18n.t('Upload server banner')}
                         >
                             {bannerPreview ? (
-                                <img src={bannerPreview} alt="Banner preview" className="w-full h-full object-cover" />
+                                <img src={bannerPreview} alt={i18n.t('Banner preview')} className="w-full h-full object-cover" />
                             ) : bannerAttachment && bannerKeyB64 && bannerNonceB64 ? (
                                 <ServerIcon
                                     serverId={server.server_id}
@@ -469,7 +472,7 @@ function OverviewTab({ server, token, userId, onServerUpdated, canManageServer, 
                             ) : (
                                 <div className="w-full h-full flex items-center justify-center text-cl-faint group-hover:text-cl-muted transition-colors">
                                     <ImageIcon size={28} />
-                                    <span className="ml-2 text-xs">Upload banner</span>
+                                    <span className="ml-2 text-xs">{i18n.t('Upload banner')}</span>
                                 </div>
                             )}
                             <div className="absolute inset-0 flex items-center justify-center bg-pure-black/0 group-hover:bg-pure-black/40 group-focus-visible:bg-pure-black/40 transition-colors">
@@ -482,19 +485,19 @@ function OverviewTab({ server, token, userId, onServerUpdated, canManageServer, 
                                 size="sm"
                                 variant="ghost"
                                 onClick={() => handleClearImage('banner')}
-                                tooltip="Remove banner"
+                                tooltip={i18n.t('Remove banner')}
                                 // Position only: a background here paints the button's
                                 // square outer wrapper, which showed as a dark box
                                 // around the round X. The round cap has its own fill.
                                 style={{ position: 'absolute', top: 8, right: 8 }}
                             >
                                 <X size={14} aria-hidden />
-                                <span className="sr-only">Remove banner</span>
+                                <span className="sr-only">{i18n.t('Remove banner')}</span>
                             </ClButton>
                         )}
                     </div>
                     <p className="mt-2 mb-0 text-[11px] text-cl-faint">
-                        Cropped to 2.5:1 · {BANNER_OUTPUT.width}×{BANNER_OUTPUT.height}
+                        {i18n.t('Cropped to 2.5:1 · {width}×{height}', { width: BANNER_OUTPUT.width, height: BANNER_OUTPUT.height })}
                     </p>
                     <input
                         ref={bannerInputRef}
@@ -508,7 +511,7 @@ function OverviewTab({ server, token, userId, onServerUpdated, canManageServer, 
                 {/* Icon (square 512x512) above the name, beside the banner */}
                 <div className="flex-1 min-w-[220px] flex flex-col gap-5">
                     <div className="shrink-0">
-                        <p className={sectionLabel}>Icon</p>
+                        <p className={sectionLabel}>{i18n.t('Icon')}</p>
                         {/* Wrapper is the positioning box for the corner X: the
                             icon box itself clips (overflow-hidden), and the X is
                             a sibling, not a child, so clicking it can't also open
@@ -519,7 +522,7 @@ function OverviewTab({ server, token, userId, onServerUpdated, canManageServer, 
                             onClick={() => iconInputRef.current?.click()}
                         >
                             {iconPreview ? (
-                                <img src={iconPreview} alt="Icon preview" className="w-full h-full object-cover" />
+                                <img src={iconPreview} alt={i18n.t('Icon preview')} className="w-full h-full object-cover" />
                             ) : (
                                 <ServerIcon
                                     serverId={server.server_id}
@@ -542,11 +545,11 @@ function OverviewTab({ server, token, userId, onServerUpdated, canManageServer, 
                                 variant="ghost"
                                 className="clb--icon-xs"
                                 onClick={() => handleClearImage('icon')}
-                                tooltip="Remove icon"
+                                tooltip={i18n.t('Remove icon')}
                                 style={{ position: 'absolute', top: -8, right: -8 }}
                             >
                                 <X size={12} aria-hidden />
-                                <span className="sr-only">Remove server icon</span>
+                                <span className="sr-only">{i18n.t('Remove server icon')}</span>
                             </ClButton>
                         )}
                         </div>
@@ -560,14 +563,14 @@ function OverviewTab({ server, token, userId, onServerUpdated, canManageServer, 
                     </div>
 
                     <div className="w-full">
-                        <p className={sectionLabel}>Server Name</p>
+                        <p className={sectionLabel}>{i18n.t('Server Name')}</p>
                         <ClInput
                             type="text"
                             value={name}
                             onChange={e => setName(e.target.value)}
                             maxLength={SERVER_NAME_INPUT_MAX_UNITS}
                             aria-invalid={serverNameDraftError(name) !== null}
-                            placeholder="Server name…"
+                            placeholder={i18n.t('Server name…')}
                             // Belt-and-braces: this whole tab is hidden without
                             // MANAGE_SERVER, but the field itself should never be
                             // typeable by someone who can't save it. Ungated, it
@@ -583,7 +586,7 @@ function OverviewTab({ server, token, userId, onServerUpdated, canManageServer, 
             {/* Description card */}
             <div className="dock-card rounded-[14px] border border-cl-border/40 bg-cl-surface/40 p-5">
                 <div className="flex items-center justify-between mb-2">
-                    <p className={sectionLabel + ' mb-0'}>Description</p>
+                    <p className={sectionLabel + ' mb-0'}>{i18n.t('Description')}</p>
                     <span className="text-[10px] text-cl-faint">{description.length}/1000</span>
                 </div>
                 <ClTextarea
@@ -591,7 +594,7 @@ function OverviewTab({ server, token, userId, onServerUpdated, canManageServer, 
                     onChange={e => setDescription(e.target.value.slice(0, 1000))}
                     rows={4}
                     className="resize-none font-sans"
-                    placeholder="Tell people what this server is about. Shown in the invite preview and server panel."
+                    placeholder={i18n.t('Tell people what this server is about. Shown in the invite preview and server panel.')}
                     disabled={!canManageServer}
                 />
             </div>
@@ -602,11 +605,9 @@ function OverviewTab({ server, token, userId, onServerUpdated, canManageServer, 
             {canManageServer && (
                 <div className="dock-card rounded-[14px] border border-cl-border/40 bg-cl-surface/40 divide-y divide-white/[0.05]">
                     <div className="p-5">
-                        <p className={sectionLabel}>Default Notifications</p>
+                        <p className={sectionLabel}>{i18n.t('Default Notifications')}</p>
                         <p className="text-[11px] text-cl-faint mb-3">
-                            This sets the default notification level for all members when they join the server.
-                            Individual members can always override this for themselves.
-                        </p>
+                            {i18n.t('This sets the default notification level for all members when they join the server. Individual members can always override this for themselves.')}</p>
                         <div className="flex gap-2">
                             {(['all', 'mentions'] as const).map(lvl => (
                                 <ClButton
@@ -616,21 +617,19 @@ function OverviewTab({ server, token, userId, onServerUpdated, canManageServer, 
                                     variant="ghost"
                                     className="clb--chip"
                                 >
-                                    {lvl === 'all' ? 'All Messages' : '@Mentions Only'}
+                                    {(lvl === 'all' ? i18n.t('All Messages') : i18n.t('@Mentions Only'))}
                                 </ClButton>
                             ))}
                         </div>
                     </div>
 
                     <div className="p-5">
-                        <p className={sectionLabel}>System Messages Channel</p>
+                        <p className={sectionLabel}>{i18n.t('System Messages Channel')}</p>
                         <p className="text-[11px] text-cl-faint mb-3">
-                            Server events like member joins, leaves, kicks, and bans are posted here as system messages.
-                            Set to "None" to disable system messages.
-                        </p>
+                            {i18n.t('Server events like member joins, leaves, kicks, and bans are posted here as system messages. Set to "None" to disable system messages.')}</p>
                         <ClSelect
                             options={[
-                                { value: '', label: 'None — system messages disabled' },
+                                { value: '', label: i18n.t('None — system messages disabled') },
                                 ...textChannels.map(ch => ({ value: ch.channel_id, label: `#${ch.name}` })),
                             ]}
                             value={systemChannelId ?? ''}
@@ -646,12 +645,10 @@ function OverviewTab({ server, token, userId, onServerUpdated, canManageServer, 
                         styles themselves stay encrypted: this is a display
                         rule, not something the server reads. */}
                     <div className="p-5" data-testid="server-message-styles">
-                        <p className={sectionLabel}>Message Styles</p>
+                        <p className={sectionLabel}>{i18n.t('Message Styles')}</p>
                         <p className="text-[11px] text-cl-faint mb-3">
-                            Members with the Style Messages permission (Roles, or per channel) can give a message a card: rules,
-                            announcements, events. Choose how cards show in this server's channels for everyone. Each member can still go plainer for themselves.
-                        </p>
-                        <div className="flex gap-2 flex-wrap" aria-label="Message styles">
+                            {i18n.t('Members with the Style Messages permission (Roles, or per channel) can give a message a card: rules, announcements, events. Choose how cards show in this server\'s channels for everyone. Each member can still go plainer for themselves.')}</p>
+                        <div className="flex gap-2 flex-wrap" aria-label={i18n.t('Message styles')}>
                             {([['on', 'On'], ['no_animation', 'No animation'], ['off', 'Off']] as const).map(([v, label]) => (
                                 <ClButton
                                     key={v}
@@ -671,7 +668,7 @@ function OverviewTab({ server, token, userId, onServerUpdated, canManageServer, 
             {/* Save bar */}
             <div className="flex items-center justify-end gap-3">
                 {uploading && (
-                    <span className="text-xs text-cl-faint">Uploading {uploading}…</span>
+                    <span className="text-xs text-cl-faint">{i18n.t('Uploading {uploading}…', { uploading })}</span>
                 )}
                 <ClButton
                     size="sm"
@@ -679,7 +676,7 @@ function OverviewTab({ server, token, userId, onServerUpdated, canManageServer, 
                     loading={saving}
                     onClick={handleSave}
                 >
-                    {saving ? 'Saving…' : saved ? 'Saved!' : 'Save Changes'}
+                    {saving ? i18n.t('Saving…') : saved ? i18n.t('Saved!') : i18n.t('Save Changes')}
                 </ClButton>
             </div>
 
@@ -688,11 +685,11 @@ function OverviewTab({ server, token, userId, onServerUpdated, canManageServer, 
             <div className="dock-card rounded-[14px] border border-cl-border/40 bg-cl-surface/40 p-5 space-y-4">
                 <div className="space-y-3">
                     <div>
-                        <p className={sectionLabel}>Server ID</p>
+                        <p className={sectionLabel}>{i18n.t('Server ID')}</p>
                         <p className="text-xs text-cl-faint font-mono">{server.server_id}</p>
                     </div>
                     <div>
-                        <p className={sectionLabel}>Owner</p>
+                        <p className={sectionLabel}>{i18n.t('Owner')}</p>
                         <p className="text-xs text-cl-faint font-mono">{server.owner_user_id}</p>
                     </div>
                 </div>
@@ -707,18 +704,16 @@ function OverviewTab({ server, token, userId, onServerUpdated, canManageServer, 
             {isOwner && (
                 <div className="mt-8 rounded-xl border border-cl-flash/25 bg-cl-flash/[0.04]">
                     <div className="px-5 py-4 border-b border-cl-flash/15">
-                        <p className="text-[11px] font-mono font-semibold uppercase tracking-widest text-cl-flash-text/70">Danger Zone</p>
+                        <p className="text-[11px] font-mono font-semibold uppercase tracking-widest text-cl-flash-text/70">{i18n.t('Danger Zone')}</p>
                     </div>
                     <div className="px-5 py-4 flex items-center justify-between gap-6">
                         <div className="min-w-0">
-                            <p className="text-[14px] font-semibold text-cl-text">Delete this server</p>
+                            <p className="text-[14px] font-semibold text-cl-text">{i18n.t('Delete this server')}</p>
                             <p className="text-[12px] text-cl-faint mt-0.5">
-                                Permanently removes all channels, messages, roles, and members. This cannot be undone.
-                            </p>
+                                {i18n.t('Permanently removes all channels, messages, roles, and members. This cannot be undone.')}</p>
                         </div>
                         <ClButton variant="danger" onClick={openDeleteDialog}>
-                            Delete Server
-                        </ClButton>
+                            {i18n.t('Delete Server')}</ClButton>
                     </div>
                 </div>
             )}
@@ -729,22 +724,20 @@ function OverviewTab({ server, token, userId, onServerUpdated, canManageServer, 
                 onClose={closeDeleteDialog}
                 onSubmit={handleDeleteServer}
                 overlayStyle={{ zIndex: 1100 }}
-                label={`Delete ${server.name}`}
+                label={i18n.t('Delete {serverName}', { serverName: server.name })}
                 icon={<Trash2 size={18} strokeWidth={2.2} />}
-                title={<>Delete &ldquo;{server.name}&rdquo;?</>}
-                subtitle="This can't be undone."
+                title={<>{i18n.t('Delete “{serverName}”?', { serverName: server.name })}</>}
+                subtitle={i18n.t('This can\'t be undone.')}
                 password={deletePassword}
                 onPasswordChange={(v) => { setDeletePassword(v); setDeleteError(null); }}
                 error={deleteError}
                 busy={deleting}
                 submitLabel="Delete server"
-                busyLabel="Deleting…"
-                hint="Deleted for everyone"
+                busyLabel={i18n.t('Deleting…')}
+                hint={i18n.t('Deleted for everyone')}
             >
                 <DialogText>
-                    This permanently deletes all channels, messages, roles, and members.
-                    It <strong>cannot be undone</strong>.
-                </DialogText>
+                    {i18n.tx('This permanently deletes all channels, messages, roles, and members. It <strong>cannot be undone</strong>.', undefined, { strong: (chunks) => <strong>{chunks}</strong> })}</DialogText>
             </PasswordConfirmDialog>
 
             {/* Crop step — one mount, dimensions/shape switch on the picked target.
@@ -765,7 +758,7 @@ function OverviewTab({ server, token, userId, onServerUpdated, canManageServer, 
                 shape="rect"
                 allowAnimated
                 keepTransparency={cropTarget?.kind === 'icon'}
-                title={cropTarget?.kind === 'banner' ? 'Position the server banner' : 'Position the server icon'}
+                title={cropTarget?.kind === 'banner' ? i18n.t('Position the server banner') : i18n.t('Position the server icon')}
                 onCancel={() => setCropTarget(null)}
                 onConfirm={handleCropped}
             />
@@ -791,7 +784,7 @@ function relativeTime(iso: string): string {
 
 /** Render a username#discriminator tag, or just the username if no disc. */
 function displayName(username: string | null, discriminator: number | null): string {
-    if (!username) return 'Unknown';
+    if (!username) return i18n.t('Unknown');
     return discriminator ? `${username}#${String(discriminator).padStart(4, '0')}` : username;
 }
 
@@ -821,7 +814,7 @@ function InviteRow({
             setCopied(true);
             setTimeout(() => setCopied(false), 1800);
         }).catch(() => {
-            toast.push({ kind: 'error', message: 'Could not copy — try selecting and copying manually.' });
+            toast.push({ kind: 'error', message: i18n.t('Could not copy — try selecting and copying manually.') });
         });
     };
 
@@ -869,32 +862,23 @@ function InviteRow({
                         </code>
                         {(isExpired || isExhausted) && (
                             <span className="text-[10px] text-cl-flash-text/70 font-medium shrink-0">
-                                {isExpired ? 'Expired' : 'Exhausted'}
+                                {(isExpired ? i18n.t('Expired') : i18n.t('Exhausted'))}
                             </span>
                         )}
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-[11px] text-cl-faint">
-                            Created by{' '}
-                            <span className="text-cl-muted font-medium">
-                                {displayName(inv.inviter_username, inv.inviter_discriminator)}
-                            </span>
+                            {i18n.tx('Created by <span>{displayName}</span>', { displayName: displayName(inv.inviter_username, inv.inviter_discriminator) }, { span: (chunks) => <span className="text-cl-muted font-medium">{chunks}</span> })}
                         </span>
                         <span className="text-cl-border">·</span>
                         <span className="text-[11px] text-cl-faint">
-                            <span className={inv.uses > 0 ? 'text-cl-muted font-medium' : ''}>
-                                {inv.uses}
-                            </span>
-                            {inv.max_uses ? `/${inv.max_uses}` : ''} uses
-                        </span>
+                            {(inv.max_uses ? i18n.tx('<span>{uses}</span>/{max_uses} uses', { uses: inv.uses, max_uses: inv.max_uses }, { span: (chunks) => <span className={inv.uses > 0 ? 'text-cl-muted font-medium' : ''}>{chunks}</span> }) : i18n.tx('<span>{uses}</span> uses', { uses: inv.uses }, { span: (chunks) => <span className={inv.uses > 0 ? 'text-cl-muted font-medium' : ''}>{chunks}</span> }))}</span>
                         {inv.expires_at && (
                             <>
                                 <span className="text-cl-border">·</span>
                                 <span className={`flex items-center gap-0.5 text-[11px] ${isExpired ? 'text-cl-flash-text/60' : 'text-cl-faint'}`}>
                                     <Clock size={10} />
-                                    {isExpired
-                                        ? 'Expired'
-                                        : `Expires ${new Date(inv.expires_at).toLocaleDateString()}`}
+                                    {(isExpired ? i18n.t('Expired') : i18n.t('Expires {localeDateString}', { localeDateString: new Date(inv.expires_at).toLocaleDateString() }))}
                                 </span>
                             </>
                         )}
@@ -910,7 +894,7 @@ function InviteRow({
                         size="sm"
                         variant="ghost"
                         onClick={toggleExpand}
-                        tooltip={expanded ? 'Hide joiners' : 'Show who joined'}
+                        tooltip={expanded ? i18n.t('Hide joiners') : i18n.t('Show who joined')}
                     >
                         <Users size={12} />
                         {usesLoading ? (
@@ -926,7 +910,7 @@ function InviteRow({
                         size="sm"
                         variant="ghost"
                         onClick={copy}
-                        tooltip="Copy invite link"
+                        tooltip={i18n.t('Copy invite link')}
                     >
                         {copied ? <Check size={13} className="text-cl-ok-text" /> : <Copy size={13} />}
                     </ClButton>
@@ -940,7 +924,7 @@ function InviteRow({
                             onClick={revoke}
                             disabled={revoking}
                             loading={revoking}
-                            tooltip="Revoke invite"
+                            tooltip={i18n.t('Revoke invite')}
                         >
                             <Trash2 size={13} />
                         </ClButton>
@@ -956,7 +940,7 @@ function InviteRow({
                             <div className="w-4 h-4 border border-cl-border border-t-cl-lume rounded-full animate-spin" />
                         </div>
                     ) : uses.length === 0 ? (
-                        <p className="text-xs text-cl-faint text-center py-3">No one has joined via this invite yet.</p>
+                        <p className="text-xs text-cl-faint text-center py-3">{i18n.t('No one has joined via this invite yet.')}</p>
                     ) : (
                         <div className="px-3 py-2 space-y-0.5">
                             {uses.map((u, i) => (
@@ -1027,7 +1011,7 @@ function InvitesTab({
             await load();
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (e: any) {
-            toast.push({ kind: 'error', message: e?.response?.data?.message ?? 'Failed to create invite' });
+            toast.push({ kind: 'error', message: e?.response?.data?.message ?? i18n.t('Failed to create invite') });
         } finally { setCreating(false); }
     };
 
@@ -1041,13 +1025,13 @@ function InvitesTab({
         <div className="space-y-5">
             {/* ── Create invite ── */}
             <div className="dock-card rounded-[14px] border border-cl-border/40 bg-cl-surface/40 p-5 space-y-3">
-                <p className="text-xs text-cl-faint font-mono font-semibold uppercase tracking-wider">Create Invite</p>
+                <p className="text-xs text-cl-faint font-mono font-semibold uppercase tracking-wider">{i18n.t('Create Invite')}</p>
                 <div className="flex gap-3 flex-wrap items-center">
                     <ClInput
                         type="number"
                         value={maxUses}
                         onChange={e => setMaxUses(e.target.value)}
-                        placeholder="Max uses (optional)"
+                        placeholder={i18n.t('Max uses (optional)')}
                         min={1}
                         className="flex-1 min-w-[120px]"
                     />
@@ -1055,7 +1039,7 @@ function InvitesTab({
                         type="number"
                         value={expiresHours}
                         onChange={e => setExpiresHours(e.target.value)}
-                        placeholder="Expires in hours (optional)"
+                        placeholder={i18n.t('Expires in hours (optional)')}
                         min={1}
                         className="flex-1 min-w-[120px]"
                     />
@@ -1069,7 +1053,7 @@ function InvitesTab({
                         size (and its full depth-sheet treatment, matching the
                         rest of the design system — see e.g. RoleListPane's
                         "Add" button) instead of suppressing the sheets. */}
-                    <ClButton size="sm" disabled={creating} loading={creating} onClick={create}>Generate</ClButton>
+                    <ClButton size="sm" disabled={creating} loading={creating} onClick={create}>{i18n.t('Generate')}</ClButton>
                 </div>
             </div>
 
@@ -1077,8 +1061,7 @@ function InvitesTab({
             <div>
                 <div className="flex items-center justify-between mb-2">
                     <p className="text-xs text-cl-faint font-mono font-semibold uppercase tracking-wider">
-                        All Invites
-                        {invites.length > 0 && (
+                        {i18n.t('All Invites')}{invites.length > 0 && (
                             <span className="ml-1.5 text-cl-faint/50">({invites.length})</span>
                         )}
                     </p>
@@ -1095,7 +1078,7 @@ function InvitesTab({
                         />
                     ))}
                     {invites.length === 0 && (
-                        <p className="text-sm text-cl-faint text-center py-8">No active invites.</p>
+                        <p className="text-sm text-cl-faint text-center py-8">{i18n.t('No active invites.')}</p>
                     )}
                 </div>
             </div>
@@ -1124,13 +1107,12 @@ function EmojiStorageLine({ quota, emojiCount }: { quota: ServerStorageQuota; em
     const fill = pct >= 90 ? 'bg-red-500' : pct >= 50 ? 'bg-amber-400' : 'bg-cl-lume';
     const count = quota.emoji_count ?? emojiCount;
     return (
-        <div className="space-y-1.5" aria-label="Server storage">
+        <div className="space-y-1.5" aria-label={i18n.t('Server storage')}>
             <div className="flex items-center justify-between gap-2 text-[11px] text-cl-faint">
                 <span>
-                    {count} emoji{count === 1 ? '' : 's'}
+                    {i18n.t('{count, plural, one {# emoji} other {# emojis}}', { count })}
                     {typeof quota.emoji_bytes === 'number' && <> · {formatBytes(quota.emoji_bytes)}</>}
-                    {' '}— counts toward server storage
-                </span>
+                    {' '}{i18n.t('— counts toward server storage')}</span>
                 <span className="font-mono tabular-nums text-cl-muted">
                     {formatBytes(quota.used_bytes)} / {formatBytes(quota.limit_bytes)}
                 </span>
@@ -1200,7 +1182,7 @@ function EmojisTab({ server, token, canManageEmojis }: {
         const data = e?.response?.data;
         if (isStorageQuotaError(data)) return emojiQuotaExceededMessage(data);
         if (isEmojiCountLimitError(data)) return emojiCountLimitMessage(data);
-        return data?.message ?? e?.message ?? 'Upload failed';
+        return data?.message ?? e?.message ?? i18n.t('Upload failed');
     };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- axios / Error, read defensively
     const bulkFatal = (e: any): string | null => {
@@ -1214,11 +1196,11 @@ function EmojisTab({ server, token, canManageEmojis }: {
         if (!pending) return;
         const name = pending.name.trim().toLowerCase();
         if (!EMOJI_NAME_RE.test(name)) {
-            toast.push({ kind: 'error', message: 'Names may only use letters, numbers and underscores - no spaces or dashes (2-32 characters).' });
+            toast.push({ kind: 'error', message: i18n.t('Names may only use letters, numbers and underscores - no spaces or dashes (2-32 characters).') });
             return;
         }
         if (emojis.some(e => e.name === name)) {
-            toast.push({ kind: 'error', message: `An emoji named "${name}" already exists on this server.` });
+            toast.push({ kind: 'error', message: i18n.t('An emoji named "{name}" already exists on this server.', { name }) });
             return;
         }
         setUploading(true);
@@ -1238,11 +1220,11 @@ function EmojisTab({ server, token, canManageEmojis }: {
         } catch (e: any) {
             const data = e?.response?.data;
             if (isStorageQuotaError(data)) {
-                toast.push({ kind: 'error', title: 'Server storage full', message: emojiQuotaExceededMessage(data) });
+                toast.push({ kind: 'error', title: i18n.t('Server storage full'), message: emojiQuotaExceededMessage(data) });
             } else if (isEmojiCountLimitError(data)) {
-                toast.push({ kind: 'error', title: 'Emoji limit reached', message: emojiCountLimitMessage(data) });
+                toast.push({ kind: 'error', title: i18n.t('Emoji limit reached'), message: emojiCountLimitMessage(data) });
             } else {
-                toast.push({ kind: 'error', message: data?.message ?? e?.message ?? 'Upload failed' });
+                toast.push({ kind: 'error', message: data?.message ?? e?.message ?? i18n.t('Upload failed') });
             }
         } finally {
             setUploading(false);
@@ -1258,7 +1240,7 @@ function EmojisTab({ server, token, canManageEmojis }: {
     const confirmRename = async (emojiId: string) => {
         const name = renameValue.trim().toLowerCase();
         if (!EMOJI_NAME_RE.test(name)) {
-            toast.push({ kind: 'error', message: 'Names may only use letters, numbers and underscores - no spaces or dashes (2-32 characters).' });
+            toast.push({ kind: 'error', message: i18n.t('Names may only use letters, numbers and underscores - no spaces or dashes (2-32 characters).') });
             return;
         }
         try {
@@ -1266,7 +1248,7 @@ function EmojisTab({ server, token, canManageEmojis }: {
             setRenamingId(null);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (e: any) {
-            toast.push({ kind: 'error', message: e?.response?.data?.message ?? 'Rename failed' });
+            toast.push({ kind: 'error', message: e?.response?.data?.message ?? i18n.t('Rename failed') });
         }
     };
 
@@ -1277,7 +1259,7 @@ function EmojisTab({ server, token, canManageEmojis }: {
             void refreshQuota(); // deleting an emoji frees its storage
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (e: any) {
-            toast.push({ kind: 'error', message: e?.response?.data?.message ?? 'Delete failed' });
+            toast.push({ kind: 'error', message: e?.response?.data?.message ?? i18n.t('Delete failed') });
         } finally {
             setDeletingId(null);
         }
@@ -1296,8 +1278,8 @@ function EmojisTab({ server, token, canManageEmojis }: {
                 >
                     <div className="flex items-center justify-between gap-3">
                         <div>
-                            <p className="text-sm font-medium text-cl-text">Add emojis</p>
-                            <p className="text-xs text-cl-faint">JPG, PNG, WEBP, or GIF, animated ones too (up to 100 frames) — up to 5 MB each. Pick or drop as many as you like. Cropped to a square and shrunk to 128 px, so most emojis take only a few KB of server storage.</p>
+                            <p className="text-sm font-medium text-cl-text">{i18n.t('Add emojis')}</p>
+                            <p className="text-xs text-cl-faint">{i18n.t('JPG, PNG, WEBP, or GIF, animated ones too (up to 100 frames) — up to 5 MB each. Pick or drop as many as you like. Cropped to a square and shrunk to 128 px, so most emojis take only a few KB of server storage.')}</p>
                         </div>
                         <ClButton
                             size="sm"
@@ -1305,8 +1287,7 @@ function EmojisTab({ server, token, canManageEmojis }: {
                             disabled={storageFull || atCountLimit || uploading}
                             onClick={() => fileInputRef.current?.click()}
                         >
-                            <Upload size={14} className="mr-1.5" /> Upload emojis
-                        </ClButton>
+                            <Upload size={14} className="mr-1.5" /> {' '}{i18n.t('Upload emojis')}</ClButton>
                         <input
                             ref={fileInputRef}
                             type="file"
@@ -1352,11 +1333,10 @@ function EmojisTab({ server, token, canManageEmojis }: {
                                 />
                             </div>
                             <ClButton size="sm" onClick={confirmAdd} disabled={uploading}>
-                                {uploading ? 'Uploading…' : 'Add'}
+                                {(uploading ? i18n.t('Uploading…') : i18n.t('Add'))}
                             </ClButton>
                             <ClButton size="sm" variant="ghost" onClick={() => setPending(null)} disabled={uploading}>
-                                Cancel
-                            </ClButton>
+                                {i18n.t('Cancel')}</ClButton>
                         </div>
                     )}
                 </div>
@@ -1364,8 +1344,8 @@ function EmojisTab({ server, token, canManageEmojis }: {
 
             {bulkFiles && (
                 <BulkEmojiDialog
-                    title="Add emojis"
-                    subtitle="Check the names, then upload them all. The server checks each one again."
+                    title={i18n.t('Add emojis')}
+                    subtitle={i18n.t('Check the names, then upload them all. The server checks each one again.')}
                     initialFiles={bulkFiles}
                     existingNames={emojis.map(e => e.name)}
                     slots={Math.max(0, EMOJI_COUNT_LIMIT_FALLBACK - emojis.length)}
@@ -1387,13 +1367,13 @@ function EmojisTab({ server, token, canManageEmojis }: {
                     onClose={({ added }) => {
                         setBulkFiles(null);
                         void refreshQuota();
-                        if (added > 0) toast.push({ kind: 'success', message: `Added ${added} emoji${added === 1 ? '' : 's'}.` });
+                        if (added > 0) toast.push({ kind: 'success', message: i18n.t('{added, plural, one {Added # emoji.} other {Added # emojis.}}', { added }) });
                     }}
                 />
             )}
 
             {emojis.length === 0 ? (
-                <p className="text-sm text-cl-faint text-center py-8">No custom emojis yet.</p>
+                <p className="text-sm text-cl-faint text-center py-8">{i18n.t('No custom emojis yet.')}</p>
             ) : (
                 <div className="dock-card rounded-[14px] border border-cl-border/40 bg-cl-surface/40 p-2 grid grid-cols-1 sm:grid-cols-2 gap-1">
                     {emojis.map(e => (
@@ -1478,7 +1458,7 @@ function BansTab({ server, token }: { server: ServerInfo; token: string | null }
             );
             setBans(b => b.filter(x => x.user_id !== targetUserId));
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
-        } catch (e: any) { toast.push({ kind: 'error', message: e?.response?.data?.message ?? 'Failed to unban' }); }
+        } catch (e: any) { toast.push({ kind: 'error', message: e?.response?.data?.message ?? i18n.t('Failed to unban') }); }
     };
 
     if (loading) return <div className="flex justify-center py-8"><div className="w-5 h-5 border-2 border-cl-border border-t-cl-lume rounded-full animate-spin" /></div>;
@@ -1486,8 +1466,8 @@ function BansTab({ server, token }: { server: ServerInfo; token: string | null }
     if (loadFailed) {
         return (
             <div className="text-center py-8 space-y-3" role="alert">
-                <p className="text-sm text-cl-faint">Could not load the ban list.</p>
-                <ClButton size="sm" variant="ghost" onClick={() => { setLoading(true); void load(); }}>Try again</ClButton>
+                <p className="text-sm text-cl-faint">{i18n.t('Could not load the ban list.')}</p>
+                <ClButton size="sm" variant="ghost" onClick={() => { setLoading(true); void load(); }}>{i18n.t('Try again')}</ClButton>
             </div>
         );
     }
@@ -1495,7 +1475,7 @@ function BansTab({ server, token }: { server: ServerInfo; token: string | null }
     return (
         <div className="space-y-3">
             {bans.length === 0 ? (
-                <p className="text-sm text-cl-faint text-center py-8">No banned members.</p>
+                <p className="text-sm text-cl-faint text-center py-8">{i18n.t('No banned members.')}</p>
             ) : (
                 <div className="dock-card rounded-[14px] border border-cl-border/40 bg-cl-surface/40 p-2 space-y-1">
                     {bans.map(b => (
@@ -1504,17 +1484,17 @@ function BansTab({ server, token }: { server: ServerInfo; token: string | null }
                                 <p className="text-sm text-cl-text truncate font-medium">
                                     {b.username
                                         ? displayName(b.username, b.discriminator)
-                                        : <span className="text-cl-faint">Unknown User</span>
+                                        : <span className="text-cl-faint">{i18n.t('Unknown User')}</span>
                                     }
                                 </p>
                                 <p className="text-xs text-cl-faint break-words" title={b.ban_reason ?? undefined} data-testid="ban-reason">
-                                    {b.ban_reason ? <>Reason: {b.ban_reason}</> : <span className="text-cl-faint/60">No reason given</span>}
+                                    {b.ban_reason ? <>{i18n.t('Reason: {ban_reason}', { ban_reason: b.ban_reason })}</> : <span className="text-cl-faint/60">{i18n.t('No reason given')}</span>}
                                 </p>
                                 <p className="text-xs text-cl-faint/60" data-testid="ban-when">
-                                    Banned {new Date(b.banned_at).toLocaleDateString()} · {formatBanExpiry(b.banned_until)}
+                                    {i18n.t('Banned {localeDateString} · {banned_until}', { localeDateString: new Date(b.banned_at).toLocaleDateString(), banned_until: formatBanExpiry(b.banned_until) })}
                                 </p>
                             </div>
-                            <ClButton size="sm" variant="ghost" onClick={() => unban(b.user_id)}>Unban</ClButton>
+                            <ClButton size="sm" variant="ghost" onClick={() => unban(b.user_id)}>{i18n.t('Unban')}</ClButton>
                         </div>
                     ))}
                 </div>
@@ -1558,6 +1538,9 @@ export const ServerSettingsModal: React.FC<Props> = ({
      *  reach the Overview form. Server-side enforces every individual write, so
      *  this is purely UX. */
     const tabVisibility = serverSettingsTabVisibility(myPermissions, isOwner);
+    // Insights & activity: which halves this viewer may use, and which one is showing (search and the Welcome note pick one).
+    const insightsAccess = insightsSections(myPermissions, isOwner);
+    const [insightsView, setInsightsView] = useState<InsightsView>('activity');
     const visibleTabs = TABS.filter(t => tabVisibility[t.id]);
 
     // The user's *requested* tab — what they clicked. If that tab becomes
@@ -1582,13 +1565,17 @@ export const ServerSettingsModal: React.FC<Props> = ({
     // "Recommended: turn on the slur filter": owners and rule managers only (the Rules tab's own bar). One instance feeds this badge and the Safety row.
     const slurPrompt = useSlurPrompt({ serverId: server.server_id, token, userId, enabled: tabVisibility.rules, refreshKey: activeTab });
     const [rulesPreselect, setRulesPreselect] = useState(false);
-    useEffect(() => { if (activeTab !== 'rules') setRulesPreselect(false); }, [activeTab]);
+    // Settings search can open Rules & filters on a sub-page ("filters"); leaving the page forgets it, so the rail opens it normally.
+    const [rulesPageReq, setRulesPageReq] = useState<{ page: RulesPage; nonce: number } | undefined>(undefined);
+    useEffect(() => { if (activeTab !== 'rules') { setRulesPreselect(false); setRulesPageReq(undefined); } }, [activeTab]);
+    const [safetyTargetReq, setSafetyTargetReq] = useState<{ to: SafetyTarget; nonce: number } | undefined>(undefined);
+    useEffect(() => { if (activeTab !== 'safety') setSafetyTargetReq(undefined); }, [activeTab]);
     const attention = modInbox.byKind.joinRequests + modInbox.byKind.lockdown + modInbox.byKind.pausedAutomations + modInbox.byKind.runnerErrors + modInbox.byKind.lowSchedules + (slurPrompt.show ? 1 : 0);
     const navBadge = (id: Tab): number => (id === 'safety' ? attention : 0);
 
     // Find a setting. Results replace the grouped rail while there is a query; picking one navigates (through the unsaved-changes guard).
     const [query, setQuery] = useState('');
-    const results = searchSettings(query, tabVisibility);
+    const results = searchSettings(query, tabVisibility, 8, { canOpenInbox: !!onOpenModInbox });
     // Esc clears a typed search first (its layer sits above the modal's); a second Esc closes Settings.
     useEscape(() => setQuery(''), query.length > 0);
     const [caseJump, setCaseJump] = useState<number | undefined>(undefined);
@@ -1597,7 +1584,12 @@ export const ServerSettingsModal: React.FC<Props> = ({
     const openInbox = () => unsaved.guard(() => { onClose(); onOpenModInbox?.(); });
     const pickResult = (r: SettingsSearchEntry) => {
         setQuery('');
+        if (r.opens === 'mod_inbox') { openInbox(); return; }
+        if (r.opens === 'server_guide') { unsaved.guard(() => { onClose(); openServerPage({ serverId: server.server_id, page: 'guide' }); }); return; }
         if (r.membersFilter) setMembersChipOverride({ chip: r.membersFilter, nonce: Date.now() });
+        if (r.insightsView) setInsightsView(r.insightsView);
+        if (r.rulesPage) setRulesPageReq({ page: r.rulesPage, nonce: Date.now() });
+        if (r.safetyTarget) setSafetyTargetReq({ to: r.safetyTarget, nonce: Date.now() });
         selectTab(r.tab);
     };
 
@@ -1639,7 +1631,7 @@ export const ServerSettingsModal: React.FC<Props> = ({
 
     // ── Unsaved edits (overview form, role permissions, channel overrides)
     //    gate every exit and tab switch behind a confirm ──
-    const unsaved = useUnsavedChangesGuard('Your server changes');
+    const unsaved = useUnsavedChangesGuard(i18n.t('Your server changes'));
     const requestClose = useCallback(() => unsaved.guard(onClose), [unsaved.guard, onClose]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // ── Escape closes the shell through the shared stack (guarded) — a kit
@@ -1768,18 +1760,17 @@ export const ServerSettingsModal: React.FC<Props> = ({
                                     className="text-[10px] font-mono font-semibold uppercase text-cl-faint m-0 mb-0.5"
                                     style={{ letterSpacing: '1.4px' }}
                                 >
-                                    Server Settings
-                                </p>
+                                    {i18n.t('Server Settings')}</p>
                                 <p className="text-[20px] font-display font-semibold text-cl-text truncate leading-tight m-0" style={{ textShadow: '0 1px 8px rgb(var(--cl-shade-rgb) / .5)' }}>
                                     {server.name}
                                 </p>
                             </div>
                         </div>
                         <div className="flex flex-col items-center gap-1 shrink-0">
-                            <ClButton icon size="sm" variant="ghost" onClick={requestClose} tooltip="Back to deck">
+                            <ClButton icon size="sm" variant="ghost" onClick={requestClose} tooltip={i18n.t('Back to deck')}>
                                 <X size={15} />
                             </ClButton>
-                            <span className="text-[9px] font-mono text-cl-faint select-none" style={{ letterSpacing: '1px' }}>ESC</span>
+                            <span className="text-[9px] font-mono text-cl-faint select-none" style={{ letterSpacing: '1px' }}>{i18n.t('ESC')}</span>
                         </div>
                     </div>
                 </div>
@@ -1795,8 +1786,8 @@ export const ServerSettingsModal: React.FC<Props> = ({
                                 <input
                                     type="search"
                                     className="ms-search-input"
-                                    placeholder="Find a setting"
-                                    aria-label="Find a setting"
+                                    placeholder={i18n.t('Find a setting')}
+                                    aria-label={i18n.t('Find a setting')}
                                     value={query}
                                     onChange={e => setQuery(e.target.value)}
                                     onKeyDown={e => {
@@ -1806,12 +1797,12 @@ export const ServerSettingsModal: React.FC<Props> = ({
                                 />
                             </div>
                             {query.trim() && (
-                                <div className="ms-results mb-4" role="listbox" aria-label="Matching settings" data-testid="settings-search-results">
-                                    {results.length === 0 && <p className="ms-noresults">Nothing matches. Try a different word, like "ban" or "roles".</p>}
+                                <div className="ms-results mb-4" role="listbox" aria-label={i18n.t('Matching settings')} data-testid="settings-search-results">
+                                    {results.length === 0 && <p className="ms-noresults">{i18n.t('Nothing matches. Try a different word, like "ban" or "roles".')}</p>}
                                     {results.map(r => (
                                         <button key={r.id} type="button" role="option" aria-selected={false} className="ms-result" onClick={() => pickResult(r)}>
                                             <span className="ms-result-label">{r.label}</span>
-                                            {!r.isPage && <span className="ms-result-page">in {r.page}</span>}
+                                            {!r.isPage && <span className="ms-result-page">{r.opens ? r.page : i18n.t('in {page}', { page: r.page })}</span>}
                                         </button>
                                     ))}
                                 </div>
@@ -1860,7 +1851,7 @@ export const ServerSettingsModal: React.FC<Props> = ({
                                                             <span className="text-cl-faint shrink-0">{t.icon}</span>
                                                         )}
                                                         <span className="truncate flex-1">{t.label}</span>
-                                                        {navBadge(t.id) > 0 && <span className="ms-navbadge" aria-label={`${navBadge(t.id)} need attention`} data-testid={`navbadge-${t.id}`}>{navBadge(t.id)}</span>}
+                                                        {navBadge(t.id) > 0 && <span className="ms-navbadge" aria-label={i18n.t('{id} need attention', { id: navBadge(t.id) })} data-testid={`navbadge-${t.id}`}>{navBadge(t.id)}</span>}
                                                     </button>
                                                 );
                                             })}
@@ -1871,9 +1862,7 @@ export const ServerSettingsModal: React.FC<Props> = ({
                             <span style={{ marginTop: 'auto' }} />
                             {/* Registry plate — short server id (handy for support) + the promise. */}
                             <p className="text-[9px] font-mono text-cl-faint px-3 pt-3 m-0 select-none" style={{ letterSpacing: '0.8px' }}>
-                                ID {server.server_id.slice(0, 8).toUpperCase()}
-                                <br />End-to-end encrypted
-                            </p>
+                                {i18n.tx('ID {server_id}<br/>End-to-end encrypted', { server_id: server.server_id.slice(0, 8).toUpperCase() }, { br: () => <br /> })}</p>
                         </div>
                     </div>
 
@@ -1908,8 +1897,8 @@ export const ServerSettingsModal: React.FC<Props> = ({
                             {/* Page actions sit top-right, left of the help icon (SPEC 2.3). */}
                             <div className="flex items-center gap-2 shrink-0">
                                 {onOpenModInbox && (activeTab === 'moderation' || activeTab === 'members') && (
-                                    <button type="button" className="mk-pill ms-inboxbtn" onClick={openInbox} data-testid="settings-mod-inbox" title="Open Moderation (Ctrl+Shift+M)">
-                                        <Inbox size={14} aria-hidden="true" /> Moderation{modInbox.total > 0 && <span className="ms-count">{modInbox.total}</span>}
+                                    <button type="button" className="mk-pill ms-inboxbtn" onClick={openInbox} data-testid="settings-mod-inbox" title={i18n.t('Open Moderation (Ctrl+Shift+M)')}>
+                                        <Inbox size={14} aria-hidden="true" /> {' '}{i18n.t('Moderation')}{modInbox.total > 0 && <span className="ms-count">{modInbox.total}</span>}
                                     </button>
                                 )}
                                 {SETTINGS_HELP[activeTab] && <HelpButton title={SETTINGS_HELP[activeTab]!.title} lines={SETTINGS_HELP[activeTab]!.lines} />}
@@ -1993,20 +1982,20 @@ export const ServerSettingsModal: React.FC<Props> = ({
                                             {activeTab === 'invites'   && <InvitesTab   server={server} token={token} canManageServer={canManageServer} />}
                                             {activeTab === 'emojis'    && <EmojisTab    server={server} token={token} canManageEmojis={canManageEmojis} />}
                                             {activeTab === 'stickers'  && <ServerStickersTab server={server} token={token} canManage={canManageEmojis} />}
-                                            {activeTab === 'safety'     && <ServerSafetyTab     server={server} token={token} userId={userId} isAdmin={isOwner || hasAdmin} myPermissions={myPermissions} modInboxCount={modInbox.total} onOpenModInbox={onOpenModInbox ? openInbox : undefined} onGoToTab={t => selectTab(t)} slurPrompt={{ show: slurPrompt.show, dismiss: slurPrompt.dismiss, open: () => unsaved.guard(() => { setRulesPreselect(true); selectTabNow('rules'); }) }} />}
-                                            {activeTab === 'rules'      && <ServerRulesTab      server={server} token={token} userId={userId} preselectSlurs={rulesPreselect} headerActions={SETTINGS_HELP.rules && <HelpButton title={SETTINGS_HELP.rules.title} lines={SETTINGS_HELP.rules.lines} />} onOpenMessages={() => selectTab('automations')} />}
+                                            {activeTab === 'safety'     && <ServerSafetyTab     server={server} token={token} userId={userId} isAdmin={isOwner || hasAdmin} myPermissions={myPermissions} modInboxCount={modInbox.total} onOpenModInbox={onOpenModInbox ? openInbox : undefined} onGoToTab={t => selectTab(t)} target={safetyTargetReq} slurPrompt={{ show: slurPrompt.show, dismiss: slurPrompt.dismiss, open: () => unsaved.guard(() => { setRulesPreselect(true); selectTabNow('rules'); }) }} />}
+                                            {activeTab === 'rules'      && <ServerRulesTab      server={server} token={token} userId={userId} preselectSlurs={rulesPreselect} pageRequest={rulesPageReq} headerActions={SETTINGS_HELP.rules && <HelpButton title={SETTINGS_HELP.rules.title} lines={SETTINGS_HELP.rules.lines} />} onOpenMessages={() => selectTab('automations')} />}
                                             {activeTab === 'moderation' && <ServerModerationTab server={server} token={token} myPermissions={myPermissions} isOwner={isOwner} initialCaseNumber={caseJump ?? (tabRequest?.tab === 'moderation' ? tabRequest.caseNumber : undefined)}
                                                 headerActions={<>
                                                     {onOpenModInbox && (
-                                                        <button type="button" className="mk-pill ms-inboxbtn" onClick={openInbox} data-testid="settings-mod-inbox" title="Open Moderation (Ctrl+Shift+M)">
-                                                            <Inbox size={14} aria-hidden="true" /> Moderation{modInbox.total > 0 && <span className="ms-count">{modInbox.total}</span>}
+                                                        <button type="button" className="mk-pill ms-inboxbtn" onClick={openInbox} data-testid="settings-mod-inbox" title={i18n.t('Open Moderation (Ctrl+Shift+M)')}>
+                                                            <Inbox size={14} aria-hidden="true" /> {' '}{i18n.t('Moderation')}{modInbox.total > 0 && <span className="ms-count">{modInbox.total}</span>}
                                                         </button>
                                                     )}
                                                     {SETTINGS_HELP.moderation && <HelpButton title={SETTINGS_HELP.moderation.title} lines={SETTINGS_HELP.moderation.lines} />}
                                                 </>} />}
-                                            {activeTab === 'welcome'    && <WelcomeRolesTab     server={server} token={token} userId={userId} myPermissions={myPermissions} onOpenAutomations={() => selectTab('automations')} />}
+                                            {activeTab === 'welcome'    && <WelcomeRolesTab     server={server} token={token} userId={userId} myPermissions={myPermissions} onOpenAutomations={() => selectTab('automations')} onOpenLeaderboard={insightsAccess.leaderboard ? () => { setInsightsView('leaderboard'); selectTab('insights'); } : undefined} />}
                                             {activeTab === 'automations' && <AutomationsTab     server={server} token={token} userId={userId} myPermissions={myPermissions} onOpenAudit={tabVisibility.audit ? () => selectTab('audit') : undefined} />}
-                                            {activeTab === 'insights'   && <ActivityHeatmapTab server={server} token={token} />}
+                                            {activeTab === 'insights'   && <InsightsActivityTab server={server} token={token} myPermissions={myPermissions} sections={insightsAccess} view={insightsView} onViewChange={setInsightsView} />}
                                                                                     </div>
                                     </motion.div>
                                 )}

@@ -5,8 +5,8 @@ import { MicOff, Headphones, HeadphoneOff, Video, VideoOff, Monitor, MonitorOff 
 import { EncryptedAvatar } from '../EncryptedAvatar';
 import { PopoverMenu, SelfStreamMenu, calcPopoverPos } from './PopoverMenu';
 import { AnnotationGrantBadge } from './AnnotationGrantBadge';
-import { SignalBars, signalQuality } from './CallStatsPill';
-import { pingColor } from '../../hooks/useCallStats';
+import { PingReadout } from './PingReadout';
+import type { CallStats } from '../../hooks/useCallStats';
 import { useCallStatsSafe } from '../../contexts/callTelemetrySlices';
 import { usePersistentVolume, usePersistentNsEnabled, useParticipantMetadata, useFastIsSpeaking, useParticipantTrackState, useIsMicMuted } from './VideoTile';
 import { useCallPersonalization } from '../../utils/callPersonalizationStore';
@@ -398,18 +398,7 @@ export const ParticipantCard = ({
 // class added to ParticipantCard's own JSX instead would split the two.
 
 /** The local user's ping + signal bars ("—" until the first stats sample). */
-export const LocalPingReadout = ({ stats }: { stats: { pingMs: number | null; packetLossPercent: number | null } | null | undefined }) => {
-    const { pingMs, packetLossPercent } = stats ?? { pingMs: null, packetLossPercent: null };
-    const { bars, color } = signalQuality(pingMs, packetLossPercent);
-    return (
-        <div className="flex items-center gap-1">
-            <SignalBars bars={bars} color={color} />
-            <span className={`text-[10px] font-mono tabular-nums ${pingColor(pingMs)}`}>
-                {pingMs !== null ? `${pingMs}ms` : '—'}
-            </span>
-        </div>
-    );
-};
+export const LocalPingReadout = ({ stats }: { stats: CallStats | null | undefined }) => <PingReadout stats={stats} />;
 
 export interface ParticipantRowShellProps {
     userId: string;

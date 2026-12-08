@@ -49,6 +49,7 @@ import { parseSystemInfoReply } from '../utils/diagnostics/ipc';
 import { rateLine, type RunRate } from '../utils/firewallRate';
 import { recordTimingRow } from '../utils/freezeLog';
 import type { SystemInfo } from '../utils/diagnostics/reportTypes';
+import * as i18n from '../i18n';
 
 interface Span { at: number; end: number }
 /** Where a long frame's time went, in ms: tasks+script, then rAF/ResizeObserver callbacks, then style/layout/paint/commit. */
@@ -97,7 +98,7 @@ export function heapHint(samples: HeapSample[], from: number, to: number): strin
     for (const x of w) { peak = Math.max(peak, x.used); maxDrop = Math.max(maxDrop, peak - x.used); }
     const mb = (b: number) => (b / 1048576).toFixed(1);
     const delta = w[w.length - 1].used - w[0].used;
-    return `${delta >= 0 ? '+' : ''}${mb(delta)}MB${maxDrop > 262144 ? ` (dropped ${mb(maxDrop)}MB: GC ran)` : ''}`;
+    return (delta >= 0 ? (maxDrop > 262144 ? i18n.t('+{delta}MB (dropped {maxDrop}MB: GC ran)', { delta: mb(delta), maxDrop: mb(maxDrop) }) : i18n.t('+{delta}MB', { delta: mb(delta) })) : (maxDrop > 262144 ? i18n.t('{delta}MB (dropped {maxDrop}MB: GC ran)', { delta: mb(delta), maxDrop: mb(maxDrop) }) : i18n.t('{delta}MB', { delta: mb(delta) })));
 }
 
 /** One line each for the GPUs, compositing state and displays, from diag:get-system-info. */
@@ -230,20 +231,20 @@ const splitLine = (hitches: Hitch[]): string => {
     const t = { tasks: 0, raf: 0, render: 0 };
     let n = 0;
     for (const h of hitches) for (const l of h.loafs) if (l.phases) { n++; t.tasks += l.phases.tasks; t.raf += l.phases.raf; t.render += l.phases.render; }
-    if (!n) return 'Where the long frames\' time went: no phase marks';
+    if (!n) return i18n.t('Where the long frames\' time went: no phase marks');
     const top = (Object.keys(t) as (keyof typeof t)[]).sort((a, b) => t[b] - t[a])[0];
     const hint = { tasks: 'before rendering: tasks/GC/decode if blocked, else waiting for the frame (see "really BLOCKED" below)', raf: 'rAF / ResizeObserver callbacks', render: 'style/layout/paint/commit (compositor or GPU wait)' }[top];
-    return `Where the long frames' time went (${n} frames): tasks ${t.tasks.toFixed(0)} ms, rAF/RO ${t.raf.toFixed(0)} ms, render ${t.render.toFixed(0)} ms -> mostly ${hint}`;
+    return i18n.t('Where the long frames\' time went ({n} frames): tasks {tasks} ms, rAF/RO {raf} ms, render {render} ms -> mostly {hint}', { n, tasks: t.tasks.toFixed(0), raf: t.raf.toFixed(0), render: t.render.toFixed(0), hint });
 };
 /** Steady hitches against the pillars' own rhythm: a clock that only LOOKS like "every other pillar". */
 const cadenceLine = (c: Cadence | null, pillarAt: number[]): string => {
-    if (!c) return 'Hitch spacing: fewer than 3 hitches';
+    if (!c) return i18n.t('Hitch spacing: fewer than 3 hitches');
     const pc = hitchCadence(pillarAt);
     const pillars = pc ? ` (pillars came every ${(pc.medianMs / 1000).toFixed(2)} s)` : '';
     return `Hitch spacing: every ${(c.medianMs / 1000).toFixed(2)} s ±${c.madMs} ms over ${c.gaps} gaps${pillars} -> `
         + (c.steady ? 'a steady clock: something periodic in the app or the GPU, not the pillars' : 'irregular');
 };
-const whereText = (w: Where): string => `@${w.x},${w.y} on ${w.w}x${w.h} ${w.dpr}x`;
+const whereText = (w: Where): string => i18n.t('@{x},{y} on {w}x{h} {dpr}x', { x: w.x, y: w.y, w: w.w, h: w.h, dpr: w.dpr });
 
 const shortSrc = (s: LoafScript): string => {
     const url = (s.sourceURL || '').split('?')[0];

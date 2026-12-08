@@ -3,6 +3,7 @@ import { Inbox, Flag, Filter, UserPlus, Radar, Check, Settings, AlertTriangle, L
 import { EncryptedAvatar } from '../EncryptedAvatar';
 import { FILTERS, initials, shortAge, type InboxCounts, type InboxFilter, type InboxItem } from './modInboxModel';
 import { LEGEND, bulkTrashHint, type BulkPlan, type RowAction, type RowActionId } from './modInboxRows';
+import { t } from '../../i18n';
 
 const FILTER_ICON: Record<InboxFilter, React.ReactNode> = {
     all: <Inbox size={16} />, report: <Flag size={16} />, automod: <Filter size={16} />, join: <UserPlus size={16} />, safety: <Radar size={16} />, appeal: <LifeBuoy size={16} />, done: <Check size={16} />,
@@ -16,7 +17,7 @@ export const FilterRail: React.FC<{
     filter: InboxFilter; counts: InboxCounts; onFilter: (f: InboxFilter) => void;
     showJoin: boolean; showAppeals?: boolean; onSafetySettings?: () => void;
 }> = ({ filter, counts, onFilter, showJoin, showAppeals = false, onSafetySettings }) => (
-    <nav className="mi-rail" aria-label="Inbox filters">
+    <nav className="mi-rail" aria-label={t('Inbox filters')}>
         {FILTERS.filter(f => (f.id !== 'join' || showJoin) && (f.id !== 'appeal' || showAppeals)).map(f => (
             <button
                 key={f.id} type="button" className={`mi-f${filter === f.id ? ' is-on' : ''}`} aria-current={filter === f.id ? 'true' : undefined}
@@ -29,11 +30,11 @@ export const FilterRail: React.FC<{
         ))}
         {onSafetySettings && <div className="mi-rail-sep" />}
         {onSafetySettings && (
-            <button type="button" className="mi-f" onClick={onSafetySettings} title="Safety settings">
-                <span className="mi-f-ico" aria-hidden="true"><Settings size={16} /></span><span className="mi-f-label">Safety settings</span>
+            <button type="button" className="mi-f" onClick={onSafetySettings} title={t('Safety settings')}>
+                <span className="mi-f-ico" aria-hidden="true"><Settings size={16} /></span><span className="mi-f-label">{t('Safety settings')}</span>
             </button>
         )}
-        <div className="mi-legend" aria-label="Keyboard shortcuts">
+        <div className="mi-legend" aria-label={t('Keyboard shortcuts')}>
             {LEGEND.map(l => (
                 <span key={l.label}>{l.keys.map(k => <kbd key={k}>{k}</kbd>)} {l.label}</span>
             ))}
@@ -108,21 +109,21 @@ export const ListRow: React.FC<{
             <ItemAvatar item={item} token={token} avatarOf={avatarOf} />
             <span className="mi-row-body">
                 <span className="mi-row-top">
-                    <span className="mi-row-title">{unread && <span className="mi-sr">Unread: </span>}{item.title}</span>
+                    <span className="mi-row-title">{unread && <span className="mi-sr">{t('Unread:')}{' '}</span>}{item.title}</span>
                     <span className="mi-row-age">{shortAge(item.at, now)}</span>
                 </span>
                 <span className="mi-row-sub">{item.sub}</span>
                 <span className="mi-row-tags">
                     <span className={`mi-tag is-${item.tag.tone}`}>{item.tag.label}</span>
-                    {item.claimedBy && <span className="mi-tag is-claim">{item.claimedBy} is on it</span>}
-                    {item.done && <span className="mi-tag is-done">{item.src.kind === 'report' && item.src.report.status === 'resolved' ? 'Resolved' : 'Dismissed'}</span>}
+                    {item.claimedBy && <span className="mi-tag is-claim">{t('{claimedBy} is on it', { claimedBy: item.claimedBy })}</span>}
+                    {item.done && <span className="mi-tag is-done">{(item.src.kind === 'report' && item.src.report.status === 'resolved' ? t('Resolved') : t('Dismissed'))}</span>}
                 </span>
             </span>
         </button>
         {unread && <span className="mi-dot" aria-hidden="true" />}
-        {selectable && <RowCheck checked={checked} label={`Select ${item.title}`} onToggle={onCheck} className="mi-check" title="Select (X)" />}
+        {selectable && <RowCheck checked={checked} label={t('Select {itemTitle}', { itemTitle: item.title })} onToggle={onCheck} className="mi-check" title={t('Select (X)')} />}
         {actions.length > 0 && (
-            <span className="mi-acts" role="group" aria-label={`Actions for ${item.title}`}>
+            <span className="mi-acts" role="group" aria-label={t('Actions for {itemTitle}', { itemTitle: item.title })}>
                 {actions.map(a => (
                     <button
                         key={a.id} type="button" tabIndex={selected ? 0 : -1} aria-label={a.label} title={actTitle(a)}
@@ -149,45 +150,44 @@ export const ListHead: React.FC<{
     if (progress) {
         return (
             <div className="mi-lhead" role="status">
-                <span className="mi-lhead-n">Marking done… {progress.done} of {progress.total}</span>
+                <span className="mi-lhead-n">{t('Marking done… {done} of {total}', { done: progress.done, total: progress.total })}</span>
             </div>
         );
     }
     if (checkedCount > 0 && plan) {
         const all = checkedCount >= total;
         return (
-            <div className="mi-lhead is-bulk" role="toolbar" aria-label="Selected items">
+            <div className="mi-lhead is-bulk" role="toolbar" aria-label={t('Selected items')}>
                 <RowCheck
-                    checked={all ? true : 'mixed'} label={all ? 'Clear selection' : 'Select all'} title={all ? 'Clear selection' : 'Select all'}
+                    checked={all ? true : 'mixed'} label={all ? t('Clear selection') : t('Select all')} title={all ? t('Clear selection') : t('Select all')}
                     onToggle={() => (all ? onClearChecks() : onCheckAll())} className="mi-check-all" tabIndex={0}
                 />
-                <span className="mi-lhead-n" aria-live="polite">{checkedCount} selected</span>
+                <span className="mi-lhead-n" aria-live="polite">{t('{checkedCount} selected', { checkedCount })}</span>
                 <span className="mi-lhead-spacer" />
-                <button type="button" className="msgbar-btn" aria-label="Mark as read" title="Mark as read (Shift+I)" disabled={!plan.anyUnread} onClick={onBulkRead}><MailOpen aria-hidden="true" /></button>
-                <button type="button" className="msgbar-btn" aria-label="Mark as unread" title="Mark as unread (Shift+U)" disabled={!plan.anyRead} onClick={onBulkUnread}><Mail aria-hidden="true" /></button>
+                <button type="button" className="msgbar-btn" aria-label={t('Mark as read')} title={t('Mark as read (Shift+I)')} disabled={!plan.anyUnread} onClick={onBulkRead}><MailOpen aria-hidden="true" /></button>
+                <button type="button" className="msgbar-btn" aria-label={t('Mark as unread')} title={t('Mark as unread (Shift+U)')} disabled={!plan.anyRead} onClick={onBulkUnread}><Mail aria-hidden="true" /></button>
                 {plan.trash.length > 0 && (
-                    <button type="button" className="msgbar-btn danger" aria-label={`Delete ${plan.trash.length}`} title={`${bulkTrashHint(plan)} (#)`} onClick={onBulkTrash}><Trash2 aria-hidden="true" /></button>
+                    <button type="button" className="msgbar-btn danger" aria-label={t('Delete {count}', { count: plan.trash.length })} title={`${bulkTrashHint(plan)} (#)`} onClick={onBulkTrash}><Trash2 aria-hidden="true" /></button>
                 )}
                 <span className="mi-lhead-sep" aria-hidden="true" />
-                <button type="button" className="msgbar-btn" aria-label="Clear selection" title="Clear selection (Esc)" onClick={onClearChecks}><X aria-hidden="true" /></button>
+                <button type="button" className="msgbar-btn" aria-label={t('Clear selection')} title={t('Clear selection (Esc)')} onClick={onClearChecks}><X aria-hidden="true" /></button>
             </div>
         );
     }
     return (
         <div className="mi-lhead">
-            <span className={`mi-lhead-n${unread ? '' : ' is-zero'}`}>{unread ? `${unread} unread` : 'All read'}</span>
+            <span className={`mi-lhead-n${unread ? '' : ' is-zero'}`}>{(unread ? t('{unread} unread', { unread }) : t('All read'))}</span>
             <span className="mi-lhead-spacer" />
             {unread > 0 && (
-                <button type="button" className="mi-btn is-sm is-quiet mi-lhead-btn" onClick={onMarkAllRead} title="Mark everything in this list as read">
-                    <CheckCheck size={14} aria-hidden="true" /> Mark all read
-                </button>
+                <button type="button" className="mi-btn is-sm is-quiet mi-lhead-btn" onClick={onMarkAllRead} title={t('Mark everything in this list as read')}>
+                    <CheckCheck size={14} aria-hidden="true" /> {' '}{t('Mark all read')}</button>
             )}
         </div>
     );
 };
 
 export const SkeletonRows: React.FC = () => (
-    <ul className="mi-skel" role="status" aria-label="Loading the inbox">
+    <ul className="mi-skel" role="status" aria-label={t('Loading the inbox')}>
         {[0, 1, 2, 3, 4].map(i => (
             <li key={i}><span className="mi-skel-av" /><span className="mi-skel-lines"><span /><span /></span></li>
         ))}

@@ -29,6 +29,7 @@
  * someone in the call); the slot guarantees only one is there.
  */
 import secureLocalStore from './secureLocalStore';
+import { t } from '../i18n';
 
 export const PERF_OFFER_KEY = 'cipherline_perf_offer';
 export const SNOOZE_MS = 24 * 60 * 60 * 1000;
@@ -100,11 +101,11 @@ export function writePerfOfferState(state: PerfOfferState): void {
 }
 
 export const PERF_OFFER_COPY = {
-    title: 'Your PC is struggling to keep up',
-    body: 'Lower your camera to 720p to keep things smooth? You can change it back in Settings → Voice & Video.',
-    accept: 'Lower to 720p',
-    decline: 'Not now',
-    never: 'Don’t ask again',
+    get title() { return t('Your PC is struggling to keep up'); },
+    get body() { return t('Lower your camera to 720p to keep things smooth? You can change it back in Settings → Voice & Video.'); },
+    get accept() { return t('Lower to 720p'); },
+    get decline() { return t('Not now'); },
+    get never() { return t('Don’t ask again'); },
 } as const;
 
 // ── Which offer: our encoder, other people's video, or both ───────────────

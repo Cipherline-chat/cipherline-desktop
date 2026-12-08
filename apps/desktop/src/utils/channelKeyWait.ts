@@ -50,6 +50,7 @@
 import { placeholderReason } from './channelDecryptFailure';
 import { HISTORY_PAGE_SIZE } from './channelHistoryCoverage';
 import { noteBetaKeyReceived } from './betaDiagnostics/detectors';
+import { t } from '../i18n';
 
 // ── 1. The decision ────────────────────────────────────────────────────────
 
@@ -257,7 +258,7 @@ export function keyMissingRuns(
 }
 
 export function keyMissingRunLabel(count: number): string {
-    return `${count} messages waiting for this channel’s key`;
+    return t('{count} messages waiting for this channel’s key', { count });
 }
 
 // ── 2. The stage ───────────────────────────────────────────────────────────
@@ -382,35 +383,35 @@ export interface KeyWaitCopy { title: string; detail: string }
 
 export const KEY_WAIT_COPY: Record<KeyWaitStage, KeyWaitCopy> = {
     asking: {
-        title: 'Asking online members for encryption keys…',
-        detail: 'This channel is end-to-end encrypted. Its keys come from other members’ devices — never from the server.',
+        get title() { return t('Asking online members for encryption keys…'); },
+        get detail() { return t('This channel is end-to-end encrypted. Its keys come from other members’ devices — never from the server.'); },
     },
     asked: {
-        title: 'Asking online members for encryption keys…',
-        detail: 'Request sent. The first member’s device to see it will pass the keys along.',
+        get title() { return t('Asking online members for encryption keys…'); },
+        get detail() { return t('Request sent. The first member’s device to see it will pass the keys along.'); },
     },
     stalled: {
-        title: 'No one who can share keys has answered yet',
+        get title() { return t('No one who can share keys has answered yet'); },
         // Re-asks keep going behind this (utils/keyReask.ts) — the copy says so
         // rather than implying the request was sent once and forgotten.
-        detail: 'They may all be offline right now. Your device keeps asking, and messages unlock on their own as soon as one of them answers.',
+        get detail() { return t('They may all be offline right now. Your device keeps asking, and messages unlock on their own as soon as one of them answers.'); },
     },
     received: {
-        title: 'Keys received — decrypting messages…',
-        detail: 'A member’s device sent this channel’s keys. Unlocking the history on this device.',
+        get title() { return t('Keys received — decrypting messages…'); },
+        get detail() { return t('A member’s device sent this channel’s keys. Unlocking the history on this device.'); },
     },
     building: {
-        title: 'Building the chat…',
-        detail: 'Decrypting the latest messages on this device.',
+        get title() { return t('Building the chat…'); },
+        get detail() { return t('Decrypting the latest messages on this device.'); },
     },
 };
 
 /** The single banner over the feed once a wait has gone unanswered. */
 export const KEY_WAIT_BANNER_COPY = {
-    title: 'Waiting for someone with the keys to come online',
-    detail: 'Locked messages here unlock on their own as soon as a member who has this channel’s keys is online.',
-    retry: 'Ask again',
-    retried: 'Asked',
+    get title() { return t('Waiting for someone with the keys to come online'); },
+    get detail() { return t('Locked messages here unlock on their own as soon as a member who has this channel’s keys is online.'); },
+    get retry() { return t('Ask again'); },
+    get retried() { return t('Asked'); },
 } as const;
 
 // ── 3. The signal store ────────────────────────────────────────────────────

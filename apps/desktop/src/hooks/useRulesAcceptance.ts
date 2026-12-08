@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { apiUrl } from '../utils/apiPath';
 import { RULES_SEND_REFUSED_EVENT } from '../utils/rules/rulesRegistry';
+import { t } from '../i18n';
 
 export interface RulesCard {
     rules: Array<{ title: string; detail?: string }>;
@@ -69,7 +70,7 @@ export function useRulesAcceptance(serverId: string | null, token: string | null
             await axios.post(apiUrl`/servers/${serverId}/rules/accept`, {}, { headers: { Authorization: `Bearer ${token}` } });
             setCard(c => (c ? { ...c, accepted: true } : c));
             window.dispatchEvent(new CustomEvent(RULES_ACCEPTED_EVENT, { detail: { serverId } }));
-        } catch { setError('Couldn’t record that. Try again.'); } finally { setBusy(false); }
+        } catch { setError(t('Couldn’t record that. Try again.')); } finally { setBusy(false); }
     }, [serverId, token]);
 
     return { card, status, needsAccept: !!card && card.gate && !card.accepted, accept, busy, error, reload: load };

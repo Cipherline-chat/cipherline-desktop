@@ -1,6 +1,7 @@
 import React from 'react';
 import { BROWS } from '../../utils/keysBrain';
 import type { FxTarget } from '../../utils/keysPlay';
+import * as i18n from '../../i18n';
 
 /**
  * The small effects Keys' click reactions use (utils/keysPlay.ts), in the
@@ -42,8 +43,8 @@ function fx(t: FxTarget, reg: Reg): React.ReactNode {
     const r = reg(t);
     const n = t.match(/\d+$/)?.[0];
     switch (t) {
-        case 'gameover': return <span key={t} ref={r} className="hkp hkp-screen hkp-gameover">GAME<br />OVER</span>;
-        case 'hiscore': return <span key={t} ref={r} className="hkp hkp-screen hkp-hiscore">HI<br />SCORE</span>;
+        case 'gameover': return <span key={t} ref={r} className="hkp hkp-screen hkp-gameover">{i18n.tx('GAME<br/>OVER', undefined, { br: () => <br /> })}</span>;
+        case 'hiscore': return <span key={t} ref={r} className="hkp hkp-screen hkp-hiscore">{i18n.tx('HI<br/>SCORE', undefined, { br: () => <br /> })}</span>;
         case 'dial':
             return (
                 <span key={t} ref={r} className="hkp hkp-dial">
@@ -63,7 +64,7 @@ function fx(t: FxTarget, reg: Reg): React.ReactNode {
                     </svg>
                 </span>
             );
-        case 'wall': return <span key={t} ref={r} className="hkp hkp-wall"><b>DO NOT<br />DISTURB</b></span>;
+        case 'wall': return <span key={t} ref={r} className="hkp hkp-wall"><b>{i18n.tx('DO NOT<br/>DISTURB', undefined, { br: () => <br /> })}</b></span>;
         case 'dust': return <span key={t} ref={r} className="hkp hkp-dust" />;
         case 'finger': return <span key={t} ref={r} className="hkp hkp-finger" />;
         case 'mute':
@@ -77,7 +78,7 @@ function fx(t: FxTarget, reg: Reg): React.ReactNode {
                 </span>
             );
         case 'tap': return <span key={t} ref={r} className="hkp hkp-tap" />;
-        case 'busy': return <span key={t} ref={r} className="hkp hkp-busy">BUSY</span>;
+        case 'busy': return <span key={t} ref={r} className="hkp hkp-busy">{i18n.t('BUSY')}</span>;
         case 'vol': return <span key={t} ref={r} className="hkp hkp-vol"><i /><i /><i /></span>;
         case 'stripes': return <span key={t} ref={r} className="hkp hkp-stripes" />;
         case 'antenna': return <span key={t} ref={r} className="hkp hkp-antenna" />;

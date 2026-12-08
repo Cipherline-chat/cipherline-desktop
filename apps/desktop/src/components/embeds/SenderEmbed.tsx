@@ -24,7 +24,10 @@
  *                      from an id that must match the visible link.
  *   post (X, Reddit, phase 4)   PostEmbedCard: author, text, pictures, the
  *                      video on click; media blurred for NSFW / spoiler.
- *   card               WebEmbedCard (Tile / Island / Ambient, §10).
+ *   card               WebEmbedCard (Tile / Island / Ambient, §10); a music
+ *                      link (Spotify, SoundCloud, Apple Music, Bandcamp,
+ *                      Deezer, TIDAL) is MusicEmbed: the cover card, and the
+ *                      service's own player on click, built from the link.
  *   image (2026-11-24, embeds-media-everywhere)   a picture / GIF at its real
  *                      size: the sender's COPY when the message has one
  *                      (media.file: an expiring link; nothing else loads), a
@@ -63,13 +66,16 @@ import { MessageEmbed } from './MessageEmbed';
 import type { SenderVideoMeta } from './senderVideoMeta';
 import { FramePlayerEmbed } from './FramePlayerEmbed';
 import { PostEmbedCard } from './PostEmbedCard';
-import { trustedPlayer } from '../../utils/linkEmbeds/players';
+import { instagramPlayerFor, trustedPlayer } from '../../utils/linkEmbeds/players';
 import { redditRefOf, xStatusRefOf } from '../../utils/linkEmbeds/providerLinks';
 import { useShowEmbeds } from '../../hooks/usePrivacySettings';
+import { musicRefOf } from '../../utils/linkEmbeds/musicLinks';
+import { MusicEmbed } from './MusicEmbed';
 import '../../styles/sender-embeds.css';
+import { t } from '../../i18n';
 
 const RemoveButton: React.FC<{ onRemove: () => void }> = ({ onRemove }) => (
-    <button type="button" className="cl-se-remove" aria-label="Remove embed" title="Remove embed"
+    <button type="button" className="cl-se-remove" aria-label={t('Remove embed')} title={t('Remove embed')}
         onClick={(e) => { e.stopPropagation(); onRemove(); }}>
         <X />
     </button>
@@ -160,7 +166,17 @@ const SenderEmbedInner: React.FC<SenderEmbedProps> = ({ embed, layout: layoutPro
         // A page that is not a known clip host: its card, no player.
         return <WebEmbedCard embed={embed} layout={layout} onRemove={onRemove} />;
     }
-    if (embed.kind === 'card') return <WebEmbedCard embed={embed} layout={layout} onRemove={onRemove} />;
+    if (embed.kind === 'card') {
+        // An Instagram post / reel: the sender's picture card (all Instagram's page gives a sender), played in
+        // place on click by Instagram's own embed page, built here from the visible link (players.ts).
+        const insta = instagramPlayerFor(embed.url);
+        if (insta) return wrap(<FramePlayerEmbed embed={embed} player={insta} />, 'instagram');
+        // A music link (Spotify, SoundCloud, Apple Music, Bandcamp, Deezer, TIDAL; 2026-12-08): the sender's
+        // cover + title, played in place on click by the service's own player, built here from the link.
+        const music = musicRefOf(embed.url);
+        if (music) return <MusicEmbed url={embed.url} ref_={music} embed={embed} onRemove={onRemove} />;
+        return <WebEmbedCard embed={embed} layout={layout} onRemove={onRemove} />;
+    }
     return <MessageEmbed url={embed.url} />;
 };
 

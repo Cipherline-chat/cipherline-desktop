@@ -1,5 +1,6 @@
 import type { GameArtRecord } from './gameArt';
 import { lookupKnownGame, steamStoreUrl, STORE_LABEL, type GameGlyph } from './gameCatalog';
+import { t } from '../i18n';
 
 /**
  * What a "Playing <game>" row shows, from the pieces on hand. Pure (the hook
@@ -58,7 +59,7 @@ export function buildGameRow(a: {
     return {
         art: cover ?? icon,
         artShape: cover ? 'cover' : icon ? 'icon' : null,
-        detail: store ? `on ${STORE_LABEL[store]}` : null,
+        detail: store ? t('on {STORE_LABEL}', { STORE_LABEL: STORE_LABEL[store] }) : null,
         url,
         linkLabel,
         glyph: entry?.glyph ?? null,

@@ -170,6 +170,9 @@ describe('timeZoneName', () => {
         expect(timeZoneName('UTC', 'en-US')).toBe('UTC');
         expect(timeZoneName('Etc/UTC', 'en-US')).toBe('UTC');
         expect(timeZoneName('Not/A_Zone', 'en-US')).toBe('A Zone time');
+        // offset-only zones come back from Intl as "GMT+05:00" / "GMT-03:00": the id reads better
+        expect(timeZoneName('Etc/GMT-5', 'en-US')).toBe('GMT-5 time');
+        expect(timeZoneName('Etc/GMT+3', 'en-US')).toBe('GMT+3 time');
     });
 });
 

@@ -11,6 +11,7 @@ import {
 import { CUSTOM_THEME_PRESETS } from '../../../theme/customPresets';
 import { DARK_THEME, LIGHT_THEME } from '../../../theme/themes';
 import { CustomThemePreview } from './CustomThemePreview';
+import { t } from '../../../i18n';
 
 /**
  * Settings → Appearance → Theme → Create theme / Edit.
@@ -66,12 +67,12 @@ export const CustomThemeEditor: React.FC<Props> = ({ initial, mode, onCancel, on
 
     const save = () => {
         if (!saved || !canSave) return;
-        if (!onSave(saved)) setSaveError(mode === 'create' ? 'Could not save: your themes are still loading, or you already have 24.' : 'Could not save this theme.');
+        if (!onSave(saved)) setSaveError(mode === 'create' ? t('Could not save: your themes are still loading, or you already have 24.') : t('Could not save this theme.'));
     };
 
     const hint = saveError
         ? <span className="cte-hint cte-hint--err">{saveError}</span>
-        : !saved ? <span className="cte-hint cte-hint--err">These colours cannot be used.</span>
+        : !saved ? <span className="cte-hint cte-hint--err">{t('These colours cannot be used.')}</span>
             : undefined;
 
     return (
@@ -79,41 +80,41 @@ export const CustomThemeEditor: React.FC<Props> = ({ initial, mode, onCancel, on
             open
             onClose={onCancel}
             width="min(1080px, calc(100vw - 32px))"
-            label={mode === 'create' ? 'Create theme' : 'Edit theme'}
+            label={mode === 'create' ? t('Create theme') : t('Edit theme')}
             cardClassName="dlg-card cte-card"
             closeOnOverlay={false}
         >
             <DialogHeader
                 icon={<Palette size={18} />}
-                title={mode === 'create' ? 'Create theme' : 'Edit theme'}
-                subtitle="Pick a few colours. Cipherline works out the rest and uses yours exactly as picked."
-                trailing={mode === 'edit' && onShare ? <ClButton variant="ghost" size="sm" onClick={onShare}><Share2 size={14} /> Share</ClButton> : undefined}
+                title={mode === 'create' ? t('Create theme') : t('Edit theme')}
+                subtitle={t('Pick a few colours. Cipherline works out the rest and uses yours exactly as picked.')}
+                trailing={mode === 'edit' && onShare ? <ClButton variant="ghost" size="sm" onClick={onShare}><Share2 size={14} /> {' '}{t('Share')}</ClButton> : undefined}
             />
             <DialogBody className="cte-body">
                 <div className="cte-layout">
                     <div className="cte-controls">
                         <div className="cte-field">
-                            <label className="cte-label" htmlFor={nameId}>Name</label>
+                            <label className="cte-label" htmlFor={nameId}>{t('Name')}</label>
                             <ClInput
                                 id={nameId}
                                 value={draft.name}
                                 maxLength={CUSTOM_THEME_NAME_MAX}
                                 onChange={(e) => { setNameTouched(true); setDraft((d) => ({ ...d, name: e.target.value })); }}
-                                placeholder="My theme"
+                                placeholder={t('My theme')}
                             />
                         </div>
                         <div className="cte-field">
-                            <span className="cte-label" id={`${nameId}-base`}>Base</span>
+                            <span className="cte-label" id={`${nameId}-base`}>{t('Base')}</span>
                             <div role="group" aria-labelledby={`${nameId}-base`}>
                                 <ClSegment<CustomThemeBase>
-                                    options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }]}
+                                    options={[{ value: 'dark', label: t('Dark') }, { value: 'light', label: t('Light') }]}
                                     value={draft.base}
                                     onChange={setBase}
                                 />
                             </div>
                         </div>
                         <div className="cte-field">
-                            <span className="cte-label" id={`${nameId}-start`}>Start from</span>
+                            <span className="cte-label" id={`${nameId}-start`}>{t('Start from')}</span>
                             <div className="cte-presets" role="group" aria-labelledby={`${nameId}-start`}>
                                 {CUSTOM_THEME_PRESETS.map((p) => (
                                     <button key={p.key} type="button" className="cte-preset" onClick={() => startFrom(p.def)} title={p.blurb} data-preset={p.key}>
@@ -123,12 +124,12 @@ export const CustomThemeEditor: React.FC<Props> = ({ initial, mode, onCancel, on
                                             <i style={{ background: p.def.colors.accent }} />
                                             <i style={{ background: p.def.colors.text }} />
                                         </span>
-                                        {p.key === 'dark' ? 'Dark' : p.key === 'light' ? 'Light' : p.def.name}
+                                        {p.key === 'dark' ? t('Dark') : p.key === 'light' ? t('Light') : p.def.name}
                                     </button>
                                 ))}
                             </div>
                         </div>
-                        <div className="cte-colors" role="group" aria-label="Colours">
+                        <div className="cte-colors" role="group" aria-label={t('Colours')}>
                             {CUSTOM_THEME_KNOBS.map((k) => {
                                 const ratioOf = RATIO_ROWS[k];
                                 const used = saved?.colors[k] ?? draft.colors[k];
@@ -149,7 +150,7 @@ export const CustomThemeEditor: React.FC<Props> = ({ initial, mode, onCancel, on
                                         </div>
                                         <div className="cte-row-val">
                                             {r ? (
-                                                <span className="cte-ratio" title={`Contrast ${r.what}`}>{formatRatio(contrastRatio(used, r.bg))}</span>
+                                                <span className="cte-ratio" title={t('Contrast {what}', { what: r.what })}>{formatRatio(contrastRatio(used, r.bg))}</span>
                                             ) : null}
                                             <code className="cte-hex">{used.toUpperCase()}</code>
                                         </div>
@@ -159,22 +160,22 @@ export const CustomThemeEditor: React.FC<Props> = ({ initial, mode, onCancel, on
                         </div>
                         <div className="cte-row cte-row--toggle">
                             <div className="cte-row-text">
-                                <b id={`${nameId}-glow`}>Glow</b>
-                                <span>Soft accent glows on buttons and selection, like Dark.</span>
+                                <b id={`${nameId}-glow`}>{t('Glow')}</b>
+                                <span>{t('Soft accent glows on buttons and selection, like Dark.')}</span>
                             </div>
-                            <ClToggle checked={draft.glow} onChange={(v: boolean) => setDraft((d) => ({ ...d, glow: v }))} aria-label="Glow" />
+                            <ClToggle checked={draft.glow} onChange={(v: boolean) => setDraft((d) => ({ ...d, glow: v }))} aria-label={t('Glow')} />
                         </div>
-                        <p className="cte-fine">Verified, warning and status colours are not part of a theme: they keep their meaning and stay visible on your backgrounds.</p>
+                        <p className="cte-fine">{t('Verified, warning and status colours are not part of a theme: they keep their meaning and stay visible on your backgrounds.')}</p>
                     </div>
                     <div className="cte-preview-col">
-                        <div className="cte-preview-label" aria-hidden="true">Preview</div>
-                        {previewTheme ? <CustomThemePreview theme={previewTheme} label={`Preview of ${draft.name || 'your theme'}`} /> : null}
+                        <div className="cte-preview-label" aria-hidden="true">{t('Preview')}</div>
+                        {previewTheme ? <CustomThemePreview theme={previewTheme} label={t('Preview of {value}', { value: draft.name || 'your theme' })} /> : null}
                     </div>
                 </div>
             </DialogBody>
             <DialogFooter hint={hint}>
-                <ClButton variant="ghost" onClick={onCancel}>Cancel</ClButton>
-                <ClButton onClick={save} disabled={!canSave}>Save and preview</ClButton>
+                <ClButton variant="ghost" onClick={onCancel}>{t('Cancel')}</ClButton>
+                <ClButton onClick={save} disabled={!canSave}>{t('Save and preview')}</ClButton>
             </DialogFooter>
         </ClModal>
     );

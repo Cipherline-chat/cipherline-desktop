@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     EXPLICIT_THRESHOLD, STRICT_THRESHOLD, NSFW_CLASS_NAMES, explicitMass, isExplicit,
-    scoresFromArray, scoresFromPredictions, type ExplicitScores,
+    scoresFromArray, scoresFromPredictions, needsSecondLook, averageScores, LABEL_EXPLICIT_THRESHOLD, SECOND_LOOK_BELOW, type ExplicitScores,
 } from './classifier';
 
 const S = (o: Partial<ExplicitScores>): ExplicitScores => ({ Drawing: 0, Hentai: 0, Neutral: 0, Porn: 0, Sexy: 0, ...o });
@@ -78,5 +78,21 @@ describe('scoresFromPredictions', () => {
         expect(scoresFromPredictions([])).toBeNull();
         expect(scoresFromPredictions(null)).toBeNull();
         expect(scoresFromPredictions(preds({ Porn: NaN, Neutral: 0, Sexy: 0, Drawing: 0, Hentai: 0 }))).toBeNull();
+    });
+});
+
+describe('second look', () => {
+    it('applies only from the explicit label bar up to the confident bar', () => {
+        expect([LABEL_EXPLICIT_THRESHOLD, SECOND_LOOK_BELOW]).toEqual([0.45, 0.8]);
+        expect(needsSecondLook(S({ Porn: 0.4499 }))).toBe(false);
+        expect(needsSecondLook(S({ Porn: 0.45 }))).toBe(true);
+        expect(needsSecondLook(S({ Porn: 0.4, Hentai: 0.39 }))).toBe(true);
+        expect(needsSecondLook(S({ Porn: 0.8 }))).toBe(false);
+        expect(needsSecondLook(S({ Sexy: 1 }))).toBe(false);
+    });
+    it('averages class by class', () => {
+        const a = averageScores(S({ Porn: 0.6, Neutral: 0.4 }), S({ Porn: 0.2, Neutral: 0.8 }));
+        expect(a.Porn).toBeCloseTo(0.4);
+        expect(a.Neutral).toBeCloseTo(0.6);
     });
 });

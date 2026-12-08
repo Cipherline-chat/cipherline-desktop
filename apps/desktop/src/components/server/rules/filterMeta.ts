@@ -6,6 +6,7 @@
 import type { RuleScope } from '@cipherline/shared';
 import { EVERYWHERE, normaliseScope, type ScopeValue } from '../kit/sentence';
 import type { FilterResponse, PresetId } from '../../../utils/rules/rulePresets';
+import { t } from '../../../i18n';
 
 export type FilterIconName = 'link' | 'shield' | 'file' | 'at' | 'caps' | 'smile' | 'repeat' | 'ban' | 'list';
 
@@ -29,11 +30,11 @@ export const FILTER_META: Record<PresetId, FilterMeta> = {
 };
 
 export const RESPONSE_COPY: Record<FilterResponse, { label: string; detail: string }> = {
-    block: { label: 'Block', detail: 'The sender’s app stops the message before it is sent and says why.' },
-    hide: { label: 'Hide + tell mods', detail: 'It is sent, but everyone’s app hides it behind “Hidden by a server rule” and moderators get an alert.' },
-    alert: { label: 'Tell mods only', detail: 'Nothing is blocked or hidden. Moderators get an alert to look at it.' },
-    test: { label: 'Test only', detail: 'Never acts. It only counts what it would have caught, so you can try it safely.' },
-    off: { label: 'Off', detail: 'This filter does nothing.' },
+    block: { get label() { return t('Block'); }, get detail() { return t('The sender’s app stops the message before it is sent and says why.'); } },
+    hide: { get label() { return t('Hide + tell mods'); }, get detail() { return t('It is sent, but everyone’s app hides it behind “Hidden by a server rule” and moderators get an alert.'); } },
+    alert: { get label() { return t('Tell mods only'); }, get detail() { return t('Nothing is blocked or hidden. Moderators get an alert to look at it.'); } },
+    test: { get label() { return t('Test only'); }, get detail() { return t('Never acts. It only counts what it would have caught, so you can try it safely.'); } },
+    off: { get label() { return t('Off'); }, get detail() { return t('This filter does nothing.'); } },
 };
 
 /** Tone for the pill that shows the current response: Test only is aqua, Off is neutral, the rest are the "on" tone. */
@@ -49,9 +50,9 @@ export function fromScopeValue(v: ScopeValue): RuleScope {
 
 /** "Nobody", "Mods", "Mods and Admins", "Mods and 2 more": who a filter skips. `name` resolves a role id. */
 export function skipSummary(ids: readonly string[], name: (id: string) => string): string {
-    if (ids.length === 0) return 'Nobody';
+    if (ids.length === 0) return t('Nobody');
     const names = ids.map(name);
-    return names.length <= 2 ? names.join(' and ') : `${names[0]} and ${names.length - 1} more`;
+    return names.length <= 2 ? names.join(' and ') : t('{name1} and {value} more', { name1: names[0], value: names.length - 1 });
 }
 
 /** Split pasted or typed text into words: newlines and commas separate, blanks go. (Cleaning/limits live in `cleanWords`.) */
@@ -63,21 +64,21 @@ export const CHIP_PREVIEW = 24;
 // ── "Blur explicit images for everyone" (media.explicit_blur) ──────────────────────────────────────────
 
 export const MEDIA_BLUR_COPY = {
-    label: 'Explicit images for everyone',
+    get label() { return t('Explicit images for everyone'); },
     /** The sentence on the row. Says what members notice and, for Blur, that they keep control. */
-    blurb: 'Every member’s app checks images on their own device and blurs or blocks the ones that look explicit.',
-    on: { label: 'On', detail: 'Members’ apps check images on their own device, whatever their personal setting is.' },
-    off: { label: 'Off', detail: 'Each member’s own setting decides.' },
-    when: 'an image looks explicit to a member’s device',
+    get blurb() { return t('Every member’s app checks images on their own device and blurs or blocks the ones that look explicit.'); },
+    on: { get label() { return t('On'); }, get detail() { return t('Members’ apps check images on their own device, whatever their personal setting is.'); } },
+    off: { get label() { return t('Off'); }, get detail() { return t('Each member’s own setting decides.'); } },
+    get when() { return t('an image looks explicit to a member’s device'); },
     /** What happens, by action. */
-    thenBlur: 'Blur it for that member. They can tap Show. The check runs on their device and nothing is sent anywhere.',
-    thenBlock: 'Hide it from that member completely, and refuse it when someone tries to send it here. There is no Show button. The check runs on their device and nothing is sent anywhere.',
+    get thenBlur() { return t('Blur it for that member. They can tap Show. The check runs on their device and nothing is sent anywhere.'); },
+    get thenBlock() { return t('Hide it from that member completely, and refuse it when someone tries to send it here. There is no Show button. The check runs on their device and nothing is sent anywhere.'); },
     actions: {
-        blur: { label: 'Blur', detail: 'Blurred, and each member can tap Show.' },
-        block: { label: 'Block', detail: 'Refused at sending. If one still arrives, members see “Explicit image hidden” and cannot show it.' },
+        blur: { get label() { return t('Blur'); }, get detail() { return t('Blurred, and each member can tap Show.'); } },
+        block: { get label() { return t('Block'); }, get detail() { return t('Refused at sending. If one still arrives, members see “Explicit image hidden” and cannot show it.'); } },
     },
     /** Honest limits, shown once on the open row. */
-    note: 'A comfort filter, not moderation: it can miss images and can blur or block harmless ones. Members whose app is older than this setting will blur but not block, and an older app will not refuse the send.',
+    get note() { return t('A comfort filter, not moderation: it can miss images and can blur or block harmless ones. Members whose app is older than this setting will blur but not block, and an older app will not refuse the send.'); },
 } as const;
 
 /** What the row's pill says. */

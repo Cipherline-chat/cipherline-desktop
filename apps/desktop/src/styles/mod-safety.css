@@ -71,9 +71,9 @@
 .ms-rc-dot{flex:none;width:16px;height:16px;margin-top:2px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--cl-border-strong)}
 .ms-rc.is-on .ms-rc-dot{box-shadow:inset 0 0 0 5px var(--cl-lume)}
 .ms-rc-text{display:flex;flex-direction:column;gap:3px;min-width:0}
-.ms-rc-title{font-size:14px;font-weight:800}
-.ms-rc-tag{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--cl-lume-text)}
-.ms-rc-body{font-size:12.5px;font-weight:600;line-height:1.4;color:var(--cl-muted)}
+.ms-rc-title{font-size:14px;font-weight:800;overflow-wrap:break-word}
+.ms-rc-tag{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--cl-lume-text);overflow-wrap:break-word}
+.ms-rc-body{font-size:12.5px;font-weight:600;line-height:1.4;color:var(--cl-muted);overflow-wrap:break-word}
 .ms-ticks{display:flex;flex-direction:column;gap:6px}
 .ms-ticks-head{display:flex;align-items:center;gap:12px;font-size:13.5px}
 .ms-ticks ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
@@ -127,7 +127,8 @@
 .ms-date:focus{outline:none;box-shadow:inset 0 0 0 2px var(--cl-lume)}
 
 /* Wizard step rail */
-.ms-rail{list-style:none;margin:0;padding:0;display:flex;align-items:center;gap:8px}
+/* The steps wrap onto a second row when a language's labels do not fit one (i18n 2026-11-29). */
+.ms-rail{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
 .ms-rail li{display:flex;align-items:center;gap:7px;flex:1 1 auto;min-width:0;font-size:11.5px;font-weight:700;color:var(--cl-faint)}
 .ms-rail li:last-child{flex:none}
 .ms-rail li::after{content:"";flex:1 1 12px;min-width:12px;height:1px;background:var(--cl-border);margin-left:2px}

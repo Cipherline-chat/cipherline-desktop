@@ -33,6 +33,7 @@ import {
 } from '@cipherline/shared';
 import { isTrialBannerEligible } from './trialBannerRule';
 import { yearlyUpsellLabel } from './planInterval';
+import { t } from '../../i18n';
 
 export interface TrialPromptStatus {
     subscription_status: string;
@@ -159,15 +160,15 @@ export interface TrialPromptCopy {
 
 function endsPhrase(s: TrialPromptStatus, now: Date): string {
     const days = Math.max(0, s.trial_days_left);
-    if (days >= 2) return `ends in ${days} days`;
+    if (days >= 2) return t('ends in {days} days', { days });
     // Under a day left: say "today" or "tomorrow" only when the end date says so.
     const end = s.trial_ends_at ? new Date(s.trial_ends_at) : null;
     if (end && !Number.isNaN(end.getTime())) {
-        if (localDay(end) === localDay(now)) return 'ends today';
+        if (localDay(end) === localDay(now)) return t('ends today');
         const tomorrow = new Date(now); tomorrow.setDate(now.getDate() + 1);
-        if (localDay(end) === localDay(tomorrow)) return 'ends tomorrow';
+        if (localDay(end) === localDay(tomorrow)) return t('ends tomorrow');
     }
-    return 'ends in less than a day';
+    return t('ends in less than a day');
 }
 
 /**
@@ -182,7 +183,7 @@ export function founderHeadline(s: Pick<TrialPromptStatus, 'plan_amount' | 'plan
     const currency = (s.plan_currency || 'usd').toLowerCase();
     const half = currency === REGULAR_PRICE_AFTER_FOUNDERS_CURRENCY
         && Math.abs(amount * 2 - REGULAR_PRICE_AFTER_FOUNDERS_MINOR) <= 2;
-    return half ? 'Lock in half price' : 'Lock in your founding price';
+    return half ? t('Lock in half price') : t('Lock in your founding price');
 }
 
 export function trialPromptCopy(s: TrialPromptStatus, now: Date = new Date()): TrialPromptCopy {
@@ -193,8 +194,8 @@ export function trialPromptCopy(s: TrialPromptStatus, now: Date = new Date()): T
     const yearly = yearlyUpsellLabel(s);
     const common = {
         yearlyNote: yearly ? `Prefer yearly? ${yearly}.` : null,
-        eyebrow: days <= 1 ? 'Pro trial · last day' : `Pro trial · ${days} days left`,
-        title: `Your Pro trial ${endsPhrase(s, now)}`,
+        eyebrow: t('{days, plural, one {Pro trial · last day} other {Pro trial · # days left}}', { days }),
+        title: t('Your Pro trial {endsPhrase}', { endsPhrase: endsPhrase(s, now) }),
         priceAmount: bare,
         priceSuffix: '/mo + tax',
         secondaryLabel: 'Maybe later',
@@ -204,7 +205,7 @@ export function trialPromptCopy(s: TrialPromptStatus, now: Date = new Date()): T
         return {
             ...common,
             variant: 'founder',
-            eyebrow: `Founding offer · trial ${endsPhrase(s, now)}`,
+            eyebrow: t('Founding offer · trial {endsPhrase}', { endsPhrase: endsPhrase(s, now) }),
             headline: founderHeadline(s),
             qualifier: 'for as long as you stay subscribed',
             wasPrice: regularPriceAfterFoundersLabel({ period: null, tax: false }),

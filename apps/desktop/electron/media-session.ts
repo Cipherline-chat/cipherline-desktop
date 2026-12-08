@@ -329,14 +329,14 @@ export const KEY_SITES: Record<SiteKey, [ListenSource | null, WatchSource | null
  *    ends with its site ("<video> - YouTube"). See browser-site.ts for the rules and limits.
  * The titles are used here and dropped: only the site comes out.
  */
-export function siteOfWindowsSession(f: { title: string | null; artists: Array<string | null>; wins: readonly string[] }): PageSite | null {
+export function siteOfWindowsSession(f: { title: string | null; artists: Array<string | null>; album?: string | null; wins: readonly string[] }): PageSite | null {
     for (const a of f.artists) {
         if (a && LOOKS_LIKE_HOST.test(a)) {
             const byHost = pageSite(`https://${a.toLowerCase()}/`);
             if (byHost) return byHost;
         }
     }
-    const key = f.wins.length ? siteFromWindowTitles(f.title, f.wins) : null;
+    const key = f.wins.length ? siteFromWindowTitles(f.title, f.wins, { artist: f.artists.find((a) => !!a) ?? null, album: f.album }) : null;
     if (!key) return null;
     const [listen, watch] = KEY_SITES[key];
     return { listen, watch, mediaId: null };
@@ -598,6 +598,8 @@ export interface WindowsPick {
     diags: Map<string, CoverDiag>;
     /** The helper answered `ok:false`: the media-controls service could not be reached. */
     unavailable: boolean;
+    /** Browser tracks whose site is known, by track key (in memory only; never published as such). */
+    sites: Map<string, PageSite>;
     /** Nothing picked, but something played that a switch keeps out (Settings names that switch). */
     excluded?: { why: 'browser' | 'watching'; player: string | null } | null;
 }
@@ -620,9 +622,14 @@ const isCoverError = (v: unknown): v is CoverError => typeof v === 'string' && (
  */
 export function pickWindowsSession(
     line: string,
-    opts: { includeBrowser: boolean; includeWatching?: boolean; now: number; artFor?: (key: string) => string | null; shrink?: (bytes: Buffer) => Buffer | null },
+    opts: {
+        includeBrowser: boolean; includeWatching?: boolean; now: number; artFor?: (key: string) => string | null;
+        /** The site this track was already identified as (like `artFor`). */
+        siteFor?: (key: string) => PageSite | null; shrink?: (bytes: Buffer) => Buffer | null;
+    },
 ): WindowsPick {
-    const none: WindowsPick = { playing: null, key: null, arts: new Map(), diags: new Map(), unavailable: false };
+    const sites = new Map<string, PageSite>();
+    const none: WindowsPick = { playing: null, key: null, arts: new Map(), diags: new Map(), sites, unavailable: false };
     let o: Record<string, unknown>;
     try { o = JSON.parse(line) as Record<string, unknown>; } catch { return none; }
     if (!o || typeof o !== 'object') return none;
@@ -655,8 +662,11 @@ export function pickWindowsSession(
         // A browser tab: its site, from the window titles the helper listed (used here, never kept).
         const wins = Array.isArray(s.wins) ? s.wins.slice(0, 32).filter((x): x is string => typeof x === 'string').map((x) => x.slice(0, 400)) : [];
         const site = classifySource(app) === 'browser' && opts.includeBrowser
-            ? siteOfWindowsSession({ title, artists: [clean(s.artist, 200), clean(s.albumArtist, 200)], wins })
+            ? siteOfWindowsSession({ title, artists: [clean(s.artist, 200), clean(s.albumArtist, 200)], album, wins })
+              // The window shows only its active tab: switching away must not turn "SoundCloud" back into "a browser" mid-track.
+              ?? opts.siteFor?.(key) ?? null
             : null;
+        if (site) sites.set(key, site);
         const c = classifySession({
             app, title, artist: rawArtist, album, ptype: typeof s.ptype === 'number' ? s.ptype : undefined,
             aspect: dataUriAspect(sent ?? opts.artFor?.(key) ?? null), site,
@@ -683,7 +693,7 @@ export function pickWindowsSession(
     });
     cands.sort((a, b) => a.rank - b.rank);
     const best = cands[0];
-    return best ? { playing: best.p, key: best.key, arts, diags, unavailable: false } : { ...none, arts, diags, excluded };
+    return best ? { playing: best.p, key: best.key, arts, diags, sites, unavailable: false } : { ...none, arts, diags, excluded };
 }
 
 /** macOS script output: `source<TAB>title<TAB>artist<TAB>album<TAB>durationMs<TAB>positionMs[<TAB>spotify url]`. */
@@ -982,6 +992,7 @@ export class MediaSessionReader {
     private inflight: Promise<MediaReadResult> | null = null;
     /** Covers by track key, most recent last. */
     private arts = new Map<string, string | null>();
+    private sites = new Map<string, PageSite>();
     /** Windows: what became of each recent track's cover (Settings' diagnosis line). */
     private diags = new Map<string, CoverDiag>();
     /** Spotify album-cover ids by track key (macOS: read with the cover, once per track). */
@@ -1023,7 +1034,7 @@ export class MediaSessionReader {
         if (this.idleTimer) { clearTimeout(this.idleTimer); this.idleTimer = null; }
         const c = this.child;
         this.child = null;
-        this.arts.clear(); this.diags.clear();
+        this.arts.clear(); this.diags.clear(); this.sites.clear();
         this.artIds.clear();
         this.cache = null;
         this.helperFails = 0;
@@ -1158,7 +1169,9 @@ export class MediaSessionReader {
             return { supported: true, playing: null, issue: this.helperFails >= HELPER_FAILS_TO_REPORT ? { kind: 'helper_failed' } : null };
         }
         this.helperFails = 0;
-        const r = pickWindowsSession(line, { ...opts, now: this.now(), artFor: (k) => this.arts.get(k) ?? null, shrink: this.shrinkArt });
+        const r = pickWindowsSession(line, { ...opts, now: this.now(), artFor: (k) => this.arts.get(k) ?? null, siteFor: (k) => this.sites.get(k) ?? null, shrink: this.shrinkArt });
+        for (const [k, s] of r.sites) { this.sites.delete(k); this.sites.set(k, s); }
+        while (this.sites.size > ART_CACHE_MAX) this.sites.delete(this.sites.keys().next().value as string);
         for (const [k, a] of r.arts) this.rememberArt(k, a);
         for (const [k, d] of r.diags) this.rememberDiag(k, d);
         if (r.unavailable) return { supported: true, playing: null, issue: { kind: 'win_unavailable' } };
@@ -1187,7 +1200,7 @@ export class MediaSessionReader {
     private restartChild(): void {
         const c = this.child;
         this.child = null;
-        this.arts.clear(); this.diags.clear();
+        this.arts.clear(); this.diags.clear(); this.sites.clear();
         for (const w of this.waiters.splice(0)) w(null);
         if (c) { try { c.kill(); } catch { /* gone */ } }
     }
@@ -1227,7 +1240,7 @@ export class MediaSessionReader {
         // not a throw from write()), and an unhandled stream 'error' kills the main process. Treat it as
         // "helper died": drop the child so the next read respawns it, and answer pending reads with null.
         const helperGone = () => {
-            if (this.child === c) { this.child = null; this.arts.clear(); this.diags.clear(); }
+            if (this.child === c) { this.child = null; this.arts.clear(); this.diags.clear(); this.sites.clear(); }
             for (const w of this.waiters.splice(0)) w(null);
             try { c.kill(); } catch { /* gone */ }
         };
@@ -1240,7 +1253,7 @@ export class MediaSessionReader {
             for (const w of this.waiters.splice(0)) w(null);
         });
         c.on('exit', () => {
-            if (this.child === c) { this.child = null; this.arts.clear(); this.diags.clear(); }
+            if (this.child === c) { this.child = null; this.arts.clear(); this.diags.clear(); this.sites.clear(); }
             for (const w of this.waiters.splice(0)) w(null);
         });
         return c;

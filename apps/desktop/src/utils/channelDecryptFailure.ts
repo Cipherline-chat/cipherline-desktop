@@ -32,6 +32,7 @@
  */
 
 import { reportBeta } from './betaDiagnostics/reporter';
+import { t } from '../i18n';
 
 export type ChannelPlaceholderReason = 'key_missing' | 'key_mismatch' | 'unverified' | 'history_restricted';
 
@@ -131,7 +132,7 @@ export function placeholderLabel(reason: ChannelPlaceholderReason | null): strin
         case 'key_mismatch': return 'Couldn’t decrypt — sent with a different key for this channel';
         case 'unverified': return 'Couldn’t verify who sent this message';
         case 'history_restricted': return 'Sent with an earlier channel key — you can’t read this channel’s history';
-        default: return 'Couldn’t decrypt — waiting on this channel’s key';
+        default: return t('Couldn’t decrypt — waiting on this channel’s key');
     }
 }
 

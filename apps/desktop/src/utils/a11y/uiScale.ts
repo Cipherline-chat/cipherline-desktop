@@ -12,6 +12,7 @@
  *   onUiScaleChanged(cb(UiScaleState)): unsubscribe
  */
 
+import { t } from '../../i18n';
 export const UI_SCALE_STEPS = [80, 90, 100, 110, 125, 150, 175, 200] as const;
 export const UI_SCALE_DEFAULT = 100;
 
@@ -56,7 +57,7 @@ export function uiScaleLabel(percent: number): string {
 /** aria-valuetext: screen readers say "125 percent", not "125". */
 export function uiScaleValueText(percent: number, limitedTo?: number): string {
     const base = `${percent} percent`;
-    return limitedTo !== undefined && limitedTo < percent ? `${base}, limited to ${limitedTo} percent by your display` : base;
+    return limitedTo !== undefined && limitedTo < percent ? t('{base}, limited to {limitedTo} percent by your display', { base, limitedTo }) : base;
 }
 
 /** The step a slider index lands on, and back. */

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readEn } from '../test-support/enSource';
 
 /**
  * The Friends tab's Pending/Blocked polish, pinned at the source level
@@ -8,7 +8,7 @@ import { join } from 'node:path';
  * apps/api/src/attachments/attachments-avatar-relations.service.spec.ts — the
  * two must agree on WHO may be shown, or the avatar silently falls back again.
  */
-const src = readFileSync(join(__dirname, 'FriendsPane.tsx'), 'utf8');
+const src = readEn(join(__dirname, 'FriendsPane.tsx'));
 
 function avatarLine(userIdExpr: string): string {
     const i = src.indexOf(`userId={${userIdExpr}}`);
@@ -53,7 +53,7 @@ describe('FriendsPane — Pending tab badge', () => {
  * harness); the behavioural half is utils/friendsSync.test.ts.
  */
 describe('FriendsPane — single source of truth for the friends list', () => {
-    const dashboard = readFileSync(join(__dirname, 'Dashboard.tsx'), 'utf8');
+    const dashboard = readEn(join(__dirname, 'Dashboard.tsx'));
 
     it('keeps no private copy of the list and does no GET /friends of its own', () => {
         expect(src).not.toMatch(/useState<\{\s*pending_incoming/);
@@ -109,7 +109,7 @@ describe('FriendsPane — animated avatars play on row hover', () => {
  * the buttons never lose their names. Visual proof: harness/friends-narrow-*.
  */
 describe('FriendsPane — Pending rows at narrow widths', () => {
-    const css = readFileSync(join(__dirname, '..', 'styles', 'friends-pane.css'), 'utf8');
+    const css = readEn(join(__dirname, '..', 'styles', 'friends-pane.css'));
 
     it('request rows opt into the narrow-pane rules and their timing wraps instead of truncating', () => {
         expect((src.match(/fp-row fp-row--static fp-row--req /g) ?? []).length).toBe(2); // incoming + sent

@@ -253,7 +253,8 @@ describe('report preview', () => {
 
     it('long logs show the newest 15 and point at Raw JSON for the rest', () => {
         const html = render(Array.from({ length: 40 }, (_, i) => ev(40 - i, 'freeze', { n: i })));
-        expect(html).toContain('Plus 25 older events');
+        // the sentence is rendered as adjacent text nodes (React SSR puts <!-- --> between them)
+        expect(html.replace(/<!-- -->/g, '').replace(/\s+/g, ' ')).toContain('Plus 25 older events');
         expect((html.match(/<td class="rp-bad">Freeze<\/td>/g) ?? []).length).toBe(15);
     });
 

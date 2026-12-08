@@ -1,0 +1,26 @@
+/* Settings → Storage → "Where your data is kept" (StorageLocationCard.tsx) and the
+   "can't reach your data folder" dialog (StorageUnreachableHost.tsx). */
+
+.slc-head{display:flex;align-items:center;gap:12px;margin-bottom:8px;min-width:0}
+.slc-head-ic{color:var(--cl-lume-text);flex:none}
+.slc-title{margin:0;font-family:var(--cl-font-display);font-weight:500;font-size:16px;color:var(--cl-text);flex:1 1 auto;min-width:0}
+.slc-badge{flex:none;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;border-radius:99px;padding:3px 9px;
+  color:var(--cl-muted);background:rgb(var(--cl-shade-rgb) / .25);border:1px solid var(--cl-border)}
+.slc-badge--custom{color:var(--cl-lume-text);background:rgb(var(--cl-lume-rgb) / .1);border-color:rgb(var(--cl-lume-rgb) / .3)}
+.slc-desc{font-size:13px;line-height:1.5;color:var(--cl-faint);margin-bottom:12px;max-width:64ch}
+.slc-path{font-family:var(--cl-font-mono);font-size:12.5px;line-height:1.45;color:var(--cl-text);background:var(--cl-surface);
+  border:1px solid var(--cl-border);border-radius:10px;padding:8px 10px;overflow-wrap:anywhere;user-select:text;min-width:0}
+.slc-path--loading{color:var(--cl-faint)}
+.slc-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;font-size:12px;font-weight:700;color:var(--cl-faint)}
+.slc-note{margin-top:12px}
+.slc-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.slc-err{font-size:13px;color:var(--cl-flash-text);margin-bottom:8px}
+
+.slc-dlg .dlg-body{max-height:min(calc(100vh - 210px), 620px)}
+.slc-fromto{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:start}
+.slc-lbl{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--cl-faint);padding-top:9px}
+.slc-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.slc-facts > div{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:10px;border:1px solid var(--cl-border);background:var(--cl-surface);min-width:0}
+.slc-facts span{font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--cl-faint)}
+.slc-facts b{font-size:13.5px;color:var(--cl-text);overflow-wrap:anywhere}
+.slc-check .clc{font-size:13.5px;line-height:1.4;text-align:left;max-width:100%}

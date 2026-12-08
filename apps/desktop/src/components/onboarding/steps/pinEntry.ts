@@ -19,6 +19,7 @@
  * can call `useScreenLock().disable(pin)`, and it dies with the component.
  */
 
+import { msg, t, tDynamic } from '../../../i18n';
 export type PinLength = 4 | 6;
 export type PinStage = 'off' | 'first' | 'again' | 'saving' | 'done';
 
@@ -49,8 +50,8 @@ export type PinAction =
     | { type: 'saveFailed' }
     | { type: 'turnedOff' };
 
-export const MISMATCH_NOTE = 'Didn’t match. Pick again';
-export const SAVE_FAILED_NOTE = 'Couldn’t save it. Pick again';
+export const MISMATCH_NOTE = msg('Didn’t match. Pick again');
+export const SAVE_FAILED_NOTE = msg('Couldn’t save it. Pick again');
 
 /** Where the step starts: the truth from useScreenLock (Back / resume). */
 export function initialPinState(lock: { enabled: boolean; pinLength: PinLength }): PinEntryState {
@@ -76,7 +77,7 @@ export const pinLockedHere = (s: PinEntryState): boolean => s.stage === 'done' &
 
 export function pinHeadline(s: PinEntryState): string {
     if (s.note) return s.note;
-    return s.stage === 'first' ? `Pick a ${s.len}-digit PIN` : 'Once more to confirm';
+    return s.stage === 'first' ? t('Pick a {len}-digit PIN', { len: s.len }) : t('Once more to confirm');
 }
 
 export function pinReducer(s: PinEntryState, a: PinAction): PinEntryState {
@@ -105,11 +106,11 @@ export function pinReducer(s: PinEntryState, a: PinAction): PinEntryState {
             // saving keeps the slots full while the verifier is derived
             return s.val === s.first ? { ...s, stage: 'saving' } : { ...s, mismatch: true };
         case 'mismatchReset':
-            return s.mismatch ? fresh(s, 'first', MISMATCH_NOTE) : s;
+            return s.mismatch ? fresh(s, 'first', tDynamic(MISMATCH_NOTE)) : s;
         case 'saved':
             return s.stage === 'saving' ? { ...s, stage: 'done', val: '', note: null } : s;
         case 'saveFailed':
-            return s.stage === 'saving' ? fresh(s, 'first', SAVE_FAILED_NOTE) : s;
+            return s.stage === 'saving' ? fresh(s, 'first', tDynamic(SAVE_FAILED_NOTE)) : s;
         case 'turnedOff':
             return s.stage === 'done' ? fresh(s, 'off') : s;
         default:

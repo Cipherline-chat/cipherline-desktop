@@ -26,8 +26,10 @@
 import { acceptWithGates } from '../../utils/safety';
 import React, { useRef, useState } from 'react';
 import axios from 'axios';
-import { Users, ServerCrash, CheckCircle2, Clock, Ticket, RotateCw } from 'lucide-react';
+import { Users, ServerCrash, CheckCircle2, Clock, Ticket, RotateCw, DoorClosed, Hourglass } from 'lucide-react';
 import { apiUrl } from '../../utils/apiPath';
+import { useWaitingFor } from '../../hooks/useWaiting';
+import { isDenied } from '../../utils/modState/waitingStore';
 import { ServerIcon } from './ServerIcon';
 import { useContextMenu } from '../../hooks/useContextMenu';
 import { useInvitePreview } from '../../hooks/useInvitePreview';
@@ -36,6 +38,7 @@ import type { ServerInfo } from '../../hooks/useServers';
 import { ClButton } from '../cl';
 import { copyText } from '../../utils/clipboard';
 import { useToast } from '../../contexts/ToastContext';
+import { t } from '../../i18n';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -57,6 +60,9 @@ export const ServerInviteEmbed: React.FC<Props> = ({ code, token, servers, onJoi
     const boxRef = useRef<HTMLDivElement>(null);
     const near = useNearViewport(boxRef);
     const { preview, state, reload } = useInvitePreview(code, token, servers, { enabled: near });
+    // My own request for this server: still waiting, or turned down in the last day (utils/modState/waitingStore). The card says so
+    // instead of offering Join again; its button opens the join dialog, which explains.
+    const myRequest = useWaitingFor(preview?.server_id ?? null);
     const [joining, setJoining]   = useState(false);
     const [joinError, setJoinError] = useState<string | null>(null);
     const ctx = useContextMenu();
@@ -73,12 +79,12 @@ export const ServerInviteEmbed: React.FC<Props> = ({ code, token, servers, onJoi
     const handleContextMenu = (e: React.MouseEvent) => {
         ctx.open(e, [
             {
-                label: 'Copy Invite Link',
+                label: t('Copy Invite Link'),
                 onSelect: () => {
                     // The link is printed on the card (linkLine), so a failed copy is still recoverable.
                     void copyText(inviteUrl).then(ok => toast.push(ok
-                        ? { kind: 'success', message: 'Invite link copied.' }
-                        : { kind: 'error', message: 'Could not copy. Select the link on the card and copy it yourself.' }));
+                        ? { kind: 'success', message: t('Invite link copied.') }
+                        : { kind: 'error', message: t('Could not copy. Select the link on the card and copy it yourself.') }));
                 },
             },
         ]);
@@ -96,7 +102,7 @@ export const ServerInviteEmbed: React.FC<Props> = ({ code, token, servers, onJoi
                 window.electronAPI?.solvePow,
             );
             // A queued join is shown as a plain note in the card (the full waiting screen is the invite prompt's).
-            if (outcome.kind === 'pending') { setJoinError(`Your request to join ${outcome.serverName ?? 'this server'} was sent. A moderator needs to approve it; we will tell you when they do.`); return; }
+            if (outcome.kind === 'pending') { setJoinError(t('Your request to join {value} was sent. A moderator needs to approve it; we will tell you when they do.', { value: outcome.serverName ?? 'this server' })); return; }
             if (outcome.kind === 'error') { setJoinError(outcome.message); return; }
             // See the identical fix in JoinServerModal: `state` belongs to
             // useInvitePreview and has no setter, so this referenced an
@@ -108,7 +114,7 @@ export const ServerInviteEmbed: React.FC<Props> = ({ code, token, servers, onJoi
         } catch (e: unknown) {
             const msg = axios.isAxiosError(e) ? e.response?.data?.message : undefined;
             if (!axios.isAxiosError(e)) console.error('[ServerInviteEmbed] join threw:', e);
-            setJoinError(msg ?? 'Failed to join');
+            setJoinError(msg ?? t('Failed to join'));
         } finally {
             setJoining(false);
         }
@@ -144,7 +150,7 @@ export const ServerInviteEmbed: React.FC<Props> = ({ code, token, servers, onJoi
                 <div className="cl-invite-card cl-invite-card--flat" aria-busy="true">
                     <div className="w-10 h-10 rounded-xl bg-white/[0.06] animate-pulse shrink-0" />
                     <div className="flex-1 min-w-0">
-                        <p className="text-[13px] font-semibold text-cl-muted leading-tight">Loading invite…</p>
+                        <p className="text-[13px] font-semibold text-cl-muted leading-tight">{t('Loading invite…')}</p>
                         {linkLine}
                     </div>
                 </div>
@@ -158,8 +164,8 @@ export const ServerInviteEmbed: React.FC<Props> = ({ code, token, servers, onJoi
                         <ServerCrash size={18} className="text-cl-faint" />
                     </span>
                     <div className="min-w-0">
-                        <p className="text-[13px] font-semibold text-cl-muted leading-tight">Invite expired</p>
-                        <p className="text-[11px] text-cl-faint mt-0.5">This invite link is no longer valid.</p>
+                        <p className="text-[13px] font-semibold text-cl-muted leading-tight">{t('Invite expired')}</p>
+                        <p className="text-[11px] text-cl-faint mt-0.5">{t('This invite link is no longer valid.')}</p>
                         {linkLine}
                     </div>
                 </div>
@@ -176,7 +182,7 @@ export const ServerInviteEmbed: React.FC<Props> = ({ code, token, servers, onJoi
                         <Ticket size={18} className="text-cl-muted" />
                     </span>
                     <div className="flex-1 min-w-0">
-                        <p className="text-[13px] font-semibold text-cl-muted leading-tight">Couldn’t load this invite</p>
+                        <p className="text-[13px] font-semibold text-cl-muted leading-tight">{t('Couldn’t load this invite')}</p>
                         {linkLine}
                     </div>
                     <button
@@ -184,20 +190,23 @@ export const ServerInviteEmbed: React.FC<Props> = ({ code, token, servers, onJoi
                         onClick={reload}
                         className="flex items-center gap-1 text-[12px] font-semibold text-cl-muted hover:text-cl-text shrink-0 px-2 py-1 rounded-md hover:bg-white/[0.05]"
                     >
-                        <RotateCw size={12} /> Retry
-                    </button>
+                        <RotateCw size={12} /> {' '}{t('Retry')}</button>
                 </div>
             );
         }
 
         const joined = state === 'joined';
+        const request = !joined && myRequest ? (isDenied(myRequest) ? 'denied' : 'waiting') : null;
         return (
-            <div className="cl-invite-card">
+            <div className="cl-invite-card" data-request={request ?? undefined}>
                 {/* Eyebrow — names the thing before the card's content does, so
                     an invite is identifiable at a glance in a busy channel
                     rather than reading as just another server-shaped box. */}
                 <div className="cl-invite-eyebrow">
-                    {joined ? 'You’re already in this server' : 'You’ve been invited to join'}
+                    {joined ? t('You’re already in this server')
+                        : request === 'denied' ? t('Your request wasn’t accepted')
+                        : request === 'waiting' ? t('Waiting for a moderator')
+                        : t('You’ve been invited to join')}
                 </div>
 
                 <div className="cl-invite-body">
@@ -219,7 +228,7 @@ export const ServerInviteEmbed: React.FC<Props> = ({ code, token, servers, onJoi
                         <div className="cl-invite-meta">
                             <span className="cl-invite-metaitem">
                                 <Users size={11} className="shrink-0" />
-                                {preview.member_count.toLocaleString()} member{preview.member_count !== 1 ? 's' : ''}
+                                {t('{member_count2, plural, one {{member_count} member} other {{member_count} members}}', { member_count: preview.member_count.toLocaleString(), member_count2: preview.member_count })}
                             </span>
                             {/* expires_at / uses / max_uses were fetched and then
                                 thrown away — surfacing them is the difference
@@ -250,7 +259,17 @@ export const ServerInviteEmbed: React.FC<Props> = ({ code, token, servers, onJoi
                             onClick={() => onJoin(preview.server_id, preview.server_name)}
                         >
                             <CheckCircle2 size={14} />
-                            Go to Server
+                            {t('Go to Server')}
+                        </ClButton>
+                    ) : request ? (
+                        <ClButton
+                            variant="ghost"
+                            fullWidth
+                            onClick={onOpenInvite ? () => onOpenInvite(code) : undefined}
+                            disabled={!onOpenInvite}
+                        >
+                            {request === 'denied' ? <DoorClosed size={14} /> : <Hourglass size={14} />}
+                            {request === 'denied' ? t('Request turned down') : t('Waiting for approval')}
                         </ClButton>
                     ) : (
                         <ClButton
@@ -259,8 +278,7 @@ export const ServerInviteEmbed: React.FC<Props> = ({ code, token, servers, onJoi
                             disabled={joining || !token}
                             loading={joining}
                         >
-                            Join Server
-                        </ClButton>
+                            {t('Join Server')}</ClButton>
                     )}
                 </div>
             </div>

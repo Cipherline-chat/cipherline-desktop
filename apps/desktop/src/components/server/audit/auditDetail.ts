@@ -5,6 +5,7 @@
 import { Permissions, hasPermission } from '@cipherline/shared';
 import { humanizeAction, safetyKnobLabel } from '../auditLog';
 import type { AuditRow } from './auditModel';
+import { t } from '../../../i18n';
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {});
 const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
@@ -15,12 +16,12 @@ const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is st
 export interface DiffRow { label: string; before: string; after: string }
 
 export function formatDiffValue(v: unknown): string {
-    if (v === null || v === undefined || v === '') return 'None';
-    if (typeof v === 'boolean') return v ? 'On' : 'Off';
+    if (v === null || v === undefined || v === '') return t('None');
+    if (typeof v === 'boolean') return v ? t('On') : t('Off');
     if (typeof v === 'number') return String(v);
     if (typeof v === 'string') return v.length > 80 ? `${v.slice(0, 79)}…` : v;
-    if (Array.isArray(v)) return v.length ? v.map(formatDiffValue).join(', ') : 'None';
-    return 'Changed';
+    if (Array.isArray(v)) return v.length ? v.map(formatDiffValue).join(', ') : t('None');
+    return t('Changed');
 }
 
 const labelOf = (key: string): string => {
@@ -41,17 +42,17 @@ export function diffRows(e: AuditRow): DiffRow[] {
         rows.push({ label: labelOf(k), before: formatDiffValue(before[k]), after: formatDiffValue(after[k]) });
     }
     const from = str(d.level_from), to = str(d.level_to);
-    if (from && to && from !== to) rows.unshift({ label: 'Protection level', before: humanizeAction(from), after: humanizeAction(to) });
+    if (from && to && from !== to) rows.unshift({ label: t('Protection level'), before: humanizeAction(from), after: humanizeAction(to) });
     for (const k of strs(d.changed)) rows.push({ label: safetyKnobLabel(k), before: 'Earlier value', after: 'New value' });
     // Permission changes: role edits and channel overrides.
     const perms = obj(d.permissions);
     const added = strs(d.permissions_added).concat(strs(perms.added));
     const removed = strs(d.permissions_removed).concat(strs(perms.removed));
-    if (added.length || removed.length) rows.push({ label: 'Permissions', before: removed.length ? `Removed: ${removed.join(', ')}` : 'None', after: added.length ? `Added: ${added.join(', ')}` : 'None' });
+    if (added.length || removed.length) rows.push({ label: t('Permissions'), before: removed.length ? `Removed: ${removed.join(', ')}` : 'None', after: added.length ? `Added: ${added.join(', ')}` : 'None' });
     const bAllow = strs(d.before_allow_names), aAllow = strs(d.allow_names);
-    if (aAllow.length || bAllow.length) rows.push({ label: 'Allowed', before: formatDiffValue(bAllow), after: formatDiffValue(aAllow) });
+    if (aAllow.length || bAllow.length) rows.push({ label: t('Allowed'), before: formatDiffValue(bAllow), after: formatDiffValue(aAllow) });
     const bDeny = strs(d.before_deny_names), aDeny = strs(d.deny_names);
-    if (aDeny.length || bDeny.length) rows.push({ label: 'Denied', before: formatDiffValue(bDeny), after: formatDiffValue(aDeny) });
+    if (aDeny.length || bDeny.length) rows.push({ label: t('Denied'), before: formatDiffValue(bDeny), after: formatDiffValue(aDeny) });
     return rows.slice(0, 40);
 }
 
@@ -64,9 +65,9 @@ export function linkedRefs(e: AuditRow): LinkedRef[] {
     const d = obj(e.data_jsonb);
     const out: LinkedRef[] = [];
     const c = typeof d.case_number === 'number' ? d.case_number : null;
-    if (c !== null) out.push({ kind: 'case', label: `Case #${c}`, q: String(c), n: c });
+    if (c !== null) out.push({ kind: 'case', label: t('Case #{c}', { c }), q: String(c), n: c });
     const r = str(d.report_id) ?? (typeof d.report_number === 'number' ? String(d.report_number) : null);
-    if (r) out.push({ kind: 'report', label: `Report ${r.length > 12 ? r.slice(0, 8) : r}`, q: r });
+    if (r) out.push({ kind: 'report', label: t('Report {value}', { value: r.length > 12 ? r.slice(0, 8) : r }), q: r });
     return out;
 }
 

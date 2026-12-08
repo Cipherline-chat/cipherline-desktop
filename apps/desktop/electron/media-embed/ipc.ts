@@ -33,6 +33,11 @@
  *                         a fresh entry every time with a byte budget
  *                         (FRAME_GRAB_BUDGET_BYTES), so a grab streams the
  *                         file's index and a few frames, never the whole clip.
+ *   embed:bandcamp-player  pageUrl → { kind, id } | null (2026-12-08, music
+ *                         embeds): the numeric album / track id a Bandcamp page
+ *                         names for its player, read ON PLAY from that artist's
+ *                         own bandcamp.com subdomain (bandcamp.ts). The renderer
+ *                         builds the player URL itself.
  */
 import { fetchTextPinned, type FetchDeps } from './pinned-fetch';
 import { isYouTubeId, parseYouTubeOEmbed, youTubeOEmbedUrl, type YouTubeMeta } from './youtube-oembed';
@@ -40,6 +45,7 @@ import { clipLinkOf, mediaHostAllowed, pageHostAllowed } from './clip-links';
 import { parseClipPage, type ClipMedia } from './clip-page';
 import type { MediaRegistry } from './media-registry';
 import { redditRefOf, xStatusRefOf } from '../unfurl/provider-links';
+import { BANDCAMP_PLAYER_CHANNEL, createBandcampResolver } from './bandcamp';
 
 export const LINK_EMBED_CHANNELS = {
     youtubeOEmbed: 'embed:youtube-oembed',
@@ -48,6 +54,7 @@ export const LINK_EMBED_CHANNELS = {
     registerClipMedia: 'embed:register-clip-media',
     registerPostMedia: 'embed:register-post-media',
     registerThumbMedia: 'embed:register-thumb-media',
+    bandcampPlayer: BANDCAMP_PLAYER_CHANNEL,
 } as const;
 
 /** What one frame grab may stream in total (its index + 2-3 seeks of a 1080p clip, with room). */
@@ -252,10 +259,12 @@ export function createClipResolver(deps: LinkEmbedIpcDeps) {
 
 export function registerLinkEmbedIpc(ipcMain: IpcMainLike, deps: LinkEmbedIpcDeps = {}): void {
     const resolveClip = createClipResolver(deps);
+    const bandcampPlayer = createBandcampResolver({ fetchDeps: deps.fetchDeps, now: deps.now });
     ipcMain.handle(LINK_EMBED_CHANNELS.youtubeOEmbed, (_e, id) => youTubeMetaFor(id, deps));
     ipcMain.handle(LINK_EMBED_CHANNELS.registerMedia, (_e, url, kind) => registerDirectMedia(url, kind, deps));
     ipcMain.handle(LINK_EMBED_CHANNELS.resolveClip, (_e, pageUrl) => resolveClip(pageUrl));
     ipcMain.handle(LINK_EMBED_CHANNELS.registerClipMedia, (_e, pageUrl, mediaUrl) => registerSenderClipMedia(pageUrl, mediaUrl, deps));
     ipcMain.handle(LINK_EMBED_CHANNELS.registerPostMedia, (_e, pageUrl, mediaUrl) => registerSenderPostMedia(pageUrl, mediaUrl, deps));
     ipcMain.handle(LINK_EMBED_CHANNELS.registerThumbMedia, (_e, pageUrl, mediaUrl) => registerThumbMedia(pageUrl, mediaUrl, deps));
+    ipcMain.handle(LINK_EMBED_CHANNELS.bandcampPlayer, (_e, pageUrl) => bandcampPlayer(pageUrl));
 }

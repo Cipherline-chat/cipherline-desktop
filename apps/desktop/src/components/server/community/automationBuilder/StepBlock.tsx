@@ -5,6 +5,7 @@ import { optionLabel, senseLabels, valueOf, type BuilderOption, type Problem } f
 import { ClToggle } from '../../../cl';
 import { FieldInput, ScheduleField, type FieldChange } from './StepFields';
 import type { BuilderCtx } from './types';
+import { t } from '../../../../i18n';
 
 /** A problem in words, with its one-click fix when it has one ("Put this inside “If it was someone joins”"). */
 export const ProblemLine: React.FC<{ p: Problem; onFix?: (p: Problem) => void }> = ({ p, onFix }) => (
@@ -41,17 +42,17 @@ export const StepBlock: React.FC<{
     return (
         <div className={`mab-step${className ? ` ${className}` : ''}`} role="group" aria-label={label} data-fk={fk}>
             <div className="mab-step-top">
-                <ClSelect<string> ariaLabel={label} className="mab-kind" value={currentId} placeholder="Pick one"
+                <ClSelect<string> ariaLabel={label} className="mab-kind" value={currentId} placeholder={t('Pick one')}
                     options={options.map(o => ({ value: o.id, label: optionLabel(o, several), triggerLabel: o.label }))}
                     onChange={id => { const o = options.find(x => x.id === id); if (o && !o.available) { setBlocked(o.blockedReason); return; } setBlocked(null); onPick(id); }} />
-                {cur?.careful && <span className="mk-tag is-attention">Acts on real people</span>}
+                {cur?.careful && <span className="mk-tag is-attention">{t('Acts on real people')}</span>}
                 {move && (
                     <span className="mab-move">
-                        <button type="button" className="mk-iconbtn" aria-label={`Move ${label} up`} title="Move up" disabled={!move.up} onClick={move.up}><ChevronUp size={16} /></button>
-                        <button type="button" className="mk-iconbtn" aria-label={`Move ${label} down`} title="Move down" disabled={!move.down} onClick={move.down}><ChevronDown size={16} /></button>
+                        <button type="button" className="mk-iconbtn" aria-label={t('Move {label} up', { label })} title={t('Move up')} disabled={!move.up} onClick={move.up}><ChevronUp size={16} /></button>
+                        <button type="button" className="mk-iconbtn" aria-label={t('Move {label} down', { label })} title={t('Move down')} disabled={!move.down} onClick={move.down}><ChevronDown size={16} /></button>
                     </span>
                 )}
-                {onRemove && <button type="button" className="mk-iconbtn" aria-label={removeLabel ?? `Remove ${label}`} title="Remove" onClick={onRemove}><X size={16} /></button>}
+                {onRemove && <button type="button" className="mk-iconbtn" aria-label={removeLabel ?? t('Remove {label}', { label })} title={t('Remove')} onClick={onRemove}><X size={16} /></button>}
             </div>
             {cur?.hint && <p className="mcm-hint">{cur.hint}</p>}
             {blocked && <p className="mcm-hint mab-blocked" role="status">{blocked}</p>}
@@ -74,7 +75,7 @@ export const StepBlock: React.FC<{
                         }
                         return (
                             <div key={f.key} className={`mab-field is-${f.kind}`}>
-                                {f.kind !== 'toggle' && <span className="mab-flabel">{f.label}{f.required ? '' : ' (optional)'}</span>}
+                                {f.kind !== 'toggle' && <span className="mab-flabel">{(f.required ? t('{fLabel}', { fLabel: f.label }) : t('{fLabel} (optional)', { fLabel: f.label }))}</span>}
                                 {f.kind === 'toggle' && <span className="mab-flabel">{f.label}</span>}
                                 {f.kind === 'cron'
                                     ? <ScheduleField cron={String(valueOf(step, 'cron') ?? '')} tz={String(valueOf(step, 'tz') ?? '')} invalid={invalid('cron')}
@@ -88,7 +89,7 @@ export const StepBlock: React.FC<{
             )}
             {note && <p className="mcm-hint mab-note" data-testid="mab-note">{note}</p>}
             {sense && sl && (
-                <div className="mab-sense" role="group" aria-label={`${label}: which way`}>
+                <div className="mab-sense" role="group" aria-label={t('{label}: which way', { label })}>
                     <ClSegment<'yes' | 'no'> options={[{ value: 'yes', label: sl.yes }, { value: 'no', label: sl.no }]} value={sense.negated ? 'no' : 'yes'} onChange={v => sense.onChange(v === 'no')} />
                 </div>
             )}

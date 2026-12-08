@@ -156,6 +156,36 @@ describe('onboarding editor', () => {
         await click(btn(/Save questions/));
         expect(lastPut('onboarding')![1]).toEqual({ value: { enabled: true, questions: [{ id: 'q1', title: 'What do you play?', multiple: false, required: false, options: [{ id: 'o1', label: 'Chess', role_ids: [] }, { id: 'o2', label: 'Go', role_ids: [] }] }] } });
     });
+    it('a failed save keeps everything typed (the reload after the error must not wipe the editor)', async () => {
+        put.mockImplementation(async () => { throw Object.assign(new Error('400'), { response: { status: 400, data: { code: 'INVALID_SETTINGS', message: 'Invalid settings' } } }); });
+        await tab();
+        await click(btn(/^Onboarding questions: .*Set up|^Set up$/));
+        await click(btn(/Add a question/));
+        await typeInto(q('input[aria-label="Question 1"]'), 'What do you play?');
+        await typeInto(q('input[aria-label="Answer 1 of question 1"]'), 'Chess');
+        await typeInto(q('input[aria-label="Answer 2 of question 1"]'), 'Go');
+        const reads = get.mock.calls.length;
+        await click(btn(/Save questions/));
+        expect(put).toHaveBeenCalled();
+        expect(get.mock.calls.length).toBeGreaterThan(reads); // the settings were re-read
+        expect(q('[data-testid=ob-editor]')).toBeTruthy();
+        expect(q<HTMLInputElement>('input[aria-label="Question 1"]')!.value).toBe('What do you play?');
+        expect(q<HTMLInputElement>('input[aria-label="Answer 2 of question 1"]')!.value).toBe('Go');
+    });
+    it('a second question gets answer ids of its own', async () => {
+        await tab();
+        await click(btn(/^Onboarding questions: .*Set up|^Set up$/));
+        await click(btn(/Add a question/));
+        await click(btn(/Add a question/));
+        for (const [i, t] of [[1, 'One?'], [2, 'Two?']] as const) {
+            await typeInto(q(`input[aria-label="Question ${i}"]`), t);
+            await typeInto(q(`input[aria-label="Answer 1 of question ${i}"]`), 'A');
+            await typeInto(q(`input[aria-label="Answer 2 of question ${i}"]`), 'B');
+        }
+        await click(btn(/Save questions/));
+        const ids = (lastPut('onboarding')![1].value.questions as Array<{ options: Array<{ id: string }> }>).flatMap(x => x.options.map(o => o.id));
+        expect(ids).toEqual(['o1', 'o2', 'o3', 'o4']);
+    });
     it('says what is missing instead of sending an incomplete question', async () => {
         await tab();
         await click(btn(/^Onboarding questions: .*Set up|^Set up$/));
@@ -206,6 +236,21 @@ describe('member onboarding card', () => {
         root = createRoot(host);
         await mountPrompt();
         expect(q('[data-testid=obq]')).toBeNull();
+    });
+    it('rules first: while the server asks them to accept its rules the questions wait, then appear once the rules are accepted', async () => {
+        let rules = { gate: true, accepted: false, rules_version: 1, rules: [{ title: 'Be kind' }] };
+        get.mockImplementation(async (url: string) => (/\/rules$/.test(url) ? { data: rules } : { data: asked }));
+        await mountPrompt();
+        expect(q('[data-testid=obq]')).toBeNull();
+        rules = { ...rules, accepted: true };
+        const { RULES_ACCEPTED_EVENT } = await import('../../../hooks/useRulesAcceptance');
+        await act(async () => { window.dispatchEvent(new CustomEvent(RULES_ACCEPTED_EVENT, { detail: { serverId: SID } })); });
+        expect(q('[data-testid=obq]')).toBeTruthy();
+    });
+    it('a rules read that fails does not hold the questions back (the server is the gate)', async () => {
+        get.mockImplementation(async (url: string) => { if (/\/rules$/.test(url)) throw new Error('offline'); return { data: asked }; });
+        await mountPrompt();
+        expect(q('[data-testid=obq]')).toBeTruthy();
     });
     it('shows the server sentence and keeps the answers when the save is refused', async () => {
         get.mockImplementation(async () => ({ data: asked }));

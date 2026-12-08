@@ -1,5 +1,6 @@
 import React from 'react';
 import '../../../styles/moment-new-year.css';
+import { t } from '../../../i18n';
 
 /**
  * "Happy New Year! Fireworks, but underwater." — first open on January 1st.
@@ -32,8 +33,8 @@ export const NewYearMoment: React.FC = () => (
                     <span className="mo-ny-flash" style={{ animationDelay: `${b.d + 1000}ms` }} />
                 </div>
             ))}
-            <div className="mo-ny-title mo-punch" data-read>Happy New Year!</div>
-            <div className="mo-ny-sub mo-punch" data-read>Fireworks, but underwater.</div>
+            <div className="mo-ny-title mo-punch" data-read>{t('Happy New Year!')}</div>
+            <div className="mo-ny-sub mo-punch" data-read>{t('Fireworks, but underwater.')}</div>
         </div>
     </div>
 );

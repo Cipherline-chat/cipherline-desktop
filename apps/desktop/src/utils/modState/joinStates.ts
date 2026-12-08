@@ -7,6 +7,7 @@
  */
 import { toMs } from './formatUntil';
 import * as copy from './copy';
+import * as i18n from '../../i18n';
 
 export type JoinTone = 'wait' | 'info' | 'closed';
 export type JoinAction = 'close' | 'remind' | 'retry' | 'appeal';
@@ -14,7 +15,7 @@ export type JoinAction = 'close' | 'remind' | 'retry' | 'appeal';
 export interface JoinView {
     code: string;
     tone: JoinTone;
-    icon: 'ban' | 'clock' | 'mail' | 'shield' | 'users' | 'link';
+    icon: 'ban' | 'clock' | 'mail' | 'shield' | 'users' | 'link' | 'door';
     title: string;
     body: string;
     /** Buttons, left to right; the LAST is the primary. */
@@ -60,6 +61,13 @@ export function joinView(r: JoinRefusal, server: string, now: number): JoinView 
             // Nothing the person can change, so no retry: only Close.
             return { code: 'JOIN_CHECK_FAILED', tone: c.tone, icon: 'shield', title: c.title, body: c.body, actions: ['close'] };
         }
+        case 'JOIN_RECENTLY_DECLINED': {
+            // Turned down less than a day ago: the same calm "didn't accept" as the turned-down page, plus the moment the API will
+            // take a new ask (`retry_at`), with a reminder for exactly then. Never red, never a reason.
+            const at = time(d.retry_at);
+            const c = copy.joinRecentlyDeclined(server, at, now);
+            return { code: 'JOIN_RECENTLY_DECLINED', tone: c.tone, icon: 'door', title: c.title, body: c.body, actions: at === null ? ['close'] : ['close', 'remind'], remindAt: at ?? undefined };
+        }
         case 'JOIN_PAUSED': {
             const c = copy.joinPaused(server);
             return { code: 'JOIN_PAUSED', tone: c.tone, icon: 'clock', title: c.title, body: c.body, actions: ['close', 'remind'], remindAt: now + 3_600_000 };
@@ -98,5 +106,5 @@ export function friendPauseView(data: Record<string, unknown> | undefined, who: 
         return { title: c.title, body: c.body, disabledUntil: at };
     }
     // The API (today) sends only a message: say the same thing generically, with no invented date.
-    return { title: `You can’t send ${who} a request just yet.`, body: `Friend requests between new members of a shared server are paused for now. Requests ${who} sends you still come through.`, disabledUntil: null };
+    return { title: i18n.t('You can’t send {who} a request just yet.', { who }), body: i18n.t('Friend requests between new members of a shared server are paused for now. Requests {who} sends you still come through.', { who }), disabledUntil: null };
 }

@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { ChannelInfo, ServerInfo } from '../../../hooks/useServers';
 import { MemberActivityCard } from '../community/MemberActivityCard';
 import { ServerGuidePage } from './ServerGuidePage';
+import { canManageAutomationsClient } from '../community/automationsModel';
+import type { GuideSettingsTab } from './ServerGuideEditor';
 import { ServerPageShell } from './ServerPageShell';
 import { ServerRolesPage } from './ServerRolesPage';
 import { SERVER_PAGE_TITLE, listenServerPages, type ServerPageRequest } from './serverPages';
@@ -23,7 +25,12 @@ export const ServerPagesHost: React.FC<{
     channelsOf: (serverId: string) => ChannelInfo[] | undefined;
     /** Go to a channel (the guide's "Where to start"); the page closes first. */
     onOpenChannel: (channelId: string) => void;
-}> = ({ token, userId, servers, channelsOf, onOpenChannel }) => {
+    /** This account's server-level permissions (the guide's "Edit guide" shows for Manage Server / Administrator; UX only). */
+    permsOf?: (serverId: string) => bigint | undefined;
+    /** Open Server Settings for that server on a tab; returns false when it cannot from here (the page then hides the shortcut). */
+    canOpenSettings?: (serverId: string) => boolean;
+    onOpenSettings?: (serverId: string, tab: GuideSettingsTab) => void;
+}> = ({ token, userId, servers, channelsOf, onOpenChannel, permsOf, canOpenSettings, onOpenSettings }) => {
     const [req, setReq] = useState<ServerPageRequest | null>(null);
     const [closing, setClosing] = useState(false);
     const serversRef = useRef(servers);
@@ -74,6 +81,9 @@ export const ServerPagesHost: React.FC<{
                     focusRules={req.focus === 'rules'}
                     onOpenChannel={id => { close(); onOpenChannel(id); }}
                     onOpenRoles={() => setReq({ serverId: server.server_id, page: 'roles' })}
+                    canEdit={canManageAutomationsClient(permsOf?.(server.server_id) ?? 0n)}
+                    userId={userId}
+                    onOpenSettings={onOpenSettings && canOpenSettings?.(server.server_id) ? tab => { close(); onOpenSettings(server.server_id, tab); } : undefined}
                 />
             )}
             {page === 'roles' && <ServerRolesPage key={server.server_id} serverId={server.server_id} token={token} channels={channels} firstMenuId={req.menuId} />}

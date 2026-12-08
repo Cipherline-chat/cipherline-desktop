@@ -31,6 +31,7 @@ import {
 } from '../../utils/serverStorageGrace';
 import { createStorageActionHandler, STORAGE_ACTION_LABELS, type StorageSettingsTarget } from './storageGraceActions';
 import { StorageGraceExplainer } from './StorageGraceExplainer';
+import * as i18n from '../../i18n';
 
 /** The storage model's five tones onto the shared banner tones. */
 const BANNER_TONE: Record<StorageBannerTone, ClBannerTone> = {
@@ -72,7 +73,7 @@ export const ServerStorageBannerView: React.FC<ServerStorageBannerViewProps> = (
         id="server-storage"
         tone={BANNER_TONE[model.tone]}
         priority={BANNER_PRIORITY[model.tone]}
-        ariaLabel="Server storage"
+        ariaLabel={i18n.t('Server storage')}
         icon={toneIcon(model.tone)}
         data={{ 'storage-banner': model.noticeId, tone: model.tone }}
         title={model.lead || undefined}
@@ -84,8 +85,7 @@ export const ServerStorageBannerView: React.FC<ServerStorageBannerViewProps> = (
                     node: (
                         <span className="inline-flex items-center gap-1 text-[12px] text-cl-muted px-2">
                             <Info size={12} className="shrink-0" />
-                            No members have Pro yet
-                        </span>
+                            {i18n.t('No members have Pro yet')}</span>
                     ),
                 }
                 : {

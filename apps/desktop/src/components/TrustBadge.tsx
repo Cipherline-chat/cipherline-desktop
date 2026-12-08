@@ -24,6 +24,7 @@ import { ShieldCheck, ShieldEllipsis, ShieldHalf, ShieldQuestion, ShieldAlert, S
 import { useClTooltip } from './cl/useClTooltip';
 import { trustLabel, trustExplanation, type ContactTrust } from '../utils/contactTrust';
 import { verdictMessage } from '../utils/senderTrust';
+import { t } from '../i18n';
 
 interface Props {
     trust: ContactTrust;
@@ -89,8 +90,7 @@ export const TrustBadge: React.FC<Props> = ({
             {detail}
             {onClick && (
                 <span style={{ display: 'block', marginTop: 4, opacity: 0.7 }}>
-                    Click to open verification.
-                </span>
+                    {t('Click to open verification.')}</span>
             )}
         </span>
     ), [color, label, detail, onClick]);

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
+import { readEn } from '../test-support/enSource';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { readFileSync } from 'node:fs';
@@ -35,7 +36,7 @@ describe('channel header: the name wins', () => {
     it('the header marks the name, and both chips carry the wrapper class and an accessible name', async () => {
         const pane = readFileSync(join(__dirname, 'ChatPane.tsx'), 'utf8');
         expect(pane).toContain('truncate cl-chan-headname');
-        expect(readFileSync(join(__dirname, 'server', 'ChannelRulesChip.tsx'), 'utf8')).toMatch(/aria-label="Message filters in this channel"[\s\S]*cl-chan-hlabel|cl-chan-hlabel[\s\S]*aria-label="Message filters/);
+        expect(readEn(join(__dirname, 'server', 'ChannelRulesChip.tsx'))).toMatch(/aria-label="Message filters in this channel"[\s\S]*cl-chan-hlabel|cl-chan-hlabel[\s\S]*aria-label="Message filters/);
         const host = document.createElement('div');
         document.body.appendChild(host);
         const root = createRoot(host);

@@ -7,6 +7,7 @@
  * the preset VALUES are never hard-coded here (the API sends them in `presets`), only their wording.
  */
 
+import { t } from '../i18n';
 export const PROTECTION_LEVELS = ['off', 'relaxed', 'balanced', 'strict'] as const;
 export type ProtectionLevel = (typeof PROTECTION_LEVELS)[number];
 
@@ -105,62 +106,53 @@ export interface LevelCopy { label: string; tagline: string; bullets: string[] }
 /** What each level does, in words an owner can read in five seconds. Pinned by safety.test.ts. */
 export const LEVEL_COPY: Record<ProtectionLevel, LevelCopy> = {
     off: {
-        label: 'Off',
-        tagline: 'No automatic protection. Best for a tiny private group.',
-        bullets: ['Anyone with a link can join', 'Mass deletions are only reported to you, never blocked'],
+        get label() { return t('Off'); },
+        get tagline() { return t('No automatic protection. Best for a tiny private group.'); },
+        get bullets() { return [t('Anyone with a link can join'), t('Mass deletions are only reported to you, never blocked')]; },
     },
     relaxed: {
-        label: 'Relaxed',
-        tagline: 'Friendly: nothing gets in anyone’s way. You just get a heads-up.',
-        bullets: ['Anyone with a link can join', 'You are alerted if lots of people join at once', 'Mass deletions are reported to you'],
+        get label() { return t('Relaxed'); },
+        get tagline() { return t('Friendly: nothing gets in anyone’s way. You just get a heads-up.'); },
+        get bullets() { return [t('Anyone with a link can join'), t('You are alerted if lots of people join at once'), t('Mass deletions are reported to you')]; },
     },
     balanced: {
-        label: 'Balanced',
-        tagline: 'Recommended. Stops throwaway accounts and rogue moderators.',
-        bullets: [
-            'Accounts must be at least a day old to join',
-            'A sudden flood of joins locks the server down automatically',
-            'A moderator who deletes too much is stopped and you are told',
-        ],
+        get label() { return t('Balanced'); },
+        get tagline() { return t('Recommended. Stops throwaway accounts and rogue moderators.'); },
+        get bullets() { return [t('Accounts must be at least a day old to join'), t('A sudden flood of joins locks the server down automatically'), t('A moderator who deletes too much is stopped and you are told')]; },
     },
     strict: {
-        label: 'Strict',
-        tagline: 'For big public communities. Newcomers wait for a moderator.',
-        bullets: [
-            'Accounts under a week old wait for a moderator to let them in',
-            'New members solve a quick puzzle before joining',
-            'Only moderators can create invites',
-            'A moderator who deletes too much loses their powerful roles',
-        ],
+        get label() { return t('Strict'); },
+        get tagline() { return t('For big public communities. Newcomers wait for a moderator.'); },
+        get bullets() { return [t('Accounts under a week old wait for a moderator to let them in'), t('New members solve a quick puzzle before joining'), t('Only moderators can create invites'), t('A moderator who deletes too much loses their powerful roles')]; },
     },
 };
 
 export const LOCKDOWN_COPY: LevelCopy = {
-    label: 'Lockdown',
-    tagline: 'Pause the server while you deal with a raid. Temporary, and ending it puts everything back.',
-    bullets: ['New invites are paused', 'New joins wait for approval (or are paused)', 'People who just joined become read-only', 'Slowmode in every text channel'],
+    get label() { return t('Lockdown'); },
+    get tagline() { return t('Pause the server while you deal with a raid. Temporary, and ending it puts everything back.'); },
+    get bullets() { return [t('New invites are paused'), t('New joins wait for approval (or are paused)'), t('People who just joined become read-only'), t('Slowmode in every text channel')]; },
 };
 
 export const LOCKDOWN_DURATIONS = [
-    { id: '30', label: '30 minutes', minutes: 30 },
-    { id: '60', label: '1 hour', minutes: 60 },
-    { id: '360', label: '6 hours', minutes: 360 },
-    { id: 'open', label: 'Until I end it', minutes: null },
+    { id: '30', get label() { return t('30 minutes'); }, minutes: 30 },
+    { id: '60', get label() { return t('1 hour'); }, minutes: 60 },
+    { id: '360', get label() { return t('6 hours'); }, minutes: 360 },
+    { id: 'open', get label() { return t('Until I end it'); }, minutes: null },
 ] as const;
 
 export const SERVER_KINDS = [
-    { id: 'friends' as const, label: 'Friends & family', blurb: 'People you know. Keep it relaxed.', level: 'relaxed' as ProtectionLevel },
-    { id: 'community' as const, label: 'Community', blurb: 'A group that is open to new people.', level: 'balanced' as ProtectionLevel },
-    { id: 'public' as const, label: 'Public & large', blurb: 'Open to anyone. Expect trolls and raids.', level: 'strict' as ProtectionLevel },
+    { id: 'friends' as const, get label() { return t('Friends & family'); }, get blurb() { return t('People you know. Keep it relaxed.'); }, level: 'relaxed' as ProtectionLevel },
+    { id: 'community' as const, get label() { return t('Community'); }, get blurb() { return t('A group that is open to new people.'); }, level: 'balanced' as ProtectionLevel },
+    { id: 'public' as const, get label() { return t('Public & large'); }, get blurb() { return t('Open to anyone. Expect trolls and raids.'); }, level: 'strict' as ProtectionLevel },
 ];
 
 export const STARTER_RULES: SafetyRule[] = [
-    { title: 'Be kind and respectful' },
-    { title: 'No spam or advertising' },
-    { title: 'No NSFW content' },
-    { title: 'Stay on topic' },
-    { title: 'No self-promotion' },
-    { title: 'English only' },
+    { get title() { return t('Be kind and respectful'); } },
+    { get title() { return t('No spam or advertising'); } },
+    { get title() { return t('No NSFW content'); } },
+    { get title() { return t('Stay on topic'); } },
+    { get title() { return t('No self-promotion'); } },
+    { get title() { return t('English only'); } },
 ];
 
 export const RULES_MAX = 25;
@@ -172,53 +164,53 @@ export const RULE_DETAIL_MAX = 300;
 /** "Balanced", or "Custom (based on Balanced)" when the owner changed any knob. */
 export function levelLabel(level: ProtectionLevel, custom: boolean): string {
     const base = LEVEL_COPY[level].label;
-    return custom ? `Custom (based on ${base})` : base;
+    return custom ? t('Custom (based on {base})', { base }) : base;
 }
 
 export function ageLabel(hours: number): string {
-    if (hours <= 0) return 'No minimum';
-    if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'}`;
+    if (hours <= 0) return t('No minimum');
+    if (hours < 24) return t('{hours, plural, one {# hour} other {# hours}}', { hours });
     const d = hours / 24;
-    if (d === 7) return '1 week';
-    if (d === 14) return '2 weeks';
-    return Number.isInteger(d) ? `${d} day${d === 1 ? '' : 's'}` : `${hours} hours`;
+    if (d === 7) return t('1 week');
+    if (d === 14) return t('2 weeks');
+    return Number.isInteger(d) ? t('{d, plural, one {# day} other {# days}}', { d }) : t('{hours} hours', { hours });
 }
 
 /** The account-age gate as an owner reads it: "Any age", "At least 3 days old". Never a bare number with no unit or noun. */
 export function accountAgeLabel(hours: number): string {
-    return hours <= 0 ? 'Any age' : `At least ${ageLabel(hours)} old`;
+    return hours <= 0 ? t('Any age') : t('At least {ageLabel} old', { ageLabel: ageLabel(hours) });
 }
 
 export const ACCOUNT_AGE_OPTIONS = [0, 1, 24, 72, 168, 336, 720].map(h => ({ value: String(h), label: accountAgeLabel(h) }));
 /** The options for a stored value that is not one of the presets (an API or blueprint can set any hour count). */
 export const accountAgeOptions = (hours: number) => (ACCOUNT_AGE_OPTIONS.some(o => o.value === String(hours)) ? ACCOUNT_AGE_OPTIONS : [...ACCOUNT_AGE_OPTIONS, { value: String(hours), label: accountAgeLabel(hours) }]);
 export const PUZZLE_OPTIONS = [
-    { value: '0', label: 'Off' }, { value: '10', label: 'Quick (about a second)' }, { value: '14', label: 'Standard (a few seconds)' }, { value: '16', label: 'Hard (up to half a minute)' },
+    { value: '0', get label() { return t('Off'); } }, { value: '10', get label() { return t('Quick (about a second)'); } }, { value: '14', get label() { return t('Standard (a few seconds)'); } }, { value: '16', get label() { return t('Hard (up to half a minute)'); } },
 ];
 export const APPROVAL_OPTIONS: Array<{ value: JoinApproval; label: string }> = [
-    { value: 'off', label: 'Nobody (turn away people who do not meet the above)' },
-    { value: 'lockdown_only', label: 'Only during a lockdown' },
-    { value: 'failing_gate', label: 'Anyone who does not meet the above waits for approval' },
-    { value: 'always', label: 'Everyone waits for approval' },
+    { value: 'off', get label() { return t('Nobody (turn away people who do not meet the above)'); } },
+    { value: 'lockdown_only', get label() { return t('Only during a lockdown'); } },
+    { value: 'failing_gate', get label() { return t('Anyone who does not meet the above waits for approval'); } },
+    { value: 'always', get label() { return t('Everyone waits for approval'); } },
 ];
 export const RAID_MODE_OPTIONS: Array<{ value: RaidMode; label: string }> = [
-    { value: 'off', label: 'Do nothing' },
-    { value: 'alert', label: 'Alert the moderators' },
-    { value: 'lockdown', label: 'Start a lockdown automatically' },
+    { value: 'off', get label() { return t('Do nothing'); } },
+    { value: 'alert', get label() { return t('Alert the moderators'); } },
+    { value: 'lockdown', get label() { return t('Start a lockdown automatically'); } },
 ];
 export const ANTINUKE_MODE_OPTIONS: Array<{ value: AntiNukeMode; label: string }> = [
-    { value: 'alert', label: 'Only tell the owner' },
-    { value: 'freeze', label: 'Stop them and tell the owner' },
-    { value: 'strip', label: 'Stop them, remove their powerful roles, tell the owner' },
+    { value: 'alert', get label() { return t('Only tell the owner'); } },
+    { value: 'freeze', get label() { return t('Stop them and tell the owner'); } },
+    { value: 'strip', get label() { return t('Stop them, remove their powerful roles, tell the owner'); } },
 ];
 export const INVITE_POLICY_OPTIONS: Array<{ value: InvitePolicy; label: string }> = [
-    { value: 'as_set', label: 'Anyone with the permission' },
-    { value: 'mods_only', label: 'Moderators only' },
-    { value: 'paused', label: 'Nobody (paused)' },
+    { value: 'as_set', get label() { return t('Anyone with the permission'); } },
+    { value: 'mods_only', get label() { return t('Moderators only'); } },
+    { value: 'paused', get label() { return t('Nobody (paused)'); } },
 ];
 export const BUDGET_LABELS: Record<keyof SafetySettings['antinuke']['budgets'], string> = {
-    channel_delete: 'Delete channels', role_delete: 'Delete roles', kick: 'Kick members', ban: 'Ban members',
-    purge: 'Bulk-delete messages', permission_grant: 'Hand out powerful permissions',
+    get channel_delete() { return t('Delete channels'); }, get role_delete() { return t('Delete roles'); }, get kick() { return t('Kick members'); }, get ban() { return t('Ban members'); },
+    get purge() { return t('Bulk-delete messages'); }, get permission_grant() { return t('Hand out powerful permissions'); },
 };
 
 /** Which knob paths differ from the level's preset, for the "changed" dots in Advanced. */
@@ -236,7 +228,7 @@ export function joinSummary(s: SafetySettings): string {
         if (s.join.pow_difficulty > 0) parts.push('a quick puzzle is required');
         if (s.join.approval === 'failing_gate') parts.push('anyone who does not meet those waits for approval');
     }
-    return parts.length ? parts.join(', ') : 'anyone with a link can join';
+    return parts.length ? parts.join(', ') : t('anyone with a link can join');
 }
 
 // ── Request builders ────────────────────────────────────────────────────────────────────────────
@@ -323,17 +315,17 @@ export async function acceptWithGates(post: PostFn, solvePow?: (token: string, d
             if (code === 'JOIN_POW_REQUIRED' && typeof data?.challenge_token === 'string' && typeof data?.difficulty === 'number') {
                 return { retry: { token: data.challenge_token, difficulty: data.difficulty } };
             }
-            const message = typeof data?.message === 'string' ? data.message : (e instanceof Error ? 'Failed to join' : 'Failed to join');
+            const message = typeof data?.message === 'string' ? data.message : (e instanceof Error ? t('Failed to join') : t('Failed to join'));
             return { kind: 'error', code, message, ...(data ? { data } : {}) };
         }
     };
     const first = await attempt({});
     if (!('retry' in first)) return first;
-    if (!solvePow) return { kind: 'error', code: 'JOIN_POW_REQUIRED', message: 'This server asks new members to solve a puzzle, which needs the Cipherline desktop app.' };
+    if (!solvePow) return { kind: 'error', code: 'JOIN_POW_REQUIRED', message: t('This server asks new members to solve a puzzle, which needs the Cipherline desktop app.') };
     const nonce = await solvePow(first.retry.token, first.retry.difficulty).catch(() => null);
-    if (!nonce) return { kind: 'error', code: 'JOIN_POW_REQUIRED', message: 'Could not solve the join puzzle. Try again.' };
+    if (!nonce) return { kind: 'error', code: 'JOIN_POW_REQUIRED', message: t('Could not solve the join puzzle. Try again.') };
     const second = await attempt({ challenge_token: first.retry.token, pow_solution: nonce });
-    if ('retry' in second) return { kind: 'error', code: 'JOIN_POW_REQUIRED', message: 'The join puzzle was not accepted. Try again.' };
+    if ('retry' in second) return { kind: 'error', code: 'JOIN_POW_REQUIRED', message: t('The join puzzle was not accepted. Try again.') };
     return second;
 }
 
@@ -414,7 +406,7 @@ export function alertText(a: SafetyAlertDetail, serverName?: string): string {
         case 'raid_detected': return `Lots of people are joining at once${where}.`;
         case 'lockdown_started': return a.auto ? `Lockdown started automatically${where}.` : `Lockdown started${where}.`;
         case 'join_request': return `Someone is waiting for approval to join${where}.`;
-        default: return `Safety alert${where}.`;
+        default: return t('Safety alert{where}.', { where });
     }
 }
 

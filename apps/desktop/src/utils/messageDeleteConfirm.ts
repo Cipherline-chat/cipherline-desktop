@@ -15,6 +15,7 @@
  */
 
 /** Every affordance in the app that can issue a `delete` ClientContent. */
+import { t } from '../i18n';
 export type MessageDeleteEntryPoint =
     /** Hover the message row, click the trash icon in the floating action bar. */
     | 'msgbar-mouse'
@@ -43,17 +44,17 @@ export interface MessageDeleteEntryPointSpec {
 export const MESSAGE_DELETE_ENTRY_POINTS: readonly MessageDeleteEntryPointSpec[] = [
     {
         id: 'msgbar-mouse',
-        description: 'Message hover action bar — trash button, clicked with the mouse',
+        get description() { return t('Message hover action bar — trash button, clicked with the mouse'); },
         requiresConfirmation: true,
     },
     {
         id: 'msgbar-keyboard',
-        description: 'Message hover action bar — trash button, activated with Enter/Space',
+        get description() { return t('Message hover action bar — trash button, activated with Enter/Space'); },
         requiresConfirmation: true,
     },
     {
         id: 'contextmenu',
-        description: 'Right-click message context menu — Delete item',
+        get description() { return t('Right-click message context menu — Delete item'); },
         requiresConfirmation: true,
     },
 ];
@@ -119,12 +120,12 @@ export interface DeleteCopyContext {
  */
 export function buildDeleteConfirmCopy(ctx: DeleteCopyContext): DeleteConfirmCopy {
     if (ctx.localOnly) {
-        return { title: 'Remove this message from your view?', confirmLabel: 'Remove', hint: 'Shift-click to skip' };
+        return { title: t('Remove this message from your view?'), confirmLabel: t('Remove'), hint: t('Shift-click to skip') };
     }
     return {
-        title: ctx.isOwnMessage ? 'Delete this message?' : 'Delete this message as a moderator?',
-        confirmLabel: 'Delete',
+        title: ctx.isOwnMessage ? t('Delete this message?') : t('Delete this message as a moderator?'),
+        confirmLabel: t('Delete'),
         // Said to the moderator before they act, not only to members in the channel chip: a copy goes to the mod log.
-        hint: !ctx.isOwnMessage && ctx.keepsCopyDays ? `A copy stays in the mod log for ${ctx.keepsCopyDays} days · Shift-click to skip` : 'Shift-click to skip',
+        hint: !ctx.isOwnMessage && ctx.keepsCopyDays ? t('A copy stays in the mod log for {keepsCopyDays} days · Shift-click to skip', { keepsCopyDays: ctx.keepsCopyDays }) : t('Shift-click to skip'),
     };
 }

@@ -16,7 +16,7 @@
 .mmsg-swatch{width:28px;height:28px;border-radius:999px;border:0;cursor:pointer;background:var(--sw,var(--cl-lume));box-shadow:inset 0 0 0 1px var(--cl-border)}
 .mmsg-swatch[data-on="true"]{box-shadow:0 0 0 2px var(--cl-surface),0 0 0 4px var(--cl-text)}
 .mmsg-swatch:focus-visible{outline:2px solid var(--cl-lume);outline-offset:3px}
-.mmsg-dlg{display:flex;flex-direction:column;gap:12px;padding:20px;min-width:0;max-height:min(80vh,640px);overflow:auto}
+.mmsg-stack{display:flex;flex-direction:column;gap:12px;min-width:0}
 .mmsg-next{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:14px;background:var(--cl-overlay-hover);min-width:0}
 .mmsg-rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .mmsg-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:14px;background:var(--cl-surface);box-shadow:inset 0 0 0 1px var(--cl-border);min-width:0}
@@ -49,5 +49,6 @@
 .mmsg-pic-meta{color:var(--cl-muted);font-variant-numeric:tabular-nums}
 .mmsg-pic-err{display:flex;align-items:flex-start;gap:6px}
 .mmsg-pic-err svg{flex:none;margin-top:2px}
-/* The dialog scrolls as one (max-height above); its buttons stay in view at the bottom, so Schedule is never below the fold at 1000x720. */
-.mmsg-dlg > .mcb-actions{position:sticky;bottom:0;z-index:1;margin:4px -20px -20px;padding:12px 20px;background:var(--deep);border-top:1px solid var(--cl-border)}
+/* Post now / Pin / Schedule / Change the time use the house dialog frame (components/dialog/DialogFrame): the body scrolls and the footer
+   (Cancel + the action) always stays in view, so Schedule is never below the fold at 1000x720. Labels there are the frame's .dlg-label. */
+.mcard.dlg-card .mcb-field{gap:7px}

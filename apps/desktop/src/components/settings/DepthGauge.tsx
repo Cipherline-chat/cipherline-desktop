@@ -1,9 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-    UserCircle, Sparkles, Monitor, Laptop, Volume2, Bell, Keyboard, Gamepad2,
-    Shield, HardDrive, CreditCard, FlaskConical, AlertTriangle, Search, Accessibility,
-    type LucideIcon,
-} from 'lucide-react';
+import { UserCircle, Sparkles, Monitor, Laptop, Volume2, Bell, Keyboard, Gamepad2, Shield, HardDrive, CreditCard, FlaskConical, AlertTriangle, Search, Accessibility, type LucideIcon } from 'lucide-react';
 import { ClInput } from '../cl';
 import type { PaneId } from './SettingsScreen';
 import { Keys } from '../mascot/Keys';
@@ -13,6 +9,7 @@ import { emitMascotCue } from '../../hooks/useMascotCue';
 import { settingsSearchPool } from '../../utils/settingsSearchNote';
 import { recordEggFound } from '../../utils/eggProgress';
 import { searchSettingsIndex } from './settingsSearchIndex';
+import { t, tx, tDynamic } from '../../i18n';
 
 /**
  * The depth gauge — the Descent's nav. A vertical instrument: hairline rail,
@@ -38,38 +35,38 @@ export interface ZoneDef {
 // eslint-disable-next-line react-refresh/only-export-components -- co-located helper export; splitting the file would only affect dev Fast Refresh, not runtime behaviour
 export const ZONES: ZoneDef[] = [
     {
-        name: 'Surface', depth: 0, label: '0 m',
+        get name() { return t('Surface'); }, depth: 0, get label() { return t('0 m'); },
         items: [
-            { id: 'profile',       label: 'Profile',          Icon: UserCircle },
+            { id: 'profile',       get label() { return t('Profile'); },          Icon: UserCircle },
             // Connections + Personalize, merged (owner, 2026-10-28). Old ids alias here: paneAliases.ts.
-            { id: 'activityStyle', label: 'Activity & Style', Icon: Sparkles },
-            { id: 'appearance',    label: 'Appearance',       Icon: Monitor },
-            { id: 'accessibility', label: 'Accessibility',    Icon: Accessibility },
+            { id: 'activityStyle', get label() { return t('Activity & Style'); }, Icon: Sparkles },
+            { id: 'appearance',    get label() { return t('Appearance'); },       Icon: Monitor },
+            { id: 'accessibility', get label() { return t('Accessibility'); },    Icon: Accessibility },
         ],
     },
     {
-        name: 'Twilight', depth: 200, label: '−200 m',
+        get name() { return t('Twilight'); }, depth: 200, get label() { return t('−200 m'); },
         items: [
-            { id: 'devices',       label: 'Security & devices', Icon: Laptop },
-            { id: 'voice',         label: 'Voice & Video', Icon: Volume2 },
-            { id: 'notifications', label: 'Notifications', Icon: Bell },
-            { id: 'keybinds',      label: 'Keybinds',      Icon: Keyboard },
-            { id: 'activity',      label: 'Game Activity', Icon: Gamepad2 },
+            { id: 'devices',       get label() { return t('Security & devices'); }, Icon: Laptop },
+            { id: 'voice',         get label() { return t('Voice & Video'); }, Icon: Volume2 },
+            { id: 'notifications', get label() { return t('Notifications'); }, Icon: Bell },
+            { id: 'keybinds',      get label() { return t('Keybinds'); },      Icon: Keyboard },
+            { id: 'activity',      get label() { return t('Game Activity'); }, Icon: Gamepad2 },
         ],
     },
     {
-        name: 'Midnight', depth: 1000, label: '−1,000 m',
+        get name() { return t('Midnight'); }, depth: 1000, get label() { return t('−1,000 m'); },
         items: [
-            { id: 'privacy', label: 'Privacy & Safety', Icon: Shield },
-            { id: 'storage', label: 'Storage',          Icon: HardDrive },
-            { id: 'billing', label: 'Subscription',     Icon: CreditCard },
+            { id: 'privacy', get label() { return t('Privacy & Safety'); }, Icon: Shield },
+            { id: 'storage', get label() { return t('Storage'); },          Icon: HardDrive },
+            { id: 'billing', get label() { return t('Subscription'); },     Icon: CreditCard },
         ],
     },
     {
-        name: 'The Abyss', depth: 4000, label: '−4,000 m', abyss: true,
+        get name() { return t('The Abyss'); }, depth: 4000, get label() { return t('−4,000 m'); }, abyss: true,
         items: [
-            { id: 'advanced', label: 'Advanced',    Icon: FlaskConical },
-            { id: 'danger',   label: 'Danger Zone', Icon: AlertTriangle },
+            { id: 'advanced', get label() { return t('Advanced'); },    Icon: FlaskConical },
+            { id: 'danger',   get label() { return t('Danger Zone'); }, Icon: AlertTriangle },
         ],
     },
 ];
@@ -188,7 +185,7 @@ export const DepthGauge: React.FC<DepthGaugeProps> = ({ active, onSelect, appVer
     };
 
     return (
-        <nav className="sd-gauge" aria-label="Settings sections">
+        <nav className="sd-gauge" aria-label={t('Settings sections')}>
             <div className="sd-search cl-fld">
                 <Search size={15} />
                 <ClInput
@@ -197,8 +194,8 @@ export const DepthGauge: React.FC<DepthGaugeProps> = ({ active, onSelect, appVer
                     onKeyDown={onSearchKey}
                     onChange={e => handleInput(e.target.value)}
                     onFocus={() => setPlaceholder(PLACEHOLDERS[(focusCount.current++) % PLACEHOLDERS.length])}
-                    placeholder={placeholder}
-                    aria-label="Find a setting"
+                    placeholder={tDynamic(placeholder)}
+                    aria-label={t('Find a setting')}
                 />
                 <p className={`cl-fmsg${note ? ' note' : ''}`}>{note}</p>
             </div>
@@ -227,7 +224,7 @@ export const DepthGauge: React.FC<DepthGaugeProps> = ({ active, onSelect, appVer
                         ))}
                     </div>
                 ))}
-                <p className={`sd-gempty${hits === 0 ? ' sd-show' : ''}`}>Nothing at this depth.</p>
+                <p className={`sd-gempty${hits === 0 ? ' sd-show' : ''}`}>{t('Nothing at this depth.')}</p>
             </div>
 
             <div className="sd-gfoot">
@@ -236,7 +233,7 @@ export const DepthGauge: React.FC<DepthGaugeProps> = ({ active, onSelect, appVer
                     component now. No wave: that hello is the home deck's. */}
                 <Keys size={40} waveOnMount={false} />
                 <small>
-                    E2E encrypted<br />at every depth · v{appVersion}
+                    {tx('E2E encrypted<br/>at every depth · v{appVersion}', { appVersion }, { br: () => <br /> })}
                     {calendar.birthday > 0 && (
                         <><br /><span className="sd-bday">{fillLine(pickRotating(BIRTHDAY_POOL, calendar.birthday), { n: calendar.birthday })}</span></>
                     )}

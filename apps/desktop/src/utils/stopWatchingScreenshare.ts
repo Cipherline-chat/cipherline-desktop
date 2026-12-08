@@ -23,6 +23,7 @@
  */
 import { Track } from 'livekit-client';
 import { sharePublications } from './shareHold';
+import { t } from '../i18n';
 
 /** Structural slice of a LiveKit RemoteParticipant — lets tests pass plain objects. */
 export interface ShareParticipantLike {
@@ -51,7 +52,7 @@ export function canStopWatching(opts: {
 }
 
 export function stopWatchingAriaLabel(name: string): string {
-    return `Stop watching ${name}'s screen`;
+    return t('Stop watching {name}\'s screen', { name });
 }
 
 /** New subscribed-set with `identity` removed; returns the SAME set when absent (no re-render). */

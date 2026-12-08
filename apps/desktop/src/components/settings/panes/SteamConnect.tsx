@@ -6,6 +6,7 @@ import { openExternalLink } from '../../../utils/openExternalLink';
 import { steamProfileUrl } from '../../../utils/profileLinks';
 import type { SteamCard } from '../../../hooks/useProfileRelations';
 import { useSteamConnect } from '../../../hooks/useSteamConnect';
+import { t } from '../../../i18n';
 
 /**
  * Settings > Profile > Showcase > Steam: connect a VERIFIED Steam account.
@@ -38,24 +39,24 @@ export const SteamConnect: React.FC<{
                     {card?.avatar ? <img src={card.avatar} alt="" draggable={false} /> : <ProfileLinkIcon platform="steam" size={20} />}
                 </span>
                 <span className="ps-steam-txt">
-                    <b>{card?.persona_name ?? 'Steam account'}</b>
-                    <span className="ps-steam-ok"><BadgeCheck size={12} strokeWidth={2.5} aria-hidden="true" /> Verified by Steam</span>
+                    <b>{card?.persona_name ?? t('Steam account')}</b>
+                    <span className="ps-steam-ok"><BadgeCheck size={12} strokeWidth={2.5} aria-hidden="true" /> {' '}{t('Verified by Steam')}</span>
                 </span>
                 {confirmUnlink ? (
-                    <span className="ps-steam-actions" role="group" aria-label="Unlink Steam?">
-                        <span className="ps-steam-q">Unlink?</span>
-                        <ClButton size="sm" variant="ghost" onClick={() => setConfirmUnlink(false)} disabled={busy}>Keep</ClButton>
-                        <ClButton size="sm" variant="danger" onClick={() => void unlink()} loading={busy}>Unlink</ClButton>
+                    <span className="ps-steam-actions" role="group" aria-label={t('Unlink Steam?')}>
+                        <span className="ps-steam-q">{t('Unlink?')}</span>
+                        <ClButton size="sm" variant="ghost" onClick={() => setConfirmUnlink(false)} disabled={busy}>{t('Keep')}</ClButton>
+                        <ClButton size="sm" variant="danger" onClick={() => void unlink()} loading={busy}>{t('Unlink')}</ClButton>
                     </span>
                 ) : (
                     <span className="ps-steam-actions">
                         {card && (
-                            <button type="button" className="su-iconbtn" aria-label="Open your Steam profile" title="Open your Steam profile"
+                            <button type="button" className="su-iconbtn" aria-label={t('Open your Steam profile')} title={t('Open your Steam profile')}
                                 onClick={() => openExternalLink(steamProfileUrl(card.steam_id), { source: 'app' })}>
                                 <ExternalLink size={14} />
                             </button>
                         )}
-                        <ClButton size="sm" variant="ghost" onClick={() => setConfirmUnlink(true)}>Unlink</ClButton>
+                        <ClButton size="sm" variant="ghost" onClick={() => setConfirmUnlink(true)}>{t('Unlink')}</ClButton>
                     </span>
                 )}
             </div>
@@ -68,24 +69,24 @@ export const SteamConnect: React.FC<{
             <span className="ps-steam-txt">
                 {waiting ? (
                     <>
-                        <b>Finish in your browser</b>
-                        <span>Sign in on Steam&rsquo;s page, then come back. This updates by itself.</span>
+                        <b>{t('Finish in your browser')}</b>
+                        <span>{t('Sign in on Steam’s page, then come back. This updates by itself.')}</span>
                     </>
                 ) : (
                     <>
-                        <b>Show a verified Steam account</b>
-                        <span>You sign in on Steam&rsquo;s own page. Cipherline only learns your SteamID, never your password.</span>
+                        <b>{t('Show a verified Steam account')}</b>
+                        <span>{t('You sign in on Steam’s own page. Cipherline only learns your SteamID, never your password.')}</span>
                     </>
                 )}
             </span>
             <span className="ps-steam-actions">
                 {waiting ? (
                     <>
-                        <Loader2 size={16} className="ps-spin" aria-label="Waiting for Steam" />
-                        <ClButton size="sm" variant="ghost" onClick={cancel}>Cancel</ClButton>
+                        <Loader2 size={16} className="ps-spin" aria-label={t('Waiting for Steam')} />
+                        <ClButton size="sm" variant="ghost" onClick={cancel}>{t('Cancel')}</ClButton>
                     </>
                 ) : (
-                    <ClButton size="sm" onClick={() => void connect()} loading={busy}>Connect Steam</ClButton>
+                    <ClButton size="sm" onClick={() => void connect()} loading={busy}>{t('Connect Steam')}</ClButton>
                 )}
             </span>
         </div>

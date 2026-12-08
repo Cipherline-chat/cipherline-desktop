@@ -146,7 +146,7 @@ describe('every desktop Pro feature list names it', () => {
     });
     it('the upgrade sheet, the Pro welcome, the trial-ending prompt', async () => {
         expect(read('./UpgradePromptModal.tsx')).toContain("'**Custom #0001 tags**: pick the number after your name'");
-        expect(read('../ProWelcome.tsx')).toMatch(/\{ Icon: Hash, title: PRO_TAG_FEATURE_TITLE/);
+        expect(read('../ProWelcome.tsx')).toMatch(/\{ Icon: Hash, title: (?:i18n\.)?tDynamic\(PRO_TAG_FEATURE_TITLE\)/);
         // The trial-ending prompt says "#number" with no digits: next to the
         // founding offer "#0001" would read like a founder spot number, which
         // that prompt must never show (trialEndingPromptRule.test.ts).

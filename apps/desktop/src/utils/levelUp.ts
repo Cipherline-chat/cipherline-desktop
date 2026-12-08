@@ -27,6 +27,7 @@
  */
 import { AVATAR_DECORATIONS, PROFILE_EFFECTS } from './profileCosmetics';
 import { MAX_LEVEL, SLOT_LEVELS, pointsForLevel, showcaseSlots } from './profileExtras';
+import { t } from '../i18n';
 
 export const levelUpKey = (uid: string): string => `cipherline_level_up_${uid}`;
 
@@ -117,7 +118,7 @@ export function unlocksAtLevel(level: number): LevelUnlock[] {
         if (!e.legacy && e.rule.kind === 'level' && e.rule.min === level) out.push({ kind: 'effect', id: e.id, label: e.label, category: 'Profile effect' });
     }
     if ((SLOT_LEVELS as readonly number[]).includes(level)) {
-        out.push({ kind: 'slot', id: '', label: `A ${ordinal(showcaseSlots(level))} showcase section`, category: 'Profile showcase' });
+        out.push({ kind: 'slot', id: '', label: t('A {ordinal} showcase section', { ordinal: ordinal(showcaseSlots(level)) }), category: 'Profile showcase' });
     }
     return out;
 }
@@ -156,16 +157,16 @@ export function levelUpCopy(level: number, variant: LevelUpVariant, points?: num
     const top = level >= MAX_LEVEL;
     const floor = pointsForLevel(level);
     const progress = !top && typeof points === 'number' && typeof nextPoints === 'number' && nextPoints > floor && points >= floor && points < nextPoints
-        ? { label: `${points} of ${nextPoints} points to level ${level + 1}`, fraction: (points - floor) / (nextPoints - floor) }
+        ? { label: t('{points} of {nextPoints} points to level {value}', { points, nextPoints, value: level + 1 }), fraction: (points - floor) / (nextPoints - floor) }
         : null;
     return {
-        eyebrow: variant === 'big' ? 'Your first level up' : 'Level up',
-        title: top ? `Level ${level}. The top.` : variant === 'big' ? `Level ${level}!` : `Level ${level}`,
+        eyebrow: variant === 'big' ? t('Your first level up') : t('Level up'),
+        title: top ? t('Level {level}. The top.', { level }) : variant === 'big' ? t('Level {level}!', { level }) : t('Level {level}', { level }),
         line: top
-            ? 'Nothing deeper than this. Every light down here is yours.'
+            ? t('Nothing deeper than this. Every light down here is yours.')
             : variant === 'big'
-                ? 'Every achievement and easter egg you find lights the way up.'
-                : 'Still rising. Keep exploring.',
+                ? t('Every achievement and easter egg you find lights the way up.')
+                : t('Still rising. Keep exploring.'),
         progress,
         announcement: `Level up! You reached profile level ${level}.`,
     };

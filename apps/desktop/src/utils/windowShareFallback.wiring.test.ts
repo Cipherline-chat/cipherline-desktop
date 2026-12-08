@@ -4,11 +4,11 @@
  * Electron + LiveKit share).
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readEn } from '../test-support/enSource';
 
 const root = join(__dirname, '..', '..');
-const read = (p: string) => readFileSync(join(root, p), 'utf8');
+const read = (p: string) => readEn(join(root, p));
 const sc = read('src/components/SidebarConference.tsx');
 const main = read('electron/main.ts');
 const preload = read('electron/preload.ts');

@@ -5,6 +5,7 @@
  */
 import { Permissions, hasPermission } from '@cipherline/shared';
 import { caseActor, durationLabel, type ModCase } from '../moderate/moderateModel';
+import { t } from '../../../i18n';
 
 export type { ModCase };
 export { caseActor };
@@ -21,11 +22,11 @@ export const EMPTY_FILTERS: CaseFilters = { q: '', action: '', status: '', autom
 export const hasFilters = (f: CaseFilters): boolean => !!(f.q.trim() || f.action || f.status || f.automatic !== 'any');
 
 export const ACTION_FILTER_OPTIONS = [
-    { value: 'warn', label: 'Warn' }, { value: 'timeout', label: 'Time out' }, { value: 'untimeout', label: 'Timeout ended' }, { value: 'kick', label: 'Kick' },
-    { value: 'ban', label: 'Ban' }, { value: 'softban', label: 'Softban' }, { value: 'unban', label: 'Unban' },
+    { value: 'warn', get label() { return t('Warn'); } }, { value: 'timeout', get label() { return t('Time out'); } }, { value: 'untimeout', get label() { return t('Timeout ended'); } }, { value: 'kick', get label() { return t('Kick'); } },
+    { value: 'ban', get label() { return t('Ban'); } }, { value: 'softban', get label() { return t('Softban'); } }, { value: 'unban', get label() { return t('Unban'); } },
 ] as const;
 export const STATUS_FILTER_OPTIONS = [
-    { value: 'open', label: 'Active' }, { value: 'closed', label: 'Closed' }, { value: 'revoked', label: 'Revoked' },
+    { value: 'open', get label() { return t('Active'); } }, { value: 'closed', get label() { return t('Closed'); } }, { value: 'revoked', get label() { return t('Revoked'); } },
 ] as const;
 
 /** Filters -> `GET cases` params. Empty filters are OMITTED; `automatic` is sent as the strings `true` / `false`. */
@@ -52,7 +53,7 @@ export function actionTone(action: string): ActionTone {
     return 'neutral';
 }
 
-const WORD: Record<string, string> = { warn: 'Warn', timeout: 'Timeout', untimeout: 'Timeout ended', kick: 'Kick', ban: 'Ban', softban: 'Softban', unban: 'Unban' };
+const WORD: Record<string, string> = { get warn() { return t('Warn'); }, get timeout() { return t('Timeout'); }, get untimeout() { return t('Timeout ended'); }, get kick() { return t('Kick'); }, get ban() { return t('Ban'); }, get softban() { return t('Softban'); }, get unban() { return t('Unban'); } };
 export const actionWord = (action: string): string => WORD[action] ?? action.replace(/_/g, ' ');
 
 /** "Timeout · 1 hour", "Ban · 7 days", "Warn". */
@@ -62,7 +63,7 @@ export function actionLabel(c: Pick<ModCase, 'action' | 'duration_s'>): string {
 }
 
 export type ShownStatus = 'active' | 'closed' | 'revoked' | 'expired';
-export const STATUS_WORD: Record<ShownStatus, string> = { active: 'Active', closed: 'Closed', revoked: 'Revoked', expired: 'Expired' };
+export const STATUS_WORD: Record<ShownStatus, string> = { get active() { return t('Active'); }, get closed() { return t('Closed'); }, get revoked() { return t('Revoked'); }, get expired() { return t('Expired'); } };
 
 /** `open` + an expiry that has passed is shown as Expired (the server's sweep closes it later; the lazy rules already ignore it). */
 export function shownStatus(c: Pick<ModCase, 'status' | 'expires_at'>, now = Date.now()): ShownStatus {
@@ -72,17 +73,17 @@ export function shownStatus(c: Pick<ModCase, 'status' | 'expires_at'>, now = Dat
     return 'active';
 }
 
-export const memberName = (c: Pick<ModCase, 'target_username'>): string => c.target_username ?? 'Unknown member';
+export const memberName = (c: Pick<ModCase, 'target_username'>): string => c.target_username ?? t('Unknown member');
 
 /** The row's second line: the public reason, or the honest "no reason". */
-export const reasonLine = (c: Pick<ModCase, 'reason'>): string => (c.reason && c.reason.trim() ? c.reason : 'No reason given');
+export const reasonLine = (c: Pick<ModCase, 'reason'>): string => (c.reason && c.reason.trim() ? c.reason : t('No reason given'));
 
 /** "Caused by case #7" / "Automatic, at 3 warnings" / "Trap channel" -- how an automatic case came about. */
 export function causeLine(c: Pick<ModCase, 'automatic' | 'actor_kind' | 'parent_case_number'> & { reason?: string | null }): string | null {
     // The step's reason reads "Automatic: 3 warnings"; older cases say "warn ladder step N" and just show "Automatic".
-    if (c.actor_kind === 'ladder') { const n = /^Automatic: (\d+) warnings?$/.exec(c.reason ?? '')?.[1]; return `Automatic${n ? `, at ${n} warning${n === '1' ? '' : 's'}` : ''}${c.parent_case_number ? ` after case #${c.parent_case_number}` : ''}`; }
-    if (c.actor_kind === 'honeypot') return 'Automatic, from the trap channel';
-    return c.automatic ? 'Automatic' : null;
+    if (c.actor_kind === 'ladder') { const n = /^Automatic: (\d+) warnings?$/.exec(c.reason ?? '')?.[1]; return t('Automatic{value}{value2}', { value: n ? `, at ${n} warning${n === '1' ? '' : 's'}` : '', value2: c.parent_case_number ? ` after case #${c.parent_case_number}` : '' }); }
+    if (c.actor_kind === 'honeypot') return t('Automatic, from the trap channel');
+    return c.automatic ? t('Automatic') : null;
 }
 
 // ── Who may do what ──────────────────────────────────────────────────────────
@@ -106,13 +107,13 @@ export function mapCaseError(e: unknown, fallback = 'That did not work. Check yo
     const r = (e as ErrShape)?.response;
     const code = typeof r?.data?.code === 'string' ? r.data.code : '';
     const raw = typeof r?.data?.message === 'string' ? r.data.message : '';
-    if (code === 'CASE_NOT_REVOKABLE') return { kind: 'not_revokable', message: 'Only a warning can be pardoned. Lift a timeout or ban directly.' };
-    if (code === 'USE_REVOKE') return { kind: 'use_revoke', message: 'A warning cannot be closed. Pardon it instead.' };
-    if (code === 'CASE_NOT_OPEN') return { kind: 'not_open', message: 'Someone else already changed this case. It has been refreshed.' };
-    if (code === 'MIGRATION_PENDING') return { kind: 'pending', message: "Cases aren't available on this server yet." };
-    if (r?.status === 429) return { kind: 'rate', message: 'Slow down a little. Try again in a few seconds.' };
-    if (r?.status === 404) return { kind: 'not_found', message: 'That case no longer exists.' };
-    if (r?.status === 403) return { kind: 'forbidden', message: raw || 'You do not have permission to do that.' };
+    if (code === 'CASE_NOT_REVOKABLE') return { kind: 'not_revokable', message: t('Only a warning can be pardoned. Lift a timeout or ban directly.') };
+    if (code === 'USE_REVOKE') return { kind: 'use_revoke', message: t('A warning cannot be closed. Pardon it instead.') };
+    if (code === 'CASE_NOT_OPEN') return { kind: 'not_open', message: t('Someone else already changed this case. It has been refreshed.') };
+    if (code === 'MIGRATION_PENDING') return { kind: 'pending', message: t('Cases aren\'t available on this server yet.') };
+    if (r?.status === 429) return { kind: 'rate', message: t('Slow down a little. Try again in a few seconds.') };
+    if (r?.status === 404) return { kind: 'not_found', message: t('That case no longer exists.') };
+    if (r?.status === 403) return { kind: 'forbidden', message: raw || t('You do not have permission to do that.') };
     return { kind: 'other', message: raw || fallback };
 }
 
@@ -128,7 +129,7 @@ export function closeSummary(results: readonly CloseResult[], requested: number)
     if (n('already_closed')) bits.push(`${n('already_closed')} already closed`);
     if (n('not_found')) bits.push(`${n('not_found')} not found`);
     const head = `Closed ${closed} of ${requested} case${requested === 1 ? '' : 's'}.`;
-    return { closed, message: bits.length ? `${head} Skipped: ${bits.join(', ')}.` : head, clean: bits.length === 0 };
+    return { closed, message: bits.length ? t('{head} Skipped: {bits}.', { head, bits: bits.join(', ') }) : head, clean: bits.length === 0 };
 }
 
 // ── Lists ────────────────────────────────────────────────────────────────────

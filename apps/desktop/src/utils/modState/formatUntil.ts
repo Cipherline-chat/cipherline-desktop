@@ -12,6 +12,7 @@
  */
 
 import { formatClock, formatDateTime } from '../a11y/timeFormat';
+import * as i18n from '../../i18n';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -32,13 +33,13 @@ const sameDay = (a: number, b: number): boolean => new Date(a).toDateString() ==
 export function formatWhen(ts: Ts, now: number = Date.now(), locale?: string): string {
     const ms = toMs(ts);
     if (sameDay(ms, now)) return clock(ms, locale);
-    return `${formatDateTime(ms, locale, DAY_FMT)} at ${clock(ms, locale)}`;
+    return i18n.t('{ms} at {ms2}', { ms: formatDateTime(ms, locale, DAY_FMT), ms2: clock(ms, locale) });
 }
 
 /** "today at 4:40 PM" / "Fri 4 Dec at 3:41 PM": for a moment in the past or future that needs its day spelled out (a notice's age). */
 export function formatDayTime(ts: Ts, now: number = Date.now(), locale?: string): string {
     const ms = toMs(ts);
-    return sameDay(ms, now) ? `today at ${clock(ms, locale)}` : formatWhen(ms, now, locale);
+    return sameDay(ms, now) ? i18n.t('today at {ms}', { ms: clock(ms, locale) }) : formatWhen(ms, now, locale);
 }
 
 /** "Fri 4 Dec": a date with no time (when a warning stops counting). */
@@ -53,24 +54,24 @@ export function formatLeft(ms: number): string {
     if (s < 60) return `${s} s`;
     if (s < 120) return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     const m = Math.ceil(s / 60);
-    if (m < 60) return `${m} min`;
+    if (m < 60) return i18n.t('{m} min', { m });
     const h = Math.floor(m / 60);
     const mm = m % 60;
-    if (h < 24) return mm ? `${h} h ${mm} min` : `${h} h`;
+    if (h < 24) return mm ? i18n.t('{h} h {mm} min', { h, mm }) : `${h} h`;
     const d = Math.round(h / 24);
-    return `${d} day${d > 1 ? 's' : ''}`;
+    return i18n.t('{d, plural, one {# day} other {# days}}', { d });
 }
 
 /** "39 min left", or "in 7 days" once it is a day or more away. */
 export function leftPhrase(ms: number): string {
     if (ms <= 0) return 'now';
-    return ms >= DAY ? `in ${formatLeft(ms)}` : `${formatLeft(ms)} left`;
+    return ms >= DAY ? i18n.t('in {ms}', { ms: formatLeft(ms) }) : i18n.t('{ms} left', { ms: formatLeft(ms) });
 }
 
 /** "until 4:40 PM · 39 min left". */
 export function untilPhrase(ts: Ts, now: number = Date.now(), locale?: string): string {
     const ms = toMs(ts);
-    return `until ${formatWhen(ms, now, locale)} · ${leftPhrase(ms - now)}`;
+    return i18n.t('until {ms} · {leftPhrase}', { ms: formatWhen(ms, now, locale), leftPhrase: leftPhrase(ms - now) });
 }
 
 /**

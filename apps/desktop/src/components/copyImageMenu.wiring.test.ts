@@ -5,10 +5,10 @@
  * through the gate and that the IPC channel is wired end to end.
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { readEn } from '../test-support/enSource';
 
-const read = (rel: string) => readFileSync(resolve(__dirname, rel), 'utf8');
+const read = (rel: string) => readEn(resolve(__dirname, rel));
 
 describe('Copy image wiring', () => {
     const chat = read('./ChatPane.tsx');

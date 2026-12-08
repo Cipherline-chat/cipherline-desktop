@@ -14,6 +14,7 @@ import {
     type ProgressRow, type ProgressRows,
 } from '../services/backupProgressState';
 import type { DestinationLabel } from '../services/driveBackup';
+import { t } from '../i18n';
 
 const ORDER: DestinationLabel[] = ['local', 'drive'];
 
@@ -28,7 +29,7 @@ const Bar: React.FC<{ row: ProgressRow; name: string }> = ({ row, name }) => {
     return (
         <div
             role="progressbar"
-            aria-label={`${name} backup`}
+            aria-label={t('{name} backup', { name })}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={indeterminate || row.stage === 'waiting' ? undefined : (row.pct ?? undefined)}

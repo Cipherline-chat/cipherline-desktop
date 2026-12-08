@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import { ClButton } from '../cl';
 import { useEscape } from '../../hooks/useEscape';
+import { t, tx } from '../../i18n';
 
 /**
  * "You've been the only one here" - the countdown before the alone-in-call auto-leave (utils/aloneLeave.ts).
@@ -30,15 +31,14 @@ export const AloneLeaveDialog: React.FC<{
                 </div>
                 <div className="text-center">
                     <p id="alone-leave-title" className="text-cl-text font-semibold text-sm">
-                        You've been the only one here{minutes ? ` for ${minutes >= 120 && minutes % 60 === 0 ? `${minutes / 60} hours` : `${minutes} minutes`}` : ''}
+                        {(minutes ? (minutes >= 120 && minutes % 60 === 0 ? t('You\'ve been the only one here for {value} hours', { value: minutes / 60 }) : t('You\'ve been the only one here for {minutes} minutes', { minutes })) : t('You\'ve been the only one here'))}
                     </p>
                     <p id="alone-leave-desc" className="text-cl-faint text-xs mt-1 leading-relaxed">
-                        Nobody else is in this call. Leaving the call in <span className="text-cl-text font-semibold tabular-nums">{secondsLeft}s</span>.
-                    </p>
+                        {tx('Nobody else is in this call. Leaving the call in <span>{secondsLeft}s</span>.', { secondsLeft }, { span: (chunks) => <span className="text-cl-text font-semibold tabular-nums">{chunks}</span> })}</p>
                 </div>
                 <div className="flex flex-col gap-2 w-full">
-                    <ClButton variant="primary" fullWidth autoFocus onClick={onStay}>Stay in call</ClButton>
-                    <ClButton variant="ghost" fullWidth onClick={onLeaveNow}>Leave now</ClButton>
+                    <ClButton variant="primary" fullWidth autoFocus onClick={onStay}>{t('Stay in call')}</ClButton>
+                    <ClButton variant="ghost" fullWidth onClick={onLeaveNow}>{t('Leave now')}</ClButton>
                 </div>
             </div>
         </div>

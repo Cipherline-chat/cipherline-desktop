@@ -16,6 +16,7 @@ import { createScrubber, type Scrubber } from './scrub';
 import { DIAGNOSTIC_LIMITS } from './reportTypes';
 import { networkErrorCode } from '../networkError';
 import { logCallEvent } from '../callEventLog';
+import { t } from '../../i18n';
 
 export interface CapturedError {
     at: number;
@@ -46,7 +47,7 @@ function describe(value: unknown): { name?: string; message: string; stack?: str
         };
     }
     if (typeof value === 'string') return { message: value };
-    try { return { message: JSON.stringify(value) ?? String(value) }; } catch { return { message: '[unserializable]' }; }
+    try { return { message: JSON.stringify(value) ?? String(value) }; } catch { return { message: t('[unserializable]') }; }
 }
 
 /** Record one error (exported for tests and for explicit reporting). */
@@ -73,7 +74,7 @@ export function captureError(kind: CapturedError['kind'], value: unknown, at: nu
     } else if (errorTap) {
         try { errorTap(kind, value); } catch { /* isolate */ }
     }
-    const message = scrubber.text(d.message, 1000) || '(no message)';
+    const message = scrubber.text(d.message, 1000) || t('(no message)');
     const stack = d.stack ? scrubber.stack(d.stack, 25) : undefined;
     const last = ring[ring.length - 1];
     if (last && last.kind === kind && last.message === message && at - last.at < DEDUPE_MS) return;

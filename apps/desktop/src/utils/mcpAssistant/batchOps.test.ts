@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { BLUEPRINT_FEATURES_DESKTOP, BLUEPRINT_SCHEMA, type BlueprintV1, type Plan } from '@cipherline/shared';
 import { runBatchOp, isBatchOp, BATCH_OPS, type McpBatchDeps } from './batchOps';
-import { runMcpOp, type McpExecDeps } from './executor';
 import type { PlanView, ApplyResult, CreateResult, BlueprintApi } from '../blueprint/blueprintApi';
 import { emptyPresetState, type PresetState } from '../rules/rulePresets';
 import type { RulesPatch } from './batch';
@@ -13,7 +12,7 @@ const CURRENT: BlueprintV1 = {
     schema: BLUEPRINT_SCHEMA, meta: { title: 'Raid Night', features: ['structure@1'] }, server: { name: 'Raid Night' },
     structure: { roles: [{ ref: 'r:mods', id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', name: 'Mods', color: null, hoisted: false, mentionable: false, permissions: [], position: 2 }], categories: [], channels: [] }, safety: { level: 'balanced' },
 };
-const emptyPlan = (ops: Plan['ops'] = []): Plan => ({ ops, left_alone: [], matched: { roles: {}, categories: {}, channels: {}, menus: {}, automations: {} }, counts: { new_roles: 0, new_categories: 0, new_channels: ops.filter((o) => o.op === 'create_channel').length, new_automations: 0, new_role_menus: 0, changed: 0, conflicts: 0, blocked: 0 }, warnings: [] });
+const emptyPlan = (ops: Plan['ops'] = []): Plan => ({ ops, left_alone: [], matched: { roles: {}, categories: {}, channels: {}, menus: {}, automations: {} }, counts: { new_roles: 0, new_categories: 0, new_dividers: 0, new_channels: ops.filter((o) => o.op === 'create_channel').length, new_automations: 0, new_role_menus: 0, changed: 0, conflicts: 0, blocked: 0 }, warnings: [] });
 const view = (over: Partial<PlanView> = {}, ops: Plan['ops'] = [{ op: 'create_channel', ref: 'c:a', name: 'announcements', kind: 'text', category: null }]): PlanView =>
     ({ ok: true, fingerprint: 'srv-fp', can_apply: true, plan: emptyPlan(ops), blocked: [], warnings: [], title: 'T', template: null, ...over });
 const applied = (over: Partial<ApplyResult> = {}): ApplyResult => ({ ok: true, apply_id: 'ap1', replayed: false, title: 'Template applied', snapshot_id: 's', undo_until: 'x', ref_map: { channels: { 'c:a': S1 } }, counts: emptyPlan().counts, warnings: [], client_steps: { rules_to_publish: null, info_cards: [], welcome_text: null }, ...over });
@@ -66,13 +65,10 @@ const data = async (p: ReturnType<typeof run>) => { const r = await p; if (!r.ok
 const CHANNEL = item('upsert_channel', { channel: 'c:announcements', name: 'announcements' });
 
 describe('the op list', () => {
-    it('is closed; the executor refuses an unknown op and answers 503 when batch support is not wired', async () => {
+    it('is closed', () => {
         expect([...BATCH_OPS]).toEqual(['templates.list', 'templates.get', 'blueprint.validate', 'blueprint.plan', 'batch.plan', 'batch.apply']);
         expect(isBatchOp('batch.apply')).toBe(true);
         expect(isBatchOp('batch.delete')).toBe(false);
-        const d: McpExecDeps = { get: async () => ({}), userId: () => 'u', openRules: async () => null, now: () => 1 };
-        expect(await runMcpOp(d, 'batch.plan', planArgs([CHANNEL]))).toEqual({ ok: false, status: 503 });
-        expect(await runMcpOp({ ...d, batch: deps }, 'servers.delete', {})).toEqual({ ok: false, status: 400 });
     });
 });
 
@@ -147,6 +143,24 @@ describe('batch.plan (the dry run behind the review)', () => {
         expect(bp.applyCalls).toHaveLength(0);
         expect(published).toHaveLength(0);
         expect(lockdowns).toHaveLength(0);
+    });
+
+    it('answers to "Keep yours / Use the assistant’s" reach the API plan; the review carries the server’s structure and the proposed one for the tree', async () => {
+        const d = await data(run('batch.plan', planArgs([CHANNEL], { choices: { 'moderation.spam': 'use_template', 'r:mods': 'keep_mine' } })));
+        expect(bp.planCalls[0].body.choices).toEqual({ 'moderation.spam': 'use_template', 'r:mods': 'keep_mine' });
+        expect(d.current_structure.channels.length).toBeGreaterThanOrEqual(0);
+        expect(d.desired_structure.channels.some((c: { name: string }) => c.name === 'announcements')).toBe(true);
+        // no answers: no choices key at all (the API plan is unchanged for old callers)
+        await data(run('batch.plan', planArgs([CHANNEL])));
+        expect('choices' in bp.planCalls[1].body).toBe(false);
+    });
+
+    it('malformed answers refuse the whole call before the API is asked (never silently ignored)', async () => {
+        for (const choices of [[], 'x', { 'r:a': 'delete' }, { '': 'keep_mine' }, { ['x'.repeat(201)]: 'keep_mine' }, Object.fromEntries(Array.from({ length: 101 }, (_, i) => [`r:${i}`, 'keep_mine']))]) {
+            const r = await run('batch.plan', planArgs([CHANNEL], { choices }));
+            expect(r.ok).toBe(false);
+        }
+        expect(bp.planCalls).toHaveLength(0);
     });
 
     it('problems stop the plan before the API is asked: invalid blueprint paths, unknown ids, renames, features that are not live', async () => {

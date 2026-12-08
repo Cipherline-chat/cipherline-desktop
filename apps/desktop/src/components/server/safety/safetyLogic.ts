@@ -15,6 +15,7 @@ import {
     type ProtectionLevel, type SafetySettings, type SafetyView,
 } from '../../../utils/safety';
 import type { ModuleTone } from '../kit/ModKit';
+import * as i18n from '../../../i18n';
 
 // ── Defaults for the `mod` document (an API that predates it sends none) ────────────────────────
 
@@ -57,6 +58,10 @@ export const modWarnings = (view: Pick<SafetyView, 'mod'> | null | undefined): s
 // ── Pages ───────────────────────────────────────────────────────────────────────────────────────
 
 export type SafetyPage = 'home' | 'join' | 'spam' | 'rogue' | 'dm' | 'recovery' | 'bansync';
+/** Where a settings-search result lands on the Safety page: one of its sub-pages, or a section of the home page scrolled into view. */
+export type SafetyTarget = Exclude<SafetyPage, 'home'> | 'level' | 'mods' | 'logs';
+/** The home-page heading each section target scrolls to. */
+export const SAFETY_SECTION_HEADING: Record<'level' | 'mods' | 'logs', string> = { level: 'ms-level-h', mods: 'ms-sec-mods', logs: 'ms-sec-logs' };
 export type SafetyTabId = 'rules' | 'moderation' | 'members' | 'audit' | 'roles' | 'welcome' | 'automations';
 export type WizardStepId = 'kind' | 'join' | 'rules' | 'mods' | 'modlog' | 'done';
 
@@ -71,8 +76,8 @@ export type GoTo =
     | { kind: 'slurFilter' };
 
 export const PAGE_TITLE: Record<SafetyPage, string> = {
-    home: 'Safety', join: 'Join checks', spam: 'Spam and raids', rogue: 'Rogue-moderator protection', dm: 'DM and friend-request safety', recovery: 'Undo and recovery',
-    bansync: 'Ban sync',
+    get home() { return i18n.t('Safety'); }, get join() { return i18n.t('Join checks'); }, get spam() { return i18n.t('Spam and raids'); }, get rogue() { return i18n.t('Rogue-moderator protection'); }, get dm() { return i18n.t('DM and friend-request safety'); }, get recovery() { return i18n.t('Undo and recovery'); },
+    get bansync() { return i18n.t('Ban sync'); },
 };
 
 // ── Finish setting up ───────────────────────────────────────────────────────────────────────────
@@ -90,12 +95,12 @@ export const joinGateOn = (s: SafetySettings, jc: ModJoinChecks): boolean =>
 export function checklistItems(view: SafetyView): ChecklistItem[] {
     const mod = modConfigOf(view);
     return [
-        { id: 'setup', label: 'Run safety setup', done: view.wizard_completed, go: { kind: 'wizard' } },
-        { id: 'rules', label: 'Write server rules', done: view.rules.length > 0, go: { kind: 'tab', tab: 'rules' } },
-        { id: 'level', label: 'Choose a protection level', done: view.configured, go: { kind: 'page', page: 'home' } },
-        { id: 'join', label: 'Turn on join checks', done: joinGateOn(view.settings, mod.join_checks), go: { kind: 'page', page: 'join' } },
-        { id: 'trap', label: 'Set a trap channel', done: !!mod.honeypot.channel_id, go: { kind: 'page', page: 'spam' } },
-        { id: 'modlog', label: 'Make a private #mod-log', done: !!mod.logs.mod_log_channel_id, go: { kind: 'wizard', step: 'modlog' } },
+        { id: 'setup', label: i18n.t('Run safety setup'), done: view.wizard_completed, go: { kind: 'wizard' } },
+        { id: 'rules', label: i18n.t('Write server rules'), done: view.rules.length > 0, go: { kind: 'tab', tab: 'rules' } },
+        { id: 'level', label: i18n.t('Choose a protection level'), done: view.configured, go: { kind: 'page', page: 'home' } },
+        { id: 'join', label: i18n.t('Turn on join checks'), done: joinGateOn(view.settings, mod.join_checks), go: { kind: 'page', page: 'join' } },
+        { id: 'trap', label: i18n.t('Set a trap channel'), done: !!mod.honeypot.channel_id, go: { kind: 'page', page: 'spam' } },
+        { id: 'modlog', label: i18n.t('Make a private #mod-log'), done: !!mod.logs.mod_log_channel_id, go: { kind: 'wizard', step: 'modlog' } },
     ];
 }
 
@@ -135,8 +140,8 @@ export function pausedCause(reason: string | undefined): string {
 }
 
 const WARNING_ROWS: Record<string, { title: string; cause: string }> = {
-    MOD_LOG_CHANNEL_VISIBLE_TO_ALL: { title: 'Your mod-log channel is visible to everyone', cause: 'It is only private if the channel is. Make it visible to moderators only.' },
-    MOD_LOG_CHANNEL_MISSING: { title: 'Your mod-log channel is gone', cause: 'The channel was deleted, so moderation lines have nowhere to go.' },
+    MOD_LOG_CHANNEL_VISIBLE_TO_ALL: { get title() { return i18n.t('Your mod-log channel is visible to everyone'); }, cause: 'It is only private if the channel is. Make it visible to moderators only.' },
+    MOD_LOG_CHANNEL_MISSING: { get title() { return i18n.t('Your mod-log channel is gone'); }, cause: 'The channel was deleted, so moderation lines have nowhere to go.' },
 };
 
 /**
@@ -149,19 +154,19 @@ export function attentionRows(body: AttentionBody | null, warnings: string[], op
     const b = body ?? {};
     const inbox: GoTo | null = opts.canOpenInbox ? { kind: 'inbox' } : null;
     const joins = int(b.pending_join_requests);
-    if (joins > 0) rows.push({ id: 'joins', title: `${plural(joins, 'person is', 'people are')} waiting to join`, cause: 'They are in the Moderation inbox. Let them in or turn them away.', fix: inbox ? 'Review' : null, go: inbox });
+    if (joins > 0) rows.push({ id: 'joins', title: i18n.t('{joins} waiting to join', { joins: plural(joins, 'person is', 'people are') }), cause: 'They are in the Moderation inbox. Let them in or turn them away.', fix: inbox ? 'Review' : null, go: inbox });
     const reports = int(b.open_reports);
-    if (reports > 0) rows.push({ id: 'reports', title: `${plural(reports, 'report')} to look at`, cause: 'Members flagged messages. They are in the Moderation inbox.', fix: inbox ? 'Review' : null, go: inbox });
-    if (b.lockdown_active) rows.push({ id: 'lockdown', title: 'The server is in lockdown', cause: 'Joins are held and new members are read-only until it ends.', fix: 'End lockdown', go: { kind: 'endLockdown' } });
+    if (reports > 0) rows.push({ id: 'reports', title: i18n.t('{reports} to look at', { reports: plural(reports, 'report') }), cause: 'Members flagged messages. They are in the Moderation inbox.', fix: inbox ? 'Review' : null, go: inbox });
+    if (b.lockdown_active) rows.push({ id: 'lockdown', title: i18n.t('The server is in lockdown'), cause: 'Joins are held and new members are read-only until it ends.', fix: 'End lockdown', go: { kind: 'endLockdown' } });
     if (opts.fullAccess) {
         for (const p of Array.isArray(b.paused_automations) ? b.paused_automations : []) {
-            rows.push({ id: `paused:${p.id ?? p.name ?? rows.length}`, title: `“${p.name ?? 'An automation'}” is paused`, cause: pausedCause(p.paused_reason), fix: 'Fix in Automations', go: { kind: 'tab', tab: 'automations' } });
+            rows.push({ id: `paused:${p.id ?? p.name ?? rows.length}`, title: i18n.t('“{count}” is paused', { count: p.name ?? 'An automation' }), cause: pausedCause(p.paused_reason), fix: 'Fix in Automations', go: { kind: 'tab', tab: 'automations' } });
         }
         for (const s of Array.isArray(b.runner_error_streaks) ? b.runner_error_streaks : []) {
-            rows.push({ id: `fail:${s.id ?? s.name ?? rows.length}`, title: `“${s.name ?? 'An automation'}” keeps failing`, cause: `It failed ${plural(int(s.failures) || 3, 'time')} in the last hour.`, fix: 'Open Automations', go: { kind: 'tab', tab: 'automations' } });
+            rows.push({ id: `fail:${s.id ?? s.name ?? rows.length}`, title: i18n.t('“{count}” keeps failing', { count: s.name ?? 'An automation' }), cause: `It failed ${plural(int(s.failures) || 3, 'time')} in the last hour.`, fix: 'Open Automations', go: { kind: 'tab', tab: 'automations' } });
         }
         const low = Array.isArray(b.schedules_running_low) ? b.schedules_running_low.length : 0;
-        if (low > 0) rows.push({ id: 'low', title: low === 1 ? 'A repeating message is running low' : `${low} repeating messages are running low`, cause: 'Open the schedule on any manager device to top it up.', fix: 'Open Automations', go: { kind: 'tab', tab: 'automations' } });
+        if (low > 0) rows.push({ id: 'low', title: i18n.t('{low, plural, one {A repeating message is running low} other {# repeating messages are running low}}', { low }), cause: 'Open the schedule on any manager device to top it up.', fix: 'Open Automations', go: { kind: 'tab', tab: 'automations' } });
         for (const w of warnings) {
             const t = WARNING_ROWS[w];
             if (t) rows.push({ id: `warn:${w}`, title: t.title, cause: t.cause, fix: 'Fix', go: { kind: 'wizard', step: 'modlog' } });
@@ -176,16 +181,16 @@ export function attentionRows(body: AttentionBody | null, warnings: string[], op
 export interface LevelCard { level: ProtectionLevel; label: string; blurb: string; recommended: boolean }
 
 const LEVEL_BLURB: Record<ProtectionLevel, string> = {
-    off: 'No checks. Anyone with an invite joins.',
-    relaxed: 'You get a heads-up about raids. No join checks.',
-    balanced: 'Stops throwaway accounts and raids.',
-    strict: 'For big public servers. Newcomers face tougher checks.',
+    get off() { return i18n.t('No checks. Anyone with an invite joins.'); },
+    get relaxed() { return i18n.t('You get a heads-up about raids. No join checks.'); },
+    get balanced() { return i18n.t('Stops throwaway accounts and raids.'); },
+    get strict() { return i18n.t('For big public servers. Newcomers face tougher checks.'); },
 };
 
 export const levelCards = (): LevelCard[] => PROTECTION_LEVELS.map(level => ({ level, label: LEVEL_COPY[level].label, blurb: LEVEL_BLURB[level], recommended: level === 'balanced' }));
 
 /** "Balanced", or "Custom (based on Balanced)" once any knob differs. */
-export const levelHeading = (level: ProtectionLevel, custom: boolean): string => (custom ? `Custom (based on ${LEVEL_COPY[level].label})` : LEVEL_COPY[level].label);
+export const levelHeading = (level: ProtectionLevel, custom: boolean): string => (custom ? i18n.t('Custom (based on {label})', { label: LEVEL_COPY[level].label }) : LEVEL_COPY[level].label);
 
 /** Which level change needs a confirm: Off always, and anything that would replace the owner's own numbers. */
 export const levelChangeNeedsConfirm = (to: ProtectionLevel, custom: boolean): boolean => to === 'off' || custom;
@@ -211,7 +216,7 @@ export function changedCount(settings: SafetySettings, preset: SafetySettings | 
 export interface ModuleStatus { id: 'join' | 'spam' | 'rogue' | 'dm'; title: string; tone: ModuleTone; statusLabel: string; summary: string; page: SafetyPage }
 
 const HIT_SENTENCE: Record<JoinCheckHit, string> = { refuse: 'turned away', queue: 'held for a moderator', alert: 'let in and the mods are told' };
-export const HIT_LABEL: Record<JoinCheckHit, string> = { refuse: 'Turn them away', queue: 'Wait in the Moderation inbox', alert: 'Let in and tell mods' };
+export const HIT_LABEL: Record<JoinCheckHit, string> = { get refuse() { return i18n.t('Turn them away'); }, get queue() { return i18n.t('Wait in the Moderation inbox'); }, get alert() { return i18n.t('Let in and tell mods'); } };
 
 export function moduleStatuses(view: SafetyView): ModuleStatus[] {
     const s = view.settings;
@@ -227,21 +232,21 @@ export function moduleStatuses(view: SafetyView): ModuleStatus[] {
     const dm = s.dm;
     return [
         {
-            id: 'join', title: 'Join checks', page: 'join', tone: joinOn ? 'on' : 'off', statusLabel: joinOn ? 'On' : 'Off',
-            summary: `${capital(joinSummary(s))}.${extra ? ` Plus ${plural(extra, 'extra check')}: those people are ${HIT_SENTENCE[jc.on_hit]}.` : ''}`,
+            id: 'join', title: i18n.t('Join checks'), page: 'join', tone: joinOn ? 'on' : 'off', statusLabel: joinOn ? 'On' : 'Off',
+            summary: (extra ? i18n.t('{capital}. Plus {extra}: those people are {HIT_SENTENCE}.', { capital: capital(joinSummary(s)), extra: plural(extra, 'extra check'), HIT_SENTENCE: HIT_SENTENCE[jc.on_hit] }) : i18n.t('{capital}.', { capital: capital(joinSummary(s)) })),
         },
-        { id: 'spam', title: 'Spam and raids', page: 'spam', tone: raid.mode === 'off' && !mod.honeypot.channel_id ? 'off' : 'on', statusLabel: raid.mode === 'off' && !mod.honeypot.channel_id ? 'Off' : 'On', summary: raidSentence + trap },
+        { id: 'spam', title: i18n.t('Spam and raids'), page: 'spam', tone: raid.mode === 'off' && !mod.honeypot.channel_id ? 'off' : 'on', statusLabel: raid.mode === 'off' && !mod.honeypot.channel_id ? 'Off' : 'On', summary: raidSentence + trap },
         {
-            id: 'rogue', title: 'Rogue-moderator protection', page: 'rogue',
+            id: 'rogue', title: i18n.t('Rogue-moderator protection'), page: 'rogue',
             tone: s.antinuke.mode === 'alert' ? 'test' : 'on', statusLabel: s.antinuke.mode === 'alert' ? 'Alert only' : s.antinuke.mode === 'freeze' ? 'Stops them' : 'Strips roles',
-            summary: s.antinuke.mode === 'alert' ? 'A moderator who deletes or bans too much is only reported to you.'
-                : s.antinuke.mode === 'freeze' ? 'A moderator who goes over a limit is stopped for an hour and you are told.'
-                    : 'A moderator who goes over a limit is stopped, loses powerful roles, and you are told.',
+            summary: s.antinuke.mode === 'alert' ? i18n.t('A moderator who deletes or bans too much is only reported to you.')
+                : s.antinuke.mode === 'freeze' ? i18n.t('A moderator who goes over a limit is stopped for an hour and you are told.')
+                    : i18n.t('A moderator who goes over a limit is stopped, loses powerful roles, and you are told.'),
         },
         {
-            id: 'dm', title: 'DM and friend-request safety', page: 'dm', tone: dm.friend_request_min_days > 0 || dm.pause_in_lockdown ? 'on' : 'off', statusLabel: dm.friend_request_min_days > 0 ? 'On' : dm.pause_in_lockdown ? 'Lockdown only' : 'Off',
-            summary: dm.friend_request_min_days > 0 ? `Newcomers wait ${plural(dm.friend_request_min_days, 'day')} before they can send a friend request to members.`
-                : dm.pause_in_lockdown ? 'Friend requests between members pause during a lockdown.' : 'Anyone in the server can send a friend request.',
+            id: 'dm', title: i18n.t('DM and friend-request safety'), page: 'dm', tone: dm.friend_request_min_days > 0 || dm.pause_in_lockdown ? 'on' : 'off', statusLabel: dm.friend_request_min_days > 0 ? 'On' : dm.pause_in_lockdown ? 'Lockdown only' : 'Off',
+            summary: dm.friend_request_min_days > 0 ? i18n.t('Newcomers wait {friend_request_min_days} before they can send a friend request to members.', { friend_request_min_days: plural(dm.friend_request_min_days, 'day') })
+                : dm.pause_in_lockdown ? i18n.t('Friend requests between members pause during a lockdown.') : i18n.t('Anyone in the server can send a friend request.'),
         },
     ];
 }
@@ -251,7 +256,7 @@ const capital = (t: string): string => (t ? t[0].toUpperCase() + t.slice(1) : t)
 // ── Join checks: sentences and builders ─────────────────────────────────────────────────────────
 
 export const GENERATED_CHECK_LABEL: Record<GeneratedNameCheck, string> = {
-    trailing_digits: 'Digits at the end', word_word_digits: 'word_word_123', random_letters: 'Random letters', hex_run: 'Long hex run',
+    get trailing_digits() { return i18n.t('Digits at the end'); }, word_word_digits: 'word_word_123', get random_letters() { return i18n.t('Random letters'); }, get hex_run() { return i18n.t('Long hex run'); },
 };
 export const GENERATED_CHECKS = Object.keys(GENERATED_CHECK_LABEL) as GeneratedNameCheck[];
 
@@ -307,13 +312,13 @@ export function buildJoinChecksPut(current: ModJoinChecks, change: Partial<ModJo
 }
 
 export const HONEYPOT_ACTIONS: Array<{ id: HoneypotAction; label: string; hint: string }> = [
-    { id: 'quarantine', label: 'Quarantine', hint: 'Timed out for 28 days until a moderator looks. Survives leaving and rejoining.' },
-    { id: 'timeout', label: 'Time out', hint: 'Timed out for the length below.' },
-    { id: 'kick', label: 'Kick', hint: 'Removed. They can come back with a new invite.' },
-    { id: 'ban', label: 'Ban', hint: 'Banned from the server.' },
+    { id: 'quarantine', get label() { return i18n.t('Quarantine'); }, get hint() { return i18n.t('Timed out for 28 days until a moderator looks. Survives leaving and rejoining.'); } },
+    { id: 'timeout', get label() { return i18n.t('Time out'); }, get hint() { return i18n.t('Timed out for the length below.'); } },
+    { id: 'kick', get label() { return i18n.t('Kick'); }, get hint() { return i18n.t('Removed. They can come back with a new invite.'); } },
+    { id: 'ban', get label() { return i18n.t('Ban'); }, get hint() { return i18n.t('Banned from the server.'); } },
 ];
 export const CLEANUP_WINDOWS: Array<{ value: string; label: string }> = [
-    { value: '0', label: 'Keep their messages' }, { value: '3600', label: 'Delete the last hour' }, { value: '86400', label: 'Delete the last day' }, { value: '604800', label: 'Delete the last week' },
+    { value: '0', get label() { return i18n.t('Keep their messages'); } }, { value: '3600', get label() { return i18n.t('Delete the last hour'); } }, { value: '86400', get label() { return i18n.t('Delete the last day'); } }, { value: '604800', get label() { return i18n.t('Delete the last week'); } },
 ];
 export const HONEYPOT_DURATION = { min: 60, max: 2_419_200 };
 
@@ -341,16 +346,16 @@ export function buildSpamPut(rule: SpamRuleId, change: Partial<ModSpam['flood'] 
 }
 
 const spanText = (secs: number): string => {
-    if (secs >= 3600 && secs % 3600 === 0) return `${secs / 3600} hour${secs === 3600 ? '' : 's'}`;
-    if (secs >= 60 && secs % 60 === 0) return `${secs / 60} minute${secs === 60 ? '' : 's'}`;
-    return `${secs} seconds`;
+    if (secs >= 3600 && secs % 3600 === 0) return (secs === 3600 ? i18n.t('{count} hour', { count: secs / 3600 }) : i18n.t('{count} hours', { count: secs / 3600 }));
+    if (secs >= 60 && secs % 60 === 0) return (secs === 60 ? i18n.t('{count} minute', { count: secs / 60 }) : i18n.t('{count} minutes', { count: secs / 60 }));
+    return i18n.t('{secs} seconds', { secs });
 };
 
 /** What a spam rule does when it trips, as the "Then" half of its sentence. */
 export function spamOutcomeText(r: ModSpam['flood'] | ModSpam['reaction_spam']): string {
-    if (r.test_only) return 'Only tell the mods. Nobody is punished while Test only is on.';
-    if (r.action === 'timeout') return `Time them out for ${spanText(r.timeout_s)} and tell the mods.`;
-    return 'Only tell the mods.';
+    if (r.test_only) return i18n.t('Only tell the mods. Nobody is punished while Test only is on.');
+    if (r.action === 'timeout') return i18n.t('Time them out for {spanText} and tell the mods.', { spanText: spanText(r.timeout_s) });
+    return i18n.t('Only tell the mods.');
 }
 
 /** A `mod.logs` PUT body (channel, categories, automated rows, the Tier B preference). */
@@ -360,10 +365,10 @@ export function buildLogsPut(change: Partial<Omit<ModLogs, 'categories'>> & { ca
 
 /** Log categories on the Log channels page, in the design's order. `settings` rows need the 20261203 SQL on the server. */
 export const LOG_CATEGORIES: Array<{ id: 'moderation' | 'invites' | 'safety' | 'settings'; label: string; hint: string }> = [
-    { id: 'moderation', label: 'Moderation actions', hint: 'Warnings, time-outs, kicks, bans, purges and trap-channel catches.' },
-    { id: 'safety', label: 'Safety events', hint: 'Lockdowns, spam and flood catches.' },
-    { id: 'invites', label: 'Invites', hint: 'Invites made, used and revoked.' },
-    { id: 'settings', label: 'Server settings', hint: 'When safety or rule settings change. Who changed them, never the values.' },
+    { id: 'moderation', get label() { return i18n.t('Moderation actions'); }, get hint() { return i18n.t('Warnings, time-outs, kicks, bans, purges and trap-channel catches.'); } },
+    { id: 'safety', get label() { return i18n.t('Safety events'); }, get hint() { return i18n.t('Lockdowns, spam and flood catches.'); } },
+    { id: 'invites', get label() { return i18n.t('Invites'); }, get hint() { return i18n.t('Invites made, used and revoked.'); } },
+    { id: 'settings', get label() { return i18n.t('Server settings'); }, get hint() { return i18n.t('When safety or rule settings change. Who changed them, never the values.'); } },
 ];
 
 export const buildAiChangesPut = (v: 'allowed' | 'blocked'): { mod: { ai_changes: 'allowed' | 'blocked' } } => ({ mod: { ai_changes: v } });
@@ -381,8 +386,8 @@ export function honeypotSentence(h: ModHoneypot, channelName: string | null): st
 // ── Wizard: steps, roles and the private mod-log ────────────────────────────────────────────────
 
 export const WIZARD_STEPS: Array<{ id: WizardStepId; label: string }> = [
-    { id: 'kind', label: 'Kind of server' }, { id: 'join', label: 'Who can join' }, { id: 'rules', label: 'Rules' },
-    { id: 'mods', label: 'Your mods' }, { id: 'modlog', label: 'Mod-log' }, { id: 'done', label: 'Done' },
+    { id: 'kind', get label() { return i18n.t('Kind of server'); } }, { id: 'join', get label() { return i18n.t('Who can join'); } }, { id: 'rules', get label() { return i18n.t('Rules'); } },
+    { id: 'mods', get label() { return i18n.t('Your mods'); } }, { id: 'modlog', get label() { return i18n.t('Mod-log'); } }, { id: 'done', get label() { return i18n.t('Done'); } },
 ];
 
 export type ModsChoice = 'create' | 'existing' | 'none';
@@ -390,12 +395,12 @@ export interface WizardExtras { mods: ModsChoice | null; existingRoleId: string 
 
 /** The step's own title and what it is for. */
 export const STEP_COPY: Record<WizardStepId, { title: string; subtitle: string }> = {
-    kind: { title: 'What kind of server is this?', subtitle: 'We pick sensible protection for you. You can change all of this later in Safety.' },
-    join: { title: 'Who can join?', subtitle: 'Choose how people get in. These can be changed later.' },
-    rules: { title: 'Set some ground rules', subtitle: 'Optional. Pick a few starters or write your own. Members see these before they join.' },
-    mods: { title: 'Who are your mods?', subtitle: 'Moderators handle reports, warnings and people waiting to join.' },
-    modlog: { title: 'Make a private #mod-log?', subtitle: 'A channel only moderators can see, where the server writes who did what.' },
-    done: { title: 'You’re all set', subtitle: '' },
+    kind: { get title() { return i18n.t('What kind of server is this?'); }, get subtitle() { return i18n.t('We pick sensible protection for you. You can change all of this later in Safety.'); } },
+    join: { get title() { return i18n.t('Who can join?'); }, get subtitle() { return i18n.t('Choose how people get in. These can be changed later.'); } },
+    rules: { get title() { return i18n.t('Set some ground rules'); }, get subtitle() { return i18n.t('Optional. Pick a few starters or write your own. Members see these before they join.'); } },
+    mods: { get title() { return i18n.t('Who are your mods?'); }, get subtitle() { return i18n.t('Moderators handle reports, warnings and people waiting to join.'); } },
+    modlog: { get title() { return i18n.t('Make a private #mod-log?'); }, get subtitle() { return i18n.t('A channel only moderators can see, where the server writes who did what.'); } },
+    done: { get title() { return i18n.t('You’re all set'); }, subtitle: '' },
 };
 
 /** `startAt` for a deep link (the checklist's mod-log item): earlier steps are simply behind you. */
@@ -421,8 +426,21 @@ export const FORBIDDEN_ROLE_BITS: bigint = Permissions.ADMINISTRATOR | Permissio
 
 export const buildModeratorRoleBody = (): { name: string; permissions: string; mentionable: false } => {
     if ((MODERATOR_ROLE_BITS & FORBIDDEN_ROLE_BITS) !== 0n) throw new Error('Moderator role must not carry administrator-level permissions');
-    return { name: 'Moderator', permissions: MODERATOR_ROLE_BITS.toString(10), mentionable: false };
+    return { name: i18n.t('Moderator'), permissions: MODERATOR_ROLE_BITS.toString(10), mentionable: false };
 };
+
+/**
+ * Where a freshly made Moderator role should sit: above every other role (1000 over the highest), or null when it already is
+ * the highest. Moderation refuses "an equal or higher role", and a new role lands at the bottom of the list, so without this a
+ * server that already has "Regular" would get moderators who cannot warn or time out any Regular.
+ */
+export function moderatorRolePosition(roles: ReadonlyArray<{ role_id: string; position?: number; is_everyone?: boolean }>, modRoleId: string): number | null {
+    const mine = roles.find(r => r.role_id === modRoleId)?.position ?? 0;
+    const others = roles.filter(r => !r.is_everyone && r.role_id !== modRoleId).map(r => r.position ?? 0);
+    if (!others.length) return null;
+    const top = Math.max(...others);
+    return mine > top ? null : top + 1000;
+}
 
 /**
  * The private #mod-log create body: @everyone cannot see it; the Moderator role can see it and read its history. Overrides

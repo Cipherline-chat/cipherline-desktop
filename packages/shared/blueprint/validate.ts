@@ -5,6 +5,7 @@
 import { Permissions, type PermissionKey } from '../permissions';
 import { channelNameError, roleNameError, serverNameError } from '../display-name';
 import { isChannelIconName } from '../channel-icons';
+import { DIVIDER_LABEL_STYLES, DIVIDER_STYLES, MAX_DIVIDERS_PER_SERVER, dividerLabelError, isLabelDividerStyle, normalizeDividerColor } from '../channel-layout';
 import { isValidSlowmodeSeconds } from '../channel-settings';
 import { infoCardProblem } from '../info-card';
 import { AUTOMATION_LIMITS, isValidTimeZone, roleIsDangerousForAutomation } from '../automations';
@@ -91,7 +92,7 @@ export function validateBlueprint(doc: unknown, ctx: ValidateCtx): BlueprintVali
     all.add(EVERYONE_REF);
     const structure = isObj(root.structure) ? root.structure : null;
     const declare = (ref: unknown, want: RefKind, path: string): string | null => {
-        if (!isRef(ref) || refKind(ref) !== want) { bad(`${path}.ref`, 'REF', `ref must look like "${want === 'role' ? 'r' : want === 'category' ? 'k' : want === 'channel' ? 'c' : want === 'automation' ? 'a' : want === 'menu' ? 'm' : 'i'}:name".`); return null; }
+        if (!isRef(ref) || refKind(ref) !== want) { bad(`${path}.ref`, 'REF', `ref must look like "${want === 'role' ? 'r' : want === 'category' ? 'k' : want === 'channel' ? 'c' : want === 'automation' ? 'a' : want === 'menu' ? 'm' : want === 'card' ? 'i' : 'd'}:name".`); return null; }
         if (all.has(ref) && !(ctx.described && ref === EVERYONE_REF)) { bad(`${path}.ref`, 'DUPLICATE_REF', `"${ref}" is used twice.`); return null; }
         all.add(ref);
         return ref;
@@ -111,7 +112,7 @@ export function validateBlueprint(doc: unknown, ctx: ValidateCtx): BlueprintVali
         const isEv = ctx.described && r.ref === EVERYONE_REF;
         const ref = isEv ? EVERYONE_REF : declare(r.ref, 'role', p);
         if (ref === EVERYONE_REF && !isEv) bad(`${p}.ref`, 'EVERYONE', '@everyone is described by everyone_permissions, not listed as a role.');
-        const known = ['ref', 'name', 'color', 'hoisted', 'mentionable', 'permissions', 'position', 'icon_emoji', 'id'];
+        const known = ['ref', 'name', 'color', 'hoisted', 'mentionable', 'permissions', 'position', 'icon_emoji', 'secondary_color', 'id'];
         for (const k of Object.keys(r)) if (!known.includes(k) && !k.startsWith('x-')) bad(`${p}.${k}`, 'UNKNOWN_FIELD', `Unknown field "${k}".`);
         if (r.id !== undefined && !ctx.described) bad(`${p}.id`, 'ID_NOT_PORTABLE', 'A portable setup never carries ids.');
         if (!isEv) { const e = roleNameError(r.name); if (e) bad(`${p}.name`, 'NAME', e); }
@@ -119,6 +120,7 @@ export function validateBlueprint(doc: unknown, ctx: ValidateCtx): BlueprintVali
         if (typeof r.hoisted !== 'boolean') bad(`${p}.hoisted`, 'HOISTED', 'hoisted must be true or false.');
         if (typeof r.mentionable !== 'boolean') bad(`${p}.mentionable`, 'MENTIONABLE', 'mentionable must be true or false.');
         if (r.icon_emoji !== undefined && r.icon_emoji !== null && (typeof r.icon_emoji !== 'string' || r.icon_emoji.length > 64)) bad(`${p}.icon_emoji`, 'ICON', 'icon_emoji must be a short emoji.');
+        if (r.secondary_color !== undefined && r.secondary_color !== null && (typeof r.secondary_color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(r.secondary_color) || !r.color)) bad(`${p}.secondary_color`, 'COLOR', 'secondary_color is #rrggbb and needs a color.');
         if (!isEv) {
             if (!isInt(r.position, 1, 1_000_000)) bad(`${p}.position`, 'POSITION', 'position must be a whole number from 1 up.');
             else if (positions.has(r.position)) bad(`${p}.position`, 'DUPLICATE_POSITION', 'Two roles share the same position.'); else positions.add(r.position);
@@ -150,18 +152,25 @@ export function validateBlueprint(doc: unknown, ctx: ValidateCtx): BlueprintVali
         const p = `structure.categories[${i}]`;
         if (!isObj(c)) return bad(p, 'CATEGORY', 'A category must be an object.');
         const ref = declare(c.ref, 'category', p);
-        for (const k of Object.keys(c)) if (!['ref', 'name', 'kind', 'position', 'overrides', 'parent', 'id'].includes(k) && !k.startsWith('x-')) bad(`${p}.${k}`, 'UNKNOWN_FIELD', `Unknown field "${k}".`);
+        for (const k of Object.keys(c)) if (!['ref', 'name', 'kind', 'position', 'overrides', 'parent', 'id', 'icon_name', 'header_style', 'header_color'].includes(k) && !k.startsWith('x-')) bad(`${p}.${k}`, 'UNKNOWN_FIELD', `Unknown field "${k}".`);
         if (c.id !== undefined && !ctx.described) bad(`${p}.id`, 'ID_NOT_PORTABLE', 'A portable setup never carries ids.');
         const e = channelNameError(c.name); if (e) bad(`${p}.name`, 'NAME', e);
         if (c.kind !== 'text' && c.kind !== 'huddle') bad(`${p}.kind`, 'KIND', 'kind must be "text" or "huddle".');
         if (!isInt(c.position, 0, 1_000_000)) bad(`${p}.position`, 'POSITION', 'position must be a whole number.');
         if (ref && (c.kind === 'text' || c.kind === 'huddle')) catKind.set(ref, c.kind);
+        if (c.icon_name !== undefined && c.icon_name !== null && !isChannelIconName(c.icon_name)) bad(`${p}.icon_name`, 'ICON', 'Unknown channel icon.');
+        const styled = c.header_style !== undefined && c.header_style !== null;
+        if (styled && !(DIVIDER_LABEL_STYLES as readonly unknown[]).includes(c.header_style)) bad(`${p}.header_style`, 'HEADER_STYLE', `header_style must be one of: ${DIVIDER_LABEL_STYLES.join(', ')}.`);
+        if (styled && c.parent !== undefined && c.parent !== null) bad(`${p}.header_style`, 'HEADER_STYLE', 'Only a top-level category can be drawn as a divider.');
+        if (c.header_color !== undefined && c.header_color !== null && (!styled || normalizeDividerColor(c.header_color) === null)) bad(`${p}.header_color`, 'HEADER_COLOR', 'header_color is #rrggbb and needs a header_style.');
         if (c.parent !== undefined && c.parent !== null) catParents.push([p, c.parent, ref ?? '']);
         checkOverrides(c.overrides, `${p}.overrides`);
     });
     for (const [p, parent, self] of catParents) {
         if (!isRef(parent) || refKind(parent) !== 'category' || !catKind.has(parent)) bad(`${p}.parent`, 'UNRESOLVED_REF', `parent "${String(parent)}" is not a category in this setup.`);
         else if (parent === self) bad(`${p}.parent`, 'CYCLE', 'A category cannot be its own parent.');
+        else if (catParents.some(([, , s]) => s === parent)) bad(`${p}.parent`, 'DEPTH', 'A sub-category cannot hold sub-categories: only one level.');
+        else if (catKind.get(parent) !== catKind.get(self)) bad(`${p}.parent`, 'CATEGORY_KIND', 'A sub-category must be the same kind (text or calls) as its parent.');
     }
 
     function checkOverrides(v: unknown, path: string): void {
@@ -208,6 +217,30 @@ export function validateBlueprint(doc: unknown, ctx: ValidateCtx): BlueprintVali
         if (c.member_limit !== undefined && c.member_limit !== null && (!isInt(c.member_limit, 1, 99) || c.kind !== 'huddle')) bad(`${p}.member_limit`, 'MEMBER_LIMIT', 'member_limit is 1 to 99 and only for call channels.');
         if (ref && typeof c.kind === 'string') chKind.set(ref, c.kind);
         checkOverrides(c.overrides, `${p}.overrides`);
+    });
+    const rec = (v: unknown): v is Record<string, unknown> => isObj(v);
+    const cats2 = cats.filter(rec), chans2 = channels.filter(rec);
+    arr(structure?.dividers, 'structure.dividers', MAX_DIVIDERS_PER_SERVER, 'dividers').forEach((d, i) => {
+        const p = `structure.dividers[${i}]`;
+        if (!isObj(d)) return bad(p, 'DIVIDER', 'A divider must be an object.');
+        declare(d.ref, 'divider', p);
+        for (const k of Object.keys(d)) if (!['ref', 'category', 'style', 'label', 'color', 'list', 'before', 'id', 'position'].includes(k) && !k.startsWith('x-')) bad(`${p}.${k}`, 'UNKNOWN_FIELD', `Unknown field "${k}".`);
+        if (d.id !== undefined && !ctx.described) bad(`${p}.id`, 'ID_NOT_PORTABLE', 'A portable setup never carries ids.');
+        if (d.position !== undefined && !ctx.described) bad(`${p}.position`, 'UNKNOWN_FIELD', 'Place a divider with "before".');
+        if (!(DIVIDER_STYLES as readonly unknown[]).includes(d.style)) return bad(`${p}.style`, 'DIVIDER_STYLE', `style must be one of: ${DIVIDER_STYLES.join(', ')}.`);
+        const labelled = isLabelDividerStyle(d.style);
+        const hasLabel = d.label !== undefined && d.label !== null;
+        if (hasLabel && !labelled) bad(`${p}.label`, 'DIVIDER_LABEL', `A "${String(d.style)}" divider has no text.`);
+        else if (labelled && !ctx.described) { const e = dividerLabelError(d.label); if (e) bad(`${p}.label`, 'DIVIDER_LABEL', e); }
+        if (d.color !== undefined && d.color !== null && (!labelled || normalizeDividerColor(d.color) === null)) bad(`${p}.color`, 'DIVIDER_COLOR', 'color is #rrggbb, for dividers with text only.');
+        const inCat = d.category !== null && d.category !== undefined;
+        if (inCat && (!isRef(d.category) || refKind(d.category) !== 'category' || !catKind.has(d.category))) return bad(`${p}.category`, 'UNRESOLVED_REF', `category "${String(d.category)}" is not in this setup.`);
+        if (d.list !== undefined && (inCat || (d.list !== 'text' && d.list !== 'calls'))) bad(`${p}.list`, 'DIVIDER_LIST', 'list is "text" or "calls", only for a divider outside every category.');
+        if (d.before !== undefined && d.before !== null) {
+            const container = inCat ? d.category : null;
+            const ok = chans2.some((c) => c.ref === d.before && (c.category ?? null) === container) || cats2.some((c) => c.ref === d.before && (c.parent ?? null) === container);
+            if (!ok) bad(`${p}.before`, 'DIVIDER_BEFORE', `before "${String(d.before)}" is not a channel or category in the same place as this divider.`);
+        }
     });
     if (structure) for (const k of Object.keys(structure)) if (!['everyone_permissions', 'roles', 'categories', 'channels', 'dividers', 'layout'].includes(k) && !k.startsWith('x-')) bad(`structure.${k}`, 'UNKNOWN_FIELD', `Unknown field "${k}".`);
     if (root.structure !== undefined && !structure) bad('structure', 'TYPE', 'structure must be an object.');

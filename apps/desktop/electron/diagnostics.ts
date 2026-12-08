@@ -149,7 +149,8 @@ export const STATUS_DLL_INIT_FAILED_LOGOFF = -1073741205; // 0xC000026B
  *
  * NOT in this list on purpose (a death there IS visible to the user and keeps
  * prompting): the GPU process, renderers, `network.mojom.NetworkService`,
- * `audio.mojom.AudioService`, `video_capture.mojom.VideoCaptureService`.
+ * `audio.mojom.AudioService`, and `video_capture.mojom.VideoCaptureService` while a
+ * camera is live (see VIDEO_CAPTURE_SERVICES).
  * The event is still written to the Performance log (main.ts process:gone).
  */
 const RESTARTABLE_UTILITY_SERVICES: ReadonlySet<string> = new Set([
@@ -158,10 +159,26 @@ const RESTARTABLE_UTILITY_SERVICES: ReadonlySet<string> = new Set([
     'proxy_resolver.mojom.ProxyResolverFactory', 'Proxy Resolver',
 ]);
 
-/** Is this `child-process-gone` a non-essential, on-demand Utility service (log only, never a prompt)? */
-export function isRestartableUtilityGone(details: unknown): boolean {
+/**
+ * Chromium's camera enumeration / capture service. It is started on demand by
+ * ANY `enumerateDevices()` (even an audio-only device list: Blink asks for all
+ * kinds), so a camera / virtual-camera driver that faults inside it (report
+ * c7d971ba: 0xC0000005 in `video_capture.mojom.VideoCaptureService`, no call
+ * running) takes it down with nothing of ours open. Chromium restarts it on the
+ * next use. Restartable ONLY while no camera is live: a death under a live
+ * camera is a visible black tile and keeps its prompt.
+ */
+const VIDEO_CAPTURE_SERVICES: ReadonlySet<string> = new Set(['video_capture.mojom.VideoCaptureService', 'Video Capture']);
+
+/**
+ * Is this `child-process-gone` a non-essential, on-demand Utility service (log only, never a prompt)?
+ * `cameraLive`: the app is capturing from a camera right now (see VIDEO_CAPTURE_SERVICES).
+ */
+export function isRestartableUtilityGone(details: unknown, cameraLive = true): boolean {
     const d = (details ?? {}) as { type?: unknown; serviceName?: unknown };
-    return d.type === 'Utility' && typeof d.serviceName === 'string' && RESTARTABLE_UTILITY_SERVICES.has(d.serviceName);
+    if (d.type !== 'Utility' || typeof d.serviceName !== 'string') return false;
+    if (RESTARTABLE_UTILITY_SERVICES.has(d.serviceName)) return true;
+    return !cameraLive && VIDEO_CAPTURE_SERVICES.has(d.serviceName);
 }
 
 /** Is this `child-process-gone` / `render-process-gone` the OS ending the user's session? */

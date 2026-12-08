@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SETTINGS_HELP } from './settingsHelp';
 import { serverSettingsTabVisibility } from '../../utils/serverSettingsAccess';
+import { readEn } from '../../test-support/enSource';
 
-const read = (p: string) => readFileSync(join(__dirname, p), 'utf8');
+const read = (p: string) => readEn(join(__dirname, p));
 const modal = read('./ServerSettingsModal.tsx');
 const dash = read('../Dashboard.tsx');
 
@@ -21,7 +21,7 @@ describe('Server Settings information architecture (moderation UX build 2, decis
 
     it('banned members are a Members filter chip that reuses the ban list, plus Ban by ID', () => {
         // The Members page is its own file (components/server/members, 2026-12-04); Settings hands it the ban list.
-        const members = readFileSync(join(__dirname, 'members', 'ServerMembersPage.tsx'), 'utf8');
+        const members = readEn(join(__dirname, 'members', 'ServerMembersPage.tsx'));
         expect(members).toContain("label: 'Banned'");
         expect(members).toContain('{renderBans()}');
         expect(modal).toContain('renderBans={() => <BansTab server={server} token={token} />}');
@@ -31,7 +31,7 @@ describe('Server Settings information architecture (moderation UX build 2, decis
 
     it('has Find a setting, a nav badge for needs-attention and the header Mod inbox button', () => {
         expect(modal).toContain('aria-label="Find a setting"');
-        expect(modal).toContain('searchSettings(query, tabVisibility)');
+        expect(modal).toContain('searchSettings(query, tabVisibility, 8, { canOpenInbox: !!onOpenModInbox })');
         expect(modal).toContain('data-testid="settings-mod-inbox"');
         expect(modal).toContain('navbadge-');
     });

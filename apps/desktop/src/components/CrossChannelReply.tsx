@@ -3,6 +3,7 @@ import { CornerUpLeft, Hash, Loader2, Lock, RotateCcw } from 'lucide-react';
 import { ClButton } from './ClButton';
 import { msgTextPx } from '../utils/a11y/messageTextSize';
 import type { CrossQuoteView, PendingReply } from '../utils/crossChannelReply';
+import { t } from '../i18n';
 
 /**
  * The two pieces of cross-channel replies that draw (utils/crossChannelReply.ts holds the rules):
@@ -59,7 +60,7 @@ export const CrossReplyQuote: React.FC<{
                 {view.author && (
                     <span data-testid="reply-quote-author" className="font-bold text-cl-lume-text truncate min-w-0">{view.author}</span>
                 )}
-                <span className="text-cl-faint shrink-0">{view.author ? 'in' : 'In'}</span>
+                <span className="text-cl-faint shrink-0">{(view.author ? t('in') : t('In'))}</span>
                 <span data-testid="reply-quote-channel" className="inline-flex items-center font-semibold text-cl-muted min-w-0 truncate">
                     <Hash aria-hidden className="w-3 h-3 shrink-0 self-center -ml-px mr-px" />
                     <span className="truncate">{view.channelName?.replace(/^#/, '')}</span>
@@ -68,7 +69,7 @@ export const CrossReplyQuote: React.FC<{
             <span className={`flex items-center gap-1.5 leading-snug min-w-0 ${view.state === 'resolved' ? 'text-cl-text' : 'text-cl-muted italic'}`}>
                 {busy && <Loader2 aria-hidden className="w-3 h-3 shrink-0 animate-spin" />}
                 {view.state === 'error' && <RotateCcw aria-hidden className="w-3 h-3 shrink-0" />}
-                <span className="truncate">{view.state === 'opening' ? `Opening ${view.channelName}…` : view.line}</span>
+                <span className="truncate">{view.state === 'opening' ? t('Opening {channelName}…', { channelName: view.channelName }) : view.line}</span>
             </span>
         </Tag>
     );
@@ -89,23 +90,23 @@ export const CrossReplyChip: React.FC<{
             data-testid="cross-reply-chip"
             role="status"
             aria-live="polite"
-            aria-label={`Replying to ${who}${channelName ? ` in ${channelName}` : ''}${canSendHere ? '' : '. Open a channel you can post in to send it.'}`}
+            aria-label={(channelName ? (canSendHere ? t('Replying to {who} in {channelName}', { who, channelName }) : t('Replying to {who} in {channelName}. Open a channel you can post in to send it.', { who, channelName })) : (canSendHere ? t('Replying to {who}', { who }) : t('Replying to {who}. Open a channel you can post in to send it.', { who })))}
             className="flex items-center justify-between gap-3 px-3 py-2 bg-cl-surface border border-[var(--cl-border)] rounded-[14px] relative min-w-0"
         >
             <div className="flex flex-col min-w-0 flex-1 overflow-hidden">
                 {/* The name and the channel keep their width; the snippet (basis 0) is what gives way first. */}
                 <div className="flex items-center gap-1.5 text-[13px] min-w-0">
                     <CornerUpLeft aria-hidden className="w-4 h-4 text-cl-muted shrink-0" />
-                    <span className="text-cl-muted shrink-0">Replying to</span>
+                    <span className="text-cl-muted shrink-0">{t('Replying to')}</span>
                     <span className="font-semibold text-cl-text truncate min-w-[2.5rem] max-w-[14rem]">{who}</span>
                     {channelName && (
                         <>
-                            <span className="text-cl-muted shrink-0">in</span>
+                            <span className="text-cl-muted shrink-0">{t('in')}</span>
                             <button
                                 type="button"
                                 data-testid="cross-reply-chip-source"
                                 onClick={onJumpToSource}
-                                title="Go to the original message"
+                                title={t('Go to the original message')}
                                 className="inline-flex items-center gap-0.5 min-w-[3rem] max-w-[16rem] font-semibold text-cl-lume-text hover:underline rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--cl-lume)]"
                             >
                                 <Hash aria-hidden className="w-3.5 h-3.5 shrink-0" />
@@ -118,11 +119,11 @@ export const CrossReplyChip: React.FC<{
                     )}
                 </div>
                 {!canSendHere && (
-                    <span className="text-[12px] text-cl-faint pl-[22px] truncate">Open a channel you can post in to send it.</span>
+                    <span className="text-[12px] text-cl-faint pl-[22px] truncate">{t('Open a channel you can post in to send it.')}</span>
                 )}
             </div>
-            <ClButton variant="ghost" size="sm" onClick={onCancel} ariaLabel="Cancel reply (Esc)" style={{ fontSize: 12, gap: 4, flexShrink: 0 }}>
-                <span aria-hidden>✕</span><span>Cancel</span>
+            <ClButton variant="ghost" size="sm" onClick={onCancel} ariaLabel={t('Cancel reply (Esc)')} style={{ fontSize: 12, gap: 4, flexShrink: 0 }}>
+                <span aria-hidden>✕</span><span>{t('Cancel')}</span>
             </ClButton>
         </div>
     );

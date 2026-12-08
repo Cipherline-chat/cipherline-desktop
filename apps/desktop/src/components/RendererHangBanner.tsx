@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ClBanner, ClBannerOverlay } from './ClBanner';
+import { t } from '../i18n';
 
 /**
  * Reliability audit (Phase J): surfaces the main process's
@@ -29,11 +30,11 @@ export function RendererHangBanner() {
       <ClBanner
         inline
         tone="warning"
-        title="Cipherline isn't responding"
-        description="A call in progress will likely keep working. Give it a moment, or force a reload."
+        title={t('Cipherline isn\'t responding')}
+        description={t('A call in progress will likely keep working. Give it a moment, or force a reload.')}
         actions={[{
           key: 'force-reload',
-          label: 'Force reload',
+          label: t('Force reload'),
           variant: 'primary',
           onClick: () => window.location.reload(),
         }]}

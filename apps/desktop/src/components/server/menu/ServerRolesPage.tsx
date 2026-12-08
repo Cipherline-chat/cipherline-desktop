@@ -12,6 +12,7 @@ import '../../../styles/mod-kit.css';
 import '../../../styles/mod-community.css';
 import '../../../styles/mod-build3b.css';
 import '../../../styles/server-menu.css';
+import * as i18n from '../../../i18n';
 
 type Menu = RoleMenuRow & MemberMenu;
 type Phase = { s: 'loading' } | { s: 'ready'; menus: Menu[] } | { s: 'failed' };
@@ -73,32 +74,32 @@ export const ServerRolesPage: React.FC<{
         return channels.find(c => c.channel_id.toLowerCase() === id.toLowerCase())?.name ?? null;
     };
 
-    if (phase.s === 'loading') return <Skeleton rows={4} label="Loading the role menus" />;
+    if (phase.s === 'loading') return <Skeleton rows={4} label={i18n.t('Loading the role menus')} />;
     if (phase.s === 'failed') {
         return (
-            <KitNote tone="blocked" action={<button type="button" className="mk-link is-strong" onClick={() => setTick(t => t + 1)}>Try again</button>}>
-                <span role="alert" data-testid="roles-page-failed">The role menus could not be loaded. Check your connection.</span>
+            <KitNote tone="blocked" action={<button type="button" className="mk-link is-strong" onClick={() => setTick(t => t + 1)}>{i18n.t('Try again')}</button>}>
+                <span role="alert" data-testid="roles-page-failed">{i18n.t('The role menus could not be loaded. Check your connection.')}</span>
             </KitNote>
         );
     }
     if (phase.menus.length === 0) {
         return (
             <div className="mcm-state is-slim" data-testid="roles-page-empty">
-                <Tags size={18} aria-hidden="true" /><p>This server has no role menus yet.</p><span>When its moderators add some, you can pick your roles here.</span>
+                <Tags size={18} aria-hidden="true" /><p>{i18n.t('This server has no role menus yet.')}</p><span>{i18n.t('When its moderators add some, you can pick your roles here.')}</span>
             </div>
         );
     }
     const menus = orderMenus(phase.menus, firstMenuId);
     return (
         <div className="spg-roles" data-testid="roles-page">
-            <p className="spg-text">Pick the roles you want. You can change them here any time.</p>
+            <p className="spg-text">{i18n.t('Pick the roles you want. You can change them here any time.')}</p>
             <div className="spg-roles-grid">
                 {menus.map(m => {
                     const where = channelName(m.menu.channel_id);
                     return (
                         <div key={m.id} className="spg-role-menu" data-menu-id={m.id}>
                             <RoleMenuView menu={m} busy={busy} onPick={rid => void pick(m, rid)} testId="roles-page-menu" />
-                            {where && <span className="spg-role-where">Also in #{where}</span>}
+                            {where && <span className="spg-role-where">{i18n.t('Also in #{where}', { where })}</span>}
                         </div>
                     );
                 })}

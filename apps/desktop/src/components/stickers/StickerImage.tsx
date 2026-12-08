@@ -15,6 +15,7 @@ import { PersonalEmojiImage } from '../PersonalEmoji';
 import { EmojiImage, EmojiPlaceholder } from '../server/EmojiImage';
 import { useServerSticker, type ServerSticker } from '../../utils/stickers/serverStickers';
 import type { StickerRef } from '../../utils/stickers/wire';
+import { t } from '../../i18n';
 
 interface Props {
     sticker: StickerRef;
@@ -29,8 +30,8 @@ interface Props {
 export const StickerUnavailable: React.FC<{ name: string; size: number }> = ({ name, size }) => (
     <span
         role="img"
-        aria-label={`Sticker "${name}" is not available`}
-        title={`Sticker: ${name} — not available`}
+        aria-label={t('Sticker "{name}" is not available', { name })}
+        title={t('Sticker: {name} — not available', { name })}
         className="inline-flex flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-cl-border text-cl-faint"
         style={{ width: size, height: size }}
     >

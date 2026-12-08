@@ -11,6 +11,7 @@
  * `pkexec dpkg -i` install keeps failing — then the link is the .deb).
  */
 
+import { msg, t, tDynamic } from '../i18n';
 export type UpdateTileAction = 'install' | 'retry' | 'open-download' | null;
 export type UpdateTileTone = 'busy' | 'ready' | 'warn' | 'error' | 'external';
 
@@ -34,24 +35,24 @@ export function formatRetryIn(ms: number): string {
 }
 
 const FAILED_LABEL: Record<'download' | 'verify' | 'install', string> = {
-    download: "Update couldn't finish downloading — click to try again",
-    verify: "Update couldn't be verified — click to try again",
-    install: "Update couldn't be installed — click to try again",
+    get download() { return t('Update couldn\'t finish downloading — click to try again'); },
+    get verify() { return t('Update couldn\'t be verified — click to try again'); },
+    get install() { return t('Update couldn\'t be installed — click to try again'); },
 };
 
 /** The signature checker (win-helper.exe) is missing or blocked: the update was not verified, so it was not applied. */
-export const HELPER_BLOCKED_LABEL = "Update couldn't be verified: part of Cipherline (win-helper.exe) is blocked or missing, often by security software — click to try again";
+export const HELPER_BLOCKED_LABEL = msg("Update couldn't be verified: part of Cipherline (win-helper.exe) is blocked or missing, often by security software — click to try again");
 
-const CANCELLED_LABEL = 'Update not installed — the password prompt was cancelled. Click to try again';
+const CANCELLED_LABEL = msg('Update not installed — the password prompt was cancelled. Click to try again');
 
 /** What the Linux download link says. A .deb is named as one, and says WHY it is offered. */
 export function manualLabel(state: Extract<UpdateStateShape, { phase: 'manual' }>): string {
     if (state.pkg === 'deb') {
         return state.cause === 'install'
-            ? `Couldn't install the update automatically — click to download v${state.version} (.deb) and install it yourself`
-            : `Update couldn't download in the app — click to download v${state.version} (.deb)`;
+            ? t('Couldn\'t install the update automatically — click to download v{version} (.deb) and install it yourself', { version: state.version })
+            : t('Update couldn\'t download in the app — click to download v{version} (.deb)', { version: state.version });
     }
-    return `Update available — click to download v${state.version}`;
+    return t('Update available — click to download v{version}', { version: state.version });
 }
 
 export function describeUpdateTile(state: UpdateStateShape, now: number): UpdateTileDescriptor {
@@ -76,8 +77,8 @@ export function describeUpdateTile(state: UpdateStateShape, now: number): Update
         }
         case 'failed':
             // A .deb install whose password prompt the user dismissed: a choice, not a fault.
-            if (state.cause === 'cancelled') return { visible: true, action: 'retry', label: CANCELLED_LABEL, tone: 'warn', percent: null };
-            if (state.cause === 'helper') return { visible: true, action: 'retry', label: HELPER_BLOCKED_LABEL, tone: 'error', percent: null };
+            if (state.cause === 'cancelled') return { visible: true, action: 'retry', label: tDynamic(CANCELLED_LABEL), tone: 'warn', percent: null };
+            if (state.cause === 'helper') return { visible: true, action: 'retry', label: tDynamic(HELPER_BLOCKED_LABEL), tone: 'error', percent: null };
             return { visible: true, action: 'retry', label: FAILED_LABEL[state.stage] ?? FAILED_LABEL.download, tone: 'error', percent: null };
         case 'ready':
             return { visible: true, action: 'install', label: 'Update ready — click to restart and install', tone: 'ready', percent: null };

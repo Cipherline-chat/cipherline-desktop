@@ -18,6 +18,7 @@ import { EmojiImage } from './server/EmojiImage';
 import { emojiListCache } from '../utils/emojiListCache';
 import { reportEmojiTokens, type PersonalEmojiCollection, type ReportEmojiToken } from '../utils/reportEmoji';
 import { findMentionTokens, parseMentionToken } from '../utils/mentionTokens';
+import * as i18n from '../i18n';
 
 const INLINE: React.CSSProperties = { display: 'inline-block', width: '1.4em', height: '1.4em', verticalAlign: '-0.35em', objectFit: 'contain' };
 const LIST: React.CSSProperties = { width: 28, height: 28, objectFit: 'contain', flex: 'none' };
@@ -37,7 +38,7 @@ function NameBox({ t, style, compact }: { t: ReportEmojiToken; style: React.CSSP
         return (
             <span
                 data-testid="report-emoji-missing"
-                title={`:${t.name}: (no picture)`}
+                title={i18n.t(':{tName}: (no picture)', { tName: t.name })}
                 style={{ ...style, display: 'inline-grid', placeItems: 'center', border: '1px dashed rgb(var(--cl-bright-rgb) / 0.3)', borderRadius: 6, fontSize: 13, color: 'rgb(var(--cl-bright-rgb) / 0.5)' }}
             >
                 ?
@@ -98,14 +99,14 @@ export function ReportEmojiText({ text, personalUrls, token }: { text: string; p
 
 /** What our team will see of each emoji, in words. */
 function emojiNote(t: ReportEmojiToken, collection: PersonalEmojiCollection | null, imagesAllowed: boolean): string {
-    if (t.source === 'server') return 'Server emoji — our team sees Cipherline’s copy';
-    if (!imagesAllowed) return 'Personal emoji — only its name is sent with this kind of report';
-    if (!collection) return 'Personal emoji — checking…';
-    if (collection.included.some(e => e.id === t.id)) return 'Personal emoji — this image is sent with your report';
+    if (t.source === 'server') return i18n.t('Server emoji — our team sees Cipherline’s copy');
+    if (!imagesAllowed) return i18n.t('Personal emoji — only its name is sent with this kind of report');
+    if (!collection) return i18n.t('Personal emoji — checking…');
+    if (collection.included.some(e => e.id === t.id)) return i18n.t('Personal emoji — this image is sent with your report');
     const miss = collection.missing.find(m => m.id === t.id);
-    if (miss?.reason === 'over_limit') return 'Personal emoji — over the limit for one report, only its name is sent';
-    if (miss?.reason === 'too_large') return 'Personal emoji — too large to send, only its name is sent';
-    return 'Personal emoji — not on this device, only its name is sent';
+    if (miss?.reason === 'over_limit') return i18n.t('Personal emoji — over the limit for one report, only its name is sent');
+    if (miss?.reason === 'too_large') return i18n.t('Personal emoji — too large to send, only its name is sent');
+    return i18n.t('Personal emoji — not on this device, only its name is sent');
 }
 
 export function ReportEmojiList({ tokens, collection, personalUrls, token, imagesAllowed }: {

@@ -48,6 +48,7 @@ import { staticSortingStrategy, type RailDropLine } from './useRailFolderDnd';
 import { iconMotion, popoverMotion } from './folderMotion';
 import { useEscape } from '../../hooks/useEscape';
 import '../../styles/server-folders.css';
+import * as i18n from '../../i18n';
 
 export interface PopoverServer { id: string; name: string }
 
@@ -319,7 +320,7 @@ export const ServerFolderPopover: React.FC<Props> = ({
             className="cl-folder-pop cl-kit"
             role="dialog"
             aria-modal="true"
-            aria-label={`${folder.name} folder`}
+            aria-label={i18n.t('{folderName} folder', { folderName: folder.name })}
             data-color={folder.color ?? undefined}
             data-drop-target={dropTarget ? 'true' : undefined}
             data-testid="folder-popover"
@@ -343,7 +344,7 @@ export const ServerFolderPopover: React.FC<Props> = ({
                 {renaming ? (
                     <input
                         className="cl-folder-pop-input"
-                        aria-label="Folder name"
+                        aria-label={i18n.t('Folder name')}
                         autoFocus
                         maxLength={MAX_FOLDER_NAME}
                         value={draft}
@@ -363,8 +364,8 @@ export const ServerFolderPopover: React.FC<Props> = ({
                         ref={nameBtn}
                         type="button"
                         className="cl-folder-pop-name"
-                        title="Rename folder (F2)"
-                        aria-label={`${folder.name}, rename folder`}
+                        title={i18n.t('Rename folder (F2)')}
+                        aria-label={i18n.t('{folderName}, rename folder', { folderName: folder.name })}
                         aria-keyshortcuts="F2"
                         data-pop-stop="true"
                         onClick={() => { cancelRenameRef.current = false; setDraft(folder.name); setRenaming(true); }}
@@ -378,7 +379,7 @@ export const ServerFolderPopover: React.FC<Props> = ({
                 <div
                     className="cl-folder-pop-grid"
                     role="list"
-                    aria-label={`Servers in ${folder.name}`}
+                    aria-label={i18n.t('Servers in {folderName}', { folderName: folder.name })}
                     style={{ gridTemplateColumns: `repeat(${cols}, 72px)`, maxHeight: 'calc(100vh - 120px)' }}
                 >
                     {servers.map((s, i) => (
@@ -403,7 +404,7 @@ export const ServerFolderPopover: React.FC<Props> = ({
                 </div>
             </SortableContext>
             {dragActiveKey && !dragActiveKey.startsWith('fsrv:') && !dragActiveKey.startsWith('fld:') && (
-                <div className="cl-folder-pop-hint" aria-hidden>Drop here to add to {folder.name}</div>
+                <div className="cl-folder-pop-hint" aria-hidden>{i18n.t('Drop here to add to {folderName}', { folderName: folder.name })}</div>
             )}
         </motion.div>
     );

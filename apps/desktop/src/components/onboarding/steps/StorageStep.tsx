@@ -12,6 +12,7 @@ import {
     type Kind, type Lane, type PresetId, type Retention,
 } from './storageModel';
 import './storage.css';
+import * as i18n from '../../../i18n';
 
 /**
  * Step 1: Storage. One picture instead of six dropdowns (prototype: ob6
@@ -24,9 +25,9 @@ import './storage.css';
 type Win = MessageRetention | AttachmentRetention;
 
 const LANE_META: Record<Lane, { name: string; Icon: React.FC<{ size?: number; strokeWidth?: number }> }> = {
-    dm: { name: 'Direct messages', Icon: MessageSquare },
-    group: { name: 'Group chats', Icon: MessagesSquare },
-    server: { name: 'Servers', Icon: Server },
+    dm: { get name() { return i18n.t('Direct messages'); }, Icon: MessageSquare },
+    group: { get name() { return i18n.t('Group chats'); }, Icon: MessagesSquare },
+    server: { get name() { return i18n.t('Servers'); }, Icon: Server },
 };
 
 /** Intro: bars grow from 0 on the first paint only. `pre` = first paint (widths
@@ -38,7 +39,7 @@ const INTRO_VALUES_LAG_MS = 220;
 /** Longest delay (3rd lane files, 300ms) + the .9s grow, plus slack. */
 const INTRO_TOTAL_MS = 1300;
 
-const KIND_PHRASE: Record<Kind, string> = { msg: 'keep messages for', file: 'keep files for' };
+const KIND_PHRASE: Record<Kind, string> = { get msg() { return i18n.t('keep messages for'); }, get file() { return i18n.t('keep files for'); } };
 
 // ── the value menu ───────────────────────────────────────────────────────────
 
@@ -261,7 +262,7 @@ export const StorageStep: React.FC<StepProps> = ({ deps, onNext, onBack, reduced
         try {
             deps.deviceStorage.complete(retentionToChoice(ret), 'signup');
         } catch (e) {
-            setError(e instanceof Error && e.message ? e.message : 'Couldn’t save your storage settings. Try again.');
+            setError(e instanceof Error && e.message ? e.message : i18n.t('Couldn’t save your storage settings. Try again.'));
             return;
         }
         touched.current = true;
@@ -271,20 +272,18 @@ export const StorageStep: React.FC<StepProps> = ({ deps, onNext, onBack, reduced
     return (
         <div className="step step--one" data-ob-step="storage">
             <div className="copy">
-                <p className="eyebrow">Storage</p>
-                <h1 className="h1">Your history lives on <em>this device</em>.</h1>
+                <p className="eyebrow">{i18n.t('Storage')}</p>
+                <h1 className="h1">{i18n.tx('Your history lives on <em>this device</em>.', undefined, { em: (chunks) => <em>{chunks}</em> })}</h1>
                 <p className="lede">
-                    Your messages are encrypted before they leave, and your history is kept here, on this computer.
-                    So you decide how long it stays. Pick one, and fine-tune it whenever you like.
-                </p>
+                    {i18n.t('Your messages are encrypted before they leave, and your history is kept here, on this computer. So you decide how long it stays. Pick one, and fine-tune it whenever you like.')}</p>
 
                 <div className="st-where">
-                    <span><i><Laptop size={15} aria-hidden /></i><b>This computer</b>keeps your history</span>
-                    <span className="srv"><i><ServerOff size={15} aria-hidden /></i><b>Our servers</b>can’t read a word</span>
+                    <span><i><Laptop size={15} aria-hidden /></i>{i18n.tx('<b>This computer</b>keeps your history', undefined, { b: (chunks) => <b>{chunks}</b> })}</span>
+                    <span className="srv"><i><ServerOff size={15} aria-hidden /></i>{i18n.tx('<b>Our servers</b>can’t read a word', undefined, { b: (chunks) => <b>{chunks}</b> })}</span>
                 </div>
 
                 <div className="st-top">
-                    <div className="st-seg" role="radiogroup" aria-label="How long this device keeps things" onKeyDown={onSegKey}>
+                    <div className="st-seg" role="radiogroup" aria-label={i18n.t('How long this device keeps things')} onKeyDown={onSegKey}>
                         {PRESET_IDS.map(p => (
                             <button
                                 key={p}
@@ -305,8 +304,8 @@ export const StorageStep: React.FC<StepProps> = ({ deps, onNext, onBack, reduced
                         )}
                     </div>
                     <div className="st-legend" aria-hidden="true">
-                        <span className="m"><i />Messages</span>
-                        <span className="f"><i />Files &amp; media</span>
+                        <span className="m"><i />{i18n.t('Messages')}</span>
+                        <span className="f"><i />{i18n.t('Files & media')}</span>
                     </div>
                 </div>
 
@@ -376,7 +375,7 @@ export const StorageStep: React.FC<StepProps> = ({ deps, onNext, onBack, reduced
                                         className="st-vm"
                                         aria-haspopup="menu"
                                         aria-expanded={menu?.lane === lane && menu.kind === 'msg'}
-                                        aria-label={`${name}: messages kept for ${labelFor('msg', msg)}`}
+                                        aria-label={i18n.t('{name}: messages kept for {labelFor}', { name, labelFor: labelFor('msg', msg) })}
                                         onClick={e => toggleMenu(e, lane, 'msg')}
                                         onKeyDown={e => onValueKey(e, lane, 'msg')}
                                     >
@@ -387,11 +386,11 @@ export const StorageStep: React.FC<StepProps> = ({ deps, onNext, onBack, reduced
                                         className="st-vf"
                                         aria-haspopup="menu"
                                         aria-expanded={menu?.lane === lane && menu.kind === 'file'}
-                                        aria-label={`${name}: files kept for ${labelFor('file', file)}`}
+                                        aria-label={i18n.t('{name}: files kept for {labelFor}', { name, labelFor: labelFor('file', file) })}
                                         onClick={e => toggleMenu(e, lane, 'file')}
                                         onKeyDown={e => onValueKey(e, lane, 'file')}
                                     >
-                                        {labelFor('file', file)} <small>files</small><ChevronDown size={12} strokeWidth={2.4} aria-hidden />
+                                        {labelFor('file', file)} <small>{i18n.t('files')}</small><ChevronDown size={12} strokeWidth={2.4} aria-hidden />
                                     </button>
                                 </div>
                             </div>
@@ -402,9 +401,7 @@ export const StorageStep: React.FC<StepProps> = ({ deps, onNext, onBack, reduced
                 <p className="foot">
                     <Info size={13} aria-hidden />
                     <span>
-                        This is for this device only: it doesn’t sync and isn’t in backups. Change it any time in <b>Settings → Storage</b>.
-                        “Forever” keeps things here until you delete them.
-                    </span>
+                        {i18n.tx('This is for this device only: it doesn’t sync and isn’t in backups. Change it any time in <b>Settings → Storage</b>. “Forever” keeps things here until you delete them.', undefined, { b: (chunks) => <b>{chunks}</b> })}</span>
                 </p>
 
                 {error && <p className="ob-err" role="alert">{error}</p>}

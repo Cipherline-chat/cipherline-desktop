@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { readEn } from '../test-support/enSource';
 import {
     AloneGuard, ALONE_COUNTDOWN_SECONDS, aloneLeaveMinutes, countsDisagree, parseAloneLeave, someoneElseHere,
     type AloneAction, type AloneCounts,
@@ -176,13 +177,13 @@ describe('AloneGuard', () => {
 });
 
 describe('wiring', () => {
-    const sc = readFileSync(join(__dirname, '../components/SidebarConference.tsx'), 'utf8');
+    const sc = readEn(join(__dirname, '../components/SidebarConference.tsx'));
     it('the call reads the LIVE room, not just the hook, and the old misleading copy is gone', () => {
         expect(sc).toMatch(/realRemoteCount\(room\.remoteParticipants\)/); // the Room's own roster, minus a phone's share-audio helper connection
         expect(sc).toMatch(/readAlonePresence\(\)/);
         expect(sc).not.toMatch(/Removed due to inactivity/);
         expect(sc).toMatch(/<AloneLeaveDialog/);
-        const dlg = readFileSync(join(__dirname, '../components/call/AloneLeaveDialog.tsx'), 'utf8');
+        const dlg = readEn(join(__dirname, '../components/call/AloneLeaveDialog.tsx'));
         expect(dlg).toMatch(/Stay in call/);
         expect(dlg).toMatch(/Leave now/);
         // Esc = stay, through the shared Escape stack (escapeOwnership.test.ts forbids raw Escape handling here).
@@ -190,11 +191,11 @@ describe('wiring', () => {
         expect(dlg).not.toMatch(/'Escape'/);
     });
     it('the setting is gone from Voice & Video (one fixed 24-hour limit) and nothing writes it on mount', () => {
-        expect(readFileSync(join(__dirname, '../components/VoiceVideoSettings.tsx'), 'utf8')).not.toMatch(/AloneLeaveRow|alone for/);
-        const lib = readFileSync(join(__dirname, 'aloneLeave.ts'), 'utf8');
+        expect(readEn(join(__dirname, '../components/VoiceVideoSettings.tsx'))).not.toMatch(/AloneLeaveRow|alone for/);
+        const lib = readEn(join(__dirname, 'aloneLeave.ts'));
         expect(lib.match(/secureLocalStore\.setItem/g)).toHaveLength(1);
         expect(lib).toMatch(/export const ALONE_LEAVE_MINUTES = 24 \* 60;/);
         expect(lib).toMatch(/export function aloneLeaveMinutes[\s\S]{0,800}return ALONE_LEAVE_MINUTES;/);
-        expect(readFileSync(join(__dirname, '../components/call/AloneLeaveDialog.tsx'), 'utf8')).toMatch(/minutes \/ 60\} hours/);
+        expect(readFileSync(join(__dirname, '../components/call/AloneLeaveDialog.tsx'), 'utf8')).toMatch(/for \{value\} hours', \{ value: minutes \/ 60 \}/);
     });
 });

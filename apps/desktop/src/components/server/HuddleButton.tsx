@@ -25,6 +25,7 @@ import { ChannelIconRenderer } from './ChannelIconPicker';
 import { FlatIconBtn } from '../primitives/HoverActions';
 import { START_CALLS_DENIED_MESSAGE } from '../../utils/startCallsGate';
 import { MutedGlyph } from './muteMenu';
+import { t, tDynamic } from '../../i18n';
 
 interface Props {
     name: string;
@@ -186,12 +187,12 @@ export const HuddleButton: React.FC<Props> = ({
                 data-start-blocked={startBlocked ? 'true' : undefined}
                 title={
                     !canConnect
-                        ? (cooldownSecs ? `Slow down — wait ${cooldownSecs}s` : "You don't have permission to connect")
+                        ? (cooldownSecs ? t('Slow down — wait {cooldownSecs}s', { cooldownSecs }) : t('You don\'t have permission to connect'))
                         : startBlocked
-                            ? START_CALLS_DENIED_MESSAGE
+                            ? tDynamic(START_CALLS_DENIED_MESSAGE)
                         : atCallLimit
-                            ? `This Calls channel has reached its call limit${maxCalls != null ? ` (${activeCallCount}/${maxCalls})` : ''}`
-                            : `Click to start a new call in ${name}`
+                            ? (maxCalls != null ? t('This Calls channel has reached its call limit ({activeCallCount}/{maxCalls})', { activeCallCount, maxCalls }) : t('This Calls channel has reached its call limit'))
+                            : t('Click to start a new call in {name}', { name })
                 }
             >
                 {/* Ripples */}
@@ -219,8 +220,8 @@ export const HuddleButton: React.FC<Props> = ({
                 {/* Expand chevron — only rendered when there are active calls */}
                 {showChevron && (
                     <FlatIconBtn
-                        title={expanded ? 'Collapse' : 'Expand'}
-                        aria-label={expanded ? 'Collapse' : 'Expand'}
+                        title={expanded ? t('Collapse') : t('Expand')}
+                        aria-label={expanded ? t('Collapse') : t('Expand')}
                         onClick={(e) => { e.stopPropagation(); onToggleExpanded(); }}
                         tabIndex={-1}
                     >
@@ -252,13 +253,12 @@ export const HuddleButton: React.FC<Props> = ({
                         grey text was the bug). */}
                     <div className={`text-[10px] truncate ${cooldownSecs && cooldownSecs > 0 ? 'text-amber-400/80' : 'text-cl-faint'}`}>
                         {cooldownSecs && cooldownSecs > 0
-                            ? <span className="text-amber-400/80">Hold on — {cooldownSecs}s</span>
+                            ? <span className="text-amber-400/80">{t('Hold on — {cooldownSecs}s', { cooldownSecs })}</span>
                             : isLive
                                 ? (
                                     <span className="text-cl-faint inline-flex items-center gap-1 min-w-0">
                                         <span className="truncate">
-                                            {maxCalls != null ? `${activeCallCount}/${maxCalls}` : activeCallCount} call{activeCallCount === 1 && maxCalls == null ? '' : 's'} · {activeParticipantCount} in voice
-                                        </span>
+                                            {maxCalls != null ? `${activeCallCount}/${maxCalls}` : activeCallCount} {' '}{(activeCallCount === 1 && maxCalls == null ? t('call · {activeParticipantCount} in voice', { activeParticipantCount }) : t('calls · {activeParticipantCount} in voice', { activeParticipantCount }))}</span>
                                         {/* Padlock only ever reflects a room key THIS device
                                             actually holds — see the Props comment on
                                             encryptionState. A live call that isn't mine renders
@@ -267,8 +267,8 @@ export const HuddleButton: React.FC<Props> = ({
                                             <span
                                                 className="shrink-0 inline-flex"
                                                 role="img"
-                                                aria-label="Connecting…"
-                                                title="Connecting…"
+                                                aria-label={t('Connecting…')}
+                                                title={t('Connecting…')}
                                             >
                                                 <Loader2 size={9} className="animate-spin text-cl-faint" />
                                             </span>
@@ -277,8 +277,8 @@ export const HuddleButton: React.FC<Props> = ({
                                             <span
                                                 className="shrink-0 inline-flex"
                                                 role="img"
-                                                aria-label="End-to-end encrypted"
-                                                title="End-to-end encrypted"
+                                                aria-label={t('End-to-end encrypted')}
+                                                title={t('End-to-end encrypted')}
                                             >
                                                 <Lock size={9} className="text-cl-faint" />
                                             </span>
@@ -293,8 +293,8 @@ export const HuddleButton: React.FC<Props> = ({
                                             <span
                                                 className="shrink-0 inline-flex"
                                                 role="img"
-                                                aria-label="Not fully encrypted — someone is on an older version"
-                                                title="Not fully encrypted — someone in this call is on an older version of Cipherline and their audio and video are not end-to-end encrypted."
+                                                aria-label={t('Not fully encrypted — someone is on an older version')}
+                                                title={t('Not fully encrypted — someone in this call is on an older version of Cipherline and their audio and video are not end-to-end encrypted.')}
                                             >
                                                 <ShieldAlert size={9} className="text-cl-danger-text" />
                                             </span>
@@ -302,8 +302,8 @@ export const HuddleButton: React.FC<Props> = ({
                                     </span>
                                 )
                                 : startBlocked
-                                    ? <span className="text-cl-faint">No call running · you can't start one here</span>
-                                    : <span className="text-cl-faint">Click to start a call</span>
+                                    ? <span className="text-cl-faint">{t('No call running · you can\'t start one here')}</span>
+                                    : <span className="text-cl-faint">{t('Click to start a call')}</span>
                         }
                     </div>
                 </div>
@@ -320,8 +320,8 @@ export const HuddleButton: React.FC<Props> = ({
                     <div
                         role="button"
                         aria-disabled="true"
-                        aria-label="Start a call (not allowed)"
-                        title={START_CALLS_DENIED_MESSAGE}
+                        aria-label={t('Start a call (not allowed)')}
+                        title={tDynamic(START_CALLS_DENIED_MESSAGE)}
                         data-testid="huddle-start-disabled"
                         className="w-6 h-6 rounded-md flex items-center justify-center bg-white/[0.06] text-cl-faint shrink-0 opacity-60 cursor-not-allowed"
                     >

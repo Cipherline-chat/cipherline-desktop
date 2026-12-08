@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, HelpCircle } from 'lucide-react';
+import { t, tx } from '../../i18n';
 
 /**
  * "How to import a template" — a quiet disclosure on the link step of
@@ -76,63 +77,48 @@ export const TemplateImportGuide: React.FC = () => {
                 onClick={() => setOpen(o => !o)}
             >
                 <HelpCircle size={14} aria-hidden="true" />
-                How to import a template
-                {open ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
+                {t('How to import a template')}{open ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
             </button>
             {open && (
                 <section
                     id={panelId}
                     role="region"
                     tabIndex={0}
-                    aria-label="How to import a template"
+                    aria-label={t('How to import a template')}
                     className="mt-2 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cl-lume bg-cl-sink/60 border border-cl-border p-3.5 text-[12.5px] leading-[1.5] text-cl-muted"
                 >
                     <ol className="m-0 p-0 list-none space-y-2.5">
-                        <GuideStep n={1} title="Get a template link from Discord">
-                            In the Discord server you want to copy, open <b className="text-cl-text">Server Settings → Server Template</b>,
-                            give the template a name, choose <b className="text-cl-text">Generate Template</b>, then copy the link.
-                            You need the Manage Server permission in that Discord server. A template link someone shared with you works too.
-                        </GuideStep>
-                        <GuideStep n={2} title="Paste it above">
-                            Any of these forms works:{' '}
+                        <GuideStep n={1} title={t('Get a template link from Discord')}>
+                            {tx('In the Discord server you want to copy, open <b>Server Settings → Server Template</b>, give the template a name, choose <b2>Generate Template</b2>, then copy the link. You need the Manage Server permission in that Discord server. A template link someone shared with you works too.', undefined, { b: (chunks) => <b className="text-cl-text">{chunks}</b>, b2: (chunks) => <b className="text-cl-text">{chunks}</b> })}</GuideStep>
+                        <GuideStep n={2} title={t('Paste it above')}>
+                            {t('Any of these forms works:')}{' '}
                             {TEMPLATE_LINK_EXAMPLES.map((ex, i) => (
                                 <React.Fragment key={ex}>
-                                    {i > 0 && (i === TEMPLATE_LINK_EXAMPLES.length - 1 ? ', or just the code ' : ', ')}
+                                    {i > 0 && (i === TEMPLATE_LINK_EXAMPLES.length - 1 ? t(', or just the code') + ' ' : ', ')}
                                     <Code>{ex}</Code>
                                 </React.Fragment>
                             ))}.
                         </GuideStep>
-                        <GuideStep n={3} title="Preview it">
-                            Choose <b className="text-cl-text">Preview template</b>. Cipherline fetches the template for you, so your
-                            device never connects to Discord. You’ll see the channels and roles it will create, anything worth a
-                            second look, and a list of what won’t be imported.
-                        </GuideStep>
-                        <GuideStep n={4} title="Name it and create">
-                            Change the name if you like (2–50 characters), optionally add an icon, then choose{' '}
-                            <b className="text-cl-text">Create server</b>. You’re the owner, above every role.
-                        </GuideStep>
+                        <GuideStep n={3} title={t('Preview it')}>
+                            {tx('Choose <b>Preview template</b>. Cipherline fetches the template for you, so your device never connects to Discord. You’ll see the channels and roles it will create, anything worth a second look, and a list of what won’t be imported.', undefined, { b: (chunks) => <b className="text-cl-text">{chunks}</b> })}</GuideStep>
+                        <GuideStep n={4} title={t('Name it and create')}>
+                            {tx('Change the name if you like (2–50 characters), optionally add an icon, then choose <b>Create server</b>. You’re the owner, above every role.', undefined, { b: (chunks) => <b className="text-cl-text">{chunks}</b> })}</GuideStep>
                     </ol>
 
                     <div className="mt-3 pt-3 border-t border-white/[0.06] grid gap-3 sm:grid-cols-2">
                         <div>
-                            <h3 className="text-[11px] uppercase tracking-wide text-cl-faint font-semibold m-0 mb-1">Comes across</h3>
+                            <h3 className="text-[11px] uppercase tracking-wide text-cl-faint font-semibold m-0 mb-1">{t('Comes across')}</h3>
                             <div>
-                                Categories, text channels, voice channels (as Calls channels), roles with their colors and
-                                permissions, channel permission overrides, the server description and default notification setting.
-                            </div>
+                                {t('Categories, text channels, voice channels (as Calls channels), roles with their colors and permissions, channel permission overrides, the server description and default notification setting.')}</div>
                         </div>
                         <div>
-                            <h3 className="text-[11px] uppercase tracking-wide text-cl-faint font-semibold m-0 mb-1">Doesn’t</h3>
+                            <h3 className="text-[11px] uppercase tracking-wide text-cl-faint font-semibold m-0 mb-1">{t('Doesn’t')}</h3>
                             <div>
-                                Messages and members (a template never contains them), member-specific overrides, slowmode,
-                                the AFK channel, verification level and role icons. Announcement, forum and media channels become
-                                text channels; stage channels become Calls channels.
-                            </div>
+                                {t('Messages and members (a template never contains them), member-specific overrides, slowmode, the AFK channel, verification level and role icons. Announcement, forum and media channels become text channels; stage channels become Calls channels.')}</div>
                         </div>
                     </div>
                     <div className="mt-3 text-[11.5px] text-cl-faint">
-                        Templates with more than 500 channels or 250 roles can’t be imported.
-                    </div>
+                        {t('Templates with more than 500 channels or 250 roles can’t be imported.')}</div>
                 </section>
             )}
         </div>

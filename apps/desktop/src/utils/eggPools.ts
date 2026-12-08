@@ -20,16 +20,22 @@
 // ── selectors ────────────────────────────────────────────────────────────────
 
 /** Cycle a pool. Consecutive `seq` values never repeat a line (rule 3). */
+import { msg, t, tDynamic } from '../i18n';
 export function pickRotating<T>(pool: readonly T[], seq: number): T {
-    return pool[((seq % pool.length) + pool.length) % pool.length];
+    return shown(pool[((seq % pool.length) + pool.length) % pool.length]);
+}
+
+/** Pool lines are msg()-marked English; the picked one is shown in the app language. */
+function shown<T>(line: T): T {
+    return (typeof line === 'string' ? tDynamic(line) : line) as T;
 }
 
 /** Walk a pool and stay on the last line once exhausted — for eggs that
  *  escalate toward a punchline rather than looping (the header-lock '…' is the
  *  shipped example of the shape). */
 export function pickEscalating<T>(pool: readonly T[], step: number): T {
-    if (step < 0) return pool[0];
-    return pool[Math.min(step, pool.length - 1)];
+    if (step < 0) return shown(pool[0]);
+    return shown(pool[Math.min(step, pool.length - 1)]);
 }
 
 // ── cuttlefish (StartDMModal search) ─────────────────────────────────────────
@@ -37,19 +43,19 @@ export function pickEscalating<T>(pool: readonly T[], step: number): T {
 /** Typing `cuttlefish` in the people search. Replaces a single hardcoded
  *  'you rang?' — one line is not a pool (rule 3). */
 export const CUTTLEFISH_POOL = [
-    'you rang?',
-    'eight arms, zero access to your messages.',
-    'found me. still can’t read anything.',
-    'not on your friends list. or anyone’s.',
+    msg('you rang?'),
+    msg('eight arms, zero access to your messages.'),
+    msg('found me. still can’t read anything.'),
+    msg('not on your friends list. or anyone’s.'),
 ] as const;
 
 /** Searching for yourself. Moved here from StartDMModal so the registry test
  *  covers it too. You CAN message yourself now (a one-member DM, encrypted to
  *  your own devices), so the old "can't DM yourself" line was retired. */
 export const SELF_EGGS = [
-    'you already talk to yourself plenty.',
-    'that’s you. hi.',
-    'notes to self, encrypted to you and nobody else.',
+    msg('you already talk to yourself plenty.'),
+    msg('that’s you. hi.'),
+    msg('notes to self, encrypted to you and nobody else.'),
 ] as const;
 
 // ── composer hesitation (ChatPane) ───────────────────────────────────────────
@@ -66,10 +72,10 @@ export const SELF_EGGS = [
  * at anyone's expense.
  */
 export const DRAFT_ERASED_POOL = [
-    'nobody saw that.',
-    'gone. it never left this machine.',
-    'unsent, unsendable, unrecoverable.',
-    'the draft folder here is imaginary.',
+    msg('nobody saw that.'),
+    msg('gone. it never left this machine.'),
+    msg('unsent, unsendable, unrecoverable.'),
+    msg('the draft folder here is imaginary.'),
 ] as const;
 
 /** Consecutive write-then-erase cycles before the pool speaks. */
@@ -141,10 +147,10 @@ export function channelNameEgg(rawName: string, seq: number): string | null {
 
 /** The shipped per-file status pool. */
 export const ENCRYPTING_POOL = [
-    'Encrypting…',
-    'Scrambling bits…',
-    'Doing the math…',
-    'Locking it up…',
+    msg('Encrypting…'),
+    msg('Scrambling bits…'),
+    msg('Doing the math…'),
+    msg('Locking it up…'),
 ] as const;
 
 /**
@@ -154,10 +160,10 @@ export const ENCRYPTING_POOL = [
  * happened yet.
  */
 export const UPLOAD_STREAK_POOL = [
-    'Encrypting. Again.',
-    'Encrypting. Still.',
-    'Yes, this one too.',
-    'Same math, new file.',
+    msg('Encrypting. Again.'),
+    msg('Encrypting. Still.'),
+    msg('Yes, this one too.'),
+    msg('Same math, new file.'),
 ] as const;
 
 /** Streak count at which the label switches from per-file to the streak pool. */
@@ -173,17 +179,17 @@ export function uploadLabel(filename: string, streak: number): string {
         return pickEscalating(UPLOAD_STREAK_POOL, streak - UPLOAD_STREAK_AT);
     }
     const hash = (filename.length * 31) + (filename.charCodeAt(0) || 0);
-    return ENCRYPTING_POOL[hash % ENCRYPTING_POOL.length];
+    return tDynamic(ENCRYPTING_POOL[hash % ENCRYPTING_POOL.length]);
 }
 
 // ── settings search (DepthGauge) ─────────────────────────────────────────────
 
 /** Settings search box placeholders, cycled per focus. */
 export const SETTINGS_PLACEHOLDERS = [
-    'Find a setting…',
-    'Search settings…',
-    'It’s in here somewhere…',
-    'What are you looking for?',
+    msg('Find a setting…'),
+    msg('Search settings…'),
+    msg('It’s in here somewhere…'),
+    msg('What are you looking for?'),
 ] as const;
 
 /**
@@ -311,10 +317,10 @@ export const KEYS_SLEEPY_POOL = [
  *  to read as a label. Sentence case (status-label voice); the divider's CSS
  *  uppercases it. Rotates by day via pickRotating in chatListDividers.ts. */
 export const ANCIENT_CHATS_POOL = [
-    'Over a year ago',
-    'Way back when',
-    'Long, long ago',
-    'Ancient history',
+    msg('Over a year ago'),
+    msg('Way back when'),
+    msg('Long, long ago'),
+    msg('Ancient history'),
 ] as const;
 
 // ── playful touches (2026-10 pass; always on, no switch) ─────────────────────
@@ -324,43 +330,43 @@ export const ANCIENT_CHATS_POOL = [
 /** Creating a "group" of you + one person. The dialog's title and body rotate
  *  independently on how many times it has been shown. */
 export const GROUP_OF_TWO_TITLES = [
-    'That’s… a DM with extra steps.',
-    'A group of two. Bold.',
-    'Two people. In a group. Hm.',
+    msg('That’s… a DM with extra steps.'),
+    msg('A group of two. Bold.'),
+    msg('Two people. In a group. Hm.'),
 ] as const;
 
 /** `{name}` is the other person's username (fillLine). */
 export const GROUP_OF_TWO_BODIES = [
-    'A group of two is a DM in a trench coat. You and {name} already have a perfectly good one.',
-    'Just you and {name}. A DM does that without anyone having to come up with a group name.',
-    'Same two people, same encryption, one extra name to invent. Your call, though.',
+    msg('A group of two is a DM in a trench coat. You and {name} already have a perfectly good one.'),
+    msg('Just you and {name}. A DM does that without anyone having to come up with a group name.'),
+    msg('Same two people, same encryption, one extra name to invent. Your call, though.'),
 ] as const;
 
 /** Composer placeholder, 03:00–04:59 local. Each still ends by being a
  *  usable "type here" prompt (rule 5: the slot keeps doing its job). */
 export const LATE_NIGHT_PLACEHOLDERS = [
-    'Shouldn’t you be asleep?',
-    'It’s the small hours. Message…',
-    'Still up? Message…',
-    'Sleep is also an option. Message…',
+    msg('Shouldn’t you be asleep?'),
+    msg('It’s the small hours. Message…'),
+    msg('Still up? Message…'),
+    msg('Sleep is also an option. Message…'),
 ] as const;
 
 /** Alone in a call for a few minutes. Walked in order (pickEscalating): the
  *  opener first, then it settles. */
 export const ALONE_ECHO_POOL = [
-    '…echo… echo…',
-    'hello? … hello?',
-    'it’s very quiet in here.',
-    'I’ll stay as long as you do.',
+    msg('…echo… echo…'),
+    msg('hello? … hello?'),
+    msg('it’s very quiet in here.'),
+    msg('I’ll stay as long as you do.'),
 ] as const;
 
 /** Presence status flipped six times inside a minute. Replaces the picker's
  *  "Status" label for a few seconds — an owned slot. */
 export const STATUS_FLAP_POOL = [
-    'Still deciding?',
-    'Pick one. Any one.',
-    'The dot is getting dizzy',
-    'Decisions, decisions',
+    msg('Still deciding?'),
+    msg('Pick one. Any one.'),
+    msg('The dot is getting dizzy'),
+    msg('Decisions, decisions'),
 ] as const;
 
 /** Tapping the version row in Advanced after developer mode is already on. */
@@ -373,46 +379,46 @@ export const KEYS_DEV_POOL = [
 /** Settings search for the wrong cephalopod. The facts are real: cuttlefish
  *  carry a cuttlebone, and have eight arms plus two feeding tentacles. */
 export const MISNAMED_KEYS_POOL = [
-    'He’s a cuttlefish. We’ve been over this.',
-    'Wrong cephalopod. Cuttlefish carry a cuttlebone; octopuses don’t.',
-    'Close. Eight arms plus two feeding tentacles is a cuttlefish.',
+    msg('He’s a cuttlefish. We’ve been over this.'),
+    msg('Wrong cephalopod. Cuttlefish carry a cuttlebone; octopuses don’t.'),
+    msg('Close. Eight arms plus two feeding tentacles is a cuttlefish.'),
 ] as const;
 
 /** Settings search for "abyss". */
 export const ABYSS_SEARCH_POOL = [
-    'The last stop in the gauge: Advanced and the Danger Zone.',
-    'All the way down: Advanced settings.',
-    'It’s the section with the red button. Tread lightly.',
+    msg('The last stop in the gauge: Advanced and the Danger Zone.'),
+    msg('All the way down: Advanced settings.'),
+    msg('It’s the section with the red button. Tread lightly.'),
 ] as const;
 
 /** Home-deck search with nothing found. Every line still says "no matches". */
 export const EMPTY_SEARCH_POOL = [
-    'No matches. Try another word.',
-    'No matches. Not even a rumor.',
-    'No matches. Checked everywhere.',
-    'No matches. Nothing by that name.',
+    msg('No matches. Try another word.'),
+    msg('No matches. Not even a rumor.'),
+    msg('No matches. Checked everywhere.'),
+    msg('No matches. Nothing by that name.'),
 ] as const;
 
 /** Game Activity with nothing detected. Every line keeps the instruction. */
 export const NO_GAME_POOL = [
-    'Launch something and it’ll show up here within a few seconds.',
-    'Nothing yet. Launch a game and it’ll show up here within a few seconds.',
-    'Nothing playing, nothing to report. Launch a game and it’ll appear here in a few seconds.',
-    'No game running. Launch a game and it’ll show up here within a few seconds.',
+    msg('Launch something and it’ll show up here within a few seconds.'),
+    msg('Nothing yet. Launch a game and it’ll show up here within a few seconds.'),
+    msg('Nothing playing, nothing to report. Launch a game and it’ll appear here in a few seconds.'),
+    msg('No game running. Launch a game and it’ll show up here within a few seconds.'),
 ] as const;
 
 /** Friends search with nothing found (a second line under the plain one). */
 export const FRIENDS_NO_MATCH_POOL = [
-    'Not on your list, or very good at stealth.',
-    'Nobody by that name.',
-    'Check the spelling?',
+    msg('Not on your list, or very good at stealth.'),
+    msg('Nobody by that name.'),
+    msg('Check the spelling?'),
 ] as const;
 
 /** Birthday line for the settings gauge footer. `{n}` = years since launch. */
 export const BIRTHDAY_POOL = [
-    'Cipherline is {n} today.',
-    'Happy birthday to us.',
-    'Thanks for being here.',
+    msg('Cipherline is {n} today.'),
+    msg('Happy birthday to us.'),
+    msg('Thanks for being here.'),
 ] as const;
 
 /** The playful settings-search queries — consulted after SETTINGS_SEARCH_NOTES
@@ -427,8 +433,8 @@ export const EGG_SEARCH_NOTES: Record<string, readonly string[]> = {
 /** Halloween relabels of the settings depth zones (Oct 31 only). Not a pool —
  *  a one-day calendar label, like the December snow. */
 export const HALLOWEEN_ZONE_NAMES: Record<string, string> = {
-    Midnight: 'The Witching Hour',
-    'The Abyss': 'The Haunted Abyss',
+    get Midnight() { return t('The Witching Hour'); },
+    get 'The Abyss'() { return t('The Haunted Abyss'); },
 };
 
 /** Fill `{name}` / `{n}` in a pool line. Plain split/join: names are user
@@ -443,9 +449,9 @@ export function fillLine(line: string, vars: Record<string, string | number>): s
  * line says plainly that nothing was sent: it is still a validation message.
  */
 export const SELF_FRIEND_ERRORS = [
-    'That’s your own tag. Request not sent.',
-    'That’s you. We didn’t send it.',
-    'You’re already stuck with yourself — no request sent.',
+    msg('That’s your own tag. Request not sent.'),
+    msg('That’s you. We didn’t send it.'),
+    msg('You’re already stuck with yourself — no request sent.'),
 ] as const;
 
 // ── registry ─────────────────────────────────────────────────────────────────

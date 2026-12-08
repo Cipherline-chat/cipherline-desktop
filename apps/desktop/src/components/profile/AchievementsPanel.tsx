@@ -9,6 +9,7 @@ import { achievementsFor, featuredAchievements, type AchievementFilter } from '.
 import { useAchievementProgress, type AchievementsData } from '../../hooks/useUserAchievements';
 import { useEscape } from '../../hooks/useEscape';
 import '../../styles/profile-card.css';
+import { t, tx } from '../../i18n';
 
 /**
  * Achievements on the profile card, in two sizes:
@@ -27,7 +28,7 @@ const ICONS: Record<string, LucideIcon> = {
     mic: Mic, timer: Timer, users: Users, flame: Flame, shield: ShieldCheck, server: Server, message: MessageSquare,
     egg: Egg, calendar: CalendarDays, gamepad: Gamepad2, moon: Moon, ear: Ear, laptop: Laptop, portrait: CircleUserRound, hand: Hand,
 };
-const TIER_LABEL = { bronze: 'Bronze', silver: 'Silver', gold: 'Gold' } as const;
+const TIER_LABEL = { get bronze() { return t('Bronze'); }, get silver() { return t('Silver'); }, get gold() { return t('Gold'); } } as const;
 
 function formatProgress(p: Progress, unit: ProgressUnit): string {
     const cur = Math.min(p.current, p.target);
@@ -83,11 +84,10 @@ export const AchievementsSummary: React.FC<AchievementsSummaryProps> = ({ data, 
         <section className="pcd-sec" aria-labelledby="pcd-ach-h" data-testid="achievements-summary">
             <div className="pcd-sec-head">
                 <h3 className="pcd-sec-title" id="pcd-ach-h">
-                    <Trophy size={13} aria-hidden="true" /> Achievements
-                    <span className="pcd-sec-aside" data-testid="achievements-count">{n} of {ACHIEVEMENTS.length}</span>
+                    <Trophy size={13} aria-hidden="true" /> {' '}{tx('Achievements<span>{n} of {count}</span>', { n, count: ACHIEVEMENTS.length }, { span: (chunks) => <span className="pcd-sec-aside" data-testid="achievements-count">{chunks}</span> })}
                 </h3>
                 <button ref={viewAllRef} type="button" className="pcd-link-btn" onClick={(e) => { e.stopPropagation(); onViewAll(); }} data-testid="achievements-view-all">
-                    View all<ChevronRight size={13} aria-hidden="true" />
+                    {t('View all')}<ChevronRight size={13} aria-hidden="true" />
                 </button>
             </div>
             {featured.length > 0 ? (
@@ -102,7 +102,7 @@ export const AchievementsSummary: React.FC<AchievementsSummaryProps> = ({ data, 
                 </ul>
             ) : (
                 <p className="pcd-ach-empty" role={loading ? 'status' : undefined}>
-                    {loading ? 'Loading achievements…' : isSelf ? 'None yet. View all to see how to earn them.' : 'None to show yet.'}
+                    {loading ? t('Loading achievements…') : isSelf ? t('None yet. View all to see how to earn them.') : t('None to show yet.')}
                 </p>
             )}
         </section>
@@ -171,27 +171,27 @@ export const AchievementsSheet: React.FC<AchievementsSheetProps> = ({ data, load
     const hidden = !!current && current.secret && !months.has(current.id);
 
     return (
-        <section className={`pcd-sheet${onBack ? '' : ' pcd-sheet--embedded'}`} aria-label="All achievements" data-testid="achievements-panel">
+        <section className={`pcd-sheet${onBack ? '' : ' pcd-sheet--embedded'}`} aria-label={t('All achievements')} data-testid="achievements-panel">
             <div className="pcd-sheet-head">
                 {onBack && (
-                    <button type="button" className="pcd-back" aria-label="Back to profile" onClick={(e) => { e.stopPropagation(); onBack(); }} data-testid="achievements-back" autoFocus>
+                    <button type="button" className="pcd-back" aria-label={t('Back to profile')} onClick={(e) => { e.stopPropagation(); onBack(); }} data-testid="achievements-back" autoFocus>
                         <ChevronLeft size={16} aria-hidden="true" />
                     </button>
                 )}
-                <h3>Achievements</h3>
-                <span className="pcd-sec-aside">{unlockedCount} of {ACHIEVEMENTS.length}</span>
+                <h3>{t('Achievements')}</h3>
+                <span className="pcd-sec-aside">{t('{unlockedCount} of {count}', { unlockedCount, count: ACHIEVEMENTS.length })}</span>
             </div>
 
             {!data && loading ? (
-                <p className="pcd-sheet-empty" role="status">Loading achievements…</p>
+                <p className="pcd-sheet-empty" role="status">{t('Loading achievements…')}</p>
             ) : !data && error ? (
                 <div className="pcd-error">
-                    <p>Couldn’t load achievements right now.</p>
-                    {onRetry && <button type="button" className="pcd-link-btn" onClick={(e) => { e.stopPropagation(); onRetry(); }}>Try again</button>}
+                    <p>{t('Couldn’t load achievements right now.')}</p>
+                    {onRetry && <button type="button" className="pcd-link-btn" onClick={(e) => { e.stopPropagation(); onRetry(); }}>{t('Try again')}</button>}
                 </div>
             ) : (
                 <>
-                    <div className="pcd-seg" role="group" aria-label="Show">
+                    <div className="pcd-seg" role="group" aria-label={t('Show')}>
                         {tab('unlocked', 'Unlocked', unlockedCount)}
                         {tab('locked', 'Locked', ACHIEVEMENTS.length - unlockedCount)}
                     </div>
@@ -200,15 +200,15 @@ export const AchievementsSheet: React.FC<AchievementsSheetProps> = ({ data, load
                         <div className="pcd-detail" key={`${filter}:${current.id}`} aria-live="polite" data-testid="achievement-detail">
                             <AchievementMedallion def={current} unlocked={months.has(current.id)} size={36} progress={p} />
                             <div className="pcd-detail-txt">
-                                <b>{hidden ? 'Secret achievement' : current.name}</b>
-                                <p>{hidden ? 'Keep exploring. It shows here once it is unlocked.' : current.description}</p>
+                                <b>{hidden ? t('Secret achievement') : current.name}</b>
+                                <p>{hidden ? t('Keep exploring. It shows here once it is unlocked.') : current.description}</p>
                                 <span className="pcd-detail-meta" data-tier={months.has(current.id) ? current.tier : undefined}>
                                     {TIER_LABEL[current.tier]}
-                                    {months.has(current.id) ? ` · Unlocked ${formatUnlockMonth(months.get(current.id)!)}` : p ? ` · ${formatProgress(p, current.unit)}` : ' · Locked'}
+                                    {months.has(current.id) ? ' ' + t('· Unlocked {unlockMonth}', { unlockMonth: formatUnlockMonth(months.get(current.id)!) }) : p ? ` · ${formatProgress(p, current.unit)}` : ' ' + t('· Locked')}
                                 </span>
                                 {p && !hidden && (
                                     <div className="pcd-prog" role="progressbar" aria-valuemin={0} aria-valuemax={100}
-                                        aria-valuenow={Math.round(Math.min(1, p.current / p.target) * 100)} aria-label={`${current.name} progress`}>
+                                        aria-valuenow={Math.round(Math.min(1, p.current / p.target) * 100)} aria-label={t('{currentName} progress', { currentName: current.name })}>
                                         <i style={{ transform: `scaleX(${Math.min(1, p.current / p.target)})` }} />
                                     </div>
                                 )}
@@ -218,10 +218,10 @@ export const AchievementsSheet: React.FC<AchievementsSheetProps> = ({ data, load
 
                     {list.length === 0 ? (
                         <p className="pcd-sheet-empty">
-                            {filter === 'unlocked' ? (isSelf ? 'Nothing unlocked yet. Check Locked to see what to aim for.' : 'Nothing unlocked yet.') : 'Every achievement is unlocked.'}
+                            {filter === 'unlocked' ? (isSelf ? t('Nothing unlocked yet. Check Locked to see what to aim for.') : t('Nothing unlocked yet.')) : t('Every achievement is unlocked.')}
                         </p>
                     ) : (
-                        <ul className="pcd-grid" ref={gridRef} onKeyDown={onGridKeys} key={filter} aria-label={filter === 'unlocked' ? 'Unlocked achievements' : 'Locked achievements'}>
+                        <ul className="pcd-grid" ref={gridRef} onKeyDown={onGridKeys} key={filter} aria-label={filter === 'unlocked' ? t('Unlocked achievements') : t('Locked achievements')}>
                             {list.map((def, k) => {
                                 const on = months.has(def.id);
                                 const secret = def.secret && !on;
@@ -230,7 +230,7 @@ export const AchievementsSheet: React.FC<AchievementsSheetProps> = ({ data, load
                                         <button
                                             type="button" className="pcd-grid-btn" data-unlocked={on ? 'true' : undefined}
                                             aria-pressed={current?.id === def.id}
-                                            aria-label={secret ? 'Secret achievement, locked' : `${def.name}, ${TIER_LABEL[def.tier]}, ${on ? 'unlocked' : 'locked'}`}
+                                            aria-label={secret ? t('Secret achievement, locked') : (on ? t('{defName}, {TIER_LABEL}, unlocked', { defName: def.name, TIER_LABEL: TIER_LABEL[def.tier] }) : t('{defName}, {TIER_LABEL}, locked', { defName: def.name, TIER_LABEL: TIER_LABEL[def.tier] }))}
                                             onPointerEnter={() => setPointed(def.id)} onFocus={() => setPointed(def.id)}
                                             onClick={(e) => { e.stopPropagation(); setPointed(def.id); }}
                                         >

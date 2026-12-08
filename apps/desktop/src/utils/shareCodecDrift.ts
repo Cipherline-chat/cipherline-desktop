@@ -43,6 +43,7 @@
  */
 
 import { noteLinuxHwEncodeFailure } from './linuxHwEncode';
+import { t } from '../i18n';
 
 export type StatsLike = { forEach(cb: (s: Record<string, unknown>) => void): void };
 
@@ -213,10 +214,10 @@ export function sentEncoderKey(published: string, sent: SentCodecs): string {
 /** The user-facing notice for a drift recovery. */
 export function codecDriftNotice(published: string): string {
     const name = published === 'h265' ? 'H.265' : published === 'h264' ? 'H.264' : published.toUpperCase();
-    return `Your graphics card's ${name} encoder stopped working during the share, so viewers could not see it. Restarting the share with another encoder.`;
+    return t('Your graphics card\'s {name} encoder stopped working during the share, so viewers could not see it. Restarting the share with another encoder.', { name });
 }
 
 /** The (subtle) notice for a camera drift recovery. */
 export function cameraCodecDriftNotice(): string {
-    return 'Camera encoder stopped working — restarting your camera.';
+    return t('Camera encoder stopped working — restarting your camera.');
 }

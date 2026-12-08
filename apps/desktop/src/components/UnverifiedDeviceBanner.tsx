@@ -36,6 +36,7 @@ import { AlertTriangle } from 'lucide-react';
 import { useClTooltip } from './cl/useClTooltip';
 import { trustLabel } from '../utils/contactTrust';
 import { verdictMessage, type SenderVerdict } from '../utils/senderTrust';
+import { t, tx } from '../i18n';
 
 interface Props {
     verdict: SenderVerdict;
@@ -73,16 +74,10 @@ export const UnverifiedDeviceBanner: React.FC<Props> = ({ verdict, displayName, 
             {verdictMessage(verdict, displayName)}
             {severe && (
                 <>
-                    {' '}
-                    {/* Call keys from a verified contact's unverified device are
-                        adopted with an in-call warning since 2026-11-25
-                        (utils/callKeyTrust.ts); channel keys are still refused. */}
-                    <strong>{verdict === 'unrecognized_verified'
-                        ? 'Channel keys from this device are being refused until you verify it. Calls from it can connect, with a warning in the call.'
-                        : 'Encrypted calling and channel keys from this device are being refused until you verify it.'}</strong>
+                    {' '}{(verdict === 'unrecognized_verified' ? tx('<strong>Channel keys from this device are being refused until you verify it. Calls from it can connect, with a warning in the call.</strong>', undefined, { strong: (chunks) => <strong>{chunks}</strong> }) : tx('<strong>Encrypted calling and channel keys from this device are being refused until you verify it.</strong>', undefined, { strong: (chunks) => <strong>{chunks}</strong> }))}
                 </>
             )}
-            <span style={{ display: 'block', marginTop: 4, opacity: 0.7 }}>Click to open verification.</span>
+            <span style={{ display: 'block', marginTop: 4, opacity: 0.7 }}>{t('Click to open verification.')}</span>
         </span>
     ), [verdict, displayName, severe]);
 
@@ -95,7 +90,7 @@ export const UnverifiedDeviceBanner: React.FC<Props> = ({ verdict, displayName, 
                 type="button"
                 ref={ref as React.Ref<HTMLButtonElement>}
                 aria-describedby={describedBy}
-                aria-label={`${label} — click to verify ${displayName}'s device.`}
+                aria-label={t('{label} — click to verify {displayName}\'s device.', { label, displayName })}
                 onClick={onVerify}
                 {...handlers}
                 className={`inline-flex items-center gap-1.5 rounded-full border cursor-pointer bg-transparent ${severe ? 'border-cl-flash/50 bg-cl-flash/10 text-cl-flash-text' : 'border-cl-glow/40 bg-cl-glow/10 text-cl-glow-text'}`}

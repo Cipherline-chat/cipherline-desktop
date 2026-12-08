@@ -2,6 +2,7 @@ import React from 'react';
 import { Plus, Server, SmilePlus } from 'lucide-react';
 import { requestOpenSettings } from '../utils/openSettingsRequest';
 import type { EmptyTabOverlay } from './useEmptyTabOverlay';
+import { t } from '../i18n';
 
 interface Props {
     overlay: EmptyTabOverlay;
@@ -48,7 +49,7 @@ export const EmojiPickerEmptyState: React.FC<Props> = ({ overlay, onClose, onDis
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cl-lume/90 hover:bg-cl-lume text-[12px] font-bold text-black border-none cursor-pointer transition-colors aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
                         >
                             <Plus size={13} aria-hidden="true" />
-                            {addState?.label ?? 'Add an emoji'}
+                            {addState?.label ?? t('Add an emoji')}
                         </button>
                     )}
                     <button
@@ -56,8 +57,7 @@ export const EmojiPickerEmptyState: React.FC<Props> = ({ overlay, onClose, onDis
                         onClick={() => { requestOpenSettings('personalize'); onClose(); }}
                         className="px-3 py-1.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] text-[12px] font-bold text-white/90 border-none cursor-pointer transition-colors"
                     >
-                        Manage in Settings
-                    </button>
+                        {t('Manage in Settings')}</button>
                 </div>
             )}
         </div>

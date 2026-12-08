@@ -1,3 +1,4 @@
+import { msg, tDynamic } from '../../i18n';
 /**
  * Which server a sticker-picker section belongs to, in the shape the shared
  * `ServerIcon` (components/server/ServerIcon.tsx) takes, so the picker draws
@@ -32,11 +33,11 @@ export interface StickerSectionServer {
     nonceB64: string | null;
 }
 
-export const UNKNOWN_SERVER_NAME = 'Server';
+export const UNKNOWN_SERVER_NAME = msg('Server');
 
 export function stickerSectionServer(serverId: string, servers: readonly StickerServerLite[]): StickerSectionServer {
     const s = servers.find(x => x.server_id === serverId);
-    const name = s?.name?.trim() ? s.name : UNKNOWN_SERVER_NAME;
+    const name = s?.name?.trim() ? s.name : tDynamic(UNKNOWN_SERVER_NAME);
     // ServerIcon only decrypts when all three are present; normalise a partial
     // set to "no icon" here so the fallback decision is made in one place.
     const attachmentId = s?.icon_attachment || null;

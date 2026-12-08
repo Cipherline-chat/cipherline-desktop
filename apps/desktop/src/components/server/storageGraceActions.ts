@@ -14,6 +14,7 @@
  *   - Learn more: the in-app explainer.
  */
 import type { StorageBannerAction } from '../../utils/serverStorageGrace';
+import { t } from '../../i18n';
 
 export type StorageSettingsTarget =
     | { tab: 'storage' }
@@ -61,9 +62,9 @@ export function createStorageActionHandler(deps: StorageActionDeps): (action: St
 }
 
 export const STORAGE_ACTION_LABELS: Record<StorageBannerAction, string> = {
-    keep_pro: 'Keep Pro',
-    resubscribe: 'Resubscribe',
-    transfer: 'Transfer ownership',
-    manage_storage: 'Manage storage',
-    learn_more: 'Learn more',
+    get keep_pro() { return t('Keep Pro'); },
+    get resubscribe() { return t('Resubscribe'); },
+    get transfer() { return t('Transfer ownership'); },
+    get manage_storage() { return t('Manage storage'); },
+    get learn_more() { return t('Learn more'); },
 };

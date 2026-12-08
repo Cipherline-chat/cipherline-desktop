@@ -8,6 +8,7 @@ import { useToast } from '../contexts/ToastContext';
 import { copyImageWithToast } from '../utils/copyImage';
 import { openExternalLink } from '../utils/openExternalLink';
 import { saveReceivedFile } from './executableDownloadGuard';
+import * as i18n from '../i18n';
 
 interface ImageLightboxProps {
     src: string;
@@ -37,7 +38,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({ src, alt, filename
     const onImageContextMenu = (e: React.MouseEvent) => {
         if (!src.startsWith('blob:')) return;
         ctxMenu.open(e, [{
-            icon: <ImageIcon />, label: 'Copy image',
+            icon: <ImageIcon />, label: i18n.t('Copy image'),
             onSelect: () => { void copyImageWithToast(src, toast); },
         }]);
     };
@@ -195,8 +196,8 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({ src, alt, filename
                             icon
                             variant="ghost"
                             onClick={(e) => { e.stopPropagation(); openExternalLink(externalUrl); }}
-                            tooltip="Open original"
-                            ariaLabel="Open original"
+                            tooltip={i18n.t('Open original')}
+                            ariaLabel={i18n.t('Open original')}
                         >
                             <ExternalLink size={16} strokeWidth={2.25} />
                         </ClButton>
@@ -206,8 +207,8 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({ src, alt, filename
                             icon
                             variant="ghost"
                             onClick={(e) => { e.stopPropagation(); void saveReceivedFile(src, filename || 'image'); }}
-                            tooltip="Save"
-                            ariaLabel="Save image"
+                            tooltip={i18n.t('Save')}
+                            ariaLabel={i18n.t('Save image')}
                         >
                             <Download size={16} strokeWidth={2.25} />
                         </ClButton>
@@ -216,7 +217,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({ src, alt, filename
                         icon
                         variant="ghost"
                         onClick={(e) => { e.stopPropagation(); dismiss(); }}
-                        tooltip="Close (Esc)"
+                        tooltip={i18n.t('Close (Esc)')}
                     >
                         <X size={16} strokeWidth={2.5} />
                     </ClButton>

@@ -1,10 +1,11 @@
 import React from 'react';
 import { Users } from 'lucide-react';
 import { GroupBackdrop } from './GroupBackdrop';
+import { t } from '../i18n';
 
 /** "1 member" / "N members" (0 reads "0 members"). */
 // eslint-disable-next-line react-refresh/only-export-components -- tiny pure helper co-located with its only UI; only affects dev Fast Refresh
-export const memberCountLabel = (n: number): string => `${n} ${n === 1 ? 'member' : 'members'}`;
+export const memberCountLabel = (n: number): string => t('{n, plural, one {# member} other {# members}}', { n });
 
 interface GroupContextHeaderProps {
     title: string;

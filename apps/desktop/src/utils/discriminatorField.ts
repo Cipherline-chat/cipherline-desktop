@@ -11,18 +11,19 @@
  * Valid user-chosen numbers are 0001-9999 (#0000 is not choosable).
  */
 import { formatDateTime } from './a11y/timeFormat';
+import * as i18n from '../i18n';
 
-export const DISCRIMINATOR_ZERO_MESSAGE = '#0000 is not available. Choose a number from 0001 to 9999.';
-export const DISCRIMINATOR_FORMAT_MESSAGE = 'Use all 4 digits, e.g. 0042 (0001-9999).';
+export const DISCRIMINATOR_ZERO_MESSAGE = i18n.msg('#0000 is not available. Choose a number from 0001 to 9999.');
+export const DISCRIMINATOR_FORMAT_MESSAGE = i18n.msg('Use all 4 digits, e.g. 0042 (0001-9999).');
 /** The crown popover on the locked segment (owner 2026-11-16: "a little hover
  *  box that says its a pro feature. with the yellow crown"). */
-export const DISCRIMINATOR_PRO_MESSAGE = 'Custom #numbers are a Pro feature.';
-export const DISCRIMINATOR_TRIAL_MESSAGE = 'Changing your #number unlocks once you are on paid Pro. It is not included in the free trial.';
+export const DISCRIMINATOR_PRO_MESSAGE = i18n.msg('Custom #numbers are a Pro feature.');
+export const DISCRIMINATOR_TRIAL_MESSAGE = i18n.msg('Changing your #number unlocks once you are on paid Pro. It is not included in the free trial.');
 
 /** How Pro's feature lists name it (owner: "Add custom #0001 Tags to the list
  *  of features on pro"). Desktop billing UI, checkout, the website portal. */
-export const PRO_TAG_FEATURE_TITLE = 'Custom #0001 tags';
-export const PRO_TAG_FEATURE_DETAIL = 'Pick the number after your name';
+export const PRO_TAG_FEATURE_TITLE = i18n.msg('Custom #0001 tags');
+export const PRO_TAG_FEATURE_DETAIL = i18n.msg('Pick the number after your name');
 
 // ── 24 h change cooldown (mirror of POST /auth/discriminator's 429) ─────────
 
@@ -43,7 +44,7 @@ export function discriminatorCooldownRemainingMs(nextChangeAt: string | Date | n
  *  server will take it (same rule as the username's). */
 export function formatDiscriminatorCooldown(ms: number): string {
     const minutes = Math.max(1, Math.ceil(ms / 60_000));
-    if (minutes < 60) return `${minutes} min`;
+    if (minutes < 60) return i18n.t('{minutes} min', { minutes });
     return `${Math.ceil(ms / 3_600_000)} h`;
 }
 
@@ -63,7 +64,7 @@ export function discriminatorCooldownFieldMessage(
     try {
         when = formatDateTime(at, opts.locale, { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: opts.timeZone });
     } catch { /* bad locale/zone: relative only */ }
-    return `You can change your #number again in ${formatDiscriminatorCooldown(ms)}${when ? ` (${when})` : ''}.`;
+    return (when ? i18n.t('You can change your #number again in {ms} ({when}).', { ms: formatDiscriminatorCooldown(ms), when }) : i18n.t('You can change your #number again in {ms}.', { ms: formatDiscriminatorCooldown(ms) }));
 }
 
 // ── Cancel confirmation ──────────────────────────────────────────────────────
@@ -77,11 +78,11 @@ export function discriminatorCooldownFieldMessage(
  */
 export function discriminatorCancelNotice(i: { discriminator?: number | null; custom?: boolean | null }): string {
     if (i.custom === true && typeof i.discriminator === 'number') {
-        return `Your custom #number (#${String(i.discriminator).padStart(4, '0')}) will be replaced with a random one when Pro ends.`;
+        return i18n.t('Your custom #number (#{string}) will be replaced with a random one when Pro ends.', { string: String(i.discriminator).padStart(4, '0') });
     }
     // No example digits here: next to a founder's cancel modal "#0001" would read
     // like a founder spot number (which that modal must never show).
-    return 'Custom #number tags are Pro: you keep the #number you have now, but you can only choose a new one with Pro.';
+    return i18n.t('Custom #number tags are Pro: you keep the #number you have now, but you can only choose a new one with Pro.');
 }
 
 /** Keep digits only, at most 4 (a pasted "#0042" becomes "0042"). */
@@ -143,7 +144,7 @@ export function discriminatorFieldState(i: DiscriminatorFieldInput): Discriminat
     // The Pro gate first, like the server (403 before anything else).
     if (!i.canChange) {
         const trial = !!i.isTrial;
-        return { kind: 'locked', trial, message: trial ? DISCRIMINATOR_TRIAL_MESSAGE : DISCRIMINATOR_PRO_MESSAGE };
+        return { kind: 'locked', trial, message: trial ? i18n.tDynamic(DISCRIMINATOR_TRIAL_MESSAGE) : i18n.tDynamic(DISCRIMINATOR_PRO_MESSAGE) };
     }
     const now = i.now ?? Date.now();
     const remainingMs = discriminatorCooldownRemainingMs(i.nextChangeAt, now);
@@ -152,9 +153,9 @@ export function discriminatorFieldState(i: DiscriminatorFieldInput): Discriminat
     }
     const v = i.draft.trim();
     if (v === '') return { kind: 'unchanged' };
-    if (!/^\d{4}$/.test(v)) return { kind: 'invalid', message: DISCRIMINATOR_FORMAT_MESSAGE };
+    if (!/^\d{4}$/.test(v)) return { kind: 'invalid', message: i18n.tDynamic(DISCRIMINATOR_FORMAT_MESSAGE) };
     const n = parseInt(v, 10);
-    if (n === 0) return { kind: 'invalid', message: DISCRIMINATOR_ZERO_MESSAGE };
+    if (n === 0) return { kind: 'invalid', message: i18n.tDynamic(DISCRIMINATOR_ZERO_MESSAGE) };
     if (n === i.current) return { kind: 'unchanged' };
     return { kind: 'ok', value: n };
 }
@@ -202,15 +203,15 @@ export function discriminatorSaveError(err: unknown): {
     if (res.status === 429 && d.error === DISCRIMINATOR_COOLDOWN_ERROR) {
         const next = typeof d.next_change_at === 'string' ? d.next_change_at : null;
         const text = typeof d.message === 'string' ? d.message : '';
-        return { kind: 'cooldown', message: text || 'You changed your #number recently. Try again later.', nextChangeAt: next };
+        return { kind: 'cooldown', message: text || i18n.t('You changed your #number recently. Try again later.'), nextChangeAt: next };
     }
     const text = Array.isArray(d.message)
         ? d.message.filter((m): m is string => typeof m === 'string').join(' ')
         : typeof d.message === 'string' ? d.message : '';
     switch (res.status) {
-        case 403: return { kind: 'pro', message: text || DISCRIMINATOR_PRO_MESSAGE };
+        case 403: return { kind: 'pro', message: text || i18n.tDynamic(DISCRIMINATOR_PRO_MESSAGE) };
         case 409: return { kind: 'taken', message: text || 'That number is taken. Try another.' };
-        case 400: return { kind: 'invalid', message: text || DISCRIMINATOR_FORMAT_MESSAGE };
+        case 400: return { kind: 'invalid', message: text || i18n.tDynamic(DISCRIMINATOR_FORMAT_MESSAGE) };
         case 429: return { kind: 'throttled', message: 'Too many tries. You can change your #number again in a little while.' };
         default: return null;
     }

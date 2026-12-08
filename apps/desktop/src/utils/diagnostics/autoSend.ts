@@ -54,7 +54,25 @@ export function signatureHash(signature: string): string {
 
 export interface PendingLike {
     signature: string;
-    crash?: { kind?: string; app_version_at_crash?: string };
+    /** Set when the running app handled a GPU restart itself (PendingCrashEntry.handled). */
+    handled?: string;
+    crash?: { kind?: string; app_version_at_crash?: string; process_type?: string; exit_code?: number };
+}
+
+/** Chromium's GPU exit code for "exited on purpose to recover from a lost D3D device" (electron/gpu-restart.ts). */
+const GPU_EXIT_ON_CONTEXT_LOST = 34;
+
+/**
+ * A GPU process restart after a lost graphics context (exit 34) that the app
+ * recovered from by itself (call video restarted, or there was no call): the
+ * app never closed and nothing is left to fix, so it is never auto-sent. The
+ * event stays in the Performance log (main.ts `process:gone`). A restart that
+ * needed the user (`restart_prompted`) or that did not exit 34 still is.
+ */
+export function isRecoveredGpuContextLoss(p: PendingLike): boolean {
+    return p.crash?.kind === 'child_process_gone' && p.crash.process_type === 'GPU'
+        && p.crash.exit_code === GPU_EXIT_ON_CONTEXT_LOST
+        && (p.handled === 'recovered' || p.handled === 'not_in_call');
 }
 
 /** An unclean exit recorded by a different (known) app version than the one running now. */
@@ -71,6 +89,8 @@ export interface AutoSendPlan<T extends PendingLike> {
     duplicates: T[];
     /** Over today's cap — leave pending. */
     deferred: T[];
+    /** A recovered GPU context-loss restart — cleared without sending (see isRecoveredGpuContextLoss). */
+    quiet: T[];
     /** An unclean exit of another app version — never auto-sent, left pending for a manual report. */
     stale: T[];
 }
@@ -85,7 +105,7 @@ export function planAutoSend<T extends PendingLike>(o: {
     /** The running app version (APP_VERSION). Omitted / '0.0.0' = unknown, no version filter. */
     currentVersion?: string;
 }): AutoSendPlan<T> {
-    const plan: AutoSendPlan<T> = { send: [], duplicates: [], deferred: [], stale: [] };
+    const plan: AutoSendPlan<T> = { send: [], duplicates: [], deferred: [], quiet: [], stale: [] };
     if (!o.enabled || !o.signedIn || o.pending.length === 0) return plan;
     const recent = o.log.filter(e => o.now - e.at < AUTO_SEND_WINDOW_MS && e.at <= o.now).length;
     let budget = Math.max(0, AUTO_SEND_DAILY_CAP - recent);
@@ -93,6 +113,7 @@ export function planAutoSend<T extends PendingLike>(o: {
     const planned = new Set<string>();
     for (const p of [...o.pending].reverse()) {
         if (isOtherVersionUncleanExit(p, o.currentVersion)) { plan.stale.push(p); continue; }
+        if (isRecoveredGpuContextLoss(p)) { plan.quiet.push(p); continue; }
         const h = signatureHash(p.signature);
         if (recentlySent.has(h) || planned.has(h)) { plan.duplicates.push(p); continue; }
         if (budget > 0) { plan.send.push(p); planned.add(h); budget--; } else plan.deferred.push(p);

@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { Link, MailOpen, Users, ServerCrash, Hourglass, BookOpen } from 'lucide-react';
+import { Link, MailOpen, Users, ServerCrash, Hourglass, BookOpen, DoorClosed } from 'lucide-react';
 import { ClModal, ClButton, ClInput } from '../cl';
 import { useModalExit } from '../../hooks/useModalExit';
 import axios from 'axios';
@@ -16,16 +16,18 @@ import { BusyLabel } from '../dialog/BusyLabel';
 import { acceptWithGates, JOIN_DECISION_EVENT, type JoinDecisionDetail } from '../../utils/safety';
 import * as copy from '../../utils/modState/copy';
 import { joinView, reminderDelayMs, type JoinView } from '../../utils/modState/joinStates';
-import { waitingStore } from '../../utils/modState/waitingStore';
+import { isDenied, waitingStore } from '../../utils/modState/waitingStore';
 import { JoinStateCard, JoinPowCard, AppealButton } from '../modstate/MemberStateViews';
 import { ModStateRules } from '../modstate/ModState';
 import { parseInviteInput } from '../../utils/inviteInput';
 import { rulesToAgree, type JoinRule } from '../../utils/joinRulesStep';
+import { RULES_ACCEPTED_EVENT } from '../../hooks/useRulesAcceptance';
 import { safeImageSrc } from '../../utils/safeMediaUrl';
 import { useStillGate } from '../../utils/animatedImage';
 import { BANNER_OUTPUT, cssAspectRatio } from '../../utils/imageCrop';
 import { useToast } from '../../contexts/ToastContext';
 import '../../styles/dialog-server.css';
+import { t } from '../../i18n';
 
 // ── InvitePreviewModal: THE join dialog ──────────────────────────────────────
 //
@@ -90,7 +92,7 @@ interface InvitePreviewModalProps {
     onClose: () => void;
 }
 
-interface Pending { requestId: string; serverId: string; serverName: string; declined?: boolean }
+interface Pending { requestId: string; serverId: string; serverName: string; declined?: boolean; /** When it was turned down (epoch ms): "ask again after" counts from it, as the API does. */ decidedAt?: number | null }
 
 /**
  * The join dialog, in the house dialog pattern (components/dialog/DialogFrame). Stages, all in one ClModal card:
@@ -131,10 +133,13 @@ export const InvitePreviewModal: React.FC<InvitePreviewModalProps> = ({
     /** A join the server queued for a moderator's approval: the waiting screen. */
     const [pending, setPending] = useState<Pending | null>(null);
     const [cancelling, setCancelling] = useState(false);
+    /** "Now" for the turned-down footer's day/time wording (only decides "4:40 PM" vs "Tue 8 Dec at 4:40 PM"), captured once. */
+    const [shownAt] = useState(() => Date.now());
     // A request already waiting for this server (sent earlier, from here or elsewhere): the waiting screen, never a second Join.
     const waitingHere = useWaitingFor(preview?.server_id ?? null);
+    // A request they were turned down on (the API keeps it a day) shows the turned-down screen, not Join again.
     const live: Pending | null = pending
-        ?? (waitingHere && state === 'valid' ? { requestId: waitingHere.id, serverId: waitingHere.serverId, serverName: waitingHere.serverName } : null);
+        ?? (waitingHere && state === 'valid' ? { requestId: waitingHere.id, serverId: waitingHere.serverId, serverName: waitingHere.serverName, ...(isDenied(waitingHere) ? { declined: true, decidedAt: waitingHere.decidedAt ?? null } : {}) } : null);
 
     /** The join worked and this server asks members to agree to its rules first (screen 08). */
     const [rulesStep, setRulesStep] = useState<{ serverId: string; serverName: string; rules: JoinRule[] } | null>(null);
@@ -198,7 +203,7 @@ export const InvitePreviewModal: React.FC<InvitePreviewModalProps> = ({
         } catch (e: unknown) {
             // Anything that is not an HTTP failure is a bug on our side: surface it, do not disguise it.
             console.error('[JoinServer] join threw:', e);
-            setJoinError('Failed to join');
+            setJoinError(t('Failed to join'));
         } finally {
             clearTimeout(slowTimer);
             clearTimeout(shownTimer);
@@ -218,7 +223,7 @@ export const InvitePreviewModal: React.FC<InvitePreviewModalProps> = ({
                 setPending(live);
                 void afterJoined(live.serverId, live.serverName).then(r => { if (r === 'in') handleClose(); });
             }
-            else setPending({ ...live, declined: true });
+            else setPending({ ...live, declined: true, decidedAt: Date.now() }); // the event arrives as the moderator decides
         };
         window.addEventListener(JOIN_DECISION_EVENT, h);
         return () => window.removeEventListener(JOIN_DECISION_EVENT, h);
@@ -240,9 +245,12 @@ export const InvitePreviewModal: React.FC<InvitePreviewModalProps> = ({
         setAcceptError(null);
         try {
             await axios.post(apiUrl`/servers/${rulesStep.serverId}/rules/accept`, {}, { headers: { Authorization: `Bearer ${token}` } });
+            // Every open copy of the rules hook (the channel's "Agree to the rules" line, the Server guide) stops asking at once. Without
+            // this, a channel of this server that was already on screen kept its stale "not agreed" card until it was reopened.
+            window.dispatchEvent(new CustomEvent(RULES_ACCEPTED_EVENT, { detail: { serverId: rulesStep.serverId } }));
             onJoin(rulesStep.serverId, rulesStep.serverName);
         } catch {
-            setAcceptError('Couldn’t record that. Try again.');
+            setAcceptError(t('Couldn’t record that. Try again.'));
         } finally {
             setAccepting(false);
         }
@@ -252,7 +260,7 @@ export const InvitePreviewModal: React.FC<InvitePreviewModalProps> = ({
 
     const submitDraft = () => {
         const c = parseInviteInput(draft);
-        if (!c) { setDraftError('That doesn’t look like an invite link or code.'); return; }
+        if (!c) { setDraftError(t('That doesn’t look like an invite link or code.')); return; }
         setDraftError(null);
         setJoinError(null);
         setRefusal(null);
@@ -275,7 +283,7 @@ export const InvitePreviewModal: React.FC<InvitePreviewModalProps> = ({
     // ── rules (the join worked) ──
     if (rulesStep) {
         return (
-            <ClModal open={!closing} onClose={skipRules} width={420} overlayStyle={OVERLAY} label={`${rulesStep.serverName} rules`} cardClassName="dlg-card dlg-card--srv">
+            <ClModal open={!closing} onClose={skipRules} width={420} overlayStyle={OVERLAY} label={t('{serverName} rules', { serverName: rulesStep.serverName })} cardClassName="dlg-card dlg-card--srv">
                 <DialogHeader icon={<BookOpen size={18} strokeWidth={2.2} />} title={copy.rulesGateTitle(rulesStep.serverName, false)} />
                 <DialogForm onSubmit={() => { void acceptRules(); }}>
                     <DialogBody>
@@ -284,7 +292,7 @@ export const InvitePreviewModal: React.FC<InvitePreviewModalProps> = ({
                             <div className="ms" data-tone="info" data-testid="join-rules">
                                 {rulesStep.rules.length > 0
                                     ? <ModStateRules rules={rulesStep.rules} />
-                                    : <DialogText>The moderators haven’t written any rules yet.</DialogText>}
+                                    : <DialogText>{t('The moderators haven’t written any rules yet.')}</DialogText>}
                             </div>
                             {/* Under the list, not as the footer hint: beside two buttons the hint would wrap to four lines. */}
                             <div className="dlg-help">{copy.RULES_GATE_FOOT}</div>
@@ -292,7 +300,7 @@ export const InvitePreviewModal: React.FC<InvitePreviewModalProps> = ({
                     </DialogBody>
                     {acceptError && <DialogError>{acceptError}</DialogError>}
                     <DialogFooter>
-                        <ClButton type="button" variant="ghost" size="sm" onClick={skipRules} disabled={accepting}>Not now</ClButton>
+                        <ClButton type="button" variant="ghost" size="sm" onClick={skipRules} disabled={accepting}>{t('Not now')}</ClButton>
                         <span className="dlg-focus-slot" ref={rulesRef}>
                             <ClButton type="submit" size="sm" className={accepting ? 'dlg-busy' : undefined}>
                                 <BusyLabel busy={accepting}>{copy.RULES_ACCEPT}</BusyLabel>
@@ -307,25 +315,25 @@ export const InvitePreviewModal: React.FC<InvitePreviewModalProps> = ({
     // ── waiting for a moderator (or their answer) ──
     if (live) {
         return (
-            <ClModal open={!closing} onClose={handleClose} width={420} overlayStyle={OVERLAY} label={live.declined ? 'Request declined' : 'Waiting for approval'} cardClassName="dlg-card dlg-card--srv">
+            <ClModal open={!closing} onClose={handleClose} width={420} overlayStyle={OVERLAY} label={live.declined ? t('Request declined') : t('Waiting for approval')} cardClassName="dlg-card dlg-card--srv">
                 <DialogHeader
-                    icon={<Hourglass size={18} strokeWidth={2.2} />}
+                    icon={live.declined ? <DoorClosed size={18} strokeWidth={2.2} /> : <Hourglass size={18} strokeWidth={2.2} />}
                     title={live.declined ? copy.deniedTitle(live.serverName) : copy.waitingTitle}
                 />
                 <DialogBody>
                     <div role="status" aria-live="polite" data-testid="join-waiting">
                         <DialogStack tight>
                             <DialogText>{live.declined ? copy.DENIED_LEAD : copy.waitingLead(live.serverName)}</DialogText>
-                            <div className="dlg-help">{live.declined ? copy.DENIED_FOOT : copy.WAITING_FOOT}</div>
+                            <div className="dlg-help">{live.declined ? copy.deniedFoot(live.decidedAt, shownAt) : copy.WAITING_FOOT}</div>
                         </DialogStack>
                     </div>
                 </DialogBody>
                 <DialogFooter>
                     {live.declined
-                        ? <span className="dlg-focus-slot" ref={waitRef}><ClButton type="button" size="sm" onClick={handleClose}>Close</ClButton></span>
+                        ? <span className="dlg-focus-slot" ref={waitRef}><ClButton type="button" size="sm" onClick={handleClose}>{t('Close')}</ClButton></span>
                         : <>
-                            <ClButton type="button" variant="ghost" size="sm" onClick={() => void cancelRequest()} disabled={cancelling}>Cancel my request</ClButton>
-                            <span className="dlg-focus-slot" ref={waitRef}><ClButton type="button" size="sm" onClick={handleClose}>Close</ClButton></span>
+                            <ClButton type="button" variant="ghost" size="sm" onClick={() => void cancelRequest()} disabled={cancelling}>{t('Cancel my request')}</ClButton>
+                            <span className="dlg-focus-slot" ref={waitRef}><ClButton type="button" size="sm" onClick={handleClose}>{t('Close')}</ClButton></span>
                         </>}
                 </DialogFooter>
             </ClModal>
@@ -335,11 +343,11 @@ export const InvitePreviewModal: React.FC<InvitePreviewModalProps> = ({
     // ── the link (+ only) ──
     if (!code) {
         return (
-            <ClModal open={!closing} onClose={handleClose} width={420} overlayStyle={OVERLAY} label="Join a Server" cardClassName="dlg-card dlg-card--srv">
-                <DialogHeader icon={<Link size={18} strokeWidth={2.2} />} title="Join a Server" subtitle="Paste an invite link or code" />
+            <ClModal open={!closing} onClose={handleClose} width={420} overlayStyle={OVERLAY} label={t('Join a Server')} cardClassName="dlg-card dlg-card--srv">
+                <DialogHeader icon={<Link size={18} strokeWidth={2.2} />} title={t('Join a Server')} subtitle={t('Paste an invite link or code')} />
                 <DialogForm onSubmit={submitDraft}>
                     <DialogBody>
-                        <DialogField label="Invite link or code" htmlFor={linkId} error={draftError} errorId={linkErrId}>
+                        <DialogField label={t('Invite link or code')} htmlFor={linkId} error={draftError} errorId={linkErrId}>
                             <ClInput
                                 id={linkId}
                                 autoFocus
@@ -353,9 +361,9 @@ export const InvitePreviewModal: React.FC<InvitePreviewModalProps> = ({
                             />
                         </DialogField>
                     </DialogBody>
-                    <DialogFooter hint="A full link or just the code">
-                        <ClButton type="button" variant="ghost" size="sm" onClick={handleClose}>Cancel</ClButton>
-                        <ClButton type="submit" size="sm" disabled={!draft.trim()}>Continue</ClButton>
+                    <DialogFooter hint={t('A full link or just the code')}>
+                        <ClButton type="button" variant="ghost" size="sm" onClick={handleClose}>{t('Cancel')}</ClButton>
+                        <ClButton type="submit" size="sm" disabled={!draft.trim()}>{t('Continue')}</ClButton>
                     </DialogFooter>
                 </DialogForm>
             </ClModal>
@@ -363,27 +371,27 @@ export const InvitePreviewModal: React.FC<InvitePreviewModalProps> = ({
     }
 
     // ── the preview ──
-    const title = arrival ? "Welcome — you've been invited" : "You've been invited";
-    const subtitle = state === 'loading' ? 'Checking the invite…'
-        : state === 'invalid' ? 'This invite is no longer valid.'
-        : dead ? "We couldn't load this invite."
-        : joined ? 'It’s already in your server list.'
-        : 'Review the server, then join.';
+    const title = arrival ? t('Welcome — you\'ve been invited') : t('You\'ve been invited');
+    const subtitle = state === 'loading' ? t('Checking the invite…')
+        : state === 'invalid' ? t('This invite is no longer valid.')
+        : dead ? t('We couldn\'t load this invite.')
+        : joined ? t('It’s already in your server list.')
+        : t('Review the server, then join.');
     // From +, the way out of the preview is back to the link (Escape still closes); from a link it is Cancel.
     const leave = pasted
-        ? <ClButton type="button" variant="ghost" size="sm" onClick={backToLink} disabled={joining}>Back</ClButton>
-        : <ClButton type="button" variant="ghost" size="sm" onClick={handleClose} disabled={joining}>{arrival ? 'Not now' : 'Cancel'}</ClButton>;
+        ? <ClButton type="button" variant="ghost" size="sm" onClick={backToLink} disabled={joining}>{t('Back')}</ClButton>
+        : <ClButton type="button" variant="ghost" size="sm" onClick={handleClose} disabled={joining}>{(arrival ? t('Not now') : t('Cancel'))}</ClButton>;
 
     let footer: React.ReactNode;
     if (state === 'invalid') {
         footer = pasted
             ? <>
-                <ClButton type="button" variant="ghost" size="sm" onClick={handleClose}>Close</ClButton>
-                <span className="dlg-focus-slot" ref={primaryRef}><ClButton type="button" size="sm" onClick={backToLink}>Use a different link</ClButton></span>
+                <ClButton type="button" variant="ghost" size="sm" onClick={handleClose}>{t('Close')}</ClButton>
+                <span className="dlg-focus-slot" ref={primaryRef}><ClButton type="button" size="sm" onClick={backToLink}>{t('Use a different link')}</ClButton></span>
             </>
             : (
                 <span className="dlg-focus-slot" ref={primaryRef}>
-                    <ClButton type="button" size="sm" onClick={handleClose}>Close</ClButton>
+                    <ClButton type="button" size="sm" onClick={handleClose}>{t('Close')}</ClButton>
                 </span>
             );
     } else if (dead) {
@@ -392,18 +400,18 @@ export const InvitePreviewModal: React.FC<InvitePreviewModalProps> = ({
         // a dead end. Not offered for 'invalid': that's a real 404/400.
         footer = (
             <>
-                {pasted ? leave : <ClButton type="button" variant="ghost" size="sm" onClick={handleClose}>Close</ClButton>}
+                {pasted ? leave : <ClButton type="button" variant="ghost" size="sm" onClick={handleClose}>{t('Close')}</ClButton>}
                 <span className="dlg-focus-slot" ref={primaryRef}>
-                    <ClButton type="button" size="sm" onClick={reload}>Try again</ClButton>
+                    <ClButton type="button" size="sm" onClick={reload}>{t('Try again')}</ClButton>
                 </span>
             </>
         );
     } else if (joined && preview) {
         footer = (
             <>
-                {pasted ? leave : <ClButton type="button" variant="ghost" size="sm" onClick={handleClose}>Cancel</ClButton>}
+                {pasted ? leave : <ClButton type="button" variant="ghost" size="sm" onClick={handleClose}>{t('Cancel')}</ClButton>}
                 <span className="dlg-focus-slot" ref={primaryRef}>
-                    <ClButton type="button" size="sm" onClick={() => { onJoin(preview.server_id, preview.server_name); handleClose(); }}>Go to server</ClButton>
+                    <ClButton type="button" size="sm" onClick={() => { onJoin(preview.server_id, preview.server_name); handleClose(); }}>{t('Go to server')}</ClButton>
                 </span>
             </>
         );
@@ -413,7 +421,7 @@ export const InvitePreviewModal: React.FC<InvitePreviewModalProps> = ({
                 {leave}
                 <span className="dlg-focus-slot" ref={primaryRef}>
                     <ClButton type="submit" size="sm" disabled={!ready || !token} className={joining ? 'dlg-busy' : undefined}>
-                        <BusyLabel busy={joining}>Join server</BusyLabel>
+                        <BusyLabel busy={joining}>{t('Join server')}</BusyLabel>
                     </ClButton>
                 </span>
             </Arrive>
@@ -425,18 +433,18 @@ export const InvitePreviewModal: React.FC<InvitePreviewModalProps> = ({
         const remind = () => {
             const delay = reminderDelayMs(refusal.remindAt, Date.now());
             // A LOCAL reminder (no server involved): it lasts while the app is open, and the invite stays in the person's own hands.
-            setTimeout(() => toast.push({ kind: 'info', title: 'Your invite', message: `You can try the invite to ${preview?.server_name ?? 'this server'} again now.`, durationMs: 0 }), delay);
-            toast.push({ kind: 'info', message: 'We’ll remind you.' });
+            setTimeout(() => toast.push({ kind: 'info', title: t('Your invite'), message: t('You can try the invite to {count} again now.', { count: preview?.server_name ?? 'this server' }), durationMs: 0 }), delay);
+            toast.push({ kind: 'info', message: t('We’ll remind you.') });
             handleClose();
         };
         footer = (
             <>
-                <ClButton type="button" variant={refusal.actions.length === 1 ? undefined : 'ghost'} size="sm" onClick={handleClose}>Close</ClButton>
+                <ClButton type="button" variant={refusal.actions.length === 1 ? undefined : 'ghost'} size="sm" onClick={handleClose}>{t('Close')}</ClButton>
                 {refusal.actions.includes('remind') && (
-                    <span className="dlg-focus-slot" ref={primaryRef}><ClButton type="button" size="sm" onClick={remind}>{refusal.code === 'JOIN_PAUSED' ? 'Remind me in an hour' : 'Remind me then'}</ClButton></span>
+                    <span className="dlg-focus-slot" ref={primaryRef}><ClButton type="button" size="sm" onClick={remind}>{(refusal.code === 'JOIN_PAUSED' ? t('Remind me in an hour') : t('Remind me then'))}</ClButton></span>
                 )}
                 {refusal.actions.includes('retry') && (
-                    <span className="dlg-focus-slot" ref={primaryRef}><ClButton type="button" size="sm" onClick={() => void handleJoin()}>I’ve verified it</ClButton></span>
+                    <span className="dlg-focus-slot" ref={primaryRef}><ClButton type="button" size="sm" onClick={() => void handleJoin()}>{t('I’ve verified it')}</ClButton></span>
                 )}
                 {refusal.actions.includes('appeal') && preview && refusal.caseNumber != null && (
                     <AppealButton appealable serverId={preview.server_id} serverName={preview.server_name} caseNumber={refusal.caseNumber} />
@@ -450,12 +458,12 @@ export const InvitePreviewModal: React.FC<InvitePreviewModalProps> = ({
         : null;
 
     return (
-        <ClModal open={!closing} onClose={handleClose} width={420} overlayStyle={OVERLAY} label="Server invite" cardClassName="dlg-card dlg-card--srv">
+        <ClModal open={!closing} onClose={handleClose} width={420} overlayStyle={OVERLAY} label={t('Server invite')} cardClassName="dlg-card dlg-card--srv">
             <DialogHeader icon={<MailOpen size={18} strokeWidth={2.2} />} title={title} subtitle={subtitle} />
             <DialogForm onSubmit={() => { if (ready && !joined) void handleJoin(); }}>
                 <DialogBody>
                     {state === 'loading' ? (
-                        <div className="dlg-srv" aria-busy="true" aria-label="Checking the invite">
+                        <div className="dlg-srv" aria-busy="true" aria-label={t('Checking the invite')}>
                             <div className="dlg-skel" style={{ width: 64, height: 64, borderRadius: 16, flex: 'none' }} />
                             <div className="dlg-srv-text" style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 8 }}>
                                 <div className="dlg-skel" style={{ height: 16, width: '70%' }} />
@@ -468,11 +476,11 @@ export const InvitePreviewModal: React.FC<InvitePreviewModalProps> = ({
                                 <ServerCrash size={26} />
                             </span>
                             <div className="dlg-srv-text">
-                                <div className="dlg-srv-name">{state === 'invalid' ? 'Invite expired' : 'Invite unavailable'}</div>
+                                <div className="dlg-srv-name">{(state === 'invalid' ? t('Invite expired') : t('Invite unavailable'))}</div>
                                 <div className="dlg-srv-desc">
                                     {state === 'invalid'
-                                        ? (pasted ? 'Check the link, or ask the person who sent it for a new one.' : 'Ask the person who sent it for a new link.')
-                                        : 'Could not load invite info. Check your connection and try again.'}
+                                        ? (pasted ? t('Check the link, or ask the person who sent it for a new one.') : t('Ask the person who sent it for a new link.'))
+                                        : t('Could not load invite info. Check your connection and try again.')}
                                 </div>
                             </div>
                         </div>
@@ -498,21 +506,21 @@ export const InvitePreviewModal: React.FC<InvitePreviewModalProps> = ({
                                             )}
                                             <div className="dlg-srv-meta">
                                                 <Users size={13} />
-                                                <span>{preview.member_count.toLocaleString()} member{preview.member_count !== 1 ? 's' : ''}</span>
+                                                <span>{t('{member_count2, plural, one {{member_count} member} other {{member_count} members}}', { member_count: preview.member_count.toLocaleString(), member_count2: preview.member_count })}</span>
                                             </div>
                                         </div>
                                     </div>
                                 </DialogStack>
                             </Arrive>
                             {joined && (
-                                <DialogNote tone="ok" role="status">You&rsquo;re already a member of this server.</DialogNote>
+                                <DialogNote tone="ok" role="status">{t('You’re already a member of this server.')}</DialogNote>
                             )}
                             {refusal ? <JoinStateCard view={refusal} /> : powShown ? <JoinPowCard slow={powSlow} /> : null}
                         </DialogStack>
                     )}
                 </DialogBody>
                 {joinError && <DialogError>{joinError}</DialogError>}
-                <DialogFooter hint={joining ? 'Joining…' : undefined}>{footer}</DialogFooter>
+                <DialogFooter hint={joining ? t('Joining…') : undefined}>{footer}</DialogFooter>
             </DialogForm>
         </ClModal>
     );

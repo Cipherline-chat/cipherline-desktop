@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { readEn } from '../../test-support/enSource';
 
 // Source-level guards (the repo's wiring-test style) for the channel
 // create / edit / delete / drag fixes. They pin the SHAPE that fixed the bugs
 // so a refactor cannot quietly put the old behaviour back.
-const read = (rel: string) => readFileSync(resolve(__dirname, rel), 'utf8');
+const read = (rel: string) => readEn(resolve(__dirname, rel));
 
 describe('ServerChannelList drag end', () => {
     const src = read('./ServerChannelList.tsx');
@@ -24,7 +24,9 @@ describe('ServerChannelList drag end', () => {
         expect(onDragOver).not.toContain('setLocalChannels');
         // Layout-aware successor of channelCollisionDetection (layoutDrop.ts):
         // the sentinel still wins when the pointer is inside it.
-        expect(src).toContain('collisionDetection={layoutCollisionDetection}');
+        // A dragged category may also land beside an uncategorized top-level item.
+        expect(src).toContain('collisionDetection={collisionDetection}');
+        expect(src).toContain('makeLayoutCollisionDetection(id => topLeaves.has(id))');
     });
 
     it('saves through the layout endpoint and rolls back with a toast on refusal', () => {

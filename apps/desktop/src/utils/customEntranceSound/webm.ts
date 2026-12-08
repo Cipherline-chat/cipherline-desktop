@@ -15,6 +15,21 @@
  *                           Audio { 48000.0 Hz, 1 channel } } }
  *     Cluster { Timecode 0, SimpleBlock* (track 1, keyframe, int16 ms offset) }
  *   }
+ *
+ * Long recordings (voice notes, up to 10 minutes): a SimpleBlock's timecode is
+ * an int16 RELATIVE to its Cluster, so one Cluster holds at most 32.767 s.
+ * With `clusterMs` set, a new Cluster starts whenever the next packet would sit
+ * `clusterMs` or more after the current Cluster's start (each Cluster's
+ * Timecode is its first packet's absolute ms), and Cues (one CuePoint per
+ * Cluster) are written between Tracks and the first Cluster so a player can
+ * seek straight to a Cluster instead of scanning:
+ *
+ *     Segment { Info, Tracks, Cues { CuePoint { CueTime, CueTrackPositions {
+ *               CueTrack 1, CueClusterPosition } }* }, Cluster* }
+ *
+ * Without `clusterMs` the output is exactly the single-Cluster layout above,
+ * byte for byte (custom entrance sounds depend on that: their content id is a
+ * hash of these bytes).
  */
 
 export interface OpusPacket {
@@ -101,10 +116,20 @@ export interface MuxInput {
     /** OpusHead from the encoder's decoderConfig.description, if it gave one. */
     opusHead?: Uint8Array | null;
     durationMs: number;
+    /**
+     * Split into Clusters of at most this many ms (1..32767) and write Cues.
+     * Omitted: ONE Cluster (a packet more than 32.767 s in throws), no Cues: the
+     * entrance-sound layout, unchanged.
+     */
+    clusterMs?: number;
 }
 
-export function muxOpusWebm({ packets, opusHead, durationMs }: MuxInput): Uint8Array {
+/** The longest a Cluster may span: SimpleBlock timecodes are int16 ms relative to it. */
+export const MAX_CLUSTER_MS = 32_767;
+
+export function muxOpusWebm({ packets, opusHead, durationMs, clusterMs }: MuxInput): Uint8Array {
     if (packets.length === 0) throw new Error('no packets');
+    if (clusterMs !== undefined && !(Number.isInteger(clusterMs) && clusterMs >= 1 && clusterMs <= MAX_CLUSTER_MS)) throw new Error('bad clusterMs');
     const head = opusHead && opusHeadPreSkip(opusHead) !== null ? opusHead : buildOpusHead(DEFAULT_OPUS_PRE_SKIP);
     const preSkip = opusHeadPreSkip(head) ?? DEFAULT_OPUS_PRE_SKIP;
 
@@ -129,15 +154,57 @@ export function muxOpusWebm({ packets, opusHead, durationMs }: MuxInput): Uint8A
         el(0xe1, kids(el(0xb5, float64(48_000)), el(0x9f, uint(1)))),
     )));
     const t0 = packets[0].timestampUs;
-    const blocks = packets.map(p => {
-        const relMs = Math.round((p.timestampUs - t0) / 1000);
-        if (relMs < -32768 || relMs > 32767) throw new Error('clip too long for one cluster');
+    const block = (p: OpusPacket, relMs: number) => {
         const hdr = new Uint8Array(4);
         hdr[0] = 0x81;                                  // track 1 (vint)
         new DataView(hdr.buffer).setInt16(1, relMs, false);
         hdr[3] = 0x80;                                  // keyframe (every Opus packet is)
         return el(0xa3, concat([hdr, p.data]));
-    });
-    const cluster = el(0x1f43b675, kids(el(0xe7, uint(0)), ...blocks));
-    return concat([ebml, el(0x18538067, kids(info, tracks, cluster))]);
+    };
+    if (clusterMs === undefined) {
+        const blocks = packets.map(p => {
+            const relMs = Math.round((p.timestampUs - t0) / 1000);
+            if (relMs < -32768 || relMs > 32767) throw new Error('clip too long for one cluster');
+            return block(p, relMs);
+        });
+        const cluster = el(0x1f43b675, kids(el(0xe7, uint(0)), ...blocks));
+        return concat([ebml, el(0x18538067, kids(info, tracks, cluster))]);
+    }
+
+    // ── Several Clusters + Cues ─────────────────────────────────────────────
+    const clusters: { timecode: number; bytes: Uint8Array }[] = [];
+    let start = -1;
+    let blocks: Uint8Array[] = [];
+    const close = () => { if (blocks.length) clusters.push({ timecode: start, bytes: el(0x1f43b675, kids(el(0xe7, uint(start)), ...blocks)) }); };
+    for (const p of packets) {
+        const absMs = Math.round((p.timestampUs - t0) / 1000);
+        if (absMs < 0) throw new Error('packets out of order');
+        if (start < 0 || absMs - start >= clusterMs) { close(); start = absMs; blocks = []; }
+        blocks.push(block(p, absMs - start));
+    }
+    close();
+    // CueClusterPosition is relative to the Segment's data start, and the Cues
+    // sit BEFORE the Clusters, so their own size moves every position: iterate
+    // until the size stops changing (positions only grow, so this settles in a
+    // couple of rounds).
+    const headerLen = info.length + tracks.length;
+    const buildCues = (cuesLen: number) => {
+        let pos = headerLen + cuesLen;
+        const points = clusters.map(c => {
+            const point = el(0xbb, kids(
+                el(0xb3, uint(c.timecode)),
+                el(0xb7, kids(el(0xf7, uint(1)), el(0xf1, uint(pos)))),
+            ));
+            pos += c.bytes.length;
+            return point;
+        });
+        return el(0x1c53bb6b, kids(...points));
+    };
+    let cues = buildCues(0);
+    for (let i = 0; i < 8; i++) {
+        const next = buildCues(cues.length);
+        if (next.length === cues.length) { cues = next; break; }
+        cues = next;
+    }
+    return concat([ebml, el(0x18538067, kids(info, tracks, cues, ...clusters.map(c => c.bytes)))]);
 }

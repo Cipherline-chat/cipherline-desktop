@@ -17,6 +17,7 @@ import {
     toPickerPeople, buildPickerSections, flattenSections, moveHighlight, pickerKeyIntent,
     type PickerPerson, type PickerStatusEntry,
 } from '../utils/peoplePicker';
+import { t } from '../i18n';
 
 export interface StartGroupPerson {
     user_id: string;
@@ -185,8 +186,8 @@ export const StartDMModal: React.FC<StartDMModalProps> = ({
             const status = err?.response?.status;
             setOpenError(
                 status === 403
-                    ? `You can't message ${friend.username} right now — you need to be friends with each other.`
-                    : `Couldn't open your chat with ${friend.username}. Check your connection and try again.`,
+                    ? t('You can\'t message {username} right now — you need to be friends with each other.', { username: friend.username })
+                    : t('Couldn\'t open your chat with {username}. Check your connection and try again.', { username: friend.username }),
             );
         }
     };
@@ -257,24 +258,24 @@ export const StartDMModal: React.FC<StartDMModalProps> = ({
         <PickerEmptyState
             tone="error"
             icon={<WifiOff size={24} />}
-            title="Couldn't load your friends"
-            body="Check your connection, then try again."
-            action={<ClButton variant="ghost" size="sm" onClick={reload}>Try again</ClButton>}
+            title={t('Couldn\'t load your friends')}
+            body={t('Check your connection, then try again.')}
+            action={<ClButton variant="ghost" size="sm" onClick={reload}>{t('Try again')}</ClButton>}
         />
     );
     else if (noFriends) placeholder = (
         <PickerEmptyState
             icon={<Users size={24} />}
-            title="No friends yet"
-            body="You can message anyone who's accepted your friend request — that's how Cipherline keeps strangers out of your inbox."
+            title={t('No friends yet')}
+            body={t('You can message anyone who\'s accepted your friend request — that\'s how Cipherline keeps strangers out of your inbox.')}
         />
     );
     else if (noResults) placeholder = (
         <PickerEmptyState
             icon={<SearchX size={24} />}
-            title={<>No friends match “{search.trim()}”</>}
-            body="You can only message friends. Check the spelling, or send them a friend request first."
-            action={<ClButton variant="ghost" size="sm" onClick={openAddFriend}><UserPlus size={15} />Add a friend</ClButton>}
+            title={<>{t('No friends match “{search}”', { search: search.trim() })}</>}
+            body={t('You can only message friends. Check the spelling, or send them a friend request first.')}
+            action={<ClButton variant="ghost" size="sm" onClick={openAddFriend}><UserPlus size={15} />{t('Add a friend')}</ClButton>}
         />
     );
 
@@ -283,22 +284,20 @@ export const StartDMModal: React.FC<StartDMModalProps> = ({
     // to group with, or the host did not wire it). Right: Cancel + Open chat.
     const groupLink = onStartGroup && !noFriends ? (
         <button type="button" className="dlg-foot-link" onClick={startGroup} disabled={!!openingId}>
-            <Users size={14} />Start a group chat
-        </button>
+            <Users size={14} />{t('Start a group chat')}</button>
     ) : null;
 
     const primaryButton = noFriends ? (
-        <ClButton size="sm" onClick={openAddFriend}><UserPlus size={15} />Add a friend</ClButton>
+        <ClButton size="sm" onClick={openAddFriend}><UserPlus size={15} />{t('Add a friend')}</ClButton>
     ) : (
         <ClButton
             size="sm"
             onClick={runPrimary}
             disabled={!picked}
             loading={!!openingId && openingId === picked?.user_id}
-            tooltip={!picked ? 'Pick a friend first' : undefined}
+            tooltip={!picked ? t('Pick a friend first') : undefined}
         >
-            Open chat
-            {picked && <ArrowRight size={15} strokeWidth={2.6} />}
+            {t('Open chat')}{picked && <ArrowRight size={15} strokeWidth={2.6} />}
         </ClButton>
     );
 
@@ -310,13 +309,13 @@ export const StartDMModal: React.FC<StartDMModalProps> = ({
                 open={!closing}
                 onClose={handleClose}
                 width={480}
-                label="New message"
+                label={t('New message')}
                 cardClassName="dlg-card"
             >
                 <DialogHeader
                     icon={<MessageSquarePlus size={19} strokeWidth={2.2} />}
-                    title="New message"
-                    subtitle="Pick a friend to message."
+                    title={t('New message')}
+                    subtitle={t('Pick a friend to message.')}
                 />
                 <DialogBody>
                     <PeopleSearchField
@@ -325,21 +324,20 @@ export const StartDMModal: React.FC<StartDMModalProps> = ({
                         query={search}
                         onQueryChange={(v) => updateSearch(v)}
                         onKeyDown={onKeyDown}
-                        placeholder="Search friends"
-                        ariaLabel="Search friends"
+                        placeholder={t('Search friends')}
+                        ariaLabel={t('Search friends')}
                         listboxId={listboxId}
                         activeDescendant={activeDescendant}
                         describedBy={hintId}
                         disabled={false}
                     />
                     <span id={hintId} className="sr-only">
-                        Up and down arrows move through your friends. Enter opens a chat with the highlighted friend.
-                    </span>
+                        {t('Up and down arrows move through your friends. Enter opens a chat with the highlighted friend.')}</span>
                     {egg && <div className="text-[12px] font-bold text-cl-lume-text mx-1 mt-2">{egg}</div>}
 
                     <PeopleListbox
                         id={listboxId}
-                        label="Friends"
+                        label={t('Friends')}
                         sections={sections}
                         highlightedId={highlightedId}
                         scrollSignal={scrollSignal}
@@ -360,7 +358,7 @@ export const StartDMModal: React.FC<StartDMModalProps> = ({
                 </DialogBody>
                 {openError && <DialogError>{openError}</DialogError>}
                 <DialogFooter hint={groupLink}>
-                    <ClButton variant="ghost" size="sm" onClick={handleClose}>Cancel</ClButton>
+                    <ClButton variant="ghost" size="sm" onClick={handleClose}>{t('Cancel')}</ClButton>
                     {primaryButton}
                 </DialogFooter>
             </ClModal>

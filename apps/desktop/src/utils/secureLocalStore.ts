@@ -65,6 +65,7 @@ import {
     STORE_LOAD_RETRY_DELAYS_MS, StoreLoadStageError, classifyStoreLoadError, storeErrorName,
     type StoreLoadFailureInfo,
 } from './storeLoadRetry';
+import * as i18n from '../i18n';
 
 /**
  * What the boot-time load went through, for diagnostics. Labels only: a stage,
@@ -1552,7 +1553,7 @@ class SecureLocalStore {
             // null for a blob file overwritten with other bytes): nothing to
             // decrypt, and nothing that may be written over either.
             if (!isKvRecordShape(value)) {
-                unreadable.set(String(key), new DOMException('Stored value is not a record', MALFORMED_RECORD));
+                unreadable.set(String(key), new DOMException(i18n.t('Stored value is not a record'), MALFORMED_RECORD));
                 return;
             }
             records.set(String(key), value);

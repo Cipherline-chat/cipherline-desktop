@@ -20,6 +20,7 @@
  * toPlainText never show a size.
  */
 import { isMessageSize, type MessageSize } from '@cipherline/shared';
+import { t } from '../../i18n';
 
 export interface SizeOption {
     /** null = normal (no `size` field on the wire). */
@@ -30,9 +31,9 @@ export interface SizeOption {
 }
 
 export const SIZE_OPTIONS: readonly SizeOption[] = [
-    { id: 'small', label: 'Small', hint: 'A little quieter', scale: 0.875 },
-    { id: null, label: 'Normal', hint: 'The usual size', scale: 1 },
-    { id: 'large', label: 'Large', hint: 'Bigger, never huge', scale: 1.5 },
+    { id: 'small', get label() { return t('Small'); }, get hint() { return t('A little quieter'); }, scale: 0.875 },
+    { id: null, get label() { return t('Normal'); }, get hint() { return t('The usual size'); }, scale: 1 },
+    { id: 'large', get label() { return t('Large'); }, get hint() { return t('Bigger, never huge'); }, scale: 1.5 },
 ];
 
 /**

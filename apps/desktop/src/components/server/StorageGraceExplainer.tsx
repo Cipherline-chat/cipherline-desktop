@@ -8,6 +8,7 @@ import { HardDrive } from 'lucide-react';
 import { formatBytes, SERVER_STORAGE_GRACE_DAYS, FREE_OWNER_STORAGE_BYTES } from '@cipherline/shared';
 import { ClModal } from '../cl';
 import { ClButton } from '../ClButton';
+import { t } from '../../i18n';
 
 export const STORAGE_GRACE_EXPLAINER_POINTS: readonly string[] = (() => {
     const free = formatBytes(FREE_OWNER_STORAGE_BYTES);
@@ -21,18 +22,17 @@ export const STORAGE_GRACE_EXPLAINER_POINTS: readonly string[] = (() => {
 })();
 
 export const StorageGraceExplainer: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => (
-    <ClModal open={open} onClose={onClose} width={460} label="How server storage works" overlayStyle={{ zIndex: 1100 }}>
+    <ClModal open={open} onClose={onClose} width={460} label={t('How server storage works')} overlayStyle={{ zIndex: 1100 }}>
         <div className="flex items-center gap-2.5 mb-3">
             <HardDrive size={18} style={{ color: 'var(--cl-lume-text)' }} />
             <h2 className="m-0 text-[17px] font-semibold text-cl-text" style={{ fontFamily: 'var(--cl-font-display)' }}>
-                How server storage works
-            </h2>
+                {t('How server storage works')}</h2>
         </div>
         <ul className="m-0 pl-4 space-y-2 text-[13px] leading-relaxed text-cl-muted list-disc">
             {STORAGE_GRACE_EXPLAINER_POINTS.map(p => <li key={p}>{p}</li>)}
         </ul>
         <div className="flex justify-end mt-4">
-            <ClButton type="button" variant="primary" onClick={onClose}>Got it</ClButton>
+            <ClButton type="button" variant="primary" onClick={onClose}>{t('Got it')}</ClButton>
         </div>
     </ClModal>
 );

@@ -13,6 +13,7 @@ import { isCheckableImage } from './uploadGate';
 import { reportClassifierUnavailable } from './settings';
 import type { ExplicitLabel } from '@cipherline/shared';
 import { EXPLICIT_IDENTITY_IMAGE_REFUSAL, explicitAssetRefusal, isSharedAssetExplicit, labelFor, type AssetNoun } from './sharedAssets';
+import { tDynamic } from '../../i18n';
 
 /** Never hold an upload hostage to a slow first model load; each file gets this long to be scored. */
 export const SHARED_ASSET_CHECK_TIMEOUT_MS = 20_000;
@@ -60,7 +61,7 @@ export async function assertSharedAssetAllowed(
 /** Thrown by assertIdentityImageAllowed; its message is the calm refusal shown to the person. */
 export class ExplicitImageError extends Error {
     readonly code = 'explicit_image';
-    constructor() { super(EXPLICIT_IDENTITY_IMAGE_REFUSAL); this.name = 'ExplicitImageError'; }
+    constructor() { super(tDynamic(EXPLICIT_IDENTITY_IMAGE_REFUSAL)); this.name = 'ExplicitImageError'; }
 }
 
 /**
@@ -136,4 +137,13 @@ export function explicitLabelForKey(
     keyMemo.set(key, p);
     if (keyMemo.size > 500) keyMemo.delete(keyMemo.keys().next().value as string);
     return p;
+}
+
+/**
+ * Start loading the model ahead of a likely send (the sticker picker just opened), so the first label of the session does not pay the cold
+ * load on the send itself (measured: ~0.4-0.6 s on WASM, ~2.5-4 s on the CPU fallback; harness/sticker-send-bench.mjs). Sender side only,
+ * like everything in this file. Best effort: never throws, and the worker still stops itself after its idle spell.
+ */
+export function warmSendClassifier(classify: Pick<ClassifierClient, 'warm'> = explicitClassifier): void {
+    try { void classify.warm().catch(() => undefined); } catch { /* best effort */ }
 }

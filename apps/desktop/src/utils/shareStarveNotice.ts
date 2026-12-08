@@ -11,6 +11,7 @@
  */
 import type { ForegroundDiag } from './foregroundInfo';
 import { isForegroundUnavailable } from './foregroundInfo';
+import { t } from '../i18n';
 
 /** Windows notification states that mean "something is using the display fullscreen-style". */
 const FULLSCREEN_STATES = new Set(['QUNS_BUSY', 'QUNS_RUNNING_D3D_FULL_SCREEN', 'QUNS_PRESENTATION_MODE']);
@@ -30,5 +31,5 @@ export function starveNotice(fg: ForegroundDiag | null, keptAlive: boolean): str
     const meanwhile = keptAlive
         ? 'Cipherline keeps the stream running with your last picture until Windows starts sending again.'
         : 'Viewers keep seeing your last picture until it does.';
-    return `A full-screen program is in front and Windows has stopped giving Cipherline new pictures of your screen. ${meanwhile} Sharing that program’s window instead of the whole screen can avoid this.`;
+    return t('A full-screen program is in front and Windows has stopped giving Cipherline new pictures of your screen. {meanwhile} Sharing that program’s window instead of the whole screen can avoid this.', { meanwhile });
 }

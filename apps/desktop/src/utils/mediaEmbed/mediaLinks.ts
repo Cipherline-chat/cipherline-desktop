@@ -14,6 +14,7 @@
  * one table, so they cannot drift apart silently.
  */
 import { safeDisplayFilename } from '../fileSafety';
+import { t } from '../../i18n';
 
 export type ClipProvider = 'medal' | 'streamable' | 'imgur' | 'tenor' | 'giphy';
 
@@ -25,9 +26,9 @@ export interface ClipLink {
 }
 
 export const CLIP_PROVIDER_LABEL: Record<ClipProvider, string> = {
-    medal: 'Medal',
-    streamable: 'Streamable',
-    imgur: 'Imgur',
+    get medal() { return t('Medal'); },
+    get streamable() { return t('Streamable'); },
+    get imgur() { return t('Imgur'); },
     tenor: 'Tenor',
     giphy: 'GIPHY',
 };

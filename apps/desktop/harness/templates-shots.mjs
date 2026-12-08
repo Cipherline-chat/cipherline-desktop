@@ -32,18 +32,18 @@ try {
             await go('picker');
             await fits('.mcard', 'picker');
             const cards = await page.locator('button.tpl-card').count();
-            check(cards === 14, `picker shows Blank + 12 templates + the Discord template import (${cards})`);
+            check(cards === 7, `picker shows the Discord template import, Blank + the 5 short-list templates (${cards})`);
             await page.locator('button.tpl-card').first().focus();
             await page.keyboard.press('ArrowRight');
             const second = await page.evaluate(() => document.activeElement?.getAttribute('data-testid'));
-            check(second === 'tpl-gaming', `arrow keys move between cards (focus on ${second})`);
+            check(second === 'tpl-blank', `arrow keys move between cards (focus on ${second})`);
             await shot('picker');
 
             // ---- the picker as the owner sees it: no job runner (so Friends hangout + the two community templates), and the desktop's Discord import
             await go('picker', '&runner=off&guild=1');
             await fits('.mcard', 'picker (runner off)');
             const ids = await page.locator('button.tpl-card').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
-            check(JSON.stringify(ids) === JSON.stringify(['tpl-blank', 'tpl-friends', 'tpl-community', 'tpl-private-community', 'tpl-discord-template', 'import-discord-server']), `runner off: the six starts in order (${ids.join(', ')})`);
+            check(JSON.stringify(ids) === JSON.stringify(['import-discord-server', 'tpl-discord-template', 'tpl-blank', 'tpl-friends', 'tpl-community', 'tpl-private-community']), `runner off: the six starts in order (${ids.join(', ')})`);
             // rows: [top, [heights]] in order; every row full (no orphan card) and one height per row
             const rows = await page.locator('button.tpl-card').evaluateAll((els) => {
                 const by = new Map();

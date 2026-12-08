@@ -18,6 +18,7 @@ import { PickDeviceDialog } from './MoveHistoryCard';
 import { OwnTransferHost, useOwnControlSender } from './OwnTransferHost';
 import { NearGatePrompt } from './NearGatePrompt';
 import '../../styles/near.css';
+import * as i18n from '../../i18n';
 
 /** What the bridge can do: Pause / Resume only when the host exposes them (contract 11.9); never faked. */
 // eslint-disable-next-line react-refresh/only-export-components -- co-located helper export; splitting the file would only affect dev Fast Refresh, not runtime behaviour
@@ -79,7 +80,7 @@ const NearTransferHostInner: React.FC<NearTransferHostProps> = ({ portFor, now =
             rememberAskedDevice(row.name);
             await requestOwnTransfer(window.electronAPI, row, deviceId);
             closeOwnTransferPicker(true);
-        } catch (e) { setPickErr(bridgeMessage(e, 'Couldn’t ask that device. Try again.')); } finally { setAsking(false); }
+        } catch (e) { setPickErr(bridgeMessage(e, i18n.t('Couldn’t ask that device. Try again.'))); } finally { setAsking(false); }
     }, [deviceId]);
     const runner = getTransferRunner();
     const run = useSyncExternalStore(runner.subscribe, runner.getSnapshot, runner.getSnapshot);

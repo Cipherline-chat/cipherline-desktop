@@ -54,6 +54,7 @@ import { aspectOf } from './mediaSize';
 import '../../styles/sender-embeds.css';
 
 import { linkPathLabel, pictureShapeOf, siteLetter, webCardStyleFor, type EmbedLayout, type PictureShape } from './webCardStyle';
+import { t } from '../../i18n';
 
 export type { EmbedLayout } from './webCardStyle';
 
@@ -134,7 +135,7 @@ export const WebEmbedCard: React.FC<WebEmbedCardProps> = ({ embed, layout, onRem
     // A designed picture is not a picture of anything: it does not open.
     const [viewing, setViewing] = useState(false);
     const openable = !noPicture && !embed.thumb?.designed && isLocalPicture(pictureUrl);
-    const pictureProps = openable ? pictureOpenProps(`Enlarge the picture of ${title}`, () => setViewing(true)) : {};
+    const pictureProps = openable ? pictureOpenProps(t('Enlarge the picture of {title}', { title }), () => setViewing(true)) : {};
     const img = (cls: string) => (
         <div className={`cl-se-thumb ${cls}`} style={thumbStyle(cls)} {...pictureProps}>
             {pictureUrl && <img className="cl-se-frame" src={pictureUrl} alt="" draggable={false} decoding="async" />}
@@ -144,7 +145,7 @@ export const WebEmbedCard: React.FC<WebEmbedCardProps> = ({ embed, layout, onRem
         <a className={`cl-se-title cl-se-clamp-${lines}`} href={embed.url} onClick={open} title={embed.url}>{title}</a>
     );
     const remove = onRemove ? (
-        <button type="button" className="cl-se-remove" aria-label="Remove embed" title="Remove embed"
+        <button type="button" className="cl-se-remove" aria-label={t('Remove embed')} title={t('Remove embed')}
             onClick={(e) => { e.stopPropagation(); onRemove(); }}>
             <X />
         </button>

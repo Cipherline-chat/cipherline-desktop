@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Bell, Check, Hash, Plus, Send, ShieldCheck, Volume2 } from 'lucide-react';
 import { themeCssVariables, type Theme } from '../../../theme/themes';
 import '../../../styles/theme-preview.css';
+import { t, tx } from '../../../i18n';
 
 /**
  * The custom theme editor's live preview: a small, static model of the app
@@ -22,70 +23,70 @@ export const CustomThemePreview: React.FC<{ theme: Theme; label?: string; compac
         return vars as React.CSSProperties;
     }, [theme]);
     return (
-        <div className={`ctp${compact ? ' ctp--compact' : ''}`} style={style} role="img" aria-label={label ?? `Preview of ${theme.name}`}>
+        <div className={`ctp${compact ? ' ctp--compact' : ''}`} style={style} role="img" aria-label={label ?? t('Preview of {themeName}', { themeName: theme.name })}>
             <div className="ctp-rail" aria-hidden="true">
                 <span className="ctp-srv ctp-srv--home"><Hash size={12} strokeWidth={3} /></span>
                 <i className="ctp-sep" />
-                <span className="ctp-srv ctp-srv--on">MC</span>
-                <span className="ctp-srv">GN<b className="ctp-badge">3</b></span>
-                <span className="ctp-srv">AR</span>
+                <span className="ctp-srv ctp-srv--on">{t('MC')}</span>
+                <span className="ctp-srv">{tx('GN<b>3</b>', undefined, { b: (chunks) => <b className="ctp-badge">{chunks}</b> })}</span>
+                <span className="ctp-srv">{t('AR')}</span>
                 <span className="ctp-srv ctp-srv--add"><Plus size={12} strokeWidth={3} /></span>
             </div>
             <div className="ctp-list" aria-hidden="true">
-                <div className="ctp-list-head">Maker Collective</div>
-                <div className="ctp-cat">Text</div>
-                <div className="ctp-ch ctp-ch--on"><Hash size={11} />general</div>
-                <div className="ctp-ch ctp-ch--unread"><Hash size={11} />design<b className="ctp-pill">2</b></div>
-                <div className="ctp-ch"><Hash size={11} />random</div>
-                <div className="ctp-cat">Voice</div>
-                <div className="ctp-ch"><Volume2 size={11} />Lounge</div>
-                <div className="ctp-vc"><i className="ctp-av ctp-av--b" />Rui</div>
-                <div className="ctp-leave">Leave server</div>
+                <div className="ctp-list-head">{t('Maker Collective')}</div>
+                <div className="ctp-cat">{t('Text')}</div>
+                <div className="ctp-ch ctp-ch--on"><Hash size={11} />{t('general')}</div>
+                <div className="ctp-ch ctp-ch--unread"><Hash size={11} />{tx('design<b>2</b>', undefined, { b: (chunks) => <b className="ctp-pill">{chunks}</b> })}</div>
+                <div className="ctp-ch"><Hash size={11} />{t('random')}</div>
+                <div className="ctp-cat">{t('Voice')}</div>
+                <div className="ctp-ch"><Volume2 size={11} />{t('Lounge')}</div>
+                <div className="ctp-vc"><i className="ctp-av ctp-av--b" />{t('Rui')}</div>
+                <div className="ctp-leave">{t('Leave server')}</div>
             </div>
             <div className="ctp-chat" aria-hidden="true">
                 <div className="ctp-chat-head">
-                    <Hash size={12} /><b>general</b><span className="ctp-topic">Projects and show-and-tell</span>
+                    <Hash size={12} /><b>{t('general')}</b><span className="ctp-topic">{t('Projects and show-and-tell')}</span>
                     <span className="ctp-head-actions">
-                        <span className="ctp-toggle" title="Notifications"><i /></span>
+                        <span className="ctp-toggle" title={t('Notifications')}><i /></span>
                         <span className="ctp-btn ctp-btn--ghost"><Bell size={10} /></span>
-                        <span className="ctp-btn ctp-btn--primary">Invite</span>
+                        <span className="ctp-btn ctp-btn--primary">{t('Invite')}</span>
                     </span>
                 </div>
                 <div className="ctp-feed">
                     <div className="ctp-msg">
                         <i className="ctp-av ctp-av--a" />
                         <div className="ctp-body">
-                            <div className="ctp-meta"><b className="ctp-name ctp-name--role">Maya</b><span className="ctp-time">Today 9:41</span></div>
-                            <p>New colours are live. Notes at <span className="ctp-link">cipherline.chat/themes</span></p>
+                            <div className="ctp-meta"><b className="ctp-name ctp-name--role">{t('Maya')}</b><span className="ctp-time">{t('Today 9:41')}</span></div>
+                            <p>{tx('New colours are live. Notes at <span>cipherline.chat/themes</span>', undefined, { span: (chunks) => <span className="ctp-link">{chunks}</span> })}</p>
                         </div>
                     </div>
                     <div className="ctp-msg ctp-msg--mention">
                         <i className="ctp-av ctp-av--b" />
                         <div className="ctp-body">
-                            <div className="ctp-meta"><b className="ctp-name">Rui</b><span className="ctp-time">Today 9:43</span></div>
-                            <p><span className="ctp-mention">@you</span> can you check the <code className="ctp-code">palette</code> diff?</p>
-                            <pre className="ctp-pre"><span className="ctp-kw">const</span> theme = <span className="ctp-fn">derive</span>(<span className="ctp-str">'knobs'</span>);</pre>
+                            <div className="ctp-meta"><b className="ctp-name">{t('Rui')}</b><span className="ctp-time">{t('Today 9:43')}</span></div>
+                            <p>{tx('<span>@you</span> can you check the', undefined, { span: (chunks) => <span className="ctp-mention">{chunks}</span> })}{' '}<code className="ctp-code">palette</code> {' '}{t('diff?')}</p>
+                            <pre className="ctp-pre"><span className="ctp-kw">{t('const')}</span> theme = <span className="ctp-fn">{t('derive')}</span>(<span className="ctp-str">{t('\'knobs\'')}</span>);</pre>
                         </div>
                     </div>
                     <div className="ctp-msg">
                         <i className="ctp-av ctp-av--c" />
                         <div className="ctp-body">
-                            <div className="ctp-meta"><b className="ctp-name">You</b><span className="ctp-time">Today 9:44</span></div>
-                            <p>Looks great. Saving it now.</p>
+                            <div className="ctp-meta"><b className="ctp-name">{t('You')}</b><span className="ctp-time">{t('Today 9:44')}</span></div>
+                            <p>{t('Looks great. Saving it now.')}</p>
                         </div>
                     </div>
                 </div>
-                <div className="ctp-composer"><span>Message #general</span><span className="ctp-send"><Send size={10} /></span></div>
-                <div className="ctp-toast"><span className="ctp-toast-ic"><Check size={10} strokeWidth={3} /></span><span><b>Theme saved</b><em>Applied on this device</em></span></div>
+                <div className="ctp-composer"><span>{t('Message #general')}</span><span className="ctp-send"><Send size={10} /></span></div>
+                <div className="ctp-toast"><span className="ctp-toast-ic"><Check size={10} strokeWidth={3} /></span><span><b>{t('Theme saved')}</b><em>{t('Applied on this device')}</em></span></div>
             </div>
             <div className="ctp-members" aria-hidden="true">
-                <div className="ctp-cat">Online — 3</div>
-                <div className="ctp-mem"><i className="ctp-av ctp-av--a"><b className="ctp-dot ctp-dot--ok" /></i><span className="ctp-name--role">Maya</span><ShieldCheck size={11} className="ctp-verified" /></div>
-                <div className="ctp-mem"><i className="ctp-av ctp-av--b"><b className="ctp-dot ctp-dot--idle" /></i><span>Rui</span></div>
-                <div className="ctp-mem"><i className="ctp-av ctp-av--c"><b className="ctp-dot ctp-dot--dnd" /></i><span>You</span></div>
-                <div className="ctp-cat">Offline — 1</div>
-                <div className="ctp-mem ctp-mem--off"><i className="ctp-av ctp-av--d"><b className="ctp-dot ctp-dot--off" /></i><span>Ana</span></div>
-                <div className="ctp-danger-btn">Delete</div>
+                <div className="ctp-cat">{t('Online — 3')}</div>
+                <div className="ctp-mem"><i className="ctp-av ctp-av--a"><b className="ctp-dot ctp-dot--ok" /></i><span className="ctp-name--role">{t('Maya')}</span><ShieldCheck size={11} className="ctp-verified" /></div>
+                <div className="ctp-mem"><i className="ctp-av ctp-av--b"><b className="ctp-dot ctp-dot--idle" /></i><span>{t('Rui')}</span></div>
+                <div className="ctp-mem"><i className="ctp-av ctp-av--c"><b className="ctp-dot ctp-dot--dnd" /></i><span>{t('You')}</span></div>
+                <div className="ctp-cat">{t('Offline — 1')}</div>
+                <div className="ctp-mem ctp-mem--off"><i className="ctp-av ctp-av--d"><b className="ctp-dot ctp-dot--off" /></i><span>{t('Ana')}</span></div>
+                <div className="ctp-danger-btn">{t('Delete')}</div>
             </div>
         </div>
     );

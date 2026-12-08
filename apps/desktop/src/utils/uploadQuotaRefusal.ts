@@ -7,6 +7,7 @@
  *
  * UX only: the server is the enforcement point.
  */
+import { t } from '../i18n';
 export interface UploadQuotaRefusal {
     title: string;
     message: string;
@@ -17,7 +18,7 @@ const GB = 1024 * 1024 * 1024;
 const MB = 1024 * 1024;
 
 const fmt = (bytes: number): string =>
-    bytes >= GB ? `${(bytes / GB).toFixed(bytes >= 10 * GB ? 0 : 1)} GB` : `${Math.max(0, Math.round(bytes / MB))} MB`;
+    bytes >= GB ? t('{value} GB', { value: (bytes / GB).toFixed(bytes >= 10 * GB ? 0 : 1) }) : t('{max} MB', { max: Math.max(0, Math.round(bytes / MB)) });
 
 export function uploadQuotaRefusal(err: unknown): UploadQuotaRefusal | null {
     const r = (err as { response?: { status?: number; data?: Record<string, unknown> } } | null)?.response;
@@ -30,5 +31,5 @@ export function uploadQuotaRefusal(err: unknown): UploadQuotaRefusal | null {
         limit !== null && remaining !== null
             ? `You've used your ${fmt(limit)} upload limit for the last ${days} days (${fmt(remaining)} left). Messages and smaller files still send. Room frees up as older uploads pass ${days} days.`
             : `You've reached your upload limit for the last ${days} days. Messages and smaller files still send.`;
-    return { title: 'Upload limit reached', message: serverText ?? fallback, remainingBytes: remaining };
+    return { title: t('Upload limit reached'), message: serverText ?? fallback, remainingBytes: remaining };
 }

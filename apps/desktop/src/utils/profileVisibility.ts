@@ -11,6 +11,7 @@
  * are not part of these settings.
  */
 import { formatDateTime } from './a11y/timeFormat';
+import * as i18n from '../i18n';
 
 export const VISIBILITY_FIELDS = ['bio', 'banner', 'local_time', 'widgets', 'links'] as const;
 export type VisibilityField = (typeof VISIBILITY_FIELDS)[number];
@@ -31,17 +32,17 @@ export const PRESET_FIELDS: Record<VisibilityPreset, ResolvedVisibility> = {
 };
 
 export const PRESET_LABELS: Record<VisibilityPreset, { label: string; blurb: string }> = {
-    public: { label: 'Public', blurb: 'Everyone sees your whole profile.' },
-    friends_more: { label: 'Friends see more', blurb: 'Local time, favorite games and links are for friends only.' },
-    private: { label: 'Private', blurb: 'Bio, banner, local time, favorite games and links are for friends only.' },
+    public: { get label() { return i18n.t('Public'); }, get blurb() { return i18n.t('Everyone sees your whole profile.'); } },
+    friends_more: { get label() { return i18n.t('Friends see more'); }, get blurb() { return i18n.t('Local time, favorite games and links are for friends only.'); } },
+    private: { get label() { return i18n.t('Private'); }, get blurb() { return i18n.t('Bio, banner, local time, favorite games and links are for friends only.'); } },
 };
 
 export const FIELD_LABELS: Record<VisibilityField, string> = {
-    bio: 'About me',
-    banner: 'Banner',
-    local_time: 'Local time',
-    widgets: 'Games and interests',
-    links: 'Links',
+    get bio() { return i18n.t('About me'); },
+    get banner() { return i18n.t('Banner'); },
+    get local_time() { return i18n.t('Local time'); },
+    get widgets() { return i18n.t('Games and interests'); },
+    get links() { return i18n.t('Links'); },
 };
 
 const PRESETS: readonly VisibilityPreset[] = ['public', 'friends_more', 'private'];
@@ -138,7 +139,7 @@ export function formatLocalTime(timeZone: string | null | undefined, now: Date =
     if (!timeZone || !isValidTimeZone(timeZone)) return null;
     try {
         const t = formatDateTime(now, undefined, { hour: 'numeric', minute: '2-digit', timeZone });
-        return `${t} local time`;
+        return i18n.t('{t} local time', { t });
     } catch {
         return null;
     }

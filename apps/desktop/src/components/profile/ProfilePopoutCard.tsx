@@ -20,6 +20,7 @@ import type { ProfileCardData, ProfileFullTab } from './profileCardData';
 import '../../styles/profile-card.css';
 import '../../styles/profile-v3.css';
 import '../../styles/profile-motion.css';
+import * as i18n from '../../i18n';
 
 /**
  * The profile PREVIEW: what opens when you click someone's name or avatar.
@@ -157,7 +158,7 @@ export const ProfilePopoutCard: React.FC<ProfilePopoutCardProps> = ({
                     src={bannerSrc}
                 />
                 {onBannerPick && (
-                    <button type="button" className="ppo-banner-pick" onClick={(e) => { e.stopPropagation(); onBannerPick(); }} aria-label={bannerPickLabel ?? 'Change banner'} data-testid="ppo-banner-pick" />
+                    <button type="button" className="ppo-banner-pick" onClick={(e) => { e.stopPropagation(); onBannerPick(); }} aria-label={bannerPickLabel ?? i18n.t('Change banner')} data-testid="ppo-banner-pick" />
                 )}
             </div>
             {menu && <div className="ppo-menu">{menu}</div>}
@@ -167,7 +168,7 @@ export const ProfilePopoutCard: React.FC<ProfilePopoutCardProps> = ({
                     <AvatarDecoration decoration={data?.decoration} block tint={tint} options={data?.decorationOptions}>
                         <button
                             type="button" className="ppo-avatar-btn"
-                            aria-label={avatarLabel ?? (onOpenFull ? `Open ${data?.name || 'this'}'s full profile` : 'Avatar')}
+                            aria-label={avatarLabel ?? (onOpenFull ? i18n.t('Open {count}\'s full profile', { count: data?.name || 'this' }) : i18n.t('Avatar'))}
                             tabIndex={onOpenFull || onAvatarPick ? 0 : -1}
                             data-open={onOpenFull || onAvatarPick ? 'true' : undefined}
                             onClick={onOpenFull ? open('overview') : (e) => { e.stopPropagation(); onAvatarPick?.(); }}
@@ -185,14 +186,14 @@ export const ProfilePopoutCard: React.FC<ProfilePopoutCardProps> = ({
                     <ProfileBadgeStrip
                         className="ppo-badges" badges={data.badges} isPro={data.isPro} proSince={data.proSince} level={data.level}
                         onLevel={onOpenFull ? () => onOpenFull('achievements') : undefined}
-                        steam={data.steam ? { label: data.steam.personaName ?? 'Steam account', onOpen: () => onOpenFull?.('integrations') } : null}
+                        steam={data.steam ? { label: data.steam.personaName ?? i18n.t('Steam account'), onOpen: () => onOpenFull?.('integrations') } : null}
                     />
                 )}
             </div>
 
             {!data ? (
                 loading ? (
-                    <div className="ppo-skel animate-pulse" role="status" aria-label="Loading profile">
+                    <div className="ppo-skel animate-pulse" role="status" aria-label={i18n.t('Loading profile')}>
                         <i style={{ width: 132, height: 18 }} /><i style={{ width: 84 }} /><i style={{ width: 220, marginTop: 10 }} /><i style={{ width: 180 }} />
                     </div>
                 ) : (
@@ -203,8 +204,8 @@ export const ProfilePopoutCard: React.FC<ProfilePopoutCardProps> = ({
                         {presence && <div className="ppo-presence">{presence}</div>}
                         {activities.length > 0 && <div><ProfileActivityRow activities={activities} variant="compact" /></div>}
                         <div className="pcd-error" role="alert">
-                            <p>{error || 'Could not load profile.'}</p>
-                            {onRetry && <button type="button" className="pcd-link-btn" onClick={(e) => { e.stopPropagation(); onRetry(); }}>Try again</button>}
+                            <p>{error || i18n.t('Could not load profile.')}</p>
+                            {onRetry && <button type="button" className="pcd-link-btn" onClick={(e) => { e.stopPropagation(); onRetry(); }}>{i18n.t('Try again')}</button>}
                         </div>
                     </div>
                 )
@@ -213,16 +214,16 @@ export const ProfilePopoutCard: React.FC<ProfilePopoutCardProps> = ({
                     <div className="ppo-id" style={next()}>
                         <h2 className="ppo-name">
                             {onOpenFull ? (
-                                <button type="button" className="ppo-name-btn" onClick={open('overview')} title="Open full profile">{data.name}</button>
+                                <button type="button" className="ppo-name-btn" onClick={open('overview')} title={i18n.t('Open full profile')}>{data.name}</button>
                             ) : data.name}
                             {data.discriminator !== null && data.discriminator !== undefined && (
-                                <span className="ppo-tag" aria-label={`tag ${padDiscriminator(data.discriminator)}`}>#{padDiscriminator(data.discriminator)}</span>
+                                <span className="ppo-tag" aria-label={i18n.t('tag {discriminator}', { discriminator: padDiscriminator(data.discriminator) })}>#{padDiscriminator(data.discriminator)}</span>
                             )}
                         </h2>
                     </div>
 
                     {presence && <div className="ppo-presence" style={next()}>{presence}</div>}
-                    {activities.length > 0 && <div style={next()}><ProfileActivityRow activities={activities} variant="compact" open={onOpenFull ? { onOpen: () => onOpenFull('overview'), label: `Open ${data?.name || 'this'}'s full profile` } : undefined} /></div>}
+                    {activities.length > 0 && <div style={next()}><ProfileActivityRow activities={activities} variant="compact" open={onOpenFull ? { onOpen: () => onOpenFull('overview'), label: i18n.t('Open {count}\'s full profile', { count: data?.name || 'this' }) } : undefined} /></div>}
 
                     {data.bio && data.bio.trim() && (
                         <p className="ppo-bio" style={next()} data-testid="profile-bio">
@@ -231,7 +232,7 @@ export const ProfilePopoutCard: React.FC<ProfilePopoutCardProps> = ({
                     )}
 
                     {(localTime || anniversary > 0 || ownHighFives > 0) && (
-                        <ul className="ppo-facts" style={next()} aria-label="About">
+                        <ul className="ppo-facts" style={next()} aria-label={i18n.t('About')}>
                             {localTime && (
                                 <li data-field="local_time">
                                     <Clock size={13} aria-hidden="true" /><LocalTimeText timeZone={data.timeZone!} />
@@ -239,9 +240,9 @@ export const ProfilePopoutCard: React.FC<ProfilePopoutCardProps> = ({
                                 </li>
                             )}
                             {anniversary > 0 && (
-                                <li className="pcd-anniv" data-testid="anniversary"><PartyPopper size={13} aria-hidden="true" />{anniversary === 1 ? 'One year' : `${anniversary} years`} of friendship today</li>
+                                <li className="pcd-anniv" data-testid="anniversary"><PartyPopper size={13} aria-hidden="true" />{i18n.t('{anniversary, plural, one {One year of friendship today} other {# years of friendship today}}', { anniversary })}</li>
                             )}
-                            {ownHighFives > 0 && <li data-testid="high-five-count"><Hand size={13} aria-hidden="true" />{ownHighFives} high-five{ownHighFives === 1 ? '' : 's'}</li>}
+                            {ownHighFives > 0 && <li data-testid="high-five-count"><Hand size={13} aria-hidden="true" />{i18n.t('{ownHighFives, plural, one {# high-five} other {# high-fives}}', { ownHighFives })}</li>}
                         </ul>
                     )}
 
@@ -298,7 +299,7 @@ const Highlight: React.FC<{
         body = (
             <span className="ppo-hl-medals">
                 {defs.map((d) => <span key={d.id} title={d.name}><AchievementMedallion def={d} unlocked size={26} /></span>)}
-                <span className="ppo-hl-meta">{data.achievementCount ?? defs.length} unlocked</span>
+                <span className="ppo-hl-meta">{data.achievementCount ?? defs.length} {' '}{i18n.t('unlocked')}</span>
             </span>
         );
     } else if (kind === 'games' || kind === 'interests') {
@@ -331,7 +332,7 @@ const Highlight: React.FC<{
 
 /** The "Open profile" icon button for the action row. */
 export const OpenProfileButton: React.FC<{ onClick: () => void }> = ({ onClick }) => (
-    <button type="button" className="ppo-open" onClick={(e) => { e.stopPropagation(); onClick(); }} aria-label="Open full profile" title="Open full profile" data-testid="open-full-profile">
+    <button type="button" className="ppo-open" onClick={(e) => { e.stopPropagation(); onClick(); }} aria-label={i18n.t('Open full profile')} title={i18n.t('Open full profile')} data-testid="open-full-profile">
         <Maximize2 size={15} aria-hidden="true" />
     </button>
 );

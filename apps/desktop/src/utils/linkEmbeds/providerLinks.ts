@@ -1,6 +1,6 @@
 /**
  * Links to the phase-4 providers (docs/plans/embeds.md §7 phase 4): Twitch,
- * X / Twitter, TikTok and Reddit. Pure; never fetches.
+ * X / Twitter, TikTok, Reddit and Instagram. Pure; never fetches.
  *
  * Renderer copy. The main process has its own (electron/unfurl/
  * provider-links.ts): electron/ and src/ may not import each other
@@ -18,6 +18,8 @@ export type TwitchRef =
 export interface XStatusRef { id: string; handle: string | null }
 export interface TikTokRef { id: string | null; handle: string | null; short: boolean }
 export interface RedditRef { id: string | null; sub: string | null; share: string | null }
+/** An Instagram post / reel; `code` is its shortcode (base64url-like). */
+export interface InstagramRef { kind: 'p' | 'reel'; code: string }
 
 const TWITCH_HOSTS = new Set(['twitch.tv', 'www.twitch.tv', 'm.twitch.tv', 'go.twitch.tv']);
 /** First path segments on twitch.tv that are app pages, never a channel. */
@@ -135,4 +137,29 @@ export function redditRefOf(raw: unknown): RedditRef | null {
 export function redditCanonicalUrl(ref: RedditRef): string | null {
     if (!ref.id) return null;
     return ref.sub ? `https://www.reddit.com/r/${ref.sub}/comments/${ref.id}/` : `https://www.reddit.com/comments/${ref.id}/`;
+}
+
+const INSTAGRAM_HOSTS = new Set(['instagram.com', 'www.instagram.com', 'm.instagram.com', 'instagr.am', 'www.instagr.am']);
+const INSTAGRAM_KIND: Record<string, 'p' | 'reel'> = { p: 'p', reel: 'reel', reels: 'reel', tv: 'reel' };
+const INSTAGRAM_CODE_RE = /^[A-Za-z0-9_-]{5,48}$/;
+const INSTAGRAM_USER_RE = /^[A-Za-z0-9_.]{1,30}$/;
+/** First path segments that are app pages, never a username (`/share/reel/<token>` is a redirect, not a post). */
+const INSTAGRAM_RESERVED = new Set(['share', 'explore', 'stories', 'accounts', 'direct', 'about', 'legal', 'web']);
+
+/**
+ * An Instagram post or reel link (`/p/<code>`, `/reel/<code>`, `/reels/<code>`, `/tv/<code>`, also after a
+ * `/<username>/` segment and with a trailing `/embed` or `/embed/captioned`), or null. A `/share/…` link names
+ * no post until it is followed: null (it keeps the plain card).
+ */
+export function instagramRefOf(raw: unknown): InstagramRef | null {
+    const u = parseHttps(raw);
+    if (!u || !INSTAGRAM_HOSTS.has(u.hostname.toLowerCase())) return null;
+    const s = segsOf(u);
+    const at = s[0] !== undefined && INSTAGRAM_KIND[s[0]] ? 0 : s.length > 1 && INSTAGRAM_USER_RE.test(s[0]) && !INSTAGRAM_RESERVED.has(s[0]) && INSTAGRAM_KIND[s[1]] ? 1 : -1;
+    if (at < 0) return null;
+    const code = s[at + 1];
+    if (!code || !INSTAGRAM_CODE_RE.test(code)) return null;
+    const rest = s.slice(at + 2).join('/');
+    if (rest !== '' && rest !== 'embed' && rest !== 'embed/captioned') return null;
+    return { kind: INSTAGRAM_KIND[s[at]], code };
 }

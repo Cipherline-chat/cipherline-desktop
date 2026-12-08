@@ -56,6 +56,7 @@ import '../../styles/server-dock.css';
 import { isSecondGeneral, requestMoment } from '../../utils/moments';
 import { channelNameDraftError, CHANNEL_NAME_INPUT_MAX_UNITS } from '../../utils/displayName';
 import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
+import * as i18n from '../../i18n';
 
 type Tab = 'overview' | 'permissions';
 
@@ -128,7 +129,7 @@ const LimitField: React.FC<LimitFieldProps> = ({ icon, label, sublabel, value, m
                 </div>
             </div>
             <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={label}>
-                <button type="button" onClick={() => onChange(0)} className={`${chipBase} ${value === 0 ? chipOn : chipOff}`} title="No limit" aria-pressed={value === 0}>
+                <button type="button" onClick={() => onChange(0)} className={`${chipBase} ${value === 0 ? chipOn : chipOff}`} title={i18n.t('No limit')} aria-pressed={value === 0}>
                     ∞
                 </button>
                 {presets.map(p => (
@@ -143,10 +144,10 @@ const LimitField: React.FC<LimitFieldProps> = ({ icon, label, sublabel, value, m
                     value={draft}
                     onChange={e => { setDraft(e.target.value); commitDraft(e.target.value); }}
                     onBlur={() => { if (draft === '' && isCustom) onChange(0); }}
-                    placeholder="Custom"
+                    placeholder={i18n.t('Custom')}
                     // py-0: the forms plugin pads bare inputs 8px, which overflows a 26px chip.
-                    aria-label={`${label}: custom value`}
-                    title={`Any value from 1 to ${max}`}
+                    aria-label={i18n.t('{label}: custom value', { label })}
+                    title={i18n.t('Any value from 1 to {max}', { max })}
                     className={`${chipBase} py-0 focus:ring-0 w-[64px] text-center placeholder:text-cl-faint/60 focus:outline-none ${
                         isCustom ? chipOn : 'bg-transparent border-cl-border/50 text-cl-muted focus:border-cl-lume/40'
                     } [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`}
@@ -230,7 +231,7 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
     const [createAnother, setCreateAnother] = useState(false);
     const [createdFlash, setCreatedFlash] = useState<string | null>(null);
     // The shared "You have unsaved changes" guard (the same prompt as Settings and Server Settings): X, Escape, the backdrop and Cancel.
-    const unsaved = useUnsavedChangesGuard('Your channel changes');
+    const unsaved = useUnsavedChangesGuard(i18n.t('Your channel changes'));
 
     const mask = useMemo(() => channelPermissionMask(kind), [kind]);
     // Tree order: each top-level category followed by its sub-categories.
@@ -266,9 +267,9 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
     // What the server holds right now — re-derived whenever it is re-read.
     const baseline: DraftMap = useMemo(() => (data.ownRows ? draftFromRows(data.ownRows) : {}), [data.ownRows]);
     const inheritedTiers: PermTier[] = useMemo(() => [
-        ...(outerCategory ? [{ kind: 'category' as const, label: `category ‘${outerCategory.name}’`, overrides: data.inheritedOuter }] : []),
+        ...(outerCategory ? [{ kind: 'category' as const, label: i18n.t('category ‘{outerCategoryName}’', { outerCategoryName: outerCategory.name }), overrides: data.inheritedOuter }] : []),
         ...(parentCategory
-            ? [{ kind: 'category' as const, label: `${outerCategory ? 'sub-category' : 'category'} ‘${parentCategory.name}’`, overrides: data.inherited }]
+            ? [{ kind: 'category' as const, label: (outerCategory ? i18n.t('sub-category ‘{parentCategoryName}’', { parentCategoryName: parentCategory.name }) : i18n.t('category ‘{parentCategoryName}’', { parentCategoryName: parentCategory.name })), overrides: data.inherited }]
             : []),
     ], [outerCategory, parentCategory, data.inherited, data.inheritedOuter]);
     // The guard resolves the caller's permissions IN this channel (inherited
@@ -386,14 +387,14 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
         const auth = { headers: { Authorization: `Bearer ${token}` } };
         const fromCats = [...categories].sort((a, b) => a.position - b.position).map(c => ({
             value: `cat:${c.category_id}`,
-            label: `Category · ${c.name}`,
+            label: i18n.t('Category · {cName}', { cName: c.name }),
             load: async () => draftFromRows((await axios.get(apiUrl`/servers/${serverId}/categories/${c.category_id}/overrides`, auth)).data ?? []),
         }));
         const fromChannels = (channels ?? [])
             .filter(c => c.channel_id !== editing?.channel_id && (c.kind === 'text' || c.kind === 'huddle'))
             .map(c => ({
                 value: `ch:${c.channel_id}`,
-                label: c.kind === 'huddle' ? `Calls · ${c.name}` : `#${c.name}`,
+                label: c.kind === 'huddle' ? i18n.t('Calls · {cName}', { cName: c.name }) : `#${c.name}`,
                 load: async () => draftFromRows((await axios.get(apiUrl`/servers/${serverId}/channels/${c.channel_id}/overrides`, auth)).data ?? []),
             }));
         return [...fromChannels, ...fromCats];
@@ -461,7 +462,7 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
                 if (nav.action !== 'none') void keyed.then(() => onNavigateToCreated?.(created));
             }, (e: unknown) => {
                 optimism.dropPending(tempId);
-                optimism.fail(errText(e, `Couldn't create ${label}`));
+                optimism.fail(errText(e, i18n.t('Couldn\'t create {label}', { label })));
             });
             return;
         }
@@ -495,7 +496,7 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
             setEditing(saved);
             await data.reloadOwn({ scope: 'channel', id: saved.channel_id });
             setTab('permissions');
-            setError(`Created #${saved.name}, but ${failure.charAt(0).toLowerCase()}${failure.slice(1)}. Fix it and press Save.`);
+            setError(i18n.t('Created #{savedName}, but {charAt}{failure}. Fix it and press Save.', { savedName: saved.name, charAt: failure.charAt(0).toLowerCase(), failure: failure.slice(1) }));
             onCreatedKeepOpen?.(saved);
             return;
         }
@@ -559,7 +560,7 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
                     () => optimism.committed(),
                     (e: unknown) => {
                         optimism.patch(ch.channel_id, prev);
-                        optimism.fail(errText(e, `Couldn't save #${ch.name}. Your change was undone.`));
+                        optimism.fail(errText(e, i18n.t('Couldn\'t save #{chName}. Your change was undone.', { chName: ch.name })));
                     },
                 );
                 return;
@@ -613,13 +614,13 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
     };
 
     const categoryOptions = [
-        { value: '', label: 'No category' },
+        { value: '', label: i18n.t('No category') },
         ...orderedCategories.map(c => {
             const parent = c.parent_category_id ? orderedCategories.find(p => p.category_id === c.parent_category_id) : undefined;
             return { value: c.category_id, label: parent ? `${parent.name} › ${c.name}` : c.name };
         }),
     ];
-    const kindWord = kind === 'huddle' ? 'Calls channel' : 'channel';
+    const kindWord = kind === 'huddle' ? i18n.t('Calls channel') : i18n.t('channel');
     const showPermissions = canManage || !isEdit;
 
     const permsBody = () => {
@@ -627,7 +628,7 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
             return (
                 <div className="flex-1 flex flex-col items-center justify-center gap-3 py-16">
                     <div className="text-[12.5px] text-cl-flash-text">{data.rolesError}</div>
-                    <ClButton size="sm" variant="ghost" onClick={data.retry}>Retry</ClButton>
+                    <ClButton size="sm" variant="ghost" onClick={data.retry}>{i18n.t('Retry')}</ClButton>
                 </div>
             );
         }
@@ -635,13 +636,13 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
             return (
                 <div className="flex-1 flex flex-col items-center justify-center gap-3 py-16">
                     <div className="text-[12.5px] text-cl-flash-text">{data.ownError}</div>
-                    <ClButton size="sm" variant="ghost" onClick={() => { void data.reloadOwn(); }}>Retry</ClButton>
+                    <ClButton size="sm" variant="ghost" onClick={() => { void data.reloadOwn(); }}>{i18n.t('Retry')}</ClButton>
                 </div>
             );
         }
         if (!permsReady) {
             return (
-                <div className="flex-1 flex items-center justify-center py-16" role="status" aria-label="Loading permissions">
+                <div className="flex-1 flex items-center justify-center py-16" role="status" aria-label={i18n.t('Loading permissions')}>
                     <div className="w-5 h-5 border-2 border-white/20 border-t-cl-lume rounded-full motion-safe:animate-spin" />
                 </div>
             );
@@ -664,7 +665,7 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
                 guard={guard}
                 copySources={copySources}
                 syncCategoryName={parentCategory?.name ?? null}
-                onSync={parentCategory ? () => dispatch({ type: 'replaceAll', draft: {}, mask, label: `Sync with ‘${parentCategory.name}’` }) : undefined}
+                onSync={parentCategory ? () => dispatch({ type: 'replaceAll', draft: {}, mask, label: i18n.t('Sync with ‘{parentCategoryName}’', { parentCategoryName: parentCategory.name }) }) : undefined}
             />
         );
     };
@@ -675,7 +676,7 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
                 open={!closing}
                 onClose={requestClose}
                 width={showPermissions ? 860 : 540}
-                label={isEdit ? `Edit ${kindWord} ${editing!.name}` : `Create ${kindWord}`}
+                label={isEdit ? i18n.t('Edit {kindWord} {name}', { kindWord, name: editing!.name }) : i18n.t('Create {kindWord}', { kindWord })}
                 cardClassName="mcard--panel"
             >
                 <div className="flex flex-col min-h-0 flex-1" onKeyDown={onDialogKeyDown}>
@@ -686,10 +687,10 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
                         </div>
                         <div className="min-w-0 flex-1">
                             <div className="text-[9px] font-mono font-semibold uppercase text-cl-faint truncate m-0" style={{ letterSpacing: '1.3px' }}>
-                                {isEdit ? (kind === 'huddle' ? 'Calls Channel' : 'Text Channel') : (kind === 'huddle' ? 'New Calls Channel' : 'New Text Channel')}
+                                {isEdit ? (kind === 'huddle' ? i18n.t('Calls Channel') : i18n.t('Text Channel')) : (kind === 'huddle' ? i18n.t('New Calls Channel') : i18n.t('New Text Channel'))}
                             </div>
                             <h2 className="font-display font-semibold text-[16px] text-cl-text truncate m-0">
-                                {isEdit ? editing!.name : (kind === 'huddle' ? 'Create Calls channel' : 'Create channel')}
+                                {isEdit ? editing!.name : (kind === 'huddle' ? i18n.t('Create Calls channel') : i18n.t('Create channel'))}
                             </h2>
                         </div>
                         {showPermissions && (
@@ -697,13 +698,12 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
                                 value={tab}
                                 onChange={setTab}
                                 options={[
-                                    { value: 'overview', label: 'Overview' },
+                                    { value: 'overview', label: i18n.t('Overview') },
                                     {
                                         value: 'permissions',
                                         label: (
                                             <span className="inline-flex items-center gap-1.5">
-                                                Permissions
-                                                {overrideCount > 0 && (
+                                                {i18n.t('Permissions')}{overrideCount > 0 && (
                                                     <span className="text-[10px] font-bold opacity-80" style={{ fontFamily: 'var(--cl-font-mono)' }}>{overrideCount}</span>
                                                 )}
                                             </span>
@@ -712,7 +712,7 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
                                 ]}
                             />
                         )}
-                        <ClButton icon onClick={requestClose} variant="ghost" tooltip="Close">
+                        <ClButton icon onClick={requestClose} variant="ghost" tooltip={i18n.t('Close')}>
                             <X size={16} />
                         </ClButton>
                     </div>
@@ -731,11 +731,11 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
                             <div className="relative z-[1] flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar px-5 py-4 space-y-4" data-modal-scroll>
                                 {!isEdit && (
                                     <div>
-                                        <div className={sectionLabel} id="cd-type-label">Type</div>
+                                        <div className={sectionLabel} id="cd-type-label">{i18n.t('Type')}</div>
                                         <div role="radiogroup" aria-labelledby="cd-type-label" className="grid grid-cols-2 gap-2">
                                             {([
-                                                { k: 'text' as const, icon: <Hash size={15} />, title: 'Text', desc: 'Messages, files & links — end-to-end encrypted.' },
-                                                { k: 'huddle' as const, icon: <Volume2 size={15} />, title: 'Calls', desc: 'Members start calls here — several can run at once.' },
+                                                { k: 'text' as const, icon: <Hash size={15} />, title: i18n.t('Text'), desc: i18n.t('Messages, files & links — end-to-end encrypted.') },
+                                                { k: 'huddle' as const, icon: <Volume2 size={15} />, title: i18n.t('Calls'), desc: i18n.t('Members start calls here — several can run at once.') },
                                             ]).map(({ k, icon, title, desc }) => {
                                                 const on = kind === k;
                                                 return (
@@ -763,7 +763,7 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
 
                                 <div className="flex flex-col sm:flex-row gap-3">
                                     <div className="flex-1 min-w-0">
-                                        <div className={sectionLabel}>Name</div>
+                                        <div className={sectionLabel}>{i18n.t('Name')}</div>
                                         <div className="flex gap-2 items-center">
                                             <ChannelIconDropdown
                                                 value={iconName}
@@ -777,7 +777,7 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
                                                 onFocus={handleNameFocus}
                                                 placeholder={namePlaceholder}
                                                 maxLength={CHANNEL_NAME_INPUT_MAX_UNITS}
-                                                aria-label={`${kindWord} name`}
+                                                aria-label={i18n.t('{kindWord} name', { kindWord })}
                                                 aria-invalid={nameError !== null}
                                                 aria-describedby={nameError ? 'channel-name-error' : undefined}
                                                 className="flex-1"
@@ -791,12 +791,12 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
                                             : nameEgg && <div className="cl-fmsg note">{nameEgg}</div>}
                                     </div>
                                     <div className="sm:w-56 shrink-0">
-                                        <div className={sectionLabel}>Category</div>
+                                        <div className={sectionLabel}>{i18n.t('Category')}</div>
                                         <ClSelect
                                             options={categoryOptions}
                                             value={parentId}
                                             onChange={setParentId}
-                                            ariaLabel="Category"
+                                            ariaLabel={i18n.t('Category')}
                                             style={{ width: '100%' }}
                                         />
                                     </div>
@@ -805,21 +805,20 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
                                 {showPermissions && (
                                     <div>
                                         <div className="flex items-center justify-between">
-                                            <div className={sectionLabel}>Who can access</div>
+                                            <div className={sectionLabel}>{i18n.t('Who can access')}</div>
                                             <button
                                                 type="button"
                                                 onClick={() => setTab('permissions')}
                                                 className="text-[11px] text-cl-faint hover:text-cl-lume-text inline-flex items-center gap-1 mb-1.5"
                                             >
-                                                <SlidersHorizontal size={11} /> Fine-tune per role
-                                            </button>
+                                                <SlidersHorizontal size={11} /> {' '}{i18n.t('Fine-tune per role')}</button>
                                         </div>
                                         {data.rolesState === 'error' ? (
                                             <div className="text-[12px] text-cl-flash-text">
-                                                {data.rolesError} <button type="button" className="underline" onClick={data.retry}>Retry</button>
+                                                {data.rolesError} <button type="button" className="underline" onClick={data.retry}>{i18n.t('Retry')}</button>
                                             </div>
                                         ) : !permsReady ? (
-                                            <div className="h-[30px] w-[340px] rounded-lg bg-cl-surface/40 motion-safe:animate-pulse" aria-label="Loading roles" />
+                                            <div className="h-[30px] w-[340px] rounded-lg bg-cl-surface/40 motion-safe:animate-pulse" aria-label={i18n.t('Loading roles')} />
                                         ) : (
                                             <AccessPresetPicker
                                                 kind={kind}
@@ -843,18 +842,18 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
 
                                 {kind === 'huddle' ? (
                                     <div>
-                                        <div className={sectionLabel}>Call limits</div>
+                                        <div className={sectionLabel}>{i18n.t('Call limits')}</div>
                                         <div className="rounded-xl border border-solid border-cl-border/50 bg-cl-surface/40 divide-y divide-white/[0.05]">
-                                            <LimitField icon={<Users size={13} />} label="People per call" sublabel="Max in a single call" value={memberLimit} max={99} presets={[2, 5, 10, 25, 50]} onChange={setMemberLimit} />
-                                            <LimitField icon={<Layers size={13} />} label="Calls at once" sublabel="Concurrent calls here" value={maxCalls} max={50} presets={[1, 2, 3, 5, 10]} onChange={setMaxCalls} />
+                                            <LimitField icon={<Users size={13} />} label={i18n.t('People per call')} sublabel={i18n.t('Max in a single call')} value={memberLimit} max={99} presets={[2, 5, 10, 25, 50]} onChange={setMemberLimit} />
+                                            <LimitField icon={<Layers size={13} />} label={i18n.t('Calls at once')} sublabel={i18n.t('Concurrent calls here')} value={maxCalls} max={50} presets={[1, 2, 3, 5, 10]} onChange={setMaxCalls} />
                                         </div>
-                                        <div className={`${sectionLabel} mt-4`}>Call behavior</div>
+                                        <div className={`${sectionLabel} mt-4`}>{i18n.t('Call behavior')}</div>
                                         <CallBehaviorSection
                                             value={endCallWhenStarterLeaves}
                                             onChange={setEndCallWhenStarterLeaves}
                                             disabled={saving}
                                         />
-                                        <div className={`${sectionLabel} mt-4`}>Call names</div>
+                                        <div className={`${sectionLabel} mt-4`}>{i18n.t('Call names')}</div>
                                         <CallNamingSection
                                             value={callNaming}
                                             onChange={setCallNaming}
@@ -865,18 +864,18 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
                                 ) : (
                                     <div>
                                         <div className="flex items-center justify-between">
-                                            <div className={sectionLabel}>Topic <span className="normal-case tracking-normal font-sans text-cl-faint/70">(optional)</span></div>
+                                            <div className={sectionLabel}>{i18n.tx('Topic <span>(optional)</span>', undefined, { span: (chunks) => <span className="normal-case tracking-normal font-sans text-cl-faint/70">{chunks}</span> })}</div>
                                             <span className="text-[10px] text-cl-faint mb-1.5">{topic.length}/500</span>
                                         </div>
                                         <ClTextarea
                                             value={topic}
                                             onChange={e => setTopic(e.target.value.slice(0, 500))}
-                                            placeholder="What this channel is about — shown in the channel header."
+                                            placeholder={i18n.t('What this channel is about — shown in the channel header.')}
                                             rows={2}
-                                            aria-label="Topic"
+                                            aria-label={i18n.t('Topic')}
                                             className="resize-none w-full"
                                         />
-                                        <div className={`${sectionLabel} mt-4`}>Moderation</div>
+                                        <div className={`${sectionLabel} mt-4`}>{i18n.t('Moderation')}</div>
                                         <ChannelModerationSection
                                             slowmode={slowmode}
                                             onSlowmode={setSlowmode}
@@ -901,21 +900,20 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
                         <div className="flex items-center gap-3 min-w-0">
                             {isEdit && onDelete && (
                                 <ClButton size="sm" variant="danger" onClick={() => { onDelete(editing!); handleClose(); }}>
-                                    <Trash2 size={12} /> Delete
-                                </ClButton>
+                                    <Trash2 size={12} /> {' '}{i18n.t('Delete')}</ClButton>
                             )}
                             {!isEdit && onCreatedKeepOpen && (
-                                <ClCheckbox checked={createAnother} onChange={setCreateAnother} label={<span className="text-[12px] text-cl-muted ml-1.5">Create another</span>} />
+                                <ClCheckbox checked={createAnother} onChange={setCreateAnother} label={<span className="text-[12px] text-cl-muted ml-1.5">{i18n.t('Create another')}</span>} />
                             )}
                             {createdFlash && <span className="text-[12px] text-cl-lume-text truncate" role="status">{createdFlash}</span>}
                         </div>
                         <div className="flex items-center gap-2 min-w-0">
                             {error && <span className="text-[11.5px] text-cl-flash-text truncate max-w-[340px]" role="alert" title={error}>{error}</span>}
-                            {isEdit && dirty && !error && <span className="text-[11px] text-cl-glow-text">Unsaved changes</span>}
-                            <ClButton variant="ghost" onClick={requestClose}>Cancel</ClButton>
-                            <ClButton onClick={() => { void submit(); }} disabled={!canSubmit} loading={saving} tooltip={isEdit ? 'Save (Ctrl+Enter)' : 'Create (Enter)'}>
+                            {isEdit && dirty && !error && <span className="text-[11px] text-cl-glow-text">{i18n.t('Unsaved changes')}</span>}
+                            <ClButton variant="ghost" onClick={requestClose}>{i18n.t('Cancel')}</ClButton>
+                            <ClButton onClick={() => { void submit(); }} disabled={!canSubmit} loading={saving} tooltip={isEdit ? i18n.t('Save (Ctrl+Enter)') : i18n.t('Create (Enter)')}>
                                 {isEdit ? <Save size={14} /> : <Plus size={14} />}
-                                {saving ? (isEdit ? 'Saving…' : 'Creating…') : (isEdit ? 'Save' : 'Create')}
+                                {saving ? (isEdit ? i18n.t('Saving…') : i18n.t('Creating…')) : (isEdit ? i18n.t('Save') : i18n.t('Create'))}
                                 {!saving && !isEdit && <CornerDownLeft size={12} className="opacity-60" aria-hidden="true" />}
                             </ClButton>
                         </div>

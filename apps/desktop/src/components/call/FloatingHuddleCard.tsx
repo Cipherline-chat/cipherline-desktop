@@ -65,8 +65,8 @@ import { useContextMenu } from '../../hooks/useContextMenu';
 import { buildSelfParticipantMenuItems } from './selfParticipantMenu';
 import { usePersistentVolume, usePersistentNsEnabled } from './VideoTile';
 import { PopoverMenu, calcPopoverPos } from './PopoverMenu';
-import { SignalBars, signalQuality } from './CallStatsPill';
-import { pingColor } from '../../hooks/useCallStats';
+import { PingReadout } from './PingReadout';
+import { t } from '../../i18n';
 
 /** Server-moderation action forwarded up to Dashboard, which owns the token +
  *  server id needed to PATCH /servers/:sid/members/:uid/call-mute. Same shape
@@ -206,7 +206,7 @@ const FloatingParticipantRow: React.FC<RowProps> = ({
                 />
             </div>
             <span className="flex-1 text-[13px] truncate text-white/80">
-                {displayName}{isMe ? ' (you)' : ''}
+                {(isMe ? t('{displayName} (you)', { displayName }) : t('{displayName}', { displayName }))}
             </span>
             {/* uid IS the LiveKit identity (identity === user_id
                 throughout this app), so the roster can show the
@@ -295,16 +295,7 @@ const FloatingParticipantRow: React.FC<RowProps> = ({
  *  re-renders only this leaf rather than the whole participant row. */
 const LocalPing: React.FC = () => {
     const telemetry = useCallTelemetrySafe();
-    const { pingMs, packetLossPercent } = telemetry?.callStats ?? { pingMs: null, packetLossPercent: null };
-    const { bars, color } = signalQuality(pingMs, packetLossPercent);
-    return (
-        <div className="flex items-center gap-1 shrink-0">
-            <SignalBars bars={bars} color={color} />
-            <span className={`text-[10px] font-mono tabular-nums ${pingColor(pingMs)}`}>
-                {pingMs !== null ? `${pingMs}ms` : '—'}
-            </span>
-        </div>
-    );
+    return <PingReadout stats={telemetry?.callStats} />;
 };
 
 interface Props {
@@ -403,7 +394,7 @@ export const FloatingHuddleCard: React.FC<Props> = ({
                             uid={uid}
                             isMe={isMe}
                             localIdentity={userId}
-                            displayName={isMe ? myUsername : (friend?.username ?? 'Member')}
+                            displayName={isMe ? myUsername : (friend?.username ?? t('Member'))}
                             avatarId={isMe ? myAvatarUrl : (friend?.avatar_url ?? null)}
                             token={token}
                             canServerMute={canServerMute && !isMe}

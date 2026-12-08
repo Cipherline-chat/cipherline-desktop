@@ -21,7 +21,7 @@ import { ClModal } from '../src/components/cl';
 import { DialogHeader, DialogBody, DialogFooter } from '../src/components/dialog/DialogFrame';
 import { ClButton } from '../src/components/ClButton';
 import {
-    ComposerStateBar, LockdownBanner, RemovedServerPage, RulesGateCard, SlowmodeHint, BlockedHint, TimelineNotices, SendRing, JoinStateCard, JoinPowCard,
+    ComposerStateBar, LockdownBanner, RemovedServerPage, RulesGateCard, RulesGateLine, SlowmodeHint, BlockedHint, TimelineNotices, SendRing, JoinStateCard, JoinPowCard,
 } from '../src/components/modstate/MemberStateViews';
 import { ModStateHint, ModStateBar, ModStateStatusPill, ModStatePage, ModStateRules, ModStateButton } from '../src/components/modstate/ModState';
 import { FromYourServers } from '../src/components/modstate/FromYourServers';
@@ -76,6 +76,29 @@ function LiveComposer({ text = '', tail }: { text?: string; tail?: React.ReactNo
             </div>
         </div>
     );
+}
+
+/** The real composer pill's measurements (ChatPane .cl-composer: radius 26, 6px padding, 1.5px edge, 34px send), for side-by-side height. */
+function RealComposer() {
+    return (
+        <div style={{ padding: '0 8px 8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4, borderRadius: 26, padding: '6px 6px 6px 8px', background: 'var(--cl-composer-bg, var(--cl-surface))', border: '1.5px solid var(--cl-composer-edge, var(--cl-border))', boxShadow: 'var(--cl-shadow-composer)', color: 'var(--cl-faint)' }} data-testid="real-composer">
+                <span style={{ width: 34, height: 34, display: 'grid', placeItems: 'center' }}><PlusIcon size={18} /></span>
+                <span style={{ flex: 1, fontSize: 14, lineHeight: '22px', padding: '6px 4px' }}>Message #general</span>
+                <Smile size={18} />
+                <span className="cl-send-btn" style={{ width: 34, height: 34 }}><Send size={17} /></span>
+            </div>
+        </div>
+    );
+}
+function LongRulesLine() {
+    React.useEffect(() => {
+        const h = document.querySelector('[data-testid="ms-rules-gate-line"] .ms-rulesline__msg > span');
+        if (h) h.textContent = 'Stimme den Regeln dieses Servers zu, damit du hier Nachrichten schreiben kannst. Die Regeln findest du im Serverleitfaden.';
+        const b = document.querySelector('[data-testid="ms-rules-gate-line"] button');
+        if (b) { const t = [...b.childNodes].reverse().find(n => n.nodeType === 3 || (n as Element).tagName === 'SPAN'); if (t) t.textContent = 'Regeln im Serverleitfaden lesen'; }
+    }, []);
+    return <RulesGateLine changed={false} onOpen={noop} />;
 }
 
 function Rail({ pip, gone, wait }: { pip?: boolean; gone?: boolean; wait?: boolean }) {
@@ -214,6 +237,11 @@ function Scene(): React.ReactElement {
             );
         case 'denied':
             return <div style={{ position: 'fixed', inset: 0, display: 'flex' }}><Rail /><RemovedServerPage info={{ serverId: SID, serverName: SERVER, action: 'kick', reasonPublic: null, expiresAt: null, caseNumber: null, at: NOW }} onHome={noop} now={NOW} /></div>;
+        // The rules wait in the message box's place (RulesGateLine). -long swaps in a German-length sentence to prove wrapping.
+        case 'rules-line': return <Frame bottom={<RulesGateLine changed={false} onOpen={() => { (window as any).__opened = ((window as any).__opened ?? 0) + 1; }} />} />;
+        case 'rules-line-changed': return <Frame bottom={<RulesGateLine changed onOpen={noop} />} />;
+        case 'rules-line-long': return <Frame bottom={<LongRulesLine />} />;
+        case 'rules-line-compare': return <Frame bottom={<><RulesGateLine changed={false} onOpen={noop} /><RealComposer /></>} />;
         case 'rules-gate': return <Frame bottom={<RulesGateCard serverName={SERVER} rules={RULES} changed={false} busy={false} error={null} onAccept={noop} />} />;
         case 'rules-changed': return <Frame bottom={<RulesGateCard serverName={SERVER} rules={RULES} changed busy={false} error={null} onAccept={noop} />} />;
         case 'update': return <Frame bottom={<ComposerStateBar state={{ kind: 'update' }} channelName="general" actions={{ onUpdate: noop }} />} />;

@@ -4,6 +4,7 @@ import { ClButton } from './cl';
 import { ClientBlockScreen } from './ClientBlockScreen';
 import { formatEta, type SuspendedNotice } from '../utils/clientControl';
 import { formatDateTime } from '../utils/a11y/timeFormat';
+import * as i18n from '../i18n';
 
 /**
  * "App shut down" — the admin kill switch's blocking screen. Presentational:
@@ -61,24 +62,24 @@ export function AppSuspendedScreen({ notice, nextCheckAt, checking, back, onChec
                 </div>
             </div>
 
-            <div className="cb-eyebrow">{back ? 'Back online' : 'Temporarily paused'}</div>
-            <h1 id="cb-suspended-title" className="cb-title">{back ? 'We’re back!' : notice.title}</h1>
+            <div className="cb-eyebrow">{(back ? i18n.t('Back online') : i18n.t('Temporarily paused'))}</div>
+            <h1 id="cb-suspended-title" className="cb-title">{back ? i18n.t('We’re back!') : notice.title}</h1>
             <p id="cb-suspended-body" className="cb-body">
-                {back ? 'Picking up right where you left off…' : notice.message}
+                {back ? i18n.t('Picking up right where you left off…') : notice.message}
             </p>
 
             {!back && (untilLabel || sinceLabel) && (
                 <div className="cb-meta">
                     {untilLabel && (
                         <div>
-                            <small>Expected back</small>
+                            <small>{i18n.t('Expected back')}</small>
                             <b>{untilLabel}</b>
                             {eta && <span>{eta}</span>}
                         </div>
                     )}
                     {sinceLabel && (
                         <div>
-                            <small>Paused since</small>
+                            <small>{i18n.t('Paused since')}</small>
                             <b>{sinceLabel}</b>
                         </div>
                     )}
@@ -91,10 +92,10 @@ export function AppSuspendedScreen({ notice, nextCheckAt, checking, back, onChec
                         <div className="cb-status-line">
                             <span className="cb-dot" aria-hidden />
                             {checking
-                                ? 'Checking whether we’re back…'
+                                ? i18n.t('Checking whether we’re back…')
                                 : secs !== null
-                                    ? `This screen clears by itself — next check in ${secs}s`
-                                    : 'This screen clears by itself when we’re back'}
+                                    ? i18n.t('This screen clears by itself — next check in {secs}s', { secs })
+                                    : i18n.t('This screen clears by itself when we’re back')}
                         </div>
                     </div>
                     <div className="cb-actions">
@@ -106,13 +107,12 @@ export function AppSuspendedScreen({ notice, nextCheckAt, checking, back, onChec
                             disabled={checking}
                             autoFocus
                         >
-                            {checking ? 'Checking…' : 'Check again'}
+                            {(checking ? i18n.t('Checking…') : i18n.t('Check again'))}
                         </ClButton>
                     </div>
                     <div className="cb-foot">
                         <ShieldCheck size={13} aria-hidden />
-                        Your messages and encryption keys stay safe on this device.
-                    </div>
+                        {i18n.t('Your messages and encryption keys stay safe on this device.')}</div>
                 </>
             )}
         </ClientBlockScreen>

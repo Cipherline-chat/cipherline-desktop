@@ -431,6 +431,18 @@ describe('a crashed non-essential Utility service is logged, not prompted', () =
         expect(crashRecordFor(gone(type, svc), false, ctx)).toMatchObject({ kind: 'child_process_gone' });
     });
 
+    it('report c7d971ba: VideoCaptureService dying with no camera live gives no record; with a camera live it still does', () => {
+        const ev = gone('Utility', 'video_capture.mojom.VideoCaptureService');
+        expect(crashRecordFor(ev, false, { ...ctx, cameraLive: () => false })).toBeNull();
+        expect(crashRecordFor(gone('Utility', 'Video Capture'), false, { ...ctx, cameraLive: () => false })).toBeNull();
+        expect(crashRecordFor(ev, false, { ...ctx, cameraLive: () => true })).toMatchObject({ kind: 'child_process_gone', service_name: 'video_capture.mojom.VideoCaptureService' });
+        // Unknown camera state keeps the record (nothing is demoted by default).
+        expect(crashRecordFor(ev, false, ctx)).toMatchObject({ kind: 'child_process_gone' });
+        // Only the capture service is demoted: the audio and network services still prompt with the camera off.
+        expect(crashRecordFor(gone('Utility', 'audio.mojom.AudioService'), false, { ...ctx, cameraLive: () => false })).not.toBeNull();
+        expect(crashRecordFor(gone('GPU', undefined), false, { ...ctx, cameraLive: () => false })).not.toBeNull();
+    });
+
     it('a renderer crash is still a record', () => {
         expect(crashRecordFor({ source: 'render-process-gone', details: { reason: 'crashed', exitCode: 1 } }, false, ctx)).toMatchObject({ kind: 'renderer_gone' });
     });

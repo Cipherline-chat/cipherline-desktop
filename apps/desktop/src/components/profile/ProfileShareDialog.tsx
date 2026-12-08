@@ -10,6 +10,7 @@ import { copyImageBlob } from '../../utils/copyImage';
 import { drawShareCard, shareLinkFor, SHARE_CARD_H, SHARE_CARD_W } from '../../utils/shareCard';
 import type { ProfileCardData } from './profileCardData';
 import '../../styles/profile-v3.css';
+import * as i18n from '../../i18n';
 
 /**
  * "Share your profile": a card with your banner, avatar, name#tag and a QR
@@ -95,7 +96,7 @@ export const ProfileShareDialog: React.FC<{
 
     const copyLink = async () => {
         setErr(null);
-        try { await writeToClipboard(link.url); setDone('link'); } catch { setErr('Could not copy the link.'); }
+        try { await writeToClipboard(link.url); setDone('link'); } catch { setErr(i18n.t('Could not copy the link.')); }
     };
     const copyImage = async () => {
         setErr(null);
@@ -106,12 +107,12 @@ export const ProfileShareDialog: React.FC<{
             // handler refuses the web API in the app, so the bridge is what actually copies there.
             await copyImageBlob(blob);
             setDone('image');
-        } catch { setErr('Could not copy the image. Try Save image instead.'); }
+        } catch { setErr(i18n.t('Could not copy the image. Try Save image instead.')); }
     };
     const saveImage = async () => {
         setErr(null);
         const blob = await pngBlob();
-        if (!blob) { setErr('The card is not ready yet.'); return; }
+        if (!blob) { setErr(i18n.t('The card is not ready yet.')); return; }
         const bytes = new Uint8Array(await blob.arrayBuffer());
         const fileName = `${(data?.name || 'profile').replace(/[^\w.-]+/g, '_')}-cipherline.png`;
         try {
@@ -125,7 +126,7 @@ export const ProfileShareDialog: React.FC<{
             a.href = url; a.download = fileName; a.click();
             window.setTimeout(() => URL.revokeObjectURL(url), 4000);
             setDone('saved');
-        } catch { setErr('Could not save the image.'); }
+        } catch { setErr(i18n.t('Could not save the image.')); }
     };
 
     return (
@@ -135,32 +136,31 @@ export const ProfileShareDialog: React.FC<{
                 onClick={(e) => e.stopPropagation()} data-testid="profile-share"
             >
                 <div className="psh-head">
-                    <h2 id="psh-title">Share your profile</h2>
-                    <button type="button" className="psh-x" aria-label="Close" onClick={onClose}><X size={16} aria-hidden="true" /></button>
+                    <h2 id="psh-title">{i18n.t('Share your profile')}</h2>
+                    <button type="button" className="psh-x" aria-label={i18n.t('Close')} onClick={onClose}><X size={16} aria-hidden="true" /></button>
                 </div>
                 <div className="psh-card" data-ready={ready ? 'true' : undefined}>
                     <canvas
                         ref={canvasRef} width={SHARE_CARD_W * 2} height={SHARE_CARD_H * 2}
                         style={{ width: SHARE_CARD_W, height: SHARE_CARD_H }}
-                        role="img" aria-label={`Profile card for ${data?.name ?? 'you'} with a QR code for ${link.label}`}
+                        role="img" aria-label={i18n.t('Profile card for {value} with a QR code for {linkLabel}', { value: data?.name ?? 'you', linkLabel: link.label })}
                     />
                 </div>
                 <p className="psh-note">
-                    New people land on your invite page. People already here can add you as <b>{data?.name}{data?.discriminator != null ? `#${padDiscriminator(data.discriminator)}` : ''}</b>.
-                </p>
+                    {(data?.discriminator != null ? i18n.tx('New people land on your invite page. People already here can add you as <b>{dataName}#{discriminator}</b>.', { dataName: data?.name, discriminator: padDiscriminator(data.discriminator) }, { b: (chunks) => <b>{chunks}</b> }) : i18n.tx('New people land on your invite page. People already here can add you as <b>{dataName}</b>.', { dataName: data?.name }, { b: (chunks) => <b>{chunks}</b> }))}</p>
                 <div className="psh-actions">
                     <button type="button" className="psh-btn psh-btn--primary" onClick={() => void copyLink()} disabled={code === undefined}>
-                        {done === 'link' ? <Check size={15} aria-hidden="true" /> : <Link2 size={15} aria-hidden="true" />}{done === 'link' ? 'Link copied' : 'Copy link'}
+                        {done === 'link' ? <Check size={15} aria-hidden="true" /> : <Link2 size={15} aria-hidden="true" />}{(done === 'link' ? i18n.t('Link copied') : i18n.t('Copy link'))}
                     </button>
                     <button type="button" className="psh-btn" onClick={() => void copyImage()} disabled={!ready}>
-                        {done === 'image' ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}{done === 'image' ? 'Image copied' : 'Copy image'}
+                        {done === 'image' ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}{(done === 'image' ? i18n.t('Image copied') : i18n.t('Copy image'))}
                     </button>
                     <button type="button" className="psh-btn" onClick={() => void saveImage()} disabled={!ready}>
-                        {done === 'saved' ? <Check size={15} aria-hidden="true" /> : <Download size={15} aria-hidden="true" />}{done === 'saved' ? 'Saved' : 'Save image'}
+                        {done === 'saved' ? <Check size={15} aria-hidden="true" /> : <Download size={15} aria-hidden="true" />}{(done === 'saved' ? i18n.t('Saved') : i18n.t('Save image'))}
                     </button>
                 </div>
                 <p className="psh-status" role="status" aria-live="polite">
-                    {err ?? (code === undefined ? <><ImageIcon size={12} aria-hidden="true" /> Getting your invite link…</> : null)}
+                    {err ?? (code === undefined ? <><ImageIcon size={12} aria-hidden="true" /> {' '}{i18n.t('Getting your invite link…')}</> : null)}
                 </p>
             </div>
         </div>

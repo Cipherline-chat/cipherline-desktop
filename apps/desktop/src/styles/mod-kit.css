@@ -105,7 +105,7 @@
 .mk-card-head{display:flex;align-items:center;gap:10px}
 .mk-card-ico{flex:none;width:32px;height:32px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;
   background:var(--cl-lume-tint);color:var(--cl-lume-text)}
-.mk-card-title{flex:1;min-width:0;margin:0;font-size:15px;font-weight:800;color:var(--cl-text)}
+.mk-card-title{flex:1;min-width:0;margin:0;font-size:15px;font-weight:800;color:var(--cl-text);overflow-wrap:break-word;hyphens:auto}
 .mk-card-meta{display:flex;margin-top:-2px}
 .mk-card-sum{font-size:13px;font-weight:600;line-height:1.45;color:var(--cl-muted)}
 .mk-card .mk-link{align-self:flex-start;padding-left:0}

@@ -11,6 +11,7 @@ import {
     applyCallOrder, callColumns, foldCalls, getHomeCallsExpanded, needsFold, nextCallOrder, setHomeCallsExpanded,
     soloStack, stackParticipants, stackSlotWidth, type CallOrder,
 } from '../utils/homeCallsList';
+import { t, tx } from '../i18n';
 
 /** One live call on the Home deck (a voice channel, or one huddle call). */
 export interface HomeCallEntry {
@@ -131,9 +132,9 @@ const HomeCallsTileBody: React.FC<HomeCallsTileProps> = ({
                         <path d="M4 6a2 2 0 0 1 2-2h2l2 5-2 1a12 12 0 0 0 6 6l1-2 5 2v2a2 2 0 0 1-2 2A16 16 0 0 1 4 6z" />
                     </svg>
                 </span>
-                <h2>Happening now</h2>
+                <h2>{t('Happening now')}</h2>
                 {calls.length > 1 && (
-                    <span className="hd-count" aria-label={`${calls.length} live calls`}>{calls.length}</span>
+                    <span className="hd-count" aria-label={t('{count} live calls', { count: calls.length })}>{calls.length}</span>
                 )}
                 <span className="hd-wave" aria-hidden="true"><i /><i /><i /></span>
             </div>
@@ -142,7 +143,7 @@ const HomeCallsTileBody: React.FC<HomeCallsTileProps> = ({
                 id={listId}
                 className={`hd-calls${solo ? ' hd-calls--solo' : ''}`}
                 data-cols={twoCol ? '2' : '1'}
-                aria-label="Live calls"
+                aria-label={t('Live calls')}
                 style={slotStyle}
             >
                 {shown.map((call, i) => {
@@ -176,13 +177,12 @@ const HomeCallsTileBody: React.FC<HomeCallsTileProps> = ({
                     const act = mine
                         // Your own call: a quiet lume "In call" (dot + text, no
                         // fill), never a highlighted band (owner 2026-11-16).
-                        ? <span className="hd-call-here hd-call-act"><i aria-hidden="true" />In call</span>
+                        ? <span className="hd-call-here hd-call-act"><i aria-hidden="true" />{t('In call')}</span>
                         : canJoinVoice(call.channel) && (
                             <button type="button"
                                     className={`hd-btn${solo ? '' : ' hd-btn--sm'} hd-call-act`}
-                                    onClick={call.onJoin} aria-label={`Join ${call.name}`}>
-                                Join
-                            </button>
+                                    onClick={call.onJoin} aria-label={t('Join {callName}', { callName: call.name })}>
+                                {t('Join')}</button>
                         );
 
                     if (solo) {
@@ -203,12 +203,11 @@ const HomeCallsTileBody: React.FC<HomeCallsTileProps> = ({
                                         <span className="hd-call-name">{call.name}</span>
                                         <span className="hd-call-meta">
                                             <span className="hd-call-srv">
-                                                <span className="sr-only">in </span>{call.server.name}
+                                                <span className="sr-only">{t('in')}{' '}</span>{call.server.name}
                                             </span>
                                             <span className="hd-call-sep" aria-hidden="true">·</span>
                                             <span className="hd-call-n">
-                                                <span className="sr-only">, </span>{n} in call
-                                            </span>
+                                                {tx('<span>, </span>{n} in call', { n }, { span: (chunks) => <span className="sr-only">{chunks}</span> })}</span>
                                             {media}
                                         </span>
                                     </span>
@@ -232,12 +231,12 @@ const HomeCallsTileBody: React.FC<HomeCallsTileProps> = ({
                                 </span>
                                 <span className="hd-call-name">{call.name}</span>
                                 <span className="hd-call-srv">
-                                    <span className="sr-only">in </span>{call.server.name}
+                                    <span className="sr-only">{t('in')}{' '}</span>{call.server.name}
                                 </span>
                                 <span className="hd-call-n">
                                     <Users width={11} height={11} aria-hidden="true" />
                                     <span aria-hidden="true">{n}</span>
-                                    <span className="sr-only">, {n} in call</span>
+                                    <span className="sr-only">{t(', {n} in call', { n })}</span>
                                 </span>
                                 {media}
                             </button>
@@ -255,7 +254,7 @@ const HomeCallsTileBody: React.FC<HomeCallsTileProps> = ({
                     onClick={toggle}
                     data-testid="home-calls-more"
                 >
-                    {expanded ? 'Show less' : `+${hidden} more`}
+                    {(expanded ? t('Show less') : t('+{hidden} more', { hidden }))}
                     <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                          strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
                          className={expanded ? 'is-up' : undefined}>

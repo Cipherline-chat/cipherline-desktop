@@ -18,8 +18,9 @@ import {
     usernameCooldownRemainingMs,
     usernameCooldownMessage,
 } from '@cipherline/shared';
+import { msg, tDynamic } from '../i18n';
 
-export const USERNAME_FORMAT_MESSAGE = '3–32 characters: letters, digits, underscore.';
+export const USERNAME_FORMAT_MESSAGE = msg('3–32 characters: letters, digits, underscore.');
 
 export interface UsernameFieldInput {
     /** What is in the input. */
@@ -50,7 +51,7 @@ export function usernameFieldState(i: UsernameFieldInput): UsernameFieldState {
     if (remainingMs > 0) return { kind: 'locked', message: usernameCooldownMessage(remainingMs), remainingMs };
     const v = i.draft.trim();
     if (v === '' || v === i.current) return { kind: 'unchanged' };
-    if (!USERNAME_REGEX.test(v)) return { kind: 'invalid', message: USERNAME_FORMAT_MESSAGE };
+    if (!USERNAME_REGEX.test(v)) return { kind: 'invalid', message: tDynamic(USERNAME_FORMAT_MESSAGE) };
     if (!isNameAllowed(v)) return { kind: 'not_allowed', message: USERNAME_NOT_ALLOWED_MESSAGE };
     return { kind: 'ok' };
 }

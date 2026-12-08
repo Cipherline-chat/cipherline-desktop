@@ -10,6 +10,7 @@
 import { useEffect, useRef } from 'react';
 import { useToast } from '../contexts/ToastContext';
 import { createBackOnlineTracker, formatOutage } from '../utils/backOnline';
+import { t } from '../i18n';
 
 /** How long after the return before the note appears. */
 export const BACK_ONLINE_SHOW_DELAY_MS = 1500;
@@ -31,8 +32,8 @@ export function BackOnlineHost({ isOnline }: { isOnline: boolean }) {
             if (!onlineRef.current) return;   // dropped again during the beat: no note
             pushRef.current({
                 kind: 'success',
-                title: 'Back online',
-                message: `You were offline for ${formatOutage(r.offlineMs)}.`,
+                title: t('Back online'),
+                message: t('You were offline for {offlineMs}.', { offlineMs: formatOutage(r.offlineMs) }),
                 durationMs: BACK_ONLINE_TOAST_MS,
             });
         }, BACK_ONLINE_SHOW_DELAY_MS);

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { formatUserTag } from '@cipherline/shared';
 import { useToast } from '../../contexts/ToastContext';
 import { referralRedeemedBus } from '../../utils/referralEvents';
+import { t } from '../../i18n';
 
 /**
  * The inviter's side: "Sam#1234 joined with your link."
@@ -17,8 +18,8 @@ export const ReferralJoinedToast = (): null => {
     useEffect(() => referralRedeemedBus.subscribe(ev => {
         push({
             kind: 'success',
-            title: 'Your friend joined',
-            message: `${formatUserTag(ev.username, ev.discriminator)} joined Cipherline with your link.`,
+            title: t('Your friend joined'),
+            message: t('{username} joined Cipherline with your link.', { username: formatUserTag(ev.username, ev.discriminator) }),
             durationMs: 8000,
         });
     }), [push]);

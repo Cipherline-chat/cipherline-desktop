@@ -5,6 +5,7 @@ import { ClButton } from '../cl';
 import { useEscape } from '../../hooks/useEscape';
 import { dismissGpuRestartPrompt, useGpuRestartPrompt } from '../../utils/gpuRecovery';
 import './reportProblem.css';
+import * as i18n from '../../i18n';
 
 /**
  * "Video stopped after a graphics driver reset — Restart Cipherline to fix."
@@ -60,19 +61,18 @@ export const GpuRestartPrompt: React.FC<{
                 <div className="rp-prompt-head">
                     <div className="rp-tile rp-tile--flash" style={{ width: 38, height: 38, borderRadius: 12 }} aria-hidden><MonitorX size={18} /></div>
                     <div style={{ minWidth: 0 }}>
-                        <h3 id="gpu-restart-title">Video stopped after a graphics driver reset</h3>
+                        <h3 id="gpu-restart-title">{i18n.t('Video stopped after a graphics driver reset')}</h3>
                         <p id="gpu-restart-desc">
-                            {canRelaunch ? 'Restart Cipherline to fix it.' : 'Quit and reopen Cipherline to fix it.'}
-                            {rejoin && canRelaunch ? ' You’ll be able to rejoin this call right after.' : ''}
+                            {(canRelaunch ? (rejoin && canRelaunch ? i18n.t('Restart Cipherline to fix it. You’ll be able to rejoin this call right after.') : i18n.t('Restart Cipherline to fix it.')) : (rejoin && canRelaunch ? i18n.t('Quit and reopen Cipherline to fix it. You’ll be able to rejoin this call right after.') : i18n.t('Quit and reopen Cipherline to fix it.')))}
                         </p>
                     </div>
                 </div>
                 <div className="rp-prompt-actions">
-                    <ClButton variant="ghost" onClick={dismissGpuRestartPrompt} disabled={busy}>Not now</ClButton>
+                    <ClButton variant="ghost" onClick={dismissGpuRestartPrompt} disabled={busy}>{i18n.t('Not now')}</ClButton>
                     {canRelaunch && (
                         <div ref={primaryRef} style={{ display: 'contents' }}>
                             <ClButton onClick={() => { void restart(); }} disabled={busy}>
-                                {busy ? 'Restarting…' : 'Restart Cipherline'}
+                                {(busy ? i18n.t('Restarting…') : i18n.t('Restart Cipherline'))}
                             </ClButton>
                         </div>
                     )}

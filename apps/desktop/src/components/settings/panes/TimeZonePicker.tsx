@@ -5,6 +5,7 @@ import {
     type TimeZoneInfo,
 } from '../../../utils/timeZoneChoices';
 import '../../../styles/profile-settings.css';
+import { t } from '../../../i18n';
 
 /**
  * Profile → "Show my local time" → Time zone.
@@ -92,13 +93,13 @@ export function TimeZonePicker({ value, onChange, id, ariaLabel, now = () => new
     const onOpenChange = useCallback((open: boolean) => { if (open) setStamp(now()); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
     const search = useMemo<ClSelectSearchConfig<string>>(() => ({
-        placeholder: 'Search city, zone or offset (UTC-6)',
-        ariaLabel: 'Search time zones',
+        placeholder: t('Search city, zone or offset (UTC-6)'),
+        ariaLabel: t('Search time zones'),
         filter: (opts, q) => {
             const byId = new Map((opts as Opt[]).map((o) => [o.value, o]));
             return filterTimeZones((opts as Opt[]).map((o) => o.info), q).map((z) => byId.get(z.id)!);
         },
-        emptyText: (q) => `No time zone matches “${q.trim()}”. Try a city or an offset like UTC+1.`,
+        emptyText: (q) => t('No time zone matches “{q}”. Try a city or an offset like UTC+1.', { q: q.trim() }),
         // ~420 two-line rows: windowed, so opening / each keystroke mounts
         // only the ~20 rows in view. Must match the rendered row height
         // (two lines + the kit's 9px row padding; pinned inline by ClSelect).
@@ -114,7 +115,7 @@ export function TimeZonePicker({ value, onChange, id, ariaLabel, now = () => new
             search={search}
             onOpenChange={onOpenChange}
             ariaLabel={ariaLabel}
-            placeholder="Pick a time zone"
+            placeholder={t('Pick a time zone')}
             style={{ width: '100%' }}
         />
     );

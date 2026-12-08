@@ -48,9 +48,12 @@ export async function encryptAndAddress(
     senderUserId: string,
     devices: AddressableDevice[],
     senderDeviceId?: string,
+    /** The conversation this envelope is posted to (the `conversation_id` of the POST). Sealed into the
+     *  signed wrapper as `cv` so the relay cannot re-route the same ciphertext to another conversation. */
+    conversationId?: string,
 ): Promise<EncryptAndAddressResult> {
     if (!window.electronAPI) throw new Error('[E2EE] electronAPI unavailable');
-    const { envelope_b64, wrapped_device_ids } = await window.electronAPI.encryptMessageV2(contentJson, senderUserId, devices, senderDeviceId);
+    const { envelope_b64, wrapped_device_ids } = await window.electronAPI.encryptMessageV2(contentJson, senderUserId, devices, senderDeviceId, conversationId);
     const { skipped } = selectAddressableDevices(devices, wrapped_device_ids);
     return {
         ciphertext_b64: envelope_b64,

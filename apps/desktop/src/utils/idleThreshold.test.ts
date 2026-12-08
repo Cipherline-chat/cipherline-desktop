@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readEn } from '../test-support/enSource';
 import {
     DEFAULT_IDLE_TIMEOUT_MINUTES, IDLE_THRESHOLD_SECONDS, IDLE_TIMEOUT_CHOICES_MINUTES,
     getIdleThresholdSeconds, normalizeIdleTimeoutMinutes, setIdleTimeoutMinutes,
@@ -53,7 +53,7 @@ describe('idle timeout setting', () => {
  */
 describe('every idle consumer reads the same live value', () => {
     const read = (rel: string) =>
-        readFileSync(join(__dirname, '..', rel), 'utf8')
+        readEn(join(__dirname, '..', rel))
             .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
 
     it('hooks/useListeningShare.ts has no idle cut-off at all (staging design: watching a video is not touching the mouse)', () => {

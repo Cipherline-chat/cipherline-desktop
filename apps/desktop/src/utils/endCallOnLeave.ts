@@ -15,6 +15,7 @@
  */
 
 /** The slice of a Calls-channel call these rules read. */
+import { t } from '../i18n';
 export interface EndOnLeaveCall {
     call_id: string;
     /** "The starter" - the one whose leave can end the call. */
@@ -68,9 +69,9 @@ export function endsWhenNotice(
     starterName: string | null | undefined,
 ): string | null {
     if (!call || !endsWhenStarterLeaves(channel)) return null;
-    if (isCallStarter(call, userId)) return 'Ends for everyone when you leave';
+    if (isCallStarter(call, userId)) return t('Ends for everyone when you leave');
     const who = typeof starterName === 'string' && starterName.trim() ? starterName.trim() : 'the person who started it';
-    return `This call ends when ${who} leaves`;
+    return t('This call ends when {who} leaves', { who });
 }
 
 // ── The leave request ────────────────────────────────────────────────────────

@@ -215,7 +215,10 @@ export async function takePageSnapshot(url: string, signal: AbortSignal, deps: S
         ses.setPermissionCheckHandler(() => false);
         ses.setDevicePermissionHandler(() => false);
         ses.setDisplayMediaRequestHandler((_req, callback) => { counters.permissions++; callback({}); });
-        ses.setSpellCheckerEnabled(false);
+        // No ses.setSpellCheckerEnabled(false) here: an in-memory session shares
+        // the app profile's Preferences file, so it turned spell check off for
+        // the whole app from the next launch. `spellcheck: false` on the window
+        // below is enough.
         // Every request (subresources and scripts' too) and navigator.userAgent:
         // a stock desktop Chrome, never Electron's default (which names the app).
         ses.setUserAgent(EMBED_FETCH_UA, 'en-US,en');

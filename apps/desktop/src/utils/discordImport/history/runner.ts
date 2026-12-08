@@ -29,6 +29,7 @@ import type { ChannelHistory, ImportMessage } from '../types';
 import { importedMessageText, postingOrder, sizeLabel, type ConvertContext, type ConvertSink } from './convert';
 import { importedLinkEmbeds } from './linkEmbeds';
 import { reencodeThumb, type EncodedThumb } from '../../linkEmbeds/thumb';
+import { t } from '../../../i18n';
 
 /** Request bodies stay under the API's 1 MiB batch limit with room to spare. */
 export const BATCH_BYTES_SOFT_LIMIT = 900 * 1024;
@@ -115,13 +116,13 @@ export function fileSkipWords(code: FileSkipCode, limitBytes: number): string {
         case 'unsupported': return 'Discord gave an address Cipherline can’t download from';
         case 'refused': return 'Cipherline refused the upload';
         case 'upload_failed': return 'the upload failed';
-        default: return 'it could not be copied';
+        default: return t('it could not be copied');
     }
 }
 
 /** "File couldn’t be copied: holiday.mp4 · 612.0 MB (too large to copy…)": the line the message carries instead. */
 export function filePlaceholder(filename: string, size: number, why: string): string {
-    return `File couldn’t be copied: ${filename}${size > 0 ? ` · ${sizeLabel(size)}` : ''} (${why})`;
+    return (size > 0 ? t('File couldn’t be copied: {filename} · {sizeLabel} ({why})', { filename, sizeLabel: sizeLabel(size), why }) : t('File couldn’t be copied: {filename} ({why})', { filename, why }));
 }
 
 export interface ChannelReport {
@@ -183,7 +184,7 @@ const realSleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 function apiMessage(err: unknown): string {
     const e = err as { response?: { data?: { message?: unknown } }; message?: string } | null;
     const m = e?.response?.data?.message;
-    return (Array.isArray(m) ? m.join(' ') : typeof m === 'string' ? m : '') || e?.message || 'Something went wrong';
+    return (Array.isArray(m) ? m.join(' ') : typeof m === 'string' ? m : '') || e?.message || t('Something went wrong');
 }
 const httpStatus = (err: unknown): number | undefined =>
     (err as { response?: { status?: number } } | null)?.response?.status;

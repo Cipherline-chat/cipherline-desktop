@@ -1,6 +1,7 @@
 import React from 'react';
 import { Keys } from '../../mascot/Keys';
 import '../../../styles/moment-pi-day.css';
+import { t } from '../../../i18n';
 
 /**
  * "Happy Pi Day. Keys brought pie." — March 14th, around 1:59 p.m.
@@ -75,7 +76,7 @@ export const PiDayMoment: React.FC = () => (
                     </span>
                 ))}
             </div>
-            <div className="mo-pill mo-pi-pill" data-read>Happy Pi Day. Keys brought pie.</div>
+            <div className="mo-pill mo-pi-pill" data-read>{t('Happy Pi Day. Keys brought pie.')}</div>
         </div>
     </div>
 );

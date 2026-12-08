@@ -21,11 +21,12 @@ import { BanSyncEntry, BanSyncPage } from './BanSyncPage';
 import { HelpButton, Skeleton, InlineError, type SafetyCtx } from './parts';
 import { SAFETY_HELP } from './safetyHelp';
 import {
-    PAGE_TITLE, attentionRows, checklistHiddenKey, checklistItems, checklistVisible, getPath, ladderNoteLines, levelChangeNeedsConfirm, modWarnings, nestPath,
-    type GoTo, type SafetyPage, type SafetyTabId, type WizardStepId,
+    PAGE_TITLE, SAFETY_SECTION_HEADING, attentionRows, checklistHiddenKey, checklistItems, checklistVisible, getPath, ladderNoteLines, levelChangeNeedsConfirm, modWarnings, nestPath,
+    type GoTo, type SafetyPage, type SafetyTabId, type SafetyTarget, type WizardStepId,
 } from './safetyLogic';
 import { errText, useSafety } from './useSafety';
 import { useLockdownShortcut } from './useLockdownShortcut';
+import { t } from '../../../i18n';
 
 /**
  * Server Settings -> Safety (SPEC 5.1 to 5.3). The home is one screen, top to bottom: header (Lock down / End lockdown, Mod inbox, help),
@@ -48,15 +49,27 @@ export interface SafetyTabProps {
     onGoToTab?: (tab: SafetyTabId) => void;
     /** "Recommended: turn on the slur filter": whether to show the row (the host owns the state: it also drives the nav badge), what "Not now" does, and the one-click way to Rules & filters. */
     slurPrompt?: { show: boolean; dismiss: () => void; open: () => void };
+    /** Settings search: open this sub-page, or scroll this home section into view. A new `nonce` asks again. */
+    target?: { to: SafetyTarget; nonce: number };
 }
 
 const LOCKDOWN_BITS = Permissions.MANAGE_SERVER | Permissions.KICK_MEMBERS | Permissions.BAN_MEMBERS | Permissions.ADMINISTRATOR;
 
-export function SafetyRoot({ server, token, userId = null, myPermissions, modInboxCount = 0, onOpenModInbox, onGoToTab, slurPrompt }: SafetyTabProps) {
+export function SafetyRoot({ server, token, userId = null, myPermissions, modInboxCount = 0, onOpenModInbox, onGoToTab, slurPrompt, target }: SafetyTabProps) {
     const toast = useToast();
     const s = useSafety(server.server_id, token);
     const { view, mode } = s;
-    const [page, setPage] = useState<SafetyPage>('home');
+    const [page, setPage] = useState<SafetyPage>(target && !(target.to in SAFETY_SECTION_HEADING) ? (target.to as SafetyPage) : 'home');
+    // A section target waits here until the home page has drawn it (the settings may still be loading when the request arrives).
+    const settleTimer = useRef<number | undefined>(undefined);
+    const [scrollTo, setScrollTo] = useState<string | null>(target && target.to in SAFETY_SECTION_HEADING ? SAFETY_SECTION_HEADING[target.to as keyof typeof SAFETY_SECTION_HEADING] : null);
+    useEffect(() => {
+        if (!target) return;
+        const heading = target.to in SAFETY_SECTION_HEADING ? SAFETY_SECTION_HEADING[target.to as keyof typeof SAFETY_SECTION_HEADING] : null;
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- follows an explicit request from settings search
+        setPage(heading ? 'home' : (target.to as SafetyPage));
+        setScrollTo(heading);
+    }, [target]);
     const [startOpen, setStartOpen] = useState(false);
     const [endOpen, setEndOpen] = useState(false);
     const [wizard, setWizard] = useState<{ startAt?: WizardStepId } | null>(null);
@@ -83,6 +96,20 @@ export function SafetyRoot({ server, token, userId = null, myPermissions, modInb
             if (el.scrollHeight > el.clientHeight && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) { el.scrollTop = 0; break; }
         }
     }, [page]);
+    // A search target's section, AFTER the reset above (effects run in order; before it, the reset would undo the jump).
+    useEffect(() => {
+        if (!scrollTo || mode === 'loading' || page !== 'home') return;
+        const el = document.getElementById(scrollTo);
+        if (!el) return;
+        // Instant, not smooth: the jump comes right after a click in the search list, and a focus move or a card finishing
+        // loading would cut a smooth scroll short halfway down the page.
+        el.scrollIntoView?.({ block: 'start' });
+        // Cards above it (needs attention, ban sync) can finish loading a moment later and push it down: look once more.
+        settleTimer.current = window.setTimeout(() => document.getElementById(scrollTo)?.scrollIntoView?.({ block: 'start' }), 700);
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot: the section is on screen now
+        setScrollTo(null);
+    }, [scrollTo, mode, page]);
+    useEffect(() => () => window.clearTimeout(settleTimer.current), []);
 
     const lockdownActive = mode === 'full' ? !!view?.lockdown.active : s.limited.active;
     const lockdownUntil = mode === 'full' ? view?.lockdown.until ?? null : s.limited.until;
@@ -100,7 +127,7 @@ export function SafetyRoot({ server, token, userId = null, myPermissions, modInb
         const r = await s.put({ settings: nestPath(path, value) });
         if (!r.ok || !r.view) return false;
         const now = getPath(r.view.settings, path);
-        say(`${label}: ${fmt ? fmt(now) : String(now)}`, () => void s.put({ settings: nestPath(path, old) }).then(u => { if (u.ok) toast.push({ kind: 'success', message: `${label} is back to ${fmt ? fmt(old) : String(old)}` }); }));
+        say(`${label}: ${fmt ? fmt(now) : String(now)}`, () => void s.put({ settings: nestPath(path, old) }).then(u => { if (u.ok) toast.push({ kind: 'success', message: t('{label} is back to {value}', { label, value: fmt ? fmt(old) : String(old) }) }); }));
         return true;
         // eslint-disable-next-line react-hooks/exhaustive-deps -- toast/s.put are stable enough per render
     }, [view, s.put]);
@@ -109,7 +136,7 @@ export function SafetyRoot({ server, token, userId = null, myPermissions, modInb
         const r = await s.put(body);
         if (!r.ok || !r.view) return false;
         const text = typeof message === 'function' ? message(r.view) : message;
-        say(text, undoBody ? () => void s.put(undoBody).then(u => { if (u.ok) toast.push({ kind: 'success', message: 'Change undone' }); }) : undefined);
+        say(text, undoBody ? () => void s.put(undoBody).then(u => { if (u.ok) toast.push({ kind: 'success', message: t('Change undone') }); }) : undefined);
         return true;
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [s.put]);
@@ -119,31 +146,31 @@ export function SafetyRoot({ server, token, userId = null, myPermissions, modInb
         if (levelChangeNeedsConfirm(lvl, view.custom)) { setKeepOverrides(false); setPendingLevel(lvl); return; }
         const prev = view.level;
         const r = await s.put({ level: lvl });
-        if (r.ok && r.view) say(`Protection set to ${LEVEL_COPY[r.view.level].label}`, () => void s.put({ level: prev }).then(u => { if (u.ok) toast.push({ kind: 'success', message: `Back to ${LEVEL_COPY[prev].label}` }); }));
+        if (r.ok && r.view) say(t('Protection set to {label}', { label: LEVEL_COPY[r.view.level].label }), () => void s.put({ level: prev }).then(u => { if (u.ok) toast.push({ kind: 'success', message: t('Back to {label}', { label: LEVEL_COPY[prev].label }) }); }));
     };
     const confirmLevel = async () => {
         const lvl = pendingLevel;
         if (!lvl) return;
         const r = await s.put({ level: lvl, keep_overrides: keepOverrides });
-        if (r.ok && r.view) { say(`Protection set to ${LEVEL_COPY[r.view.level].label}`); setPendingLevel(null); }
+        if (r.ok && r.view) { say(t('Protection set to {label}', { label: LEVEL_COPY[r.view.level].label })); setPendingLevel(null); }
     };
     const resetLevel = async () => {
         if (!view) return;
         const r = await s.put({ level: view.level });
-        if (r.ok && r.view) say(`Back to ${LEVEL_COPY[r.view.level].label}`);
+        if (r.ok && r.view) say(t('Back to {label}', { label: LEVEL_COPY[r.view.level].label }));
     };
     const skipSetup = () => {
         axios.post(apiUrl`/servers/${server.server_id}/safety/setup`, { skipped: true }, s.auth)
             .then(r => s.setView(r.data as SafetyView))
-            .catch(e => toast.push({ kind: 'error', message: errText(e, 'Could not dismiss.') }));
+            .catch(e => toast.push({ kind: 'error', message: errText(e, t('Could not dismiss.')) }));
     };
 
     const extendLockdown = useCallback(async (minutes: number) => {
         try {
             await axios.post(apiUrl`/servers/${server.server_id}/lockdown/extend`, { minutes }, s.auth);
-            say(`Lockdown extended by ${minutes >= 60 ? `${minutes / 60} hour${minutes === 60 ? '' : 's'}` : `${minutes} minutes`}`);
+            say((minutes >= 60 ? (minutes === 60 ? t('Lockdown extended by {count} hour', { count: minutes / 60 }) : t('Lockdown extended by {count} hours', { count: minutes / 60 })) : t('Lockdown extended by {minutes} minutes', { minutes })));
             s.reload();
-        } catch (e) { toast.push({ kind: 'error', message: errText(e, 'Could not extend the lockdown.') }); }
+        } catch (e) { toast.push({ kind: 'error', message: errText(e, t('Could not extend the lockdown.')) }); }
         // eslint-disable-next-line react-hooks/exhaustive-deps -- say/toast are stable enough per render
     }, [server.server_id, s.auth, s.reload]);
 
@@ -164,16 +191,16 @@ export function SafetyRoot({ server, token, userId = null, myPermissions, modInb
 
     // ── header ────────────────────────────────────────────────────────────────────────────────────
     const inbox = onOpenModInbox && (
-        <button type="button" className="ms-btn" onClick={onOpenModInbox} data-testid="open-mod-inbox"><Inbox size={15} aria-hidden="true" /> Moderation{modInboxCount > 0 && <span className="ms-count" aria-label={`${modInboxCount} waiting`}>{modInboxCount}</span>}</button>
+        <button type="button" className="ms-btn" onClick={onOpenModInbox} data-testid="open-mod-inbox"><Inbox size={15} aria-hidden="true" /> {' '}{t('Moderation')}{modInboxCount > 0 && <span className="ms-count" aria-label={t('{modInboxCount} waiting', { modInboxCount })}>{modInboxCount}</span>}</button>
     );
     const lockBtn = canLock && mode !== 'loading' && mode !== 'error' && (lockdownActive
-        ? <button type="button" className="ms-btn is-danger-fill" onClick={() => setEndOpen(true)} data-testid="end-lockdown"><Unlock size={14} aria-hidden="true" /> End lockdown</button>
-        : <button type="button" className="ms-btn is-danger" onClick={() => setStartOpen(true)} data-testid="start-lockdown"><Lock size={14} aria-hidden="true" /> Lock down…</button>);
+        ? <button type="button" className="ms-btn is-danger-fill" onClick={() => setEndOpen(true)} data-testid="end-lockdown"><Unlock size={14} aria-hidden="true" /> {' '}{t('End lockdown')}</button>
+        : <button type="button" className="ms-btn is-danger" onClick={() => setStartOpen(true)} data-testid="start-lockdown"><Lock size={14} aria-hidden="true" /> {' '}{t('Lock down…')}</button>);
     const help = SAFETY_HELP[page];
     const header = (
         <PageHeader
             title={PAGE_TITLE[page]}
-            subtitle={page === 'home' ? 'Who can join, raids, spam and rogue moderators. Start here.' : undefined}
+            subtitle={page === 'home' ? t('Who can join, raids, spam and rogue moderators. Start here.') : undefined}
             onBack={page === 'home' ? undefined : () => setPage('home')}
             backLabel="Back to Safety"
             actions={<>{page === 'home' && inbox}{page === 'home' && lockBtn}<HelpButton title={help.title} lines={help.lines} /></>}
@@ -188,8 +215,8 @@ export function SafetyRoot({ server, token, userId = null, myPermissions, modInb
     );
 
     // ── states ────────────────────────────────────────────────────────────────────────────────────
-    if (mode === 'loading') return <div className="ms-root" data-testid="safety-loading">{header}<div className="ms-stack"><Skeleton rows={3} label="Loading safety settings" /><Skeleton rows={4} label="Loading protection level" /></div></div>;
-    if (mode === 'error') return <div className="ms-root" data-testid="safety-error">{header}<div className="ms-stack"><InlineError message="Could not load safety settings." onRetry={s.retry} /></div></div>;
+    if (mode === 'loading') return <div className="ms-root" data-testid="safety-loading">{header}<div className="ms-stack"><Skeleton rows={3} label={t('Loading safety settings')} /><Skeleton rows={4} label={t('Loading protection level')} /></div></div>;
+    if (mode === 'error') return <div className="ms-root" data-testid="safety-error">{header}<div className="ms-stack"><InlineError message={t('Could not load safety settings.')} onRetry={s.retry} /></div></div>;
 
     const rows = attentionRows(s.attention, modWarnings(view), { canOpenInbox: !!onOpenModInbox, fullAccess: mode === 'full', slurPrompt: !!slurPrompt?.show })
         .map(r => (r.go?.kind === 'tab' && !onGoToTab ? { ...r, fix: null, go: null } : r));
@@ -204,9 +231,9 @@ export function SafetyRoot({ server, token, userId = null, myPermissions, modInb
                     {page === 'bansync'
                         ? <BanSyncPage serverId={server.server_id} token={token} />
                         : <>
-                            {rows.length === 0 && !s.attentionError && <p className="ms-muted" data-testid="all-clear">All clear. Nothing needs you right now.</p>}
+                            {rows.length === 0 && !s.attentionError && <p className="ms-muted" data-testid="all-clear">{t('All clear. Nothing needs you right now.')}</p>}
                             <BanSyncEntry serverId={server.server_id} token={token} canBan={canBan} onOpen={() => setPage('bansync')} />
-                            <KitNote>You can run a lockdown and review who is waiting. Changing safety settings needs the Manage Server permission.</KitNote>
+                            <KitNote>{t('You can run a lockdown and review who is waiting. Changing safety settings needs the Manage Server permission.')}</KitNote>
                         </>}
                 </div>
                 {dialogs}
@@ -222,7 +249,7 @@ export function SafetyRoot({ server, token, userId = null, myPermissions, modInb
             {header}
             <div className="ms-stack">
                 {s.saveError && <InlineError message={s.saveError} />}
-                {v.pending_migration && <KitNote tone="caution"><span role="alert">Safety is not switched on for this server yet. You can look around, but changes will not save until it is.</span></KitNote>}
+                {v.pending_migration && <KitNote tone="caution"><span role="alert">{t('Safety is not switched on for this server yet. You can look around, but changes will not save until it is.')}</span></KitNote>}
 
                 {page === 'home' && (
                     <>
@@ -231,22 +258,22 @@ export function SafetyRoot({ server, token, userId = null, myPermissions, modInb
                         {checklistVisible(items, hidden) && <ChecklistCard items={items} onGo={goTo} onHide={hideChecklist} />}
                         <NeedsAttentionCard rows={rows} loading={false} error={s.attentionError} onRetry={s.reload} onGo={goTo} onDismiss={id => { if (id === 'slur-filter') slurPrompt?.dismiss(); }} />
                         <LevelSection ctx={c} onChoose={lvl => void chooseLevel(lvl)} onRunSetup={() => setWizard({})} onReset={() => void resetLevel()} />
-                        <HomeSection id="ms-sec-join" title="Who can join" hint="Who gets in, and when newcomers can send friend requests to members." testId="safety-sec-join">
+                        <HomeSection id="ms-sec-join" title={t('Who can join')} hint={t('Who gets in, and when newcomers can send friend requests to members.')} testId="safety-sec-join">
                             <ModuleCards ctx={c} ids={['join', 'dm']} onOpen={m => setPage(m)} />
                         </HomeSection>
                         <BanSyncEntry serverId={server.server_id} token={token} canBan={canBan} onOpen={() => setPage('bansync')} />
-                        <HomeSection id="ms-sec-filter" title="What gets filtered" hint="Raids and spam are counted on our servers; message content is only ever checked on members’ devices." testId="safety-sec-filter">
+                        <HomeSection id="ms-sec-filter" title={t('What gets filtered')} hint={t('Raids and spam are counted on our servers; message content is only ever checked on members’ devices.')} testId="safety-sec-filter">
                             <ModuleCards ctx={c} ids={['spam']} onOpen={m => setPage(m)} extra={<FiltersLinkCard onGo={goTo} />} />
                         </HomeSection>
-                        <HomeSection id="ms-sec-wrong" title="If something goes wrong" hint="Stop a moderator who goes too far, and undo what was deleted." testId="safety-sec-wrong">
+                        <HomeSection id="ms-sec-wrong" title={t('If something goes wrong')} hint={t('Stop a moderator who goes too far, and undo what was deleted.')} testId="safety-sec-wrong">
                             <ModuleCards ctx={c} ids={['rogue']} onOpen={m => setPage(m)} />
                             <RecoveryRows onOpen={() => setPage('recovery')} />
                         </HomeSection>
-                        <HomeSection id="ms-sec-mods" title="Who moderates" hint="Warnings, timeouts, cases and the escalation ladder live in Moderation." testId="safety-sec-mods">
+                        <HomeSection id="ms-sec-mods" title={t('Who moderates')} hint={t('Warnings, timeouts, cases and the escalation ladder live in Moderation.')} testId="safety-sec-mods">
                             <WhoModeratesCard ctx={c} onRoles={onGoToTab ? () => onGoToTab('roles') : undefined} onCreateRole={() => setWizard({ startAt: 'mods' })} />
                             {ladderNoteLines(c.view).map(line => <KitNote key={line}>{line}</KitNote>)}
                         </HomeSection>
-                        <HomeSection id="ms-sec-logs" title="Logs & appeals" testId="safety-sec-logs">
+                        <HomeSection id="ms-sec-logs" title={t('Logs & appeals')} testId="safety-sec-logs">
                             <LogsAppealsCard ctx={c} myPermissions={myPermissions} onLogs={onGoToTab ? () => onGoToTab('audit') : undefined} />
                         </HomeSection>
                     </>
@@ -268,14 +295,14 @@ export function SafetyRoot({ server, token, userId = null, myPermissions, modInb
                 onConfirm={() => void confirmLevel()}
                 danger={pendingLevel === 'off'}
                 loading={s.saving}
-                title={pendingLevel === 'off' ? 'Turn protection off?' : `Switch to ${pendingLevel ? LEVEL_COPY[pendingLevel].label : ''}?`}
+                title={pendingLevel === 'off' ? t('Turn protection off?') : t('Switch to {value}?', { value: pendingLevel ? LEVEL_COPY[pendingLevel].label : '' })}
                 message={pendingLevel === 'off'
-                    ? 'Nothing will stop a raid or a rogue moderator. Mass deletions are only reported to you. You can switch it back on any time.'
-                    : 'This replaces the settings you customised with the new level’s settings.'}
-                confirmLabel={pendingLevel === 'off' ? 'Turn protection off' : 'Switch'}
+                    ? t('Nothing will stop a raid or a rogue moderator. Mass deletions are only reported to you. You can switch it back on any time.')
+                    : t('This replaces the settings you customised with the new level’s settings.')}
+                confirmLabel={pendingLevel === 'off' ? t('Turn protection off') : t('Switch')}
             >
                 {v.custom && pendingLevel && (
-                    <label className="flex items-center gap-2 text-sm text-cl-text"><input type="checkbox" style={{ color: 'var(--cl-lume)' }} checked={keepOverrides} onChange={e => setKeepOverrides(e.target.checked)} /> Keep my customised settings</label>
+                    <label className="flex items-center gap-2 text-sm text-cl-text"><input type="checkbox" style={{ color: 'var(--cl-lume)' }} checked={keepOverrides} onChange={e => setKeepOverrides(e.target.checked)} /> {' '}{t('Keep my customised settings')}</label>
                 )}
             </ClConfirm>
         </div>

@@ -9,6 +9,7 @@
  * renders nothing at all rather than an "all good" row.
  */
 
+import { msg, t, tDynamic } from '../i18n';
 export interface BackupNudge {
     critical: boolean; chip: string; title: string; body: string;
     /** Label of the tile's button; the tile always opens Settings -> Storage. Default "Back up now". */
@@ -22,9 +23,9 @@ export type BackupDestIssue = 'drive' | 'local';
 export type BackupBlockedReason = 'no-passphrase' | 'last-run-failed';
 
 const BACKUP_BODY =
-    "Your history only exists on this device. If you lose it it's gone — by design, nobody can recover it for you.";
+    msg("Your history only exists on this device. If you lose it it's gone — by design, nobody can recover it for you.");
 const BACKUP_STALLED_BODY =
-    "Automatic backups are on but can't run without your passphrase — open Storage to re-enter it.";
+    msg("Automatic backups are on but can't run without your passphrase — open Storage to re-enter it.");
 
 /**
  * @param lastBackupAt epoch ms of the last SUCCESSFUL backup, or null if none.
@@ -51,13 +52,13 @@ export function computeBackupNudge(
     // silence, run after run. A missing passphrase outranks it: that stalls every destination.
     if (issue && blocked !== 'no-passphrase') {
         return issue === 'drive'
-            ? { critical: true, chip: 'Action needed', title: 'Google Drive backups are paused', body: 'Google Drive needs to be reconnected on this device. Open Storage to sign in again; your existing backup in Drive is untouched.', cta: 'Reconnect' }
-            : { critical: true, chip: 'Action needed', title: "Cipherline can't use your backup folder", body: 'The saved backup folder is not available on this device. Open Storage to choose it again.', cta: 'Choose folder' };
+            ? { critical: true, chip: t('Action needed'), title: t('Google Drive backups are paused'), body: t('Google Drive needs to be reconnected on this device. Open Storage to sign in again; your existing backup in Drive is untouched.'), cta: t('Reconnect') }
+            : { critical: true, chip: t('Action needed'), title: t('Cipherline can\'t use your backup folder'), body: t('The saved backup folder is not available on this device. Open Storage to choose it again.'), cta: t('Choose folder') };
     }
 
     if (!lastBackupAt) {
         if (blocked === 'no-passphrase') {
-            return { critical: true, chip: 'Action needed', title: "Automatic backups aren't running", body: BACKUP_STALLED_BODY };
+            return { critical: true, chip: t('Action needed'), title: t('Automatic backups aren\'t running'), body: tDynamic(BACKUP_STALLED_BODY) };
         }
         // Automatic backups are configured and simply haven't had their first
         // run yet: the user has done what this tile asks, so it goes away the
@@ -65,21 +66,21 @@ export function computeBackupNudge(
         // the same banner. If the schedule is actually stalled that is the
         // `blocked` case above, which stays.
         if (configured) return null;
-        return { critical: false, chip: 'Needs attention', title: 'You have no backup yet', body: BACKUP_BODY };
+        return { critical: false, chip: t('Needs attention'), title: t('You have no backup yet'), body: tDynamic(BACKUP_BODY) };
     }
 
     // A stalled schedule matters even when an older backup exists — it means
     // everything since that backup is unprotected and silently staying that way.
     if (blocked === 'no-passphrase') {
-        return { critical: true, chip: 'Action needed', title: "Automatic backups aren't running", body: BACKUP_STALLED_BODY };
+        return { critical: true, chip: t('Action needed'), title: t('Automatic backups aren\'t running'), body: tDynamic(BACKUP_STALLED_BODY) };
     }
 
     const days = Math.floor((now - lastBackupAt) / 86_400_000);
     if (days < 7) return null;
     return {
         critical: days >= 30,
-        chip: days >= 30 ? 'Action needed' : 'Needs attention',
-        title: `Last backup was ${days} days ago`,
-        body: BACKUP_BODY,
+        chip: days >= 30 ? t('Action needed') : t('Needs attention'),
+        title: t('Last backup was {days} days ago', { days }),
+        body: tDynamic(BACKUP_BODY),
     };
 }

@@ -1,5 +1,6 @@
 import { User, Pencil } from 'lucide-react';
 import type { ContextMenuItem } from '../primitives/ContextMenu';
+import { t } from '../../i18n';
 
 /**
  * Menu items for right-clicking YOUR OWN row in a call participant list.
@@ -40,10 +41,10 @@ export interface SelfParticipantMenuOptions {
 
 export function buildSelfParticipantMenuItems(opts: SelfParticipantMenuOptions): ContextMenuItem[] {
     const items: ContextMenuItem[] = [
-        { icon: <User size={15} />, label: 'View Profile', onSelect: opts.onViewProfile },
+        { icon: <User size={15} />, label: t('View Profile'), onSelect: opts.onViewProfile },
     ];
     if (opts.canChangeOwnNick) {
-        items.push({ icon: <Pencil size={15} />, label: 'Change Nickname', onSelect: opts.onChangeNickname });
+        items.push({ icon: <Pencil size={15} />, label: t('Change Nickname'), onSelect: opts.onChangeNickname });
     }
     return items;
 }

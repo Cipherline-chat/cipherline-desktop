@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import React from 'react';
-import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ProPill } from './ProPill';
+import { readEn } from '../test-support/enSource';
 
 // .ts (not .tsx): vitest here only collects *.test.ts, so no JSX.
 const h = React.createElement;
@@ -50,7 +50,7 @@ describe('ProPill', () => {
 });
 
 describe('every place the Pro badge renders goes through ProPill', () => {
-    const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8');
+    const read = (rel: string) => readEn(new URL(rel, import.meta.url));
 
     it('ProfileCardNameRow (profile card for others, and your own card) passes proSince through', () => {
         const src = read('./ProfileCardParts.tsx');

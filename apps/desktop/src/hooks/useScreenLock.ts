@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { deriveBackupKey } from '../utils/crypto';
 import { primeScreenLockEngaged, setScreenLockEngaged } from '../utils/screenLockEngaged';
 import { isWatchingVideo } from '../utils/videoOnScreen';
+import { t } from '../i18n';
 
 /**
  * Screen Lock — a local, PIN-gated UI overlay ("walked away from your desk")
@@ -34,12 +35,12 @@ const ACTIVITY_POLL_MS = 5_000;
 const ACTIVITY_EVENTS = ['mousedown', 'mousemove', 'keydown', 'wheel', 'touchstart'] as const;
 
 export const TIMEOUT_OPTIONS = [
-    { value: 0, label: 'Never (manual only)' },
-    { value: 1, label: '1 minute' },
-    { value: 5, label: '5 minutes' },
-    { value: 15, label: '15 minutes' },
-    { value: 30, label: '30 minutes' },
-    { value: 60, label: '1 hour' },
+    { value: 0, get label() { return t('Never (manual only)'); } },
+    { value: 1, get label() { return t('1 minute'); } },
+    { value: 5, get label() { return t('5 minutes'); } },
+    { value: 15, get label() { return t('15 minutes'); } },
+    { value: 30, get label() { return t('30 minutes'); } },
+    { value: 60, get label() { return t('1 hour'); } },
 ] as const;
 
 interface PinVerifier {

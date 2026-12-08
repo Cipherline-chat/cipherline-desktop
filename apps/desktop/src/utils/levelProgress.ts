@@ -15,6 +15,7 @@
  */
 import { ACHIEVEMENTS, type AchievementTier } from './achievements/catalog';
 import { LEVEL_1_POINTS, MAX_LEVEL, pointsForLevel } from './profileExtras';
+import * as i18n from '../i18n';
 
 export const TIER_POINTS: Readonly<Record<AchievementTier, number>> = { bronze: 1, silver: 3, gold: 6 };
 export const EGG_POINT = 1;
@@ -83,17 +84,17 @@ export function levelProgress(levelIn: number, points: number | null): LevelProg
         return {
             level, points: null, max, nextPoints, remaining: null,
             fraction: level / MAX_LEVEL,
-            line: max ? 'Max level' : `Level ${level} of ${MAX_LEVEL}`,
+            line: max ? i18n.t('Max level') : i18n.t('Level {level} of {MAX_LEVEL}', { level, MAX_LEVEL }),
         };
     }
-    if (max) return { level, points, max, nextPoints: null, remaining: null, fraction: 1, line: `Max level · ${points} points` };
+    if (max) return { level, points, max, nextPoints: null, remaining: null, fraction: 1, line: i18n.t('Max level · {points} points', { points }) };
     const shown = Math.min(points, nextPoints! - 1);
     return {
         level, points: shown, max, nextPoints,
         remaining: nextPoints! - shown,
         fraction: Math.max(0, Math.min(1, shown / nextPoints!)),
-        line: `${shown} of ${nextPoints} points to level ${level + 1}`,
+        line: i18n.t('{shown} of {nextPoints} points to level {value}', { shown, nextPoints, value: level + 1 }),
     };
 }
 
-export const pointsLabel = (n: number): string => `${n} point${n === 1 ? '' : 's'}`;
+export const pointsLabel = (n: number): string => i18n.t('{n, plural, one {# point} other {# points}}', { n });

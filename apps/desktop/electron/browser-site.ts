@@ -62,7 +62,8 @@ const RULES: readonly Rule[] = [
     { key: 'crunchyroll', names: ['crunchyroll'], heads: ['crunchyroll'], on: true, weak: true },
     { key: 'spotify', names: ['spotify'] },
     { key: 'apple_music', names: ['apple music'], on: true },
-    { key: 'soundcloud', names: ['soundcloud'], on: true },
+    // `heads`: an installed web app's window is titled "SoundCloud - <page>".
+    { key: 'soundcloud', names: ['soundcloud'], heads: ['soundcloud'], on: true },
     { key: 'deezer', names: ['deezer'] },
     { key: 'tidal', names: ['tidal'] },
     { key: 'amazon_music', names: ['amazon music'] },
@@ -71,6 +72,19 @@ const RULES: readonly Rule[] = [
 
 const JOINERS = [' - ', ' – ', ' — ', ' | ', ' · ', ' • '];
 const HEAD_JOINERS = [...JOINERS, ': '];
+
+// While a track plays, soundcloud.com retitles its tab to "<track> by <uploader>", or
+// "<track> in <playlist>" inside a playlist: the site's name is nowhere in it. These are
+// the joiners from its own translations (en, de, es, fr, it, nl, pl, sv, pt).
+const SOUNDCLOUD_BY = [' by ', ' von ', ' de ', ' par ', ' di ', ' van ', ' av ', ' por ', ', '];
+const SOUNDCLOUD_IN = [' in ', ' en ', ' dans ', ' i ', ' em ', ' na playliście '];
+
+/** Is this whole page title SoundCloud's "now playing" title for the session (all three already normalised)? */
+function isSoundCloudPlaying(page: string, track: string, artist: string, album: string): boolean {
+    const p = page.replace(/^▶\s*/, '');
+    return (!!artist && SOUNDCLOUD_BY.some((j) => p === track + j + artist))
+        || (!!album && SOUNDCLOUD_IN.some((j) => p === track + j + album));
+}
 
 /** A browser's own name, as it ends its window title ("... - Google Chrome", "... — Mozilla Firefox", "... - Microsoft Edge"). */
 const BROWSER_TAG = /^(?:google chrome(?: (?:beta|dev|canary))?|chromium|brave(?: browser)?|vivaldi|opera(?: gx| beta| developer)?|microsoft edge(?: (?:beta|dev|canary))?|mozilla firefox|firefox(?: developer edition| nightly)?)$/;
@@ -133,13 +147,21 @@ const sameTitle = (core: string, t: string): boolean =>
  *  1. STRONG: a window whose page title ends (or starts) with a known site's
  *     name and also holds the session's title. Windows that agree on one site
  *     decide; two different sites (the same title on two sites) decide nothing.
- *  2. Spotify's web player titles its tab "<song> • <artist>" (no site name).
+ *  2. Spotify's web player titles its tab "<song> • <artist>" and SoundCloud's
+ *     "<song> by <artist>" / "<song> in <playlist>" (no site name): the whole
+ *     page title must be exactly that, built from the session's own fields.
  *  3. WEAK: when the session's title is in no window at all (Netflix's tab is
  *     titled just "Netflix"), a window titled exactly a `weak` site's name,
  *     when exactly one such site is open.
  */
-export function siteFromWindowTitles(sessionTitle: string | null | undefined, windowTitles: readonly string[]): SiteKey | null {
+export function siteFromWindowTitles(
+    sessionTitle: string | null | undefined,
+    windowTitles: readonly string[],
+    session: { artist?: string | null; album?: string | null } = {},
+): SiteKey | null {
     const t = typeof sessionTitle === 'string' ? norm(sessionTitle) : '';
+    const artist = norm(session.artist ?? '');
+    const album = norm(session.album ?? '');
     if (!t || !Array.isArray(windowTitles)) return null;
     const strong = new Set<SiteKey>();
     const weak = new Set<SiteKey>();
@@ -149,6 +171,7 @@ export function siteFromWindowTitles(sessionTitle: string | null | undefined, wi
         for (const c of pageTitleCandidates(w.slice(0, 400))) {
             if (t.length >= 4 && c.includes(t)) titleSeen = true;
             if (c.startsWith(t + ' • ')) { strong.add('spotify'); titleSeen = true; break; }
+            if (isSoundCloudPlaying(c, t, artist, album)) { strong.add('soundcloud'); titleSeen = true; break; }
             const m = matchPage(c);
             if (!m) continue;
             if (sameTitle(m.core, t) && m.core !== '') { strong.add(m.key); titleSeen = true; break; }

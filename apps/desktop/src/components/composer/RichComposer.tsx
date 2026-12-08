@@ -7,7 +7,8 @@
  * An in-house contenteditable whose DOM is a PROJECTION of a small document
  * model (utils/formatting/richDoc.ts): lines of styled text runs. The browser
  * never edits the DOM on its own except during IME composition — every
- * `beforeinput` is cancelled and applied to the model, and the touched lines
+ * `beforeinput` is cancelled and applied to the model (except plain typing,
+ * see planNativeEdit), and the touched lines
  * are re-rendered (utils … richDom.ts). Composition is let through and
  * reconciled from the DOM when it ends, so IMEs, dead keys and the emoji
  * panel work. What leaves the box is the model serialised to the same
@@ -36,9 +37,10 @@ import {
 import { docFromWire, wireFromDoc } from '../../utils/formatting/richWire';
 import { applyBlockShortcut, applyFenceShortcut, applyInlineShortcut, isInlineTrigger, type RuleResult } from '../../utils/formatting/richRules';
 import { insertLink, type FormatAction } from '../../utils/formatting/composerFormat';
-import { buildBlock, offsetInLine, patchBlock, pointInLine } from './richDom';
+import { buildBlock, lineShows, offsetInLine, patchBlock, pointInLine } from './richDom';
 import '../../styles/formatting.css';
 import '../../styles/rich-composer.css';
+import * as i18n from '../../i18n';
 
 /** What is active at the caret / across the selection, for the toolbar's pressed states. */
 export interface ActiveFormats {
@@ -138,6 +140,10 @@ function clipboardText(doc: Doc, a: number, b: number): string {
     return out.join('\n');
 }
 
+
+/** What the model becomes once the browser has made an edit we left to it. */
+interface NativeEdit { doc: Doc; sel: number; bi: number; marks: number | null }
+
 export const RichComposer = React.forwardRef<RichComposerHandle, RichComposerProps>(function RichComposer(props, ref) {
     const rootRef = useRef<HTMLDivElement | null>(null);
     const docRef = useRef<Doc>(docFromWire(props.value));
@@ -154,6 +160,8 @@ export const RichComposer = React.forwardRef<RichComposerHandle, RichComposerPro
     const expectSelRef = useRef<number | null>(null);
     const composingRef = useRef(false);
     const renderingRef = useRef(false);
+    /** An edit being left to the browser, between its `beforeinput` and `input`. */
+    const nativeEditRef = useRef<NativeEdit | null>(null);
     const propsRef = useRef(props);
     propsRef.current = props;
 
@@ -249,7 +257,9 @@ export const RichComposer = React.forwardRef<RichComposerHandle, RichComposerPro
         const [an, ao] = pointFor(selRef.current.a);
         const [fn, fo] = pointFor(selRef.current.f);
         renderingRef.current = true;
-        try { sel.setBaseAndExtent(an, ao, fn, fo); } catch { /* detached during a re-render */ }
+        // Re-setting an identical selection would only disturb Chromium's pending spell check.
+        const same = sel.anchorNode === an && sel.anchorOffset === ao && sel.focusNode === fn && sel.focusOffset === fo;
+        try { if (!same) sel.setBaseAndExtent(an, ao, fn, fo); } catch { /* detached during a re-render */ }
         renderingRef.current = false;
         // Keep the caret in view (we cancelled the browser's own edit, so it won't).
         const rng = sel.rangeCount ? sel.getRangeAt(0) : null;
@@ -456,6 +466,70 @@ export const RichComposer = React.forwardRef<RichComposerHandle, RichComposerPro
         render(); applyDomSelection(); emit(); notifyFormats();
     }, [render, applyDomSelection, emit, notifyFormats]);
 
+    // ── Edits the browser makes itself (so it can spell-check) ──────────────
+    // Chromium spell-checks only text it edited. A cancelled keystroke that we
+    // write into the DOM is never checked, and on Windows and macOS there is no
+    // other way to ask the system dictionary. So the plain case (one character
+    // typed or deleted inside an existing run, no shortcut, no style change) is
+    // left to the browser, and the model follows on `input`.
+
+    const planNativeEdit = useCallback((type: string, data: string | null): NativeEdit | null => {
+        const backward = type === 'deleteContentBackward';
+        const typing = type === 'insertText';
+        if (!typing && !backward && type !== 'deleteContentForward') return null;
+        if (!readDomSelection()) return null;
+        const { a: s, f } = selRef.current;
+        if (s !== f) return null;
+        const doc = docRef.current;
+        const { bi, off } = locate(doc, s);
+        const block = doc[bi];
+        if (block.type === 'code') return null;
+        // The DOM caret must be exactly where the model would write.
+        const sel = document.getSelection();
+        const [node, at] = pointFor(s);
+        if (!sel || node.nodeType !== Node.TEXT_NODE || sel.anchorNode !== node || sel.anchorOffset !== at) return null;
+        const length = (node as Text).data.length;
+        if (typing) {
+            if (!data || data.length !== 1 || data === '\n') return null;
+            const marks = typingMarksRef.current ?? marksAt(doc, s);
+            if (marks !== marksAt(doc, s)) return null;
+            if (data === ' ' && applyBlockShortcut(doc, s)) return null;
+            if (isInlineTrigger(data) && applyInlineShortcut(doc, s)) return null;
+            const r = fitInsert(s, s, data, marks);
+            if (!r || r.text !== data) return null;
+            return { doc: r.doc, sel: r.sel, bi, marks };
+        }
+        // Deleting: stay inside the run, never empty it, leave surrogate pairs to the model.
+        const from = backward ? at - 1 : at;
+        if (from < 0 || from >= length || length < 2) return null;
+        if (/[\uD800-\uDFFF]/.test((node as Text).data[from])) return null;
+        const start = backward ? s - 1 : s;
+        if (backward && off === 0) return null;
+        const r = deleteRange(doc, start, start + 1);
+        return { doc: r.doc, sel: r.sel, bi, marks: null };
+    }, [readDomSelection, pointFor, fitInsert]);
+
+    /** The browser has made a planned edit: bring the model along, keeping its DOM nodes. */
+    const finishNativeEdit = useCallback((plan: NativeEdit) => {
+        const root = rootRef.current;
+        if (!root) return;
+        const prevBlock = docRef.current[plan.bi];
+        const el = root.children[plan.bi] as HTMLElement | undefined;
+        const next = plan.doc[plan.bi];
+        if (el && next && lineShows(el, next)) {
+            // Hand the element to the new block, so render() leaves it untouched.
+            cacheRef.current.delete(prevBlock);
+            cacheRef.current.set(next, el);
+        } else if (prevBlock) {
+            // The browser did something else: rebuild that line from the model.
+            cacheRef.current.delete(prevBlock);
+            renderedRef.current = [];
+        }
+        const keep = typingMarksRef.current;
+        commit(plan.doc, plan.sel, plan.sel, 'type');
+        if (plan.marks !== null) typingMarksRef.current = keep ?? (plan.marks === marksAt(plan.doc, plan.sel) ? null : plan.marks);
+    }, [commit]);
+
     // ── Composition (IME) and anything the browser did on its own ───────────
 
     /** Bring the model in line with what the DOM shows (after composition). */
@@ -526,6 +600,12 @@ export const RichComposer = React.forwardRef<RichComposerHandle, RichComposerPro
         const onBeforeInput = (ev: Event) => {
             const e = ev as InputEvent;
             if (composingRef.current || e.isComposing || e.inputType === 'insertCompositionText' || e.inputType === 'deleteCompositionText' || e.inputType === 'insertFromComposition') return;
+            nativeEditRef.current = null;
+            // Only a real keystroke has a default action to leave to the browser.
+            if (e.isTrusted && e.cancelable && !propsRef.current.disabled) {
+                const plan = planNativeEdit(e.inputType, e.data);
+                if (plan) { nativeEditRef.current = plan; return; }
+            }
             e.preventDefault();
             if (propsRef.current.disabled) return;
             readDomSelection();
@@ -594,6 +674,9 @@ export const RichComposer = React.forwardRef<RichComposerHandle, RichComposerPro
         };
         const onInput = (ev: Event) => {
             if (composingRef.current || (ev as InputEvent).isComposing) return;
+            const plan = nativeEditRef.current;
+            nativeEditRef.current = null;
+            if (plan) { finishNativeEdit(plan); return; }
             // Something changed the DOM without a cancellable beforeinput.
             const lines: string[] = [];
             root.childNodes.forEach(n => { lines.push(n.textContent ?? ''); });
@@ -620,7 +703,7 @@ export const RichComposer = React.forwardRef<RichComposerHandle, RichComposerPro
             root.removeEventListener('input', onInput);
             document.removeEventListener('selectionchange', onSelectionChange);
         };
-    }, [flatFor, readDomSelection, typeText, deleteSel, backspaceAtLineStart, undo, redo, reconcileFromDom, notifyFormats]);
+    }, [flatFor, readDomSelection, typeText, deleteSel, backspaceAtLineStart, undo, redo, reconcileFromDom, notifyFormats, planNativeEdit, finishNativeEdit]);
 
     // ── The value prop (drafts, edit, clear after send) ──────────────────────
 
@@ -883,7 +966,7 @@ export const RichComposer = React.forwardRef<RichComposerHandle, RichComposerPro
             className={`rc-root${className ? ` ${className}` : ''}`}
             role="textbox"
             aria-multiline="true"
-            aria-label={ariaLabel ?? placeholder ?? 'Message'}
+            aria-label={ariaLabel ?? placeholder ?? i18n.t('Message')}
             aria-placeholder={placeholder}
             aria-disabled={disabled || undefined}
             data-placeholder={placeholder}

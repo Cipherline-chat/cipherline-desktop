@@ -4,6 +4,7 @@ import {
     type MessageRetention, type AttachmentRetention,
     MESSAGE_RETENTION_LABELS, ATTACHMENT_RETENTION_LABELS,
 } from '../hooks/useRetentionPolicy';
+import { t } from '../i18n';
 
 /* Shared by the signup wizard's "Your history lives here" step and the
    first-run device storage prompt (DeviceStorageSetupModal), so the two ask
@@ -36,15 +37,15 @@ export const RetentionChoiceTable: React.FC<{ rows: RetentionRowData[] }> = ({ r
             }}
         >
             <span />
-            <p className="text-[10px] text-cl-faint uppercase tracking-widest pl-0.5">Messages</p>
-            <p className="text-[10px] text-cl-faint uppercase tracking-widest pl-0.5">Files</p>
+            <p className="text-[10px] text-cl-faint uppercase tracking-widest pl-0.5">{t('Messages')}</p>
+            <p className="text-[10px] text-cl-faint uppercase tracking-widest pl-0.5">{t('Files')}</p>
             {rows.map(r => (
                 <React.Fragment key={r.label}>
                     <p className="text-[13px] font-semibold text-cl-text leading-tight pr-1" style={{ fontFamily: 'var(--cl-font-display)' }}>
                         {r.label}
                     </p>
-                    <ClSelect style={{ width: '100%' }} ariaLabel={`${r.label}: keep messages for`} value={r.msg} onChange={v => r.onMsg(v as MessageRetention)} options={msgOpts} />
-                    <ClSelect style={{ width: '100%' }} ariaLabel={`${r.label}: keep files for`} value={r.att} onChange={v => r.onAtt(v as AttachmentRetention)} options={attOpts} />
+                    <ClSelect style={{ width: '100%' }} ariaLabel={t('{rLabel}: keep messages for', { rLabel: r.label })} value={r.msg} onChange={v => r.onMsg(v as MessageRetention)} options={msgOpts} />
+                    <ClSelect style={{ width: '100%' }} ariaLabel={t('{rLabel}: keep files for', { rLabel: r.label })} value={r.att} onChange={v => r.onAtt(v as AttachmentRetention)} options={attOpts} />
                 </React.Fragment>
             ))}
         </div>

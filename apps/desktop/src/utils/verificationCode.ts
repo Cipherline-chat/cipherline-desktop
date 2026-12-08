@@ -83,6 +83,7 @@
  * by hand cannot be mangled by the usual confusions; `normalizeCode` maps the
  * excluded letters back onto their intended digits on the way in.
  */
+import { t } from '../i18n';
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
 /** Bytes of fingerprint retained. 25 * 8 = 200 bits, see the header note. */
@@ -199,16 +200,16 @@ export type CodeCheck =
  */
 export function checkCode(expected: string, supplied: string): CodeCheck {
     const got = normalizeCode(supplied);
-    if (!got) return { result: 'malformed', reason: 'Paste or type their code to compare it.' };
+    if (!got) return { result: 'malformed', reason: t('Paste or type their code to compare it.') };
     if (got.length !== CODE_LENGTH) {
         return {
             result: 'malformed',
-            reason: `That code is ${got.length} characters — it should be ${CODE_LENGTH}. Check you copied all of it.`,
+            reason: t('That code is {count} characters — it should be {CODE_LENGTH}. Check you copied all of it.', { count: got.length, CODE_LENGTH }),
         };
     }
     for (const ch of got) {
         if (!ALPHABET.includes(ch)) {
-            return { result: 'malformed', reason: 'That code contains characters a Cipherline code never uses.' };
+            return { result: 'malformed', reason: t('That code contains characters a Cipherline code never uses.') };
         }
     }
 

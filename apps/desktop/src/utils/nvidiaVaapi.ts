@@ -1,4 +1,5 @@
 import secureLocalStore from './secureLocalStore';
+import { t } from '../i18n';
 
 /**
  * Linux + NVIDIA: the VA-API video driver prompt (main: electron/nvidia-vaapi-install.ts).
@@ -61,7 +62,7 @@ export function nvidiaVaapiOutcomeText(o: NvidiaVaapiOutcome, status: NvidiaVaap
         case 'unavailable': return 'This system can’t install packages from here. Use the command below instead.';
         case 'busy': return 'An installation is already running.';
         case 'unsupported': return 'Nothing to install on this computer.';
-        default: return 'The installation didn’t complete. Use the command below instead.';
+        default: return t('The installation didn’t complete. Use the command below instead.');
     }
 }
 

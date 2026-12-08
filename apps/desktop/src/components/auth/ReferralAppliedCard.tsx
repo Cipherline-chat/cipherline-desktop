@@ -2,6 +2,7 @@ import React from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Check } from 'lucide-react';
 import { formatUserTag } from '@cipherline/shared';
+import { t, tx } from '../../i18n';
 
 /**
  * "Referral code applied — invited by Sam#1234."
@@ -76,11 +77,10 @@ export const ReferralAppliedCard: React.FC<{
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
                 <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: 'var(--cl-text)' }}>
-                    Invited by <span style={{ color: 'var(--cl-lume-text)' }}>{tag}</span>
+                    {tx('Invited by <span>{tag}</span>', { tag }, { span: (chunks) => <span style={{ color: 'var(--cl-lume-text)' }}>{chunks}</span> })}
                 </p>
                 <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--cl-muted)', lineHeight: 1.35 }}>
-                    Referral applied: +{bonusDays} free days for you both. They'll see that you joined with their link.
-                </p>
+                    {t('Referral applied: +{bonusDays} free days for you both. They\'ll see that you joined with their link.', { bonusDays })}</p>
             </div>
             {onRemove && (
                 <button
@@ -90,8 +90,7 @@ export const ReferralAppliedCard: React.FC<{
                     className="text-[12px] text-cl-faint hover:text-cl-text transition-colors"
                     style={{ border: 'none', background: 'none', cursor: disabled ? 'default' : 'pointer', padding: 4, flexShrink: 0 }}
                 >
-                    Remove
-                </button>
+                    {t('Remove')}</button>
             )}
         </motion.div>
     );

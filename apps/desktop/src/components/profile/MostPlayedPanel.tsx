@@ -3,6 +3,7 @@ import { Gamepad2 } from 'lucide-react';
 import { formatPlayTime } from '../../utils/achievements/format';
 import type { PlayedGame } from '../../utils/achievements/mostPlayed';
 import '../../styles/profile-card.css';
+import { t } from '../../i18n';
 
 /**
  * "Most played this week": the top three games of the last 7 days as three
@@ -14,9 +15,9 @@ export const MostPlayedPanel: React.FC<{ games: readonly PlayedGame[] }> = ({ ga
     if (games.length === 0) return null;
     const top = Math.max(1, ...games.map((g) => g.minutes));
     return (
-        <section className="pcd-sec" aria-label="Most played this week" data-testid="most-played-panel">
+        <section className="pcd-sec" aria-label={t('Most played this week')} data-testid="most-played-panel">
             <div className="pcd-sec-head">
-                <h3 className="pcd-sec-title"><Gamepad2 size={13} aria-hidden="true" /> Most played this week</h3>
+                <h3 className="pcd-sec-title"><Gamepad2 size={13} aria-hidden="true" /> {' '}{t('Most played this week')}</h3>
             </div>
             <ol className="pcd-played">
                 {games.map((g, i) => (
@@ -24,7 +25,7 @@ export const MostPlayedPanel: React.FC<{ games: readonly PlayedGame[] }> = ({ ga
                         <div className="pcd-played-row"><b>{g.game}</b><span>{formatPlayTime(g.minutes)}</span></div>
                         <div
                             className="pcd-bar" role="progressbar" aria-valuemin={0} aria-valuemax={top} aria-valuenow={g.minutes}
-                            aria-label={`${g.game}: ${formatPlayTime(g.minutes)} this week`}
+                            aria-label={t('{game}: {minutes} this week', { game: g.game, minutes: formatPlayTime(g.minutes) })}
                         >
                             <i style={{ width: `${(g.minutes / top) * 100}%` }} />
                         </div>

@@ -20,6 +20,7 @@
  * path chat links use; the main process re-validates) and nothing else.
  */
 import { openExternalLink, type OpenExternalResult } from './openExternalLink';
+import { t } from '../i18n';
 
 export const PROFILE_LINKS_MAX = 6;
 export const LINK_INPUT_MAX_LEN = 200;
@@ -47,58 +48,58 @@ interface PlatformRule {
 
 export const PLATFORM_RULES: Readonly<Record<LinkPlatform, PlatformRule>> = {
     x: {
-        label: 'X', handle: /^[A-Za-z0-9_]{1,15}$/,
+        get label() { return t('X'); }, handle: /^[A-Za-z0-9_]{1,15}$/,
         hosts: ['x.com', 'twitter.com', 'mobile.twitter.com'], path: /^\/([^/]+)\/?$/, atPrefix: true,
-        placeholder: '@handle', hint: '1-15 letters, digits or _',
+        placeholder: '@handle', get hint() { return t('1-15 letters, digits or _'); },
     },
     instagram: {
-        label: 'Instagram', handle: /^(?!\.)(?!.*\.\.)[A-Za-z0-9._]{1,30}(?<!\.)$/,
+        get label() { return t('Instagram'); }, handle: /^(?!\.)(?!.*\.\.)[A-Za-z0-9._]{1,30}(?<!\.)$/,
         hosts: ['instagram.com'], path: /^\/([^/]+)\/?$/, atPrefix: true,
-        placeholder: '@handle', hint: '1-30 letters, digits, . or _ (no leading, trailing or double dots)',
+        placeholder: '@handle', get hint() { return t('1-30 letters, digits, . or _ (no leading, trailing or double dots)'); },
     },
     tiktok: {
-        label: 'TikTok', handle: /^[A-Za-z0-9._]{2,24}$/,
+        get label() { return t('TikTok'); }, handle: /^[A-Za-z0-9._]{2,24}$/,
         hosts: ['tiktok.com'], path: /^\/@([^/]+)\/?$/, atPrefix: true,
-        placeholder: '@handle', hint: '2-24 letters, digits, . or _',
+        placeholder: '@handle', get hint() { return t('2-24 letters, digits, . or _'); },
     },
     youtube: {
         label: 'YouTube', handle: /^[A-Za-z0-9._-]{3,30}$/,
         hosts: ['youtube.com', 'm.youtube.com'], path: /^\/@([^/]+)\/?$/, atPrefix: true,
-        placeholder: '@handle', hint: 'your @handle: 3-30 letters, digits, . _ or -',
+        placeholder: '@handle', get hint() { return t('your @handle: 3-30 letters, digits, . _ or -'); },
     },
     twitch: {
         label: 'Twitch', handle: /^[A-Za-z0-9_]{4,25}$/,
         hosts: ['twitch.tv'], path: /^\/([^/]+)\/?$/, atPrefix: true,
-        placeholder: 'username', hint: '4-25 letters, digits or _',
+        placeholder: 'username', get hint() { return t('4-25 letters, digits or _'); },
     },
     github: {
         label: 'GitHub', handle: /^(?!.*--)[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/,
         hosts: ['github.com'], path: /^\/([^/]+)\/?$/,
-        placeholder: 'username', hint: '1-39 letters, digits or single hyphens, not starting or ending with one',
+        placeholder: 'username', get hint() { return t('1-39 letters, digits or single hyphens, not starting or ending with one'); },
     },
     reddit: {
-        label: 'Reddit', handle: /^[A-Za-z0-9_-]{3,20}$/,
+        get label() { return t('Reddit'); }, handle: /^[A-Za-z0-9_-]{3,20}$/,
         hosts: ['reddit.com', 'old.reddit.com'], path: /^\/(?:u|user)\/([^/]+)\/?$/,
-        placeholder: 'username (without u/)', hint: '3-20 letters, digits, _ or -',
+        get placeholder() { return t('username (without u/)'); }, get hint() { return t('3-20 letters, digits, _ or -'); },
     },
     spotify: {
         label: 'Spotify', handle: /^[A-Za-z0-9_.-]{1,40}$/,
         hosts: ['open.spotify.com'], path: /^\/user\/([^/]+)\/?$/,
-        placeholder: 'user id or profile link', hint: 'your Spotify user id (up to 40 letters, digits, . _ or -)',
+        get placeholder() { return t('user id or profile link'); }, get hint() { return t('your Spotify user id (up to 40 letters, digits, . _ or -)'); },
     },
     discord: {
         label: 'Discord', handle: /^[a-z0-9_.]{2,32}$/, hosts: [],
-        placeholder: 'username', hint: 'your lowercase username: 2-32 letters, digits, . or _ (shown as text, never a link)',
+        placeholder: 'username', get hint() { return t('your lowercase username: 2-32 letters, digits, . or _ (shown as text, never a link)'); },
     },
     bluesky: {
-        label: 'Bluesky', handle: /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/,
+        get label() { return t('Bluesky'); }, handle: /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/,
         hosts: ['bsky.app'], path: /^\/profile\/([^/]+)\/?$/,
-        placeholder: 'name.bsky.social', hint: 'your lowercase handle, like name.bsky.social',
+        placeholder: 'name.bsky.social', get hint() { return t('your lowercase handle, like name.bsky.social'); },
     },
     medal: {
-        label: 'Medal', handle: /^[A-Za-z0-9_.-]{2,32}$/,
+        get label() { return t('Medal'); }, handle: /^[A-Za-z0-9_.-]{2,32}$/,
         hosts: ['medal.tv'], path: /^\/(?:u|users)\/([^/]+)\/?$/, atPrefix: true,
-        placeholder: 'username or medal.tv link', hint: '2-32 letters, digits, . _ or -',
+        get placeholder() { return t('username or medal.tv link'); }, get hint() { return t('2-32 letters, digits, . _ or -'); },
     },
 };
 
@@ -166,11 +167,11 @@ export function checkLinkInput(platform: LinkPlatform, raw: string): LinkInputCh
         return {
             ok: false,
             message: rule.hosts.length
-                ? `Paste a ${rule.label} profile link (${rule.hosts[0]}) or just the handle. Other websites are not allowed.`
-                : `${rule.label} has no profile link. Enter just the username.`,
+                ? t('Paste a {ruleLabel} profile link ({host1}) or just the handle. Other websites are not allowed.', { ruleLabel: rule.label, host1: rule.hosts[0] })
+                : t('{ruleLabel} has no profile link. Enter just the username.', { ruleLabel: rule.label }),
         };
     }
-    return { ok: false, message: `${rule.label}: use ${rule.hint}.` };
+    return { ok: false, message: t('{ruleLabel}: use {hint}.', { ruleLabel: rule.label, hint: rule.hint }) };
 }
 
 /** Stored/server value -> well-formed links only (mirror of the server's readLinks). */

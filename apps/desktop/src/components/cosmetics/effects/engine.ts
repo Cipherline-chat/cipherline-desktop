@@ -34,6 +34,12 @@ export interface FxEnv {
     image: CanvasImageSource | null;
     /** The image is the avatar (drawn round) rather than an emoji. */
     imageRound: boolean;
+    /**
+     * Programs with `pointer: true` only: where the mouse is, relative to the
+     * card's centre (-1..1 each way, clamped; 1 = a card's half-size away),
+     * and whether it is near enough to follow (`active`).
+     */
+    pointer?: { x: number; y: number; active: boolean };
 }
 
 export interface FxProgram<S = unknown> {
@@ -51,6 +57,8 @@ export interface FxProgram<S = unknown> {
     blend?: 'screen' | 'normal';
     /** Seconds of simulation to run before the first frame (so particles are spread). */
     preroll?: number;
+    /** Follows the mouse (FxEnv.pointer). Read by position only; never a click or a key. */
+    pointer?: boolean;
     init(env: FxEnv, rand: () => number): S;
     frame(g: CanvasRenderingContext2D, s: S, t: number, dt: number, env: FxEnv): void;
     /** A full-resolution pass drawn over a `lowRes` frame (crisp particles in soft light). */

@@ -1,5 +1,6 @@
 import React from 'react';
 import '../../../styles/moment-note-to-self.css';
+import { t } from '../../../i18n';
 
 /**
  * "Read receipt: also you." — your first message to your own notes chat.
@@ -39,9 +40,9 @@ export const NoteToSelfMoment: React.FC = () => (
             <div className="mo-nts-note">
                 <div className="mo-nts-paper">
                     <div className="mo-nts-text">
-                        <div className="mo-nts-dear">Dear me,</div>
-                        <div className="mo-nts-body">Message delivered.</div>
-                        <div className="mo-nts-punch mo-punch" data-read>Read receipt: also you.</div>
+                        <div className="mo-nts-dear">{t('Dear me,')}</div>
+                        <div className="mo-nts-body">{t('Message delivered.')}</div>
+                        <div className="mo-nts-punch mo-punch" data-read>{t('Read receipt: also you.')}</div>
                     </div>
                 </div>
                 <span className="mo-nts-rod mo-nts-rod-l" />

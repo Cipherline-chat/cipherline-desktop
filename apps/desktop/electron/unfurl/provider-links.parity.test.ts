@@ -35,6 +35,12 @@ const TABLE = [
     'https://redd.it/90bu6w',
     'https://www.reddit.com/r/aww/s/AbCdEf1234',
     'https://www.reddit.com/r/aww/',
+    'https://www.instagram.com/reel/DLHx_WNoXoY/?igsh=abc',
+    'https://instagram.com/p/DLHx_WNoXoY',
+    'https://www.instagram.com/mmeowmmia/reel/DLHx_WNoXoY/',
+    'https://www.instagram.com/reels/DLHx_WNoXoY/embed/captioned/',
+    'https://www.instagram.com/share/reel/BAabc123/',
+    'https://www.instagram.com/mmeowmmia/',
     'https://user:pw@x.com/jack/status/20',
     'not a url',
 ];
@@ -45,6 +51,7 @@ describe('phase-4 provider links: main and renderer agree', () => {
         expect(renderer.xStatusRefOf(u)).toEqual(main.xStatusRefOf(u));
         expect(renderer.tikTokRefOf(u)).toEqual(main.tikTokRefOf(u));
         expect(renderer.redditRefOf(u)).toEqual(main.redditRefOf(u));
+        expect(renderer.instagramRefOf(u)).toEqual(main.instagramRefOf(u));
     });
     it('the two files are the same code', () => {
         const strip = (f: string) => fs.readFileSync(f, 'utf8').replace(/^\/\*\*[\s\S]*?\*\/\n/, '');

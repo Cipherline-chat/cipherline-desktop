@@ -4,6 +4,7 @@ import { Minus, X } from 'lucide-react';
 import { useEscape } from '../hooks/useEscape';
 import { drawsOwnWindowControls, currentWindowControlsEnv } from '../utils/windowControls';
 import '../styles/client-block.css';
+import { t } from '../i18n';
 
 /**
  * The shared full-screen shell for the two server-imposed blocking screens:
@@ -135,8 +136,8 @@ export function ClientBlockScreen({ tone, titleId, bodyId, testId, leaving, chil
             <div className="cb-drag" aria-hidden />
             {ownControls && (
                 <div className="cb-winctl">
-                    <button type="button" aria-label="Minimize window" onClick={() => window.electronAPI?.minimizeWindow?.()}><Minus size={14} /></button>
-                    <button type="button" className="cb-close" aria-label="Close window" onClick={() => window.electronAPI?.closeWindow?.()}><X size={14} /></button>
+                    <button type="button" aria-label={t('Minimize window')} onClick={() => window.electronAPI?.minimizeWindow?.()}><Minus size={14} /></button>
+                    <button type="button" className="cb-close" aria-label={t('Close window')} onClick={() => window.electronAPI?.closeWindow?.()}><X size={14} /></button>
                 </div>
             )}
             <div className="cb-current a" aria-hidden />

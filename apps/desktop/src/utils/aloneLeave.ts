@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import secureLocalStore from './secureLocalStore';
+import { t } from '../i18n';
 
 /**
  * "Leave call when I'm alone for…" — the auto-leave when nobody else is in the call.
@@ -25,10 +26,10 @@ export const ALONE_COUNTDOWN_SECONDS = 60;
 /** Stored values: '15' | '30' | '60' | 'never'. */
 export type AloneLeaveSetting = '15' | '30' | '60' | 'never';
 export const ALONE_LEAVE_OPTIONS: ReadonlyArray<{ value: AloneLeaveSetting; label: string }> = [
-    { value: '15', label: '15 minutes' },
-    { value: '30', label: '30 minutes' },
-    { value: '60', label: '1 hour' },
-    { value: 'never', label: 'Never' },
+    { value: '15', get label() { return t('15 minutes'); } },
+    { value: '30', get label() { return t('30 minutes'); } },
+    { value: '60', get label() { return t('1 hour'); } },
+    { value: 'never', get label() { return t('Never'); } },
 ];
 
 export function parseAloneLeave(raw: unknown): AloneLeaveSetting {

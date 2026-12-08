@@ -26,6 +26,7 @@ import { parseYouTubeLink } from '../../youtubeLink';
 import { clipLinkOf } from '../../mediaEmbed/mediaLinks';
 import { tikTokRefOf, twitchPlayerId, twitchRefOf, xStatusRefOf } from '../../linkEmbeds/providerLinks';
 import { bytesToBase64, type EncodedThumb } from '../../linkEmbeds/thumb';
+import * as i18n from '../../../i18n';
 
 /** The link in the text a Discord preview belongs to: the same URL, or the same page written differently. */
 export function matchTextUrl(embedUrl: string, textUrls: readonly string[]): string | null {
@@ -61,7 +62,7 @@ export function draftFromDiscord(e: ImportLinkEmbed, url: string): LinkEmbed | n
     const tw = twitchRefOf(url);
     if (tw) return sanitizeLinkEmbed({ url, kind: 'player', site: 'Twitch', title: e.title ?? 'Twitch', author: e.author, player: { provider: 'twitch', id: twitchPlayerId(tw) } }) ?? null;
     const tt = tikTokRefOf(url);
-    if (tt?.id) return sanitizeLinkEmbed({ url, kind: 'player', site: 'TikTok', title: e.title ?? 'TikTok video', author: e.author, player: { provider: 'tiktok', id: tt.id } }) ?? null;
+    if (tt?.id) return sanitizeLinkEmbed({ url, kind: 'player', site: 'TikTok', title: e.title ?? i18n.t('TikTok video'), author: e.author, player: { provider: 'tiktok', id: tt.id } }) ?? null;
     if (clipLinkOf(url)) return sanitizeLinkEmbed({ url, kind: 'video', ...text }) ?? null;
     if (xStatusRefOf(url) && e.description) return sanitizeLinkEmbed({ url, kind: 'post', site: 'X', author: e.author ?? e.title ?? undefined, description: e.description }) ?? null;
     return sanitizeLinkEmbed({ url, kind: 'card', ...text }) ?? null;

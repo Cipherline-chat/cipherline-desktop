@@ -8,6 +8,7 @@
 import React from 'react';
 import type { BillingInterval } from '@cipherline/shared';
 import { intervalOptions, type IntervalPrices } from './planInterval';
+import { t } from '../../i18n';
 
 export const IntervalPicker: React.FC<{
     prices: IntervalPrices;
@@ -17,7 +18,7 @@ export const IntervalPicker: React.FC<{
 }> = ({ prices, value, onChange, disabled }) => {
     const options = intervalOptions(prices);
     return (
-        <div className="ckt-interval" role="radiogroup" aria-label="Billing interval" data-testid="interval-picker">
+        <div className="ckt-interval" role="radiogroup" aria-label={t('Billing interval')} data-testid="interval-picker">
             {options.map((o) => {
                 const selected = o.interval === value;
                 return (

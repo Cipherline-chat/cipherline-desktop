@@ -14,6 +14,7 @@ import React from 'react';
 import { RotateCcw } from 'lucide-react';
 import { DIVIDER_COLOR_PRESETS, DIVIDER_DEFAULT_COLOR, normalizeDividerColor } from '@cipherline/shared';
 import { ColourSwatchButton } from '../settings/ui/ColourPicker';
+import { t } from '../../i18n';
 
 interface Props {
     /** The stored colour (`#rrggbb`), or null = the default (Glow gold). */
@@ -35,7 +36,7 @@ export const LayoutColorPicker: React.FC<Props> = ({ value, onChange, label }) =
                         type="button"
                         className="w-6 h-6 rounded-full border-2 border-solid focus-visible:outline focus-visible:outline-2 focus-visible:outline-cl-lume"
                         style={{ background: hex, borderColor: current ? 'var(--cl-text)' : 'transparent' }}
-                        aria-label={`Colour ${hex}${hex === DIVIDER_DEFAULT_COLOR ? ' (default)' : ''}`}
+                        aria-label={(hex === DIVIDER_DEFAULT_COLOR ? t('Colour {hex} (default)', { hex }) : t('Colour {hex}', { hex }))}
                         aria-pressed={current}
                         onClick={() => onChange(hex === DIVIDER_DEFAULT_COLOR ? null : hex)}
                     />
@@ -55,8 +56,7 @@ export const LayoutColorPicker: React.FC<Props> = ({ value, onChange, label }) =
             </ColourSwatchButton>
             {value && (
                 <button type="button" className="text-[11px] text-cl-faint hover:text-cl-lume-text inline-flex items-center gap-1" onClick={() => onChange(null)}>
-                    <RotateCcw size={11} /> Default
-                </button>
+                    <RotateCcw size={11} /> {' '}{t('Default')}</button>
             )}
         </div>
     );

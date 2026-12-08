@@ -19,6 +19,7 @@
  * custom property on <html> (applyReadability), styled by styles/readability.css.
  */
 
+import { t } from '../../i18n';
 export const READABILITY_CHANGED_EVENT = 'cipherline:readability-changed';
 
 export const READABILITY_SPECS = {
@@ -100,8 +101,8 @@ export function applyReadability(s: ReadabilityState, el: HTMLElement | null = t
 
 /** The font stack each non-default choice puts on --cl-font-body / --cl-font-display (see readability.css). */
 export const FONT_LABELS: Record<ReadabilityValue<'font'>, string> = {
-    default: 'Default',
-    atkinson: 'Atkinson Hyperlegible',
-    lexend: 'Lexend',
-    opendyslexic: 'OpenDyslexic',
+    get default() { return t('Default'); },
+    get atkinson() { return t('Atkinson Hyperlegible'); },
+    get lexend() { return t('Lexend'); },
+    get opendyslexic() { return t('OpenDyslexic'); },
 };

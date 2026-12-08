@@ -6,10 +6,10 @@
  * menu, the blank-space menu).
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { readEn } from '../../test-support/enSource';
 
-const src = readFileSync(resolve(__dirname, 'ServerChannelList.tsx'), 'utf8');
+const src = readEn(resolve(__dirname, 'ServerChannelList.tsx'));
 const between = (from: string, to: string) => {
     const a = src.indexOf(from);
     const b = src.indexOf(to, a);
@@ -59,7 +59,7 @@ describe('sub-category header icon', () => {
         expect(src).toMatch(/\{cat\.icon_name \? \(\s*<ChannelIconRenderer[\s\S]{0,600}?\) : \(\s*<CornerDownRight[\s\S]{0,300}?data-testid="subcat-default-icon"/);
     });
     it('the dialog default is the same icon', () => {
-        const dlg = readFileSync(resolve(__dirname, 'CategoryFormDialog.tsx'), 'utf8');
+        const dlg = readEn(resolve(__dirname, 'CategoryFormDialog.tsx'));
         expect(dlg).toContain('fallbackIcon={<CornerDownRight size={16} />}');
     });
 });

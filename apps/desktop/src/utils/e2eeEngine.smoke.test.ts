@@ -299,4 +299,10 @@ describe('C-06 conversation binding (cv) in the signed wrapper', () => {
         expect(JSON.parse(d.contentJson)).toEqual({ type: 'text', text: 'hi' });
         expect(d.boundConversationId).toBeUndefined();
     });
+
+    it('rejects a non-UUID conversation id instead of coercing it (IPC argument validation)', async () => {
+        const { dev } = await recipient();
+        await expect(encryptForDevices('{}', SENDER_USER_ID, [dev], 'sender-dev', 'not-a-uuid')).rejects.toThrow(/conversationId/);
+        await expect(encryptForDevices('{}', SENDER_USER_ID, [dev], 'sender-dev', 42 as unknown as string)).rejects.toThrow(/conversationId/);
+    });
 });

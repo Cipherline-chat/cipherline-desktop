@@ -1649,6 +1649,8 @@ fn own_device_on_another_subnet_is_a_different_network_not_a_vague_not_found() {
     let d = a.diag.expect("the asker explains itself");
     assert_eq!((d.cause, d.lan_fail, d.same_subnet, d.lan_result), (Some("different_network"), Some("different_network"), Some(false), Some("off_link")));
     assert_eq!((d.dial_attempts, d.lan_plan, d.lan_usable), (0, Some("dial"), Some(true)));
+    // (the test holder offers loopback, which is no LAN address; the real shapes are pinned in netdiag's tests)
+    assert_eq!(d.offer_shape, Some("not_private"));
     // the wire stays inside cl-near's closed set: the legacy refusal word, never the new local one
     assert_eq!(a.refusal.unwrap().lan, "not_found");
     // the holder (listener) only knows nobody connected

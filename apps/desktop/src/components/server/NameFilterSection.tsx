@@ -6,6 +6,7 @@ import { getRulesEngine, openRulesRuntime } from '../../utils/rules/rulesRegistr
 import { compileProfileSet, flagNames, type FlaggedName } from '../../utils/rules/profileFilter';
 import { ModerateMemberDialog } from './moderate/ModerateMemberDialog';
 import type { ModAction } from './moderate/moderateModel';
+import { t } from '../../i18n';
 
 /**
  * "Names that match your name filter" (Moderation, Reports & tools). Shown ONLY when the server's signed rules contain a name rule (made by the Discord
@@ -46,26 +47,26 @@ export function NameFilterSection({ serverId, serverName, token, myPermissions, 
 
     if (state.phase !== 'ready') return null;
     return (
-        <section className="dock-card rounded-[14px] border border-cl-border/40 bg-cl-surface/40 p-4 space-y-3" aria-label="Names that match your name filter" data-testid="name-filter">
+        <section className="dock-card rounded-[14px] border border-cl-border/40 bg-cl-surface/40 p-4 space-y-3" aria-label={t('Names that match your name filter')} data-testid="name-filter">
             <div className="flex items-center gap-3">
                 <div className="flex-1 min-w-0">
-                    <h3 className="text-sm font-semibold text-cl-text">Names that match your name filter</h3>
-                    <p className="text-xs text-cl-faint">Checked on this device against your encrypted word list ({state.checked} member{state.checked === 1 ? '' : 's'}). It runs when you open this screen.</p>
+                    <h3 className="text-sm font-semibold text-cl-text">{t('Names that match your name filter')}</h3>
+                    <p className="text-xs text-cl-faint">{t('{checked, plural, one {Checked on this device against your encrypted word list (# member). It runs when you open this screen.} other {Checked on this device against your encrypted word list (# members). It runs when you open this screen.}}', { checked: state.checked })}</p>
                 </div>
-                <ClButton size="sm" onClick={() => void scan()}>Check again</ClButton>
+                <ClButton size="sm" onClick={() => void scan()}>{t('Check again')}</ClButton>
             </div>
-            {state.pending && <p className="text-xs text-cl-faint" role="status">The word list is still syncing on this device, so some matches may be missing. Check again in a moment.</p>}
-            {state.flagged.length === 0 && !state.pending && <p className="text-xs text-cl-faint">No member’s name matches.</p>}
+            {state.pending && <p className="text-xs text-cl-faint" role="status">{t('The word list is still syncing on this device, so some matches may be missing. Check again in a moment.')}</p>}
+            {state.flagged.length === 0 && !state.pending && <p className="text-xs text-cl-faint">{t('No member’s name matches.')}</p>}
             <ul className="m-0 p-0 list-none space-y-2">
                 {state.flagged.slice(0, MAX_SHOWN).map(f => (
                     <li key={f.user_id} className="flex items-center gap-2 text-sm text-cl-text min-w-0">
                         <span className="truncate flex-1 min-w-0">{f.name}</span>
-                        <ClButton size="sm" onClick={() => setAct({ kind: 'warn', userId: f.user_id })}>Warn…</ClButton>
-                        <ClButton size="sm" onClick={() => setAct({ kind: 'timeout', userId: f.user_id })}>Time out…</ClButton>
+                        <ClButton size="sm" onClick={() => setAct({ kind: 'warn', userId: f.user_id })}>{t('Warn…')}</ClButton>
+                        <ClButton size="sm" onClick={() => setAct({ kind: 'timeout', userId: f.user_id })}>{t('Time out…')}</ClButton>
                     </li>
                 ))}
             </ul>
-            {state.flagged.length > MAX_SHOWN && <p className="text-xs text-cl-faint">Showing the first {MAX_SHOWN} of {state.flagged.length}.</p>}
+            {state.flagged.length > MAX_SHOWN && <p className="text-xs text-cl-faint">{t('Showing the first {MAX_SHOWN} of {count}.', { MAX_SHOWN, count: state.flagged.length })}</p>}
             {act && (
                 <ModerateMemberDialog
                     action={act.kind} serverId={serverId} serverName={serverName} memberId={act.userId} memberName={names[act.userId] ?? 'this member'}

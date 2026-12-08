@@ -37,6 +37,7 @@
 import { MAX_RESOLUTION_STEP } from './shareEncoderLimits';
 import type { ForegroundDiag } from './foregroundInfo';
 import { readShareNetSnapshot, buildShareNetDetail, layerSetOf, type ShareNetSnapshot } from './shareNetStats';
+import * as i18n from '../i18n';
 
 export const SHARE_FPS_INTERVAL_MS = 10_000;
 /** An extra sample this long after a focus change, so before/after is visible without waiting. */
@@ -349,14 +350,12 @@ export function stallToastCopy(action: StallAction): { kind: 'warning' | 'error'
     if (action.kind === 'give_up') {
         return {
             kind: 'error',
-            message: 'Your screen share isn’t reaching the call - the video encoder produced nothing even at a low resolution. Try a window instead of the whole display, or pick another codec in Settings → Advanced.',
+            message: i18n.t('Your screen share isn’t reaching the call - the video encoder produced nothing even at a low resolution. Try a window instead of the whole display, or pick another codec in Settings → Advanced.'),
         };
     }
     return {
         kind: 'warning',
-        message: action.step === 1
-            ? 'Your screen is too large for the video encoder, so the share was restarted at a lower resolution.'
-            : 'The video encoder still couldn’t start, so the share was restarted at an even lower resolution.',
+        message: i18n.t('{step, plural, one {Your screen is too large for the video encoder, so the share was restarted at a lower resolution.} other {The video encoder still couldn’t start, so the share was restarted at an even lower resolution.}}', { step: action.step }),
     };
 }
 
@@ -429,6 +428,6 @@ export function decideCaptureStallAction(opts: { slice: boolean; triedWhole: boo
 /** User-facing copy for a capture stall. */
 export function captureStallNotice(action: CaptureStallAction): string {
     return action.kind === 'whole'
-        ? 'Couldn’t capture a single screen of your ultra-wide display, so the whole display is being shared (scaled to fit) instead.'
-        : 'Nothing is being captured from that screen. A game in exclusive fullscreen can block screen capture - switch it to borderless or windowed, or share the game’s window instead.';
+        ? i18n.t('Couldn’t capture a single screen of your ultra-wide display, so the whole display is being shared (scaled to fit) instead.')
+        : i18n.t('Nothing is being captured from that screen. A game in exclusive fullscreen can block screen capture - switch it to borderless or windowed, or share the game’s window instead.');
 }

@@ -66,6 +66,7 @@ import { actionFor, type SenderVerdict } from './senderTrust';
 import type { DirectoryStatus } from './deviceDirectory';
 import type { CallKeyDecision } from './callKeyStore';
 import { CallKeyRefusals } from './callKeyRefusal';
+import { t } from '../i18n';
 
 export type CallKeyTrust = 'accept' | 'accept_warn' | 'reject';
 
@@ -201,14 +202,14 @@ export function callKeyWarningNotice(who: string, kind: CallKeyWarningKind = 're
     if (kind === 'sent') {
         const name = who.trim() || 'Someone';
         return {
-            title: `${name} joined from a new device you haven't verified`,
-            body: `You verified ${name} before, but not this device. It asked for this call's key and was given it, so it can hear the call. Compare safety numbers to verify the device.`,
+            title: t('{name} joined from a new device you haven\'t verified', { name }),
+            body: t('You verified {name} before, but not this device. It asked for this call\'s key and was given it, so it can hear the call. Compare safety numbers to verify the device.', { name }),
         };
     }
     const name = who.trim() || 'The caller';
     return {
-        title: `${name} is calling from a new device you haven't verified`,
-        body: `You verified ${name} before, but not this device. The call is encrypted, but that doesn't prove who is on the other end. Compare safety numbers to verify the device.`,
+        title: t('{name} is calling from a new device you haven\'t verified', { name }),
+        body: t('You verified {name} before, but not this device. The call is encrypted, but that doesn\'t prove who is on the other end. Compare safety numbers to verify the device.', { name }),
     };
 }
 

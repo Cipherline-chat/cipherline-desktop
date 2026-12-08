@@ -1,5 +1,6 @@
 import React from 'react';
 import '../../../styles/moment-first-ban.css';
+import { t } from '../../../i18n';
 
 /**
  * "Justice has been served." — the first time you ban a member.
@@ -50,7 +51,7 @@ export const FirstBanMoment: React.FC = () => (
                     </svg>
             </div>
             </div>
-            <div className="mo-pill mo-fb-pill" data-read>Justice has been served.</div>
+            <div className="mo-pill mo-fb-pill" data-read>{t('Justice has been served.')}</div>
         </div>
     </div>
 );

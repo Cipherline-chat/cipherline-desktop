@@ -3,6 +3,7 @@ import { Egg, Lock, Trophy } from 'lucide-react';
 import { MAX_LEVEL } from '../../utils/profileExtras';
 import { levelProgress, pointsLabel, TIER_POINTS, EGG_POINT } from '../../utils/levelProgress';
 import '../../styles/profile-card.css';
+import { t } from '../../i18n';
 
 /**
  * The level, opened: what pressing someone's level medallion shows at the top
@@ -45,8 +46,8 @@ export const LevelProgress: React.FC<LevelProgressProps> = ({ level, points, ach
             <section ref={ref} tabIndex={-1} className="plp plp--hidden" aria-labelledby={`${ids}-h`} data-testid="level-progress" data-state="hidden">
                 <span className="plp-lock" aria-hidden="true"><Lock size={18} /></span>
                 <div className="plp-body">
-                    <h3 className="plp-title" id={`${ids}-h`}>Level not shared</h3>
-                    <p className="plp-line">{name ? `${name} doesn’t share their level with you.` : 'This level isn’t shared with you.'}</p>
+                    <h3 className="plp-title" id={`${ids}-h`}>{t('Level not shared')}</h3>
+                    <p className="plp-line">{(name ? t('{name} doesn’t share their level with you.', { name }) : t('This level isn’t shared with you.'))}</p>
                 </div>
             </section>
         );
@@ -58,10 +59,10 @@ export const LevelProgress: React.FC<LevelProgressProps> = ({ level, points, ach
     const ringFill = m.max ? 1 : m.level / MAX_LEVEL;
     const sources: React.ReactNode[] = [];
     if (achievementCount !== null) {
-        sources.push(<li key="a"><Trophy size={13} aria-hidden="true" />{achievementCount} achievement{achievementCount === 1 ? '' : 's'}</li>);
+        sources.push(<li key="a"><Trophy size={13} aria-hidden="true" />{t('{achievementCount, plural, one {# achievement} other {# achievements}}', { achievementCount })}</li>);
     }
     if (eggCount !== null && eggCount > 0) {
-        sources.push(<li key="e" data-testid="level-progress-eggs"><Egg size={13} aria-hidden="true" />{eggCount} easter egg{eggCount === 1 ? '' : 's'} found</li>);
+        sources.push(<li key="e" data-testid="level-progress-eggs"><Egg size={13} aria-hidden="true" />{t('{eggCount, plural, one {# easter egg found} other {# easter eggs found}}', { eggCount })}</li>);
     }
 
     return (
@@ -77,9 +78,9 @@ export const LevelProgress: React.FC<LevelProgressProps> = ({ level, points, ach
             <div className="plp-body">
                 <div className="plp-head">
                     <h3 className="plp-title" id={`${ids}-h`}>
-                        Level {m.level}{m.max && <span className="plp-max">Max</span>}
+                        {t('Level {level}', { level: m.level })}{m.max && <span className="plp-max">{t('Max')}</span>}
                     </h3>
-                    {m.remaining !== null && <span className="plp-togo" data-testid="level-progress-togo">{pointsLabel(m.remaining)} to go</span>}
+                    {m.remaining !== null && <span className="plp-togo" data-testid="level-progress-togo">{t('{pointsLabel} to go', { pointsLabel: pointsLabel(m.remaining) })}</span>}
                 </div>
                 <p className="plp-line" data-testid="level-progress-line">{m.line}</p>
                 <div className="pcd-prog plp-bar" role="progressbar" aria-labelledby={`${ids}-h`}
@@ -87,9 +88,9 @@ export const LevelProgress: React.FC<LevelProgressProps> = ({ level, points, ach
                     aria-valuetext={m.line} data-testid="level-progress-bar">
                     <i style={{ transform: `scaleX(${m.fraction})` }} />
                 </div>
-                {sources.length > 0 && <ul className="plp-src" aria-label={isSelf ? 'Where your points come from' : 'Where the points come from'}>{sources}</ul>}
+                {sources.length > 0 && <ul className="plp-src" aria-label={isSelf ? t('Where your points come from') : t('Where the points come from')}>{sources}</ul>}
                 <p className="plp-how">
-                    Points per unlock: bronze {TIER_POINTS.bronze} · silver {TIER_POINTS.silver} · gold {TIER_POINTS.gold} · easter egg {EGG_POINT}
+                    {t('Points per unlock: bronze {bronze} · silver {silver} · gold {gold} · easter egg {EGG_POINT}', { bronze: TIER_POINTS.bronze, silver: TIER_POINTS.silver, gold: TIER_POINTS.gold, EGG_POINT })}
                 </p>
             </div>
         </section>

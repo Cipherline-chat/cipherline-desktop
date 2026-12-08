@@ -25,6 +25,7 @@ import { nudgeCopy, OFFICIAL_SERVER_INVITE_CODE, type FriendsInVoiceInput, type 
 import { nudges } from '../utils/firstWeekNudgeStore';
 import { notificationAskCopy } from '../utils/notificationAsk';
 import { useFirstWeekNudges, type ActiveCard, type NudgeEngineInput } from '../hooks/useFirstWeekNudges';
+import { t } from '../i18n';
 
 interface Props extends Omit<NudgeEngineInput, 'userId' | 'accountCreatedAt' | 'voice'> {
     /** Raw voice state; reduced to "friends are in X" by the engine. */
@@ -68,10 +69,10 @@ export const FirstWeekNudges: React.FC<Props> = ({
             const code = r.data?.referral_code;
             if (!code) throw new Error('no referral code');
             await writeToClipboard(`https://cipherline.chat/ref/${code}`);
-            toast.push({ kind: 'success', title: 'Invite link copied', message: 'Send it to a friend. They’ll land right here with you.' });
+            toast.push({ kind: 'success', title: t('Invite link copied'), message: t('Send it to a friend. They’ll land right here with you.') });
             nudges.notify({ kind: 'invite_sent' });
         } catch {
-            toast.push({ kind: 'error', message: 'Couldn’t get your invite link. You can copy it from Settings → Subscription.' });
+            toast.push({ kind: 'error', message: t('Couldn’t get your invite link. You can copy it from Settings → Subscription.') });
         }
     }, [token, toast]);
 
@@ -87,7 +88,7 @@ export const FirstWeekNudges: React.FC<Props> = ({
         },
         onTurnedOff: () => toast.push({
             kind: 'info',
-            message: 'Okay, no more tips. You can bring them back in Settings → Notifications.',
+            message: t('Okay, no more tips. You can bring them back in Settings → Notifications.'),
         }),
     }), [onOpenDm, onOpenChannel, onPreviewInvite, onMessageYourself, copyInviteLink, toast]);
 
@@ -128,11 +129,10 @@ export const FirstWeekNudges: React.FC<Props> = ({
                             onClick={engine.turnOff}
                             className="mt-2 p-0 bg-transparent border-0 text-[11px] text-cl-faint hover:text-cl-muted underline-offset-2 hover:underline cursor-pointer"
                         >
-                            Don’t show these
-                        </button>
+                            {t('Don’t show these')}</button>
                     )}
                 </div>
-                <ClButton icon size="sm" variant="ghost" onClick={engine.dismiss} tooltip="Dismiss">
+                <ClButton icon size="sm" variant="ghost" onClick={engine.dismiss} tooltip={t('Dismiss')}>
                     <X size={14} />
                 </ClButton>
             </div>

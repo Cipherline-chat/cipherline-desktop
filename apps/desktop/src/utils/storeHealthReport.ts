@@ -9,6 +9,7 @@
  * account or device id, no key name.
  */
 import type { StoreHealthStatus, StoreLoadFailureRecord } from './secureLocalStore';
+import { t } from '../i18n';
 
 export interface StoreHealth {
     status: StoreHealthStatus;
@@ -24,7 +25,7 @@ function safeFailure(f: StoreLoadFailureRecord | null): StoreLoadFailureRecord |
     if (!f || !STAGES.has(f.stage)) return null;
     return {
         stage: f.stage,
-        name: NAME_RE.test(f.name) ? f.name : 'Error',
+        name: NAME_RE.test(f.name) ? f.name : t('Error'),
         attempts: Number.isFinite(f.attempts) ? Math.max(1, Math.min(99, Math.round(f.attempts))) : 1,
         recovered: f.recovered === true,
     };

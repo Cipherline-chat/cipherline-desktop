@@ -57,6 +57,13 @@ describe('requesting', () => {
         expect(isDecryptKeyFailure(null)).toBe(false);
         expect(isDecryptKeyFailure('InvalidKey')).toBe(false);
     });
+    it('recognises the error as it really arrives: a plain Error with the reason name as message prefix (.reason is lost over postMessage)', () => {
+        expect(isDecryptKeyFailure(new Error('InvalidKey: Decryption failed: The operation failed for an operation-specific reason'))).toBe(true);
+        expect(isDecryptKeyFailure(new Error('MissingKey: missing key at index 0 for participant abc'))).toBe(true);
+        expect(isDecryptKeyFailure(new Error('InternalError: boom'))).toBe(false);
+        expect(isDecryptKeyFailure(new Error('Encrypted camera track received from participant x, but room does not have encryption enabled!'))).toBe(false);
+        expect(isDecryptKeyFailure(new Error('xInvalidKey: no'))).toBe(false);
+    });
 });
 
 describe('responding — decideKeyRequestResponse', () => {

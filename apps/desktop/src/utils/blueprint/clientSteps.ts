@@ -11,6 +11,7 @@ import type { RuleDef, RuleListDecl } from '@cipherline/shared';
 import { presetOfRule, cleanWords, CUSTOM_LIST_ID, type PresetAdvanced, type PresetState } from '../rules/rulePresets';
 import { STARTER_LISTS } from '../rules/presetLists';
 import type { ClientSteps } from './blueprintApi';
+import { t } from '../../i18n';
 
 type RulesStep = NonNullable<ClientSteps['rules_to_publish']>;
 
@@ -144,7 +145,7 @@ export function savePending(store: Store, serverId: string, pending: ClientSteps
 /** One plain sentence for the result panel. */
 export function describeOutcome(o: ClientStepsOutcome): { tone: 'ok' | 'warn'; lines: string[] } {
     const lines: string[] = [];
-    if (o.rules === 'done') lines.push('Your message filters are signed on this device and published.');
+    if (o.rules === 'done') lines.push(t('Your message filters are signed on this device and published.'));
     if (o.rules === 'failed') lines.push(`${o.rulesMessage ?? 'The filters weren’t saved yet.'} They’ll stay on the “Finish setting up” list.`);
     const failed = o.cards.filter(c => c.state === 'failed');
     const done = o.cards.length - failed.length;
@@ -155,6 +156,6 @@ export function describeOutcome(o: ClientStepsOutcome): { tone: 'ok' | 'warn'; l
     if (count('keys')) lines.push(`${n(count('keys'))} couldn’t be posted yet (this server’s keys are still syncing).`);
     if (count('rules')) lines.push(`${n(count('rules'))} couldn’t be posted yet (your new filters hadn’t reached this device).`);
     if (count('error')) lines.push(`${n(count('error'))} couldn’t be posted yet.`);
-    if (failed.length) lines.push('You can finish from “Finish setting up” in Server Settings.');
+    if (failed.length) lines.push(t('You can finish from “Finish setting up” in Server Settings.'));
     return { tone: o.pending ? 'warn' : 'ok', lines };
 }

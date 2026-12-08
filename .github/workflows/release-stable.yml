@@ -45,6 +45,12 @@ name: Release Stable Desktop
 #      (CLIENT_ATTEST_SECRETS on the server; it is empty today, and the private builds ship without it too).
 #      Add it to the production environment when that is switched on.
 #
+#   8. No compiled code is committed here. The moderation rule engine (WebAssembly) is built by the `rules-wasm` job from
+#      crates/cl-rules with the compiler pinned in crates/cl-rules/rust-toolchain.toml, and must equal the sha256 recorded in
+#      apps/desktop/src/utils/rules/cl_rules.wasm.json. It is built ONCE, on Linux x86_64 (the host the record comes from:
+#      macOS or Windows would produce different bytes), so all three installers carry the same engine; each platform job
+#      checks those bytes against the record again before installing them. A mismatch ships nothing.
+#
 # Runner images are PINNED (ubuntu-24.04, windows-2025, macos-15), not *-latest: an AppImage/deb built on a newer Linux
 # needs a newer glibc and can stop working on older distros, and ubuntu-latest moves to 26 on 2026-10-19.
 #
@@ -98,8 +104,28 @@ jobs:
           echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
           echo "Version $VERSION, publish=$PUBLISH" | tee -a "$GITHUB_STEP_SUMMARY"
 
+  rules-wasm:
+    name: Build the rules engine from source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and check against the recorded sha256
+        shell: bash
+        run: |
+          bash scripts/build-rules-wasm.sh
+          node apps/desktop/scripts/gen-cl-rules-wasm.mjs --from-record
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cl-rules-wasm
+          path: apps/desktop/src/utils/rules/cl_rules.wasm
+          if-no-files-found: error
+          retention-days: 1
+
   windows:
-    needs: prepare
+    needs: [prepare, rules-wasm]
     runs-on: windows-2025
     environment: production
     timeout-minutes: 60
@@ -137,6 +163,14 @@ jobs:
       - name: Install deps
         shell: bash
         run: npm ci --legacy-peer-deps
+      # The rule engine, built from source by the rules-wasm job (safety note 8); refused unless it matches the record.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cl-rules-wasm
+          path: rules-wasm
+      - name: Install the rules engine (must match the recorded sha256)
+        shell: bash
+        run: node apps/desktop/scripts/gen-cl-rules-wasm.mjs --from-record rules-wasm/cl_rules.wasm
       - name: Audit dependencies (warn-only)
         shell: bash
         run: npm audit --omit=dev --audit-level=high || true
@@ -172,7 +206,7 @@ jobs:
             exit 1
           fi
       # Azure Artifact Signing's PowerShell module runs `dotnet tool install sign ...`.
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '8.0.x'
       - name: Package Windows installer (signed)
@@ -301,7 +335,7 @@ jobs:
           retention-days: 1
 
   macos:
-    needs: prepare
+    needs: [prepare, rules-wasm]
     runs-on: macos-15
     environment: production
     # Apple's notary queue can take hours for a new account's first submissions.
@@ -342,6 +376,14 @@ jobs:
       - name: Install deps
         shell: bash
         run: npm ci --legacy-peer-deps
+      # The rule engine, built from source by the rules-wasm job (safety note 8); refused unless it matches the record.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cl-rules-wasm
+          path: rules-wasm
+      - name: Install the rules engine (must match the recorded sha256)
+        shell: bash
+        run: node apps/desktop/scripts/gen-cl-rules-wasm.mjs --from-record rules-wasm/cl_rules.wasm
       # REQUIRED (safety note 6): one universal Mach-O (arm64 + x86_64, lipo'd by the script) packaged into both apps.
       # electron-builder's signer walks the whole bundle, so the helper in Contents/Resources is signed with the Developer ID
       # identity, the hardened runtime and build.mac.entitlementsInherit, and notarized with the app; the step after packaging
@@ -521,7 +563,7 @@ jobs:
           retention-days: 1
 
   linux:
-    needs: prepare
+    needs: [prepare, rules-wasm]
     runs-on: ubuntu-24.04
     environment: production
     timeout-minutes: 60
@@ -556,6 +598,14 @@ jobs:
       - name: Install deps
         shell: bash
         run: npm ci --legacy-peer-deps
+      # The rule engine, built from source by the rules-wasm job (safety note 8); refused unless it matches the record.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cl-rules-wasm
+          path: rules-wasm
+      - name: Install the rules engine (must match the recorded sha256)
+        shell: bash
+        run: node apps/desktop/scripts/gen-cl-rules-wasm.mjs --from-record rules-wasm/cl_rules.wasm
       - name: Install Linux build deps
         shell: bash
         run: |

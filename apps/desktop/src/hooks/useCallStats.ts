@@ -4,6 +4,11 @@ import { useRoomContext } from '@livekit/components-react';
 export interface CallStats {
     pingMs: number | null;
     packetLossPercent: number | null;
+    /**
+     * The call server (LiveKit signalling URL) this room actually joined, for the "which server am I on" hover on
+     * the ping readout (see utils/callServers.ts describeCallServer). Optional: snapshots built elsewhere omit it.
+     */
+    serverUrl?: string | null;
 }
 
 const POLL_INTERVAL_MS = 3000;
@@ -22,7 +27,7 @@ const POLL_INTERVAL_MS = 3000;
  */
 export function useCallStats(): CallStats {
     const room = useRoomContext();
-    const [stats, setStats] = useState<CallStats>({ pingMs: null, packetLossPercent: null });
+    const [stats, setStats] = useState<CallStats>({ pingMs: null, packetLossPercent: null, serverUrl: null });
     const prevRef = useRef({ packetsLost: 0, packetsReceived: 0, seeded: false });
 
     useEffect(() => {
@@ -82,9 +87,15 @@ export function useCallStats(): CallStats {
                     }
                 }
 
+                // The URL the engine joined (RTCEngine keeps it as `url`; not public API, so read defensively).
+                // That is the server we are really connected to, whatever the API meant to hand out.
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped cast across a third-party type gap (RTCEngine.url is private)
+                const rawUrl = (room as any).engine?.url;
+                const serverUrl: string | null = typeof rawUrl === 'string' && rawUrl ? rawUrl : null;
+
                 setStats(prev => {
-                    if (prev.pingMs === rttMs && prev.packetLossPercent === lossPercent) return prev;
-                    return { pingMs: rttMs, packetLossPercent: lossPercent };
+                    if (prev.pingMs === rttMs && prev.packetLossPercent === lossPercent && prev.serverUrl === serverUrl) return prev;
+                    return { pingMs: rttMs, packetLossPercent: lossPercent, serverUrl };
                 });
             } catch {
                 // PCTransportManager not ready yet — keep previous values silently

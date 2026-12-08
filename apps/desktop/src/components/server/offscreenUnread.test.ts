@@ -11,6 +11,7 @@ import {
     pillAriaLabel, planJump, centeredScrollTop, PILL_ZONE,
     type MeasuredAnchor, type ScrollView, type BadgeInput, type ModelInput, type UnreadKind,
 } from './offscreenUnread';
+import { serverRailBadgeStates, effectiveChannelMode, type NotifMode } from '../../utils/unreadBadges';
 
 const VIEW = (scrollTop: number): ScrollView => ({ scrollTop, clientHeight: 300, scrollHeight: 900 });
 
@@ -45,6 +46,62 @@ describe('channelBadgeKind — must match what the row badges draw', () => {
     it('the open channel never counts, whatever it holds', () => {
         expect(badge({ unread: 5, active: true })).toBeNull();
         expect(badge({ unread: 5, mentions: 2, active: true })).toBeNull();
+    });
+
+    describe('a channel\'s own level wins over the server\'s', () => {
+        it('server "all" + channel "@mentions only": plain unread is the quiet dot', () => {
+            expect(badge({ unread: 3, serverNotifMode: 'all', channelNotifMode: 'mentions' })).toBe('quiet');
+        });
+        it('server "@mentions only" + channel "all": plain unread is the counted badge', () => {
+            expect(badge({ unread: 3, serverNotifMode: 'mentions', channelNotifMode: 'all' })).toBe('unread');
+        });
+        it('server "none" + channel "all": the channel still shows its unread', () => {
+            expect(badge({ unread: 3, serverNotifMode: 'none', channelNotifMode: 'all' })).toBe('unread');
+        });
+        it('channel "none": no plain unread, but a mention still shows', () => {
+            expect(badge({ unread: 3, serverNotifMode: 'all', channelNotifMode: 'none' })).toBeNull();
+            expect(badge({ mentions: 1, serverNotifMode: 'all', channelNotifMode: 'none' })).toBe('mention');
+        });
+        it('a mute still beats a channel level of "all"', () => {
+            expect(badge({ unread: 3, channelNotifMode: 'all', channelMuted: true })).toBeNull();
+        });
+    });
+});
+
+/**
+ * The owner rule (2026-12-05): a server's rail tile is red exactly when one of
+ * its channel rows would ping, grey when it only has quiet rows, and absent
+ * when no row shows anything. The rows draw from channelBadgeKind, the tile
+ * from utils/unreadBadges.serverRailBadgeStates; this pins the two together.
+ */
+describe('channel rows agree with the server rail tile', () => {
+    it('tile red iff some row is a mention or counted unread; grey iff only quiet rows (exhaustive)', () => {
+        const levels: (NotifMode | undefined)[] = [undefined, 'all', 'mentions', 'none'];
+        const owner = (id: string) => (id === 'c1' || id === 'c2' ? 's1' : undefined);
+        let checked = 0;
+        for (const srv of levels) for (const l1 of levels) for (const l2 of levels)
+        for (const u1 of [0, 3]) for (const u2 of [0, 3]) for (const m1 of [0, 1]) for (const m2 of [0, 1]) {
+            const prefs: Record<string, NotifMode> = {};
+            if (l1) prefs.c1 = l1;
+            if (l2) prefs.c2 = l2;
+            const serverMode: NotifMode = srv ?? 'all';
+            const unread: Record<string, number> = { c1: u1, c2: u2 };
+            const mentions: Record<string, number> = { c1: m1, c2: m2 };
+            const rows = ['c1', 'c2'].map(id => channelBadgeKind({
+                unread: unread[id], mentions: mentions[id], serverNotifMode: serverMode,
+                channelNotifMode: prefs[id], channelMuted: false, active: false,
+            }));
+            const tile = serverRailBadgeStates(unread, mentions, owner,
+                id => effectiveChannelMode(id, prefs, owner, () => srv)).s1;
+
+            const label = JSON.stringify({ srv, l1, l2, u1, u2, m1, m2 });
+            const loudRow = rows.some(k => k === 'mention' || k === 'unread');
+            expect(tile?.tone === 'alert', label).toBe(loudRow);
+            expect(tile?.tone === 'quiet', label).toBe(!loudRow && rows.includes('quiet'));
+            expect(tile === undefined, label).toBe(rows.every(k => k === null));
+            checked++;
+        }
+        expect(checked).toBe(1024);
     });
 });
 
@@ -86,6 +143,24 @@ describe('buildUnreadModel', () => {
     it('"@mentions only" yields quiet entries', () => {
         const m = buildUnreadModel(base({ unreadCounts: { a1: 2 }, serverNotifMode: 'mentions' }));
         expect(m.get('ch:a1')?.kind).toBe('quiet');
+    });
+
+    it('each channel is read in its own level when it has one', () => {
+        const m = buildUnreadModel(base({
+            unreadCounts: { g1: 1, a1: 2, a2: 2 }, serverNotifMode: 'mentions',
+            channelNotifPrefs: { a1: 'all', a2: 'none' },
+        }));
+        expect(m.get('ch:g1')?.kind).toBe('quiet');   // inherits the server's @mentions only
+        expect(m.get('ch:a1')?.kind).toBe('unread');  // its own "all"
+        expect(m.has('ch:a2')).toBe(false);           // its own "none"
+    });
+
+    it('a collapsed header rolls up per-channel levels (one "all" channel makes it a counted unread)', () => {
+        const m = buildUnreadModel(base({
+            unreadCounts: { a1: 2, a3: 1 }, serverNotifMode: 'mentions',
+            channelNotifPrefs: { a3: 'all' }, collapsed: { catA: true },
+        }));
+        expect(m.get('cat:catA')?.kind).toBe('unread');
     });
 
     describe('collapsed categories (their rows are not rendered)', () => {

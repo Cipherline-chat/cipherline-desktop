@@ -8,9 +8,10 @@
 //!   adapters were eligible and why the others were filtered,
 //! * nobody answered: the relay-level timeouts, mapped in `engine.rs` ([`LAN_FAIL_NO_ANSWER`]).
 use cl_near::error::NearError;
-use cl_near::onlink::{IfaceKind, InterfaceProvider};
+use cl_near::onlink::{IfaceKind, InterfaceProvider, LocalInterface};
 use serde::Serialize;
 use std::collections::HashSet;
+use std::net::IpAddr;
 
 /// Final local-network failure causes (what the desktop shows). The WIRE keeps cl-near's closed `LAN_CAUSES` set: a peer that does not
 /// know a new word drops the whole message (`Message::validate` rejects an unknown abort cause), which would leave an older phone
@@ -125,7 +126,7 @@ pub fn census_from_provider(provider: &dyn InterfaceProvider) -> AdapterCensus {
 /// A dial that failed, as a closed word and whether it means "no shared subnet".
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DialClass {
-    /// `off_link` | `bad_offer` | `timeout` | `refused` | `blocked` | `auth` | `tls` | `io`
+    /// `off_link` | `bad_offer` | `timeout` | `refused` | `blocked` | `unreachable` | `reset` | `auth` | `tls` | `io`
     pub code: &'static str,
     /// The peer's offered address is on-link for none of our interfaces.
     pub different_network: bool,
@@ -143,11 +144,42 @@ pub fn classify_dial_error(e: &NearError) -> DialClass {
             ConnectionRefused => ("refused", false),
             PermissionDenied => ("blocked", false),
             TimedOut => ("timeout", false),
+            // the OS found no route / no ARP answer for an address that WAS on one of our subnets: Wi-Fi client isolation, a guest network
+            // or an access point that does not bridge to the wired side (not a timeout: the dial failed outright)
+            HostUnreachable | NetworkUnreachable => ("unreachable", false),
+            ConnectionReset | ConnectionAborted => ("reset", false),
             _ => ("io", false),
         },
         _ => ("io", false),
     };
     DialClass { code, different_network: dn }
+}
+
+/// Why none of the addresses in the peer's offer was on-link for this device, as a closed word (read, never kept; no address leaves here).
+/// * `none`: the offer carried no address at all.
+/// * `capped`: an address IS inside one of our interfaces' real subnet (a /23, /22 ... network) but outside the /24 neighbourhood the
+///   proof is limited to (security review F3), so it was refused by that cap.
+/// * `other_subnet`: private IPv4 addresses on a subnet none of our adapters is on (a router or mesh that keeps Wi-Fi and wired on separate
+///   subnets, a guest network, a second router behind the first).
+/// * `not_private`: IPv4 addresses that are not LAN addresses (carrier-grade NAT, public).
+/// * `ipv6_only`: only IPv6 addresses, none of them on a link this device shares.
+pub fn offer_shape(addrs: &[IpAddr], ifaces: &[LocalInterface]) -> &'static str {
+    let v4: Vec<std::net::Ipv4Addr> = addrs.iter().filter_map(|a| match a { IpAddr::V4(v) => Some(*v), IpAddr::V6(v) => v.to_ipv4_mapped() }).collect();
+    if addrs.is_empty() { return "none" }
+    let lan = |a: &std::net::Ipv4Addr| a.is_private() || a.is_link_local();
+    if v4.iter().any(lan) {
+        let wide = v4.iter().filter(|c| lan(c)).any(|c| {
+            ifaces.iter().any(|i| match i.addr {
+                IpAddr::V4(me) => {
+                    let p = u32::from(i.prefix_len);
+                    i.kind.allowed() && lan(&me) && !me.is_link_local() && (1..24).contains(&p) && *c != me && (u32::from(*c) ^ u32::from(me)) >> (32 - p) == 0
+                }
+                _ => false,
+            })
+        });
+        return if wide { "capped" } else { "other_subnet" };
+    }
+    if !v4.is_empty() { "not_private" } else { "ipv6_only" }
 }
 
 /// Did a listener turn away only sources that were off-link? (`LanListener::failures()` text is read, never kept.)
@@ -203,6 +235,35 @@ mod tests {
         assert_eq!(classify_dial_error(&NearError::Io(std::io::Error::from(std::io::ErrorKind::PermissionDenied))).code, "blocked");
         assert_eq!(classify_dial_error(&NearError::Auth("role mac")).code, "auth");
         assert!(!classify_dial_error(&NearError::Timeout("connect")).different_network);
+    }
+
+    fn v4(ip: &str, prefix: u8) -> LocalInterface { LocalInterface { index: 4, name: "Ethernet".into(), addr: ip.parse().unwrap(), prefix_len: prefix, kind: IfaceKind::Ethernet } }
+    fn ips(l: &[&str]) -> Vec<IpAddr> { l.iter().map(|s| s.parse().unwrap()).collect() }
+
+    #[test]
+    fn an_offer_with_no_on_link_address_says_why() {
+        let wired = [v4("192.168.1.20", 24)];
+        assert_eq!(offer_shape(&[], &wired), "none");
+        // router keeps Wi-Fi on its own subnet
+        assert_eq!(offer_shape(&ips(&["192.168.2.40"]), &wired), "other_subnet");
+        // a /23 LAN: the phone sits in the other half, which the /24 cap refuses
+        assert_eq!(offer_shape(&ips(&["192.168.1.130"]), &[v4("192.168.0.20", 23)]), "capped");
+        assert_eq!(offer_shape(&ips(&["192.168.2.5"]), &[v4("192.168.0.20", 23)]), "other_subnet");
+        assert_eq!(offer_shape(&ips(&["100.72.1.9", "8.8.8.8"]), &wired), "not_private");
+        assert_eq!(offer_shape(&ips(&["2001:db8::5"]), &wired), "ipv6_only");
+        assert_eq!(offer_shape(&ips(&["fe80::1", "192.168.2.40"]), &wired), "other_subnet");
+        // an adapter the proof ignores never counts as "the same range"
+        let mut virt = v4("192.168.0.20", 23);
+        virt.kind = IfaceKind::Virtual;
+        assert_eq!(offer_shape(&ips(&["192.168.1.130"]), &[virt]), "other_subnet");
+    }
+
+    #[test]
+    fn unreachable_and_reset_are_told_apart_from_a_plain_io_error() {
+        for (k, code) in [(std::io::ErrorKind::HostUnreachable, "unreachable"), (std::io::ErrorKind::NetworkUnreachable, "unreachable"), (std::io::ErrorKind::ConnectionReset, "reset"), (std::io::ErrorKind::ConnectionAborted, "reset"), (std::io::ErrorKind::BrokenPipe, "io")] {
+            let c = classify_dial_error(&NearError::Io(std::io::Error::from(k)));
+            assert_eq!((c.code, c.different_network), (code, false), "{k:?}");
+        }
     }
 
     #[test]

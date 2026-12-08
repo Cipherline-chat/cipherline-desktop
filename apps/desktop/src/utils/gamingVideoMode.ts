@@ -27,6 +27,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { parseStartupFlagsState, gamingVideoRestartPending, type StartupFlagsState } from './startupFlags';
+import { msg, t } from '../i18n';
 
 export interface GamingVideoSnapshot {
     /** The main process supports the setting (an older one does not). */
@@ -95,11 +96,11 @@ export function __resetGamingVideoModeForTests(): void {
 
 // ── Settings copy (Voice & Video → While gaming) ───────────────────────────
 
-export const GAMING_VIDEO_LABEL = 'Prioritize calls and screen share while gaming';
+export const GAMING_VIDEO_LABEL = msg('Prioritize calls and screen share while gaming');
 
 /** The row's explanation. */
 export function gamingVideoDescription(): string {
-    return 'Keeps calls and screen shares smooth while you play. May lower your game’s FPS.';
+    return t('Keeps calls and screen shares smooth while you play. May lower your game’s FPS.');
 }
 
 /**
@@ -107,7 +108,7 @@ export function gamingVideoDescription(): string {
  * a launch switch actually changed (restartPending); the live layers apply at once.
  */
 export function gamingVideoRestartCopy(_enabled: boolean, restartPending: boolean): string | null {
-    return restartPending ? 'Restart Cipherline to fully apply.' : null;
+    return restartPending ? t('Restart Cipherline to fully apply.') : null;
 }
 
 // ── Outgoing camera: degradation preference ────────────────────────────────

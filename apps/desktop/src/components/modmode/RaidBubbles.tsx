@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Snowflake } from 'lucide-react';
 import { bubblesInBox, hitBubble, layoutBubbles } from './bubbleLayout';
 import type { Poster } from './raidSignals';
+import { t, tx } from '../../i18n';
 
 /**
  * "Who's posting": every account that posted in the last 10 minutes as a bubble, grouped by its main channel, size by
@@ -114,17 +115,17 @@ export function RaidBubbles(props: RaidBubblesProps) {
     return (
         <div className="rv-bub" data-testid="rv-bubbles">
             <div className="rv-bub-head">
-                <h3>Who's posting</h3>
-                <span className="rv-sub">{posters.length} account{posters.length === 1 ? '' : 's'} · 10 min</span>
-                <button type="button" className={`rv-btn is-sm${frozen ? ' is-on' : ''}`} aria-pressed={frozen} onClick={props.onToggleFreeze} title="Freeze the bubbles (F)">
-                    <Snowflake size={12} /> {frozen ? 'Frozen' : 'Freeze'} <kbd>F</kbd>
+                <h3>{t('Who\'s posting')}</h3>
+                <span className="rv-sub">{t('{count, plural, one {# account · 10 min} other {# accounts · 10 min}}', { count: posters.length })}</span>
+                <button type="button" className={`rv-btn is-sm${frozen ? ' is-on' : ''}`} aria-pressed={frozen} onClick={props.onToggleFreeze} title={t('Freeze the bubbles (F)')}>
+                    <Snowflake size={12} /> {(frozen ? tx('Frozen <kbd>F</kbd>', undefined, { kbd: (chunks) => <kbd>{chunks}</kbd> }) : tx('Freeze <kbd>F</kbd>', undefined, { kbd: (chunks) => <kbd>{chunks}</kbd> }))}
                 </button>
             </div>
             <div className="rv-bub-wrap" ref={wrapRef}>
                 <canvas
                     ref={canvasRef}
                     role="img"
-                    aria-label={`Who's posting: ${posters.length} accounts in the last 10 minutes. Use the feed and lists to select with the keyboard.`}
+                    aria-label={t('Who\'s posting: {count} accounts in the last 10 minutes. Use the feed and lists to select with the keyboard.', { count: posters.length })}
                     onPointerDown={(e) => {
                         (e.target as Element).setPointerCapture?.(e.pointerId);
                         const p = local(e);
@@ -160,12 +161,12 @@ export function RaidBubbles(props: RaidBubblesProps) {
                 {hover && (() => {
                     const b = layout.bubbles.find(x => x.userId === hover.id);
                     if (!b) return null;
-                    return <div className="rv-bub-tip" style={{ left: Math.min(Math.max(0, size.w - 200), hover.x + 12), top: Math.max(0, hover.y - 28) }}>{props.nameOf(b.userId)} · {b.count} post{b.count === 1 ? '' : 's'}</div>;
+                    return <div className="rv-bub-tip" style={{ left: Math.min(Math.max(0, size.w - 200), hover.x + 12), top: Math.max(0, hover.y - 28) }}>{t('{count, plural, one {{userId} · # post} other {{userId} · # posts}}', { userId: props.nameOf(b.userId), count: b.count })}</div>;
                 })()}
-                {posters.length === 0 && <div className="rv-state" style={{ position: 'absolute', inset: 0 }}><p>Nobody has posted in the last 10 minutes.</p></div>}
+                {posters.length === 0 && <div className="rv-state" style={{ position: 'absolute', inset: 0 }}><p>{t('Nobody has posted in the last 10 minutes.')}</p></div>}
                 <div className="rv-bub-legend" aria-hidden="true">
-                    <span><i className="rv-ring is-red" />new / just joined</span>
-                    <span><i className="rv-ring is-amber" />spam signal</span>
+                    <span><i className="rv-ring is-red" />{t('new / just joined')}</span>
+                    <span><i className="rv-ring is-amber" />{t('spam signal')}</span>
                 </div>
             </div>
         </div>

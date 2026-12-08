@@ -43,6 +43,7 @@ import { sortRolesForDisplay } from './server/roles/roleOrder';
 import { canToggleRole } from './server/roles/rolePickerModel';
 import { roleToggleErrorMessage, setMemberRole, useMemberRoleIds } from './server/roles/memberRoleMutation';
 import '../styles/role-picker.css';
+import { t } from '../i18n';
 
 export interface ProfileModalProps {
     userId: string;
@@ -309,7 +310,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             setNicknameEditOpen(false);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (e: any) {
-            setNicknameError(e?.response?.data?.message || 'Failed to update nickname');
+            setNicknameError(e?.response?.data?.message || t('Failed to update nickname'));
         } finally {
             setNicknameSaving(false);
         }
@@ -458,19 +459,19 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         e.stopPropagation();
         // Items built fresh per click so isFriend / canSetNickname stay current.
         const menuItems = [
-            ...(isFriend && onMessage ? [{ icon: <MessageSquare />, label: 'Message', onSelect: () => onMessage(userId) }] : []),
-            ...(isFriend && onCall ? [{ icon: <PhoneCall />, label: 'Call', onSelect: () => onCall(userId) }] : []),
-            ...(isFriend && onAddToGroup ? [{ icon: <UserPlus />, label: 'Add to Group Chat', onSelect: handleAddToGroup }] : []),
+            ...(isFriend && onMessage ? [{ icon: <MessageSquare />, label: t('Message'), onSelect: () => onMessage(userId) }] : []),
+            ...(isFriend && onCall ? [{ icon: <PhoneCall />, label: t('Call'), onSelect: () => onCall(userId) }] : []),
+            ...(isFriend && onAddToGroup ? [{ icon: <UserPlus />, label: t('Add to Group Chat'), onSelect: handleAddToGroup }] : []),
             ...(isFriend && inviteToServerItems?.length ? [{
-                icon: <Server />, label: 'Invite to Server', onSelect: () => {},
+                icon: <Server />, label: t('Invite to Server'), onSelect: () => {},
                 submenu: inviteToServerItems.map(it => ({ label: it.label, onSelect: it.onSelect })),
             }] : []),
             // Nickname change — viewer has MANAGE_NICKNAMES for this server member
-            ...(serverId && canSetNickname && onSetNickname ? [{ icon: <AtSign />, label: 'Change Nickname', onSelect: openNicknameEdit }] : []),
+            ...(serverId && canSetNickname && onSetNickname ? [{ icon: <AtSign />, label: t('Change Nickname'), onSelect: openNicknameEdit }] : []),
             ...(isFriend ? [{ divider: true as const }] : []),
-            ...(isFriend ? [{ icon: <UserMinus />, label: 'Remove Friend', danger: true, onSelect: handleRemoveFriend }] : []),
-            { icon: <Ban />, label: 'Block', danger: true, onSelect: handleBlock },
-            ...(onReport ? [{ icon: <Flag />, label: 'Report User', danger: true, onSelect: handleReport }] : []),
+            ...(isFriend ? [{ icon: <UserMinus />, label: t('Remove Friend'), danger: true, onSelect: handleRemoveFriend }] : []),
+            { icon: <Ban />, label: t('Block'), danger: true, onSelect: handleBlock },
+            ...(onReport ? [{ icon: <Flag />, label: t('Report User'), danger: true, onSelect: handleReport }] : []),
         ];
         if (menuItems.length > 0) profileMenu.open(e, menuItems, displayName);
     };
@@ -484,7 +485,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     const presenceNode = (profile || isOwnProfile || friendStatuses[userId]) ? <ProfilePresence entry={liveEntry} userId={userId} onMobile={onMobile} lastSeen={lastSeen} /> : null;
 
     const nicknameSection = profile && serverId ? (
-        <ProfileCardSection title="Server nickname" testId="profile-nickname">
+        <ProfileCardSection title={t('Server nickname')} testId="profile-nickname">
             {nicknameEditOpen ? (
                 <div className="flex flex-col gap-1.5">
                     <div className="flex items-center gap-1.5">
@@ -496,27 +497,27 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                                 if (e.key === 'Enter') { e.preventDefault(); saveNickname(); }
                             }}
                             maxLength={32}
-                            placeholder={profile?.username ?? 'Nickname (leave blank to reset)'}
-                            aria-label="Server nickname"
+                            placeholder={profile?.username ?? t('Nickname (leave blank to reset)')}
+                            aria-label={t('Server nickname')}
                             onClick={e => e.stopPropagation()}
                         />
-                        <ClButton icon variant="ok" size="sm" onClick={(e) => { e.stopPropagation(); saveNickname(); }} disabled={nicknameSaving} tooltip="Save">
+                        <ClButton icon variant="ok" size="sm" onClick={(e) => { e.stopPropagation(); saveNickname(); }} disabled={nicknameSaving} tooltip={t('Save')}>
                             <Check size={13} strokeWidth={2.5} />
                         </ClButton>
-                        <ClButton icon variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); closeNicknameEdit(); }} disabled={nicknameSaving} tooltip="Cancel">
+                        <ClButton icon variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); closeNicknameEdit(); }} disabled={nicknameSaving} tooltip={t('Cancel')}>
                             <X size={13} />
                         </ClButton>
                     </div>
                     {nicknameError && <p className="text-[11px] text-cl-flash-text m-0" role="alert">{nicknameError}</p>}
-                    <p className="text-[11px] text-cl-faint m-0">Leave blank to use their username.</p>
+                    <p className="text-[11px] text-cl-faint m-0">{t('Leave blank to use their username.')}</p>
                 </div>
             ) : (
                 <div className="flex items-center gap-2">
                     <span className="text-[13px] text-cl-muted">
-                        {effectiveNickname ?? <span className="text-cl-faint">None</span>}
+                        {effectiveNickname ?? <span className="text-cl-faint">{t('None')}</span>}
                     </span>
                     {canSetNickname && onSetNickname && (
-                        <ClButton icon variant="ghost" className="clb--icon-xs" onClick={(e) => { e.stopPropagation(); openNicknameEdit(); }} tooltip="Edit nickname">
+                        <ClButton icon variant="ghost" className="clb--icon-xs" onClick={(e) => { e.stopPropagation(); openNicknameEdit(); }} tooltip={t('Edit nickname')}>
                             <Pencil size={10} />
                         </ClButton>
                     )}
@@ -539,7 +540,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         if (!serverId || removingRoles.has(roleId)) return;
         setRemovingRoles(prev => new Set(prev).add(roleId));
         setMemberRole({ serverId, userId, roleId, assign: false, token, fallbackIds: effectiveMemberRoleIds })
-            .catch(err => toast.push({ kind: 'error', title: 'Could not remove role', message: roleToggleErrorMessage(err) }))
+            .catch(err => toast.push({ kind: 'error', title: t('Could not remove role'), message: roleToggleErrorMessage(err) }))
             .finally(() => setRemovingRoles(prev => { const n = new Set(prev); n.delete(roleId); return n; }));
     };
     const pickerOpenHere = !!rolePicker?.openFor && rolePicker.openFor.serverId === serverId && rolePicker.openFor.userId === userId;
@@ -557,7 +558,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     };
 
     const rolesSection = assignedRoles.length > 0 || canEditRoles ? (
-        <ProfileCardSection title={assignedRoles.length > 0 ? `Roles · ${assignedRoles.length}` : 'Roles'} testId="profile-roles">
+        <ProfileCardSection title={assignedRoles.length > 0 ? t('Roles · {count}', { count: assignedRoles.length }) : t('Roles')} testId="profile-roles">
             <ul className="pcd-chips">
                 {assignedRoles.map(r => {
                     const hex = roleColorHexFromInt(r.color);
@@ -586,8 +587,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                                     className="pcd-role-x"
                                     onClick={(e) => { e.stopPropagation(); removeRole(r.role_id); }}
                                     disabled={busy}
-                                    aria-label={`Remove role ${r.name}`}
-                                    title={`Remove ${r.name}`}
+                                    aria-label={t('Remove role {rName}', { rName: r.name })}
+                                    title={t('Remove {rName}', { rName: r.name })}
                                     data-testid="profile-role-remove"
                                 >
                                     <X size={11} strokeWidth={2.6} aria-hidden="true" />
@@ -602,8 +603,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                             type="button"
                             className="pcd-role-add"
                             onClick={openRolePicker}
-                            aria-label="Add roles"
-                            title="Add roles"
+                            aria-label={t('Add roles')}
+                            title={t('Add roles')}
                             aria-haspopup="dialog"
                             aria-expanded={pickerOpenHere}
                             data-testid="profile-role-add"
@@ -621,10 +622,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     // joined here. Display only; unread state never reads member_since.
     const since = serverId ? memberSinceDayOf(liveRoster?.members.find(m => m.user_id === userId)) : null;
     const memberSinceSection = profile && since ? (
-        <ProfileCardSection title="Member since" testId="profile-member-since">
+        <ProfileCardSection title={t('Member since')} testId="profile-member-since">
             <p className="pcd-since m-0 text-[13px]" style={{ color: 'var(--cl-text)' }}>
                 {formatMemberSince(since.day)}
-                {since.imported && <span style={{ color: 'var(--cl-faint)' }}> · joined on Discord</span>}
+                {since.imported && <span style={{ color: 'var(--cl-faint)' }}> {' '}{t('· joined on Discord')}</span>}
             </p>
         </ProfileCardSection>
     ) : null;
@@ -639,13 +640,11 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         isFriend && onMessage ? (
             <ClButton variant="primary" fullWidth={fullWidth} onClick={() => onMessage(userId)}>
                 <MessageSquare size={14} />
-                Message
-            </ClButton>
+                {t('Message')}</ClButton>
         ) : !isFriend && onSendFriendRequest ? (
             <ClButton variant="primary" fullWidth={fullWidth} onClick={() => onSendFriendRequest(userId, profile.username, profile.discriminator ?? null)}>
                 <UserPlus size={14} />
-                Add friend
-            </ClButton>
+                {t('Add friend')}</ClButton>
         ) : null
     ) : null;
 
@@ -654,9 +653,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             <>
                 <ClButton variant="ghost" fullWidth onClick={() => { handleClose(); onOpenSettings?.(); }}>
                     <Pencil size={14} />
-                    Edit profile
-                </ClButton>
-                <button type="button" className="ppo-icon-btn" onClick={(e) => { e.stopPropagation(); setShareOpen(true); }} aria-label="Share your profile" title="Share your profile" data-testid="share-profile">
+                    {t('Edit profile')}</ClButton>
+                <button type="button" className="ppo-icon-btn" onClick={(e) => { e.stopPropagation(); setShareOpen(true); }} aria-label={t('Share your profile')} title={t('Share your profile')} data-testid="share-profile">
                     <Share2 size={15} aria-hidden="true" />
                 </button>
                 <OpenProfileButton onClick={() => openFull('overview')} />
@@ -675,12 +673,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             <>
                 <ClButton variant="ghost" onClick={() => { handleClose(); onOpenSettings?.(); }}>
                     <Pencil size={14} />
-                    Edit profile
-                </ClButton>
+                    {t('Edit profile')}</ClButton>
                 <ClButton variant="primary" onClick={() => setShareOpen(true)}>
                     <Share2 size={14} />
-                    Share
-                </ClButton>
+                    {t('Share')}</ClButton>
             </>
         ) : (
             <>
@@ -691,7 +687,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     ) : null;
 
     const menuButton = !isOwnProfile && profile ? (
-        <button type="button" className="pcd-menu-btn" aria-label="More actions" title="More actions" onClick={openMenu} data-testid="profile-more">
+        <button type="button" className="pcd-menu-btn" aria-label={t('More actions')} title={t('More actions')} onClick={openMenu} data-testid="profile-more">
             <MoreVertical size={16} aria-hidden="true" />
         </button>
     ) : undefined;
@@ -708,7 +704,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     <div
                         ref={cardRef}
                         role="dialog"
-                        aria-label={displayName ? `${displayName}'s profile` : 'Profile'}
+                        aria-label={displayName ? t('{displayName}\'s profile', { displayName }) : t('Profile')}
                         className="custom-scrollbar fixed z-[10001] ppo-pop"
                         data-closing={closing ? 'true' : undefined}
                         data-side={pos.side}

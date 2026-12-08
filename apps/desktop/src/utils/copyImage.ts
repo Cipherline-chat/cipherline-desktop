@@ -22,6 +22,7 @@
  * An animated GIF yields its FIRST FRAME — callers tell the user so.
  */
 import { sanitizeMime } from './crypto';
+import * as i18n from '../i18n';
 
 /** Largest PNG we will hand to the clipboard (mirrors main's validator). */
 export const MAX_COPY_IMAGE_PNG_BYTES = 50 * 1024 * 1024;
@@ -221,8 +222,8 @@ export async function copyImageFromBlobUrl(
     return copyImageBlob(blob, deps);
 }
 
-export const COPY_IMAGE_TOAST_OK = 'Image copied';
-export const COPY_IMAGE_TOAST_OK_GIF = 'Image copied (first frame of the GIF)';
+export const COPY_IMAGE_TOAST_OK = i18n.msg('Image copied');
+export const COPY_IMAGE_TOAST_OK_GIF = i18n.msg('Image copied (first frame of the GIF)');
 
 /** Copy + toast. Never throws; never logs anything about the image. */
 export async function copyImageWithToast(
@@ -232,12 +233,12 @@ export async function copyImageWithToast(
 ): Promise<void> {
     try {
         const r = await copyImageFromBlobUrl(url, deps);
-        toast.push({ kind: 'success', message: r.flattenedAnimation ? COPY_IMAGE_TOAST_OK_GIF : COPY_IMAGE_TOAST_OK });
+        toast.push({ kind: 'success', message: r.flattenedAnimation ? i18n.tDynamic(COPY_IMAGE_TOAST_OK_GIF) : i18n.tDynamic(COPY_IMAGE_TOAST_OK) });
     } catch (err) {
         const reason = err instanceof CopyImageError ? err.reason : 'clipboard';
-        const message = reason === 'too-large' ? 'Could not copy — the image is too large.'
-            : reason === 'source' ? 'Could not copy — the image is no longer available.'
-            : 'Could not copy the image.';
+        const message = reason === 'too-large' ? i18n.t('Could not copy — the image is too large.')
+            : reason === 'source' ? i18n.t('Could not copy — the image is no longer available.')
+            : i18n.t('Could not copy the image.');
         toast.push({ kind: 'error', message });
     }
 }

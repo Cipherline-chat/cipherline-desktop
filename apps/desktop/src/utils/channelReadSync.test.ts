@@ -144,8 +144,8 @@ describe('shouldAdvanceChannelCursor', () => {
 });
 
 import { channelsToMarkReadOnServer } from './channelReadSync';
-import { readFileSync } from 'fs';
 import { resolve } from 'path';
+import { readEn } from '../test-support/enSource';
 
 describe('channelsToMarkReadOnServer', () => {
     it('reports only channels with an unread or mention count, once each', () => {
@@ -160,7 +160,7 @@ describe('channelsToMarkReadOnServer', () => {
 // because every channel-side menu only cleared local counts and never moved
 // the server cursor the counts are rebuilt from.
 describe('every channel "Mark as Read" advances the server cursor', () => {
-    const src = readFileSync(resolve(__dirname, '../components/Dashboard.tsx'), 'utf8');
+    const src = readEn(resolve(__dirname, '../components/Dashboard.tsx'));
     it('markChannelsReadNow posts the cursor for each channel it clears', () => {
         expect(src).toMatch(/const markChannelsReadNow = \(ids: readonly string\[\]\) => \{[\s\S]{0,400}?channelsToMarkReadOnServer\([\s\S]{0,300}?markChannelReadOnServerRef\.current\(id\)/);
     });

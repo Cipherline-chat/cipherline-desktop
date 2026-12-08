@@ -32,6 +32,7 @@ import { playSound } from '../utils/notificationSounds';
 import { FREE_UPLOAD_LIMIT_LABEL, PRO_UPLOAD_LIMIT_LABEL } from '../utils/uploadLimitCopy';
 import { PRO_TAG_FEATURE_TITLE } from '../utils/discriminatorField';
 import '../styles/pro-celebration.css';
+import * as i18n from '../i18n';
 
 /** When "Let's go" has finished rising (its 2.75 s delay + 0.6 s ease, less the tail). */
 export const PRO_WELCOME_INTRO_MS = 2900;
@@ -42,11 +43,11 @@ export const PRO_WELCOME_EXIT_REDUCED_MS = 120;
  *  BillingService.getEntitlements: video/screen-share, the upload cap, the
  *  per-server saved-storage quota). */
 const PERKS = [
-    { Icon: Video, title: 'HD video', detail: 'Camera on in any call' },
-    { Icon: MonitorUp, title: 'Screen share', detail: 'Share your screen live' },
-    { Icon: Upload, title: `${PRO_UPLOAD_LIMIT_LABEL} uploads`, detail: `Up from ${FREE_UPLOAD_LIMIT_LABEL}` },
-    { Icon: HardDrive, title: 'More storage', detail: 'Grows with your server' },
-    { Icon: Hash, title: PRO_TAG_FEATURE_TITLE, detail: 'Pick your own number' },
+    { Icon: Video, get title() { return i18n.t('HD video'); }, get detail() { return i18n.t('Camera on in any call'); } },
+    { Icon: MonitorUp, get title() { return i18n.t('Screen share'); }, get detail() { return i18n.t('Share your screen live'); } },
+    { Icon: Upload, get title() { return i18n.t('{PRO_UPLOAD_LIMIT_LABEL} uploads', { PRO_UPLOAD_LIMIT_LABEL }); }, get detail() { return i18n.t('Up from {FREE_UPLOAD_LIMIT_LABEL}', { FREE_UPLOAD_LIMIT_LABEL }); } },
+    { Icon: HardDrive, get title() { return i18n.t('More storage'); }, get detail() { return i18n.t('Grows with your server'); } },
+    { Icon: Hash, title: i18n.tDynamic(PRO_TAG_FEATURE_TITLE), get detail() { return i18n.t('Pick your own number'); } },
 ] as const;
 
 /** Deterministic drifting motes (no Math.random at render). */
@@ -260,8 +261,7 @@ export const ProWelcome: React.FC<ProWelcomeProps> = ({ onClose, name }) => {
 
             {phase === 'intro' && (
                 <button type="button" className="pcel-skip" onClick={(e) => { e.stopPropagation(); close(); }}>
-                    Skip
-                </button>
+                    {i18n.t('Skip')}</button>
             )}
 
             <div className="pcel-stage">
@@ -286,8 +286,8 @@ export const ProWelcome: React.FC<ProWelcomeProps> = ({ onClose, name }) => {
                                 </div>
                                 <div className="pcel-card-word">Pro</div>
                                 <div className="pcel-card-bot">
-                                    <div><small>Member</small><b data-testid="pcel-member"><Printed text={trimmed || 'You'} start={0.95} /></b></div>
-                                    <div><small>Since</small><b><Printed text={since} start={1.2} /></b></div>
+                                    <div><small>{i18n.t('Member')}</small><b data-testid="pcel-member"><Printed text={trimmed || i18n.t('You')} start={0.95} /></b></div>
+                                    <div><small>{i18n.t('Since')}</small><b><Printed text={since} start={1.2} /></b></div>
                                 </div>
                             </div>
                             <div className="pcel-sheen" />
@@ -296,9 +296,8 @@ export const ProWelcome: React.FC<ProWelcomeProps> = ({ onClose, name }) => {
                 </div>
 
                 <h2 id="pcel-title" className="pcel-title">
-                    Welcome to <em>Pro</em>{trimmed ? `, ${trimmed}` : ''}.
-                </h2>
-                <p id="pcel-sub" className="pcel-sub">Everything below just switched on.</p>
+                    {(trimmed ? i18n.tx('Welcome to <em>Pro</em>, {trimmed}.', { trimmed }, { em: (chunks) => <em>{chunks}</em> }) : i18n.tx('Welcome to <em>Pro</em>.', undefined, { em: (chunks) => <em>{chunks}</em> }))}</h2>
+                <p id="pcel-sub" className="pcel-sub">{i18n.t('Everything below just switched on.')}</p>
 
                 <ul id="pcel-perks" className="pcel-perks">
                     {PERKS.map(({ Icon, title, detail }, i) => (
@@ -318,8 +317,7 @@ export const ProWelcome: React.FC<ProWelcomeProps> = ({ onClose, name }) => {
                     tabIndex={phase === 'rest' ? 0 : -1}
                     onClick={(e) => { e.stopPropagation(); close(); }}
                 >
-                    Let’s go
-                </button>
+                    {i18n.t('Let’s go')}</button>
             </div>
         </div>
     );

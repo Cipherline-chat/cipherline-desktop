@@ -28,7 +28,9 @@
 import type { ChannelRef, MentionEntry } from '@cipherline/shared';
 import type { ImportMessage } from '../types';
 import { formatDateTime } from '../../a11y/timeFormat';
+import { isUrlOnlyEchoEmbed } from '../urlEcho';
 import { mentionTokenLabel } from '../../mentionTokens';
+import * as i18n from '../../../i18n';
 
 export const ZWSP = '​';
 
@@ -130,6 +132,9 @@ export function importedMessageText(m: ImportMessage, ctx: ConvertContext, notes
         if (body) parts.push(quote(body));
     }
     for (const e of m.embeds) {
+        // A preview that is only its URL (a Tenor / Giphy gifv) when that link is in the words:
+        // the reader draws the link itself, a quote would just repeat it (urlEcho.ts).
+        if (isUrlOnlyEchoEmbed(e, `${m.content}\n${m.forwarded?.content ?? ''}`)) continue;
         const lines: string[] = [];
         if (e.author) lines.push(`-# ${convertDiscordText(e.author, m, ctx, sink)}`);
         if (e.title) lines.push(e.url && /^https:\/\//.test(e.url) ? `**[${e.title.replace(/[[\]]/g, '')}](${e.url})**` : `**${convertDiscordText(e.title, m, ctx, sink)}**`);
@@ -152,9 +157,9 @@ export function importedMessageText(m: ImportMessage, ctx: ConvertContext, notes
 
 /** Human size for the "not imported" notes. */
 export function sizeLabel(bytes: number): string {
-    if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
-    if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
-    if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
+    if (bytes >= 1024 ** 3) return i18n.t('{value} GB', { value: (bytes / 1024 ** 3).toFixed(1) });
+    if (bytes >= 1024 ** 2) return i18n.t('{value} MB', { value: (bytes / 1024 ** 2).toFixed(1) });
+    if (bytes >= 1024) return i18n.t('{round} KB', { round: Math.round(bytes / 1024) });
     return `${bytes} B`;
 }
 

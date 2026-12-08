@@ -9,6 +9,7 @@ import {
     applyVisibilityPatch, visibleFor,
     type ProfileVisibility, type VisibilityPreset, type VisibilityField, type ViewAs,
 } from '../../../utils/profileVisibility';
+import { t } from '../../../i18n';
 
 /**
  * "Who can see this" — one preset dropdown, plus a folded "Customize per field"
@@ -78,7 +79,7 @@ export const ProfileVisibilitySection: React.FC<ProfileVisibilitySectionProps> =
         } catch (err) {
             console.error('Failed to save profile visibility', err);
             setVis(before);
-            toast.push({ kind: 'error', title: 'Not saved', message: 'Could not update who can see your profile. Please try again.' });
+            toast.push({ kind: 'error', title: t('Not saved'), message: t('Could not update who can see your profile. Please try again.') });
         } finally {
             setBusy(false);
         }
@@ -88,31 +89,30 @@ export const ProfileVisibilitySection: React.FC<ProfileVisibilitySectionProps> =
         ...(['public', 'friends_more', 'private'] as const).map((p) => ({ value: p, label: PRESET_LABELS[p].label })),
         // "Custom" is a state, not a choice: it only appears while the field
         // toggles match no preset.
-        ...(current === 'custom' ? [{ value: 'custom' as const, label: 'Custom' }] : []),
+        ...(current === 'custom' ? [{ value: 'custom' as const, label: t('Custom') }] : []),
     ];
     const blurb = current === 'custom'
-        ? 'Custom: you have set individual fields. Pick a preset to reset them.'
+        ? t('Custom: you have set individual fields. Pick a preset to reset them.')
         : PRESET_LABELS[current].blurb;
     const friendsCount = VISIBILITY_FIELDS.filter((f) => resolved[f] === 'friends').length;
 
     return (
         <SettingsDisclosure
-            id="profile.privacy" variant="card" title="Who can see this"
-            summary={current === 'custom' ? 'Custom' : PRESET_LABELS[current].label}
+            id="profile.privacy" variant="card" title={t('Who can see this')}
+            summary={current === 'custom' ? t('Custom') : PRESET_LABELS[current].label}
             labels={['Profile visibility', 'Privacy']}
         >
             <div aria-busy={busy}>
                 <p className="su-hint" style={{ marginTop: 0 }}>
-                    Your username, #tag, avatar, badges, theme, decoration, effect and pinned eggs are always public.
-                </p>
+                    {t('Your username, #tag, avatar, badges, theme, decoration, effect and pinned eggs are always public.')}</p>
                 <div className="su-row">
                     <div className="su-row-text">
-                        <span className="su-row-label" id="pv-preset-label">Profile visibility</span>
+                        <span className="su-row-label" id="pv-preset-label">{t('Profile visibility')}</span>
                         <span className="su-row-hint" aria-live="polite">{blurb}</span>
                     </div>
                     <div className="su-row-ctl" style={{ width: 188 }}>
                         <ClSelect
-                            ariaLabel="Profile visibility" disabled={busy} value={current} options={presetOptions}
+                            ariaLabel={t('Profile visibility')} disabled={busy} value={current} options={presetOptions}
                             onChange={(v) => { if (v !== 'custom') void save(presetPatch(v)); }}
                             style={{ width: '100%' }}
                         />
@@ -120,25 +120,25 @@ export const ProfileVisibilitySection: React.FC<ProfileVisibilitySectionProps> =
                 </div>
 
                 <SettingsDisclosure
-                    id="profile.privacy-fields" title="Customize per field"
-                    summary={friendsCount === 0 ? 'Everything is visible to everyone' : `${friendsCount} of ${VISIBILITY_FIELDS.length} friends only`}
+                    id="profile.privacy-fields" title={t('Customize per field')}
+                    summary={friendsCount === 0 ? t('Everything is visible to everyone') : t('{friendsCount} of {count} friends only', { friendsCount, count: VISIBILITY_FIELDS.length })}
                 >
-                    <div role="group" aria-label="Per-field visibility">
+                    <div role="group" aria-label={t('Per-field visibility')}>
                         {VISIBILITY_FIELDS.map((f) => (
                             <div key={f} className="su-row">
                                 <span className="su-row-label" style={{ fontWeight: 600 }}>{FIELD_LABELS[f]}</span>
                                 <span className="su-row-ctl text-[12px]" style={{ color: 'var(--cl-muted)' }}>
-                                    <span aria-hidden="true">{resolved[f] === 'friends' ? 'Friends' : 'Everyone'}</span>
+                                    <span aria-hidden="true">{(resolved[f] === 'friends' ? t('Friends') : t('Everyone'))}</span>
                                     <ClToggle
                                         checked={resolved[f] === 'friends'}
                                         disabled={busy}
-                                        aria-label={`${FIELD_LABELS[f]}: friends only`}
+                                        aria-label={t('{FIELD_LABELS}: friends only', { FIELD_LABELS: FIELD_LABELS[f] })}
                                         onChange={(on) => void save(fieldPatch(f, on ? 'friends' : 'everyone'))}
                                     />
                                 </span>
                             </div>
                         ))}
-                        <p className="su-hint">On = friends only. Friends are people you have accepted; blocked people never count.</p>
+                        <p className="su-hint">{t('On = friends only. Friends are people you have accepted; blocked people never count.')}</p>
                     </div>
                 </SettingsDisclosure>
             </div>

@@ -2,6 +2,7 @@
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readEn } from '../../test-support/enSource';
 
 vi.hoisted(() => {
     (window as unknown as { matchMedia: (q: string) => unknown }).matchMedia = (q: string) => ({
@@ -22,6 +23,7 @@ import type { AppealContext } from '../../utils/modAppeals/appealApi';
 import { memberStateStore } from '../../utils/modState/memberStateStore';
 import { parseWaiting, waitingStore } from '../../utils/modState/waitingStore';
 import { BANNED_WORDS } from '../../utils/modState/copy';
+import { formatWhen } from '../../utils/modState/formatUntil';
 
 const NOW = Date.UTC(2026, 10, 27, 16, 0);
 const html = (el: React.ReactElement) => renderToStaticMarkup(el);
@@ -135,10 +137,45 @@ describe('ListeningOnlyPill', () => {
 
 describe('waiting room + rail ghost tiles', () => {
     beforeEach(() => { waitingStore.reset(); memberStateStore.reset(); });
-    it('parseWaiting keeps only pending rows with real ids', () => {
+    it('parseWaiting keeps pending rows with real ids', () => {
         const rows = [{ id: SID, server_id: SID, server_name: 'Cool Club', status: 'pending', created_at: '2026-11-27T10:00:00Z' }, { id: SID, server_id: SID, status: 'approved' }, { id: 'x' }];
         expect(parseWaiting(rows)).toEqual([{ id: SID, serverId: SID, serverName: 'Cool Club', since: Date.parse('2026-11-27T10:00:00Z') }]);
         expect(parseWaiting('nope')).toEqual([]);
+    });
+    it('parseWaiting keeps a turned-down request too (the API lists it for a day), newest per server, marked seen when they read it', () => {
+        const S2 = '22222222-2222-4222-8222-222222222222';
+        const R1 = '33333333-3333-4333-8333-333333333333';
+        const rows = [
+            { id: R1, server_id: S2, server_name: 'Harbor', status: 'denied', created_at: '2026-12-06T10:00:00Z', decided_at: '2026-12-06T11:00:00Z' },
+            { id: SID, server_id: S2, server_name: 'Harbor', status: 'denied', created_at: '2026-12-01T10:00:00Z', decided_at: '2026-12-01T11:00:00Z' },
+            { id: SID, server_id: SID, status: 'cancelled' },
+        ];
+        expect(parseWaiting(rows)).toEqual([{ id: R1, serverId: S2, serverName: 'Harbor', since: Date.parse('2026-12-06T10:00:00Z'), status: 'denied', decidedAt: Date.parse('2026-12-06T11:00:00Z') }]);
+        expect(parseWaiting(rows, new Set([R1]))[0].seen).toBe(true);
+    });
+    it('a turned-down request: markDenied keeps it (no more vanishing toast), a greyed tile until "Got it", then no tile', () => {
+        waitingStore.set([{ id: SID, serverId: SID, serverName: 'Cool Club', since: null }]);
+        waitingStore.markDenied(SID, NOW);
+        expect(waitingStore.get()[0]).toMatchObject({ status: 'denied', decidedAt: NOW });
+        const tiles = () => html(h(RailGhostTiles, { memberServerIds: new Set<string>(), activeServerId: null, onOpen: () => undefined }));
+        expect(tiles()).toContain('data-testid="rail-denied-tile"');
+        expect(tiles()).not.toContain('rail-waiting-tile');
+        expect(tiles()).toContain('Cool Club didn’t accept your request this time. Only you see this.');
+        waitingStore.markSeen(SID);
+        expect(tiles()).toBe('');
+        expect(waitingStore.get()).toHaveLength(1); // the invite card and the join dialog still know
+    });
+    it('the turned-down page: what happened, that the account is fine, when they can ask again, Got it', () => {
+        const out = html(h(WaitingRoomPage, { entry: { id: SID, serverId: SID, serverName: 'Cool Club', since: NOW - 7_200_000, status: 'denied', decidedAt: NOW - 3_600_000 }, onHome: () => undefined, onWithdraw: () => undefined, onSeen: () => undefined, now: NOW }));
+        expect(out).toContain('data-testid="ms-denied-page"');
+        expect(out).toContain('Cool Club didn’t accept your request this time');
+        expect(out).toContain('they don’t share why');
+        expect(out).toContain('Answered');
+        // The exact moment the API takes a new ask: 24 h after the decision (audit 2026-12-07), never a vague "after 24 hours".
+        expect(out).toContain(`You can ask again with an invite after ${formatWhen(NOW - 3_600_000 + 24 * 3_600_000, NOW)}.`);
+        expect(out).toContain('Got it');
+        expect(out).not.toContain('Withdraw my request');
+        expect(out).not.toContain('data-tone="danger"');
     });
     it('the page: where you stand, what moderators see, withdraw + Home', () => {
         const out = html(h(WaitingRoomPage, { entry: { id: SID, serverId: SID, serverName: 'Cool Club', since: NOW - 3_600_000 }, onHome: () => undefined, onWithdraw: () => undefined, now: NOW }));
@@ -200,7 +237,7 @@ describe('the standard Cipherline pop-up (owner\'s UX round 2026-12-02, mark 27:
         const { join } = await import('node:path');
         // One line each (the onClose arrows contain ">", so match to the end of the line).
         expect(readFileSync(join(__dirname, 'AppealSheet.tsx'), 'utf8')).toMatch(/<ClModal open=\{open\}[^\n]*cardClassName="dlg-card">/);
-        expect(readFileSync(join(__dirname, 'MemberStateViews.tsx'), 'utf8')).toMatch(/<ClModal open=\{open\}[^\n]*label=\{`\$\{serverName\} rules`\} cardClassName="dlg-card">/);
+        expect(readEn(join(__dirname, 'MemberStateViews.tsx'))).toMatch(/<ClModal open=\{open\}[^\n]*label=[^\n]*\{serverName\} rules[^\n]*cardClassName="dlg-card">/);
     });
     it('RulesDialog renders in the house frame, with the rule count in the footer and Close as the primary', async () => {
         const { createRoot } = await import('react-dom/client');

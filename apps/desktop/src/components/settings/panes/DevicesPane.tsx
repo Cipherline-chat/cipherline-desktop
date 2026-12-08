@@ -18,6 +18,7 @@ import {
 } from '../../../utils/deviceApproval';
 import { formatLastActive, staleBadgeLabel, staleTierOf, type StaleTier } from '../../../utils/staleDevices';
 import '../../../styles/stale-devices.css';
+import * as i18n from '../../../i18n';
 
 /**
  * Twilight · Security & devices — Descent redesign (phase 2).
@@ -50,13 +51,13 @@ function platformIcon(platform: string) {
 function relativeSeen(iso: string): string {
     if (!iso) return '—';
     const ms = Date.now() - new Date(iso).getTime();
-    if (ms < 90_000) return 'just now';
+    if (ms < 90_000) return i18n.t('just now');
     const mins = Math.floor(ms / 60_000);
-    if (mins < 60) return `${mins} min ago`;
+    if (mins < 60) return i18n.t('{mins} min ago', { mins });
     const hours = Math.floor(mins / 60);
-    if (hours < 24) return `${hours} h ago`;
+    if (hours < 24) return i18n.t('{hours} h ago', { hours });
     const days = Math.floor(hours / 24);
-    if (days < 30) return `${days} d ago`;
+    if (days < 30) return i18n.t('{days} d ago', { days });
     return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
@@ -114,7 +115,7 @@ export const DevicesPane: React.FC = () => {
             });
             setDevices(sorted);
         } catch {
-            setDevicesError('Failed to load devices.');
+            setDevicesError(i18n.t('Failed to load devices.'));
         } finally {
             setDevicesLoading(false);
         }
@@ -149,9 +150,9 @@ export const DevicesPane: React.FC = () => {
         try {
             await denyPendingDevice({ token, userId, deviceId: myDeviceId }, req);
             setPending(p => removePending(p, req.device_id));
-            toast.push({ kind: 'info', title: 'Request denied', message: `${req.device_name} was signed out.` });
+            toast.push({ kind: 'info', title: i18n.t('Request denied'), message: i18n.t('{device_name} was signed out.', { device_name: req.device_name }) });
         } catch (e) {
-            toast.push({ kind: 'error', title: 'Could not deny', message: describeApprovalError(e).message });
+            toast.push({ kind: 'error', title: i18n.t('Could not deny'), message: describeApprovalError(e).message });
         } finally {
             setDenyingId(null);
         }
@@ -168,7 +169,7 @@ export const DevicesPane: React.FC = () => {
             setDevices(prev => prev.filter(d => d.device_id !== targetId));
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (e: any) {
-            toast.push({ kind: 'error', title: 'Revoke failed', message: e?.response?.data?.message || 'Failed to revoke device.' });
+            toast.push({ kind: 'error', title: i18n.t('Revoke failed'), message: e?.response?.data?.message || i18n.t('Failed to revoke device.') });
         } finally {
             setRevokingId(null);
         }
@@ -189,13 +190,13 @@ export const DevicesPane: React.FC = () => {
             );
             toast.push({
                 kind: 'success',
-                title: 'Signed out other devices',
-                message: `Signed out ${res.data.revoked} other device${res.data.revoked === 1 ? '' : 's'}.`,
+                title: i18n.t('Signed out other devices'),
+                message: i18n.t('{revoked, plural, one {Signed out # other device.} other {Signed out # other devices.}}', { revoked: res.data.revoked }),
             });
             await fetchDevices();
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (e: any) {
-            toast.push({ kind: 'error', title: 'Sign out failed', message: e?.response?.data?.message || 'Failed to sign out other devices.' });
+            toast.push({ kind: 'error', title: i18n.t('Sign out failed'), message: e?.response?.data?.message || i18n.t('Failed to sign out other devices.') });
         } finally {
             setRevokingOthers(false);
         }
@@ -204,34 +205,33 @@ export const DevicesPane: React.FC = () => {
     return (
         <>
             <div className="sd-card" data-testid="security-card">
-                <h3>Account security</h3>
-                <p className="sd-sub">Second factors and the keys that guard your account.</p>
+                <h3>{i18n.t('Account security')}</h3>
+                <p className="sd-sub">{i18n.t('Second factors and the keys that guard your account.')}</p>
                 <div className="flex flex-col gap-3">
                     <TotpSettingsCard bare />
                     <RecoveryKeyCard />
                     <div className="sd-secrow" style={{ paddingBottom: 0 }}>
                         <span className="sd-sic"><Lock size={16} /></span>
                         <div className="sd-smeta">
-                            <b>Change password</b>
-                            <span>You will be signed out of all other sessions.</span>
+                            <b>{i18n.t('Change password')}</b>
+                            <span>{i18n.t('You will be signed out of all other sessions.')}</span>
                         </div>
                         <ClButton size="sm" variant="ghost" onClick={() => setChangePw(true)}>
-                            Change…
-                        </ClButton>
+                            {i18n.t('Change…')}</ClButton>
                     </div>
                 </div>
             </div>
 
             <div className="sd-card">
-                <h3>Your devices</h3>
-                <p className="sd-sub">Each device holds its own keys. Removing one signs it out instantly and deletes any messages still queued for it — nothing to “sync back.”</p>
+                <h3>{i18n.t('Your devices')}</h3>
+                <p className="sd-sub">{i18n.t('Each device holds its own keys. Removing one signs it out instantly and deletes any messages still queued for it — nothing to “sync back.”')}</p>
 
                 {devicesError && (
                     <div className="flex items-center gap-2 p-3 mb-3 rounded-lg text-sm" style={{ background: 'rgba(248,113,113,.08)', color: 'rgb(248,113,113)' }}>
                         <AlertTriangle size={15} />
                         {devicesError}
                         <span style={{ flex: 1 }} />
-                        <ClButton variant="ghost" size="sm" onClick={fetchDevices}>Retry</ClButton>
+                        <ClButton variant="ghost" size="sm" onClick={fetchDevices}>{i18n.t('Retry')}</ClButton>
                     </div>
                 )}
 
@@ -245,17 +245,17 @@ export const DevicesPane: React.FC = () => {
                                     <div className="sd-rl">
                                         <b>
                                             {r.device_name}
-                                            <span className="sd-chip sd-chip--lume">Waiting for approval</span>
+                                            <span className="sd-chip sd-chip--lume">{i18n.t('Waiting for approval')}</span>
                                             <span className="sd-chip">{platformLabel(r.platform)}</span>
                                         </b>
                                         <span className="sd-mono">
-                                            {r.reset_due_at ? 'asked to reset your devices' : left != null ? `expires in ${formatCountdown(left)}` : 'pending'}
+                                            {r.reset_due_at ? i18n.t('asked to reset your devices') : left != null ? i18n.t('expires in {left}', { left: formatCountdown(left) }) : 'pending'}
                                         </span>
                                     </div>
                                     <div className="sd-rc" style={{ display: 'flex', gap: 6 }}>
-                                        <ClButton size="sm" onClick={() => setReviewing(r)}>Review</ClButton>
+                                        <ClButton size="sm" onClick={() => setReviewing(r)}>{i18n.t('Review')}</ClButton>
                                         <ClButton variant="ghost" size="sm" disabled={denyingId === r.device_id} onClick={() => handleDenyPending(r)}>
-                                            {denyingId === r.device_id ? 'Denying…' : 'Deny'}
+                                            {(denyingId === r.device_id ? i18n.t('Denying…') : i18n.t('Deny'))}
                                         </ClButton>
                                     </div>
                                 </div>
@@ -277,7 +277,7 @@ export const DevicesPane: React.FC = () => {
                         ))}
                     </div>
                 ) : devices.length === 0 && !devicesError ? (
-                    <p className="sd-empty">No devices found.</p>
+                    <p className="sd-empty">{i18n.t('No devices found.')}</p>
                 ) : (
                     <div className="sd-listin">
                         {devices.map(d => {
@@ -294,13 +294,13 @@ export const DevicesPane: React.FC = () => {
                             const lastActive = formatLastActive(d.last_active_on);
                             let statusNode: React.ReactNode;
                             if (isCurrent) {
-                                statusNode = <span style={{ color: 'var(--cl-ok-text)' }}>online now</span>;
+                                statusNode = <span style={{ color: 'var(--cl-ok-text)' }}>{i18n.t('online now')}</span>;
                             } else if (presence?.attentive) {
-                                statusNode = <span style={{ color: 'var(--cl-ok-text)' }}>active now</span>;
+                                statusNode = <span style={{ color: 'var(--cl-ok-text)' }}>{i18n.t('active now')}</span>;
                             } else if (presence?.connected) {
-                                statusNode = <span style={{ color: 'var(--cl-glow-text)' }}>connected</span>;
+                                statusNode = <span style={{ color: 'var(--cl-glow-text)' }}>{i18n.t('connected')}</span>;
                             } else {
-                                statusNode = `seen ${relativeSeen(presence?.last_seen_at ?? d.last_seen_at)}`;
+                                statusNode = i18n.t('seen {when}', { when: relativeSeen(presence?.last_seen_at ?? d.last_seen_at) });
                             }
                             return (
                                 <div key={d.device_id} className="sd-row">
@@ -309,13 +309,13 @@ export const DevicesPane: React.FC = () => {
                                     </span>
                                     <div className="sd-rl">
                                         <b>
-                                            {d.device_name || 'Unknown device'}
-                                            {isCurrent && <span className="sd-chip sd-chip--lume">This device</span>}
+                                            {d.device_name || i18n.t('Unknown device')}
+                                            {isCurrent && <span className="sd-chip sd-chip--lume">{i18n.t('This device')}</span>}
                                             <span className="sd-chip">{d.platform || 'unknown'}</span>
                                             {!isCurrent && staleBadge && (
                                                 <span
                                                     className={`stale-badge${staleTierOf(d) === '180d' ? ' stale-badge--old' : ''}`}
-                                                    title={lastActive ? `Last active ${lastActive}` : undefined}
+                                                    title={lastActive ? i18n.t('Last active {lastActive}', { lastActive }) : undefined}
                                                     data-testid={`stale-badge-${d.device_id}`}
                                                 >
                                                     {staleBadge}
@@ -334,7 +334,7 @@ export const DevicesPane: React.FC = () => {
                                                 disabled={revokingId === d.device_id}
                                                 onClick={() => setConfirmRevokeId(d.device_id)}
                                             >
-                                                {revokingId === d.device_id ? 'Removing…' : 'Remove'}
+                                                {(revokingId === d.device_id ? i18n.t('Removing…') : i18n.t('Remove'))}
                                             </ClButton>
                                         )}
                                     </div>
@@ -347,8 +347,8 @@ export const DevicesPane: React.FC = () => {
                 {!devicesLoading && devices.length > 1 && (
                     <div className="sd-row">
                         <div className="sd-rl">
-                            <b>Sign out everywhere else</b>
-                            <span>Every other device on your account is signed out immediately. This device stays signed in.</span>
+                            <b>{i18n.t('Sign out everywhere else')}</b>
+                            <span>{i18n.t('Every other device on your account is signed out immediately. This device stays signed in.')}</span>
                         </div>
                         <div className="sd-rc">
                             <ClButton
@@ -357,7 +357,7 @@ export const DevicesPane: React.FC = () => {
                                 disabled={revokingOthers}
                                 onClick={() => setConfirmRevokeOthers(true)}
                             >
-                                {revokingOthers ? 'Signing out…' : 'Sign out others'}
+                                {(revokingOthers ? i18n.t('Signing out…') : i18n.t('Sign out others'))}
                             </ClButton>
                         </div>
                     </div>
@@ -381,18 +381,18 @@ export const DevicesPane: React.FC = () => {
                 onClose={() => setConfirmRevokeId(null)}
                 onConfirm={() => { if (confirmRevokeId) void handleRevokeDevice(confirmRevokeId); }}
                 danger
-                title="Remove this device?"
-                message="It will be signed out immediately and any pending messages for it will be deleted."
-                confirmLabel="Remove device"
+                title={i18n.t('Remove this device?')}
+                message={i18n.t('It will be signed out immediately and any pending messages for it will be deleted.')}
+                confirmLabel={i18n.t('Remove device')}
             />
             <ClConfirm
                 open={confirmRevokeOthers}
                 onClose={() => setConfirmRevokeOthers(false)}
                 onConfirm={() => { void handleRevokeOthers(); }}
                 danger
-                title="Sign out every other device?"
-                message="Every other device on your account is signed out. This device stays signed in."
-                confirmLabel="Sign out others"
+                title={i18n.t('Sign out every other device?')}
+                message={i18n.t('Every other device on your account is signed out. This device stays signed in.')}
+                confirmLabel={i18n.t('Sign out others')}
             />
             <ChangePasswordModal open={changePw} onClose={() => { setChangePw(false); setNotMe(null); }} />
 
@@ -404,13 +404,12 @@ export const DevicesPane: React.FC = () => {
             <div className="sd-card">
                 <div className="sd-row" style={{ padding: 0, border: 'none' }}>
                     <div className="sd-rl">
-                        <b>Something look wrong?</b>
-                        <span>Re-check the list — a revoked device disappears the moment the server confirms it.</span>
+                        <b>{i18n.t('Something look wrong?')}</b>
+                        <span>{i18n.t('Re-check the list — a revoked device disappears the moment the server confirms it.')}</span>
                     </div>
                     <div className="sd-rc">
                         <ClButton variant="ghost" size="sm" onClick={fetchDevices} disabled={devicesLoading}>
-                            <RefreshCw size={13} /> Refresh
-                        </ClButton>
+                            <RefreshCw size={13} /> {' '}{i18n.t('Refresh')}</ClButton>
                     </div>
                 </div>
             </div>

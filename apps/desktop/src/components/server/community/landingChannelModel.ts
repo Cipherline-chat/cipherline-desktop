@@ -1,4 +1,5 @@
 /** Pure helpers for the "channel new members land in" setting (mark 10). */
+import { t } from '../../../i18n';
 export const LANDING_NONE = '';
 
 export interface LandingChannelOption { channel_id: string; name: string; kind: string }
@@ -6,9 +7,9 @@ export interface LandingChannelOption { channel_id: string; name: string; kind: 
 /** ClSelect options: "Not set" first, then the server's text channels in the order given. */
 export function landingOptions(channels: readonly LandingChannelOption[], current: string | null): Array<{ value: string; label: string }> {
     const text = channels.filter((c) => c.kind === 'text');
-    const out = [{ value: LANDING_NONE, label: 'Not set (members open where they left off)' }, ...text.map((c) => ({ value: c.channel_id, label: `# ${c.name}` }))];
+    const out = [{ value: LANDING_NONE, label: t('Not set (members open where they left off)') }, ...text.map((c) => ({ value: c.channel_id, label: `# ${c.name}` }))];
     // A saved channel that has since been deleted or hidden still shows, so the owner can see why it does nothing and clear it.
-    if (current && !text.some((c) => c.channel_id === current)) out.push({ value: current, label: 'A channel that no longer exists' });
+    if (current && !text.some((c) => c.channel_id === current)) out.push({ value: current, label: t('A channel that no longer exists') });
     return out;
 }
 
@@ -23,8 +24,8 @@ export function landingFromSafety(raw: unknown): string | null {
 
 export function landingErrorWords(e: unknown): string {
     const status = (e as { response?: { status?: number } })?.response?.status;
-    if (status === 403) return 'Only people who manage this server can change this.';
-    if (status === 400) return 'That channel can’t be used. Pick a text channel of this server.';
-    if (status === 503) return 'This isn’t available on the server yet.';
-    return 'Couldn’t save that. Nothing changed.';
+    if (status === 403) return t('Only people who manage this server can change this.');
+    if (status === 400) return t('That channel can’t be used. Pick a text channel of this server.');
+    if (status === 503) return t('This isn’t available on the server yet.');
+    return t('Couldn’t save that. Nothing changed.');
 }

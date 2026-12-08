@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
+import { readEn } from '../test-support/enSource';
 
 /**
  * The website build typechecks apps/desktop/src/env.d.ts (apps/website/tsconfig.json "include"), so every
@@ -9,7 +10,7 @@ import { join, dirname } from 'node:path';
  * `import type` (or no imports at all). This broke the website Docker build once (nativeSharePipeline.ts).
  */
 const SRC = join(__dirname, '..');
-const envDts = readFileSync(join(SRC, 'env.d.ts'), 'utf8');
+const envDts = readEn(join(SRC, 'env.d.ts'));
 const targets = [...new Set([...envDts.matchAll(/import\('(\.\/[^']+)'\)/g)].map(m => m[1]))];
 
 function resolve(rel: string): string {
@@ -27,7 +28,7 @@ describe('env.d.ts only reaches import-free type modules (the website build comp
     for (const rel of targets) {
         it(`${rel} has no runtime imports`, () => {
             const file = resolve(rel);
-            const src = readFileSync(file, 'utf8');
+            const src = readEn(file);
             const runtime = src.split('\n').filter(l => /^\s*(import|export)\s.*\sfrom\s+['"]/.test(l) && !/^\s*(import|export)\s+type\s/.test(l));
             expect(runtime, `${dirname(file)}: runtime import(s) would pull desktop-only packages into the website build`).toEqual([]);
         });

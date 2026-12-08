@@ -30,6 +30,7 @@
 import { secureLocalStore } from './secureLocalStore';
 import { EGG_LEDGER_KEY, birthdayYears, isHalloween, parseLedger, type EggStore } from './easterEggs';
 import { isMomentId, ledgerId } from './moments';
+import * as i18n from '../i18n';
 
 // ── registry (mirror of apps/api/src/profile-eggs/egg-registry.ts) ───────────
 
@@ -127,10 +128,10 @@ export interface EggTier {
  * tier is reachable without waiting on the calendar or a 100-friend list.
  */
 export const EGG_TIERS: readonly EggTier[] = [
-    { tier: 1, min: 3, name: 'Tide Pooler' },
-    { tier: 2, min: 8, name: 'Reef Explorer' },
-    { tier: 3, min: 15, name: 'Deep Diver' },
-    { tier: 4, min: 25, name: 'Abyss Legend' },
+    { tier: 1, min: 3, get name() { return i18n.t('Tide Pooler'); } },
+    { tier: 2, min: 8, get name() { return i18n.t('Reef Explorer'); } },
+    { tier: 3, min: 15, get name() { return i18n.t('Deep Diver'); } },
+    { tier: 4, min: 25, get name() { return i18n.t('Abyss Legend'); } },
 ];
 
 /** Badge colour NAME per tier (the API sends the same names; profileBadges resolves them to tokens). */

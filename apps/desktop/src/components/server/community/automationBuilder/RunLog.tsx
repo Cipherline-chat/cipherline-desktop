@@ -14,6 +14,7 @@ import {
 } from '../automationsModel';
 import { useRolesAndChannels } from '../communityParts';
 import { runSentence, runSourceName, type RunNames, type RunRowWithDetail } from './runLogText';
+import { t } from '../../../../i18n';
 
 const OUTCOMES = ['done', 'skipped', 'paused', 'capped', 'failed', 'dry_run'] as const;
 const ALL = '';
@@ -88,33 +89,33 @@ export const RunLog: React.FC<{
             const page = Array.isArray(r.data?.runs) ? r.data.runs : [];
             setRuns(cur => mergeRuns(cur, page));
             setCursor(nextCursor(page));
-        } catch (e) { toast.push({ kind: 'error', message: mapAutomationError(e, 'More runs did not load.').message }); }
+        } catch (e) { toast.push({ kind: 'error', message: mapAutomationError(e, t('More runs did not load.')).message }); }
         finally { setMoreBusy(false); }
     };
 
     const filtered = automationId !== ALL || outcome !== ALL;
     // An automation with several triggers says which one started each run ("after someone joined"); a raw kind is never shown.
     const several = new Set(rows.filter(r => (r.trigger_kinds?.length ?? 0) > 1 || (r.automation && automationTriggers(r.automation).length > 1)).map(r => r.id));
-    const automationOptions = [{ value: ALL, label: 'All automations' }, ...rows.map(r => ({ value: r.id, label: r.name }))];
-    const outcomeOptions = [{ value: ALL, label: 'Any result' }, ...OUTCOMES.map(o => ({ value: o as string, label: OUTCOME_WORD[o] }))];
+    const automationOptions = [{ value: ALL, label: t('All automations') }, ...rows.map(r => ({ value: r.id, label: r.name }))];
+    const outcomeOptions = [{ value: ALL, label: t('Any result') }, ...OUTCOMES.map(o => ({ value: o as string, label: OUTCOME_WORD[o] }))];
 
     return (
         <>
             <div className="mab-filters" data-testid="mab-run-filters">
-                <ClSelect<string> ariaLabel="Show runs for" className="mab-fsel" value={automationId} options={automationOptions} onChange={setAutomationId} />
-                <ClSelect<string> ariaLabel="Show results" className="mab-fsel" value={outcome} options={outcomeOptions} onChange={setOutcome} />
-                {filtered && <button type="button" className="mk-link" onClick={() => { setAutomationId(ALL); setOutcome(ALL); }}>Clear filters</button>}
+                <ClSelect<string> ariaLabel={t('Show runs for')} className="mab-fsel" value={automationId} options={automationOptions} onChange={setAutomationId} />
+                <ClSelect<string> ariaLabel={t('Show results')} className="mab-fsel" value={outcome} options={outcomeOptions} onChange={setOutcome} />
+                {filtered && <button type="button" className="mk-link" onClick={() => { setAutomationId(ALL); setOutcome(ALL); }}>{t('Clear filters')}</button>}
             </div>
             {phase === 'loading' && <Skel />}
-            {phase === 'pending' && <State testId="mcm-runs-pending" icon={<History size={20} aria-hidden="true" />} title="The run log isn't available on this server yet." />}
-            {phase === 'error' && <State role="alert" testId="mcm-runs-error" icon={<ShieldAlert size={20} aria-hidden="true" />} title="The run log did not load." action={<ClButton size="sm" variant="ghost" onClick={() => void load(false)}>Try again</ClButton>} />}
+            {phase === 'pending' && <State testId="mcm-runs-pending" icon={<History size={20} aria-hidden="true" />} title={t('The run log isn\'t available on this server yet.')} />}
+            {phase === 'error' && <State role="alert" testId="mcm-runs-error" icon={<ShieldAlert size={20} aria-hidden="true" />} title={t('The run log did not load.')} action={<ClButton size="sm" variant="ghost" onClick={() => void load(false)}>{t('Try again')}</ClButton>} />}
             {phase === 'ready' && runs.length === 0 && (
                 filtered
-                    ? <State testId="mcm-runs-empty" icon={<History size={20} aria-hidden="true" />} title="Nothing matches those filters." body="Pick a different automation or result." action={<ClButton size="sm" variant="ghost" onClick={() => { setAutomationId(ALL); setOutcome(ALL); }}>Clear filters</ClButton>} />
-                    : <State testId="mcm-runs-empty" icon={<History size={20} aria-hidden="true" />} title="Nothing has run yet." body="When an automation runs, or would have run in Test only, it shows up here." />
+                    ? <State testId="mcm-runs-empty" icon={<History size={20} aria-hidden="true" />} title={t('Nothing matches those filters.')} body={t('Pick a different automation or result.')} action={<ClButton size="sm" variant="ghost" onClick={() => { setAutomationId(ALL); setOutcome(ALL); }}>{t('Clear filters')}</ClButton>} />
+                    : <State testId="mcm-runs-empty" icon={<History size={20} aria-hidden="true" />} title={t('Nothing has run yet.')} body={t('When an automation runs, or would have run in Test only, it shows up here.')} />
             )}
             {phase === 'ready' && runs.length > 0 && (
-                <ul className="mcm-list" aria-label="Run log" data-testid="mcm-runs">
+                <ul className="mcm-list" aria-label={t('Run log')} data-testid="mcm-runs">
                     {runs.map(r => {
                         const line = runSentence(r as RunRowWithDetail, runNames);
 
@@ -134,11 +135,11 @@ export const RunLog: React.FC<{
                     })}
                 </ul>
             )}
-            {phase === 'ready' && cursor !== null && <div className="mcm-more"><ClButton size="sm" variant="ghost" loading={moreBusy} onClick={() => void more()}>Show older activity</ClButton></div>}
-            {phase === 'ready' && runs.length > 0 && cursor === null && <p className="mcm-count">The run log is kept for {retention === 1 ? '1 day' : `${retention} days`}.</p>}
-            {phase === 'ready' && runs.length === 0 && !filtered && <p className="mcm-count">The run log is kept for {retention === 1 ? '1 day' : `${retention} days`}.</p>}
+            {phase === 'ready' && cursor !== null && <div className="mcm-more"><ClButton size="sm" variant="ghost" loading={moreBusy} onClick={() => void more()}>{t('Show older activity')}</ClButton></div>}
+            {phase === 'ready' && runs.length > 0 && cursor === null && <p className="mcm-count">{t('{retention, plural, one {The run log is kept for 1 day.} other {The run log is kept for # days.}}', { retention })}</p>}
+            {phase === 'ready' && runs.length === 0 && !filtered && <p className="mcm-count">{t('{retention, plural, one {The run log is kept for 1 day.} other {The run log is kept for # days.}}', { retention })}</p>}
             <p className="mcm-count" data-testid="mcm-audit-note">
-                {onOpenAudit ? <>Settings history lives in the audit log. <button type="button" className="mk-link" onClick={onOpenAudit}>Open the audit log</button></> : 'Settings history lives in the audit log.'}
+                {onOpenAudit ? <>{t('Settings history lives in the audit log.')}{' '}<button type="button" className="mk-link" onClick={onOpenAudit}>{t('Open the audit log')}</button></> : t('Settings history lives in the audit log.')}
             </p>
         </>
     );

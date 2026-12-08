@@ -68,6 +68,7 @@ import {
 } from './peerIdentityCache';
 import type { ProfileBadge } from './profileBadges';
 import type { UserStatus } from '../hooks/useUserStatus';
+import { t } from '../i18n';
 
 /** `GET /v1/auth/users/:id` — the public profile the card renders. */
 export interface PublicProfile {
@@ -171,9 +172,9 @@ export class ProfileUnavailableError extends Error {
 /** The line a profile card shows for a failed load. */
 export function profileErrorText(e: unknown): string {
     if (e instanceof ProfileUnavailableError) {
-        return e.reason === 'gone' ? 'This account no longer exists.' : 'Too many lookups at once. Give it a moment and try again.';
+        return e.reason === 'gone' ? t('This account no longer exists.') : t('Too many lookups at once. Give it a moment and try again.');
     }
-    return 'Could not load profile.';
+    return t('Could not load profile.');
 }
 
 const httpStatus = (e: unknown): number | null =>

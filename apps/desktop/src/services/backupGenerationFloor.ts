@@ -74,6 +74,7 @@
 
 import secureLocalStore from '../utils/secureLocalStore';
 import { formatDateTime } from '../utils/a11y/timeFormat';
+import { t } from '../i18n';
 
 export type BackupDestinationLabel = 'local' | 'drive';
 
@@ -197,8 +198,8 @@ export function describeStale(reason: StaleReason, observed: ContainerMark, floo
         reason,
         observed: { generation: observed.generation, createdAt: observed.createdAt },
         floor,
-        title: 'This backup is older than the last one',
-        message: `${detail} If you went back to an earlier version on purpose, that's expected — carry on. Otherwise, restoring replaces this device's data with the older copy.`,
+        title: t('This backup is older than the last one'),
+        message: t('{detail} If you went back to an earlier version on purpose, that\'s expected — carry on. Otherwise, restoring replaces this device\'s data with the older copy.', { detail }),
     };
 }
 

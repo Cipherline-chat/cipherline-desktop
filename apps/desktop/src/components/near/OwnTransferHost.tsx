@@ -26,6 +26,16 @@ import '../../styles/near.css';
 /** How long the asker waits with no answer before the wait screen explains the usual causes (the host itself waits ~5 minutes). */
 export const SLOW_ANSWER_MS = 20_000;
 
+/** Which "not on the same network" wording fits what this computer learned. `capped`: the other device is inside this computer's real subnet but
+ *  outside the small range the check allows. Ethernet-only + a separate subnet: the usual router / mesh / extender split between wired and Wi-Fi. */
+// eslint-disable-next-line react-refresh/only-export-components -- co-located pure helper (tested); splitting the file would only affect dev Fast Refresh
+export function diffNetBodyKey(diag: { adapters?: { wifi: number; ethernet: number }; offerShape?: string } | undefined): 'f.diffnet.body' | 'f.diffnet.wired.body' | 'f.diffnet.capped.body' {
+    if (diag?.offerShape === 'capped') return 'f.diffnet.capped.body';
+    const a = diag?.adapters;
+    if (diag?.offerShape === 'other_subnet' && a && a.wifi === 0 && a.ethernet > 0) return 'f.diffnet.wired.body';
+    return 'f.diffnet.body';
+}
+
 /** Which ending dialog a finished session gets, or null (no dialog: done, the user's own cancel, a holder's sheet that timed out,
  *  a failure mid-transfer that the banner explains). Every ending says nothing was changed and what to do next.
  *  - refused `no_proximity`: not on the same network (both sides);  refused `denied`: the holder said not now (asker);
@@ -34,16 +44,18 @@ export const SLOW_ANSWER_MS = 20_000;
  *    says to update it;  failed with "free space" (receiver): not enough disk;  cancelled `peer_cancelled`: the other side stopped;
  *  - failed before any byte moved (asker): could not start. */
 // eslint-disable-next-line react-refresh/only-export-components -- co-located pure helper (tested); splitting the file would only affect dev Fast Refresh
-export function endingFor(snap: { role?: string | null; state: string; error?: { code: string; message: string }; transfer?: unknown; diag?: { cause?: string } }, device: string): { kind: string; icon: React.ReactNode; tone: TileTone; title: string; body?: string } | null {
+export function endingFor(snap: { role?: string | null; state: string; error?: { code: string; message: string }; transfer?: unknown; diag?: { cause?: string; adapters?: { wifi: number; ethernet: number }; offerShape?: string; lanResult?: string; sameSubnet?: boolean } }, device: string): { kind: string; icon: React.ReactNode; tone: TileTone; title: string; body?: string } | null {
     const asker = snap.role === 'own_receiver';
     const code = snap.error?.code ?? '';
     // The local-network failure told apart (the engine's `diag.cause`; an older helper sends none, and a word this build does not know falls through to the generic "not on the same Wi-Fi")
     if (snap.state === 'refused' && code === 'no_proximity') {
         const cause = snap.diag?.cause;
-        if (cause === 'different_network') return { kind: 'diffnet', icon: <WifiOff size={24} />, tone: 'warn', title: nt('f.diffnet.title', { device }), body: nt('f.diffnet.body', { device }) };
+        if (cause === 'different_network') return { kind: 'diffnet', icon: <WifiOff size={24} />, tone: 'warn', title: nt('f.diffnet.title', { device }), body: nt(diffNetBodyKey(snap.diag), { device }) };
         if (cause === 'no_usable_network') return { kind: 'nousable', icon: <WifiOff size={24} />, tone: 'warn', title: nt('f.nousable.title'), body: nt('f.nousable.body') };
         if (cause === 'peer_no_usable_network') return { kind: 'peernonet', icon: <WifiOff size={24} />, tone: 'warn', title: nt('f.peernonet.title', { device }), body: nt('f.peernonet.body', { device }) };
     }
+    // both devices share a subnet but the network refused the connection outright (no route / no answer to the address lookup): Wi-Fi client isolation, a guest network, an extender that does not bridge
+    if (snap.state === 'refused' && code === 'no_proximity' && snap.diag?.lanResult === 'unreachable' && snap.diag.sameSubnet !== false) return { kind: 'isolated', icon: <WifiOff size={24} />, tone: 'warn', title: nt('f.isolated.title', { device }), body: nt('f.isolated.body', { device }) };
     // the holder's own sheet ran out with nobody pressing anything: say so instead of silently closing (the asker has its own ending)
     if (snap.state === 'expired' && !asker && snap.role === 'own_sender' && code === 'own_no_decision') return { kind: 'holdertimeout', icon: <Clock size={24} />, tone: 'warn', title: nt('f.holdertimeout.title', { device }), body: nt('f.holdertimeout.body', { device }) };
     if (snap.state === 'refused' && code === 'no_proximity') return { kind: 'nonet', icon: <WifiOff size={24} />, tone: 'warn', title: nt('f.nonet.title', { device }), body: nt('f.nonet.body', { device }) };
@@ -250,7 +262,7 @@ export function useOwnControlSender(): void {
             userId, deviceId,
             selfConversationId: async () => String((await axios.post(`${API_BASE}/conversations/dm`, { other_user_id: userId }, h)).data.conversation_id),
             listDevices: async (c) => { const r = await axios.get(apiUrl`/conversations/${c}/devices?claim_otp=1`, h); return Array.isArray(r.data) ? r.data : []; },
-            encryptAndAddress: (p, u, d, s) => encryptAndAddress(p, u, d, s),
+            encryptAndAddress: (p, u, d, s, c) => encryptAndAddress(p, u, d, s, c),
             post: async (b) => { await axios.post(`${API_BASE}/messages/send`, b, h); },
         });
         return api.onNearOwnOut(m => { void send(m.to, m.content); });

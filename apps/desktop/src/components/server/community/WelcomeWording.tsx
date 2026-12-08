@@ -4,6 +4,7 @@ import { ClButton, ClTextarea } from '../../cl';
 import { TEMPLATE_VARIABLES } from '../../../utils/serverTemplates';
 import { MAX_WORDINGS, WORDING_LIMIT, addWording, defaultWelcomeText, previewWording, removeWording, setWordingText, type WordingDraft } from './welcomeWordingModel';
 import '../../../styles/mod-welcome.css';
+import { t } from '../../../i18n';
 
 export interface WelcomeWordingProps {
     value: WordingDraft[];
@@ -36,31 +37,31 @@ export const WelcomeWording: React.FC<WelcomeWordingProps> = ({ value, onChange,
             {list.map((w, i) => (
                 <div key={w.key} className="wlw-item" data-testid="wlw-item">
                     <div className="wlw-head">
-                        {list.length > 1 && <strong className="mcb-label" style={{ margin: 0 }}>Wording {i + 1}</strong>}
+                        {list.length > 1 && <strong className="mcb-label" style={{ margin: 0 }}>{t('Wording {count}', { count: i + 1 })}</strong>}
                         <span className={`wlw-count${w.text.length > WORDING_LIMIT ? ' is-over' : ''}`}>{w.text.length} / {WORDING_LIMIT}</span>
                         {list.length > 1 && value.length > 0 && (
-                            <button type="button" className="mk-iconbtn" aria-label={`Remove wording ${i + 1}`} disabled={disabled} onClick={() => onChange(removeWording(value, w.key))}><Trash2 size={15} /></button>
+                            <button type="button" className="mk-iconbtn" aria-label={t('Remove wording {count}', { count: i + 1 })} disabled={disabled} onClick={() => onChange(removeWording(value, w.key))}><Trash2 size={15} /></button>
                         )}
                     </div>
                     <ClTextarea
                         ref={el => { if (el) refs.current.set(w.key, el); else refs.current.delete(w.key); }}
-                        aria-label={list.length > 1 ? `Welcome message, wording ${i + 1}` : 'Welcome message'} rows={3} value={w.text} disabled={disabled || loading}
-                        placeholder={loading ? 'Reading the saved message...' : defaultWelcomeText()}
+                        aria-label={t('{count2, plural, one {Welcome message} other {Welcome message, wording {count}}}', { count: i + 1, count2: list.length })} rows={3} value={w.text} disabled={disabled || loading}
+                        placeholder={loading ? t('Reading the saved message...') : defaultWelcomeText()}
                         onChange={e => (value.length ? onChange(setWordingText(value, w.key, e.target.value)) : onChange([{ ...w, text: e.target.value }]))}
                     />
-                    {unreadable(w) && <p className="mcm-hint" role="status" data-testid="wlw-unreadable">The saved message cannot be read on this device yet (the server's keys may still be syncing). Leave this empty to keep it, or type a new one to replace it.</p>}
-                    <div className="wlw-vars" role="group" aria-label="Insert a name">
-                        <span className="mcb-mini">Insert:</span>
+                    {unreadable(w) && <p className="mcm-hint" role="status" data-testid="wlw-unreadable">{t('The saved message cannot be read on this device yet (the server\'s keys may still be syncing). Leave this empty to keep it, or type a new one to replace it.')}</p>}
+                    <div className="wlw-vars" role="group" aria-label={t('Insert a name')}>
+                        <span className="mcb-mini">{t('Insert:')}</span>
                         {TEMPLATE_VARIABLES.filter(v => v.name !== 'role').map(v => (
                             <button key={v.name} type="button" className="wlw-var" disabled={disabled || loading} title={v.label} onClick={() => insert(w, v.name)}>{`{${v.name}}`}</button>
                         ))}
                     </div>
-                    <p className="wlw-preview" aria-label="Preview" data-testid="wlw-preview">{previewWording(w.text, serverName)}</p>
+                    <p className="wlw-preview" aria-label={t('Preview')} data-testid="wlw-preview">{previewWording(w.text, serverName)}</p>
                 </div>
             ))}
             <div className="mcb-actions" style={{ justifyContent: 'space-between' }}>
-                <span className="mcb-mini">Members see this drawn by their own app. {list.length > 1 ? 'Each member sees one of the wordings, always the same one.' : 'Add more wordings to vary it.'}</span>
-                <ClButton size="sm" variant="ghost" disabled={disabled || loading || list.length >= MAX_WORDINGS} onClick={() => onChange(addWording(value.length ? value : list))}><Plus size={14} aria-hidden="true" /> Add another wording</ClButton>
+                <span className="mcb-mini">{t('{count, plural, one {Members see this drawn by their own app. Add more wordings to vary it.} other {Members see this drawn by their own app. Each member sees one of the wordings, always the same one.}}', { count: list.length })}</span>
+                <ClButton size="sm" variant="ghost" disabled={disabled || loading || list.length >= MAX_WORDINGS} onClick={() => onChange(addWording(value.length ? value : list))}><Plus size={14} aria-hidden="true" /> {' '}{t('Add another wording')}</ClButton>
             </div>
         </div>
     );

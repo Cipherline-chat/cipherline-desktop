@@ -5,6 +5,7 @@ import { DialogHeader, DialogBody, DialogFooter, DialogError } from '../dialog/D
 import { DialogForm, DialogField } from '../dialog/DialogExtras';
 import { CALL_NAME_MAX_LENGTH, DISPLAY_NAME_MAX_UNITS_PER_GRAPHEME, graphemeLength } from '@cipherline/shared';
 import { callNameDraftError, cleanCallName } from '../../utils/callName';
+import { t } from '../../i18n';
 
 /**
  * Two small one-field prompts from the server panel, in the house dialog
@@ -25,31 +26,31 @@ export const RenameCallDialog: React.FC<{
     const nameError = callNameDraftError(draft);
     const canSubmit = cleanCallName(draft).length > 0 && nameError === null;
     return (
-        <ClModal open={open} onClose={onClose} width={400} label="Rename call" cardClassName="dlg-card">
+        <ClModal open={open} onClose={onClose} width={400} label={t('Rename call')} cardClassName="dlg-card">
             <DialogHeader
                 icon={<PhoneCall size={18} strokeWidth={2.2} />}
-                title="Rename call"
-                subtitle="Everyone in the call sees the new name."
+                title={t('Rename call')}
+                subtitle={t('Everyone in the call sees the new name.')}
             />
             <DialogForm onSubmit={() => { if (canSubmit) onSubmit(); }}>
                 <DialogBody>
-                    <DialogField label="Call name" htmlFor={id} aside={`${graphemeLength(draft.trim())}/${CALL_NAME_MAX_LENGTH}`}>
+                    <DialogField label={t('Call name')} htmlFor={id} aside={`${graphemeLength(draft.trim())}/${CALL_NAME_MAX_LENGTH}`}>
                         <ClInput
                             id={id}
                             value={draft}
                             onChange={e => onDraftChange(e.target.value)}
                             maxLength={CALL_NAME_MAX_LENGTH * DISPLAY_NAME_MAX_UNITS_PER_GRAPHEME}
                             aria-invalid={nameError !== null}
-                            placeholder="Call name"
+                            placeholder={t('Call name')}
                             autoComplete="off"
                             autoFocus
                         />
                     </DialogField>
                 </DialogBody>
                 {(nameError ?? error) && <DialogError>{nameError ?? error}</DialogError>}
-                <DialogFooter hint="Any letters, emoji and punctuation">
-                    <ClButton type="button" variant="ghost" size="sm" onClick={onClose}>Cancel</ClButton>
-                    <ClButton type="submit" size="sm" disabled={!canSubmit}>Rename</ClButton>
+                <DialogFooter hint={t('Any letters, emoji and punctuation')}>
+                    <ClButton type="button" variant="ghost" size="sm" onClick={onClose}>{t('Cancel')}</ClButton>
+                    <ClButton type="submit" size="sm" disabled={!canSubmit}>{t('Rename')}</ClButton>
                 </DialogFooter>
             </DialogForm>
         </ClModal>
@@ -75,19 +76,19 @@ export const NicknameDialog: React.FC<{
     const [shown, setShown] = useState({ isSelf, displayName });
     if (open && (shown.isSelf !== isSelf || shown.displayName !== displayName)) setShown({ isSelf, displayName });
     return (
-        <ClModal open={open} onClose={onClose} width={400} overlayStyle={overlayStyle} label="Change nickname" cardClassName="dlg-card">
+        <ClModal open={open} onClose={onClose} width={400} overlayStyle={overlayStyle} label={t('Change nickname')} cardClassName="dlg-card">
             <DialogHeader
                 icon={<UserPen size={18} strokeWidth={2.2} />}
-                title="Change nickname"
-                subtitle={shown.isSelf ? 'Your nickname in this server' : `Nickname for ${shown.displayName}`}
+                title={t('Change nickname')}
+                subtitle={shown.isSelf ? t('Your nickname in this server') : t('Nickname for {displayName}', { displayName: shown.displayName })}
             />
             <DialogForm onSubmit={() => { if (!saving) onSubmit(); }}>
                 <DialogBody>
                     <DialogField
-                        label="Nickname"
+                        label={t('Nickname')}
                         htmlFor={id}
                         aside={`${value.length}/32`}
-                        help="Leave blank to reset to the account username"
+                        help={t('Leave blank to reset to the account username')}
                     >
                         <ClInput
                             id={id}
@@ -96,15 +97,15 @@ export const NicknameDialog: React.FC<{
                             value={value}
                             onChange={e => onChange(e.target.value)}
                             maxLength={32}
-                            placeholder="Leave blank to reset to username"
+                            placeholder={t('Leave blank to reset to username')}
                             disabled={saving}
                         />
                     </DialogField>
                 </DialogBody>
                 {error && <DialogError>{error}</DialogError>}
                 <DialogFooter>
-                    <ClButton type="button" variant="ghost" size="sm" onClick={onClose} disabled={saving}>Cancel</ClButton>
-                    <ClButton type="submit" size="sm" loading={saving} disabled={saving}>Save</ClButton>
+                    <ClButton type="button" variant="ghost" size="sm" onClick={onClose} disabled={saving}>{t('Cancel')}</ClButton>
+                    <ClButton type="submit" size="sm" loading={saving} disabled={saving}>{t('Save')}</ClButton>
                 </DialogFooter>
             </DialogForm>
         </ClModal>

@@ -4,13 +4,14 @@
  * shareEncoderOverload.ts) names a setting the way the picker does.
  */
 import type { ScreenShareOptions } from '../components/ScreenSharePickerModal';
+import { t } from '../i18n';
 
 export type PresetKey = 'low' | 'default' | 'high';
 
 export const PRESETS: Record<PresetKey, { resolution: ScreenShareOptions['resolution']; frameRate: ScreenShareOptions['frameRate']; label: string; desc: string }> = {
-    low:     { resolution: '720p',  frameRate: 30, label: 'Low',     desc: '720p · 30fps'  },
-    default: { resolution: '1080p', frameRate: 30, label: 'Default', desc: '1080p · 30fps' },
-    high:    { resolution: '1080p', frameRate: 60, label: 'High',    desc: '1080p · 60fps' },
+    low:     { resolution: '720p',  frameRate: 30, get label() { return t('Low'); },     get desc() { return t('720p · 30fps'); }  },
+    default: { resolution: '1080p', frameRate: 30, get label() { return t('Default'); }, get desc() { return t('1080p · 30fps'); } },
+    high:    { resolution: '1080p', frameRate: 60, get label() { return t('High'); },    get desc() { return t('1080p · 60fps'); } },
 };
 
 export function detectPreset(

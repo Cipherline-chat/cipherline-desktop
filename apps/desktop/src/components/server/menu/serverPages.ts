@@ -1,5 +1,5 @@
 /**
- * The member pages behind the server menu (UX round 2026-12-02): "Server guide", "Roles" and "Leaderboard & my activity".
+ * The member pages behind the server menu (UX round 2026-12-02): "Server guide", "Roles" and "Leaderboard" (was "Leaderboard & my activity" until the 2026-12-06 redo).
  *
  * Anything may ask for one of them: the server menu under the server name, the "Read the rules" line in the message box's place, a
  * welcome card's role-menu button, the server icon's right-click "My activity". They all go through `openServerPage`, and ONE host
@@ -10,6 +10,7 @@
  * UX only: nothing here grants anything. Every read and write on those pages is the server's member route.
  */
 
+import { t } from '../../../i18n';
 export type ServerPage = 'guide' | 'roles' | 'activity';
 
 export interface ServerPageRequest {
@@ -45,7 +46,7 @@ const isPage = (p: unknown): p is ServerPage => p === 'guide' || p === 'roles' |
 
 /** The page names, said the same way in the menu, the page title and anywhere that points at them. */
 export const SERVER_PAGE_TITLE: Record<ServerPage, string> = {
-    guide: 'Server guide',
-    roles: 'Roles',
-    activity: 'Leaderboard & my activity',
+    get guide() { return t('Server guide'); },
+    get roles() { return t('Roles'); },
+    get activity() { return t('Leaderboard'); },
 };

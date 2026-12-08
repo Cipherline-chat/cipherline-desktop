@@ -6,6 +6,7 @@ import { execFileSync } from 'child_process'
 import { fileURLToPath } from 'url'
 import { escapeNonAsciiJs } from './src/utils/asciiJsSource'
 import { whatsNewPlugin } from './vite-plugin-whats-new'
+import { tfjsWasmPlugin } from './vite-plugin-tfjs-wasm'
 import { fillBootHtml } from './src/theme/bootHtml'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -101,7 +102,8 @@ function themeBootHtml(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [themeBootHtml(), asciiWorkletSources(), whatsNewPlugin(), react()],
+  // tfjsWasmPlugin: the blur's .wasm binaries come from the installed package, not from committed copies.
+  plugins: [themeBootHtml(), asciiWorkletSources(), whatsNewPlugin(), tfjsWasmPlugin({ fromDir: __dirname }), react()],
   // Emit pure-ASCII JavaScript (esbuild's own default; Vite overrides it to
   // utf8). Blink keeps every loaded script's source text alive for lazy
   // compilation, and stores it two bytes per character as soon as it contains

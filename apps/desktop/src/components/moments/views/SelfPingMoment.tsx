@@ -1,5 +1,6 @@
 import React from 'react';
 import '../../../styles/moment-self-ping.css';
+import { tx } from '../../../i18n';
 
 /**
  * "You pinged yourself." — an @mention of your own name.
@@ -21,7 +22,7 @@ export const SelfPingMoment: React.FC = () => (
             <div className="mo-sp-dot"><span>@</span></div>
             <span className="mo-sp-ring mo-sp-ring-1" />
             <span className="mo-sp-ring mo-sp-ring-2" />
-            <div className="mo-pill mo-sp-pill" data-read><b>Ping!</b> …it was you.</div>
+            <div className="mo-pill mo-sp-pill" data-read>{tx('<b>Ping!</b> …it was you.', undefined, { b: (chunks) => <b>{chunks}</b> })}</div>
         </div>
     </div>
 );

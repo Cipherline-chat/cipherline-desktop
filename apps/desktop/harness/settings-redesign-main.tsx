@@ -18,6 +18,8 @@ import { secureLocalStore } from '../src/utils/secureLocalStore';
  * window.electronAPI (a permissive Proxy, installed AFTER secureLocalStore hydrates
  * so the store runs in its plain browser mode).
  */
+import { applyLanguage } from '../src/i18n/load';
+import '../src/styles/i18n.css';
 loadWebFonts();
 const q = new URLSearchParams(location.search);
 const DAY = 24 * 3600 * 1000;
@@ -54,6 +56,12 @@ axios.defaults.adapter = async (config: any) => {
             received: [g(4, { role: 'recipient', status: 'redeemed', redemption_kind: 'time', grant_end: iso(-30), amount_total: null })],
             pro_until: iso(-30),
         });
+    }
+    // Make a suggestion (Settings → Advanced): ?suggest=fail answers 429.
+    if (url === '/suggestions' && config.method === 'post') {
+        await new Promise(r => setTimeout(r, 500));
+        if (q.get('suggest') === 'fail') { const e: any = new Error('429'); e.response = { status: 429 }; throw e; }
+        return reply(config, { id: '3f9a12bc-0000-4000-8000-000000000001', created_at: iso(0) }, 201);
     }
     if (url.startsWith('/devices/presence')) return reply(config, { devices: [{ device_id: 'dev-1', online: true }, { device_id: 'dev-2', online: true }] });
     if (url === '/devices') return reply(config, [
@@ -117,7 +125,7 @@ function installElectronStub() {
     (window as any).electronAPI = new Proxy({}, {
         get(_t, prop: string) {
             if (excluded.has(prop)) return undefined;
-            if (prop === 'platform') return 'win32';
+            if (prop === 'platform') return q.get('bridgePlatform') ?? 'win32';
             if (/^on[A-Z]/.test(prop)) return () => () => {};
             return (..._args: unknown[]) => Promise.resolve(values[prop]);
         },
@@ -183,6 +191,8 @@ async function installAudioDevices() {
 
 async function boot() {
     await secureLocalStore.hydrate();
+    // ?lang=de / en-XA (pseudo): the app language, loaded before the first render (src/i18n).
+    if (q.get('lang')) await applyLanguage(q.get('lang')!);
     // ?motion=<json>: Settings → Accessibility → Motion & effects stored value (reduce / images / effects).
     if (q.get('motion')) {
         secureLocalStore.setItem('cipherline_user_id', 'u-me');

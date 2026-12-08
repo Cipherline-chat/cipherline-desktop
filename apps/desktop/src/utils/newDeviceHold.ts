@@ -39,6 +39,7 @@
 
 import { secureLocalStore } from './secureLocalStore';
 import { isUnrecognizedForVerifiedContact } from './keyVerification';
+import { t } from '../i18n';
 
 const ACK_PREFIX = 'kv_newdev_ack_v1_';
 /** Bound on remembered answers per contact; evict-oldest fails toward re-holding. */
@@ -58,7 +59,7 @@ export class NewDeviceHoldError extends Error {
     readonly peerUserId: string;
     readonly heldPubs: string[];
     constructor(peerUserId: string, heldPubs: string[]) {
-        super('A verified contact has a new device: not sent until you review it.');
+        super(t('A verified contact has a new device: not sent until you review it.'));
         this.name = 'NewDeviceHoldError';
         this.peerUserId = peerUserId;
         this.heldPubs = heldPubs;

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { apiUrl } from '../../utils/apiPath';
-import { MOD_REPORT_EVENT, MOD_INBOX_EVENT, MOD_CASE_EVENT } from '../../utils/modEvents';
+import { MOD_REPORT_EVENT, MOD_INBOX_EVENT, MOD_CASE_EVENT, announceInboxChanged } from '../../utils/modEvents';
 import { SAFETY_ALERT_EVENT, type JoinRequestRow } from '../../utils/safety';
 import { useCaptureSessionAlerts, useSessionAlerts } from './modInboxSessionStore';
 import { dismissFilterAlert, dismissPersistedAlert, loadPersistedAlerts } from './persistedAlerts';
@@ -11,7 +11,7 @@ import type { ModAlertRow, ReportRow, SessionAlert } from './modInboxModel';
 /**
  * Everything the inbox lists, loaded with the endpoints that already exist:
  *   GET servers/:sid/reports?status=open        (also `resolved` + `dismissed` once, only for the Done filter)
- *   GET servers/:sid/mod-alerts                 (publishers only: a 403 just means "no filter alerts for you")
+ *   GET servers/:sid/mod-alerts                 (moderators; a 403 just means "no filter alerts for you")
  *   GET servers/:sid/join-requests              (KICK_MEMBERS: a 403 means "no join queue for you")
  * Reports are the gate: if they 403 the viewer has no inbox at all. Any error keeps the data already shown and
  * surfaces an inline Retry. Gateway pokes refetch (debounced); there is no timer.
@@ -104,6 +104,7 @@ export function useModInboxData(serverId: string, token: string | null, wantDone
     // ── actions (the real endpoints) ──
     const patchReport = useCallback(async (id: string, body: { status?: 'open' | 'resolved' | 'dismissed'; claim?: boolean }) => {
         await axios.patch(apiUrl`/servers/${serverId}/reports/${id}`, body, { headers: { Authorization: `Bearer ${token}` } });
+        if (body.status) announceInboxChanged(serverId);
         await load({ quiet: true });
         if (body.status && wantDoneRef.current) await loadDone();
         else if (body.status) setDoneLoaded(false);
@@ -111,11 +112,13 @@ export function useModInboxData(serverId: string, token: string | null, wantDone
 
     const decideJoin = useCallback(async (id: string, decision: 'approve' | 'deny') => {
         await axios.post(apiUrl`/servers/${serverId}/join-requests/${id}/decide`, { decision }, { headers: { Authorization: `Bearer ${token}` } });
+        announceInboxChanged(serverId);
         await load({ quiet: true });
     }, [serverId, token, load]);
 
     const decideAllJoins = useCallback(async (decision: 'approve' | 'deny', ids: string[]): Promise<number> => {
         const r = await axios.post(apiUrl`/servers/${serverId}/join-requests/decide`, { decision, ids: ids.slice(0, 100) }, { headers: { Authorization: `Bearer ${token}` } });
+        announceInboxChanged(serverId);
         await load({ quiet: true });
         return typeof r.data?.decided === 'number' ? r.data.decided : ids.length;
     }, [serverId, token, load]);
@@ -124,12 +127,14 @@ export function useModInboxData(serverId: string, token: string | null, wantDone
     const dismissAlert = useCallback(async (a: SessionAlert) => {
         if (!token) return;
         await dismissPersistedAlert(serverId, token, a);
+        announceInboxChanged(serverId);
     }, [serverId, token]);
 
     /** Close a filter alert for every moderator, then refresh the list. */
     const dismissFilter = useCallback(async (id: string) => {
         if (!token) return;
         await dismissFilterAlert(serverId, token, id);
+        announceInboxChanged(serverId);
         await load({ quiet: true });
     }, [serverId, token, load]);
 

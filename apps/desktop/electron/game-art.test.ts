@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { readEn } from '../src/test-support/enSource';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -234,7 +235,7 @@ describe('GameArtResolver', () => {
 
 describe('contracts with the renderer', () => {
     it('the launcher words match src/utils/gameCatalog.ts', () => {
-        const src = readFileSync(join(here, '..', 'src', 'utils', 'gameCatalog.ts'), 'utf8');
+        const src = readEn(join(here, '..', 'src', 'utils', 'gameCatalog.ts'));
         const block = /STORE_LABEL[^=]*=\s*\{([\s\S]*?)\};/.exec(src)![1];
         const ids = [...block.matchAll(/^\s*([a-z]+):/gm)].map(m => m[1]);
         expect(ids).toEqual([...STORE_IDS]);

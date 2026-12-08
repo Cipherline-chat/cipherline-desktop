@@ -1,5 +1,6 @@
 import React from 'react';
 import type { HeldFrame } from '../../utils/shareHoldFrame';
+import { t } from '../../i18n';
 
 /**
  * What stands in for a screen share while it republishes (utils/shareHold.ts): the
@@ -37,7 +38,7 @@ export const ShareHoldPicture = ({ frame, clipPath, subtle }: { frame: HeldFrame
 export const ShareHoldNote = ({ belowAvatar, avatarPx = 0 }: { belowAvatar: boolean; avatarPx?: number }) => (
     <div
         role="status"
-        aria-label="Changing stream settings. The stream will be back shortly."
+        aria-label={t('Changing stream settings. The stream will be back shortly.')}
         data-share-hold-note=""
         className="@container absolute inset-0 z-[6] flex items-center justify-center pointer-events-none"
     >
@@ -47,8 +48,7 @@ export const ShareHoldNote = ({ belowAvatar, avatarPx = 0 }: { belowAvatar: bool
         >
             <span className="cl-share-hold-dot w-1.5 h-1.5 rounded-full bg-cl-lume shrink-0" />
             <span className="hidden @[220px]:inline text-pure-white/90 text-xs font-medium whitespace-nowrap">
-                Changing stream settings
-            </span>
+                {t('Changing stream settings')}</span>
         </div>
     </div>
 );

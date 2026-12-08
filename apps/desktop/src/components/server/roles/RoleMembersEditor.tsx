@@ -48,6 +48,7 @@ import {
     partitionByRole,
     pruneSelection,
 } from './roleMemberState';
+import { t } from '../../../i18n';
 
 /** The only part of a rejected axios call this file ever reads. */
 type ApiError = { response?: { data?: { message?: string } } };
@@ -227,10 +228,9 @@ export const RoleMembersEditor: React.FC<Props> = ({
         return (
             <div className="flex flex-col items-center justify-center py-16 text-center gap-3">
                 <Shield size={36} className="text-cl-faint" />
-                <p className="text-[14px] text-cl-muted font-medium">All members have @everyone</p>
+                <p className="text-[14px] text-cl-muted font-medium">{t('All members have @everyone')}</p>
                 <p className="text-[12px] text-cl-faint max-w-xs leading-relaxed">
-                    The default role is automatically assigned to every member. Its membership cannot be managed manually.
-                </p>
+                    {t('The default role is automatically assigned to every member. Its membership cannot be managed manually.')}</p>
             </div>
         );
     }
@@ -250,13 +250,12 @@ export const RoleMembersEditor: React.FC<Props> = ({
             {/* ── Section 1: Current members ───────────────────────────── */}
             <section>
                 <h3 className="text-[12px] font-mono font-semibold uppercase tracking-widest text-cl-faint mb-3">
-                    Members with this role — {withRole.length}
+                    {t('Members with this role — {count}', { count: withRole.length })}
                 </h3>
 
                 {withRole.length === 0 ? (
                     <div className="rounded-xl border border-cl-border/40 bg-white/[0.02] px-4 py-8 text-center text-cl-faint text-[13px]">
-                        No members have this role yet.
-                    </div>
+                        {t('No members have this role yet.')}</div>
                 ) : (
                     <div className="rounded-xl border border-cl-border/40 bg-white/[0.02] divide-y divide-white/[0.04] max-h-72 overflow-y-auto custom-scrollbar">
                         {withRole.map(m => (
@@ -273,7 +272,7 @@ export const RoleMembersEditor: React.FC<Props> = ({
                                             onClick={() => removeFromRole(m.user_id)}
                                             disabled={removing === m.user_id}
                                             loading={removing === m.user_id}
-                                            tooltip="Remove this role"
+                                            tooltip={t('Remove this role')}
                                         >
                                             <X size={14} />
                                         </ClButton>
@@ -290,20 +289,17 @@ export const RoleMembersEditor: React.FC<Props> = ({
                 <section>
                     <div className="flex items-center justify-between mb-3">
                         <h3 className="text-[12px] font-mono font-semibold uppercase tracking-widest text-cl-faint">
-                            Add Members
-                        </h3>
+                            {t('Add Members')}</h3>
                         {/* Select all / clear shortcuts */}
                         {withoutRole.length > 0 && (
                             <div className="flex gap-2">
                                 {selected.size < withoutRole.length && (
                                     <ClButton size="sm" variant="ghost" onClick={selectAll}>
-                                        Select all
-                                    </ClButton>
+                                        {t('Select all')}</ClButton>
                                 )}
                                 {selected.size > 0 && (
                                     <ClButton size="sm" variant="ghost" onClick={clearSelection}>
-                                        Clear
-                                    </ClButton>
+                                        {t('Clear')}</ClButton>
                                 )}
                             </div>
                         )}
@@ -315,7 +311,7 @@ export const RoleMembersEditor: React.FC<Props> = ({
                             icon={<Search size={14} />}
                             value={search}
                             onChange={e => setSearch(e.target.value)}
-                            placeholder="Search members…"
+                            placeholder={t('Search members…')}
                         />
                     </div>
 
@@ -323,9 +319,7 @@ export const RoleMembersEditor: React.FC<Props> = ({
                     <div className="rounded-xl border border-cl-border/40 bg-white/[0.02] divide-y divide-white/[0.04] max-h-72 overflow-y-auto custom-scrollbar">
                         {withoutRole.length === 0 ? (
                             <div className="px-4 py-8 text-center text-cl-faint text-[13px]">
-                                {search.trim()
-                                    ? 'No members match that search.'
-                                    : 'All members already have this role.'}
+                                {(search.trim() ? t('No members match that search.') : t('All members already have this role.'))}
                             </div>
                         ) : (
                             withoutRole.map(m => {
@@ -357,15 +351,14 @@ export const RoleMembersEditor: React.FC<Props> = ({
                     {selected.size > 0 && (
                         <div className="mt-4 px-4 py-3 bg-cl-deep border border-cl-border/50 rounded-xl flex items-center justify-between shadow-lg">
                             <span className="text-[13px] text-cl-muted">
-                                {selected.size} member{selected.size !== 1 ? 's' : ''} selected
-                            </span>
+                                {t('{count, plural, one {# member selected} other {# members selected}}', { count: selected.size })}</span>
                             <ClButton
                                 onClick={addSelected}
                                 disabled={saving}
                                 loading={saving}
                             >
                                 <UserPlus size={14} />
-                                {`Add ${selected.size} Member${selected.size !== 1 ? 's' : ''}`}
+                                {t('{count, plural, one {Add # Member} other {Add # Members}}', { count: selected.size })}
                             </ClButton>
                         </div>
                     )}

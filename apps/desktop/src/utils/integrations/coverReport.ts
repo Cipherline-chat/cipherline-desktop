@@ -23,6 +23,7 @@
 import type { DecryptedCover } from './activityCover';
 import { bytesToB64 } from './activityCover';
 import { reencodeJpeg } from './coverImage';
+import { t } from '../../i18n';
 
 /** The API's content_snippet cap (apps/api/src/reports/dto/report.dto.ts). */
 export const REPORT_SNIPPET_MAX = 4000;
@@ -72,7 +73,7 @@ export async function buildCoverEvidence(a: {
         if (uri.length <= EVIDENCE_IMAGE_CHARS) { image = `Cover thumbnail (${px} px JPEG): ${uri}`; break; }
     }
     const text = (image ? `${head}\n${image}` : `${head}\n(No thumbnail fits in a report; the hash above identifies the image.)`).slice(0, EVIDENCE_TEXT_MAX);
-    return { label: 'The cover you saw (decrypted on this device)', text, imageSrc: a.cover.url ?? null };
+    return { label: t('The cover you saw (decrypted on this device)'), text, imageSrc: a.cover.url ?? null };
 }
 
 /** content_snippet = the reporter's words, then the evidence; always within the API's cap. */

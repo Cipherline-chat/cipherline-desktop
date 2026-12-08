@@ -140,7 +140,7 @@ async function sendControlMessage(
         if (devices.length === 0) return 0;
     }
     // RC-2: address exactly the devices that got wrapped.
-    const { ciphertext_b64, recipient_device_ids } = await encryptAndAddress(JSON.stringify(content), auth.userId, devices, auth.deviceId);
+    const { ciphertext_b64, recipient_device_ids } = await encryptAndAddress(JSON.stringify(content), auth.userId, devices, auth.deviceId, conversationId);
     if (recipient_device_ids.length === 0) return 0;
     await axios.post(`${API_BASE}/messages/send`, {
         conversation_id: conversationId,

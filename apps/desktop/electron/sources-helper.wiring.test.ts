@@ -19,10 +19,15 @@ const PKG = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'package.js
 const code = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
 describe('entry point', () => {
-    it('package.json starts entry.js, which picks helper vs app and nothing else', () => {
+    it('package.json starts entry.js, which picks helper vs app first', () => {
         expect(PKG.main).toBe('dist-electron/entry.js');
         const c = code(ENTRY);
-        expect(c).toMatch(/if \(isSourcesHelperArgv\(process\.argv\)\) \{\s*require\('\.\/sources-helper'\);\s*\} else \{\s*require\('\.\/main'\);\s*\}/);
+        // The helper branch loads the helper and nothing else; the app branch names the app, decides
+        // where the data is (storage-location.wiring.test.ts), then loads main or the storage shell.
+        expect(c).toMatch(/if \(isSourcesHelperArgv\(process\.argv\)\) \{\s*require\('\.\/sources-helper'\);\s*\} else \{/);
+        const helperBranch = c.slice(c.indexOf('if (isSourcesHelperArgv'), c.indexOf('} else {'));
+        expect(helperBranch).not.toMatch(/require\('\.\/(main|storage-boot|storage-shell|app-identity-init)'\)/);
+        expect(c).toContain("require('./main');");
         // Only the pure protocol module may load before the decision.
         expect(c.match(/^import .*$/gm)).toEqual(["import { isSourcesHelperArgv } from './sources-helper-protocol';"]);
     });

@@ -19,6 +19,7 @@ import { calcConversationStorage } from '../utils/storageCalc';
 import { formatBytes } from '../utils/formatBytes';
 import { ClButton, ClSelect } from './cl';
 import type { ClSelectOption } from './cl';
+import { t } from '../i18n';
 
 // Ordered least → most restrictive (index 0 = keep forever).
 const MSG_ORDER: MessageRetention[]    = ['never', '1y', '6mo', '3mo', '1mo', '1wk'];
@@ -151,22 +152,19 @@ export const ConvRetentionSection: React.FC<Props> = ({
             {/* ── Section header — DS StorageCard ────────────────────────── */}
             <div className="flex items-baseline justify-between" style={{ padding: '0 2px 8px' }}>
                 <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--cl-faint)' }}>
-                    Local storage
-                </span>
+                    {t('Local storage')}</span>
                 <div className="flex items-center gap-2">
                     {hasOverride && (
                         <ClButton
                             size="sm"
                             variant="ghost"
                             onClick={() => { setPurgeConfirm(null); setOverride(null); }}
-                            tooltip="Remove overrides — revert to global retention settings"
+                            tooltip={t('Remove overrides — revert to global retention settings')}
                         >
-                            <RotateCcw size={10} />Reset
-                        </ClButton>
+                            <RotateCcw size={10} />{t('Reset')}</ClButton>
                     )}
                     <span style={{ fontFamily: 'var(--cl-font-mono)', fontSize: 11.5, color: 'var(--cl-muted)' }}>
-                        {formatBytes(stats.totalBytes)} used
-                    </span>
+                        {t('{totalBytes} used', { totalBytes: formatBytes(stats.totalBytes) })}</span>
                 </div>
             </div>
 
@@ -180,14 +178,14 @@ export const ConvRetentionSection: React.FC<Props> = ({
                             <MessageSquare size={15} />
                         </span>
                         <span className="min-w-0" style={{ lineHeight: 1.2 }}>
-                            <span className="block truncate" style={{ fontSize: 13, fontWeight: 800, color: 'var(--cl-text)' }}>Messages</span>
+                            <span className="block truncate" style={{ fontSize: 13, fontWeight: 800, color: 'var(--cl-text)' }}>{t('Messages')}</span>
                             <span className="block whitespace-nowrap" style={{ fontSize: 11, fontWeight: 600, color: 'var(--cl-faint)', fontFamily: 'var(--cl-font-mono)' }}>
                                 {textMsgCount.toLocaleString()} · {formatBytes(stats.textBytes)}
                             </span>
                         </span>
                     </div>
                     <div className="flex items-center" style={{ gap: 8, marginTop: 10 }}>
-                        <span className="shrink-0" style={{ fontSize: 11, color: 'var(--cl-faint)' }}>Keep for</span>
+                        <span className="shrink-0" style={{ fontSize: 11, color: 'var(--cl-faint)' }}>{t('Keep for')}</span>
                         <ClSelect<MessageRetention>
                             value={effectiveMsg}
                             onChange={handleMsgChange}
@@ -203,14 +201,14 @@ export const ConvRetentionSection: React.FC<Props> = ({
                             <FolderOpen size={15} />
                         </span>
                         <span className="min-w-0" style={{ lineHeight: 1.2 }}>
-                            <span className="block truncate" style={{ fontSize: 13, fontWeight: 800, color: 'var(--cl-text)' }}>Attachments</span>
+                            <span className="block truncate" style={{ fontSize: 13, fontWeight: 800, color: 'var(--cl-text)' }}>{t('Attachments')}</span>
                             <span className="block whitespace-nowrap" style={{ fontSize: 11, fontWeight: 600, color: 'var(--cl-faint)', fontFamily: 'var(--cl-font-mono)' }}>
                                 {stats.attachmentCount.toLocaleString()} · {formatBytes(stats.attachmentBytes)}
                             </span>
                         </span>
                     </div>
                     <div className="flex items-center" style={{ gap: 8, marginTop: 10 }}>
-                        <span className="shrink-0" style={{ fontSize: 11, color: 'var(--cl-faint)' }}>Keep for</span>
+                        <span className="shrink-0" style={{ fontSize: 11, color: 'var(--cl-faint)' }}>{t('Keep for')}</span>
                         <ClSelect<AttachmentRetention>
                             value={effectiveAtt}
                             onChange={handleAttChange}
@@ -230,18 +228,17 @@ export const ConvRetentionSection: React.FC<Props> = ({
                         </div>
                         <div className="flex-1 min-w-0">
                             <p className="text-[12px] font-semibold leading-snug" style={{ color: 'var(--cl-text)' }}>
-                                Shortening to {purgeConfirm.label}
+                                {t('Shortening to {purgeConfirmLabel}', { purgeConfirmLabel: purgeConfirm.label })}
                             </p>
                             <p className="text-[11px] mt-0.5" style={{ color: 'var(--cl-faint)' }}>
-                                Existing messages outside this window will be removed on the next sweep, or now.
-                            </p>
+                                {t('Existing messages outside this window will be removed on the next sweep, or now.')}</p>
                         </div>
                         <ClButton
                             icon
                             variant="ghost"
                             size="sm"
                             onClick={() => setPurgeConfirm(null)}
-                            tooltip="Dismiss"
+                            tooltip={t('Dismiss')}
                             style={{ flexShrink: 0 }}
                         >
                             <X size={11} />
@@ -254,16 +251,14 @@ export const ConvRetentionSection: React.FC<Props> = ({
                             fullWidth
                             onClick={() => { setOverride(purgeConfirm.proposed); setPurgeConfirm(null); }}
                         >
-                            Going Forward
-                        </ClButton>
+                            {t('Going Forward')}</ClButton>
                         <ClButton
                             variant="danger"
                             size="sm"
                             fullWidth
                             onClick={applyPurge}
                         >
-                            Purge Now
-                        </ClButton>
+                            {t('Purge Now')}</ClButton>
                     </div>
                 </div>
             )}

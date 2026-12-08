@@ -18,6 +18,7 @@
  */
 import { EMOJI_NAME_MAX, isEmojiName } from '../emojiNames';
 import { suggestEmojiName } from '../personalEmoji/token';
+import * as i18n from '../../i18n';
 
 /** Most files one batch takes in. Beyond this the picker is a poor tool. */
 export const BULK_EMOJI_MAX_FILES = 100;
@@ -101,7 +102,7 @@ export function validateRows(rows: readonly BulkRow[], opts: RowCheckOptions): M
         const fileProblem = opts.fileProblem(r.file);
         if (fileProblem) { problems.set(r.id, fileProblem); continue; }
         if (!isEmojiName(r.name)) { problems.set(r.id, NAME_RULE_TEXT); continue; }
-        if (taken.has(r.name)) { problems.set(r.id, `The name :${r.name}: is already taken. Pick another.`); continue; }
+        if (taken.has(r.name)) { problems.set(r.id, i18n.t('The name :{rName}: is already taken. Pick another.', { rName: r.name })); continue; }
         taken.add(r.name);
         if (used >= opts.slots) {
             problems.set(r.id, opts.slots <= 0

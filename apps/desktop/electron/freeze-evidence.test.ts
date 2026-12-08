@@ -4,7 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { Worker } from 'worker_threads';
 import {
-    InflightBoard, MainWatchdog, crashFromFreezeRecord, parseFreezeRecord, sanitizeFlags, sanitizeLabels, watchdogRuntime,
+    InflightBoard, MainWatchdog, isSlowQuitRecord, crashFromFreezeRecord, parseFreezeRecord, sanitizeFlags, sanitizeLabels, watchdogRuntime,
     FREEZE_RECORD_FILE, FREEZE_WRITE_MIN_GAP_MS, HUNG_EXIT_REASON, MAIN_STALL_RECORD_MS, MAX_FREEZE_RECORD_BYTES, WORKER_BOOT_SOURCE,
     type WatchdogDeps, type WorkerLike,
 } from './freeze-evidence';
@@ -222,6 +222,16 @@ describe('next launch: crashFromFreezeRecord', () => {
         expect(c.message).toContain('state=in_call,sharing');
         expect(c.message).toContain('in_flight=ipc:foo');
         expect(c.message).toContain('recent=capture:resolve');
+    });
+
+    it('isSlowQuitRecord: only a main stall after a quit request, renderer fine, nothing live', () => {
+        const rec = (o: object) => parseFreezeRecord(JSON.stringify({ ...base, main_stalled_ms: 6_000, renderer_unresponsive_ms: 0, quit_requested: true, flags: {}, ...o }))!;
+        expect(isSlowQuitRecord(rec({}))).toBe(true);
+        expect(isSlowQuitRecord(rec({ quit_requested: false }))).toBe(false);
+        expect(isSlowQuitRecord(rec({ renderer_unresponsive_ms: 9_000 }))).toBe(false);
+        expect(isSlowQuitRecord(rec({ flags: { in_call: true } }))).toBe(false);
+        expect(isSlowQuitRecord(rec({ flags: { sharing: true } }))).toBe(false);
+        expect(isSlowQuitRecord(rec({ flags: { camera_live: true } }))).toBe(false);
     });
 
     it('a record from another app version is dropped (an installer replaced the app)', () => {

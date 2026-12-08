@@ -9,6 +9,7 @@ import { PERSONAL_EMOJI_LIBRARY_MAX, isPersonalEmojiName, suggestEmojiName } fro
 import { sanitizeEmojiNameInput } from '../../../utils/emojiNames';
 import type { EmojiEntry } from '../../../utils/personalEmoji/library';
 import { explicitAssetRefusal } from '../../../utils/explicitBlur/sharedAssets';
+import { t } from '../../../i18n';
 
 /**
  * Add a picture as a personal emoji. The file is shrunk to 128 px, stills to
@@ -57,7 +58,7 @@ export const AddEmojiDialog: React.FC<Props> = ({ file, onClose, onAdded, overla
             setOutcome({ mode, job: { status: 'ready', result, url } });
         }, (err: unknown) => {
             if (!live || (err instanceof EmojiProcessError && err.code === 'CANCELLED')) return;
-            setOutcome({ mode, job: { status: 'error', message: err instanceof Error ? err.message : 'Something went wrong processing that picture.' } });
+            setOutcome({ mode, job: { status: 'error', message: err instanceof Error ? err.message : t('Something went wrong processing that picture.') } });
         });
         return () => { live = false; handle.cancel(); };
     }, [file, mode]);
@@ -79,22 +80,22 @@ export const AddEmojiDialog: React.FC<Props> = ({ file, onClose, onAdded, overla
         const res = await personalEmojis().add(job.result.bytes, name);
         setSaving(false);
         if (res.ok) {
-            if (res.alreadyHad) { setAddError(`That picture is already in your emojis as :${res.entry.name}:.`); return; }
+            if (res.alreadyHad) { setAddError(t('That picture is already in your emojis as :{entryName}:.', { entryName: res.entry.name })); return; }
             onAdded(res.entry);
             onClose();
         } else {
-            setAddError(res.error === 'full' ? `You can have ${PERSONAL_EMOJI_LIBRARY_MAX} emojis. Remove one first.`
-                : res.error === 'duplicate_name' ? 'You already have an emoji with that name.'
+            setAddError(res.error === 'full' ? t('You can have {PERSONAL_EMOJI_LIBRARY_MAX} emojis. Remove one first.', { PERSONAL_EMOJI_LIBRARY_MAX })
+                : res.error === 'duplicate_name' ? t('You already have an emoji with that name.')
                 : res.error === 'explicit' ? explicitAssetRefusal([file.name], 'emoji')
-                : 'That emoji could not be saved. Try again.');
+                : t('That emoji could not be saved. Try again.'));
         }
     };
 
     const ready = job.status === 'ready' ? job : null;
 
     return (
-        <ClModal open onClose={saving ? () => {} : onClose} width={460} label="Add an emoji" cardClassName="dlg-card" overlayStyle={overlayStyle}>
-            <DialogHeader icon={<SmilePlus size={18} />} title="Add an emoji" subtitle="Shrunk to 128 px on this computer. Metadata is removed." />
+        <ClModal open onClose={saving ? () => {} : onClose} width={460} label={t('Add an emoji')} cardClassName="dlg-card" overlayStyle={overlayStyle}>
+            <DialogHeader icon={<SmilePlus size={18} />} title={t('Add an emoji')} subtitle={t('Shrunk to 128 px on this computer. Metadata is removed.')} />
             <DialogBody>
                 <div className="flex flex-col gap-4">
                     <div className="flex items-center gap-4">
@@ -106,18 +107,18 @@ export const AddEmojiDialog: React.FC<Props> = ({ file, onClose, onAdded, overla
                             {job.status === 'processing' && (
                                 <div className="flex flex-col items-center gap-2 text-cl-faint text-xs">
                                     <Loader2 size={22} className="animate-spin" aria-hidden="true" />
-                                    <span>Processing{job.progress > 0 ? ` ${Math.round(job.progress * 100)}%` : '...'}</span>
+                                    <span>{(job.progress > 0 ? t('Processing {round}%', { round: Math.round(job.progress * 100) }) : t('Processing...'))}</span>
                                 </div>
                             )}
-                            {ready && <img src={ready.url} alt="Emoji preview" width={ready.result.width} height={ready.result.width} draggable={false} />}
+                            {ready && <img src={ready.url} alt={t('Emoji preview')} width={ready.result.width} height={ready.result.width} draggable={false} />}
                             {job.status === 'error' && <AlertTriangle size={24} className="text-cl-flash-text" aria-hidden="true" />}
                         </div>
                         <div className="flex flex-col gap-2 min-w-0 text-[13px]">
-                            <div className="text-cl-faint text-xs">In chat</div>
+                            <div className="text-cl-faint text-xs">{t('In chat')}</div>
                             <div className="flex items-center gap-3">
                                 <span className="inline-flex items-center gap-1.5 rounded-md bg-cl-raise/40 px-2 py-1">
                                     {ready ? <img src={ready.url} alt="" style={{ width: 22, height: 22 }} /> : <span style={{ width: 22, height: 22 }} />}
-                                    <span className="text-cl-faint text-xs">in a message</span>
+                                    <span className="text-cl-faint text-xs">{t('in a message')}</span>
                                 </span>
                             </div>
                             <div className="flex items-center gap-3">
@@ -125,14 +126,11 @@ export const AddEmojiDialog: React.FC<Props> = ({ file, onClose, onAdded, overla
                                     {ready ? <img src={ready.url} alt="" style={{ width: 18, height: 18 }} /> : <span style={{ width: 18, height: 18 }} />}
                                     <span className="text-xs">1</span>
                                 </span>
-                                <span className="text-cl-faint text-xs">as a reaction</span>
+                                <span className="text-cl-faint text-xs">{t('as a reaction')}</span>
                             </div>
                             {ready && (
                                 <div className="text-cl-faint text-xs">
-                                    {ready.result.animated
-                                        ? `Animated, ${ready.result.frames} frames, ${(ready.result.durationMs / 1000).toFixed(1)} s`
-                                        : 'Still image'}
-                                    {` - ${kb(ready.result.bytes.length)}`}
+                                    {(ready.result.animated ? t('Animated, {frames} frames, {value} s - {count}', { frames: ready.result.frames, value: (ready.result.durationMs / 1000).toFixed(1), count: kb(ready.result.bytes.length) }) : t('Still image - {count}', { count: kb(ready.result.bytes.length) }))}
                                 </div>
                             )}
                         </div>
@@ -141,22 +139,22 @@ export const AddEmojiDialog: React.FC<Props> = ({ file, onClose, onAdded, overla
                     {ready?.result.animationLost && (
                         <div className="text-xs text-cl-glow-text flex gap-2" role="status">
                             <AlertTriangle size={14} className="shrink-0 mt-0.5" aria-hidden="true" />
-                            <span>This picture is animated, but this computer could not read its frames, so only the first one was kept.</span>
+                            <span>{t('This picture is animated, but this computer could not read its frames, so only the first one was kept.')}</span>
                         </div>
                     )}
                     {job.status === 'error' && <DialogError>{job.message}</DialogError>}
 
                     <div>
-                        <div className="text-xs text-cl-faint mb-1.5">Shape</div>
+                        <div className="text-xs text-cl-faint mb-1.5">{t('Shape')}</div>
                         <ClSegment<FrameMode>
-                            options={[{ value: 'crop', label: 'Crop to square' }, { value: 'fit', label: 'Fit whole picture' }]}
+                            options={[{ value: 'crop', label: t('Crop to square') }, { value: 'fit', label: t('Fit whole picture') }]}
                             value={mode}
                             onChange={setMode}
                         />
                     </div>
 
                     <div>
-                        <label htmlFor="my-emoji-name" className="text-xs text-cl-faint block mb-1.5">Name</label>
+                        <label htmlFor="my-emoji-name" className="text-xs text-cl-faint block mb-1.5">{t('Name')}</label>
                         <div className="flex items-center gap-2">
                             <span className="text-cl-faint">:</span>
                             <ClInput
@@ -175,12 +173,12 @@ export const AddEmojiDialog: React.FC<Props> = ({ file, onClose, onAdded, overla
                         </div>
                         {nameError && <div id="my-emoji-name-err" className="text-xs text-cl-flash-text mt-1.5">{nameError}</div>}
                     </div>
-                    {(addError || full) && <DialogError>{addError || `You have ${PERSONAL_EMOJI_LIBRARY_MAX} emojis, the most allowed. Remove one first.`}</DialogError>}
+                    {(addError || full) && <DialogError>{addError || t('You have {PERSONAL_EMOJI_LIBRARY_MAX} emojis, the most allowed. Remove one first.', { PERSONAL_EMOJI_LIBRARY_MAX })}</DialogError>}
                 </div>
             </DialogBody>
-            <DialogFooter hint={job.status === 'processing' ? 'Working on it...' : ready ? 'Looks right? Add it.' : undefined}>
-                <ClButton variant="ghost" size="sm" onClick={onClose} disabled={saving}>Cancel</ClButton>
-                <ClButton size="sm" onClick={() => void add()} disabled={!canAdd} loading={saving}>Add emoji</ClButton>
+            <DialogFooter hint={job.status === 'processing' ? t('Working on it...') : ready ? t('Looks right? Add it.') : undefined}>
+                <ClButton variant="ghost" size="sm" onClick={onClose} disabled={saving}>{t('Cancel')}</ClButton>
+                <ClButton size="sm" onClick={() => void add()} disabled={!canAdd} loading={saving}>{t('Add emoji')}</ClButton>
             </DialogFooter>
         </ClModal>
     );

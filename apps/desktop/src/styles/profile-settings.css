@@ -363,23 +363,34 @@ button.ps-chip:disabled { opacity: .45; cursor: not-allowed; }
    ============================================================================ */
 
 /* the tabs: every part of your profile one click away (none below the fold) */
+/* The tabs wrap onto a second row when a language's labels do not fit one (2026-11-29, i18n): a
+   sideways scroller with a hidden scrollbar cut the last tabs off with no hint that they exist. */
 .pp-tabs {
-  display: flex; gap: 4px; padding: 4px; margin: 0 0 14px;
+  display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; margin: 0 0 14px;
   border-radius: 14px; background: var(--cl-deep, var(--cl-deep)); box-shadow: inset 0 0 0 1px var(--cl-border, var(--cl-border));
-  overflow-x: auto; scrollbar-width: none;
 }
-.pp-tabs::-webkit-scrollbar { display: none; }
 .pp-tab {
-  flex: 1 0 auto; height: 34px; padding: 0 14px; border: 0; border-radius: 10px; cursor: pointer; background: none;
-  font: 700 13px/1 var(--cl-font-body, 'Nunito', sans-serif); color: var(--cl-muted, var(--cl-muted));
+  flex: 1 1 auto; min-width: 0; min-height: 34px; padding: 6px 14px; border: 0; border-radius: 10px; cursor: pointer; background: none;
+  font: 700 13px/1.2 var(--cl-font-body, 'Nunito', sans-serif); color: var(--cl-muted, var(--cl-muted));
+  white-space: normal; overflow-wrap: break-word; text-align: center;
   transition: background-color 140ms ease, color 140ms ease;
 }
 .pp-tab:hover { color: var(--cl-text, var(--cl-text)); background: rgb(var(--cl-bright-rgb) / .04); }
 .pp-tab[aria-selected="true"] { color: var(--cl-text, var(--cl-text)); background: rgb(var(--cl-bright-rgb) / .09); }
 .pp-tab:focus-visible { outline: 2px solid var(--cl-lume, var(--cl-lume)); outline-offset: -2px; }
 .pp-tabpanel > .sd-card, .pp-tabpanel > .sx-disc { margin-bottom: 12px; }
-.pp-aside-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.pp-aside-actions .ps-ghost { justify-content: center; height: 32px; padding: 0 8px; white-space: nowrap; }
+/* Two buttons side by side, equal widths; a label too long to share the row takes its own row, and one
+   too long for the aside wraps onto two lines inside its button (never runs out of the card). */
+.pp-aside-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.pp-aside-actions .ps-ghost {
+  flex: 1 1 0; min-width: fit-content; max-width: 100%; justify-content: center; height: auto; min-height: 32px; padding: 6px 8px;
+  line-height: 1.2; text-align: center; white-space: normal; overflow-wrap: anywhere;
+}
+.pp-aside-actions .ps-ghost > svg { flex: none; }
+/* "Preview as" + the audience switch: the switch shares the title's row when it fits, otherwise takes its
+   own row, and inside the aside its segments shrink and wrap their label rather than overflow it. */
+.pp-aside-head .seg { max-width: 100%; min-width: 0; }
+.pp-aside-head .seg button { min-width: 0; flex: 1 1 auto; white-space: normal; overflow-wrap: anywhere; text-align: center; line-height: 1.2; }
 
 /* a flat card (a disclosure inside a tab: nothing to fold) */
 .sd-card.sx-disc--flat { padding: 16px 22px 20px; }

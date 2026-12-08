@@ -7,13 +7,14 @@
  * AttachmentsService.initiateUpload (free 100 MB, paid/trial 2 GB).
  */
 import { FREE_TIER_MAX_UPLOAD_BYTES, MAX_ATTACHMENT_BYTES } from '../constants';
+import { t } from '../i18n';
 
 const MB = 1024 * 1024;
 const GB = 1024 * MB;
 
 /** "100 MB" / "2 GB" — whole units, binary like the limits themselves. */
 export function formatUploadLimit(bytes: number): string {
-    return bytes >= GB ? `${Math.round(bytes / GB)} GB` : `${Math.round(bytes / MB)} MB`;
+    return bytes >= GB ? t('{round} GB', { round: Math.round(bytes / GB) }) : t('{round} MB', { round: Math.round(bytes / MB) });
 }
 
 export const FREE_UPLOAD_LIMIT_LABEL = formatUploadLimit(FREE_TIER_MAX_UPLOAD_BYTES);

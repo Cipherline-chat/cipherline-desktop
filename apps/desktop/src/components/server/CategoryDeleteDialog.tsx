@@ -33,6 +33,7 @@ import {
     contentsSummary, deleteEverythingLabel, isEmptyContents,
     type CategoryContents, type CategoryDeleteConfirm,
 } from './categoryDelete';
+import { t } from '../../i18n';
 
 const EXIT_MS = 200;
 
@@ -55,7 +56,7 @@ interface Props {
 export const CategoryDeleteDialog: React.FC<Props> = ({
     name, isSub, only, contents, panel = 'text', onConfirm, onCancel, initialChoice,
 }) => {
-    const noun = isSub ? 'sub-category' : 'category';
+    const noun = isSub ? t('sub-category') : t('category');
     const onlyBlocked = !!only.confirmDisabled;
     const empty = isEmptyContents(contents);
     const [choice, setChoice] = useState<CategoryDeleteChoice>(initialChoice ?? (onlyBlocked && !empty ? 'everything' : 'only'));
@@ -70,7 +71,6 @@ export const CategoryDeleteDialog: React.FC<Props> = ({
         window.setTimeout(() => { pending.current?.(); }, EXIT_MS);
     };
 
-    const channelWord = panel === 'calls' ? 'Calls channel' : 'channel';
     const everything = choice === 'everything';
     // Nothing irreversible to acknowledge when there are no channels.
     const needsAck = everything && contents.channels > 0;
@@ -80,17 +80,17 @@ export const CategoryDeleteDialog: React.FC<Props> = ({
     if (empty) {
         return (
             <ClModal open={!closing} onClose={() => startClose(onCancel)} cardClassName="dlg-card dlg-card--confirm" label={only.title}>
-                <DialogHeader tone="danger" icon={<AlertTriangle size={18} strokeWidth={2.2} />} title={only.confirmDisabled ? only.title : `Delete "${name}"?`} />
+                <DialogHeader tone="danger" icon={<AlertTriangle size={18} strokeWidth={2.2} />} title={only.confirmDisabled ? only.title : t('Delete "{name}"?', { name })} />
                 <DialogBody>
-                    <DialogText>{onlyBlocked ? only.message : `This ${noun} is empty.`}</DialogText>
+                    <DialogText>{onlyBlocked ? only.message : t('This {noun} is empty.', { noun })}</DialogText>
                 </DialogBody>
                 <DialogFooter hint={only.hint}>
                     {onlyBlocked ? (
-                        <ClButton size="sm" onClick={() => startClose(onCancel)}>Got it</ClButton>
+                        <ClButton size="sm" onClick={() => startClose(onCancel)}>{t('Got it')}</ClButton>
                     ) : (
                         <>
-                            <ClButton variant="ghost" size="sm" onClick={() => startClose(onCancel)}>Cancel</ClButton>
-                            <ClButton variant="danger" size="sm" onClick={() => startClose(() => onConfirm('only'))}>Delete</ClButton>
+                            <ClButton variant="ghost" size="sm" onClick={() => startClose(onCancel)}>{t('Cancel')}</ClButton>
+                            <ClButton variant="danger" size="sm" onClick={() => startClose(() => onConfirm('only'))}>{t('Delete')}</ClButton>
                         </>
                     )}
                 </DialogFooter>
@@ -117,39 +117,40 @@ export const CategoryDeleteDialog: React.FC<Props> = ({
 
     const summary = contentsSummary(contents);
     return (
-        <ClModal open={!closing} onClose={() => startClose(onCancel)} cardClassName="dlg-card dlg-card--confirm" label={`Delete ${name}`}>
-            <DialogHeader tone="danger" icon={<AlertTriangle size={18} strokeWidth={2.2} />} title={`Delete "${name}"?`} subtitle={`Contains ${summary}.`} />
+        <ClModal open={!closing} onClose={() => startClose(onCancel)} cardClassName="dlg-card dlg-card--confirm" label={t('Delete {name}', { name })}>
+            <DialogHeader tone="danger" icon={<AlertTriangle size={18} strokeWidth={2.2} />} title={t('Delete "{name}"?', { name })} subtitle={t('Contains {summary}.', { summary })} />
             <DialogBody>
-                <div role="radiogroup" aria-label={`How to delete the ${noun}`} className="flex flex-col gap-2">
+                <div role="radiogroup" aria-label={t('How to delete the {noun}', { noun })} className="flex flex-col gap-2">
                     {option(
                         'only',
-                        `Delete ${noun} only`,
+                        t('Delete {noun} only', { noun }),
                         onlyBlocked ? <>{only.message}{only.hint ? <div className="mt-1 text-cl-faint">{only.hint}</div> : null}</> : only.message,
                         onlyBlocked,
                     )}
                     {option(
                         'everything',
-                        `Delete ${noun} and everything in it`,
-                        <>Permanently deletes {summary}.</>,
+                        t('Delete {noun} and everything in it', { noun }),
+                        <>{t('Permanently deletes {summary}.', { summary })}</>,
                     )}
                 </div>
                 {everything && contents.channels > 0 && (
                     <div className="mt-3 flex flex-col gap-2.5">
                         <DialogCallout tone="danger">
-                            Deleted {channelWord}s can&apos;t be recovered. Their message history, pins and server-saved messages are gone for everyone{panel === 'calls' ? ', and any call in them ends' : ''}.
-                        </DialogCallout>
+                            {(panel === 'calls' ? t('Deleted Calls channels can\'t be recovered. Their message history, pins and server-saved messages are gone for everyone, and any call in them ends.') : t('Deleted channels can\'t be recovered. Their message history, pins and server-saved messages are gone for everyone.'))}</DialogCallout>
                         <ClCheckbox
                             checked={understood}
                             onChange={setUnderstood}
-                            label={<span className="text-[12.5px] text-cl-text">I understand {contents.channels === 1 ? `1 ${channelWord}` : `${contents.channels} ${channelWord}s`} will be deleted for good</span>}
+                            label={<span className="text-[12.5px] text-cl-text">{(panel === 'calls'
+                                ? t('{channels, plural, one {I understand 1 Calls channel will be deleted for good} other {I understand # Calls channels will be deleted for good}}', { channels: contents.channels })
+                                : t('{channels, plural, one {I understand 1 channel will be deleted for good} other {I understand # channels will be deleted for good}}', { channels: contents.channels }))}</span>}
                         />
                     </div>
                 )}
             </DialogBody>
-            <DialogFooter hint={needsAck && !understood ? 'Tick the box to confirm' : undefined}>
-                <ClButton variant="ghost" size="sm" onClick={() => startClose(onCancel)}>Cancel</ClButton>
+            <DialogFooter hint={needsAck && !understood ? t('Tick the box to confirm') : undefined}>
+                <ClButton variant="ghost" size="sm" onClick={() => startClose(onCancel)}>{t('Cancel')}</ClButton>
                 <ClButton variant="danger" size="sm" disabled={!canConfirm} onClick={() => { if (canConfirm) startClose(() => onConfirm(choice)); }}>
-                    {everything ? deleteEverythingLabel(contents) : `Delete ${noun}`}
+                    {everything ? deleteEverythingLabel(contents) : t('Delete {noun}', { noun })}
                 </ClButton>
             </DialogFooter>
         </ClModal>

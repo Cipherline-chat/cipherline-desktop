@@ -93,6 +93,8 @@ import type { ChannelInfo, CategoryInfo, DividerInfo, ServerInfo } from '../src/
  *               it was before the narrow tier.
  * Driven by harness/window-sizes-check.mjs.
  */
+import { applyLanguage } from '../src/i18n/load';
+import '../src/styles/i18n.css';
 const q = new URLSearchParams(location.search);
 const scene = q.get('scene') ?? 'member';
 const ME = 'me';
@@ -762,6 +764,8 @@ function Scene() {
     if (q.get('state') === 'stalehidden') secureLocalStore.setItem(`cipherline_member_list_hidden_${ME}`, '1');
     if (q.get('state') === 'collapsed') secureLocalStore.setItem(memberGroupsCollapsedKey(ME, 's1'), JSON.stringify(['role:mods', 'offline']));
     loadWebFonts();
+    // ?lang=de / en-XA (pseudo): the app language, loaded before the first render (src/i18n).
+    if (q.get('lang')) await applyLanguage(q.get('lang')!);
     createRoot(document.getElementById('root')!).render(
         <ToastProvider><GiftActionsProvider value={giftActions}><Scene /></GiftActionsProvider></ToastProvider>,
     );

@@ -8,9 +8,12 @@
  */
 import React, { useState } from 'react';
 import type { CardStyle } from '@cipherline/shared';
+import { Eraser, Paintbrush } from 'lucide-react';
 import { ClModal } from '../cl';
+import { DialogBody, DialogFooter, DialogHeader } from '../dialog/DialogFrame';
 import { ClButton } from '../ClButton';
 import { CardStyleEditor, type CardStyleLibraryApi } from './CardStyleEditor';
+import { t } from '../../i18n';
 
 export interface CardStyleDialogProps {
     open: boolean;
@@ -32,27 +35,25 @@ export const CardStyleDialog: React.FC<CardStyleDialogProps> = ({ open, initial,
     // opening starts from the message's current style.
     const [draft, setDraft] = useState<CardStyle | null>(initial);
     return (
-        <ClModal open={open} onClose={onClose} width={1040} label={title} cardClassName="cse-dialog">
-            <div className="cse-dialog-head">
-                <h3>{title}</h3>
-                <p>A card for posts that should stand apart: rules, announcements, events. It travels encrypted with this message only.</p>
-            </div>
-            <CardStyleEditor
-                value={draft}
-                onChange={setDraft}
-                previewText={previewText}
-                previewName={previewName}
-                previewFont={previewFont}
-                library={library}
-            />
-            <div className="cse-dialog-foot">
-                {initial && (
-                    <ClButton variant="ghost" size="sm" onClick={() => onApply(null)} className="cse-remove">Remove style</ClButton>
-                )}
-                <span style={{ flex: 1 }} />
-                <ClButton variant="ghost" size="sm" onClick={onClose}>Cancel</ClButton>
+        <ClModal open={open} onClose={onClose} width={1040} label={title} cardClassName="dlg-card cse-card">
+            <DialogHeader icon={<Paintbrush size={18} />} title={title}
+                subtitle={t('A card for posts that should stand apart: rules, announcements, events. It travels encrypted with this message only.')} />
+            <DialogBody className="cse-dialog-body">
+                <CardStyleEditor
+                    value={draft}
+                    onChange={setDraft}
+                    previewText={previewText}
+                    previewName={previewName}
+                    previewFont={previewFont}
+                    library={library}
+                />
+            </DialogBody>
+            <DialogFooter hint={initial ? (
+                <button type="button" className="dlg-foot-link cse-remove" onClick={() => onApply(null)}><Eraser size={14} aria-hidden="true" /> {t('Remove style')}</button>
+            ) : undefined}>
+                <ClButton variant="ghost" size="sm" onClick={onClose}>{t('Cancel')}</ClButton>
                 <ClButton size="sm" onClick={() => onApply(draft)} disabled={!draft && !initial}>{applyLabel}</ClButton>
-            </div>
+            </DialogFooter>
         </ClModal>
     );
 };

@@ -4,6 +4,7 @@
  * overlay shows the helper's encoder, resolution and encoded frame rate instead (see applyNativeToSenderHud).
  */
 import type { SenderHudStats } from './streamStatsHud';
+import { t } from '../i18n';
 
 export interface NativeLiveStats { encoder: string; width: number; height: number; fps: number; kbps: number; encMsP95: number }
 
@@ -13,7 +14,7 @@ export function getNativeShareLive(): NativeLiveStats | null { try { return prov
 
 /** "nvenc" -> "NVENC (native)". Unknown names are shown as given (length-limited upstream). */
 export function nativeEncoderLabel(name: string): string {
-    return name ? `${name.toUpperCase()} (native)` : 'native';
+    return name ? t('{name} (native)', { name: name.toUpperCase() }) : 'native';
 }
 
 /** Overlay the helper's numbers onto the sender stats of the stand-in track. Pure. With no live native share the stats pass through untouched. */

@@ -96,6 +96,10 @@
 :root[data-scheme="light"] .clb.dis .l1 { background: rgb(var(--cl-lume-deep-rgb) / .08); }
 :root[data-scheme="light"] .clb.dis .l2 { background: rgb(var(--cl-lume-deep-rgb) / .05); }
 :root[data-scheme="light"] .clb--ghost.dis .cap { background-color: var(--cl-sink); box-shadow: inset 0 0 0 1.5px var(--lt-line); color: var(--cl-muted); }
+/* A disabled red button stays red (a pale rose well, readable ink): "Apply and delete 5" must not read as a safe mint button before it is enabled. */
+:root[data-scheme="light"] .clb--danger.dis .cap { background-color: rgb(var(--cl-flash-rgb) / .08); box-shadow: inset 0 0 0 1.5px rgb(var(--cl-flash-rgb) / .3), inset 0 3px 7px rgb(var(--cl-flash-rgb) / .08); color: var(--cl-flash-text); }
+:root[data-scheme="light"] .clb--danger.dis .l1 { background: rgb(var(--cl-flash-rgb) / .1); }
+:root[data-scheme="light"] .clb--danger.dis .l2 { background: rgb(var(--cl-flash-rgb) / .06); }
 /* Tooltips */
 :root[data-scheme="light"] .clb .tip,
 :root[data-scheme="light"] .clb .tip2 {

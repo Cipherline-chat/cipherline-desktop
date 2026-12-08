@@ -2,6 +2,7 @@ import { PhoneOff } from 'lucide-react';
 import { ClButton, ClModal } from '../cl';
 import { DialogHeader, DialogBody, DialogFooter, DialogText } from '../dialog/DialogFrame';
 import { useModalExit } from '../../hooks/useModalExit';
+import { t } from '../../i18n';
 
 interface SoloKickDialogProps {
     onClose: () => void;
@@ -15,16 +16,16 @@ export const SoloKickDialog = ({ onClose }: SoloKickDialogProps) => {
             open={!closing}
             onClose={handleClose}
             width={420}
-            label="Call ended"
+            label={t('Call ended')}
             overlayStyle={{ zIndex: 10000 }}
             cardClassName="dlg-card dlg-card--confirm"
         >
-            <DialogHeader tone="danger" icon={<PhoneOff size={18} strokeWidth={2.2} />} title="Call ended" />
+            <DialogHeader tone="danger" icon={<PhoneOff size={18} strokeWidth={2.2} />} title={t('Call ended')} />
             <DialogBody>
-                <DialogText>You were removed from the call because you were alone for 15 minutes.</DialogText>
+                <DialogText>{t('You were removed from the call because you were alone for 15 minutes.')}</DialogText>
             </DialogBody>
             <DialogFooter>
-                <ClButton variant="primary" size="sm" onClick={handleClose}>Got it</ClButton>
+                <ClButton variant="primary" size="sm" onClick={handleClose}>{t('Got it')}</ClButton>
             </DialogFooter>
         </ClModal>
     );

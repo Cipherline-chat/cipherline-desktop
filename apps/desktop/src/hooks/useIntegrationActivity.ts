@@ -3,7 +3,7 @@ import type { GameDetail } from '../utils/richPresence';
 import { useArt } from './useIntegrations';
 import { useSteamCardEntry } from './useProfileRelations';
 import { steamNowPlayingTrusted } from '../utils/integrations/ownGameEnd';
-import { listeningDetail, SOURCE_LABEL, useListening } from '../utils/integrations/listening';
+import { listeningDetail, SOURCE_LABEL, useListening, coverFits } from '../utils/integrations/listening';
 import { activityLink } from '../utils/integrations/activityLinks';
 import { useListeningArt } from '../utils/integrations/listeningArt';
 import { useFriendCover } from '../utils/integrations/friendCover';
@@ -12,6 +12,7 @@ import { useReportOpen } from '../contexts/ReportOpenContext';
 import { useGameArt, useGameArtRecord } from './useGameArt';
 import { gameArtCache } from '../utils/gameArt';
 import type { GameGlyph } from '../utils/gameCatalog';
+import { t } from '../i18n';
 
 /**
  * What someone is doing right now, from every source the integrations know,
@@ -84,8 +85,8 @@ export function useIntegrationActivity({ userId, token, steamId, liveGame, liveG
     const game = useGameArt(!offline ? liveGame : null, { isSelf, token });
     const heard = useListening(offline ? null : userId);
     const friendArt = useListeningArt(heard && !heard.art && heard.kind === 'listening' ? userId : null, heard?.artRef);
-    // A friend's own Spotify cover, end-to-end encrypted (never your own record: you have `art`).
-    const sealed = useFriendCover(heard && !heard.art && heard.kind === 'listening' && heard.source === 'spotify' ? userId : null, heard?.coverId);
+    // A friend's own Spotify / SoundCloud cover, end-to-end encrypted (never your own record: you have `art`).
+    const sealed = useFriendCover(heard && !heard.art && coverFits(heard.kind, heard.source) ? userId : null, heard?.coverId);
     const openReport = useReportOpen();
 
     return useMemo(() => {
@@ -98,7 +99,7 @@ export function useIntegrationActivity({ userId, token, steamId, liveGame, liveG
             });
         } else if (steamNow) {
             out.push({
-                kind: 'playing', title: steamNow.name, detail: 'on Steam', source: 'steam', art: steamArt ?? steamRec?.cover ?? null, artShape: 'cover',
+                kind: 'playing', title: steamNow.name, detail: t('on Steam'), source: 'steam', art: steamArt ?? steamRec?.cover ?? null, artShape: 'cover',
                 url: steamNow.appId !== null ? `https://store.steampowered.com/app/${steamNow.appId}/` : null,
             });
         }
@@ -109,7 +110,7 @@ export function useIntegrationActivity({ userId, token, steamId, liveGame, liveG
                 kind: heard.kind,
                 title: heard.track,
                 // Watching: the channel / app ("Kurzgesagt · YouTube"), never "by".
-                detail: heard.kind === 'watching' ? listeningDetail(heard) : app ? `by ${heard.artist} on ${app}` : `by ${heard.artist}`,
+                detail: heard.kind === 'watching' ? listeningDetail(heard) : app ? t('by {artist} on {app}', { artist: heard.artist, app }) : t('by {artist}', { artist: heard.artist }),
                 source: heard.source,
                 art: heard.art ?? sealed?.url ?? friendArt ?? null,
                 progress: heard.durationMs ? { startedAt: heard.startedAt, durationMs: heard.durationMs } : null,

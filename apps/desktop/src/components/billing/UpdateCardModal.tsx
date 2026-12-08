@@ -34,6 +34,7 @@ import { ClModal } from '../cl';
 import { STRIPE_CARD_ONLY_ELEMENT_OPTIONS, STRIPE_FONTS } from './stripeAppearance';
 import { stripeAppearanceFor } from './stripeThemeAppearance';
 import { getTheme } from '../../theme/engine';
+import { t } from '../../i18n';
 
 export interface UpdateCardModalProps {
     open: boolean;
@@ -81,7 +82,7 @@ const CardForm: React.FC<{ onUpdated: () => void; onClose: () => void }> = ({ on
             return;
         }
         if (!setupIntent || setupIntent.status !== 'succeeded') {
-            setError('That card was not confirmed. Please try again.');
+            setError(t('That card was not confirmed. Please try again.'));
             setPhase('error');
             return;
         }
@@ -112,13 +113,11 @@ const CardForm: React.FC<{ onUpdated: () => void; onClose: () => void }> = ({ on
                     <AlertTriangle size={18} />
                 </div>
                 <div>
-                    <b style={{ fontSize: 15 }}>Your card was saved</b>
+                    <b style={{ fontSize: 15 }}>{t('Your card was saved')}</b>
                     <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--cl-muted)', lineHeight: 1.5 }}>
-                        We couldn't finish switching your renewals over to it just now. Reopen this
-                        page in a moment and it'll be sorted automatically — nothing to re-enter.
-                    </p>
+                        {t('We couldn\'t finish switching your renewals over to it just now. Reopen this page in a moment and it\'ll be sorted automatically — nothing to re-enter.')}</p>
                 </div>
-                <ClButton fullWidth onClick={onClose}>Done</ClButton>
+                <ClButton fullWidth onClick={onClose}>{t('Done')}</ClButton>
             </div>
         );
     }
@@ -133,20 +132,17 @@ const CardForm: React.FC<{ onUpdated: () => void; onClose: () => void }> = ({ on
             )}
             <div style={{ display: 'flex', gap: 8 }}>
                 <ClButton variant="ghost" type="button" onClick={onClose} disabled={phase === 'saving'}>
-                    Cancel
-                </ClButton>
+                    {t('Cancel')}</ClButton>
                 <ClButton
                     type="submit"
                     fullWidth
                     loading={phase === 'saving'}
                     disabled={!stripe || phase === 'saving'}
                 >
-                    Save card
-                </ClButton>
+                    {t('Save card')}</ClButton>
             </div>
             <p style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'var(--cl-faint)' }}>
-                <Lock size={11} /> Your card details go straight to Stripe — they never touch Cipherline.
-            </p>
+                <Lock size={11} /> {' '}{t('Your card details go straight to Stripe — they never touch Cipherline.')}</p>
         </form>
     );
 };
@@ -178,7 +174,7 @@ export const UpdateCardModal: React.FC<UpdateCardModalProps> = ({ open, onClose,
             } catch (err: unknown) {
                 if (cancelled) return;
                 const msg = (axios.isAxiosError(err) ? err.response?.data?.message : undefined)
-                    || "Couldn't start a card update. Please try again.";
+                    || t('Couldn\'t start a card update. Please try again.');
                 setLoadError(msg);
             }
         })();
@@ -191,7 +187,7 @@ export const UpdateCardModal: React.FC<UpdateCardModalProps> = ({ open, onClose,
             open={open}
             onClose={onClose}
             width={460}
-            label="Update payment method"
+            label={t('Update payment method')}
             // Stripe's iframe decides its own height, so this card is the one
             // we can't size ourselves — cap it and let it scroll.
             cardClassName="mcard--scroll"
@@ -200,10 +196,9 @@ export const UpdateCardModal: React.FC<UpdateCardModalProps> = ({ open, onClose,
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <span className="sd-tile" style={{ width: 38, height: 38 }}><CreditCard size={18} /></span>
                     <div>
-                        <b style={{ fontSize: 15.5 }}>Update payment method</b>
+                        <b style={{ fontSize: 15.5 }}>{t('Update payment method')}</b>
                         <p style={{ margin: '2px 0 0', fontSize: 12.5, color: 'var(--cl-muted)' }}>
-                            Your next renewal will use this card.
-                        </p>
+                            {t('Your next renewal will use this card.')}</p>
                     </div>
                 </div>
 
@@ -212,12 +207,12 @@ export const UpdateCardModal: React.FC<UpdateCardModalProps> = ({ open, onClose,
                         <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--cl-flash-text)', fontWeight: 600 }}>
                             {loadError}
                         </p>
-                        <ClButton variant="ghost" fullWidth onClick={onClose}>Close</ClButton>
+                        <ClButton variant="ghost" fullWidth onClick={onClose}>{t('Close')}</ClButton>
                     </div>
                 )}
 
                 {!loadError && (!clientSecret || !stripePromise) && (
-                    <p style={{ margin: 0, fontSize: 13, color: 'var(--cl-muted)' }}>Getting things ready…</p>
+                    <p style={{ margin: 0, fontSize: 13, color: 'var(--cl-muted)' }}>{t('Getting things ready…')}</p>
                 )}
 
                 {!loadError && clientSecret && stripePromise && (
@@ -230,8 +225,7 @@ export const UpdateCardModal: React.FC<UpdateCardModalProps> = ({ open, onClose,
                 )}
 
                 <p style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'var(--cl-faint)' }}>
-                    <ShieldCheck size={11} /> Encrypted end to end by Stripe. We only ever see the last four digits.
-                </p>
+                    <ShieldCheck size={11} /> {' '}{t('Encrypted end to end by Stripe. We only ever see the last four digits.')}</p>
             </div>
         </ClModal>
     );

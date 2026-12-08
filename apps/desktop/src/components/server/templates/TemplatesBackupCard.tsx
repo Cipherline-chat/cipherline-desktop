@@ -14,6 +14,7 @@ import { buildExport, NEVER_INCLUDED, type DeviceRules } from '../../../utils/bl
 import { bindRulesSession, openRulesRuntime } from '../../../utils/rules/rulesRegistry';
 import { ApplyTemplateDialog } from './ApplyTemplateDialog';
 import '../../../styles/templates.css';
+import { t, tDynamic, tx } from '../../../i18n';
 
 const sectionLabel = 'text-[11px] font-mono font-semibold uppercase tracking-widest text-cl-faint';
 
@@ -63,7 +64,7 @@ export const TemplatesBackupCard: React.FC<TemplatesCardProps> = ({ server, api,
             const described = await api.exportDescribed(server.server_id);
             const { doc, warnings, filename } = buildExport(described, await loadDeviceRules().catch(() => null), APP_VERSION);
             saveFile(filename, JSON.stringify(doc, null, 2));
-            toast.push({ kind: warnings.length ? 'warning' : 'success', message: warnings.length ? `Saved ${filename}. ${warnings[0]}` : `Saved ${filename}. It holds no members, messages, keys or word lists.` });
+            toast.push({ kind: warnings.length ? 'warning' : 'success', message: warnings.length ? t('Saved {filename}. {warning1}', { filename, warning1: warnings[0] }) : t('Saved {filename}. It holds no members, messages, keys or word lists.', { filename }) });
         } catch (e) { toast.push({ kind: 'error', message: describeFailure(e).message }); } finally { setBusy(null); }
     };
 
@@ -73,7 +74,7 @@ export const TemplatesBackupCard: React.FC<TemplatesCardProps> = ({ server, api,
         try {
             const out = await runSteps(pending);
             onPendingChange?.(out.pending);
-            toast.push({ kind: out.pending ? 'warning' : 'success', message: out.pending ? 'Some steps still couldn’t finish. Try again in a moment.' : 'Finished setting up.' });
+            toast.push({ kind: out.pending ? 'warning' : 'success', message: out.pending ? t('Some steps still couldn’t finish. Try again in a moment.') : t('Finished setting up.') });
         } finally { setBusy(null); }
     };
 
@@ -81,7 +82,7 @@ export const TemplatesBackupCard: React.FC<TemplatesCardProps> = ({ server, api,
         const row = undoing;
         setUndoing(null);
         if (!row) return;
-        try { await api.undo(server.server_id, row.id); toast.push({ kind: 'success', message: `Undone: ${row.title}.` }); reload(); }
+        try { await api.undo(server.server_id, row.id); toast.push({ kind: 'success', message: t('Undone: {rowTitle}.', { rowTitle: row.title }) }); reload(); }
         catch (e) { toast.push({ kind: 'error', message: describeFailure(e).message }); }
     };
 
@@ -91,41 +92,41 @@ export const TemplatesBackupCard: React.FC<TemplatesCardProps> = ({ server, api,
 
     return (
         <div className="dock-card rounded-[14px] border border-cl-border/40 bg-cl-surface/40 p-5" data-testid="templates-backup">
-            <p className={sectionLabel}>Templates and backup</p>
-            <p className="text-[12px] text-cl-faint mt-1">Start from a ready-made setup, or save yours as a file. Nothing is deleted when you apply one, and you can undo it for 7 days.</p>
+            <p className={sectionLabel}>{t('Templates and backup')}</p>
+            <p className="text-[12px] text-cl-faint mt-1">{t('Start from a ready-made setup, or save yours as a file. Nothing is deleted when you apply one, and you can undo it for 7 days.')}</p>
             {pendingCount > 0 && (
                 <div className="tpl-conflict" style={{ marginTop: 12 }} data-testid="tpl-finish">
-                    <div className="tpl-conflict-msg">Finish setting up: {pendingCount} step{pendingCount === 1 ? '' : 's'} from your last template {pendingCount === 1 ? 'is' : 'are'} still waiting{pending?.rules_to_publish ? ' (the message filters need this device to sign them)' : ''}.</div>
-                    <div className="tpl-choice" style={{ marginTop: 8 }}><button type="button" onClick={() => void retry()} disabled={busy === 'retry'}>{busy === 'retry' ? 'Working…' : 'Try again'}</button></div>
+                    <div className="tpl-conflict-msg">{(pending?.rules_to_publish ? t('{pendingCount, plural, one {Finish setting up: # step from your last template is still waiting (the message filters need this device to sign them).} other {Finish setting up: # steps from your last template are still waiting (the message filters need this device to sign them).}}', { pendingCount }) : t('{pendingCount, plural, one {Finish setting up: # step from your last template is still waiting.} other {Finish setting up: # steps from your last template are still waiting.}}', { pendingCount }))}</div>
+                    <div className="tpl-choice" style={{ marginTop: 8 }}><button type="button" onClick={() => void retry()} disabled={busy === 'retry'}>{(busy === 'retry' ? t('Working…') : t('Try again'))}</button></div>
                 </div>
             )}
             <div className="tpl-backup-actions">
-                <span data-testid="tpl-open-apply" style={{ display: 'contents' }}><ClButton size="sm" onClick={() => setDialog('apply')}><Layers size={14} aria-hidden="true" style={{ marginRight: 6 }} />Apply a template…</ClButton></span>
-                <span data-testid="tpl-export" style={{ display: 'contents' }}><ClButton size="sm" variant="ghost" onClick={() => void exportSetup()} loading={busy === 'export'}><Download size={14} aria-hidden="true" style={{ marginRight: 6 }} />Export setup</ClButton></span>
-                <span data-testid="tpl-import" style={{ display: 'contents' }}><ClButton size="sm" variant="ghost" onClick={() => setDialog('import')}><FileUp size={14} aria-hidden="true" style={{ marginRight: 6 }} />Import setup…</ClButton></span>
-                {onOpenBackups && <ClButton size="sm" variant="ghost" onClick={onOpenBackups}><RotateCcw size={14} aria-hidden="true" style={{ marginRight: 6 }} />Restore from backup…</ClButton>}
+                <span data-testid="tpl-open-apply" style={{ display: 'contents' }}><ClButton size="sm" onClick={() => setDialog('apply')}><Layers size={14} aria-hidden="true" style={{ marginRight: 6 }} />{t('Apply a template…')}</ClButton></span>
+                <span data-testid="tpl-export" style={{ display: 'contents' }}><ClButton size="sm" variant="ghost" onClick={() => void exportSetup()} loading={busy === 'export'}><Download size={14} aria-hidden="true" style={{ marginRight: 6 }} />{t('Export setup')}</ClButton></span>
+                <span data-testid="tpl-import" style={{ display: 'contents' }}><ClButton size="sm" variant="ghost" onClick={() => setDialog('import')}><FileUp size={14} aria-hidden="true" style={{ marginRight: 6 }} />{t('Import setup…')}</ClButton></span>
+                {onOpenBackups && <ClButton size="sm" variant="ghost" onClick={onOpenBackups}><RotateCcw size={14} aria-hidden="true" style={{ marginRight: 6 }} />{t('Restore from backup…')}</ClButton>}
             </div>
-            <button type="button" className="tpl-note" style={{ marginTop: 8, textDecoration: 'underline', background: 'none', cursor: 'pointer', padding: 0 }} aria-expanded={showNever} onClick={() => setShowNever((v) => !v)}>What an export never includes</button>
-            {showNever && <ul className="tpl-never">{NEVER_INCLUDED.map((n) => <li key={n}>{n}</li>)}</ul>}
+            <button type="button" className="tpl-note" style={{ marginTop: 8, textDecoration: 'underline', background: 'none', cursor: 'pointer', padding: 0 }} aria-expanded={showNever} onClick={() => setShowNever((v) => !v)}>{t('What an export never includes')}</button>
+            {showNever && <ul className="tpl-never">{NEVER_INCLUDED.map((n) => <li key={n}>{tDynamic(n)}</li>)}</ul>}
             {undoable.length > 0 && (
                 <div className="tpl-recent" data-testid="tpl-recent">
                     {undoable.map((r) => (
                         <div className="tpl-recent-row" key={r.id}>
-                            <span className="tpl-recent-text">Template applied: {r.title}<span className="tpl-recent-sub">{formatDateTime(new Date(r.created_at), undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · can be undone until {formatDateTime(new Date(r.undo_until), undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</span></span>
-                            {canUndo && <ClButton size="sm" variant="ghost" onClick={() => setUndoing(r)}><Undo2 size={14} aria-hidden="true" style={{ marginRight: 4 }} />Undo…</ClButton>}
+                            <span className="tpl-recent-text">{tx('Template applied: {rTitle}<span>{dateTime} · can be undone until {dateTime2}</span>', { rTitle: r.title, dateTime: formatDateTime(new Date(r.created_at), undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }), dateTime2: formatDateTime(new Date(r.undo_until), undefined, { year: 'numeric', month: 'short', day: 'numeric' }) }, { span: (chunks) => <span className="tpl-recent-sub">{chunks}</span> })}</span>
+                            {canUndo && <ClButton size="sm" variant="ghost" onClick={() => setUndoing(r)}><Undo2 size={14} aria-hidden="true" style={{ marginRight: 4 }} />{t('Undo…')}</ClButton>}
                         </div>
                     ))}
                 </div>
             )}
-            {live === 0 && capabilities && <div className="tpl-note" style={{ marginTop: 10 }}>Templates aren’t switched on for this server’s version of Cipherline yet. You can still export and import a setup file.</div>}
+            {live === 0 && capabilities && <div className="tpl-note" style={{ marginTop: 10 }}>{t('Templates aren’t switched on for this server’s version of Cipherline yet. You can still export and import a setup file.')}</div>}
             {dialog && (
                 <ApplyTemplateDialog openFilePicker={dialog === 'import'} server={server} api={api} capabilities={capabilities} runClientSteps={runSteps} onClose={() => { setDialog(false); reload(); }} onOpenBackups={onOpenBackups} onApplied={() => reload()} />
             )}
             <ClConfirm
                 open={!!undoing}
-                title={`Undo “${undoing?.title ?? ''}”?`}
-                message="The channels, roles and settings it added are removed (a channel people have already written in is kept), and what it changed goes back. Your own changes elsewhere stay."
-                confirmLabel="Undo template"
+                title={t('Undo “{value}”?', { value: undoing?.title ?? '' })}
+                message={t('The channels, roles and settings it added are removed (a channel people have already written in is kept), and what it changed goes back. Your own changes elsewhere stay.')}
+                confirmLabel={t('Undo template')}
                 danger
                 onConfirm={() => void confirmUndo()}
                 onClose={() => setUndoing(null)}

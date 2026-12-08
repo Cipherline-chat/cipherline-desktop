@@ -4,6 +4,7 @@ import { ClButton } from './ClButton';
 import { ClField, ClInput, ClModal } from './cl';
 import { DialogHeader, DialogBody, DialogFooter } from './dialog/DialogFrame';
 import { DialogForm, DialogStack } from './dialog/DialogExtras';
+import { t, tx } from '../i18n';
 
 /**
  * "Enter this backup's password" — the single restore confirmation.
@@ -89,26 +90,25 @@ export const RestorePasswordModal: React.FC<RestorePasswordModalProps> = ({
     const cancel = () => { if (!busy) onCancel(); };
 
     return (
-        <ClModal open={open && !hidden} onClose={cancel} width={440} closeOnOverlay={false} label="Restore backup" cardClassName="dlg-card dlg-tone-warn">
+        <ClModal open={open && !hidden} onClose={cancel} width={440} closeOnOverlay={false} label={t('Restore backup')} cardClassName="dlg-card dlg-tone-warn">
             <DialogHeader
                 icon={<AlertTriangle size={19} strokeWidth={2.2} />}
-                title="Restore backup?"
-                subtitle={<>This overwrites this device&rsquo;s messages and settings with the {source === 'drive' ? 'Google Drive' : 'selected file'} backup, then reloads.</>}
+                title={t('Restore backup?')}
+                subtitle={<>{(source === 'drive' ? t('This overwrites this device’s messages and settings with the Google Drive backup, then reloads.') : t('This overwrites this device’s messages and settings with the selected file backup, then reloads.'))}</>}
             />
             <DialogForm onSubmit={() => submit()}>
                 <DialogBody>
                     <DialogStack tight>
                         {source === 'local' && fileName ? (
                             <div className="dlg-help" style={{ wordBreak: 'break-all' }}>
-                                File: <span style={{ color: 'var(--cl-text)' }}>{fileName}</span>
+                                {tx('File: <span>{fileName}</span>', { fileName }, { span: (chunks) => <span style={{ color: 'var(--cl-text)' }}>{chunks}</span> })}
                             </div>
                         ) : null}
                         {useCurrent && currentPassword ? (
                             <div className="dlg-field">
-                                <div className="dlg-label"><span>Backup password</span></div>
+                                <div className="dlg-label"><span>{t('Backup password')}</span></div>
                                 <div id={`${id}-using`} className="dlg-copy" style={{ color: 'var(--cl-text)' }}>
-                                    Using your current backup password
-                                </div>
+                                    {t('Using your current backup password')}</div>
                                 <div>
                                     <button
                                         type="button"
@@ -117,12 +117,11 @@ export const RestorePasswordModal: React.FC<RestorePasswordModalProps> = ({
                                         disabled={busy}
                                         onClick={() => { setUseCurrent(false); onEdit?.(); requestAnimationFrame(() => inputRef.current?.focus()); }}
                                     >
-                                        Use a different password
-                                    </button>
+                                        {t('Use a different password')}</button>
                                 </div>
                             </div>
                         ) : (
-                            <ClField label="Backup password" htmlFor={id}>
+                            <ClField label={t('Backup password')} htmlFor={id}>
                                 <div style={{ position: 'relative' }}>
                                     <ClInput
                                         ref={inputRef}
@@ -141,7 +140,7 @@ export const RestorePasswordModal: React.FC<RestorePasswordModalProps> = ({
                                     <button
                                         type="button"
                                         onClick={() => setShow((s) => !s)}
-                                        aria-label={show ? 'Hide password' : 'Show password'}
+                                        aria-label={show ? t('Hide password') : t('Show password')}
                                         aria-pressed={show}
                                         style={{
                                             position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)',
@@ -156,8 +155,7 @@ export const RestorePasswordModal: React.FC<RestorePasswordModalProps> = ({
                             </ClField>
                         )}
                         <div id={`${id}-hint`} className="dlg-help">
-                            This is the password that was set when the backup was created — it may differ from your current backup password.
-                        </div>
+                            {t('This is the password that was set when the backup was created — it may differ from your current backup password.')}</div>
                         {currentPassword && !useCurrent && (
                             <div>
                                 <button
@@ -166,8 +164,7 @@ export const RestorePasswordModal: React.FC<RestorePasswordModalProps> = ({
                                     disabled={busy}
                                     onClick={() => { setUseCurrent(true); setValue(''); setShow(false); onEdit?.(); }}
                                 >
-                                    Use my current backup password
-                                </button>
+                                    {t('Use my current backup password')}</button>
                             </div>
                         )}
                         {/* Always in the DOM so assistive tech announces the text when it
@@ -178,11 +175,11 @@ export const RestorePasswordModal: React.FC<RestorePasswordModalProps> = ({
                     </DialogStack>
                 </DialogBody>
                 <DialogFooter hint={busy
-                    ? <span>{progressLabel || 'Restoring…'}</span>
-                    : <><Lock size={13} aria-hidden /> Decrypted on this device</>}
+                    ? <span>{progressLabel || t('Restoring…')}</span>
+                    : <><Lock size={13} aria-hidden /> {' '}{t('Decrypted on this device')}</>}
                 >
-                    <ClButton type="button" variant="ghost" size="sm" onClick={cancel} disabled={busy}>Cancel</ClButton>
-                    <ClButton type="submit" size="sm" loading={busy} disabled={!canSubmit}>Restore</ClButton>
+                    <ClButton type="button" variant="ghost" size="sm" onClick={cancel} disabled={busy}>{t('Cancel')}</ClButton>
+                    <ClButton type="submit" size="sm" loading={busy} disabled={!canSubmit}>{t('Restore')}</ClButton>
                 </DialogFooter>
             </DialogForm>
         </ClModal>

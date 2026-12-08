@@ -4,6 +4,7 @@
  * process reported a working hardware backend, and that hardware can sustain a worthwhile frame rate at the source size.
  * Everything else is the unchanged Chromium path. Pure so "no usable GPU = the normal path" is unit-tested.
  */
+import { t } from '../i18n';
 export interface NativeProbe {
     vaapi: boolean;
     nvenc: boolean;
@@ -29,19 +30,19 @@ export function decideShareBackend(input: {
     /** The frame rate being asked for; with probe.sustainedFps it sets the ceiling. */
     wantFps?: number;
 }): ShareBackendDecision {
-    if (!input.flagOn) return { path: 'chromium', reason: 'flag off' };
-    if (input.platform !== 'linux') return { path: 'chromium', reason: 'not linux' };
-    if (!input.probe) return { path: 'chromium', reason: 'no probe result' };
+    if (!input.flagOn) return { path: 'chromium', reason: t('flag off') };
+    if (input.platform !== 'linux') return { path: 'chromium', reason: t('not linux') };
+    if (!input.probe) return { path: 'chromium', reason: t('no probe result') };
     // NVENC first (the one Chromium cannot reach on Linux, and on a hybrid laptop the dGPU encodes regardless of which GPU draws the desktop);
     // otherwise VA-API (Intel iHD/i965, AMD radeonsi: the helper has already picked the node that passed its self-test).
     const backend: 'nvenc' | 'vaapi' | null = input.probe.nvenc ? 'nvenc' : input.probe.vaapi ? 'vaapi' : null;
-    if (!backend) return { path: 'chromium', reason: 'no native backend available' };
+    if (!backend) return { path: 'chromium', reason: t('no native backend available') };
     const want = input.wantFps;
     const sustained = input.probe.sustainedFps;
     if (typeof want === 'number' && want > 0 && typeof sustained === 'number' && sustained > 0) {
         const ceiling = Math.floor(sustained * NATIVE_SUSTAIN_FACTOR);
-        if (ceiling < NATIVE_MIN_FPS) return { path: 'chromium', reason: `${backend} too slow at this size (${sustained} fps sustained)` };
-        return { path: 'native', backend, reason: ceiling < want ? `${backend} available, fps lowered to what it sustains` : `${backend} available`, fps: Math.min(want, ceiling) };
+        if (ceiling < NATIVE_MIN_FPS) return { path: 'chromium', reason: t('{backend} too slow at this size ({sustained} fps sustained)', { backend, sustained }) };
+        return { path: 'native', backend, reason: ceiling < want ? t('{backend} available, fps lowered to what it sustains', { backend }) : t('{backend} available', { backend }), fps: Math.min(want, ceiling) };
     }
-    return { path: 'native', backend, reason: `${backend} available`, ...(typeof want === 'number' && want > 0 ? { fps: want } : {}) };
+    return { path: 'native', backend, reason: t('{backend} available', { backend }), ...(typeof want === 'number' && want > 0 ? { fps: want } : {}) };
 }

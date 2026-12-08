@@ -7,6 +7,7 @@
 
 // ── Art refs (mirrors apps/api/src/integrations/art.ts; artRef.test.ts reads it) ─
 
+import { msg, t, tDynamic } from '../../i18n';
 export const ART_REF_RE = /^(?:steam:([1-9]\d{0,9}):(?:capsule|header|portrait|icon:[0-9a-f]{40})|spotify:[iaf]:[0-9a-f]{40}|spotify:m:[0-9a-f]{160})$/;
 export const isArtRef = (v: unknown): v is string => typeof v === 'string' && v.length <= 180 && ART_REF_RE.test(v);
 
@@ -147,11 +148,11 @@ export function yearsSince(memberSince: string | null, now: Date = new Date()): 
     return months >= 0 ? Math.floor(months / 12) : null;
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS = [msg('Jan'), msg('Feb'), msg('Mar'), msg('Apr'), msg('May'), msg('Jun'), msg('Jul'), msg('Aug'), msg('Sep'), msg('Oct'), msg('Nov'), msg('Dec')];
 /** 'YYYY-MM' -> "Mar 2012". */
-export const formatMonth = (ym: string): string => `${MONTHS[Number(ym.slice(5, 7)) - 1] ?? ''} ${ym.slice(0, 4)}`.trim();
+export const formatMonth = (ym: string): string => `${tDynamic(MONTHS[Number(ym.slice(5, 7)) - 1]) ?? ''} ${ym.slice(0, 4)}`.trim();
 /** 'YYYY-MM-DD' -> "Oct 21". */
-export const formatDay = (d: string): string => `${MONTHS[Number(d.slice(5, 7)) - 1] ?? ''} ${Number(d.slice(8, 10))}`;
+export const formatDay = (d: string): string => `${tDynamic(MONTHS[Number(d.slice(5, 7)) - 1]) ?? ''} ${Number(d.slice(8, 10))}`;
 
 /**
  * Does this Steam activity hold at least one meaningful PUBLIC stat? The rule
@@ -174,29 +175,29 @@ export function steamHasShowcaseStats(a: SteamActivity): boolean {
 export const steamNeedsOwnerNotice = (a: SteamActivity): boolean => (a.private || a.gamesPrivate) && !steamHasShowcaseStats(a);
 
 /** How long Steam's answer can stay cached server-side (apps/api steam-data.service.ts STEAM_TTL: summary 60 s, library 6 h). */
-export const STEAM_PRIVACY_CACHE_NOTE = 'Changes to "My profile" show within about a minute; "Game details" can take up to 6 hours.';
+export const STEAM_PRIVACY_CACHE_NOTE = msg('Changes to "My profile" show within about a minute; "Game details" can take up to 6 hours.');
 
 /** What Steam is hiding, as one line; null when nothing is. */
 export function steamPrivacyText(a: SteamActivity, isSelf: boolean): string | null {
     if (a.private) {
         return isSelf
-            ? 'Your Steam profile is private, so only your level can show. In Steam, open your profile, Edit Profile > Privacy Settings, and set My profile to Public and Game details to Public.'
+            ? t('Your Steam profile is private, so only your level can show. In Steam, open your profile, Edit Profile > Privacy Settings, and set My profile to Public and Game details to Public.')
             : null;   // viewers are never told what someone's Steam hides (owner 2026-11-16)
     }
     if (a.gamesPrivate) {
         return isSelf
-            ? 'Your Steam game details are private, so games, hours and achievements cannot show. In Steam: Edit Profile > Privacy Settings > Game details: Public.'
+            ? t('Your Steam game details are private, so games, hours and achievements cannot show. In Steam: Edit Profile > Privacy Settings > Game details: Public.')
             : null;   // viewers are never told what someone's Steam hides (owner 2026-11-16)
     }
     if (isSelf && a.totalMinutes === 0 && (a.gameCount ?? 0) > 0) {
-        return 'Steam hides your playtime. In Steam: Edit Profile > Privacy Settings, untick "Always keep my total playtime private".';
+        return t('Steam hides your playtime. In Steam: Edit Profile > Privacy Settings, untick "Always keep my total playtime private".');
     }
     return null;
 }
 
 /** "1,840 h" for all-time totals (whole hours; under an hour reads in minutes). */
 export function formatHours(minutes: number): string {
-    return minutes < 60 ? `${minutes} min` : `${Math.round(minutes / 60).toLocaleString('en-US')} h`;
+    return minutes < 60 ? t('{minutes} min', { minutes }) : `${Math.round(minutes / 60).toLocaleString('en-US')} h`;
 }
 
 /** Steam's level ring colour bands (by tens; the hundreds repeat the cycle). Same order as Steam's own badges. */
@@ -207,7 +208,7 @@ export const steamLevelColor = (level: number): string => STEAM_LEVEL_BANDS[Math
 
 /** "12.5 h", "45 min", "1,204 h". */
 export function formatPlaytime(minutes: number): string {
-    if (minutes < 60) return `${minutes} min`;
+    if (minutes < 60) return t('{minutes} min', { minutes });
     const h = minutes / 60;
     return `${h < 10 ? (Math.round(h * 10) / 10).toLocaleString('en-US') : Math.round(h).toLocaleString('en-US')} h`;
 }

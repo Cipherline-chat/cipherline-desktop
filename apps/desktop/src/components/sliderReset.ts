@@ -1,8 +1,9 @@
 import { useClTooltip } from './cl/useClTooltip';
+import { msg, tDynamic } from '../i18n';
 
 /** The hover/focus hint on every slider that carries a `resetValue`. One string
  *  so the wording is identical everywhere (and the wiring test can find it). */
-export const SLIDER_RESET_HINT = 'Double-click to reset';
+export const SLIDER_RESET_HINT = msg('Double-click to reset');
 
 /**
  * The value a double-click puts the slider back to, or `null` when it should do
@@ -29,7 +30,7 @@ export function resolveSliderReset(
  * `hint.closeHint()` from your own onPointerDown, and render `hint.tip` beside it.
  */
 export function useSliderResetHint(enabled: boolean) {
-    const { anchorProps, tooltip, describedBy } = useClTooltip(enabled ? SLIDER_RESET_HINT : null);
+    const { anchorProps, tooltip, describedBy } = useClTooltip(enabled ? tDynamic(SLIDER_RESET_HINT) : null);
     const { ref, onPointerDown, ...handlers } = anchorProps;
     return { anchorRef: ref, closeHint: onPointerDown, handlers, tip: tooltip, describedBy };
 }

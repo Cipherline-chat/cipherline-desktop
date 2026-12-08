@@ -10,12 +10,13 @@ import { StickerImage } from './StickerImage';
 import { ExplicitGuard } from '../explicit/ExplicitMedia';
 import type { StickerRef } from '../../utils/stickers/wire';
 import type { ExplicitLabel } from '@cipherline/shared';
+import { t } from '../../i18n';
 
 export const StickerMessage: React.FC<{ sticker: StickerRef; token: string | null; size?: number; explicitLabel?: ExplicitLabel | null; explicitKey?: string | null }> = ({ sticker, token, size = STICKER_DISPLAY_PX, explicitLabel = null, explicitKey = null }) => (
     <div
         className="cl-sticker-msg mt-0.5 inline-flex"
         role="group"
-        aria-label={`Sticker: ${sticker.name}`}
+        aria-label={t('Sticker: {stickerName}', { stickerName: sticker.name })}
         data-sticker-source={sticker.source}
         style={{ width: size, height: size }}
     >

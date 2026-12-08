@@ -131,6 +131,8 @@ export interface NearDiag {
     sameSubnet?: boolean;
     dialAttempts: number;
     lanResult?: string;
+    /** With `lanResult: 'off_link'`: why no address the other device offered was on this computer's networks. */
+    offerShape?: 'none' | 'capped' | 'other_subnet' | 'not_private' | 'ipv6_only';
     lanFail?: NearCause;
     /** A word this build does not know reads as the generic ending: never assume it is one of `NearCause`. */
     cause?: NearCause | (string & {});

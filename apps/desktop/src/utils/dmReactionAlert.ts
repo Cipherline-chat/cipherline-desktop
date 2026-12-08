@@ -12,6 +12,7 @@
 
 import { cardPreviewText } from '../components/messageCard/cardPreviewText';
 import { toPlainText } from './messagePreviewText';
+import { voiceNotifText } from './voiceNote/surfaces';
 
 export type DmReactionConversationKind = 'dm' | 'group' | 'channel' | 'thread';
 
@@ -84,7 +85,7 @@ export function reactionTargetPreview(content: { type?: string; text?: string } 
     let raw: string;
     switch (content.type) {
         case 'text': raw = toPlainText(content.text ?? ''); break;
-        case 'attachment': raw = '📎 Attachment'; break;
+        case 'attachment': raw = voiceNotifText(content) ?? '📎 Attachment'; break;
         case 'klipy_gif': raw = 'GIF'; break;
         case 'safety_number': raw = '🔐 Shared their safety code'; break;
         case 'pro_gift': raw = '🎁 Sent you a gift'; break;

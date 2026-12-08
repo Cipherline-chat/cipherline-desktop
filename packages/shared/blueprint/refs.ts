@@ -2,11 +2,11 @@
 // Docs that the server runs (automations, role menus, mod config, rule definitions, onboarding) keep their normal shape; the fields that
 // hold a role or channel id hold a ref in a portable blueprint, and an id in the described form. `mapRefFields` converts between the two.
 
-export const REF_RE = /^[rkcami]:[a-z0-9][a-z0-9-]{0,63}$/;
+export const REF_RE = /^[rkcamid]:[a-z0-9][a-z0-9-]{0,63}$/;
 export const EVERYONE_REF = 'r:everyone';
-export type RefKind = 'role' | 'category' | 'channel' | 'automation' | 'menu' | 'card';
-const PREFIX: Record<string, RefKind> = { r: 'role', k: 'category', c: 'channel', a: 'automation', m: 'menu', i: 'card' };
-export const REF_PREFIX_OF: Record<RefKind, string> = { role: 'r', category: 'k', channel: 'c', automation: 'a', menu: 'm', card: 'i' };
+export type RefKind = 'role' | 'category' | 'channel' | 'automation' | 'menu' | 'card' | 'divider';
+const PREFIX: Record<string, RefKind> = { r: 'role', k: 'category', c: 'channel', a: 'automation', m: 'menu', i: 'card', d: 'divider' };
+export const REF_PREFIX_OF: Record<RefKind, string> = { role: 'r', category: 'k', channel: 'c', automation: 'a', menu: 'm', card: 'i', divider: 'd' };
 
 export const isRef = (v: unknown): v is string => typeof v === 'string' && REF_RE.test(v);
 export const refKind = (v: string): RefKind | null => PREFIX[v.slice(0, 1)] ?? null;
@@ -79,9 +79,13 @@ export function fakeUuid(ref: string): string {
     return `${a.slice(0, 8)}-${a.slice(8, 12)}-4${a.slice(13, 16)}-8${a.slice(17, 20)}-${a.slice(20, 32)}`;
 }
 
-/** A human-readable ref from a name: "Looking for group" -> "c:looking-for-group". */
+/**
+ * A human-readable ref from a name: "Looking for group" -> "c:looking-for-group".
+ * The first replace leaves at most ONE dash at each end, so the trims need no `-+` (a `-+$` there is polynomial on
+ * long dash runs: CodeQL js/polynomial-redos).
+ */
 export function refFromName(prefix: string, name: string, used: Set<string>): string {
-    const base = `${prefix}:${name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'item'}`;
+    const base = `${prefix}:${name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-/, '').replace(/-$/, '').slice(0, 40) || 'item'}`;
     let r = base, i = 2;
     while (used.has(r)) r = `${base}-${i++}`;
     used.add(r);

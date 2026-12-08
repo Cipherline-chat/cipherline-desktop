@@ -7,6 +7,7 @@ import {
     toPickerPeople, buildPickerSections, flattenSections, moveHighlight, pickerKeyIntent, toggleSelection,
     type PickerFriend, type PickerPerson, type PickerSection,
 } from '../../utils/peoplePicker';
+import { t } from '../../i18n';
 
 /**
  * Multi-select people picker for dialogs that choose MEMBERS for a group
@@ -69,7 +70,7 @@ export const MemberPicker: React.FC<{
         if (offered.length === 0) return [];
         const sorted = [...offered].sort((a, b) =>
             a.username.localeCompare(b.username, undefined, { sensitivity: 'base' }) || a.user_id.localeCompare(b.user_id));
-        return [{ key: 'results', label: 'Friends', people: sorted }];
+        return [{ key: 'results', label: t('Friends'), people: sorted }];
     }, [offered, search]);
     const ordered = useMemo(() => flattenSections(sections), [sections]);
     const orderedIds = useMemo(() => ordered.map(p => p.user_id), [ordered]);
@@ -134,16 +135,16 @@ export const MemberPicker: React.FC<{
         <PickerEmptyState
             tone="error"
             icon={<WifiOff size={24} />}
-            title="Couldn't load your friends"
-            body="Check your connection, then try again."
-            action={onRetry ? <ClButton variant="ghost" size="sm" onClick={onRetry}>Try again</ClButton> : undefined}
+            title={t('Couldn\'t load your friends')}
+            body={t('Check your connection, then try again.')}
+            action={onRetry ? <ClButton variant="ghost" size="sm" onClick={onRetry}>{t('Try again')}</ClButton> : undefined}
         />
     );
     else if (people.length === 0) placeholderNode = (
         <PickerEmptyState icon={<Users size={24} />} title={emptyTitle} body={emptyBody} />
     );
     else if (ordered.length === 0) placeholderNode = (
-        <PickerEmptyState icon={<SearchX size={24} />} title={<>No friends match “{search.trim()}”</>} body="Check the spelling." />
+        <PickerEmptyState icon={<SearchX size={24} />} title={<>{t('No friends match “{search}”', { search: search.trim() })}</>} body={t('Check the spelling.')} />
     );
 
     const activeDescendant = !placeholderNode && highlightedId && orderedIds.includes(highlightedId) ? optionId(highlightedId) : undefined;
@@ -167,11 +168,10 @@ export const MemberPicker: React.FC<{
                 disabled={disabled}
             />
             <span id={hintId} className="sr-only">
-                Up and down arrows move through your friends. Enter or Space with an empty search selects the highlighted person. Backspace removes the last selected person.
-            </span>
+                {t('Up and down arrows move through your friends. Enter or Space with an empty search selects the highlighted person. Backspace removes the last selected person.')}</span>
             <PeopleListbox
                 id={listboxId}
-                label="Friends"
+                label={t('Friends')}
                 sections={sections}
                 highlightedId={highlightedId}
                 scrollSignal={scrollSignal}

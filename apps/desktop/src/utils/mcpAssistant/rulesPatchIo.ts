@@ -14,6 +14,7 @@ import { publishRuleSet } from '../rules/rulesPublish';
 import { getRulesEngine, getRulesSession, openRulesRuntime, policyCrypto, publishIoFor } from '../rules/rulesRegistry';
 import { applyRulesPatch, type RulesPatch } from './batch';
 import type { RulesState } from './batchOps';
+import { t } from '../../i18n';
 
 /** FNV-1a (64-bit, hex): a change detector for "did the filters change while the user was reviewing", not a security hash. */
 export function fnv1a64(s: string): string {
@@ -44,9 +45,9 @@ export async function readRulesState(serverId: string): Promise<RulesState | nul
 
 export async function publishRulesPatch(serverId: string, patch: RulesPatch): Promise<{ ok: true } | { ok: false; message: string }> {
     const session = getRulesSession();
-    if (!session) return { ok: false, message: 'Sign in again to publish the filters.' };
+    if (!session) return { ok: false, message: t('Sign in again to publish the filters.') };
     const r = await readAll(serverId);
-    if (!r) return { ok: false, message: 'The filters could not be read on this device yet.' };
+    if (!r) return { ok: false, message: t('The filters could not be read on this device yet.') };
     const engine = await getRulesEngine();
     const head = r.doc ? { version: r.doc.version, hash: engine.contentHash(r.doc) } : { version: 0, hash: null as string | null };
     const next = applyRulesPatch(r.read.state, patch);

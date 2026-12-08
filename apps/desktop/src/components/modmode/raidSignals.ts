@@ -25,9 +25,10 @@
  * held for 60 s (smoothThreat), so the badge does not flicker between waves.
  */
 
+import * as i18n from '../../i18n';
 export type AgeBucket = 'lt1h' | 'lt1d' | 'lt30d' | 'older';
 export const AGE_BUCKETS: readonly AgeBucket[] = ['lt1h', 'lt1d', 'lt30d', 'older'];
-export const AGE_LABEL: Record<AgeBucket, string> = { lt1h: 'Under 1 hour', lt1d: 'Under 1 day', lt30d: 'Under 30 days', older: '30 days or more' };
+export const AGE_LABEL: Record<AgeBucket, string> = { get lt1h() { return i18n.t('Under 1 hour'); }, get lt1d() { return i18n.t('Under 1 day'); }, get lt30d() { return i18n.t('Under 30 days'); }, get older() { return i18n.t('30 days or more'); } };
 export const AGE_SHORT: Record<AgeBucket, string> = { lt1h: '<1h', lt1d: '<1d', lt30d: '<30d', older: 'older' };
 
 const HOUR = 3_600_000;
@@ -188,7 +189,7 @@ export type PhraseMatcher = { ok: true; test: (text: string) => boolean } | { ok
  */
 export function phraseMatcher(raw: string): PhraseMatcher {
     const p = normalizeText(raw);
-    if (p.replace(/\s/g, '').length < PHRASE_MIN) return { ok: false, error: `Type at least ${PHRASE_MIN} characters.` };
+    if (p.replace(/\s/g, '').length < PHRASE_MIN) return { ok: false, error: i18n.t('Type at least {PHRASE_MIN} characters.', { PHRASE_MIN }) };
     const body = p.split(' ').map(escapeRe).join('\\s+');
     const re = new RegExp(`(?:^|[^\\p{L}\\p{N}_])${body}(?=$|[^\\p{L}\\p{N}_])`, 'u');
     return { ok: true, test: (text: string) => re.test(normalizeText(text)) };
@@ -404,16 +405,16 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 export function threatLevel(s: RaidSignals): Threat {
     const reasons: ThreatReason[] = [];
     const raidJ = raidJoinThreshold(s.memberCount), elevJ = elevatedJoinThreshold(s.memberCount);
-    if (s.joinsPerMin >= raidJ) reasons.push({ key: 'joins', label: `${s.joinsPerMin} joins in the last minute (raid line ${raidJ})`, points: 5 });
-    else if (s.joinsPerMin >= elevJ) reasons.push({ key: 'joins', label: `${s.joinsPerMin} joins in the last minute (busy line ${elevJ})`, points: 2 });
-    if (s.joins10m >= THREAT.newShareHighMin && s.newShare >= THREAT.newShareHigh) reasons.push({ key: 'new', label: `${pct(s.newShare)} of ${s.joins10m} recent joins are accounts under a day old`, points: 2 });
-    else if (s.joins10m >= THREAT.newShareMidMin && s.newShare >= THREAT.newShareMid) reasons.push({ key: 'new', label: `${pct(s.newShare)} of ${s.joins10m} recent joins are accounts under a day old`, points: 1 });
-    if (s.copyPasteAccounts >= THREAT.copyPasteRaid) reasons.push({ key: 'copy', label: `${s.copyPasteAccounts} accounts posting the same text`, points: 5 });
-    else if (s.copyPasteAccounts >= THREAT.copyPasteElevated) reasons.push({ key: 'copy', label: `${s.copyPasteAccounts} accounts posting the same text`, points: 2 });
-    if (s.ghostPings10m >= THREAT.ghostHigh) reasons.push({ key: 'ghost', label: `${s.ghostPings10m} ghost pings in 10 minutes`, points: 2 });
-    else if (s.ghostPings10m >= THREAT.ghostMid) reasons.push({ key: 'ghost', label: `${s.ghostPings10m} ghost pings in 10 minutes`, points: 1 });
-    if (s.msgsPerSec >= THREAT.msgsHigh) reasons.push({ key: 'rate', label: `${s.msgsPerSec.toFixed(1)} messages a second`, points: 2 });
-    else if (s.msgsPerSec >= THREAT.msgsMid) reasons.push({ key: 'rate', label: `${s.msgsPerSec.toFixed(1)} messages a second`, points: 1 });
+    if (s.joinsPerMin >= raidJ) reasons.push({ key: 'joins', label: i18n.t('{joinsPerMin} joins in the last minute (raid line {raidJ})', { joinsPerMin: s.joinsPerMin, raidJ }), points: 5 });
+    else if (s.joinsPerMin >= elevJ) reasons.push({ key: 'joins', label: i18n.t('{joinsPerMin} joins in the last minute (busy line {elevJ})', { joinsPerMin: s.joinsPerMin, elevJ }), points: 2 });
+    if (s.joins10m >= THREAT.newShareHighMin && s.newShare >= THREAT.newShareHigh) reasons.push({ key: 'new', label: i18n.t('{newShare} of {joins10m} recent joins are accounts under a day old', { newShare: pct(s.newShare), joins10m: s.joins10m }), points: 2 });
+    else if (s.joins10m >= THREAT.newShareMidMin && s.newShare >= THREAT.newShareMid) reasons.push({ key: 'new', label: i18n.t('{newShare} of {joins10m} recent joins are accounts under a day old', { newShare: pct(s.newShare), joins10m: s.joins10m }), points: 1 });
+    if (s.copyPasteAccounts >= THREAT.copyPasteRaid) reasons.push({ key: 'copy', label: i18n.t('{copyPasteAccounts} accounts posting the same text', { copyPasteAccounts: s.copyPasteAccounts }), points: 5 });
+    else if (s.copyPasteAccounts >= THREAT.copyPasteElevated) reasons.push({ key: 'copy', label: i18n.t('{copyPasteAccounts} accounts posting the same text', { copyPasteAccounts: s.copyPasteAccounts }), points: 2 });
+    if (s.ghostPings10m >= THREAT.ghostHigh) reasons.push({ key: 'ghost', label: i18n.t('{ghostPings10m} ghost pings in 10 minutes', { ghostPings10m: s.ghostPings10m }), points: 2 });
+    else if (s.ghostPings10m >= THREAT.ghostMid) reasons.push({ key: 'ghost', label: i18n.t('{ghostPings10m} ghost pings in 10 minutes', { ghostPings10m: s.ghostPings10m }), points: 1 });
+    if (s.msgsPerSec >= THREAT.msgsHigh) reasons.push({ key: 'rate', label: i18n.t('{msgsPerSec} messages a second', { msgsPerSec: s.msgsPerSec.toFixed(1) }), points: 2 });
+    else if (s.msgsPerSec >= THREAT.msgsMid) reasons.push({ key: 'rate', label: i18n.t('{msgsPerSec} messages a second', { msgsPerSec: s.msgsPerSec.toFixed(1) }), points: 1 });
     const score = reasons.reduce((a, r) => a + r.points, 0);
     const level: ThreatLevel = score >= THREAT.raidScore ? 'RAID' : score >= THREAT.elevatedScore ? 'ELEVATED' : 'CALM';
     return { level, score, reasons: reasons.sort((a, b) => b.points - a.points) };
@@ -449,18 +450,18 @@ export interface Standout { key: 'age' | 'wave' | 'copy' | 'ghost' | 'kicked' | 
 export function standoutReasons(userId: string, ctx: StandoutCtx): Standout[] {
     const out: Standout[] = [];
     const f = ctx.facts.get(userId);
-    if (f?.age === 'lt1h') out.push({ key: 'age', label: 'Account is under an hour old', strong: true });
-    else if (f?.age === 'lt1d') out.push({ key: 'age', label: 'Account is under a day old', strong: true });
-    else if (f?.age === 'lt30d') out.push({ key: 'age', label: 'Account is under 30 days old', strong: false });
+    if (f?.age === 'lt1h') out.push({ key: 'age', label: i18n.t('Account is under an hour old'), strong: true });
+    else if (f?.age === 'lt1d') out.push({ key: 'age', label: i18n.t('Account is under a day old'), strong: true });
+    else if (f?.age === 'lt30d') out.push({ key: 'age', label: i18n.t('Account is under 30 days old'), strong: false });
     const wave = inJoinWave(userId, ctx.joins);
-    if (wave.inWave) out.push({ key: 'wave', label: `Joined in a wave of ${wave.size} accounts within a minute`, strong: true });
+    if (wave.inWave) out.push({ key: 'wave', label: i18n.t('Joined in a wave of {count} accounts within a minute', { count: wave.size }), strong: true });
     const g = ctx.groups.find(x => x.userIds.includes(userId) && x.userIds.length >= 2);
-    if (g) out.push({ key: 'copy', label: `Posted the same text as ${g.userIds.length - 1} other account${g.userIds.length === 2 ? '' : 's'}`, strong: g.userIds.length >= THREAT.copyPasteElevated });
+    if (g) out.push({ key: 'copy', label: (g.userIds.length === 2 ? i18n.t('Posted the same text as {value} other account', { value: g.userIds.length - 1 }) : i18n.t('Posted the same text as {value} other accounts', { value: g.userIds.length - 1 })), strong: g.userIds.length >= THREAT.copyPasteElevated });
     const ghosts = ctx.messages.filter(m => m.userId === userId && m.ghostPing).length;
-    if (ghosts) out.push({ key: 'ghost', label: `${ghosts} ghost ping${ghosts === 1 ? '' : 's'} (mention deleted within 5 s)`, strong: true });
-    if ((f?.kicks24h ?? 0) > 0) out.push({ key: 'kicked', label: `Kicked ${f!.kicks24h}x today and came back`, strong: true });
-    if (ctx.watchedCoPosting?.has(userId)) out.push({ key: 'watched', label: 'From a wave you are watching, posting with the others', strong: true });
-    if (f?.left) out.push({ key: 'left', label: 'Left the server', strong: false });
+    if (ghosts) out.push({ key: 'ghost', label: i18n.t('{ghosts, plural, one {# ghost ping (mention deleted within 5 s)} other {# ghost pings (mention deleted within 5 s)}}', { ghosts }), strong: true });
+    if ((f?.kicks24h ?? 0) > 0) out.push({ key: 'kicked', label: i18n.t('Kicked {kicks24h}x today and came back', { kicks24h: f!.kicks24h }), strong: true });
+    if (ctx.watchedCoPosting?.has(userId)) out.push({ key: 'watched', label: i18n.t('From a wave you are watching, posting with the others'), strong: true });
+    if (f?.left) out.push({ key: 'left', label: i18n.t('Left the server'), strong: false });
     return out.sort((a, b) => Number(b.strong) - Number(a.strong));
 }
 

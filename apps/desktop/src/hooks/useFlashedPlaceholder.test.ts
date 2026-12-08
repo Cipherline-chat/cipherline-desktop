@@ -10,7 +10,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { readFileSync } from 'node:fs';
+import { readEn } from '../test-support/enSource';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { useFlashedPlaceholder } from './useFlashedPlaceholder';
@@ -126,7 +126,7 @@ describe('useFlashedPlaceholder', () => {
 });
 
 describe('ChatPane wiring', () => {
-    const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../components/ChatPane.tsx'), 'utf8');
+    const src = readEn(join(dirname(fileURLToPath(import.meta.url)), '../components/ChatPane.tsx'));
 
     it('never mutates the textarea placeholder attribute by hand', () => {
         expect(src).not.toMatch(/setAttribute\(\s*['"]placeholder['"]/);

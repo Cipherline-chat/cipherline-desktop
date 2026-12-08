@@ -23,10 +23,24 @@
  */
 
 let hasActiveCall = false;
+const listeners = new Set<() => void>();
 
 /** Written by Dashboard.tsx's single call-state-sync effect. */
 export function setHasActiveCall(active: boolean): void {
+    if (hasActiveCall === active) return;
     hasActiveCall = active;
+    for (const l of listeners) l();
+}
+
+/**
+ * For React readers (`useSyncExternalStore(subscribeActiveCall, getHasActiveCall)`):
+ * the composer's voice-note button is off while this device is in any call
+ * (DM call, voice channel, huddle), including in a server channel's ChatPane,
+ * which is handed `activeCall={null}`.
+ */
+export function subscribeActiveCall(l: () => void): () => void {
+    listeners.add(l);
+    return () => { listeners.delete(l); };
 }
 
 /** Read synchronously wherever a decision needs the current call state. */

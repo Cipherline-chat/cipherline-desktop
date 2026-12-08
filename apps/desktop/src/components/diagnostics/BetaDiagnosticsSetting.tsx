@@ -3,6 +3,7 @@ import { ClToggle } from '../cl';
 import { betaReporter } from '../../utils/betaDiagnostics/reporter';
 import { setBetaDiagEnabled, useBetaDiagEnabled } from '../../utils/betaDiagnostics/settings';
 import './betaDiagnostics.css';
+import { t } from '../../i18n';
 
 const subscribeState = (cb: () => void) => betaReporter.subscribe(cb);
 const readServerEnabled = () => betaReporter.getState().serverEnabled;
@@ -22,18 +23,16 @@ export const BetaDiagnosticsSetting: React.FC<{ userId: string | null; serverEna
     return (
         <div className="sd-row mt-3" style={{ borderTop: 'none' }}>
             <div className="sd-rl">
-                <b id="bd-setting-label">Share early access diagnostics</b>
+                <b id="bd-setting-label">{t('Share early access diagnostics')}</b>
                 <span className="bd-setting-sub">
-                    During early access, automatically send failure reports (scrubbed codes and counts), your hardware
-                    profile and call-quality numbers. Never message content, names or who you talk to. Deleted after 30 days.
-                </span>
+                    {t('During early access, automatically send failure reports (scrubbed codes and counts), your hardware profile and call-quality numbers. Never message content, names or who you talk to. Deleted after 30 days.')}</span>
             </div>
             <div className="sd-rc">
                 <ClToggle
                     checked={on}
                     onChange={v => setBetaDiagEnabled(userId, v)}
                     disabled={!userId}
-                    aria-label="Share early access diagnostics"
+                    aria-label={t('Share early access diagnostics')}
                 />
             </div>
         </div>

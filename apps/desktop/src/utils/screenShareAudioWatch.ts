@@ -144,6 +144,8 @@ export function reconcileShareAudioSubscriptions(
     participants: Iterable<ShareAudioParticipantLike>,
     watched: ReadonlySet<string>,
     localIdentity?: string,
+    /** E2EE gate: a share-audio publication this rejects is never received, watched or not (utils/remoteTrackTrust.ts). */
+    isTrusted?: (identity: string, pub: unknown) => boolean,
 ): ShareAudioReconcileResult {
     const result: ShareAudioReconcileResult = { subscribed: [], unsubscribed: [] };
     for (const p of participants) {
@@ -152,9 +154,10 @@ export function reconcileShareAudioSubscriptions(
         for (const other of p.trackPublications?.values() ?? []) {
             if (isShareAudioPublication(other)) candidates.add(other);
         }
-        const want = wantsShareAudio(p.identity, watched, localIdentity);
+        const wantAny = wantsShareAudio(p.identity, watched, localIdentity);
         for (const c of candidates) {
             const pub = asPublication(c);
+            const want = wantAny && (!isTrusted || !pub || isTrusted(p.identity, c));
             if (!pub || pub.isDesired === want) continue;
             try {
                 pub.setSubscribed(want);
@@ -204,9 +207,10 @@ export interface ShareAudioRoomLike {
 export function attachShareAudioReconciler(
     room: ShareAudioRoomLike,
     getWatched: () => ReadonlySet<string>,
+    isTrusted?: (identity: string, pub: unknown) => boolean,
 ): () => void {
     const run = () => {
-        reconcileShareAudioSubscriptions(room.remoteParticipants.values(), getWatched(), room.localParticipant?.identity);
+        reconcileShareAudioSubscriptions(room.remoteParticipants.values(), getWatched(), room.localParticipant?.identity, isTrusted);
     };
     for (const ev of SHARE_AUDIO_RECONCILE_EVENTS) room.on(ev, run);
     run();

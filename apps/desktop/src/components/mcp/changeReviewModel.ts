@@ -8,12 +8,16 @@
  */
 import type { Op, Plan } from '@cipherline/shared';
 import { PART_COPY, reviewModel, reviewSummary, type ReviewModel } from '../../utils/blueprint/templateApplyModel';
+import { buildChangeTree, readStructure, readTarget, withLiveLayout, type LiveLayout, type ChangeTree, type TreeDirectRow, type TreeStructure } from '../../utils/blueprint/changeTree';
 import { BATCH_GROUPS, isBatchGroup, type BatchGroup } from '../../utils/mcpAssistant/batch';
 import type { McpReview } from '../../utils/mcpAssistant/types';
+import { t } from '../../i18n';
 
 export const APPLY_DELAY_MS = 1000;
 
 export interface ReviewFilterRow { text: string; kind: 'add' | 'change' | 'remove'; red: boolean }
+/** One edit, delete or member action (utils/mcpAssistant/directOps.ts `DirectRow`): the CURRENT names, never the assistant's words. Red rows are also in `dangerous` (they need a tick). */
+export interface ReviewDirectRow { key: string; kind: 'edit' | 'delete' | 'member'; text: string; lines: string[]; red: boolean; target?: TreeDirectRow['target'] }
 export interface ReviewSummaryView { chips: string[]; protection: string; channels: string[]; roles: string[]; filters: string[]; steps: string[] }
 export interface ChangeReviewView {
     id: string;
@@ -31,9 +35,14 @@ export interface ChangeReviewView {
     filters: ReviewFilterRow[];
     words: { added: string[]; removed: string[]; totalAfter: number; mode: 'add' | 'replace' } | null;
     lockdown: { action: 'start' | 'end'; text: string } | null;
+    /** Edits, deletes and member actions, in the order they will run (after the structure, before the device steps). Empty for a payload that has none. */
+    direct: ReviewDirectRow[];
     dangerous: string[];
     warnings: string[];
     changes: number;
+    /** The server's structure now, and the one the change set describes: the tree's context (display only, never what is applied). */
+    current: TreeStructure | null;
+    desired: TreeStructure | null;
     /** The raw dry-run plan, kept so a left-out group can be taken out of the diff that is shown. */
     rawPlan: Plan | null;
     /** The group each `dangerous` entry belongs to (same order), or null when the payload did not say (then it is always required). */
@@ -54,7 +63,7 @@ const str = (v: unknown, max = 300): string | null => (typeof v === 'string' ? v
 export function viewOf(r: McpReview): ChangeReviewView {
     const p = rec(r.payload);
     const plan = p.plan && typeof p.plan === 'object' && Array.isArray((p.plan as Plan).ops) ? (p.plan as Plan) : null;
-    const title = str(p.title, 160) ?? 'Changes proposed by an AI assistant';
+    const title = str(p.title, 160) ?? t('Changes proposed by an AI assistant');
     const model = plan ? reviewModel(plan, title) : null;
     const s = p.summary && typeof p.summary === 'object' && !Array.isArray(p.summary) ? rec(p.summary) : null;
     const summary: ReviewSummaryView | null = s ? {
@@ -71,6 +80,14 @@ export function viewOf(r: McpReview): ChangeReviewView {
         const kind: ReviewFilterRow['kind'] | null = o.kind === 'add' || o.kind === 'change' || o.kind === 'remove' ? o.kind : null;
         return text && kind ? [{ text, kind, red: o.red === true }] : [];
     }).slice(0, 50);
+    const direct: ReviewDirectRow[] = arr(p.direct).flatMap((x) => {
+        const o = rec(x);
+        const key = str(o.key, 120);
+        const text = str(o.text, 400);
+        const kind: ReviewDirectRow['kind'] | null = o.kind === 'edit' || o.kind === 'delete' || o.kind === 'member' ? o.kind : null;
+        const target = readTarget(o.target);
+        return key && text && kind ? [{ key, kind, text, lines: strs(o.lines, 12).map((l) => l.slice(0, 300)), red: o.red === true || kind !== 'edit', ...(target ? { target } : {}) }] : [];
+    }).slice(0, 300);
     const w = p.words && typeof p.words === 'object' && !Array.isArray(p.words) ? rec(p.words) : null;
     const lk = p.lockdown && typeof p.lockdown === 'object' && !Array.isArray(p.lockdown) ? rec(p.lockdown) : null;
     const changes = typeof p.changes === 'number' && Number.isFinite(p.changes) ? Math.max(0, Math.floor(p.changes)) : (model ? model.adds.length + model.changes.length : 0);
@@ -81,11 +98,12 @@ export function viewOf(r: McpReview): ChangeReviewView {
         id: r.change_set_id, fingerprint: r.fingerprint, client: r.client, code: r.code, serverName, newServerName, title, note: r.note,
         canApply: p.can_apply === true, problems: strs(p.problems, 40), plan: model, summary, filters,
         words: w ? { added: strs(w.added, 1000), removed: strs(w.removed, 1000), totalAfter: typeof w.total_after === 'number' ? w.total_after : 0, mode: w.mode === 'replace' ? 'replace' : 'add' } : null,
-        lockdown: lk && (lk.action === 'start' || lk.action === 'end') ? { action: lk.action, text: str(lk.text, 80) ?? '' } : null,
+        lockdown: lk && (lk.action === 'start' || lk.action === 'end') ? { action: lk.action, text: str(lk.text, 80) ?? '' } : null, direct,
         dangerous: strs(p.dangerous, 30), warnings: strs(p.warnings, 20), changes, rawPlan: plan,
+        current: readStructure(p.current_structure), desired: readStructure(p.desired_structure),
         dangerousGroups: dangerousGroupsOf(p),
-        groups: groupsOf(p, plan, filters, lk, r.new_server),
-        headline: `${r.client} wants to make ${changes} change${changes === 1 ? '' : 's'} to ${where}`,
+        groups: groupsOf(p, plan, filters, lk, r.new_server, direct.length),
+        headline: t('{changes, plural, one {{client} wants to make # change to {where}} other {{client} wants to make # changes to {where}}}', { client: r.client, where, changes }),
         summaryLine: model ? reviewSummary(model) : '',
         replanned: r.replanned, expiresAt: r.expires_at,
     };
@@ -101,12 +119,12 @@ export interface ApplyGate {
 
 /** Why Apply is disabled right now (shown as the footer hint), or null when it may be pressed. */
 export function applyBlockedReason(v: ChangeReviewView, g: ApplyGate): string | null {
-    if (g.busy) return 'Working…';
-    if (!v.canApply) return 'This can’t be applied as it is.';
-    if (g.visibleForMs < APPLY_DELAY_MS) return 'Take a moment to read it.';
-    if (!g.focused) return 'Click this window to continue.';
+    if (g.busy) return t('Working…');
+    if (!v.canApply) return t('This can’t be applied as it is.');
+    if (g.visibleForMs < APPLY_DELAY_MS) return t('Take a moment to read it.');
+    if (!g.focused) return t('Click this window to continue.');
     const need = g.required ?? v.dangerous.length;
-    if (g.ticked < need) return `Tick the ${need - g.ticked} red item${need - g.ticked === 1 ? '' : 's'} to confirm you have read them.`;
+    if (g.ticked < need) return t('{count, plural, one {# change needs your OK: tick it, or tick “Approve all changes”.} other {# changes need your OK: tick them, or tick “Approve all changes”.}}', { count: need - g.ticked });
     return null;
 }
 
@@ -124,15 +142,18 @@ export type ReviewGroupId = BatchGroup;
 export interface ReviewGroup { id: ReviewGroupId; label: string; hint: string; changes: number; red: number }
 
 const DEVICE_COPY: Record<'filters' | 'lockdown', { label: string; hint: string }> = {
-    filters: { label: 'Message filters and blocked words', hint: 'Filters every member’s app checks, and any words the assistant added. This device signs them.' },
-    lockdown: { label: 'Lockdown', hint: 'Starts or ends a lockdown right after everything else.' },
+    filters: { get label() { return t('Message filters and blocked words'); }, get hint() { return t('Filters every member’s app checks, and any words the assistant added. This device signs them.'); } },
+    lockdown: { get label() { return t('Lockdown'); }, get hint() { return t('Starts or ends a lockdown right after everything else.'); } },
 };
-const copyOf = (id: ReviewGroupId): { label: string; hint: string } => (id === 'filters' || id === 'lockdown' ? DEVICE_COPY[id] : PART_COPY[id]);
+const EXTRA_COPY: Record<'direct', { label: string; hint: string }> = {
+    direct: { get label() { return t('Edits, deletes and member actions'); }, get hint() { return t('Renames and edits, anything deleted, and anything done to a member. Each delete and each member action needs your OK. Done after the channels and roles are added.'); } },
+};
+const copyOf = (id: ReviewGroupId): { label: string; hint: string } => (id === 'filters' || id === 'lockdown' ? DEVICE_COPY[id] : id === 'direct' ? EXTRA_COPY.direct : PART_COPY[id]);
 
 /** Which group a planned change belongs to (null: it belongs to none, so it is always shown and cannot be left out). */
 export function opGroup(o: Op): ReviewGroupId | null {
     switch (o.op) {
-        case 'create_role': case 'update_role': case 'set_everyone_permissions': case 'create_category': case 'create_channel': case 'update_channel': case 'set_overrides': return 'structure';
+        case 'create_role': case 'update_role': case 'set_everyone_permissions': case 'create_category': case 'create_channel': case 'create_divider': case 'update_channel': case 'set_overrides': return 'structure';
         case 'set_safety': return 'safety';
         case 'set_moderation': case 'set_logs': return 'moderation';
         case 'publish_rules': return 'rules';
@@ -152,7 +173,7 @@ function dangerousGroupsOf(p: Record<string, unknown>): Array<BatchGroup | null>
     return Array.from({ length: n }, (_, i) => (raw.length === n && isBatchGroup(raw[i]) ? raw[i] as BatchGroup : null));
 }
 
-function groupsOf(p: Record<string, unknown>, plan: Plan | null, filters: ReviewFilterRow[], lockdown: Record<string, unknown> | null, newServer: boolean): ReviewGroup[] {
+function groupsOf(p: Record<string, unknown>, plan: Plan | null, filters: ReviewFilterRow[], lockdown: Record<string, unknown> | null, newServer: boolean, directCount = 0): ReviewGroup[] {
     if (newServer) return []; // a new server is created from a template as ONE thing
     const counts = new Map<ReviewGroupId, number>();
     for (const o of plan?.ops ?? []) { const g = opGroup(o); if (g && countsAsChange(o)) counts.set(g, (counts.get(g) ?? 0) + 1); }
@@ -160,6 +181,7 @@ function groupsOf(p: Record<string, unknown>, plan: Plan | null, filters: Review
     const wordCount = words ? arr(words.added).length + arr(words.removed).length : 0;
     if (filters.length > 0 || wordCount > 0) counts.set('filters', Math.max(filters.length, 1));
     if (lockdown && (lockdown.action === 'start' || lockdown.action === 'end')) counts.set('lockdown', 1);
+    if (directCount > 0) counts.set('direct', directCount);
     const red = new Map<ReviewGroupId, number>();
     for (const g of dangerousGroupsOf(p)) if (g) red.set(g, (red.get(g) ?? 0) + 1);
     const groups = BATCH_GROUPS.filter((g) => (counts.get(g) ?? 0) > 0).map((id): ReviewGroup => ({ id, ...copyOf(id), changes: counts.get(id) ?? 0, red: red.get(id) ?? 0 }));
@@ -214,15 +236,35 @@ export function headlineFor(v: Pick<ChangeReviewView, 'client' | 'serverName' | 
 /** The Apply button's label: "Apply" for the whole set, "Apply 2 of 3 groups" when something is left out. */
 export function applyLabel(v: Pick<ChangeReviewView, 'groups' | 'changes'>, left: ReadonlySet<ReviewGroupId>): string {
     const c = applyCount(v, left);
-    return c.leftOut === 0 ? 'Apply' : `Apply ${c.applied} of ${c.total} groups`;
+    return c.leftOut === 0 ? t('Apply') : t('Apply {applied} of {total} groups', { applied: c.applied, total: c.total });
 }
 
 /** Plain warnings about a choice. Groups can refer to each other (a welcome card posts in a channel the structure group adds); the apply checks it and applies nothing if it does not hold. */
 export function leaveOutNotes(left: ReadonlySet<ReviewGroupId>, groups: readonly ReviewGroup[]): string[] {
     const notes: string[] = [];
     const kept = groups.filter((g) => !left.has(g.id)).map((g) => g.id);
+    if (left.has('structure') && kept.includes('direct')) {
+        notes.push(t('Some edits may point at channels or roles that “Channels and roles” would have added. Any that cannot be found are reported as not done.'));
+    }
     if (left.has('structure') && kept.some((g) => g === 'welcome' || g === 'automations' || g === 'rules' || g === 'moderation')) {
-        notes.push('The groups you keep may use channels or roles that “Channels and roles” would have added. If they do, Cipherline will say so and apply nothing.');
+        notes.push(t('The groups you keep may use channels or roles that “Channels and roles” would have added. If they do, Cipherline will say so and apply nothing.'));
     }
     return notes;
+}
+
+/**
+ * The server tree for what will actually be applied: a left-out group's changes are not in it. `keptYours` are decisions answered "Keep yours".
+ */
+export function treeFor(v: Pick<ChangeReviewView, 'rawPlan' | 'title' | 'current' | 'desired' | 'direct' | 'filters' | 'words' | 'lockdown'>, left: ReadonlySet<ReviewGroupId>, keptYours?: ReadonlySet<string>, live?: LiveLayout | null): ChangeTree {
+    const plan = v.rawPlan ? (left.size ? { ...v.rawPlan, ops: v.rawPlan.ops.filter((o) => { const g = opGroup(o); return !g || !left.has(g); }) } : v.rawPlan) : null;
+    const model = plan ? reviewModel(plan, v.title) : null;
+    return buildChangeTree({
+        plan, current: withLiveLayout(v.current, live), desired: v.desired,
+        direct: left.has('direct') ? [] : v.direct,
+        extras: left.has('filters') ? { lockdown: left.has('lockdown') ? null : v.lockdown } : {
+            filters: v.filters, words: v.words ? { added: v.words.added.length, removed: v.words.removed.length, mode: v.words.mode } : null, lockdown: left.has('lockdown') ? null : v.lockdown,
+        },
+        weaker: model?.red.map((r) => r.text) ?? [],
+        keptYours,
+    });
 }

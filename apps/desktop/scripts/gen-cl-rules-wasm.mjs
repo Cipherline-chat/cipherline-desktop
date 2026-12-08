@@ -1,14 +1,22 @@
 // Installs a freshly built cl-rules wasm engine into the desktop app and regenerates everything derived from it:
 //   src/utils/rules/cl_rules.wasm        the binary (source of truth for tests)
-//   src/utils/rules/cl_rules.wasm.json   { crateCommit, sha256, bytes }  - staleness record
+//   src/utils/rules/cl_rules.wasm.json   { crateCommit, sha256, bytes }  - staleness + reproducibility record
 //   src/utils/rules/clRulesWasmBase64.ts the same bytes as base64 (what the renderer actually loads, exactly like
 //                                        clAudioWasmBase64.ts: no fetch, no CSP change, nothing a packaged build can fail to find)
 //
-//   scripts/build-rules-wasm.sh                       # from the repo root, builds crates/cl-rules/wasm
-//   node scripts/gen-cl-rules-wasm.mjs [path/to/cl_rules_wasm.wasm]
+//   bash scripts/build-rules-wasm.sh                                      # from the repo root, builds crates/cl-rules/wasm
+//   node apps/desktop/scripts/gen-cl-rules-wasm.mjs [path/to/cl_rules_wasm.wasm]                 # RECORD a new engine
+//   node apps/desktop/scripts/gen-cl-rules-wasm.mjs --from-record [path/to/cl_rules_wasm.wasm]   # INSTALL the recorded one
+//
+// Record (development repo, after an engine change): writes all three files. Refuses to run when the crate's BINARY inputs
+// have uncommitted changes: the recorded commit must describe the binary. The committed record must come from a Linux
+// x86_64 build host (what CI uses): the same source built on macOS or Windows gives different bytes.
+//
+// --from-record (public desktop repo, which carries no binary; its CI, its release and the promote gate): writes the .wasm
+// and the base64 module ONLY if the build's sha256 and size equal cl_rules.wasm.json, and never touches the record. This
+// is the reproducibility check: the engine that ships is the one the record names, built from the source next to it.
 //
 // Default input: $CARGO_TARGET_DIR (or <repo>/crates/cl-rules/target)/wasm32-unknown-unknown/release/cl_rules_wasm.wasm.
-// Refuses to run when the crate's BINARY inputs have uncommitted changes: the recorded commit must describe the binary.
 // clRulesWasm.test.ts fails when the wasm, the json, the base64 module or the crate history disagree.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -19,24 +27,50 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '..', '..', '..');
 const outDir = join(here, '..', 'src', 'utils', 'rules');
+const recordFile = join(outDir, 'cl_rules.wasm.json');
 const git = (...a) => execFileSync('git', a, { cwd: repo, encoding: 'utf8' }).trim();
 
-const target = process.env.CARGO_TARGET_DIR ?? join(repo, 'crates', 'cl-rules', 'target');
-const input = process.argv[2] ?? join(target, 'wasm32-unknown-unknown', 'release', 'cl_rules_wasm.wasm');
-const wasm = readFileSync(input);
-
-// What the binary is built from. Tests, examples, vectors and markdown do not change it.
-const CRATE_PATHS = ['crates/cl-rules/src', 'crates/cl-rules/wasm', 'crates/cl-rules/Cargo.toml', 'crates/cl-rules/Cargo.lock'];
-if (git('status', '--porcelain', '--', ...CRATE_PATHS)) {
-    console.error('crates/cl-rules has uncommitted changes: commit them first so the recorded commit describes the binary.');
-    process.exit(1);
+const args = process.argv.slice(2);
+const fromRecord = args.includes('--from-record');
+const unknown = args.find(a => a.startsWith('--') && a !== '--from-record');
+if (unknown) {
+    console.error(`unknown option ${unknown}`);
+    process.exit(2);
 }
-const crateCommit = git('log', '-1', '--format=%H', '--', ...CRATE_PATHS);
+const target = process.env.CARGO_TARGET_DIR ?? join(repo, 'crates', 'cl-rules', 'target');
+const input = args.find(a => !a.startsWith('--')) ?? join(target, 'wasm32-unknown-unknown', 'release', 'cl_rules_wasm.wasm');
+const wasm = readFileSync(input);
 const sha256 = createHash('sha256').update(wasm).digest('hex');
+
+let crateCommit;
+if (fromRecord) {
+    const record = JSON.parse(readFileSync(recordFile, 'utf8'));
+    if (record.sha256 !== sha256 || record.bytes !== wasm.length) {
+        console.error(`the built engine is not the recorded one:
+  recorded  ${record.sha256}  ${record.bytes} bytes  (apps/desktop/src/utils/rules/cl_rules.wasm.json)
+  built     ${sha256}  ${wasm.length} bytes  (${input})
+Nothing was installed. The recorded bytes come from a Linux x86_64 host running scripts/build-rules-wasm.sh. On macOS or
+Windows, build in a container instead:
+  docker run --rm --platform linux/amd64 -v "$PWD":/src -w /src rust:1-bookworm bash scripts/build-rules-wasm.sh
+If you are already on Linux x86_64, the source, Cargo.lock, rust-toolchain.toml or build script differ from what was recorded.
+(To try a local engine change without the check, run this script without --from-record; do not commit the new record.)`);
+        process.exit(1);
+    }
+    crateCommit = record.crateCommit;
+} else {
+    // What the binary is built from. Tests, examples, vectors and markdown do not change it.
+    const CRATE_PATHS = ['crates/cl-rules/src', 'crates/cl-rules/wasm', 'crates/cl-rules/Cargo.toml', 'crates/cl-rules/Cargo.lock',
+        'crates/cl-rules/rust-toolchain.toml', 'scripts/build-rules-wasm.sh'];
+    if (git('status', '--porcelain', '--', ...CRATE_PATHS)) {
+        console.error('crates/cl-rules (or scripts/build-rules-wasm.sh) has uncommitted changes: commit them first so the recorded commit describes the binary.');
+        process.exit(1);
+    }
+    crateCommit = git('log', '-1', '--format=%H', '--', ...CRATE_PATHS);
+}
 
 mkdirSync(outDir, { recursive: true });
 writeFileSync(join(outDir, 'cl_rules.wasm'), wasm);
-writeFileSync(join(outDir, 'cl_rules.wasm.json'), JSON.stringify({ crateCommit, sha256, bytes: wasm.length }, null, 2) + '\n');
+if (!fromRecord) writeFileSync(recordFile, JSON.stringify({ crateCommit, sha256, bytes: wasm.length }, null, 2) + '\n');
 writeFileSync(join(outDir, 'clRulesWasmBase64.ts'),
 `// GENERATED by scripts/gen-cl-rules-wasm.mjs from crates/cl-rules @ ${crateCommit.slice(0, 12)} - do not edit.
 // cl-rules (Cipherline, Apache-2.0): regex + aho-corasick (MIT/Unlicense), serde + serde_json (MIT/Apache-2.0),
@@ -45,4 +79,4 @@ export const CL_RULES_WASM_SHA256 = '${sha256}';
 export const CL_RULES_WASM_BASE64 =
     '${wasm.toString('base64')}';
 `);
-console.log(`installed ${wasm.length} bytes, sha256 ${sha256}, crate commit ${crateCommit}`);
+console.log(`installed ${wasm.length} bytes, sha256 ${sha256}, crate commit ${crateCommit}${fromRecord ? ' (matches the record)' : ''}`);

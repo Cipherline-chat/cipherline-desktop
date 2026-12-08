@@ -14,6 +14,7 @@
  */
 
 /** The stock ring (Tailwind green-500) every client drew before this feature. */
+import * as i18n from '../i18n';
 export const DEFAULT_RING_COLOR = '#22c55e';
 
 /**
@@ -31,13 +32,13 @@ export interface RingPreset { id: string; label: string; hex: string }
 
 /** Design-token presets (index.css / tailwind.config.js), all above the floor. */
 export const RING_PRESETS: readonly RingPreset[] = [
-    { id: 'lume',   label: 'Lume',   hex: '#25e0c8' },
-    { id: 'ok',     label: 'Green',  hex: '#4ade80' },
-    { id: 'glow',   label: 'Glow',   hex: '#ffc94d' },
-    { id: 'flash',  label: 'Flash',  hex: '#ff6b5e' },
-    { id: 'danger', label: 'Rose',   hex: '#ff5c7a' },
-    { id: 'muted',  label: 'Mist',   hex: '#a7b3d4' },
-    { id: 'text',   label: 'White',  hex: '#f4f7ff' },
+    { id: 'lume',   get label() { return i18n.t('Lume'); },   hex: '#25e0c8' },
+    { id: 'ok',     get label() { return i18n.t('Green'); },  hex: '#4ade80' },
+    { id: 'glow',   get label() { return i18n.t('Glow'); },   hex: '#ffc94d' },
+    { id: 'flash',  get label() { return i18n.t('Flash'); },  hex: '#ff6b5e' },
+    { id: 'danger', get label() { return i18n.t('Rose'); },   hex: '#ff5c7a' },
+    { id: 'muted',  get label() { return i18n.t('Mist'); },   hex: '#a7b3d4' },
+    { id: 'text',   get label() { return i18n.t('White'); },  hex: '#f4f7ff' },
 ];
 
 export function isRingHex(v: unknown): v is string {

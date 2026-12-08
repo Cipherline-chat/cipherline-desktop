@@ -22,6 +22,40 @@ bakes it in at build time and shows it as the "What's new in X.Y.Z" dialog on th
 
 ### Security
 
+## [0.1.11] - 2026-12-08
+
+### What's new
+
+- **Voice notes.** Record and send a voice message from the mic button next to Send.
+- **17 languages.** Pick yours in Settings > Appearance.
+- **Music links play in chat.** Spotify, SoundCloud, Apple Music, Bandcamp, Deezer and TIDAL get a cover card, and Instagram reels play inline.
+- **One month of Cipherline.** Open the app on December 14 to claim a limited profile effect.
+- **Spell check works again** in the message box.
+- **Fixed a crash** from the Screen Lock timeout menu.
+- **Redone leaderboards**, with everyone's picture, and a Server guide owners can edit.
+
+### Changes
+
+- Voice notes (end-to-end encrypted) and 17 interface languages.
+- Music and Instagram links get click-to-play players; nothing contacts those services until you press Play.
+- Link previews stay attached when you leave a chat right after sending.
+- Server and channel badges are red only for what pings you, with a per-channel notification choice.
+- Manual Do Not Disturb also sets your account status, so your phones follow it.
+- Settings > Advanced has a Make a suggestion form.
+- Own-device history transfer names the real network problem when it cannot connect.
+- Moderation: join decisions stay visible, tied role order repairs itself, and pop-ups share one design.
+- A compact rules bar, a new Leaderboard page, an editable Server guide, SoundCloud in your listening status, and fewer false "Possibly explicit" labels.
+- Calls warn correctly when someone's media is not encrypted, and every message is sealed to its conversation.
+- The local AI assistant connection is removed in favour of a web connector, which is not switched on yet.
+- Thanks to Pablo Tempest and Teko Tako for reporting security issues.
+
+### Security
+
+- GHSA-2756-j7rr-9464: unzipper zip slip, under the spreadsheet preview library (unzipper 0.12.5).
+- GHSA-37g9-w4hg-h9qr: ws memory exhaustion from ping floods (ws 8.23.1).
+- GHSA-w3gc-668g-rf8f: cross-spawn command injection on Windows (cross-spawn 7.1.2; build tooling).
+- RUSTSEC-2026-0649, RUSTSEC-2026-0650: serde_json in the moderation rules engine (1.0.157; not reachable).
+
 ## [0.1.10] - 2026-12-05
 
 ### What's new

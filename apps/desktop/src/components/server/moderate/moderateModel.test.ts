@@ -261,6 +261,11 @@ describe('errors (contract section 4)', () => {
         expect(refusalText(err, softban)).toBe('Already banned. Unban them instead of kicking.');
         expect(refusalText(classifyModError(apiErr(503, { code: 'MIGRATION_PENDING' })), F({ action: 'warn' }))).toMatch(/Warnings aren't available/);
     });
+    it('an equal-or-higher role refusal says how to fix it (audit 2026-12-07)', () => {
+        const err = classifyModError(apiErr(403, { message: 'Cannot moderate a member with an equal or higher role' }));
+        expect(refusalText(err, F({ action: 'warn' }))).toMatch(/move your role above theirs in Server settings → Roles/);
+        expect(refusalText(classifyModError(apiErr(403, { message: 'Missing permission' })), F({ action: 'warn' }))).toBe('Missing permission');
+    });
 });
 
 describe('warn ladder preview', () => {

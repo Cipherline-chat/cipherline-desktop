@@ -37,6 +37,7 @@ export type Op =
     | { op: 'set_everyone_permissions'; add: PermName[]; remove: PermName[]; applied: boolean }
     | { op: 'create_category'; ref: string; name: string; kind: string }
     | { op: 'create_channel'; ref: string; name: string; kind: string; category: string | null }
+    | { op: 'create_divider'; ref: string; name: string; style: string; category: string | null }
     | { op: 'update_channel'; ref: string; id: string; name: string; fields: FieldChange[] }
     | { op: 'set_overrides'; target: 'channel' | 'category'; ref: string; id: string | null; name: string; add: OverrideBp[]; change: OverrideBp[]; applied_change: boolean }
     | { op: 'set_safety'; level: { from: string | null; to: string; applied: string }; changes: SafetyChange[]; rules_text: boolean; rules_gate: boolean | null }
@@ -59,7 +60,7 @@ export interface Plan {
     left_alone: LeftAlone[];
     /** desired ref -> the id of the EXISTING object it matched (the apply reuses it instead of creating). */
     matched: { roles: Record<string, string>; categories: Record<string, string>; channels: Record<string, string>; menus: Record<string, string>; automations: Record<string, string> };
-    counts: { new_roles: number; new_categories: number; new_channels: number; new_automations: number; new_role_menus: number; changed: number; conflicts: number; blocked: number };
+    counts: { new_roles: number; new_categories: number; new_channels: number; new_dividers: number; new_automations: number; new_role_menus: number; changed: number; conflicts: number; blocked: number };
     warnings: string[];
 }
 
@@ -236,6 +237,15 @@ export function diffBlueprint(current: BlueprintV1 | null, desired: BlueprintV1,
             pushOverrides('channel', ch.ref, c.id ?? null, ch.name, ch.overrides, c.overrides);
         }
         for (const c of curCh) if (!chClaimed.has(c.ref)) left.push({ kind: 'channel', id: c.id, name: c.name });
+
+        // ---- dividers (matched by place, style and text, so applying the same setup twice adds nothing)
+        const curDiv = [...(curS?.dividers ?? [])];
+        for (const d of dS.dividers ?? []) {
+            const wantCat = d.category ? catCur.get(d.category) ?? null : null;
+            const at = curDiv.findIndex((c) => (d.id && c.id === d.id) || (!d.id && c.style === d.style && fold(c.label ?? '') === fold(d.label ?? '') && (d.category ? !!wantCat && c.category === wantCat : c.category === null)));
+            if (at >= 0) curDiv.splice(at, 1);
+            else ops.push({ op: 'create_divider', ref: d.ref, name: d.label ?? '', style: d.style, category: d.category });
+        }
     }
 
     function pushOverrides(target: 'channel' | 'category', ref: string, id: string | null, name: string, want: OverrideBp[], have: OverrideBp[] | undefined): void {
@@ -280,7 +290,10 @@ export function diffBlueprint(current: BlueprintV1 | null, desired: BlueprintV1,
                 const cur = cm[s];
                 const untouched = !cur || same(cur, EMPTY_SECTION[s] ?? {}) || (s === 'ladder' && !(cur as { enabled?: boolean }).enabled) || s === 'logs';
                 if (!current || untouched) { if (!same(cur, dm[s])) sections.push(s); }
-                else if (!same(cur, dm[s])) ops.push({ op: 'conflict', kind: 'moderation', ref: `moderation.${s}`, name: s, message: `Your ${s.replace('_', ' ')} settings are already set up differently.`, fields: [], resolution: 'keep_mine' });
+                // An existing section is only replaced on an EXPLICIT per-section choice from the review ("Use the template's"), never by
+                // `merge.objects` alone: an assistant's batch plans with objects: 'use_template' and must still ask before overwriting these.
+                else if (!same(cur, dm[s]) && opts.choices?.[`moderation.${s}`] === 'use_template') sections.push(s);
+                else if (!same(cur, dm[s])) ops.push({ op: 'conflict', kind: 'moderation', ref: `moderation.${s}`, name: s, message: `Your ${MOD_SECTION_LABEL[s] ?? `${s.replace(/_/g, ' ')} settings are`} already set up differently.`, fields: [], resolution: 'keep_mine' });
             }
             if (sections.length) ops.push({ op: 'set_moderation', sections });
         }
@@ -323,7 +336,7 @@ export function diffBlueprint(current: BlueprintV1 | null, desired: BlueprintV1,
         const curOn = !!(cw && (cw.channel || (cw.starting_roles ?? []).length || cw.notice === false));
         const hasWelcome = w.channel !== undefined || (w.starting_roles ?? []).length > 0 || w.after !== undefined || w.card_text !== undefined;
         if (hasWelcome && !same(wantW, haveW)) {
-            if (!curOn || !current) ops.push({ op: 'set_welcome', channel: w.channel ?? null, starting_roles: w.starting_roles ?? [], after: w.after ?? 'join' });
+            if (!curOn || !current || opts.choices?.welcome === 'use_template') ops.push({ op: 'set_welcome', channel: w.channel ?? null, starting_roles: w.starting_roles ?? [], after: w.after ?? 'join' });
             else ops.push({ op: 'conflict', kind: 'welcome', ref: 'welcome', name: 'Welcome', message: 'Your welcome setup is already in place.', fields: [], resolution: 'keep_mine' });
         }
         const qs = (w.onboarding as { enabled?: boolean; questions?: unknown[] } | undefined);
@@ -336,17 +349,24 @@ export function diffBlueprint(current: BlueprintV1 | null, desired: BlueprintV1,
     return finish(ops, left, matched, warnings);
 }
 
+/** Plain names for the moderation sections in a conflict message ("Your spam protection is already set up differently."). */
+const MOD_SECTION_LABEL: Record<string, string> = {
+    ladder: 'warning steps are', honeypot: 'trap channel is', protected_roles: 'list of protected roles is', landing: 'landing channel is', mod_settings: 'moderator settings are',
+    join_checks: 'join checks are', logs: 'moderator log is', spam: 'spam protection is', automod: 'automatic moderation is', ai_changes: 'AI changes setting is',
+};
+
 /** What "never touched" looks like for a moderation section: the API's defaults, so a template may fill them without a conflict. */
 const EMPTY_SECTION: Record<string, unknown> = {
     protected_roles: { all: [], kick: [], ban: [], timeout: [], warn: [] },
 };
 
 function finish(ops: Op[], left: LeftAlone[], matched: Plan['matched'], warnings: string[]): Plan {
-    const c = { new_roles: 0, new_categories: 0, new_channels: 0, new_automations: 0, new_role_menus: 0, changed: 0, conflicts: 0, blocked: 0 };
+    const c = { new_roles: 0, new_categories: 0, new_channels: 0, new_dividers: 0, new_automations: 0, new_role_menus: 0, changed: 0, conflicts: 0, blocked: 0 };
     for (const o of ops) {
         if (o.op === 'create_role') c.new_roles++;
         else if (o.op === 'create_category') c.new_categories++;
         else if (o.op === 'create_channel') c.new_channels++;
+        else if (o.op === 'create_divider') c.new_dividers++;
         else if (o.op === 'create_automation') c.new_automations++;
         else if (o.op === 'create_role_menu') c.new_role_menus++;
         else if (o.op === 'conflict') c.conflicts++;
@@ -366,6 +386,7 @@ export function describeOp(o: Op): string {
         case 'update_role': return `Change the role ${o.name} (${o.fields.map((f) => f.field).join(', ')})`;
         case 'set_everyone_permissions': return `Change what everyone can do (${o.add.length} added${o.remove.length ? `, ${o.remove.length} removed` : ''})`;
         case 'create_category': return `Add the category ${o.name}`;
+        case 'create_divider': return o.name ? `Add the divider ${o.name}` : 'Add a divider';
         case 'create_channel': return o.kind === 'huddle' ? `Add the call channel ${o.name}` : `Add #${o.name}`;
         case 'update_channel': return `Change #${o.name} (${o.fields.map((f) => f.field).join(', ')})`;
         case 'set_overrides': return `Set who can see and use ${o.target === 'channel' ? '#' : ''}${o.name} (${o.add.length + (o.applied_change ? o.change.length : 0)} role setting${o.add.length + (o.applied_change ? o.change.length : 0) === 1 ? '' : 's'})`;

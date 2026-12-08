@@ -4,6 +4,7 @@ import { Hand } from 'lucide-react';
 import { Keys } from './mascot/Keys';
 import { HIGH_FIVE_PLAY_EVENT, type HighFiveEventDetail } from '../utils/profileMoments';
 import '../styles/profile-extras.css';
+import { t, tx } from '../i18n';
 
 const SHOW_MS = 2800;
 const SHOW_REDUCED_MS = 1800;
@@ -67,8 +68,8 @@ export const HighFiveOverlay: React.FC = () => {
                 </span>
             </span>
             <span className="pe-hifive__text">
-                <span className="pe-hifive__title">High five!</span>
-                <span className="pe-hifive__from">from <b>{play.from}</b></span>
+                <span className="pe-hifive__title">{t('High five!')}</span>
+                <span className="pe-hifive__from">{tx('from <b>{from}</b>', { from: play.from }, { b: (chunks) => <b>{chunks}</b> })}</span>
             </span>
         </div>
     );

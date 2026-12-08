@@ -20,6 +20,7 @@ import { bulkBan, bulkCase, bulkErrorMessage, bulkKick, bulkRole, estimateSecond
 import { displayName, formatCount } from './memberListModel';
 import '../../../styles/dialog-moderate.css';
 import '../../../styles/server-members.css';
+import { t } from '../../../i18n';
 
 export type BulkKind = 'warn' | 'timeout' | 'kick' | 'ban' | 'role_add' | 'role_remove';
 
@@ -43,15 +44,15 @@ const CLEANUP_IDS = ['none', '1h', '1d', '7d'];
 const ICON: Record<BulkKind, React.ReactNode> = {
     warn: <TriangleAlert size={20} />, timeout: <Clock size={20} />, kick: <UserMinus size={20} />, ban: <Gavel size={20} />, role_add: <Shield size={20} />, role_remove: <Shield size={20} />,
 };
-const VERB: Record<BulkKind, string> = { warn: 'Warn', timeout: 'Time out', kick: 'Kick', ban: 'Ban', role_add: 'Add', role_remove: 'Remove' };
-const DONE_VERB: Record<BulkKind, string> = { warn: 'warned', timeout: 'timed out', kick: 'kicked', ban: 'banned', role_add: 'given the role', role_remove: 'had the role removed' };
+const VERB: Record<BulkKind, string> = { get warn() { return t('Warn'); }, get timeout() { return t('Time out'); }, get kick() { return t('Kick'); }, get ban() { return t('Ban'); }, get role_add() { return t('Add'); }, get role_remove() { return t('Remove'); } };
+const DONE_VERB: Record<BulkKind, string> = { warn: 'warned', get timeout() { return t('timed out'); }, kick: 'kicked', ban: 'banned', get role_add() { return t('given the role'); }, get role_remove() { return t('had the role removed'); } };
 const people = (n: number) => `${formatCount(n)} ${n === 1 ? 'member' : 'members'}`;
 
 function namesLine(ms: readonly RosterMember[]): string {
     const names = ms.slice(0, 3).map(displayName);
     const rest = ms.length - names.length;
-    if (rest <= 0) return names.length <= 2 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-    return `${names.join(', ')} and ${formatCount(rest)} more`;
+    if (rest <= 0) return names.length <= 2 ? names.join(' and ') : t('{names} and {name}', { names: names.slice(0, -1).join(', '), name: names[names.length - 1] });
+    return t('{names} and {rest} more', { names: names.join(', '), rest: formatCount(rest) });
 }
 
 /**
@@ -104,7 +105,7 @@ export const BulkMembersDialog: React.FC<BulkMembersDialogProps> = ({ kind, serv
         if (p) return p.seconds ? ` for ${p.label}` : ' forever';
         return dur.seconds ? ` for ${form.customAmount} ${form.customUnit}` : '';
     })();
-    const title = isRole ? `${kind === 'role_add' ? 'Add' : 'Remove'} ${role?.name ?? 'role'}` : `${VERB[kind]} ${people(members.length)}`;
+    const title = isRole ? (kind === 'role_add' ? t('Add {count}', { count: role?.name ?? 'role' }) : t('Remove {count}', { count: role?.name ?? 'role' })) : `${VERB[kind]} ${people(members.length)}`;
     const primary = isRole
         ? `${kind === 'role_add' ? 'Add to' : 'Remove from'} ${people(n)}`
         : `${VERB[kind]} ${people(n)}${durLabel}`;
@@ -132,7 +133,7 @@ export const BulkMembersDialog: React.FC<BulkMembersDialogProps> = ({ kind, serv
             }
         } catch (e) {
             setPhase('form');
-            setNote(bulkErrorMessage(e) ?? 'That did not work. Check your connection and try again.');
+            setNote(bulkErrorMessage(e) ?? t('That did not work. Check your connection and try again.'));
             return;
         }
         setOutcome(r);
@@ -153,47 +154,47 @@ export const BulkMembersDialog: React.FC<BulkMembersDialogProps> = ({ kind, serv
                 <div className="modd-head-text">
                     <h2 className="modd-title">{title}</h2>
                     <div className="modd-sub">{isRole && role
-                        ? <><span className="smp-role-dot" style={{ display: 'inline-block', marginRight: 6, background: roleSwatchBackground(role) ?? 'var(--cl-faint)' }} />{people(members.length)} selected in {serverName}</>
-                        : <>Selected in {serverName}</>}
+                        ? <><span className="smp-role-dot" style={{ display: 'inline-block', marginRight: 6, background: roleSwatchBackground(role) ?? 'var(--cl-faint)' }} />{t('{count} selected in {serverName}', { count: people(members.length), serverName })}</>
+                        : <>{t('Selected in {serverName}', { serverName })}</>}
                     </div>
                 </div>
             </div>
             <DialogBody className="modd-body">
-                <section className="modd-field" aria-label="Who">
+                <section className="modd-field" aria-label={t('Who')}>
                     <div className="smpb-who">
                         <span className="smpb-stack" aria-hidden="true">
                             {included.slice(0, 5).map(m => (
                                 <span key={m.user_id} className="smpb-av"><EncryptedAvatar attachmentId={m.avatar_url} token={token} userId={m.user_id} bypassFriendGate disableClickProfile fallbackSize={12} className="w-[28px] h-[28px]" /></span>
                             ))}
                         </span>
-                        <span className="smpb-names">{n > 0 ? namesLine(included) : 'Nobody to change'}</span>
+                        <span className="smpb-names">{n > 0 ? namesLine(included) : t('Nobody to change')}</span>
                     </div>
                     {skipNote && <KitNote tone="caution">{skipNote}</KitNote>}
                 </section>
 
                 {phase === 'form' && !isRole && (kind === 'timeout' || kind === 'ban') && (
-                    <section className="modd-field" aria-label="How long">
-                        <div className="modd-label">How long</div>
-                        <div className="modd-chips" role="group" aria-label="How long">
+                    <section className="modd-field" aria-label={t('How long')}>
+                        <div className="modd-label">{t('How long')}</div>
+                        <div className="modd-chips" role="group" aria-label={t('How long')}>
                             {(kind === 'timeout' ? TIMEOUT_PRESETS : BAN_PRESETS).map(p => (
                                 <button key={p.id} type="button" className="mk-pill modd-chip" aria-pressed={form.durationId === p.id} data-on={form.durationId === p.id || undefined} onClick={() => set({ durationId: p.id })}>{p.label}</button>
                             ))}
-                            <button type="button" className="mk-pill modd-chip" aria-pressed={form.durationId === CUSTOM_ID} data-on={form.durationId === CUSTOM_ID || undefined} onClick={() => set({ durationId: CUSTOM_ID })}>Custom…</button>
+                            <button type="button" className="mk-pill modd-chip" aria-pressed={form.durationId === CUSTOM_ID} data-on={form.durationId === CUSTOM_ID || undefined} onClick={() => set({ durationId: CUSTOM_ID })}>{t('Custom…')}</button>
                         </div>
                         {form.durationId === CUSTOM_ID && (
                             <div className="modd-custom">
-                                <ClInput type="text" inputMode="numeric" value={form.customAmount} aria-label="Custom length" onChange={e => set({ customAmount: e.target.value })} style={{ width: 84 }} />
-                                <ClSelect options={UNIT_OPTIONS} value={form.customUnit} onChange={u => set({ customUnit: u })} ariaLabel="Unit" />
+                                <ClInput type="text" inputMode="numeric" value={form.customAmount} aria-label={t('Custom length')} onChange={e => set({ customAmount: e.target.value })} style={{ width: 84 }} />
+                                <ClSelect options={UNIT_OPTIONS} value={form.customUnit} onChange={u => set({ customUnit: u })} ariaLabel={t('Unit')} />
                             </div>
                         )}
                     </section>
                 )}
 
                 {phase === 'form' && !isRole && (
-                    <section className="modd-field" aria-label="Reason">
+                    <section className="modd-field" aria-label={t('Reason')}>
                         <div className="modd-label">
-                            <label htmlFor={reasonId}>Reason{requireReason && <span className="modd-star" aria-hidden="true"> *</span>}</label>
-                            <span className={`modd-req${requireReason ? ' is-required' : ''}`}>{requireReason ? 'Required' : 'Optional'} · they will see this</span>
+                            <label htmlFor={reasonId}>{t('Reason')}{requireReason && <span className="modd-star" aria-hidden="true"> *</span>}</label>
+                            <span className={`modd-req${requireReason ? ' is-required' : ''}`}>{(requireReason ? t('Required · they will see this') : t('Optional · they will see this'))}</span>
                         </div>
                         {reasonChips(settings).length > 0 && (
                             <div className="modd-chips">
@@ -202,30 +203,30 @@ export const BulkMembersDialog: React.FC<BulkMembersDialogProps> = ({ kind, serv
                                 ))}
                             </div>
                         )}
-                        <ClTextarea id={reasonId} value={form.reason} maxLength={MOD_REASON_MAX} rows={2} placeholder="Why? Each member sees this, and so do other moderators." onChange={e => set({ reason: e.target.value })} aria-required={requireReason} />
+                        <ClTextarea id={reasonId} value={form.reason} maxLength={MOD_REASON_MAX} rows={2} placeholder={t('Why? Each member sees this, and so do other moderators.')} onChange={e => set({ reason: e.target.value })} aria-required={requireReason} />
                     </section>
                 )}
 
                 {phase === 'form' && kind === 'ban' && (
-                    <section className="modd-field" aria-label="Clean-up">
-                        <div className="modd-label">Also delete their messages from</div>
+                    <section className="modd-field" aria-label={t('Clean-up')}>
+                        <div className="modd-label">{t('Also delete their messages from')}</div>
                         <ClSegment options={CLEANUP_IDS.map(id => ({ value: id, label: CLEANUP_LABEL[id] }))} value={form.cleanupId} onChange={v => set({ cleanupId: v })} />
                     </section>
                 )}
 
                 {phase !== 'form' && (
-                    <section className="modd-field" aria-label="Progress" aria-live="polite">
+                    <section className="modd-field" aria-label={t('Progress')} aria-live="polite">
                         <div className="modd-label">
-                            <span>{running ? `Working… ${formatCount(progress.done)} of ${formatCount(progress.total)}` : 'Done'}</span>
-                            {running && progress.waitingMs ? <span className="modd-req">Waiting {Math.ceil(progress.waitingMs / 1000)} s for the rate limit</span> : null}
+                            <span>{(running ? t('Working… {done} of {total}', { done: formatCount(progress.done), total: formatCount(progress.total) }) : t('Done'))}</span>
+                            {running && progress.waitingMs ? <span className="modd-req">{t('Waiting {ceil} s for the rate limit', { ceil: Math.ceil(progress.waitingMs / 1000) })}</span> : null}
                         </div>
                         <ClProgress value={progress.total ? (progress.done / progress.total) * 100 : 0} done={!running} />
                         {outcome && (
                             <ul className="smpb-sum">
                                 {outcome.ok.length > 0 && <li className="is-ok">{people(outcome.ok.length)} {DONE_VERB[kind]}</li>}
-                                {outcome.refused.length > 0 && <li className="is-bad">{people(outcome.refused.length)} refused by the server (protected role, higher role, or no longer here)</li>}
-                                {outcome.failed.length > 0 && <li className="is-bad">{people(outcome.failed.length)} failed. Check your connection and try them again.</li>}
-                                {notRun > 0 && <li>{people(notRun)} not done: stopped</li>}
+                                {outcome.refused.length > 0 && <li className="is-bad">{t('{count} refused by the server (protected role, higher role, or no longer here)', { count: people(outcome.refused.length) })}</li>}
+                                {outcome.failed.length > 0 && <li className="is-bad">{t('{count} failed. Check your connection and try them again.', { count: people(outcome.failed.length) })}</li>}
+                                {notRun > 0 && <li>{t('{notRun} not done: stopped', { notRun: people(notRun) })}</li>}
                             </ul>
                         )}
                     </section>
@@ -233,27 +234,27 @@ export const BulkMembersDialog: React.FC<BulkMembersDialogProps> = ({ kind, serv
                 {note && <div className="modd-error" role="alert">{note}</div>}
             </DialogBody>
             <DialogFooter hint={phase === 'form'
-                ? (blocked ?? (est >= 20 ? `This takes about ${est >= 90 ? `${Math.round(est / 60)} minutes` : `${est} seconds`} to stay within the rate limit.` : kind === 'ban' ? 'They see the reason. Deleted messages can’t be restored.' : isRole ? 'Saved in the audit log.' : 'Each one gets a case in the log.'))
-                : running ? 'Keep this open until it finishes, or press Stop.' : undefined}>
+                ? (blocked ?? (est >= 20 ? (est >= 90 ? t('This takes about {round} minutes to stay within the rate limit.', { round: Math.round(est / 60) }) : t('This takes about {est} seconds to stay within the rate limit.', { est })) : kind === 'ban' ? t('They see the reason. Deleted messages can’t be restored.') : isRole ? t('Saved in the audit log.') : t('Each one gets a case in the log.')))
+                : running ? t('Keep this open until it finishes, or press Stop.') : undefined}>
                 {phase === 'form' && (<>
-                    <ClButton variant="ghost" size="sm" onClick={handleClose}>Cancel</ClButton>
+                    <ClButton variant="ghost" size="sm" onClick={handleClose}>{t('Cancel')}</ClButton>
                     <ClButton variant={kind === 'kick' || kind === 'ban' ? 'danger' : 'primary'} size="sm" disabled={!canStart} onClick={press}>{primary}</ClButton>
                 </>)}
-                {running && <ClButton variant="ghost" size="sm" onClick={() => { stopped.current = true; }}>Stop</ClButton>}
-                {phase === 'done' && <ClButton variant="primary" size="sm" onClick={handleClose}>Close</ClButton>}
+                {running && <ClButton variant="ghost" size="sm" onClick={() => { stopped.current = true; }}>{t('Stop')}</ClButton>}
+                {phase === 'done' && <ClButton variant="primary" size="sm" onClick={handleClose}>{t('Close')}</ClButton>}
             </DialogFooter>
-            <button type="button" className="mk-iconbtn modd-close" aria-label="Close" disabled={running} onClick={handleClose}><X size={16} /></button>
+            <button type="button" className="mk-iconbtn modd-close" aria-label={t('Close')} disabled={running} onClick={handleClose}><X size={16} /></button>
             <TypeToConfirmDialog
                 open={confirm}
                 onClose={() => setConfirm(false)}
                 onConfirm={() => { setConfirm(false); void start(); }}
                 title={`${VERB[kind]} ${people(n)}?`}
                 message={kind === 'ban'
-                    ? <>They are kept out of {serverName}{durLabel === ' forever' ? ' until a moderator lifts it' : durLabel ? durLabel : ''}.{form.cleanupId !== 'none' ? ' Their recent messages are deleted too.' : ''}</>
-                    : <>They are removed from {serverName} and can rejoin with an invite.</>}
+                    ? <>{t('They are kept out of {serverName}', { serverName })}{durLabel === ' forever' ? ' ' + t('until a moderator lifts it') : durLabel ? durLabel : ''}{(form.cleanupId !== 'none' ? t('. Their recent messages are deleted too.') : t('.'))}</>
+                    : <>{t('They are removed from {serverName} and can rejoin with an invite.', { serverName })}</>}
                 expected={String(n)}
                 confirmLabel={`${VERB[kind]} ${people(n)}`}
-                hint={kind === 'ban' ? 'Deleted messages can’t be brought back.' : undefined}
+                hint={kind === 'ban' ? t('Deleted messages can’t be brought back.') : undefined}
             />
         </ClModal>
     );

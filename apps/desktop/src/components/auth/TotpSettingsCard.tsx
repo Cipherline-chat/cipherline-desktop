@@ -17,6 +17,7 @@ import SlottedCodeInput from '../SlottedCodeInput';
 import { DialogHeader, DialogBody, DialogFooter, DialogError } from '../dialog/DialogFrame';
 import { DialogStack, DialogLinkButton } from '../dialog/DialogExtras';
 import { writeToClipboard } from '../../utils/clipboard';
+import { t } from '../../i18n';
 
 interface Status {
     enabled: boolean;
@@ -104,7 +105,7 @@ export const TotpSettingsCard: React.FC<TotpSettingsCardProps> = ({ bare = false
             }, 1000);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (err: any) {
-            setError(err?.response?.data?.message || 'Could not send verification code.');
+            setError(err?.response?.data?.message || t('Could not send verification code.'));
         } finally {
             setSendingCode(false);
         }
@@ -134,7 +135,7 @@ export const TotpSettingsCard: React.FC<TotpSettingsCardProps> = ({ bare = false
             setEmailCodeError(true);
             setTimeout(() => setEmailCodeError(false), 900);
             setEmailCode('');
-            setError(msg || 'Invalid or expired code. Request a new one.');
+            setError(msg || t('Invalid or expired code. Request a new one.'));
         } finally {
             setLoading(false);
         }
@@ -170,7 +171,7 @@ export const TotpSettingsCard: React.FC<TotpSettingsCardProps> = ({ bare = false
             }, 1000);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (err: any) {
-            setRegenError(err?.response?.data?.message || 'Could not send verification code.');
+            setRegenError(err?.response?.data?.message || t('Could not send verification code.'));
         } finally {
             setRegenSendingCode(false);
         }
@@ -200,7 +201,7 @@ export const TotpSettingsCard: React.FC<TotpSettingsCardProps> = ({ bare = false
             setRegenEmailCodeError(true);
             setTimeout(() => setRegenEmailCodeError(false), 900);
             setRegenEmailCode('');
-            setRegenError(msg || 'Invalid or expired code. Request a new one.');
+            setRegenError(msg || t('Invalid or expired code. Request a new one.'));
         } finally {
             setRegenLoading(false);
         }
@@ -216,7 +217,7 @@ export const TotpSettingsCard: React.FC<TotpSettingsCardProps> = ({ bare = false
     };
 
     const downloadRegenCodes = async () => {
-        const text = `Cipherline backup codes — keep these safe!\nEach code can be used once to sign in if you lose your authenticator.\n\n${regenCodes.join('\n')}\n`;
+        const text = t('Cipherline backup codes — keep these safe!\nEach code can be used once to sign in if you lose your authenticator.\n\n{regenCodes}', { regenCodes: regenCodes.join('\n') }) + '\n';
         const bytes = new TextEncoder().encode(text);
         if (window.electronAPI?.saveFileAs) {
             await window.electronAPI.saveFileAs({
@@ -236,7 +237,7 @@ export const TotpSettingsCard: React.FC<TotpSettingsCardProps> = ({ bare = false
 
     return (
         <div className="space-y-3">
-            {!bare && <h4 className="text-sm font-bold" style={{ color: 'var(--cl-text)' }}>Two-factor authentication</h4>}
+            {!bare && <h4 className="text-sm font-bold" style={{ color: 'var(--cl-text)' }}>{t('Two-factor authentication')}</h4>}
 
             {/* ── Status row ── */}
             <div className="border rounded-xl p-4 flex items-center justify-between gap-3" style={{ background: 'var(--cl-surface)', borderColor: 'var(--cl-border)' }}>
@@ -253,12 +254,12 @@ export const TotpSettingsCard: React.FC<TotpSettingsCardProps> = ({ bare = false
                         {status?.enabled ? <ShieldCheck size={17} /> : <Smartphone size={17} />}
                     </div>
                     <div className="min-w-0">
-                        <div className="text-sm font-bold" style={{ color: 'var(--cl-text)' }}>Authenticator app</div>
+                        <div className="text-sm font-bold" style={{ color: 'var(--cl-text)' }}>{t('Authenticator app')}</div>
                         <div className="text-xs" style={{ color: 'var(--cl-faint)' }}>
                             {status?.enabled ? (
-                                <>Active. {status.backup_codes_remaining} backup code{status.backup_codes_remaining === 1 ? '' : 's'} remaining.</>
+                                <>{t('{backup_codes_remaining, plural, one {Active. # backup code remaining.} other {Active. # backup codes remaining.}}', { backup_codes_remaining: status.backup_codes_remaining })}</>
                             ) : (
-                                <>Use Google Authenticator, Authy, or 1Password instead of email codes.</>
+                                <>{t('Use Google Authenticator, Authy, or 1Password instead of email codes.')}</>
                             )}
                         </div>
                     </div>
@@ -266,15 +267,14 @@ export const TotpSettingsCard: React.FC<TotpSettingsCardProps> = ({ bare = false
                 <div className="flex gap-2 shrink-0">
                     {status?.enabled ? (
                         <>
-                            <ClButton size="sm" variant="ghost" onClick={openRegen} tooltip="Regenerate backup codes">
-                                <RefreshCw size={13} /> Regen codes
-                            </ClButton>
+                            <ClButton size="sm" variant="ghost" onClick={openRegen} tooltip={t('Regenerate backup codes')}>
+                                <RefreshCw size={13} /> {' '}{t('Regen codes')}</ClButton>
                             {/* Ghost, not danger — the confirm modal is the real gate; a red
                                 button next to routine actions read as a standing alarm. */}
-                            <ClButton size="sm" variant="ghost" onClick={openDisable}>Disable</ClButton>
+                            <ClButton size="sm" variant="ghost" onClick={openDisable}>{t('Disable')}</ClButton>
                         </>
                     ) : (
-                        <ClButton size="sm" onClick={() => setShowSetup(true)}>Set up</ClButton>
+                        <ClButton size="sm" onClick={() => setShowSetup(true)}>{t('Set up')}</ClButton>
                     )}
                 </div>
             </div>
@@ -284,18 +284,18 @@ export const TotpSettingsCard: React.FC<TotpSettingsCardProps> = ({ bare = false
             )}
 
             {/* ── Disable modal ──────────────────────────────────────────── */}
-            <ClModal open={showDisable} onClose={closeDisable} width={420} label="Disable authenticator" cardClassName="dlg-card dlg-tone-danger">
+            <ClModal open={showDisable} onClose={closeDisable} width={420} label={t('Disable authenticator')} cardClassName="dlg-card dlg-tone-danger">
                 <DialogHeader
                     icon={<ShieldOff size={19} strokeWidth={2.2} />}
-                    title="Disable authenticator"
-                    subtitle="After disabling, sign-in codes will be sent to your email instead."
+                    title={t('Disable authenticator')}
+                    subtitle={t('After disabling, sign-in codes will be sent to your email instead.')}
                 />
                 <DialogBody>
                     <DialogStack center>
                         <div className="dlg-copy">
                             {codeSent
-                                ? <>A 6-digit code was sent to <strong>{user?.email ?? 'your email'}</strong>. Enter it to disable.</>
-                                : 'Sending a verification code to your email…'}
+                                ? <>{t('A 6-digit code was sent to')}{' '}<strong>{user?.email ?? t('your email')}</strong>{t('. Enter it to disable.')}</>
+                                : t('Sending a verification code to your email…')}
                         </div>
                         <SlottedCodeInput
                             value={emailCode}
@@ -306,13 +306,13 @@ export const TotpSettingsCard: React.FC<TotpSettingsCardProps> = ({ bare = false
                         />
                         <DialogLinkButton disabled={sendingCode || resendCooldown > 0} onClick={sendDisableCode}>
                             <RefreshCw size={13} />
-                            {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : sendingCode ? 'Sending…' : 'Resend code'}
+                            {resendCooldown > 0 ? t('Resend in {resendCooldown}s', { resendCooldown }) : sendingCode ? t('Sending…') : t('Resend code')}
                         </DialogLinkButton>
                     </DialogStack>
                 </DialogBody>
                 {error && <DialogError>{error}</DialogError>}
-                <DialogFooter hint="Needs a code from your email">
-                    <ClButton variant="ghost" size="sm" onClick={closeDisable}>Cancel</ClButton>
+                <DialogFooter hint={t('Needs a code from your email')}>
+                    <ClButton variant="ghost" size="sm" onClick={closeDisable}>{t('Cancel')}</ClButton>
                     <ClButton
                         variant="danger"
                         size="sm"
@@ -320,8 +320,7 @@ export const TotpSettingsCard: React.FC<TotpSettingsCardProps> = ({ bare = false
                         loading={loading}
                         onClick={() => handleDisable(emailCode)}
                     >
-                        Disable authenticator
-                    </ClButton>
+                        {t('Disable authenticator')}</ClButton>
                 </DialogFooter>
             </ClModal>
 
@@ -330,22 +329,22 @@ export const TotpSettingsCard: React.FC<TotpSettingsCardProps> = ({ bare = false
                 open={showRegen}
                 onClose={closeRegen}
                 width={440}
-                label={regenStep === 'codes' ? 'New backup codes' : 'Regenerate backup codes'}
+                label={regenStep === 'codes' ? t('New backup codes') : t('Regenerate backup codes')}
                 cardClassName={`dlg-card${regenStep === 'codes' ? ' dlg-tone-ok' : ' dlg-tone-warn'}`}
             >
                 {regenStep === 'auth' && (
                     <>
                         <DialogHeader
                             icon={<RefreshCw size={19} strokeWidth={2.2} />}
-                            title="Regenerate backup codes"
-                            subtitle="Your existing backup codes will be permanently revoked and replaced with 10 new ones."
+                            title={t('Regenerate backup codes')}
+                            subtitle={t('Your existing backup codes will be permanently revoked and replaced with 10 new ones.')}
                         />
                         <DialogBody>
                             <DialogStack center>
                                 <div className="dlg-copy">
                                     {regenCodeSent
-                                        ? <>A 6-digit code was sent to <strong>{user?.email ?? 'your email'}</strong>. Enter it to continue.</>
-                                        : 'Sending a verification code to your email…'}
+                                        ? <>{t('A 6-digit code was sent to')}{' '}<strong>{user?.email ?? t('your email')}</strong>{t('. Enter it to continue.')}</>
+                                        : t('Sending a verification code to your email…')}
                                 </div>
                                 <SlottedCodeInput
                                     value={regenEmailCode}
@@ -356,21 +355,20 @@ export const TotpSettingsCard: React.FC<TotpSettingsCardProps> = ({ bare = false
                                 />
                                 <DialogLinkButton disabled={regenSendingCode || regenResendCooldown > 0} onClick={sendRegenCode}>
                                     <RefreshCw size={13} />
-                                    {regenResendCooldown > 0 ? `Resend in ${regenResendCooldown}s` : regenSendingCode ? 'Sending…' : 'Resend code'}
+                                    {regenResendCooldown > 0 ? t('Resend in {regenResendCooldown}s', { regenResendCooldown }) : regenSendingCode ? t('Sending…') : t('Resend code')}
                                 </DialogLinkButton>
                             </DialogStack>
                         </DialogBody>
                         {regenError && <DialogError>{regenError}</DialogError>}
-                        <DialogFooter hint="Needs a code from your email">
-                            <ClButton variant="ghost" size="sm" onClick={closeRegen}>Cancel</ClButton>
+                        <DialogFooter hint={t('Needs a code from your email')}>
+                            <ClButton variant="ghost" size="sm" onClick={closeRegen}>{t('Cancel')}</ClButton>
                             <ClButton
                                 size="sm"
                                 disabled={regenEmailCode.length < 6 || regenLoading || regenSendingCode}
                                 loading={regenLoading}
                                 onClick={() => handleRegen(regenEmailCode)}
                             >
-                                Regenerate backup codes
-                            </ClButton>
+                                {t('Regenerate backup codes')}</ClButton>
                         </DialogFooter>
                     </>
                 )}
@@ -379,8 +377,8 @@ export const TotpSettingsCard: React.FC<TotpSettingsCardProps> = ({ bare = false
                     <>
                         <DialogHeader
                             icon={<CheckCheck size={19} strokeWidth={2.2} />}
-                            title="New backup codes"
-                            subtitle="Your old codes are now invalid. Save these somewhere safe."
+                            title={t('New backup codes')}
+                            subtitle={t('Your old codes are now invalid. Save these somewhere safe.')}
                         />
                         <DialogBody className="dlg-body--scroll">
                             <DialogStack>
@@ -391,23 +389,21 @@ export const TotpSettingsCard: React.FC<TotpSettingsCardProps> = ({ bare = false
                                 </div>
                                 <div style={{ display: 'flex', gap: 8 }}>
                                     <ClButton variant="ghost" size="sm" fullWidth onClick={copyRegenCodes}>
-                                        <Copy size={13} /> {regenCopied ? 'Copied' : 'Copy all'}
+                                        <Copy size={13} /> {(regenCopied ? t('Copied') : t('Copy all'))}
                                     </ClButton>
                                     <ClButton variant="ghost" size="sm" fullWidth onClick={downloadRegenCodes}>
-                                        <Download size={13} /> Download
-                                    </ClButton>
+                                        <Download size={13} /> {' '}{t('Download')}</ClButton>
                                 </div>
                                 <ClCheckbox
                                     checked={regenAcknowledged}
                                     onChange={setRegenAcknowledged}
-                                    label="I've saved my new backup codes somewhere safe."
+                                    label={t('I\'ve saved my new backup codes somewhere safe.')}
                                 />
                             </DialogStack>
                         </DialogBody>
-                        <DialogFooter hint="We won't show these again">
+                        <DialogFooter hint={t('We won\'t show these again')}>
                             <ClButton size="sm" disabled={!regenAcknowledged} onClick={() => { refresh(); closeRegen(); }}>
-                                Done
-                            </ClButton>
+                                {t('Done')}</ClButton>
                         </DialogFooter>
                     </>
                 )}

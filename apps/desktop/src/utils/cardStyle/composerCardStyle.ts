@@ -21,6 +21,7 @@ import {
 } from '@cipherline/shared';
 import type { LibraryCardStyle } from '../../hooks/useCardStylePrefs';
 import { CARD_STYLE_TEMPLATES } from './cardStyleTemplates';
+import * as i18n from '../../i18n';
 
 /** The style the message being written carries. */
 export interface ComposerCard {
@@ -51,5 +52,5 @@ export function cardStyleLabel(style: CardStyle | null | undefined, library: rea
     if (t) return t.label;
     const l = library.find(x => sameCardStyle(x.style, style));
     if (l) return l.name;
-    return 'Custom';
+    return i18n.t('Custom');
 }

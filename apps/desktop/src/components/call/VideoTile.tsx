@@ -1,7 +1,8 @@
 import secureLocalStore from '../../utils/secureLocalStore';
 import React from 'react';
 import ReactDOM from 'react-dom';
-import { useIsSpeaking, useConnectionState } from '@livekit/components-react';
+import { useIsSpeaking, useConnectionState, useMaybeRoomContext } from '@livekit/components-react';
+import { isRemoteTrackTrusted } from '../../utils/remoteTrackTrust';
 import { Track, RemoteTrackPublication, VideoQuality, Participant, ParticipantEvent } from 'livekit-client';
 import { usePttUiState, selfMicShownMuted } from '../../utils/pushToTalk';
 import { shouldShowMuteBadge, type CallConnectionState } from '../../utils/muteBadge';
@@ -46,6 +47,7 @@ import { useShareHoldFrame } from '../../hooks/useShareHold';
 import { ShareHoldPicture, ShareHoldNote } from './ShareHoldPlaceholder';
 import { useCameraSwapHold } from '../../hooks/useCameraSwapHold';
 import { ShareFallbackNoteFor } from './ShareFallbackNote';
+import { t } from '../../i18n';
 // vtMeta is derived inline from useParticipantMetadata (the reactive source)
 // so we don't need the string-input parser here.
 
@@ -726,11 +728,16 @@ export const VideoTile = ({
         trackName: (() => { const sid = p.getTrackPublication(source)?.trackSid; return sid ? trackPlaceholder(sid, 'remote-video') : null; })(),
     });
     const captureCameraHold = camHold.capture;
+    // A remote SCREEN SHARE not labelled GCM (or failing to decrypt) in an E2EE
+    // call is never shown: the label is the publisher's claim (utils/remoteTrackTrust.ts).
+    const trustRoom = useMaybeRoomContext();
+    const shareUntrusted = !isLocal && isScreenShare
+        && !isRemoteTrackTrusted(trustRoom, p.identity, p.getTrackPublication(source));
     React.useEffect(() => {
         const trackPub = p.getTrackPublication(source);
         const track = trackPub?.track;
         const el = videoRef.current;
-        if (!track || !el) return;
+        if (!track || !el || shareUntrusted) return;
         const attachedKey = tileKey;
         track.attach(el);
         return () => {
@@ -744,7 +751,7 @@ export const VideoTile = ({
             track.detach(el);
         };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the live track publication is deliberately evaluated in the dependency list so the effect re-attaches when the track is (un)published or replaced
-    }, [p, source, p.getTrackPublication(source)?.track]);
+    }, [p, source, p.getTrackPublication(source)?.track, shareUntrusted]);
 
     // Simulcast layer for this tile (utils/remoteVideoQuality.ts). Every tile
     // showing a stream holds a CLAIM; the publication gets the MAX of them,
@@ -1521,7 +1528,7 @@ export const VideoTile = ({
                     {videoFps > 0 && (
                         <>
                             <span className="text-pure-white/30 text-[10px]">·</span>
-                            <span className="text-cl-lume-text/90 text-[10px] font-mono">{videoFps} fps</span>
+                            <span className="text-cl-lume-text/90 text-[10px] font-mono">{t('{videoFps} fps', { videoFps })}</span>
                         </>
                     )}
                 </TileStatsReadout>

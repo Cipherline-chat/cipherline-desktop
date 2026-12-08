@@ -94,8 +94,7 @@ import {
 } from '../../utils/serverVoiceModeration';
 import { useDismissOnOutsideClick } from '../../hooks/useDismissOnOutsideClick';
 import ReactDOM from 'react-dom';
-import { SignalBars, signalQuality } from '../call/CallStatsPill';
-import { pingColor } from '../../hooks/useCallStats';
+import { PingReadout } from '../call/PingReadout';
 import { ClButton, ClSearch } from '../cl';
 import { FlatIconBtn } from '../primitives/HoverActions';
 import { writeToClipboard } from '../../utils/clipboard';
@@ -127,6 +126,7 @@ import { noteGuestMove } from '../../utils/guestCallKey';
 import { PresenceRoster } from '../call/presenceMotion';
 import { CALL_CARD_ENTER, CALL_CARD_EXIT } from '../call/presenceVariants';
 import { VOICE_JOIN_DENIED_MESSAGE } from '../../utils/voiceJoinGate';
+import * as i18n from '../../i18n';
 
 // ── Sortable wrappers for Huddle DnD ────────────────────────────────────────
 
@@ -234,7 +234,7 @@ function MoveDropZone({ id, eligible, children }: {
             {eligible && isOver && (
                 <div className="cl-move-hint" aria-hidden>
                     <PhoneCall className="w-3.5 h-3.5" />
-                    <span>Move here</span>
+                    <span>{i18n.t('Move here')}</span>
                 </div>
             )}
         </div>
@@ -593,7 +593,7 @@ export const ServerContextPanel: React.FC<Props> = ({
                 () => setRenameCall(null),
                 (e: unknown) => {
                     const m = (e as { response?: { data?: { message?: unknown } } })?.response?.data?.message;
-                    setRenameServerError(typeof m === 'string' ? m : Array.isArray(m) && typeof m[0] === 'string' ? m[0] : 'Could not rename the call');
+                    setRenameServerError(typeof m === 'string' ? m : Array.isArray(m) && typeof m[0] === 'string' ? m[0] : i18n.t('Could not rename the call'));
                 },
             );
             return;
@@ -639,7 +639,7 @@ export const ServerContextPanel: React.FC<Props> = ({
             setNicknameDialog(null);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (err: any) {
-            setNicknameError(err?.response?.data?.message || 'Failed to update nickname');
+            setNicknameError(err?.response?.data?.message || i18n.t('Failed to update nickname'));
         } finally {
             setNicknameSaving(false);
         }
@@ -777,11 +777,11 @@ export const ServerContextPanel: React.FC<Props> = ({
                 return [
                     { divider: true },
                     {
-                        icon: <MicOff />, label: `Server Mute${muted ? left(t.mutedUntil) : ''}`, checked: muted,
+                        icon: <MicOff />, label: i18n.t('Server Mute{value}', { value: muted ? left(t.mutedUntil) : '' }), checked: muted,
                         onSelect: () => serverMuteCallParticipant(call.call_id, uid, 'audio', !muted),
                     },
                     {
-                        icon: <HeadphoneOff />, label: `Server Deafen${deafened ? left(t.deafenedUntil) : ''}`, checked: deafened,
+                        icon: <HeadphoneOff />, label: i18n.t('Server Deafen{value}', { value: deafened ? left(t.deafenedUntil) : '' }), checked: deafened,
                         onSelect: () => serverMuteCallParticipant(call.call_id, uid, 'deafen', !deafened),
                     },
                 ];
@@ -889,10 +889,10 @@ export const ServerContextPanel: React.FC<Props> = ({
             const msg = err?.response?.data?.message;
             toast.push({
                 kind: 'error',
-                title: "Couldn't move them",
+                title: i18n.t('Couldn\'t move them'),
                 message: typeof msg === 'string' && msg
                     ? msg
-                    : 'The move was rejected — they may have left the call already.',
+                    : i18n.t('The move was rejected — they may have left the call already.'),
             });
         }
     }, [token, toast, huddleCalls, server.server_id]);
@@ -932,7 +932,7 @@ export const ServerContextPanel: React.FC<Props> = ({
                 { divider: true },
                 // The parent row still needs an onSelect even though the
                 // flyout does the work — opening the submenu IS the action.
-                { icon: <LogOut />, label: 'Move to', onSelect: () => {}, submenu: targets },
+                { icon: <LogOut />, label: i18n.t('Move to'), onSelect: () => {}, submenu: targets },
             ];
         },
         [canMoveMembers, userId, huddleCalls, allChannels, canConnect, canStartCalls, commitMove],
@@ -968,7 +968,7 @@ export const ServerContextPanel: React.FC<Props> = ({
             })) return [];
             const copy = disconnectConfirmCopy(displayName);
             return [{
-                icon: <PhoneOff />, label: 'Disconnect', danger: true,
+                icon: <PhoneOff />, label: i18n.t('Disconnect'), danger: true,
                 onSelect: () => setPendingConfirm({
                     ...copy,
                     onConfirm: () => { void commitDisconnect(target, uid); },
@@ -982,14 +982,14 @@ export const ServerContextPanel: React.FC<Props> = ({
         (uid: string, roomName: string | null, displayName: string) => {
             const items: import('../primitives/ContextMenu').ContextMenuItem[] = [
                 {
-                    icon: <User />, label: 'View Profile',
+                    icon: <User />, label: i18n.t('View Profile'),
                     onSelect: () => onOpenProfile(uid, { x: window.innerWidth / 2, y: window.innerHeight / 2 }, { roleIds: [], roles: [], serverId: server.server_id }),
                 },
             ];
             if (uid !== userId) {
                 const entranceMuted = getEntrancePrefs().muted.includes(uid);
                 items.push({
-                    icon: <Music />, label: 'Mute Entrance Sound',
+                    icon: <Music />, label: i18n.t('Mute Entrance Sound'),
                     checked: entranceMuted,
                     onSelect: () => setEntranceMuted(uid, !entranceMuted),
                 });
@@ -1011,22 +1011,22 @@ export const ServerContextPanel: React.FC<Props> = ({
                 const leftSuffix = (until: number) => { const s = formatTimeLeft(until); return s ? ` · ${s}` : ''; };
                 items.push({ divider: true });
                 items.push({
-                    icon: <MicOff />, label: `Server Mute${mutedAudio ? leftSuffix(t.mutedUntil) : ''}`,
+                    icon: <MicOff />, label: i18n.t('Server Mute{value}', { value: mutedAudio ? leftSuffix(t.mutedUntil) : '' }),
                     checked: mutedAudio,
                     onSelect: () => serverMuteCallParticipant(roomName, uid, 'audio', !mutedAudio),
                 });
                 items.push({
-                    icon: <HeadphoneOff />, label: `Server Deafen${deafened ? leftSuffix(t.deafenedUntil) : ''}`,
+                    icon: <HeadphoneOff />, label: i18n.t('Server Deafen{value}', { value: deafened ? leftSuffix(t.deafenedUntil) : '' }),
                     checked: deafened,
                     onSelect: () => serverMuteCallParticipant(roomName, uid, 'deafen', !deafened),
                 });
                 items.push({
-                    icon: <VideoOff />, label: 'Disable Video',
+                    icon: <VideoOff />, label: i18n.t('Disable Video'),
                     checked: mutedVideo,
                     onSelect: () => serverMuteCallParticipant(roomName, uid, 'video', !mutedVideo),
                 });
                 items.push({
-                    icon: <MonitorOff />, label: 'Disable Screen Share',
+                    icon: <MonitorOff />, label: i18n.t('Disable Screen Share'),
                     checked: mutedScreen,
                     onSelect: () => serverMuteCallParticipant(roomName, uid, 'screenshare', !mutedScreen),
                 });
@@ -1046,7 +1046,7 @@ export const ServerContextPanel: React.FC<Props> = ({
             if (me && uid !== me && ownedGrantTracks(annotState, me, uid).length > 0) {
                 items.push({ divider: true });
                 items.push({
-                    icon: <PencilOff />, label: 'Stop Annotating', danger: true,
+                    icon: <PencilOff />, label: i18n.t('Stop Annotating'), danger: true,
                     onSelect: () => { annotationStore.revokeAllFrom(me, uid); },
                 });
             } else if (me && selectCanGrantAnnotation(me, uid)(annotState)) {
@@ -1054,7 +1054,7 @@ export const ServerContextPanel: React.FC<Props> = ({
                 items.push({ divider: true });
                 items.push({
                     icon: <PenLine />,
-                    label: target && isScreenShareTrack(target) ? 'Allow Annotating on Screen' : 'Allow Annotating',
+                    label: target && isScreenShareTrack(target) ? i18n.t('Allow Annotating on Screen') : i18n.t('Allow Annotating'),
                     onSelect: () => { annotationStore.grantOnOwnedSurface(me, uid); },
                 });
             }
@@ -1067,15 +1067,15 @@ export const ServerContextPanel: React.FC<Props> = ({
             if (onReport && uid !== userId) {
                 items.push({ divider: true });
                 items.push({
-                    icon: <Flag />, label: 'Report User', danger: true,
+                    icon: <Flag />, label: i18n.t('Report User'), danger: true,
                     onSelect: () => onReport(uid, displayName),
                 });
             }
             // Copy User ID — always available, useful for support/debugging.
             items.push({ divider: true });
             items.push({
-                icon: <LinkIcon />, label: 'Copy User ID',
-                onSelect: () => writeToClipboard(uid).catch(() => toast.push({ kind: 'error', message: 'Could not copy — try selecting and copying manually.' })),
+                icon: <LinkIcon />, label: i18n.t('Copy User ID'),
+                onSelect: () => writeToClipboard(uid).catch(() => toast.push({ kind: 'error', message: i18n.t('Could not copy — try selecting and copying manually.') })),
             });
             return items;
         },
@@ -1181,7 +1181,7 @@ export const ServerContextPanel: React.FC<Props> = ({
             .catch(() => {
                 setLocalHuddles(backup.huddles); localHuddlesRef.current = backup.huddles;
                 callsDiv.setLocal(backup.dividers); localDividersRef.current = backup.dividers;
-                toast.push({ kind: 'error', message: "Couldn't move that. It's back where it was." });
+                toast.push({ kind: 'error', message: i18n.t('Couldn\'t move that. It\'s back where it was.') });
             });
     }
 
@@ -1513,13 +1513,13 @@ export const ServerContextPanel: React.FC<Props> = ({
     const callsVisibleItems = (catId: string | null) =>
         callsItemsOf(catId).filter(l => l.kind === 'channel' || callsDividerVis.shown.has(l.id));
     const buildCallsDividerMenu = (d: DividerInfo): ContextMenuItem[] => (canManage && !d.divider_id.startsWith('pending:') ? [
-        { icon: <Pencil />, label: 'Edit Divider', onSelect: () => setDividerDialog({ mode: 'edit', divider: d }) },
+        { icon: <Pencil />, label: i18n.t('Edit Divider'), onSelect: () => setDividerDialog({ mode: 'edit', divider: d }) },
         {
-            icon: <Trash2 />, label: 'Delete Divider', danger: true,
+            icon: <Trash2 />, label: i18n.t('Delete Divider'), danger: true,
             onSelect: () => setPendingConfirm({
-                title: d.label ? `Delete the "${d.label}" divider?` : 'Delete this divider?',
-                message: 'Only the divider goes; Calls channels stay where they are.',
-                confirmLabel: 'Delete',
+                title: d.label ? i18n.t('Delete the "{dLabel}" divider?', { dLabel: d.label }) : i18n.t('Delete this divider?'),
+                message: i18n.t('Only the divider goes; Calls channels stay where they are.'),
+                confirmLabel: i18n.t('Delete'),
                 onConfirm: () => callsDiv.remove(d),
             }),
         },
@@ -1688,29 +1688,29 @@ export const ServerContextPanel: React.FC<Props> = ({
             : null;
 
         const items: ContextMenuItem[] = [
-            { icon: <User />, label: 'View Profile', onSelect: () => onOpenProfile(m.user_id, { x: window.innerWidth / 2, y: window.innerHeight / 2 }, { ...roleCtx, serverId: server.server_id, currentNickname: m.nickname ?? null, canSetNickname: m.user_id === userId ? canChangeOwnNick : canManageNick }) },
+            { icon: <User />, label: i18n.t('View Profile'), onSelect: () => onOpenProfile(m.user_id, { x: window.innerWidth / 2, y: window.innerHeight / 2 }, { ...roleCtx, serverId: server.server_id, currentNickname: m.nickname ?? null, canSetNickname: m.user_id === userId ? canChangeOwnNick : canManageNick }) },
             ...(!isSelf && canFriendGatedDm ? [
                 {
-                    icon: <MessageSquare />, label: 'Message',
+                    icon: <MessageSquare />, label: i18n.t('Message'),
                     onSelect: () => { onOpenDMWithUser(m.user_id, displayName, m.avatar_url ?? undefined); },
                 },
-                { icon: <PhoneCall />, label: 'Start a Call', onSelect: () => onStartCall(m.user_id) },
-                ...(inviteSubItems?.length ? [{ icon: <UserPlus />, label: 'Invite to Server', onSelect: () => {}, submenu: inviteSubItems }] : []),
+                { icon: <PhoneCall />, label: i18n.t('Start a Call'), onSelect: () => onStartCall(m.user_id) },
+                ...(inviteSubItems?.length ? [{ icon: <UserPlus />, label: i18n.t('Invite to Server'), onSelect: () => {}, submenu: inviteSubItems }] : []),
             ] : []),
             { divider: true as const },
             ...(isFriend ? [
                 {
-                    icon: <UserMinus />, label: 'Remove Friend', danger: true,
+                    icon: <UserMinus />, label: i18n.t('Remove Friend'), danger: true,
                     onSelect: async () => {
                         try { await axios.delete(apiUrl`/friends/${m.user_id}`, { headers: { Authorization: `Bearer ${token}` } }); }
                         catch { /* non-fatal */ }
                     },
                 },
             ] : sentFriendRequests.has(m.user_id) ? [
-                { icon: <UserPlus />, label: 'Friend Request Sent', disabled: true, onSelect: () => {} },
+                { icon: <UserPlus />, label: i18n.t('Friend Request Sent'), disabled: true, onSelect: () => {} },
             ] : !isSelf ? [
                 {
-                    icon: <UserPlus />, label: 'Add Friend',
+                    icon: <UserPlus />, label: i18n.t('Add Friend'),
                     onSelect: async () => {
                         try {
                             await axios.post(`${API_BASE}/friends/request`, { target_username: m.username, target_discriminator: m.discriminator }, { headers: { Authorization: `Bearer ${token}` } });
@@ -1718,8 +1718,8 @@ export const ServerContextPanel: React.FC<Props> = ({
                             nudges.notify({ kind: 'friend_request_sent' });
                         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
                         } catch (err: any) {
-                            const msg = err?.response?.data?.message || 'Could not send friend request.';
-                            toast.push({ kind: 'error', title: 'Friend request failed', message: msg });
+                            const msg = err?.response?.data?.message || i18n.t('Could not send friend request.');
+                            toast.push({ kind: 'error', title: i18n.t('Friend request failed'), message: msg });
                         }
                     },
                 },
@@ -1727,15 +1727,15 @@ export const ServerContextPanel: React.FC<Props> = ({
             ...(!isSelf ? [
                 {
                     icon: isIgnored ? <VolumeX className="text-yellow-400" /> : <VolumeX />,
-                    label: isIgnored ? 'Unignore' : 'Ignore',
+                    label: isIgnored ? i18n.t('Unignore') : i18n.t('Ignore'),
                     onSelect: () => toggleIgnore(m.user_id),
                 },
-                { icon: <Ban />, label: 'Block', danger: true, onSelect: () => onBlock(m.user_id, displayName) },
+                { icon: <Ban />, label: i18n.t('Block'), danger: true, onSelect: () => onBlock(m.user_id, displayName) },
                 // Sits beside Block because they're the same decision for the
                 // user ("this person is a problem") with different outcomes:
                 // Block is local and private, Report goes to moderation.
                 ...(onReport ? [{
-                    icon: <Flag />, label: 'Report User', danger: true,
+                    icon: <Flag />, label: i18n.t('Report User'), danger: true,
                     onSelect: () => onReport(m.user_id, displayName),
                 }] : []),
             ] : []),
@@ -1755,7 +1755,7 @@ export const ServerContextPanel: React.FC<Props> = ({
                 { divider: true as const },
                 {
                     icon: <Shield />,
-                    label: 'Roles',
+                    label: i18n.t('Roles'),
                     onSelect: () => {},
                     submenu: assignedRoles.map(r => ({
                         label: r.name,
@@ -1770,7 +1770,7 @@ export const ServerContextPanel: React.FC<Props> = ({
                 { divider: true as const },
                 {
                     icon: <Pencil />,
-                    label: 'Change Nickname',
+                    label: i18n.t('Change Nickname'),
                     onSelect: () => {
                         setNicknameInput(m.nickname ?? '');
                         setNicknameError(null);
@@ -1781,30 +1781,30 @@ export const ServerContextPanel: React.FC<Props> = ({
             // ── Moderate: one section, one dialog (Warn / Time out / Kick / Ban), then history ──
             ...((canKick || canBan || canTimeout) && !isSelf && !isOwner ? [
                 { divider: true as const },
-                { custom: <div className="mk-menu-label" role="presentation">Moderate</div> },
+                { custom: <div className="mk-menu-label" role="presentation">{i18n.t('Moderate')}</div> },
                 // Warn is always offered to MUTE_MEMBERS holders (the dialog explains if the server has no cases table yet).
                 ...(canTimeout ? [{
-                    icon: <Flag />, label: 'Warn…',
+                    icon: <Flag />, label: i18n.t('Warn…'),
                     onSelect: () => setMemberAction({ action: 'warn', userId: m.user_id, displayName, avatarUrl: m.avatar_url ?? null }),
                 }] : []),
                 ...(canTimeout ? [{
-                    icon: <Clock />, label: 'Time out…',
+                    icon: <Clock />, label: i18n.t('Time out…'),
                     onSelect: () => setMemberAction({ action: 'timeout', userId: m.user_id, displayName, avatarUrl: m.avatar_url ?? null }),
                 }] : []),
                 ...(canKick ? [{
                     icon: <Gavel />,
-                    label: `Kick ${displayName}…`,
+                    label: i18n.t('Kick {displayName}…', { displayName }),
                     danger: true,
                     onSelect: () => setMemberAction({ action: 'kick', userId: m.user_id, displayName, avatarUrl: m.avatar_url ?? null }),
                 }] : []),
                 ...(canBan ? [{
                     icon: <Ban />,
-                    label: `Ban ${displayName}…`,
+                    label: i18n.t('Ban {displayName}…', { displayName }),
                     danger: true,
                     onSelect: () => setMemberAction({ action: 'ban', userId: m.user_id, displayName, avatarUrl: m.avatar_url ?? null }),
                 }] : []),
                 ...(onOpenModHistory ? [{
-                    icon: <History />, label: 'Mod history',
+                    icon: <History />, label: i18n.t('Mod history'),
                     onSelect: () => onOpenModHistory(m.user_id),
                 }] : []),
             ] : []),
@@ -1929,11 +1929,10 @@ export const ServerContextPanel: React.FC<Props> = ({
                             <span className="relative group/crown shrink-0 inline-flex items-center">
                                 <Crown size={11} className="text-amber-400" />
                                 <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2 py-0.5 rounded-md bg-cl-raise border border-cl-border/50 text-[10px] text-white/75 whitespace-nowrap shadow-lg opacity-0 group-hover/crown:opacity-100 transition-opacity z-50">
-                                    Server Owner
-                                </span>
+                                    {i18n.t('Server Owner')}</span>
                             </span>
                         )}
-                        {isMe && <span className="text-[10px] text-cl-faint font-normal shrink-0">(you)</span>}
+                        {isMe && <span className="text-[10px] text-cl-faint font-normal shrink-0">{i18n.t('(you)')}</span>}
                     </div>
                     {status !== 'offline' && (
                         <StatusLine
@@ -1950,8 +1949,8 @@ export const ServerContextPanel: React.FC<Props> = ({
                 {/* More-options button — opens the same menu the right-click does. */}
                 {!isMe && (
                     <FlatIconBtn
-                        title="Member options"
-                        aria-label="Member options"
+                        title={i18n.t('Member options')}
+                        aria-label={i18n.t('Member options')}
                         onClick={(e) => {
                             e.stopPropagation();
                             openMemberMenu(e, m, displayName);
@@ -1980,7 +1979,7 @@ export const ServerContextPanel: React.FC<Props> = ({
             if (!(axios.isAxiosError(e) && e.response?.status === 404)) {
                 console.error('[ServerContextPanel] delete huddle:', e);
                 onApplyChannels?.(list => (list.some(c => c.channel_id === h.channel_id) ? list : [...list, h]));
-                toast.push({ kind: 'error', message: `Couldn't delete ${h.name}. It's back in the list.` });
+                toast.push({ kind: 'error', message: i18n.t('Couldn\'t delete {hName}. It\'s back in the list.', { hName: h.name }) });
                 return;
             }
         }
@@ -2023,7 +2022,7 @@ export const ServerContextPanel: React.FC<Props> = ({
         } catch (e) {
             console.error('[ServerContextPanel] delete category with contents:', e);
             const msg = (e as { response?: { data?: { message?: unknown } } })?.response?.data?.message;
-            toast.push({ kind: 'error', message: typeof msg === 'string' ? msg : `Couldn't delete ‘${cat.name}’.` });
+            toast.push({ kind: 'error', message: typeof msg === 'string' ? msg : i18n.t('Couldn\'t delete ‘{catName}’.', { catName: cat.name }) });
         }
         onChannelsChanged?.();
     };
@@ -2043,25 +2042,25 @@ export const ServerContextPanel: React.FC<Props> = ({
         ...buildMuteItems(mute, cat.category_id, 'Category'),
         ...(canManage ? [
             {
-                icon: <Plus />, label: 'Create Calls channel here',
+                icon: <Plus />, label: i18n.t('Create Calls channel here'),
                 onSelect: () => {
                     setCreateHuddleSettings({ defaultCategoryId: cat.category_id });
                 },
             },
             {
-                icon: <Minus />, label: 'Add Divider Here',
+                icon: <Minus />, label: i18n.t('Add Divider Here'),
                 onSelect: () => setDividerDialog({ mode: 'create', container: cat.category_id }),
             },
             { divider: true as const },
             {
-                icon: <Pencil />, label: 'Edit Category',
+                icon: <Pencil />, label: i18n.t('Edit Category'),
                 onSelect: () => setCategoryDialog({ mode: 'edit', category: cat }),
             },
             {
                 // Two choices (CategoryDeleteDialog). The old confirm here said
                 // every Calls channel inside would be deleted - the plain delete
                 // never did that; it moves them to the top of the Calls panel.
-                icon: <Trash2 />, label: 'Delete Category', danger: true as const,
+                icon: <Trash2 />, label: i18n.t('Delete Category'), danger: true as const,
                 onSelect: () => requestDeleteCategory(cat),
             },
         ] : []),
@@ -2150,35 +2149,35 @@ export const ServerContextPanel: React.FC<Props> = ({
                 onContextMenu={(e) => huddleMenu.open(e, [
                     ...buildMuteItems(mute, h.channel_id, 'Channel'),
                     ...(canStartNewCall ? [{
-                        icon: <Radio />, label: 'Start a new call',
+                        icon: <Radio />, label: i18n.t('Start a new call'),
                         onSelect: () => onSpawnHuddleCall?.(h),
                     }] : []),
                     // Join-only: show the action greyed out rather than
                     // silently missing, so it reads as "not allowed here".
                     ...(!canStartNewCall && hJoinOnly ? [{
-                        icon: <Radio />, label: "Start a new call (you don't have permission)",
+                        icon: <Radio />, label: i18n.t('Start a new call (you don\'t have permission)'),
                         onSelect: () => {}, disabled: true,
                     }] : []),
                     ...((canStartNewCall || hJoinOnly) && canManage ? [{ divider: true as const }] : []),
                     ...(canManage ? [
                         {
-                            icon: <Pencil />, label: 'Edit Calls channel',
+                            icon: <Pencil />, label: i18n.t('Edit Calls channel'),
                             onSelect: () => setHuddleSettings(h),
                         },
                         {
-                            icon: <Trash2 />, label: 'Delete Calls channel', danger: true as const,
+                            icon: <Trash2 />, label: i18n.t('Delete Calls channel'), danger: true as const,
                             onSelect: () => setPendingConfirm({
-                                title: `Delete "${h.name}"?`,
-                                message: 'This channel will be permanently removed.',
-                                confirmLabel: 'Delete',
+                                title: i18n.t('Delete "{hName}"?', { hName: h.name }),
+                                message: i18n.t('This channel will be permanently removed.'),
+                                confirmLabel: i18n.t('Delete'),
                                 onConfirm: () => { void deleteHuddleApi(h); },
                             }),
                         },
                         { divider: true as const },
                     ] : []),
                     {
-                        icon: <LinkIcon />, label: 'Copy Channel ID',
-                        onSelect: () => writeToClipboard(h.channel_id).catch(() => toast.push({ kind: 'error', message: 'Could not copy — try selecting and copying manually.' })),
+                        icon: <LinkIcon />, label: i18n.t('Copy Channel ID'),
+                        onSelect: () => writeToClipboard(h.channel_id).catch(() => toast.push({ kind: 'error', message: i18n.t('Could not copy — try selecting and copying manually.') })),
                     },
                 ], h.name)}
             >
@@ -2248,13 +2247,13 @@ export const ServerContextPanel: React.FC<Props> = ({
                                         onLeave={() => onLeaveHuddleCall?.()}
                                         onContextMenu={(e) => huddleMenu.open(e, [
                                             isMine
-                                                ? { icon: <LogOut />, label: 'Leave call', onSelect: () => onLeaveHuddleCall?.() }
-                                                : { icon: <PhoneCall />, label: 'Join call', onSelect: () => onJoinExistingHuddleCall?.(c.call_id, c.name) },
+                                                ? { icon: <LogOut />, label: i18n.t('Leave call'), onSelect: () => onLeaveHuddleCall?.() }
+                                                : { icon: <PhoneCall />, label: i18n.t('Join call'), onSelect: () => onJoinExistingHuddleCall?.(c.call_id, c.name) },
                                             ...(canRename ? [{
-                                                icon: <Edit3 />, label: 'Rename',
+                                                icon: <Edit3 />, label: i18n.t('Rename'),
                                                 onSelect: () => { setRenameDraft(c.name); setRenameCall({ callId: c.call_id, name: c.name }); },
                                             }] : []),
-                                            { icon: <LinkIcon />, label: 'Copy Call ID', onSelect: () => writeToClipboard(c.call_id).catch(() => toast.push({ kind: 'error', message: 'Could not copy — try selecting and copying manually.' })) },
+                                            { icon: <LinkIcon />, label: i18n.t('Copy Call ID'), onSelect: () => writeToClipboard(c.call_id).catch(() => toast.push({ kind: 'error', message: i18n.t('Could not copy — try selecting and copying manually.') })) },
                                         ], c.name)}
                                     />
                                     <div className="flex flex-col w-full">
@@ -2350,22 +2349,11 @@ export const ServerContextPanel: React.FC<Props> = ({
                                                         className="flex-1 text-[13px] truncate"
                                                         style={{ color: readableNameColor(roleColor) ?? 'rgb(var(--cl-bright-rgb) / 0.8)' }}
                                                     >
-                                                        {displayName}{isMe ? ' (you)' : ''}
+                                                        {(isMe ? i18n.t('{displayName} (you)', { displayName }) : i18n.t('{displayName}', { displayName }))}
                                                     </span>
                                                     <AnnotationGrantBadge identity={uid} size={12} />
                                                     {/* Ping + signal bars — local user only */}
-                                                    {isMe && (() => {
-                                                        const { pingMs, packetLossPercent } = callTelemetry?.callStats ?? { pingMs: null, packetLossPercent: null };
-                                                        const { bars, color } = signalQuality(pingMs, packetLossPercent);
-                                                        return (
-                                                            <div className="flex items-center gap-1 shrink-0">
-                                                                <SignalBars bars={bars} color={color} />
-                                                                <span className={`text-[10px] font-mono tabular-nums ${pingColor(pingMs)}`}>
-                                                                    {pingMs !== null ? `${pingMs}ms` : '—'}
-                                                                </span>
-                                                            </div>
-                                                        );
-                                                    })()}
+                                                    {isMe && <PingReadout stats={callTelemetry?.callStats} />}
                                                     {/* Camera / screen-share (+ in-call mute/deafen/moderation)
                                                         badges. In this call → live LiveKit state; not in it →
                                                         server presence (call:media_state), so people outside the
@@ -2407,13 +2395,13 @@ export const ServerContextPanel: React.FC<Props> = ({
                                     onLeave={() => onLeaveHuddleCall?.()}
                                     onContextMenu={(e) => huddleMenu.open(e, [
                                         isMine
-                                            ? { icon: <LogOut />, label: 'Leave call', onSelect: () => onLeaveHuddleCall?.() }
-                                            : { icon: <PhoneCall />, label: 'Join call', onSelect: () => onJoinExistingHuddleCall?.(c.call_id, c.name) },
+                                            ? { icon: <LogOut />, label: i18n.t('Leave call'), onSelect: () => onLeaveHuddleCall?.() }
+                                            : { icon: <PhoneCall />, label: i18n.t('Join call'), onSelect: () => onJoinExistingHuddleCall?.(c.call_id, c.name) },
                                         ...(canRename ? [{
-                                            icon: <Edit3 />, label: 'Rename',
+                                            icon: <Edit3 />, label: i18n.t('Rename'),
                                             onSelect: () => { setRenameDraft(c.name); setRenameCall({ callId: c.call_id, name: c.name }); },
                                         }] : []),
-                                        { icon: <LinkIcon />, label: 'Copy Call ID', onSelect: () => writeToClipboard(c.call_id).catch(() => toast.push({ kind: 'error', message: 'Could not copy — try selecting and copying manually.' })) },
+                                        { icon: <LinkIcon />, label: i18n.t('Copy Call ID'), onSelect: () => writeToClipboard(c.call_id).catch(() => toast.push({ kind: 'error', message: i18n.t('Could not copy — try selecting and copying manually.') })) },
                                     ], c.name)}
                                 />
                             )}
@@ -2458,7 +2446,7 @@ export const ServerContextPanel: React.FC<Props> = ({
                             <ClSearch
                                 icon={<Search size={15} />}
                                 type="text"
-                                placeholder="Search pinned messages"
+                                placeholder={i18n.t('Search pinned messages')}
                                 value={pinnedSearchQuery}
                                 onChange={(e) => onPinnedSearchChange?.(e.target.value)}
                                 className="text-[13px]"
@@ -2466,7 +2454,7 @@ export const ServerContextPanel: React.FC<Props> = ({
                             />
                             {pinnedSearchQuery.length > 0 && (
                                 <button
-                                    title="Clear"
+                                    title={i18n.t('Clear')}
                                     onClick={() => onPinnedSearchChange?.('')}
                                     className="absolute right-2 top-1/2 -translate-y-1/2 w-[22px] h-[22px] flex items-center justify-center rounded-md text-cl-faint hover:text-cl-text hover:bg-white/[0.06] transition-colors"
                                 >
@@ -2508,10 +2496,10 @@ export const ServerContextPanel: React.FC<Props> = ({
                     <div className="flex flex-col" style={{ maxHeight: '40vh' }}>
                         <div className="flex items-center gap-2 px-3 py-2 shrink-0 border-b border-cl-border/40">
                             <Pin className="w-3.5 h-3.5 text-cl-lume-text shrink-0" />
-                            <span className="text-[12px] font-semibold text-cl-text flex-1 leading-tight">Pinned Messages</span>
+                            <span className="text-[12px] font-semibold text-cl-text flex-1 leading-tight">{i18n.t('Pinned Messages')}</span>
                             <FlatIconBtn
-                                title="Close pinned messages"
-                                aria-label="Close pinned messages"
+                                title={i18n.t('Close pinned messages')}
+                                aria-label={i18n.t('Close pinned messages')}
                                 onClick={onClosePinnedPanel}
                                 className="ml-0.5"
                             >
@@ -2537,11 +2525,11 @@ export const ServerContextPanel: React.FC<Props> = ({
                     // offers creating a new Huddle Category.
                     createMenu.open(e, [
                         {
-                            icon: <Folder />, label: 'Create Calls Category',
+                            icon: <Folder />, label: i18n.t('Create Calls Category'),
                             onSelect: () => setCategoryDialog({ mode: 'create' }),
                         },
                         {
-                            icon: <Minus />, label: 'Add Divider',
+                            icon: <Minus />, label: i18n.t('Add Divider'),
                             onSelect: () => setDividerDialog({ mode: 'create', container: null }),
                         },
                     ]);
@@ -2582,7 +2570,7 @@ export const ServerContextPanel: React.FC<Props> = ({
                                                 role="button"
                                                 tabIndex={0}
                                                 aria-expanded={!collapsed}
-                                                aria-label={`${cat.name}, ${categoryDividerLook(cat) ? 'divider category' : 'category'}`}
+                                                aria-label={(categoryDividerLook(cat) ? i18n.t('{catName}, divider category', { catName: cat.name }) : i18n.t('{catName}, category', { catName: cat.name }))}
                                                 className={`group flex items-center gap-1.5 mb-1.5 px-1 w-full ${canManage ? 'min-h-[22px]' : ''} rounded outline-none focus-visible:ring-1 focus-visible:ring-cl-lume/60 hover:bg-transparent transition-colors ${canManage ? 'cursor-grab active:cursor-grabbing select-none touch-none' : 'cursor-pointer'}`}
                                                 onClick={() => setCollapsedCats(prev => ({ ...prev, [cat.category_id]: !prev[cat.category_id] }))}
                                                 onKeyDown={(e) => {
@@ -2610,24 +2598,24 @@ export const ServerContextPanel: React.FC<Props> = ({
                                                 {canManage && (
                                                     <div className={`${CATEGORY_HEADER_ACTIONS_CLASS} items-center gap-0.5 shrink-0`}>
                                                         <FlatIconBtn
-                                                            title="Add to this category"
-                                                            aria-label="Add to this category"
+                                                            title={i18n.t('Add to this category')}
+                                                            aria-label={i18n.t('Add to this category')}
                                                             aria-haspopup="menu"
                                                             onClick={(e) => {
                                                                 e.stopPropagation();
                                                                 const r = e.currentTarget.getBoundingClientRect();
                                                                 // Calls has no sub-categories: a channel or a divider.
                                                                 catMenu.open({ clientX: r.left, clientY: r.bottom + 2 }, [
-                                                                    { icon: <Plus />, label: 'Create Calls Channel', onSelect: () => setCreateHuddleSettings({ defaultCategoryId: cat.category_id }) },
-                                                                    { icon: <Minus />, label: 'Add Divider', onSelect: () => setDividerDialog({ mode: 'create', container: cat.category_id }) },
+                                                                    { icon: <Plus />, label: i18n.t('Create Calls Channel'), onSelect: () => setCreateHuddleSettings({ defaultCategoryId: cat.category_id }) },
+                                                                    { icon: <Minus />, label: i18n.t('Add Divider'), onSelect: () => setDividerDialog({ mode: 'create', container: cat.category_id }) },
                                                                 ], cat.name);
                                                             }}
                                                         >
                                                             <Plus />
                                                         </FlatIconBtn>
                                                         <FlatIconBtn
-                                                            title="Category options"
-                                                            aria-label="Category options"
+                                                            title={i18n.t('Category options')}
+                                                            aria-label={i18n.t('Category options')}
                                                             onClick={(e) => { e.stopPropagation(); if (catMenuItems.length > 0) catMenu.open(e, catMenuItems, cat.name); }}
                                                         >
                                                             <MoreVertical />
@@ -2692,7 +2680,7 @@ export const ServerContextPanel: React.FC<Props> = ({
                                                             })}
                                                         </SortableContext>
                                                         {shown.length === 0 && catHuddles.length === 0 && (
-                                                            <p className="text-[11px] text-cl-faint px-1 py-1">No huddles yet — click + to add one</p>
+                                                            <p className="text-[11px] text-cl-faint px-1 py-1">{i18n.t('No huddles yet — click + to add one')}</p>
                                                         )}
                                                     </div>
                                                 );
@@ -2821,8 +2809,7 @@ export const ServerContextPanel: React.FC<Props> = ({
                             }
                             <Volume2 size={11} className="text-cl-faint group-hover:text-cl-muted transition-colors shrink-0" />
                             <h4 className="text-[11px] font-mono font-semibold uppercase tracking-widest text-cl-faint group-hover:text-cl-muted transition-colors">
-                                Voice Channels
-                            </h4>
+                                {i18n.t('Voice Channels')}</h4>
                         </ClButton>
                         {!voiceCollapsed && <div className="space-y-1">
                             {voiceChannels.map(vc => {
@@ -2847,23 +2834,23 @@ export const ServerContextPanel: React.FC<Props> = ({
                                                 }
                                                 ${isMine ? 'bg-green-500/[0.08]' : isActive ? 'bg-green-500/[0.04]' : ''}
                                             `}
-                                            onClick={() => { if (vcCanJoin) onJoinVoiceChannel?.(vc); else toast.push({ kind: 'error', message: VOICE_JOIN_DENIED_MESSAGE }); }}
+                                            onClick={() => { if (vcCanJoin) onJoinVoiceChannel?.(vc); else toast.push({ kind: 'error', message: i18n.tDynamic(VOICE_JOIN_DENIED_MESSAGE) }); }}
                                             onContextMenu={(e) => voiceMenu.open(e, [
                                                 ...buildMuteItems(mute, vc.channel_id, 'Channel'),
                                                 ...(vcCanJoin ? [{
                                                     icon: isMine ? <LogOut /> : <Volume2 />,
-                                                    label: isMine ? 'Disconnect' : 'Join Voice',
+                                                    label: isMine ? i18n.t('Disconnect') : i18n.t('Join Voice'),
                                                     onSelect: () => onJoinVoiceChannel?.(vc),
                                                 }] : []),
                                                 {
-                                                    icon: <LinkIcon />, label: 'Copy Channel ID',
-                                                    onSelect: () => writeToClipboard(vc.channel_id).catch(() => toast.push({ kind: 'error', message: 'Could not copy — try selecting and copying manually.' })),
+                                                    icon: <LinkIcon />, label: i18n.t('Copy Channel ID'),
+                                                    onSelect: () => writeToClipboard(vc.channel_id).catch(() => toast.push({ kind: 'error', message: i18n.t('Could not copy — try selecting and copying manually.') })),
                                                 },
                                             ], `🔊 ${vc.name}`)}
                                             title={
-                                                !vcCanJoin ? "You don't have permission to connect to this channel"
-                                                : isMine ? 'You are connected'
-                                                : 'Click to join'
+                                                !vcCanJoin ? i18n.t('You don\'t have permission to connect to this channel')
+                                                : isMine ? i18n.t('You are connected')
+                                                : i18n.t('Click to join')
                                             }
                                         >
                                             {vc.icon_name ? (
@@ -2879,13 +2866,13 @@ export const ServerContextPanel: React.FC<Props> = ({
                                             </span>
                                             {(mute.isMuted(vc.channel_id) || mute.isMuted(vc.parent_category_id) || mute.isMuted(server.server_id)) && <MutedGlyph size={11} />}
                                             {isMine ? (
-                                                <span className="text-[10px] text-green-400 shrink-0 font-semibold">● Live</span>
+                                                <span className="text-[10px] text-green-400 shrink-0 font-semibold">{i18n.t('● Live')}</span>
                                             ) : isActive ? (
                                                 <span className="text-[10px] text-green-400/60 shrink-0">
                                                     {participants.length}
                                                 </span>
                                             ) : vcCanJoin ? (
-                                                <span className="text-[10px] text-cl-faint group-hover:text-cl-faint shrink-0 transition-colors">Join</span>
+                                                <span className="text-[10px] text-cl-faint group-hover:text-cl-faint shrink-0 transition-colors">{i18n.t('Join')}</span>
                                             ) : (
                                                 <Lock size={10} className="text-cl-faint shrink-0" />
                                             )}
@@ -3013,7 +3000,7 @@ export const ServerContextPanel: React.FC<Props> = ({
                                     {/* Online members with no hoisted role — flat, no card */}
                                     {onlinePlan.showHeader && (
                                         <MemberGroupSection
-                                            label="Online"
+                                            label={i18n.t('Online')}
                                             count={onlineNoRole.length}
                                             collapsed={sectionCollapsed[roleGroups.length]}
                                             onToggle={() => groupCollapse.toggle(ONLINE_GROUP_ID)}
@@ -3028,7 +3015,7 @@ export const ServerContextPanel: React.FC<Props> = ({
                             {/* Offline — flat list, no card regardless of role */}
                             {offlinePlan.showHeader && (
                                 <MemberGroupSection
-                                    label="Offline"
+                                    label={i18n.t('Offline')}
                                     count={allOffline.length}
                                     collapsed={sectionCollapsed[roleGroups.length + 1]}
                                     onToggle={() => groupCollapse.toggle(OFFLINE_GROUP_ID)}
@@ -3046,7 +3033,7 @@ export const ServerContextPanel: React.FC<Props> = ({
                             )}
 
                             {listMembers.length === 0 && (
-                                <p className="text-center text-cl-faint text-xs py-4 px-3">No members found</p>
+                                <p className="text-center text-cl-faint text-xs py-4 px-3">{i18n.t('No members found')}</p>
                             )}
                         </div>
                     )}
@@ -3177,7 +3164,7 @@ export const ServerContextPanel: React.FC<Props> = ({
                         else void deleteCategoryApi(cat).catch(e => {
                             console.error('[ServerContextPanel] delete huddle category:', e);
                             const msg = (e as { response?: { data?: { message?: unknown } } })?.response?.data?.message;
-                            toast.push({ kind: 'error', message: typeof msg === 'string' ? msg : `Couldn't delete ‘${cat.name}’.` });
+                            toast.push({ kind: 'error', message: typeof msg === 'string' ? msg : i18n.t('Couldn\'t delete ‘{catName}’.', { catName: cat.name }) });
                         });
                     }}
                 />

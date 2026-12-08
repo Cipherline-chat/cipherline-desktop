@@ -11,6 +11,7 @@
  * Pure data + helpers, so it is unit-tested without emoji-mart or a DOM.
  */
 
+import * as i18n from '../i18n';
 export type EmojiTabId = 'server' | 'mine';
 
 export interface EmojiTabDef {
@@ -40,7 +41,7 @@ const dot = (cx: number, cy: number, r: number) =>
 export const SERVER_EMOJI_TAB: EmojiTabDef = {
     id: 'server',
     categoryId: 'server_emojis',
-    label: 'Server emojis',
+    get label() { return i18n.t('Server emojis'); },
     placeholder: 'cl-empty-server',
     emptyTitle: 'No server emojis here yet',
     emptyBody: 'Emojis added to this server show up here.',
@@ -53,7 +54,7 @@ export const SERVER_EMOJI_TAB: EmojiTabDef = {
 export const MY_EMOJI_TAB: EmojiTabDef = {
     id: 'mine',
     categoryId: 'my_emojis',
-    label: 'My Emojis',
+    get label() { return i18n.t('My Emojis'); },
     placeholder: 'cl-empty-mine',
     emptyTitle: 'No emojis of your own yet',
     emptyBody: 'Save emojis with right-click or add your own in Settings → Activity & Style.',
@@ -116,7 +117,31 @@ export function addEmojiButtonState(count: number, max: number): { disabled: boo
     const disabled = count >= max;
     return {
         disabled,
-        label: 'Add an emoji',
-        tooltip: disabled ? `My Emojis is full (${max}). Remove one to add another.` : 'Add an emoji to My Emojis',
+        label: i18n.t('Add an emoji'),
+        tooltip: disabled ? i18n.t('My Emojis is full ({max}). Remove one to add another.', { max }) : i18n.t('Add an emoji to My Emojis'),
     };
+}
+
+/**
+ * Section (and bottom-bar tab) order, owner 2026-12-05: Frequently used, then
+ * this server's emojis (server context only), then My Emojis, then the rest of
+ * the standard library. emoji-mart on its own appends custom categories AFTER
+ * the library; its `categories` prop is what puts them up front. Pass the ids
+ * of the custom categories actually built (buildEmojiTabCategories) and the
+ * library's own category ids, in the dataset's order.
+ */
+export function pickerCategoryOrder(customIds: readonly string[], libraryIds: readonly string[]): string[] {
+    const lib = libraryIds.filter(id => id !== 'frequent' && !customIds.includes(id));
+    return ['frequent', ...customIds, ...lib];
+}
+
+/**
+ * Shadow-root CSS that hides an EMPTY section's heading and blank row in the
+ * scrolling list. Its tab stays on the bar, so choosing it still shows the
+ * empty-state panel (and My Emojis' Add button) — see useEmptyTabOverlay.
+ */
+export function emptySectionHideCss(emptyTabs: readonly EmojiTabId[]): string {
+    return EMOJI_TABS.filter(t => emptyTabs.includes(t.id))
+        .map(t => `.category[data-id="${t.categoryId}"] { display: none !important; }`)
+        .join('\n');
 }

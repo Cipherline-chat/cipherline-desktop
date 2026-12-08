@@ -20,6 +20,7 @@
  */
 
 /** A press this recent explains a camera mute (the track events arrive a few hundred ms after the press). */
+import { t } from '../i18n';
 export const USER_INTENT_WINDOW_MS = 5_000;
 /** A track `ended` this long before a mute is taken as the cause of it. */
 export const ENDED_CAUSE_WINDOW_MS = 15_000;
@@ -95,11 +96,11 @@ export function classifyShareEnd(f: ShareEndFacts): ShareEndReason | null {
 /** The user-facing line for each stop (no device or app names). */
 export function cameraStopNotice(reason: CameraStopReason): string {
     return reason === 'device_ended'
-        ? 'Your camera stopped (the device was disconnected or taken by another app). Turn it back on to continue.'
-        : 'Your camera turned off by itself. Turn it back on to continue.';
+        ? t('Your camera stopped (the device was disconnected or taken by another app). Turn it back on to continue.')
+        : t('Your camera turned off by itself. Turn it back on to continue.');
 }
 export function shareEndNotice(reason: ShareEndReason): string {
     return reason === 'capture_ended'
-        ? 'Your screen share ended because the screen or window stopped being captured. Share again to continue.'
-        : 'Your screen share ended unexpectedly. Share again to continue.';
+        ? t('Your screen share ended because the screen or window stopped being captured. Share again to continue.')
+        : t('Your screen share ended unexpectedly. Share again to continue.');
 }

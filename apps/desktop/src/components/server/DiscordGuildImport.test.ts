@@ -393,7 +393,7 @@ describe('copy buttons (the owner: "copy announcement doesn\'t work")', () => {
         await click(q('[data-testid="copy-announcement"]'));
         expect(writeClipboard).toHaveBeenCalledWith(ANNOUNCEMENT_TEXT);
         expect(web).not.toHaveBeenCalled();
-        expect(q('[data-testid="copy-announcement"]')!.textContent).toBe(' Copied');
+        expect(q('[data-testid="copy-announcement"]')!.textContent).toMatch(/^\s*Copied$/);
         await advance(2000);
         expect(q('[data-testid="copy-announcement"]')!.textContent).toMatch(/Copy an announcement/);
     });

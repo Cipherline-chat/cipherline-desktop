@@ -3,6 +3,7 @@ import { generateKeyPairSync, sign as nodeSign, type KeyObject } from 'node:cryp
 import type { RuleSetBody, RuleSetDocument, RuleTrustedSigner } from '@cipherline/shared';
 import type { RulesEngine } from './index';
 import type { CachedRules, ListsFetch, RulesApi, RulesCache, RuleSetWire } from './rulesRuntime';
+import { t } from '../../i18n';
 
 export interface TestDevice { user_id: string; device_id: string; privateKey: KeyObject; publicKeyB64: string }
 
@@ -30,7 +31,7 @@ export function bodyOf(version: number, prev: string | null, d: TestDevice, rule
     };
 }
 
-export const BLOCK_INVITES = { id: 'preset.invite_links', name: 'No invite links', kind: 'links', params: { mode: 'deny', block_invites: true }, actions: [{ type: 'block' }, { type: 'flag' }], explanation: 'We had a spam wave.' };
+export const BLOCK_INVITES = { id: 'preset.invite_links', get name() { return t('No invite links'); }, kind: 'links', params: { mode: 'deny', block_invites: true }, actions: [{ type: 'block' }, { type: 'flag' }], get explanation() { return t('We had a spam wave.'); } };
 
 /** An in-memory stand-in for the server's rules endpoints. */
 export class FakeServer {

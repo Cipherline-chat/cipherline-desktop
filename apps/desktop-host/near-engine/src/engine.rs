@@ -860,7 +860,9 @@ impl Ctx {
                 // peer must not learn which of its offers pointed at what). The sheet's own cause (`denied` / `firewall`) stays local.
                 let cause = self.lan_fail_cause();
                 let class = netdiag::classify_dial_error(&e);
+                let shape = class.different_network.then(|| netdiag::offer_shape(&offer.addrs, &self.env.ifaces.interfaces()));
                 self.diag(|d| {
+                    d.offer_shape = shape;
                     d.dial_attempts = if class.different_network { 0 } else { n_targets };
                     d.same_subnet = Some(!class.different_network);
                     d.lan_result = Some(class.code);

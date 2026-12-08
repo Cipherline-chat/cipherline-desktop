@@ -31,6 +31,7 @@
  * utils/nudgeBus.ts. This file only defines the event vocabulary.
  */
 
+import { t } from '../i18n';
 export const DAY_MS = 86_400_000;
 
 /** How long after account creation nudges may appear. */
@@ -404,9 +405,7 @@ export function nudgeCopy(n: Nudge): NudgeCopy {
             };
         case 'friends_in_voice': {
             const { names, channelName } = n.voice;
-            const title = names.length === 1
-                ? `${names[0]} is in ${channelName}`
-                : `${names.length} friends are in ${channelName}`;
+            const title = t('{count, plural, one {{name1} is in {channelName}} other {# friends are in {channelName}}}', { name1: names[0], channelName, count: names.length });
             return { title, body: 'Hop in?', action: 'Take a look' };
         }
         case 'no_friends':

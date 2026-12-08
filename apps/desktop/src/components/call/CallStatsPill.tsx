@@ -1,6 +1,7 @@
 import React, { useState, useRef, useCallback } from 'react';
 import { pingColor, lossColor } from '../../hooks/useCallStats';
 import type { CallStats } from '../../hooks/useCallStats';
+import { t, tx } from '../../i18n';
 
 interface CallStatsPillProps {
     stats: CallStats;
@@ -91,7 +92,7 @@ export const CallStatsPill: React.FC<CallStatsPillProps> = ({ stats, className =
 
             {/* Ping — always visible */}
             <span className={`text-[10px] font-mono font-medium tabular-nums whitespace-nowrap ${pingColor(pingMs)}`}>
-                {pingMs !== null ? `${pingMs} ms` : '—'}
+                {(pingMs !== null ? t('{pingMs} ms', { pingMs }) : t('—'))}
             </span>
 
             {/* Packet loss — slides in on hover */}
@@ -105,8 +106,7 @@ export const CallStatsPill: React.FC<CallStatsPillProps> = ({ stats, className =
             >
                 <span className="text-pure-white/20 text-[10px] mx-1 shrink-0">·</span>
                 <span className={`text-[10px] font-mono font-medium tabular-nums whitespace-nowrap ${lossColor(packetLossPercent)}`}>
-                    {packetLossPercent !== null ? `${packetLossPercent}%` : '—'}
-                    <span className="text-gray-500 font-normal ml-0.5">loss</span>
+                    {(packetLossPercent !== null ? tx('{packetLossPercent}%<span>loss</span>', { packetLossPercent }, { span: (chunks) => <span className="text-gray-500 font-normal ml-0.5">{chunks}</span> }) : tx('—<span>loss</span>', undefined, { span: (chunks) => <span className="text-gray-500 font-normal ml-0.5">{chunks}</span> }))}
                 </span>
             </div>
         </div>

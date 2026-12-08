@@ -19,11 +19,12 @@
 
 import { Permissions } from '@cipherline/shared';
 import { resolveEffective, type PermOverride, type PermRole } from './channelPerms/effectivePermissions';
+import { t } from '../../i18n';
 
 export function categoryRestrictsView(roles: readonly PermRole[], overrides: readonly PermOverride[]): boolean {
     const VIEW = Permissions.VIEW_CHANNEL;
     if (overrides.some(o => o.target_kind === 'member' && (o.deny & VIEW) !== 0n)) return true;
-    const tier = { kind: 'category' as const, label: 'this category', overrides };
+    const tier = { kind: 'category' as const, label: t('this category'), overrides };
     for (const r of roles) {
         const subject = { kind: 'role' as const, roleId: r.role_id };
         const base = resolveEffective({ roles, ownerUserId: null, tiers: [] }, subject);
@@ -43,7 +44,7 @@ export interface CategoryDeleteConfirm {
 
 /** The server's 409 wording, so the client and the refusal read the same. */
 export const privateParentMessage = (name: string) =>
-    `Move or delete the sub-categories in "${name}" first. It's private, and deleting it would make them visible to everyone who can see the server.`;
+    t('Move or delete the sub-categories in "{name}" first. It\'s private, and deleting it would make them visible to everyone who can see the server.', { name });
 
 export function categoryDeleteConfirm(input: {
     name: string;
@@ -60,29 +61,29 @@ export function categoryDeleteConfirm(input: {
         // its channels and dividers move to the top of the Calls panel. (The
         // Calls panel's old confirm said they would be DELETED - they never were.)
         return {
-            title: `Delete "${input.name}"?`,
-            message: 'Its Calls channels and dividers move to the top of the Calls panel, outside any category.',
+            title: t('Delete "{inputName}"?', { inputName: input.name }),
+            message: t('Its Calls channels and dividers move to the top of the Calls panel, outside any category.'),
         };
     }
     if (input.isSub) {
         return {
-            title: `Delete "${input.name}"?`,
-            message: `Its channels and dividers move up into ‘${input.parentName ?? 'the category'}’.`,
+            title: t('Delete "{inputName}"?', { inputName: input.name }),
+            message: t('Its channels and dividers move up into ‘{value}’.', { value: input.parentName ?? t('the category') }),
         };
     }
     if (input.hasSubcategories && input.isPrivate === true) {
         return {
-            title: `Can't delete "${input.name}" yet`,
+            title: t('Can\'t delete "{inputName}" yet', { inputName: input.name }),
             message: privateParentMessage(input.name),
-            hint: 'Drag each sub-category into another category, or change "Sits in" under Edit Sub-category.',
+            hint: t('Drag each sub-category into another category, or change "Sits in" under Edit Sub-category.'),
             confirmDisabled: true,
         };
     }
     return {
-        title: `Delete "${input.name}"?`,
+        title: t('Delete "{inputName}"?', { inputName: input.name }),
         message: input.hasSubcategories
-            ? 'Channels inside will become uncategorized; its sub-categories become categories.'
-            : 'Channels inside will become uncategorized.',
+            ? t('Channels inside will become uncategorized; its sub-categories become categories.')
+            : t('Channels inside will become uncategorized.'),
     };
 }
 
@@ -128,23 +129,23 @@ export function categoryContents(
 export const isEmptyContents = (c: Pick<CategoryContents, 'channels' | 'subcategories' | 'dividers'>) =>
     c.channels === 0 && c.subcategories === 0 && c.dividers === 0;
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const channelCount = (count: number) => t('{count, plural, one {# channel} other {# channels}}', { count });
 
 /** "3 channels, 2 sub-categories and 1 divider" (zero counts left out; "nothing" when empty). */
 export function contentsSummary(c: Pick<CategoryContents, 'channels' | 'subcategories' | 'dividers'>): string {
     const parts = [
-        c.channels ? plural(c.channels, 'channel', 'channels') : null,
-        c.subcategories ? plural(c.subcategories, 'sub-category', 'sub-categories') : null,
-        c.dividers ? plural(c.dividers, 'divider', 'dividers') : null,
+        c.channels ? channelCount(c.channels) : null,
+        c.subcategories ? t('{count, plural, one {# sub-category} other {# sub-categories}}', { count: c.subcategories }) : null,
+        c.dividers ? t('{count, plural, one {# divider} other {# dividers}}', { count: c.dividers }) : null,
     ].filter((p): p is string => !!p);
-    if (parts.length === 0) return 'nothing';
+    if (parts.length === 0) return t('nothing');
     if (parts.length === 1) return parts[0];
-    return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+    return t('{parts} and {part}', { parts: parts.slice(0, -1).join(', '), part: parts[parts.length - 1] });
 }
 
 /** The danger button of the "everything" choice. */
 export function deleteEverythingLabel(c: Pick<CategoryContents, 'channels'>): string {
-    return c.channels ? `Delete ${plural(c.channels, 'channel', 'channels')}` : 'Delete everything';
+    return c.channels ? t('Delete {channels}', { channels: channelCount(c.channels) }) : t('Delete everything');
 }
 
 /** The body the API needs: the counts the user was shown. */

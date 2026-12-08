@@ -35,6 +35,7 @@ import {
     KLIPY_ALWAYS_LOAD_TEXT,
     KLIPY_TAP_TO_LOAD_TEXT,
 } from '../utils/klipy';
+import { t } from '../i18n';
 
 function subscribeLibrary(onChange: () => void): () => void {
     window.addEventListener(GIF_LIBRARY_CHANGED, onChange);
@@ -66,8 +67,7 @@ export const KlipyGifEmbed: React.FC<Props> = ({ content }) => {
         return (
             <span className="inline-flex items-center gap-1.5 text-[12px] text-cl-faint italic" role="note">
                 <ImageIcon className="w-3 h-3 flex-shrink-0" aria-hidden="true" />
-                This GIF couldn’t be shown.
-            </span>
+                {t('This GIF couldn’t be shown.')}</span>
         );
     }
 
@@ -96,7 +96,7 @@ export const KlipyGifEmbed: React.FC<Props> = ({ content }) => {
                     type="button"
                     onClick={(e) => { e.stopPropagation(); setTapped(true); }}
                     aria-label={`${KLIPY_TAP_TO_LOAD_TEXT}${ref.title ? `: ${ref.title}` : ''}`}
-                    title="Loads this GIF from KLIPY's servers. KLIPY will see your IP address."
+                    title={t('Loads this GIF from KLIPY\'s servers. KLIPY will see your IP address.')}
                     style={{
                         width: '100%', height: Math.max(Math.min(box.height, 160), 96), borderRadius: 10,
                         background: 'rgb(var(--cl-bright-rgb) / 0.05)', border: '1px solid rgb(var(--cl-bright-rgb) / 0.08)',
@@ -116,7 +116,7 @@ export const KlipyGifEmbed: React.FC<Props> = ({ content }) => {
                     type="button"
                     className="klipy-always-btn"
                     onClick={(e) => { e.stopPropagation(); updateGifSettings({ klipyEnabled: true }); }}
-                    title="Turns on KLIPY for GIFs in chat and GIF search. Change it any time in Settings → Privacy & Safety."
+                    title={t('Turns on KLIPY for GIFs in chat and GIF search. Change it any time in Settings → Privacy & Safety.')}
                     style={{
                         all: 'unset', cursor: 'pointer', marginTop: 4, fontSize: 11,
                         color: 'rgb(var(--cl-lume-text-rgb) / 0.85)', textDecoration: 'underline',
@@ -136,14 +136,13 @@ export const KlipyGifEmbed: React.FC<Props> = ({ content }) => {
                 display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center', justifyContent: 'center',
                 color: 'rgb(var(--cl-bright-rgb) / 0.5)', fontSize: 12,
             }}>
-                <span>Couldn’t load this GIF from KLIPY.</span>
+                <span>{t('Couldn’t load this GIF from KLIPY.')}</span>
                 <button
                     type="button"
                     onClick={(e) => { e.stopPropagation(); setFailed(false); setAttempt(a => a + 1); }}
                     style={{ all: 'unset', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4, color: 'rgb(var(--cl-lume-text-rgb) / 0.85)', fontSize: 11.5 }}
                 >
-                    <RotateCw style={{ width: 11, height: 11 }} aria-hidden="true" /> Retry
-                </button>
+                    <RotateCw style={{ width: 11, height: 11 }} aria-hidden="true" /> {' '}{t('Retry')}</button>
             </div>
         );
     }
@@ -171,8 +170,8 @@ export const KlipyGifEmbed: React.FC<Props> = ({ content }) => {
             <button
                 type="button"
                 onClick={toggleSave}
-                title={saved ? 'Remove from favorites' : 'Favorite GIF'}
-                aria-label={saved ? 'Remove from favorites' : 'Favorite GIF'}
+                title={saved ? t('Remove from favorites') : t('Favorite GIF')}
+                aria-label={saved ? t('Remove from favorites') : t('Favorite GIF')}
                 aria-pressed={saved}
                 className={`img-gif-save-btn${saved ? ' saved' : ''}`}
             >
@@ -216,7 +215,7 @@ export const KlipyLinkEmbed: React.FC<{ url: string; size?: { w: number; h: numb
                     type="button"
                     onClick={(e) => { e.stopPropagation(); setTapped(true); }}
                     aria-label={KLIPY_TAP_TO_LOAD_TEXT}
-                    title="Loads this GIF from KLIPY's servers. KLIPY will see your IP address."
+                    title={t('Loads this GIF from KLIPY\'s servers. KLIPY will see your IP address.')}
                     style={{
                         width: '100%', height: 110, borderRadius: 10,
                         background: 'rgb(var(--cl-bright-rgb) / 0.05)', border: '1px solid rgb(var(--cl-bright-rgb) / 0.08)',
@@ -230,7 +229,7 @@ export const KlipyLinkEmbed: React.FC<{ url: string; size?: { w: number; h: numb
                 <button
                     type="button"
                     onClick={(e) => { e.stopPropagation(); updateGifSettings({ klipyEnabled: true }); }}
-                    title="Turns on KLIPY for GIFs in chat and GIF search. Change it any time in Settings → Privacy & Safety."
+                    title={t('Turns on KLIPY for GIFs in chat and GIF search. Change it any time in Settings → Privacy & Safety.')}
                     style={{ all: 'unset', cursor: 'pointer', marginTop: 4, fontSize: 11, color: 'rgb(var(--cl-lume-text-rgb) / 0.85)', textDecoration: 'underline' }}
                 >
                     {KLIPY_ALWAYS_LOAD_TEXT}
@@ -247,14 +246,13 @@ export const KlipyLinkEmbed: React.FC<{ url: string; size?: { w: number; h: numb
                 display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center', justifyContent: 'center',
                 color: 'rgb(var(--cl-bright-rgb) / 0.5)', fontSize: 12,
             }}>
-                <span>Couldn’t load this GIF from KLIPY.</span>
+                <span>{t('Couldn’t load this GIF from KLIPY.')}</span>
                 <button
                     type="button"
                     onClick={(e) => { e.stopPropagation(); setFailed(false); setAttempt(a => a + 1); }}
                     style={{ all: 'unset', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4, color: 'rgb(var(--cl-lume-text-rgb) / 0.85)', fontSize: 11.5 }}
                 >
-                    <RotateCw style={{ width: 11, height: 11 }} aria-hidden="true" /> Retry
-                </button>
+                    <RotateCw style={{ width: 11, height: 11 }} aria-hidden="true" /> {' '}{t('Retry')}</button>
             </div>
         );
     }
@@ -264,7 +262,7 @@ export const KlipyLinkEmbed: React.FC<{ url: string; size?: { w: number; h: numb
             <GifPlayer
                 key={attempt}
                 src={url}
-                alt="GIF from KLIPY"
+                alt={t('GIF from KLIPY')}
                 referrerPolicy="no-referrer"
                 onError={() => setFailed(true)}
                 onLoadImg={(e) => { if (e.currentTarget.naturalWidth > 0) setShown(true); else setFailed(true); }}
@@ -274,7 +272,7 @@ export const KlipyLinkEmbed: React.FC<{ url: string; size?: { w: number; h: numb
             {lightboxOpen && (
                 <ImageLightbox
                     src={url}
-                    alt="GIF from KLIPY"
+                    alt={t('GIF from KLIPY')}
                     filename="KLIPY GIF"
                     referrerPolicy="no-referrer"
                     onClose={() => setLightboxOpen(false)}

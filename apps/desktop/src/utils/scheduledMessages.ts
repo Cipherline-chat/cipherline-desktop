@@ -15,6 +15,7 @@ import { apiUrl } from './apiPath';
 import { sealChannelContent, type SealContext, type SealDeps, type SealedEnvelope } from './channelSeal';
 import { fallbackText } from '../components/messageCard/infoCardModel';
 import { refillTimes, type SchedList } from '../components/server/community/scheduleModel';
+import { t } from '../i18n';
 
 // ── The copy this device keeps ──────────────────────────────────────────────────────────────────────
 
@@ -152,7 +153,7 @@ export async function refillSeries(serverId: string, seriesId: string, ctx: Sche
         const st = (e as { response?: { status?: number } })?.response?.status;
         if (st === 403) return { status: 'forbidden' };
         if (st === 404) return { status: 'gone' };
-        return { status: 'error', message: e instanceof Error ? e.message : 'refill failed' };
+        return { status: 'error', message: e instanceof Error ? e.message : t('refill failed') };
     }
 }
 
@@ -183,7 +184,7 @@ export function createRefillRunner(
         if (running) return running;
         const w = waiting.get(k);
         if (w !== undefined) { timers.clear(w); waiting.delete(k); }
-        const p = run(serverId, seriesId).catch((e): RefillResult => ({ status: 'error', message: e instanceof Error ? e.message : 'refill failed' })).then(r => {
+        const p = run(serverId, seriesId).catch((e): RefillResult => ({ status: 'error', message: e instanceof Error ? e.message : t('refill failed') })).then(r => {
             flights.delete(k);
             if (r.status === 'error') {
                 const n = attempts.get(k) ?? 0;

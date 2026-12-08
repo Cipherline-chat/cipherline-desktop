@@ -169,7 +169,7 @@ const NOT_THE_SPEAKING_RING: Array<{ file: string; snippet: string; why: string 
     },
     {
         file: 'components/settings/panes/CallPersonalizeCard.tsx',
-        snippet: "setCustomMsg('Use a color like #25e0c8.')",
+        snippet: "setCustomMsg(t('Use a color like #25e0c8.'))",
         why: 'example text in the custom-ring-color validation message, not a painted colour (the preview ring goes through speakingShadow(mine.ring_color))',
     },
 ];

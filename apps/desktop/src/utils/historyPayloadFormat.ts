@@ -1,3 +1,4 @@
+import { msg, tDynamic } from '../i18n';
 /**
  * What a history payload (device-to-device transfer, backup restore) IS,
  * decided completely before `importLocalHistory` writes a single byte.
@@ -75,15 +76,15 @@ export type ClassifiedHistoryPayload =
 const WRAPPER_KEYS = ['userId', 'version', 'v', 'tables', 'history', 'topics', 'channelHistory', 'kv', 'deviceId'];
 
 const MSG_MOBILE =
-    'This history was made by the Cipherline mobile app, and this computer can’t import a phone’s history yet. Nothing on this device was changed.';
+    msg('This history was made by the Cipherline mobile app, and this computer can’t import a phone’s history yet. Nothing on this device was changed.');
 const MSG_UNREADABLE =
-    'This history file is damaged or isn’t a Cipherline history file. Nothing on this device was changed.';
+    msg('This history file is damaged or isn’t a Cipherline history file. Nothing on this device was changed.');
 const MSG_UNRECOGNISED =
-    'This isn’t a history format this version of Cipherline can import. Nothing on this device was changed.';
+    msg('This isn’t a history format this version of Cipherline can import. Nothing on this device was changed.');
 // Kept verbatim from the checks these replace — AuthScreen and the Settings
 // restore surface them as-is, and backupBinding.test.ts pins them.
-const MSG_MISSING_ACCOUNT = 'This backup is missing account information — refusing to restore.';
-const MSG_WRONG_ACCOUNT = 'This backup belongs to a different account — refusing to restore.';
+const MSG_MISSING_ACCOUNT = msg('This backup is missing account information — refusing to restore.');
+const MSG_WRONG_ACCOUNT = msg('This backup belongs to a different account — refusing to restore.');
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
     return typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -127,7 +128,7 @@ const OPTIONAL_FIELD_CHECKS: Array<[field: string, ok: (v: unknown) => boolean]>
 ];
 
 function refuseUnrecognised(): never {
-    throw new HistoryPayloadRefusedError('unrecognised', MSG_UNRECOGNISED);
+    throw new HistoryPayloadRefusedError('unrecognised', tDynamic(MSG_UNRECOGNISED));
 }
 
 /**
@@ -139,24 +140,24 @@ export function classifyHistoryPayload(text: string, userId: string): Classified
     try {
         parsed = JSON.parse(text);
     } catch {
-        throw new HistoryPayloadRefusedError('unreadable', MSG_UNREADABLE);
+        throw new HistoryPayloadRefusedError('unreadable', tDynamic(MSG_UNREADABLE));
     }
     if (!isPlainObject(parsed)) refuseUnrecognised();
 
     // Mobile first: it is refused whoever it belongs to, and "made by the
     // mobile app" is the message that tells the person what to do instead.
     if (typeof parsed.v === 'number' && isPlainObject(parsed.tables)) {
-        throw new HistoryPayloadRefusedError('mobile_format', MSG_MOBILE);
+        throw new HistoryPayloadRefusedError('mobile_format', tDynamic(MSG_MOBILE));
     }
 
     // Account binding applies to every shape that carries an id. Checked before
     // the structural validation so a foreign vault is named as foreign.
     if ('userId' in parsed) {
         if (typeof parsed.userId !== 'string' || parsed.userId === '') {
-            throw new HistoryPayloadRefusedError('missing_account', MSG_MISSING_ACCOUNT);
+            throw new HistoryPayloadRefusedError('missing_account', tDynamic(MSG_MISSING_ACCOUNT));
         }
         if (parsed.userId !== userId) {
-            throw new HistoryPayloadRefusedError('wrong_account', MSG_WRONG_ACCOUNT);
+            throw new HistoryPayloadRefusedError('wrong_account', tDynamic(MSG_WRONG_ACCOUNT));
         }
     }
 
@@ -166,7 +167,7 @@ export function classifyHistoryPayload(text: string, userId: string): Classified
         // topics (exportLocalHistory writes all three in the same object); one
         // without it is hand-crafted, corrupted, or tampered — fail closed.
         if (!('userId' in parsed)) {
-            throw new HistoryPayloadRefusedError('missing_account', MSG_MISSING_ACCOUNT);
+            throw new HistoryPayloadRefusedError('missing_account', tDynamic(MSG_MISSING_ACCOUNT));
         }
         if (!Array.isArray(parsed.topics) || !isThreadMap(parsed.history)) refuseUnrecognised();
         if (!absent(parsed.version)

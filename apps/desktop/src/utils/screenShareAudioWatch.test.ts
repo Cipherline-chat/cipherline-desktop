@@ -348,7 +348,7 @@ describe('wiring (source pins)', () => {
     });
 
     it('the hook is the reconciler on the live room, re-run on watch-set changes', () => {
-        expect(hook).toMatch(/attachShareAudioReconciler\(room as unknown as ShareAudioRoomLike, \(\) => watchedRef\.current\)/);
+        expect(hook).toMatch(/attachShareAudioReconciler\(room as unknown as ShareAudioRoomLike, \(\) => watchedRef\.current, trusted\(room\)\)/);
         expect(hook).toMatch(/\}, \[room, watched\]\);/);
     });
 

@@ -39,6 +39,7 @@ import { guildImportErrorMessage } from './steps';
 import type { DiscordHistoryHost } from './history/host';
 import type { DiscordImportApi, GuildImportRequest, GuildImportResponse, GuildSnapshot } from './types';
 import type { EncryptedUpload } from './runner';
+import * as i18n from '../../i18n';
 
 /** Everything that talks to Cipherline for the structure part (DiscordGuildImportHost minus preview). */
 export interface ImportJobHost {
@@ -283,7 +284,7 @@ async function structurePhase(c: Ctx): Promise<void> {
         if (!live(c)) return;
         if (err instanceof ImportAborted) {
             tellMain(false);
-            set({ phase: 'cancelled', error: 'Cancelled. Nothing was created.' });
+            set({ phase: 'cancelled', error: i18n.t('Cancelled. Nothing was created.') });
             return;
         }
         const st = c.runState;
@@ -340,11 +341,11 @@ function chosenChannels(c: Ctx): Array<{ channel: number; channelId: string; nam
 }
 
 /** A channel this device cannot encrypt for (no current key): failed with nothing posted, so Retry works. */
-export const NO_CHANNEL_KEY_MESSAGE = 'This computer doesn’t have the channel’s current encryption key yet. Open the channel once so it arrives, then retry.';
+export const NO_CHANNEL_KEY_MESSAGE = i18n.msg('This computer doesn’t have the channel’s current encryption key yet. Open the channel once so it arrives, then retry.');
 function noKeyReport(ch: { channelId: string; name: string }): ChannelReport {
     return {
         channelId: ch.channelId, name: ch.name, messages: 0, rows: 0, filesImported: 0, filesSkipped: [], pinsSaved: 0, pinsNoRoom: 0,
-        truncated: false, ceilingHit: false, reactionsSkipped: 0, savable: [], error: NO_CHANNEL_KEY_MESSAGE,
+        truncated: false, ceilingHit: false, reactionsSkipped: 0, savable: [], error: i18n.tDynamic(NO_CHANNEL_KEY_MESSAGE),
     };
 }
 

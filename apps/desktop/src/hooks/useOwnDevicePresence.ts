@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { API_BASE } from '../constants';
+import { t } from '../i18n';
 
 /**
  * Continuity — `GET /v1/devices/presence`: live state of the CALLER'S OWN
@@ -54,7 +55,7 @@ export function useOwnDevicePresence(token: string | null) {
             );
             setDevices(res.data?.devices ?? []);
         } catch {
-            setError('Failed to load device presence.');
+            setError(t('Failed to load device presence.'));
         } finally {
             setLoading(false);
         }

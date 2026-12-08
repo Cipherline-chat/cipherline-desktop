@@ -10,6 +10,7 @@ import { cropSourceRect, type CropTransform } from '../imageCrop';
 import {
     animatedOutputSize, type AnimatedCropErrorCode, type AnimatedCropResponse,
 } from './protocol';
+import * as i18n from '../../i18n';
 
 export interface AnimatedCropResult {
     blob: Blob;
@@ -71,11 +72,11 @@ export function cropAnimatedImage(
     const result = new Promise<AnimatedCropResult>((resolve, reject) => {
         rejectFn = reject;
         const rect = naturalW > 0 && naturalH > 0 ? cropSourceRect(naturalW, naturalH, t, frameW, frameH) : null;
-        if (!rect) { reject(new AnimatedCropFailure('NOT_AN_IMAGE', 'That image has no usable size.')); return; }
+        if (!rect) { reject(new AnimatedCropFailure('NOT_AN_IMAGE', i18n.t('That image has no usable size.'))); return; }
         try {
             worker = makeWorker();
         } catch {
-            reject(new AnimatedCropFailure('UNSUPPORTED', 'Cropping an animation is not available here.'));
+            reject(new AnimatedCropFailure('UNSUPPORTED', i18n.t('Cropping an animation is not available here.')));
             return;
         }
         const out = animatedOutputSize(outW, outH);
@@ -95,7 +96,7 @@ export function cropAnimatedImage(
         };
         worker.onerror = () => {
             worker?.terminate(); worker = null;
-            reject(new AnimatedCropFailure('FAILED', 'Something went wrong cropping that animation.'));
+            reject(new AnimatedCropFailure('FAILED', i18n.t('Something went wrong cropping that animation.')));
         };
         worker.postMessage({ type: 'crop', file, rect, naturalW, naturalH, outW: out.width, outH: out.height });
     });

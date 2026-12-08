@@ -1,12 +1,12 @@
 /**
- * The sharer's side of friends' END-TO-END ENCRYPTED Spotify covers.
+ * The sharer's side of friends' END-TO-END ENCRYPTED Spotify and SoundCloud covers.
  *
  * Called by the listening publisher (hooks/useListeningShare.ts) right before
- * each PUT /v1/me/listening. For the Spotify desktop app only (`source ===
- * 'spotify'`: the browser cannot be told apart, and the owner accepted that
- * another Windows program could claim to be Spotify - the cover is then a
- * sharer-chosen image, seen only by friends, end to end encrypted, and
- * reportable), it:
+ * each PUT /v1/me/listening. For Spotify and SoundCloud music only (coverFits;
+ * SoundCloud added at the owner's request, 2026-12-07, mostly played in a
+ * browser). The owner accepted that another program or web page could claim to
+ * be one of them, and that SoundCloud artwork is whatever the uploader chose:
+ * the cover is seen only by friends, end to end encrypted, and reportable. It:
  *
  *   1. re-encodes the cover the OS media session gave this device as a
  *      <= 160 px JPEG (coverImage.ts - strips all metadata),
@@ -28,6 +28,7 @@ import { API_BASE } from '../../constants';
 import { bytesToB64, encryptCover, newCoverId } from './activityCover';
 import { activityAudience, currentActivityKey, keyStoreReady } from './activityKeys';
 import { downscaleCover } from './coverImage';
+import { coverFits } from './listening';
 import type { NowPlaying } from './nowPlaying';
 
 /** Re-use an uploaded cover only this long after the server last confirmed it (< the API's 150 s TTL). */
@@ -48,7 +49,7 @@ let unsupported = false;
 
 /** Whether this player's cover may be shared with friends end to end encrypted. */
 export const coverShareable = (p: Pick<NowPlaying, 'kind' | 'source' | 'art'> | null | undefined): boolean =>
-    !!p && p.kind === 'listening' && p.source === 'spotify' && typeof p.art === 'string' && p.art.startsWith('data:image/');
+    !!p && coverFits(p.kind, p.source) && typeof p.art === 'string' && p.art.startsWith('data:image/');
 
 async function sha256Hex(s: string): Promise<string> {
     const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));

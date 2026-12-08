@@ -14,6 +14,7 @@
  * Two fields, no content, no ids, nothing about the call.
  */
 import secureLocalStore from './secureLocalStore';
+import { t } from '../i18n';
 
 export const GAMING_VIDEO_OFFER_KEY = 'cipherline_gaming_video_offer';
 export const SNOOZE_MS = 24 * 60 * 60 * 1000;
@@ -90,8 +91,8 @@ export interface OfferCopy {
 /** `gameKnown`: the game detector has named a running game (Settings → Game activity). */
 export function offerCopy(gameKnown: boolean): OfferCopy {
     return {
-        title: gameKnown ? 'Video froze while you were gaming' : 'Video froze while Cipherline was in the background',
-        body: 'Turn on “Prioritize call video while gaming”? It keeps cameras and screen shares moving, but may lower your game’s FPS a little.',
+        title: gameKnown ? t('Video froze while you were gaming') : t('Video froze while Cipherline was in the background'),
+        body: t('Turn on “Prioritize call video while gaming”? It keeps cameras and screen shares moving, but may lower your game’s FPS a little.'),
         accept: 'Turn on',
         decline: 'Not now',
         never: 'Don’t ask again',

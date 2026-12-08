@@ -7,6 +7,7 @@
  * from electron/ (it would nest the electron build output).
  */
 
+import { msg, t, tDynamic } from '../i18n';
 export type KeyringState = 'not-applicable' | 'unlocked' | 'denied' | 'no-service';
 
 export interface KeyringStatus {
@@ -25,7 +26,7 @@ const KNOWN: ReadonlySet<string> = new Set(['KDE Wallet', 'GNOME Keyring', 'syst
 
 /** Defensive: the name comes over IPC, so only ever show one of the known names. */
 export function safeWalletName(name: string | null | undefined): string {
-    return typeof name === 'string' && KNOWN.has(name) ? name : 'system wallet';
+    return typeof name === 'string' && KNOWN.has(name) ? name : t('system wallet');
 }
 
 /** Validates whatever came over the bridge; anything unexpected is "no wallet problem". */
@@ -59,13 +60,13 @@ export interface WalletScreenCopy {
     autoRetryNote: string | null;
 }
 
-export const WALLET_AUTO_RETRY_NOTE = 'If you unlock the wallet now, Cipherline reopens on its own. You can also press Try again.';
+export const WALLET_AUTO_RETRY_NOTE = msg('If you unlock the wallet now, Cipherline reopens on its own. You can also press Try again.');
 
 export function walletScreenCopy(s: KeyringStatus): WalletScreenCopy {
     const wallet = safeWalletName(s.walletName);
     if (s.firstRun) {
         return {
-            title: 'Cipherline couldn’t open your wallet',
+            title: t('Cipherline couldn’t open your wallet'),
             body:
                 `Cipherline keeps your encryption keys in your ${wallet}, so they stay locked when you’re signed out. ` +
                 `The ${wallet} wasn’t unlocked.`,
@@ -74,11 +75,11 @@ export function walletScreenCopy(s: KeyringStatus): WalletScreenCopy {
                 'so Cipherline is waiting for it.',
             tryAgain: 'Try again',
             useRecoveryKey: 'Use my recovery key',
-            autoRetryNote: s.watching ? WALLET_AUTO_RETRY_NOTE : null,
+            autoRetryNote: s.watching ? tDynamic(WALLET_AUTO_RETRY_NOTE) : null,
         };
     }
     return {
-        title: 'Cipherline couldn’t open your wallet',
+        title: t('Cipherline couldn’t open your wallet'),
         body:
             `Cipherline keeps your encryption keys in your ${wallet}, so they stay locked when you’re signed out. ` +
             `The ${wallet} wasn’t unlocked.`,
@@ -87,7 +88,7 @@ export function walletScreenCopy(s: KeyringStatus): WalletScreenCopy {
             'Nothing has been changed or deleted. Try again and enter your password in the wallet window.',
         tryAgain: 'Try again',
         useRecoveryKey: 'Use my recovery key',
-        autoRetryNote: s.watching ? WALLET_AUTO_RETRY_NOTE : null,
+        autoRetryNote: s.watching ? tDynamic(WALLET_AUTO_RETRY_NOTE) : null,
     };
 }
 
@@ -101,7 +102,7 @@ export interface WalletBannerCopy {
 export function walletBannerCopy(s: KeyringStatus): WalletBannerCopy {
     const wallet = safeWalletName(s.walletName);
     return {
-        title: `${wallet} is locked`,
+        title: t('{wallet} is locked', { wallet }),
         description:
             `Cipherline is running without it, so your encryption keys aren’t protected by your wallet this session. ` +
             'Unlock it to keep them safe across restarts.',

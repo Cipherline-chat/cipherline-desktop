@@ -26,6 +26,7 @@
  * below THEME_LINK_CODE_MAX.
  */
 import { CUSTOM_THEME_KNOBS, CUSTOM_THEME_SHARE_PREFIX, decodeShareCode, encodeShareCode, type CustomThemeDef, type NormalizeResult } from './customTheme';
+import { t } from '../i18n';
 
 export const THEME_LINK_ORIGIN = 'https://cipherline.chat';
 export const THEME_LINK_PATH = '/theme';
@@ -128,7 +129,7 @@ export function themeLinkLabel(url: string): string {
     const hit = LABEL_MEMO.get(url);
     if (hit !== undefined) return hit;
     const p = parseThemeLink(url);
-    const label = p.kind === 'ok' ? `Theme: ${p.result.def.name}` : 'Theme link';
+    const label = p.kind === 'ok' ? t('Theme: {defName}', { defName: p.result.def.name }) : t('Theme link');
     LABEL_MEMO.set(url, label);
     if (LABEL_MEMO.size > LABEL_MEMO_MAX) LABEL_MEMO.delete(LABEL_MEMO.keys().next().value as string);
     return label;

@@ -10,6 +10,7 @@ import {
 } from '@cipherline/shared';
 import { formatDateTime } from '../../../utils/a11y/timeFormat';
 import { cronPhrase, viewerZone } from './cronWords';
+import * as i18n from '../../../i18n';
 
 // ── Shapes the API answers with ─────────────────────────────────────────────────────────────────────
 
@@ -65,12 +66,12 @@ export const canManageAutomationsClient = (perms: bigint): boolean => hasPermiss
 export const canViewAutomationsClient = (perms: bigint): boolean => canManageAutomationsClient(perms)
     || hasPermission(perms, Permissions.KICK_MEMBERS) || hasPermission(perms, Permissions.BAN_MEMBERS) || hasPermission(perms, Permissions.MANAGE_MESSAGES);
 /** The words a view-only page shows at the top. */
-export const VIEW_ONLY_NOTE = 'View only. You can see what each automation does and what it did. Only people who manage the server can add, change, pause or delete automations.';
+export const VIEW_ONLY_NOTE = i18n.msg('View only. You can see what each automation does and what it did. Only people who manage the server can add, change, pause or delete automations.');
 
 // ── Status ──────────────────────────────────────────────────────────────────────────────────────────
 
 export type AutomationStatus = 'on' | 'test' | 'paused' | 'off';
-export const STATUS_WORD: Record<AutomationStatus, string> = { on: 'On', test: 'Test only', paused: 'Paused', off: 'Off' };
+export const STATUS_WORD: Record<AutomationStatus, string> = { get on() { return i18n.t('On'); }, get test() { return i18n.t('Test only'); }, get paused() { return i18n.t('Paused'); }, get off() { return i18n.t('Off'); } };
 
 export function statusOf(a: Pick<AutomationRowView, 'enabled' | 'mode' | 'paused_reason'>): AutomationStatus {
     if (a.paused_reason) return 'paused';
@@ -81,12 +82,12 @@ export function statusOf(a: Pick<AutomationRowView, 'enabled' | 'mode' | 'paused
 export const isRunning = (a: Pick<AutomationRowView, 'enabled' | 'mode' | 'paused_reason'>): boolean => { const s = statusOf(a); return s === 'on' || s === 'test'; };
 
 const PAUSE_WORD: Record<string, string> = {
-    MANUAL: 'Paused by hand. Turn it back on when you are ready.',
-    AUTHORITY: 'Paused because the person who last edited it can no longer do what it does.',
-    EDITOR_LEFT: 'Paused because the person who last edited it left.',
-    EDITOR_LOST_AUTHORITY: 'Paused because the person who last edited it can no longer do what it does.',
-    EDITOR_GONE: 'Paused because the person who last edited it left.',
-    RATE_CAP: 'Paused because it ran too many actions in a minute.',
+    get MANUAL() { return i18n.t('Paused by hand. Turn it back on when you are ready.'); },
+    get AUTHORITY() { return i18n.t('Paused because the person who last edited it can no longer do what it does.'); },
+    get EDITOR_LEFT() { return i18n.t('Paused because the person who last edited it left.'); },
+    get EDITOR_LOST_AUTHORITY() { return i18n.t('Paused because the person who last edited it can no longer do what it does.'); },
+    get EDITOR_GONE() { return i18n.t('Paused because the person who last edited it left.'); },
+    get RATE_CAP() { return i18n.t('Paused because it ran too many actions in a minute.'); },
 };
 /** A moderator's view-only page cannot turn anything back on, so its pause line stops before saying to. */
 const PAUSE_WORD_VIEW_ONLY: Record<string, string> = { MANUAL: 'Paused by hand.' };
@@ -118,9 +119,9 @@ const secs = (s: number): string => {
 /** The first trigger in words; a v2 document with several says how many more (the builder's `rowSummary` names them all). */
 export function triggerSummary(doc: AnyAutomationDoc, n: Names): string {
     const ts = automationTriggers(doc);
-    if (!ts.length) return 'When something happens';
+    if (!ts.length) return i18n.t('When something happens');
     const first = triggerWords(ts[0], n);
-    return ts.length === 1 ? first : `${first}, or ${ts.length - 1} other thing${ts.length === 2 ? '' : 's'}`;
+    return ts.length === 1 ? first : (ts.length === 2 ? i18n.t('{first}, or {count} other thing', { first, count: ts.length - 1 }) : i18n.t('{first}, or {count} other things', { first, count: ts.length - 1 }));
 }
 
 /** One trigger as the list says it ("When someone joins"). */
@@ -137,7 +138,7 @@ export function triggerWords(t: AutomationTrigger, n: Names): string {
         case 'schedule': { const w = cronPhrase(t.cron ?? '', t.tz ?? 'UTC', { viewer: viewerZone() }); return w.startsWith('on the schedule') ? `On a schedule (${t.cron}, ${t.tz})` : w.charAt(0).toUpperCase() + w.slice(1); }
         case 'report_filed': return t.category ? `When a ${t.category} report is filed` : 'When a report is filed';
         case 'activity_threshold': return `When someone reaches ${t.at} ${unitWord(t.metric === 'messages' ? 'messages' : t.metric === 'voice_hours' ? 'voice hours' : 'active days', t.at)}`;
-        default: return 'When something happens';
+        default: return i18n.t('When something happens');
     }
 }
 
@@ -156,7 +157,7 @@ export function actionWords(a: AutomationAction, n: Names): string {
         case 'lock_channel': return `${wait}lock ${n.channel(a.channel_id)}`;
         case 'unlock_channel': return `${wait}unlock ${n.channel(a.channel_id)}`;
         case 'slowmode': return `${wait}${a.seconds ? `set slowmode to ${secs(a.seconds)} in` : 'turn slowmode off in'} ${n.channel(a.channel_id)}`;
-        default: return `${wait}do something`;
+        default: return i18n.t('{wait}do something', { wait });
     }
 }
 export const capFirst = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
@@ -166,7 +167,7 @@ export function actionSummary(doc: AnyAutomationDoc, n: Names): string {
 }
 
 /** "Runs on Cipherline's servers": every automation here is server-run (metadata only). */
-export const RUNS_ON_SERVER = "Runs on Cipherline's servers";
+export const RUNS_ON_SERVER = i18n.msg("Runs on Cipherline's servers");
 
 // ── Request bodies ──────────────────────────────────────────────────────────────────────────────────
 
@@ -216,52 +217,52 @@ export function formatRunTime(iso: string, _tz?: string, zoneOverride?: string):
     const shape = { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' } as const;
     // The clock goes through the shared formatter so the person's 12 / 24 hour choice applies.
     try { return `${formatDateTime(d, 'en-US', { ...shape, timeZone: zone })} (${zone})`; }
-    catch { return `${formatDateTime(d, 'en-US', { ...shape, timeZone: 'UTC' })} (UTC)`; }
+    catch { return i18n.t('{d} (UTC)', { d: formatDateTime(d, 'en-US', { ...shape, timeZone: 'UTC' }) }); }
 }
 export function simulateWords(r: SimulateResult): { ok: boolean; lines: string[] } {
     const problems = Array.isArray(r.problems) ? r.problems : [];
     if (problems.length) return { ok: false, lines: problems.map(p => (p.code && CODE_WORD[p.code]) || p.message) };
     const lines: string[] = [];
-    if (typeof r.joins_last_7_days === 'number') lines.push(`In the last 7 days ${r.joins_last_7_days} ${r.joins_last_7_days === 1 ? 'person' : 'people'} joined; ${r.would_match ?? 0} would have matched.`);
-    if (typeof r.would_affect === 'number') lines.push(`It would change ${r.would_affect}${r.capped ? '+' : ''} ${r.would_affect === 1 ? 'member' : 'members'} right now.`);
-    if (r.next_runs?.length) lines.push(`Next runs: ${r.next_runs.slice(0, 3).map(d => formatRunTime(d, r.tz)).join('; ')}.`);
+    if (typeof r.joins_last_7_days === 'number') lines.push(i18n.t('{joins_last_7_days, plural, one {In the last 7 days # person joined; {count} would have matched.} other {In the last 7 days # people joined; {count} would have matched.}}', { count: r.would_match ?? 0, joins_last_7_days: r.joins_last_7_days }));
+    if (typeof r.would_affect === 'number') lines.push((r.capped ? i18n.t('{would_affect, plural, one {It would change #+ member right now.} other {It would change #+ members right now.}}', { would_affect: r.would_affect }) : i18n.t('{would_affect, plural, one {It would change # member right now.} other {It would change # members right now.}}', { would_affect: r.would_affect })));
+    if (r.next_runs?.length) lines.push(i18n.t('Next runs: {map}.', { map: r.next_runs.slice(0, 3).map(d => formatRunTime(d, r.tz)).join('; ') }));
     if (r.note) lines.push(r.note);
-    if (!lines.length) lines.push('Nothing in it stops it from running.');
+    if (!lines.length) lines.push(i18n.t('Nothing in it stops it from running.'));
     return { ok: true, lines };
 }
 
 // ── Run log ─────────────────────────────────────────────────────────────────────────────────────────
 
-export const OUTCOME_WORD: Record<string, string> = { done: 'Done', skipped: 'Skipped', paused: 'Paused', capped: 'Held back', failed: 'Failed', dry_run: 'Test only' };
+export const OUTCOME_WORD: Record<string, string> = { get done() { return i18n.t('Done'); }, get skipped() { return i18n.t('Skipped'); }, get paused() { return i18n.t('Paused'); }, get capped() { return i18n.t('Held back'); }, get failed() { return i18n.t('Failed'); }, get dry_run() { return i18n.t('Test only'); } };
 export const outcomeTone = (o: string): 'on' | 'test' | 'attention' | 'off' => (o === 'done' ? 'on' : o === 'dry_run' ? 'test' : o === 'failed' || o === 'paused' || o === 'capped' ? 'attention' : 'off');
 
 const RUN_ERROR_WORD: Record<string, string> = {
-    ROLE_DANGEROUS: 'The role carries a powerful permission, so it can never be handed out automatically.',
-    ROLE_ABOVE_EDITOR: 'The role is above the person who set this up.',
-    ROLE_NOT_FOUND: 'The role no longer exists.',
-    CHANNEL_NOT_FOUND: 'The channel no longer exists.',
-    NO_MEMBER: 'The member had already left.',
-    AUTHORITY: 'The person who set this up can no longer do this.',
-    RATE_CAP: 'Too many actions in a minute, so this one was held back.',
-    PROTECTED: 'The member is protected from automatic actions.',
-    PROTECTED_ROLE: 'The member is protected from automatic actions.',
-    MEMBER_GONE: 'The member had already left.',
-    ALREADY: 'It had already been done.',
+    get ROLE_DANGEROUS() { return i18n.t('The role carries a powerful permission, so it can never be handed out automatically.'); },
+    get ROLE_ABOVE_EDITOR() { return i18n.t('The role is above the person who set this up.'); },
+    get ROLE_NOT_FOUND() { return i18n.t('The role no longer exists.'); },
+    get CHANNEL_NOT_FOUND() { return i18n.t('The channel no longer exists.'); },
+    get NO_MEMBER() { return i18n.t('The member had already left.'); },
+    get AUTHORITY() { return i18n.t('The person who set this up can no longer do this.'); },
+    get RATE_CAP() { return i18n.t('Too many actions in a minute, so this one was held back.'); },
+    get PROTECTED() { return i18n.t('The member is protected from automatic actions.'); },
+    get PROTECTED_ROLE() { return i18n.t('The member is protected from automatic actions.'); },
+    get MEMBER_GONE() { return i18n.t('The member had already left.'); },
+    get ALREADY() { return i18n.t('It had already been done.'); },
 };
 /** The words for a run-log code this app knows, or null for a code it has never seen. */
 export const knownRunErrorWords = (code: string | null): string | null => (code ? (RUN_ERROR_WORD[code] ?? CODE_WORD[code] ?? null) : null);
-export const runErrorWords = (code: string | null): string | null => (code ? (knownRunErrorWords(code) ?? 'It did not finish. Open the audit log for details.') : null);
+export const runErrorWords = (code: string | null): string | null => (code ? (knownRunErrorWords(code) ?? i18n.t('It did not finish. Open the audit log for details.')) : null);
 
 const ACTION_WORD: Record<string, string> = {
-    add_role: 'give a role', remove_role: 'take a role away', send_notice: 'send a notice', post_scheduled_message: 'post a saved message', timeout: 'time out',
-    kick: 'kick', ban: 'ban', alert_mods: 'tell the mods', lock_channel: 'lock a channel', unlock_channel: 'unlock a channel', slowmode: 'set slowmode',
+    get add_role() { return i18n.t('give a role'); }, get remove_role() { return i18n.t('take a role away'); }, get send_notice() { return i18n.t('send a notice'); }, get post_scheduled_message() { return i18n.t('post a saved message'); }, get timeout() { return i18n.t('time out'); },
+    kick: 'kick', ban: 'ban', get alert_mods() { return i18n.t('tell the mods'); }, get lock_channel() { return i18n.t('lock a channel'); }, get unlock_channel() { return i18n.t('unlock a channel'); }, get slowmode() { return i18n.t('set slowmode'); },
 };
 export const runActionWord = (a: string): string => ACTION_WORD[a] ?? a.replace(/_/g, ' ');
 
 const RUN_TRIGGER_WORD: Record<string, string> = {
-    member_joined: 'after someone joined', member_verified: 'after someone passed the join checks', rules_accepted: 'after someone accepted the rules',
-    role_added: 'after someone got a role', role_removed: 'after someone lost a role', warn_count_reached: 'after warnings added up', voice_joined: 'after someone joined voice',
-    call_started: 'after a call started', schedule: 'on its schedule', report_filed: 'after a report was filed', activity_threshold: 'after someone reached an activity level',
+    get member_joined() { return i18n.t('after someone joined'); }, get member_verified() { return i18n.t('after someone passed the join checks'); }, get rules_accepted() { return i18n.t('after someone accepted the rules'); },
+    get role_added() { return i18n.t('after someone got a role'); }, get role_removed() { return i18n.t('after someone lost a role'); }, get warn_count_reached() { return i18n.t('after warnings added up'); }, get voice_joined() { return i18n.t('after someone joined voice'); },
+    get call_started() { return i18n.t('after a call started'); }, get schedule() { return i18n.t('on its schedule'); }, get report_filed() { return i18n.t('after a report was filed'); }, get activity_threshold() { return i18n.t('after someone reached an activity level'); },
 };
 /** Which trigger started a run, in words ("after someone joined"); null for anything else, so a raw kind or "multi" is never shown. */
 export const runTriggerWords = (kind: string | null | undefined): string | null => (kind ? RUN_TRIGGER_WORD[kind] ?? null : null);
@@ -287,68 +288,68 @@ export interface AutoError { kind: AutoErrKind; message: string; code: string }
 interface ErrShape { response?: { status?: number; data?: { code?: string; message?: string | string[]; errors?: Array<{ code?: string; message?: string }> } } }
 
 const CODE_WORD: Record<string, string> = {
-    MIGRATION_PENDING: "Automations aren't switched on for this server yet. Nothing was saved.",
-    CONTENT_TRIGGER_NOT_SERVER_SIDE: "That rule needs to read messages, which only members' devices can do. Add it under Rules & filters instead.",
-    STALE_VERSION: 'Another moderator changed this first. The list has been refreshed; try again.',
-    AUTOMATION_CAP: 'This server already has the most automations it can have. Delete one first.',
-    SCHEDULE_CAP: 'This server already has the most schedules it can have.',
-    ROLE_DANGEROUS: 'That role carries a powerful permission (administrator, manage server, roles or channels, kick or ban). Automations can never hand it out.',
-    ROLE_ABOVE_EDITOR: 'That role is at or above your highest role, so you cannot automate it.',
-    ROLE_NOT_FOUND: 'That role no longer exists in this server.',
-    ROLE_IS_EVERYONE: '@everyone is given to everybody already.',
-    CHANNEL_NOT_FOUND: 'That channel no longer exists in this server.',
-    ROLE_CYCLE: 'These automations would keep giving each other roles in a loop.',
-    SELF_LOOP: 'This automation would trigger itself.',
-    NO_MEMBER: 'This trigger has nobody to act on.',
-    ADD_AND_REMOVE_SAME_ROLE: 'The same role is both given and taken away.',
-    VOICE_LINKED_TRIGGER: 'A voice-linked role only works with the “Someone joins voice” trigger.',
-    VOICE_LINKED_EXPIRY: 'A voice-linked role goes away when they leave voice, so it cannot also run out after some days.',
-    VOICE_LINKED_DELAY: 'A voice-linked role is given right away, so it cannot wait first.',
-    ROLE_TOUCHES_VIEW_CHANNEL: 'That role changes who can see a channel, so it cannot be tied to voice. Pick a role that does not.',
-    CHANNEL_KIND: 'That kind of channel cannot be used here. Pick a text channel.',
-    CHANNEL_COND: 'A channel condition only works with the voice and call triggers.',
-    CATEGORY_MISMATCH: 'That group does not fit this trigger. Pick another group.',
-    SCHEDULE: 'That schedule is not valid, or it would run more than once an hour.',
-    NAME: 'Give it a name.',
-    ROLE_ID: 'Pick a role.',
-    CHANNEL_ID: 'Pick a channel.',
-    COUNT: 'Pick a number of warnings from 1 to 50.',
-    DAYS: 'Pick a number of days from 0 to 36,500.',
-    DELAY: 'A wait can be from 1 second to 28 days.',
-    EXPIRES: 'A role can last from 1 day to 365 days.',
-    AT: 'Pick a level of at least 1.',
-    TRIGGER: 'Pick what starts it.',
-    ACTIONS: 'Add at least one thing for it to do (up to 5).',
-    CONDITIONS: 'An automation can have at most 5 conditions.',
-    METRIC: 'Pick what is counted: messages, hours in voice or active days.',
-    NOTICE_KIND: 'Pick the kind of notice.',
-    SCHEDULED_ID: 'Pick the scheduled message to post.',
-    TEMPLATE: 'The notice template id must be short letters and numbers.',
-    NOTICE_NO_TEXT: 'Write the notice message first, or pick another kind of notice.',
-    INCLUDE_RETURNING: 'Choose whether returning members are included.',
-    RATE_CAP: 'It ran too often (more than 60 actions a minute across the server), so it was paused. Check what it does, then resume it.',
+    get MIGRATION_PENDING() { return i18n.t('Automations aren\'t switched on for this server yet. Nothing was saved.'); },
+    get CONTENT_TRIGGER_NOT_SERVER_SIDE() { return i18n.t('That rule needs to read messages, which only members\' devices can do. Add it under Rules & filters instead.'); },
+    get STALE_VERSION() { return i18n.t('Another moderator changed this first. The list has been refreshed; try again.'); },
+    get AUTOMATION_CAP() { return i18n.t('This server already has the most automations it can have. Delete one first.'); },
+    get SCHEDULE_CAP() { return i18n.t('This server already has the most schedules it can have.'); },
+    get ROLE_DANGEROUS() { return i18n.t('That role carries a powerful permission (administrator, manage server, roles or channels, kick or ban). Automations can never hand it out.'); },
+    get ROLE_ABOVE_EDITOR() { return i18n.t('That role is at or above your highest role, so you cannot automate it.'); },
+    get ROLE_NOT_FOUND() { return i18n.t('That role no longer exists in this server.'); },
+    get ROLE_IS_EVERYONE() { return i18n.t('@everyone is given to everybody already.'); },
+    get CHANNEL_NOT_FOUND() { return i18n.t('That channel no longer exists in this server.'); },
+    get ROLE_CYCLE() { return i18n.t('These automations would keep giving each other roles in a loop.'); },
+    get SELF_LOOP() { return i18n.t('This automation would trigger itself.'); },
+    get NO_MEMBER() { return i18n.t('This trigger has nobody to act on.'); },
+    get ADD_AND_REMOVE_SAME_ROLE() { return i18n.t('The same role is both given and taken away.'); },
+    get VOICE_LINKED_TRIGGER() { return i18n.t('A voice-linked role only works with the “Someone joins voice” trigger.'); },
+    get VOICE_LINKED_EXPIRY() { return i18n.t('A voice-linked role goes away when they leave voice, so it cannot also run out after some days.'); },
+    get VOICE_LINKED_DELAY() { return i18n.t('A voice-linked role is given right away, so it cannot wait first.'); },
+    get ROLE_TOUCHES_VIEW_CHANNEL() { return i18n.t('That role changes who can see a channel, so it cannot be tied to voice. Pick a role that does not.'); },
+    get CHANNEL_KIND() { return i18n.t('That kind of channel cannot be used here. Pick a text channel.'); },
+    get CHANNEL_COND() { return i18n.t('A channel condition only works with the voice and call triggers.'); },
+    get CATEGORY_MISMATCH() { return i18n.t('That group does not fit this trigger. Pick another group.'); },
+    get SCHEDULE() { return i18n.t('That schedule is not valid, or it would run more than once an hour.'); },
+    get NAME() { return i18n.t('Give it a name.'); },
+    get ROLE_ID() { return i18n.t('Pick a role.'); },
+    get CHANNEL_ID() { return i18n.t('Pick a channel.'); },
+    get COUNT() { return i18n.t('Pick a number of warnings from 1 to 50.'); },
+    get DAYS() { return i18n.t('Pick a number of days from 0 to 36,500.'); },
+    get DELAY() { return i18n.t('A wait can be from 1 second to 28 days.'); },
+    get EXPIRES() { return i18n.t('A role can last from 1 day to 365 days.'); },
+    get AT() { return i18n.t('Pick a level of at least 1.'); },
+    get TRIGGER() { return i18n.t('Pick what starts it.'); },
+    get ACTIONS() { return i18n.t('Add at least one thing for it to do (up to 5).'); },
+    get CONDITIONS() { return i18n.t('An automation can have at most 5 conditions.'); },
+    get METRIC() { return i18n.t('Pick what is counted: messages, hours in voice or active days.'); },
+    get NOTICE_KIND() { return i18n.t('Pick the kind of notice.'); },
+    get SCHEDULED_ID() { return i18n.t('Pick the scheduled message to post.'); },
+    get TEMPLATE() { return i18n.t('The notice template id must be short letters and numbers.'); },
+    get NOTICE_NO_TEXT() { return i18n.t('Write the notice message first, or pick another kind of notice.'); },
+    get INCLUDE_RETURNING() { return i18n.t('Choose whether returning members are included.'); },
+    get RATE_CAP() { return i18n.t('It ran too often (more than 60 actions a minute across the server), so it was paused. Check what it does, then resume it.'); },
     // Automations v2: several triggers, condition groups, If steps.
-    TRIGGERS: 'Pick from 1 to 5 things that start it.',
-    DUPLICATE_TRIGGER: 'This trigger is in the list twice. Remove one.',
-    ONE_SCHEDULE: 'An automation can have only one schedule. Put the times in one schedule, or make a second automation.',
-    TIME: 'Pick a time, like 9:30.',
-    TIME_EMPTY: 'The start and the end are the same time, so this window never happens.',
-    TZ: 'Pick a time zone.',
-    DAYS_OF_WEEK: 'Pick at least one day.',
-    TRIGGER_IS: 'Pick at least one trigger.',
-    TRIGGER_IS_NOT_A_TRIGGER: 'That trigger is no longer in the When list. Pick another one, or remove this check.',
-    UNREACHABLE: 'This can never happen: none of the triggers can get here.',
-    GROUP_DEPTH: 'Groups can only go three levels deep.',
-    GROUP_EMPTY: 'Add a condition here, or remove it.',
-    BRANCH_DEPTH: 'An If can sit inside one other If, not deeper.',
-    IFS: 'An automation can have up to 5 If steps.',
-    STEPS: 'Add at least one step here (up to 10).',
-    TRY_TRIGGER_NOT_IN_AUTOMATION: 'That trigger is not in this automation any more. Pick one from the When list.',
-    TRY_USER_NOT_MEMBER: 'That person is not a member of this server any more. Pick someone else.',
-    TRY_AT: 'Pick a date and time, or leave it empty for now.',
-    SCHEMA: 'This server does not understand several triggers or If steps yet. Keep it to one trigger and no If, or save again after the server is updated.',
-    ACTIVITY_COUNTING_OFF: 'Activity counting is off, so this will not run until you turn it on.',
-    NO_MOD_LOG_CHANNEL: 'Create or choose a mod-log channel first.',
+    get TRIGGERS() { return i18n.t('Pick from 1 to 5 things that start it.'); },
+    get DUPLICATE_TRIGGER() { return i18n.t('This trigger is in the list twice. Remove one.'); },
+    get ONE_SCHEDULE() { return i18n.t('An automation can have only one schedule. Put the times in one schedule, or make a second automation.'); },
+    get TIME() { return i18n.t('Pick a time, like 9:30.'); },
+    get TIME_EMPTY() { return i18n.t('The start and the end are the same time, so this window never happens.'); },
+    get TZ() { return i18n.t('Pick a time zone.'); },
+    get DAYS_OF_WEEK() { return i18n.t('Pick at least one day.'); },
+    get TRIGGER_IS() { return i18n.t('Pick at least one trigger.'); },
+    get TRIGGER_IS_NOT_A_TRIGGER() { return i18n.t('That trigger is no longer in the When list. Pick another one, or remove this check.'); },
+    get UNREACHABLE() { return i18n.t('This can never happen: none of the triggers can get here.'); },
+    get GROUP_DEPTH() { return i18n.t('Groups can only go three levels deep.'); },
+    get GROUP_EMPTY() { return i18n.t('Add a condition here, or remove it.'); },
+    get BRANCH_DEPTH() { return i18n.t('An If can sit inside one other If, not deeper.'); },
+    get IFS() { return i18n.t('An automation can have up to 5 If steps.'); },
+    get STEPS() { return i18n.t('Add at least one step here (up to 10).'); },
+    get TRY_TRIGGER_NOT_IN_AUTOMATION() { return i18n.t('That trigger is not in this automation any more. Pick one from the When list.'); },
+    get TRY_USER_NOT_MEMBER() { return i18n.t('That person is not a member of this server any more. Pick someone else.'); },
+    get TRY_AT() { return i18n.t('Pick a date and time, or leave it empty for now.'); },
+    get SCHEMA() { return i18n.t('This server does not understand several triggers or If steps yet. Keep it to one trigger and no If, or save again after the server is updated.'); },
+    get ACTIVITY_COUNTING_OFF() { return i18n.t('Activity counting is off, so this will not run until you turn it on.'); },
+    get NO_MOD_LOG_CHANNEL() { return i18n.t('Create or choose a mod-log channel first.'); },
 };
 /** The plain sentence for any API, validator or run-log code, or null when we have none. */
 export const codeWords = (code: string | null | undefined): string | null => (code ? (CODE_WORD[code] ?? null) : null);
@@ -368,10 +369,10 @@ export function mapAutomationError(e: unknown, fallback = 'That did not work. Ch
     if (code === 'CONTENT_TRIGGER_NOT_SERVER_SIDE') return { kind: 'invalid', code, message: CODE_WORD[code] };
     const problemCode = first?.code ?? code;
     if (problemCode && CODE_WORD[problemCode]) return { kind: 'invalid', code: problemCode, message: first?.message || CODE_WORD[problemCode] };
-    if (r?.status === 429) return { kind: 'rate', code: 'RATE', message: 'Slow down a little. Try again in a minute.' };
-    if (r?.status === 404) return { kind: 'not_found', code: 'NOT_FOUND', message: 'That automation no longer exists. The list has been refreshed.' };
-    if (r?.status === 403) return { kind: 'forbidden', code: code || 'FORBIDDEN', message: raw || 'You do not have permission to manage automations on this server.' };
+    if (r?.status === 429) return { kind: 'rate', code: 'RATE', message: i18n.t('Slow down a little. Try again in a minute.') };
+    if (r?.status === 404) return { kind: 'not_found', code: 'NOT_FOUND', message: i18n.t('That automation no longer exists. The list has been refreshed.') };
+    if (r?.status === 403) return { kind: 'forbidden', code: code || 'FORBIDDEN', message: raw || i18n.t('You do not have permission to manage automations on this server.') };
     if (first?.message) return { kind: 'invalid', code: problemCode, message: first.message };
-    if (r?.status === 400) return { kind: 'invalid', code: code || 'INVALID', message: raw && raw !== 'Invalid automation' ? raw : 'The server did not accept that automation.' };
+    if (r?.status === 400) return { kind: 'invalid', code: code || 'INVALID', message: raw && raw !== 'Invalid automation' ? raw : i18n.t('The server did not accept that automation.') };
     return { kind: 'other', code: code || 'OTHER', message: raw || fallback };
 }

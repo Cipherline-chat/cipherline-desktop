@@ -8,3 +8,6 @@ target/
 .env.*
 !.env.example
 .DS_Store
+# built from crates/cl-rules (scripts/build-rules-wasm.sh + gen-cl-rules-wasm.mjs --from-record): never commit them
+apps/desktop/src/utils/rules/cl_rules.wasm
+apps/desktop/src/utils/rules/clRulesWasmBase64.ts

@@ -18,6 +18,7 @@ import { customContentId, customEntranceSoundValue, isCustomEntranceSoundId } fr
 import { ownEntranceSound } from '../../../utils/customEntranceSound/ownStore';
 import { CustomEntranceEditor, CustomEntranceStatus } from './CustomEntranceSound';
 import { useOwnEntranceSound } from '../../../utils/customEntranceSound/ui';
+import { t } from '../../../i18n';
 
 /**
  * Settings > Activity & Style > Style > Calls. Three things, all free, all public cosmetics:
@@ -73,7 +74,7 @@ export const CallPersonalizeCard: React.FC = () => {
             await saveOwnCallPersonalization(userId, patch);
             setAnnounce(said);
         } catch {
-            setError('Could not save that. Check your connection and try again.');
+            setError(t('Could not save that. Check your connection and try again.'));
         }
     };
 
@@ -81,24 +82,24 @@ export const CallPersonalizeCard: React.FC = () => {
     const isPreset = mine.ring_color !== null && RING_PRESETS.some(o => o.hex === mine.ring_color);
     // A custom colour shows up as its own (selected) swatch, so the row always reflects the choice.
     const ringOptions = [
-        { id: 'default', label: 'Default', hex: DEFAULT_RING_COLOR },
+        { id: 'default', label: t('Default'), hex: DEFAULT_RING_COLOR },
         ...RING_PRESETS,
-        ...(mine.ring_color !== null && !isPreset ? [{ id: 'custom', label: `Custom ${mine.ring_color}`, hex: mine.ring_color }] : []),
+        ...(mine.ring_color !== null && !isPreset ? [{ id: 'custom', label: t('Custom {ring_color}', { ring_color: mine.ring_color }), hex: mine.ring_color }] : []),
     ];
     const ringSelected = mine.ring_color === null ? 0 : ringOptions.findIndex(o => o.hex === mine.ring_color);
     const pickRing = (i: number) => {
         const o = ringOptions[i];
         setCustomMsg('');
-        void save({ ring_color: i === 0 ? null : o.hex }, `Speaking ring: ${o.label}`);
+        void save({ ring_color: i === 0 ? null : o.hex }, t('Speaking ring: {oLabel}', { oLabel: o.label }));
     };
     const ringRoving = useRovingRadios(ringOptions.length, ringSelected, pickRing);
     /** A color from the picker: saved only when it reads against the dark call background. */
     const applyCustom = (hex: string) => {
         const norm = hex.trim().toLowerCase();
-        if (!isRingHex(norm)) { setCustomMsg('Use a color like #25e0c8.'); return; }
-        if (!isReadableRing(norm)) { setCustomMsg('That one is too dark to see against the dark background. Try a brighter shade.'); return; }
+        if (!isRingHex(norm)) { setCustomMsg(t('Use a color like #25e0c8.')); return; }
+        if (!isReadableRing(norm)) { setCustomMsg(t('That one is too dark to see against the dark background. Try a brighter shade.')); return; }
         setCustomMsg('');
-        void save({ ring_color: norm }, `Speaking ring: ${norm}`);
+        void save({ ring_color: norm }, t('Speaking ring: {norm}', { norm }));
     };
 
     // ── entrance sound ──────────────────────────────────────────────────────
@@ -106,11 +107,11 @@ export const CallPersonalizeCard: React.FC = () => {
     const [editingCustom, setEditingCustom] = useState(false);
     const [removing, setRemoving] = useState(false);
     const serverCustom = isCustomEntranceSoundId(mine.entrance_sound);
-    const customBlurb = own ? `Your own sound, ${(own.durationMs / 1000).toFixed(1)} s` : 'Upload your own, up to 2.5 s';
+    const customBlurb = own ? t('Your own sound, {count} s', { count: (own.durationMs / 1000).toFixed(1) }) : t('Upload your own, up to 2.5 s');
     const soundOptions = [
-        { id: null as string | null, label: 'None', blurb: 'Joining is silent' },
+        { id: null as string | null, label: t('None'), blurb: t('Joining is silent') },
         ...ENTRANCE_SOUNDS,
-        { id: 'custom', label: own || serverCustom ? 'Custom' : 'Custom…', blurb: customBlurb },
+        { id: 'custom', label: own || serverCustom ? t('Custom') : t('Custom…'), blurb: customBlurb },
     ];
     const soundSelected = editingCustom || serverCustom
         ? soundOptions.length - 1
@@ -120,14 +121,14 @@ export const CallPersonalizeCard: React.FC = () => {
     const pickSound = (v: string) => {
         if (v !== 'custom') {
             setEditingCustom(false);
-            void save({ entrance_sound: v === 'none' ? null : v }, `Entrance sound: ${soundOptions.find(o => (o.id ?? 'none') === v)?.label ?? v}`);
+            void save({ entrance_sound: v === 'none' ? null : v }, t('Entrance sound: {count}', { count: soundOptions.find(o => (o.id ?? 'none') === v)?.label ?? v }));
             return;
         }
         // Custom: turn on the one this device holds, or open the editor to make one.
         if (own) {
             setEditingCustom(false);
             if (customContentId(mine.entrance_sound) !== own.id) {
-                void save({ entrance_sound: customEntranceSoundValue(own.id) }, 'Entrance sound: your custom sound');
+                void save({ entrance_sound: customEntranceSoundValue(own.id) }, t('Entrance sound: your custom sound'));
             }
         } else {
             setEditingCustom(true);
@@ -138,8 +139,8 @@ export const CallPersonalizeCard: React.FC = () => {
         setError('');
         try {
             await ownEntranceSound().remove();
-            if (serverCustom) await save({ entrance_sound: null }, 'Custom entrance sound removed');
-            else setAnnounce('Custom entrance sound removed');
+            if (serverCustom) await save({ entrance_sound: null }, t('Custom entrance sound removed'));
+            else setAnnounce(t('Custom entrance sound removed'));
         } finally {
             setRemoving(false);
             setEditingCustom(false);
@@ -150,21 +151,20 @@ export const CallPersonalizeCard: React.FC = () => {
         previewEntranceSound(soundNow.id, notif.prefs);
     };
     const ringNow = ringOptions[Math.max(0, ringSelected)];
-    const summary = `Ring: ${ringNow.label} · Sound: ${soundNow.label}`;
+    const summary = t('Ring: {ringNowLabel} · Sound: {soundNowLabel}', { ringNowLabel: ringNow.label, soundNowLabel: soundNow.label });
 
     return (
         <SettingsDisclosure
-            id="personalize.calls" variant="card" title="Calls" summary={summary} defaultOpen
+            id="personalize.calls" variant="card" title={t('Calls')} summary={summary} defaultOpen
             labels={['Calls', 'Speaking ring', 'Entrance sound', 'Custom entrance sound']}
         >
             <p className="su-hint" style={{ margin: '0 0 4px' }}>
-                Free for everyone. Others in the call see your ring color and hear your sound.
-            </p>
+                {t('Free for everyone. Others in the call see your ring color and hear your sound.')}</p>
 
             {/* Speaking ring: one swatch row, the preview ring beside it */}
             <div className="su-row">
                 <div className="su-row-text">
-                    <span className="su-row-label" id="ring-label">Speaking ring</span>
+                    <span className="su-row-label" id="ring-label">{t('Speaking ring')}</span>
                     <span className="su-row-hint">{ringNow.label}</span>
                 </div>
                 <div className="su-ring">
@@ -204,7 +204,7 @@ export const CallPersonalizeCard: React.FC = () => {
                             );
                         })}
                         <ColourSwatchButton
-                            value={mine.ring_color ?? DEFAULT_RING_COLOR} label="Custom ring color" size={24}
+                            value={mine.ring_color ?? DEFAULT_RING_COLOR} label={t('Custom ring color')} size={24}
                             presets={RING_PRESETS.map(o => o.hex)} className="cp-trigger--dashed"
                             triggerLabel="Pick a custom ring color" onCommit={applyCustom}
                         >+</ColourSwatchButton>
@@ -216,13 +216,13 @@ export const CallPersonalizeCard: React.FC = () => {
             {/* Entrance sound: a select and a preview button */}
             <div className="su-row">
                 <div className="su-row-text">
-                    <span className="su-row-label" id="entrance-label">Entrance sound</span>
-                    <span className="su-row-hint">{soundNow.blurb}. Plays for the others when you join.</span>
+                    <span className="su-row-label" id="entrance-label">{t('Entrance sound')}</span>
+                    <span className="su-row-hint">{t('{blurb}. Plays for the others when you join.', { blurb: soundNow.blurb })}</span>
                 </div>
                 <div className="su-row-ctl">
                     <div style={{ width: 172 }}>
                         <ClSelect
-                            ariaLabel="Entrance sound"
+                            ariaLabel={t('Entrance sound')}
                             value={soundNow.id ?? 'none'}
                             options={soundOptions.map(o => ({ value: o.id ?? 'none', label: o.label }))}
                             onChange={pickSound}
@@ -234,11 +234,10 @@ export const CallPersonalizeCard: React.FC = () => {
                             size="sm"
                             variant="ghost"
                             disabled={!soundNow.id}
-                            aria-label={`Preview ${soundNow.label}`}
+                            aria-label={t('Preview {soundNowLabel}', { soundNowLabel: soundNow.label })}
                             onClick={previewNow}
                         >
-                            <Play size={13} className="mr-1" aria-hidden="true" />Preview
-                        </ClButton>
+                            <Play size={13} className="mr-1" aria-hidden="true" />{t('Preview')}</ClButton>
                     )}
                 </div>
             </div>
@@ -264,17 +263,17 @@ export const CallPersonalizeCard: React.FC = () => {
             {/* Listener controls */}
             <div className="su-row">
                 <div className="su-row-text">
-                    <span className="su-row-label" id="play-entrance-label">Play entrance sounds</span>
-                    <span className="su-row-hint">Hear other people&rsquo;s sounds when they join. Silence one person from their menu.</span>
+                    <span className="su-row-label" id="play-entrance-label">{t('Play entrance sounds')}</span>
+                    <span className="su-row-hint">{t('Hear other people’s sounds when they join. Silence one person from their menu.')}</span>
                 </div>
                 <div className="su-row-ctl">
-                    <ClToggle checked={listener.enabled} onChange={setEntranceSoundsEnabled} aria-label="Play entrance sounds" />
+                    <ClToggle checked={listener.enabled} onChange={setEntranceSoundsEnabled} aria-label={t('Play entrance sounds')} />
                 </div>
             </div>
             {listener.muted.length > 0 && (
                 <div className="flex items-center gap-3 text-[12px] text-cl-faint pb-1">
-                    <span>{listener.muted.length} {listener.muted.length === 1 ? 'person is' : 'people are'} muted for entrance sounds.</span>
-                    <ClButton size="sm" variant="ghost" onClick={() => [...listener.muted].forEach(id => setEntranceMuted(id, false))}>Unmute all</ClButton>
+                    <span>{t('{count, plural, one {# person is muted for entrance sounds.} other {# people are muted for entrance sounds.}}', { count: listener.muted.length })}</span>
+                    <ClButton size="sm" variant="ghost" onClick={() => [...listener.muted].forEach(id => setEntranceMuted(id, false))}>{t('Unmute all')}</ClButton>
                 </div>
             )}
 

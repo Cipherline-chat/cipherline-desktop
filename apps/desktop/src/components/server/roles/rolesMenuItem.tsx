@@ -17,6 +17,7 @@ import { Shield } from 'lucide-react';
 import type { ContextMenuItem } from '../../primitives/ContextMenu';
 import { MemberRolesFlyout } from './MemberRolePicker';
 import { ROLES_FLYOUT_WIDTH } from './rolePickerModel';
+import { t } from '../../../i18n';
 
 export interface RolesMenuItemArgs {
     serverId: string;
@@ -30,7 +31,7 @@ export interface RolesMenuItemArgs {
 export function rolesMenuItem({ serverId, userId, displayName, fallbackRoleIds }: RolesMenuItemArgs): ContextMenuItem {
     return {
         icon: <Shield />,
-        label: 'Roles',
+        label: t('Roles'),
         // Rows that open a flyout do nothing on select; the flyout is the action.
         onSelect: () => {},
         flyoutWidth: ROLES_FLYOUT_WIDTH,

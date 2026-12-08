@@ -32,6 +32,7 @@ import { Play, Pause } from 'lucide-react';
 import { useGifPlayback } from '../hooks/useGifPlayback';
 import { safeClmediaUrl } from '../utils/safeMediaUrl';
 import { safeBlobUrl, safeImageSrc } from '../utils/safeMediaUrl';
+import { t } from '../i18n';
 
 export interface GifPlayerProps {
     src: string;
@@ -221,7 +222,7 @@ export const GifPlayBadge: React.FC<{ playing: boolean; onToggle: () => void; on
     <button
         type="button"
         className="gif-play-badge"
-        aria-label={playing ? 'Pause animation' : 'Play animation'}
+        aria-label={playing ? t('Pause animation') : t('Play animation')}
         aria-pressed={playing}
         onClick={e => { e.stopPropagation(); onToggle(); }}
         onFocus={onFocus}

@@ -14,6 +14,7 @@ import { parseMemberSinceDay } from './memberSince';
 import axios from 'axios';
 import { API_BASE } from '../constants';
 import { apiUrl } from './apiPath';
+import { msg, t, tDynamic } from '../i18n';
 
 export interface DiscordLinkStatus {
     available: boolean;
@@ -78,15 +79,15 @@ export interface ReviewChannel {
 }
 
 /** What the UI says when the server answers 503 (feature not set up there yet). */
-export const CLAIMS_UNAVAILABLE_MESSAGE = 'Claiming imported messages isn\'t available on this Cipherline server yet. Try again later.';
+export const CLAIMS_UNAVAILABLE_MESSAGE = msg('Claiming imported messages isn\'t available on this Cipherline server yet. Try again later.');
 
 const auth = (token: string) => ({ headers: { Authorization: `Bearer ${token}` } });
 
 /** A failure the UI can show: a 503 becomes the clear "not available yet" line. */
 export function claimErrorMessage(err: unknown, fallback: string): string {
     if (axios.isAxiosError(err)) {
-        if (err.response?.status === 503) return CLAIMS_UNAVAILABLE_MESSAGE;
-        if (err.response?.status === 429) return 'Too many tries. Wait a few seconds and try again.';
+        if (err.response?.status === 503) return tDynamic(CLAIMS_UNAVAILABLE_MESSAGE);
+        if (err.response?.status === 429) return t('Too many tries. Wait a few seconds and try again.');
         const m = (err.response?.data as { message?: unknown } | undefined)?.message;
         const first = Array.isArray(m) ? m[0] : m;
         if (typeof first === 'string' && first && err.response && err.response.status < 500) return first;
@@ -228,16 +229,21 @@ export async function reportImportedAuthor(token: string, serverId: string, auth
     return { reported: r.data?.reported === true };
 }
 
+/** An imported role's dot colour. Discord's 0 means "no colour" (the default), not black. */
+export function importedRoleColor(c: number): string {
+    return c > 0 && c <= 0xffffff ? `#${c.toString(16).padStart(6, '0')}` : 'var(--cl-faint)';
+}
+
 /** "@admin", plus the account's four-digit number when it has one. */
 export function importerLabel(i: ImporterView | undefined): string {
-    if (!i?.importer) return 'a former member';
+    if (!i?.importer) return t('a former member');
     const d = i.importer.discriminator;
     return `@${i.importer.username}${typeof d === 'number' ? `#${String(d).padStart(4, '0')}` : ''}`;
 }
 
 /** "5 messages" / "1 message". */
 export function messageCountLabel(n: number): string {
-    return `${n.toLocaleString()} message${n === 1 ? '' : 's'}`;
+    return t('{n2, plural, one {{n} message} other {{n} messages}}', { n: n.toLocaleString(), n2: n });
 }
 
 /** "12 messages · 2 roles", "2 roles", "1 message": what a claim brings, in a few words. */

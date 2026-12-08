@@ -1,5 +1,6 @@
 import React from 'react';
 import { type UserStatus, STATUS_CONFIG, statusDotColor } from '../utils/userStatusModel';
+import { t } from '../i18n';
 
 /**
  * The "on mobile" form of the status dot: a small phone, filled with the
@@ -16,7 +17,7 @@ export const MobileStatusGlyph: React.FC<{ status: UserStatus; size?: number }> 
     const h = Math.max(9, Math.round(size * 1.3));
     const radius = Math.max(2, Math.round(size * 0.22));
     const inset = Math.max(1, Math.round(size * 0.14));
-    const label = `${STATUS_CONFIG[status]?.label ?? 'Online'} — on mobile`;
+    const label = t('{value} — on mobile', { value: STATUS_CONFIG[status]?.label ?? 'Online' });
     return (
         <span
             role="img"

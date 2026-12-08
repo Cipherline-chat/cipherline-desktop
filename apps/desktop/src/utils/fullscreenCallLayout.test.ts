@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Track } from 'livekit-client';
+import { readEn } from '../test-support/enSource';
 import {
     CALL_TITLE_STRIP_HEIGHT_PX,
     CONSOLE_GAP_ABOVE_STRIP_PX,
@@ -653,8 +653,8 @@ describe('fullscreenConsoleBottom — always docked, always centred, never off-s
  * a constant nobody reads is how the old `safe center` survived a rename.
  */
 describe('STRIP_JUSTIFY_CONTENT — one alignment, at every width and item count', () => {
-    const OVERLAY = readFileSync(
-        join(__dirname, '..', 'components', 'call', 'FullscreenOverlay.tsx'), 'utf8',
+    const OVERLAY = readEn(
+        join(__dirname, '..', 'components', 'call', 'FullscreenOverlay.tsx'),
     );
 
     it('is left-aligned', () => {
@@ -705,10 +705,10 @@ describe('STRIP_JUSTIFY_CONTENT — one alignment, at every width and item count
  * the console. These pin the three access paths and the hidden-bar trade.
  */
 describe('the strip scrolls by wheel, trackpad and keyboard, with no layout-eating bar', () => {
-    const OVERLAY = readFileSync(
-        join(__dirname, '..', 'components', 'call', 'FullscreenOverlay.tsx'), 'utf8',
+    const OVERLAY = readEn(
+        join(__dirname, '..', 'components', 'call', 'FullscreenOverlay.tsx'),
     );
-    const CSS = readFileSync(join(__dirname, '..', 'index.css'), 'utf8');
+    const CSS = readEn(join(__dirname, '..', 'index.css'));
 
     it('the row is still a real horizontal scroll container', () => {
         expect(OVERLAY).toContain('overflow-x-auto');

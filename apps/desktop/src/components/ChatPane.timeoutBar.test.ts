@@ -3,12 +3,12 @@
  * Live-e2e regression 2026-11-28: in a timeout the hover action bar still showed Edit (decision D6 says a timed-out member may delete but
  * not edit) and showed Delete twice (the timeout-specific one plus the generic one).
  */
-import { readFileSync } from 'node:fs';
+import { readEn } from '../test-support/enSource';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 
-const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'ChatPane.tsx'), 'utf8');
+const src = readEn(join(dirname(fileURLToPath(import.meta.url)), 'ChatPane.tsx'));
 
 describe('hover action bar during a timeout (D6)', () => {
     it('the Edit button is not rendered while modPause (timeout) is in force', () => {

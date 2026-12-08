@@ -108,9 +108,13 @@ describe('comfort filter privacy: nothing leaves the device', () => {
         // the base is a same-origin URL resolved against the page, like the model
         const client = code(path.join(SRC, 'utils', 'explicitBlur', 'client.ts'));
         expect(client).toMatch(/new URL\('tfjs-wasm\/', document\.baseURI\)/);
-        // the three binaries ship inside the app, next to the model
-        const pub = path.resolve(SRC, '..', 'public', 'tfjs-wasm');
-        expect(fs.readdirSync(pub).sort()).toEqual(['tfjs-backend-wasm-simd.wasm', 'tfjs-backend-wasm-threaded-simd.wasm', 'tfjs-backend-wasm.wasm']);
+        // the three binaries ship inside the app, next to the model: the build emits them from the installed package
+        // (vite-plugin-tfjs-wasm.ts; tfjsWasmPlugin.test.ts checks the bytes), the dev server serves them same-origin
+        const viteConfig = fs.readFileSync(path.resolve(SRC, '..', 'vite.config.ts'), 'utf8');
+        expect(viteConfig).toMatch(/plugins: \[[^\]]*tfjsWasmPlugin\(/);
+        const plugin = fs.readFileSync(path.resolve(SRC, '..', 'vite-plugin-tfjs-wasm.ts'), 'utf8');
+        expect(plugin).toMatch(/fileName: `tfjs-wasm\/\$\{f\}`/);
+        for (const f of ['tfjs-backend-wasm-simd.wasm', 'tfjs-backend-wasm-threaded-simd.wasm', 'tfjs-backend-wasm.wasm']) expect(plugin).toContain(`'${f}'`);
         for (const f of FEATURE_FILES) expect(code(f)).not.toMatch(/jsdelivr|unpkg|cdnjs|googleapis|storage\.googleapis/i);
     });
 

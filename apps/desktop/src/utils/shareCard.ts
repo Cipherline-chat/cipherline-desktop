@@ -1,5 +1,6 @@
 import QRCode from 'qrcode';
 import { themeSurface, type ProfileTheme } from './profileTheme';
+import * as i18n from '../i18n';
 
 /**
  * The profile share card, drawn on a canvas so the card you see IS the image
@@ -199,7 +200,7 @@ export function drawShareCard(ctx: CanvasRenderingContext2D, input: ShareCardInp
     ctx.textAlign = 'center';
     ctx.fillStyle = TEXT;
     ctx.font = '700 15px Nunito, sans-serif';
-    ctx.fillText('Scan to join me on Cipherline', W / 2, py + PS + 30);
+    ctx.fillText(i18n.t('Scan to join me on Cipherline'), W / 2, py + PS + 30);
     ctx.font = '500 12.5px "JetBrains Mono", monospace';
     ctx.fillStyle = LUME;
     ctx.fillText(fitText(ctx, input.urlLabel, W - 48), W / 2, py + PS + 52);
@@ -207,9 +208,9 @@ export function drawShareCard(ctx: CanvasRenderingContext2D, input: ShareCardInp
     // Footer: how existing users find you, and the promise.
     ctx.font = '600 12.5px Nunito, sans-serif';
     ctx.fillStyle = MUTED;
-    ctx.fillText(fitText(ctx, `Already on Cipherline? Add ${input.name}${tag}`, W - 48), W / 2, H - 48);
+    ctx.fillText(fitText(ctx, i18n.t('Already on Cipherline? Add {inputName}{tag}', { inputName: input.name, tag }), W - 48), W / 2, H - 48);
     ctx.font = '600 11.5px Nunito, sans-serif';
     ctx.fillStyle = FAINT;
-    ctx.fillText('End-to-end encrypted messages and calls', W / 2, H - 26);
+    ctx.fillText(i18n.t('End-to-end encrypted messages and calls'), W / 2, H - 26);
     ctx.restore();
 }

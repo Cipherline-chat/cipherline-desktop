@@ -4,6 +4,7 @@
  * shown on success.
  */
 
+import { t } from '../../i18n';
 export type SendFailure = 'too_large' | 'rate_limited' | 'offline' | 'unauthorized' | 'rejected' | 'server';
 
 export type SendResult =
@@ -11,12 +12,12 @@ export type SendResult =
     | { ok: false; reason: SendFailure; message: string };
 
 export const FAILURE_COPY: Record<SendFailure, string> = {
-    too_large: 'This report is larger than the server accepts. Save it to a file instead and attach it when you contact support.',
-    rate_limited: 'You’ve sent several reports recently — try again later, or save it to a file.',
-    offline: 'You’re offline, so the report couldn’t be sent. Try again when you’re back online, or save it to a file.',
-    unauthorized: 'Your session has expired. Sign in again to send it, or save it to a file.',
-    rejected: 'The server didn’t accept this report. Save it to a file and send it to support instead.',
-    server: 'Something went wrong on our side. Try again in a moment, or save it to a file.',
+    get too_large() { return t('This report is larger than the server accepts. Save it to a file instead and attach it when you contact support.'); },
+    get rate_limited() { return t('You’ve sent several reports recently — try again later, or save it to a file.'); },
+    get offline() { return t('You’re offline, so the report couldn’t be sent. Try again when you’re back online, or save it to a file.'); },
+    get unauthorized() { return t('Your session has expired. Sign in again to send it, or save it to a file.'); },
+    get rejected() { return t('The server didn’t accept this report. Save it to a file and send it to support instead.'); },
+    get server() { return t('Something went wrong on our side. Try again in a moment, or save it to a file.'); },
 };
 
 /** `3f9a12bc-…` → `3F9A-12BC`: short enough to read out to support. */

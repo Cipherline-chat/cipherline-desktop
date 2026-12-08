@@ -17,6 +17,7 @@ import {
     useScreenShareSession, parseCaptureTiming,
     type CaptureTiming, type ScreenShareSession,
 } from '../../utils/screenShareDiagnostics';
+import * as i18n from '../../i18n';
 
 /**
  * Live stream-stats overlay (Settings → Advanced → "Stream stats overlay").
@@ -39,7 +40,7 @@ const TONE: Record<'ok' | 'warn' | 'bad' | 'neutral', string> = {
     neutral: 'text-white/90',
 };
 
-const fmtFps = (v?: number) => (v === undefined ? '—' : `${Math.round(v)} fps`);
+const fmtFps = (v?: number) => (v === undefined ? '—' : i18n.t('{v} fps', { v: Math.round(v) }));
 const fmtRes = (w?: number, h?: number) => (w && h ? `${w}×${h}` : '—');
 const fmtMbps = (v?: number) => (v === undefined ? '—' : `${v < 10 ? v.toFixed(1) : Math.round(v)}`);
 
@@ -53,7 +54,7 @@ const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, ch
 const HwBadge: React.FC<{ hw: boolean | null }> = ({ hw }) => (
     hw === null
         ? <span className="text-white/45">?</span>
-        : <span className={hw ? 'text-green-400' : 'text-amber-300'}>{hw ? 'HW' : 'SW'}</span>
+        : <span className={hw ? 'text-green-400' : 'text-amber-300'}>{(hw ? i18n.t('HW') : i18n.t('SW'))}</span>
 );
 
 interface SenderCaps { maxFramerate?: number; maxBitrate?: number; degradation?: string }
@@ -85,7 +86,7 @@ const VERDICT_TONE: Record<CaptureVerdict, string> = {
 };
 
 const BACKEND_LABEL: Record<string, string> = {
-    wgc: 'WGC', dxgi: 'DXGI', pipewire: 'PipeWire', x11: 'X11', macos: 'macOS', unknown: '?',
+    get wgc() { return i18n.t('WGC'); }, get dxgi() { return i18n.t('DXGI'); }, pipewire: 'PipeWire', x11: 'X11', macos: 'macOS', unknown: '?',
 };
 
 const yn = (v: boolean | undefined) => (v === undefined ? '?' : v ? '✓' : '✗');
@@ -101,12 +102,7 @@ const ShareRows: React.FC<{ session: ScreenShareSession }> = ({ session }) => {
         <>
             <Row label="source">
                 {m ? m.sourceKind : '—'}
-                {m?.displayHz
-                    // ≈ = not the captured display itself but a stand-in
-                    // (the only / the primary display) — see resolveCapturedDisplayHz.
-                    ? ` · ${m.displayHzSource && m.displayHzSource !== 'matched' && m.displayHzSource !== 'shared' ? '≈' : ''}${Math.round(m.displayHz)} Hz`
-                    : ' · ? Hz'}
-                {' · '}{m ? BACKEND_LABEL[m.capturer.backend] ?? m.capturer.backend : '?'}
+                {(m?.displayHz ? (m.displayHzSource && m.displayHzSource !== 'matched' && m.displayHzSource !== 'shared' ? i18n.t(' · ≈{displayHz} Hz ·', { displayHz: Math.round(m.displayHz) }) : i18n.t(' · {displayHz} Hz ·', { displayHz: Math.round(m.displayHz) })) : i18n.t(' · ? Hz ·'))}{' '}{m ? BACKEND_LABEL[m.capturer.backend] ?? m.capturer.backend : '?'}
                 {m?.capturer.why ? <span className="text-white/45">{` (${m.capturer.why})`}</span> : null}
             </Row>
             <Row label="codec">
@@ -115,15 +111,15 @@ const ShareRows: React.FC<{ session: ScreenShareSession }> = ({ session }) => {
             <Row label="gpu">
                 <span className="text-white/60">{gpuText}</span>
                 {m?.videoEncode && m.videoEncode !== 'enabled'
-                    ? <span className="text-amber-300">{` · HW encode ${m.videoEncode}`}</span>
+                    ? <span className="text-amber-300">{' '}{i18n.t('· HW encode {videoEncode}', { videoEncode: m.videoEncode })}</span>
                     : null}
             </Row>
-            <Row label="hw enc">
+            <Row label={i18n.t('hw enc')}>
                 {hw
                     ? <span className="text-white/60">
-                        {`H264-CB ${yn(hw.h264)} · High ${yn(hw.h264High)} · VP9 ${yn(hw.vp9)} · VP8 ${yn(hw.vp8)}`}
+                        {i18n.t('H264-CB {h264} · High {h264High} · VP9 {vp9} · VP8 {vp8}', { h264: yn(hw.h264), h264High: yn(hw.h264High), vp9: yn(hw.vp9), vp8: yn(hw.vp8) })}
                     </span>
-                    : <span className="text-white/45">probe unavailable</span>}
+                    : <span className="text-white/45">{i18n.t('probe unavailable')}</span>}
             </Row>
         </>
     );
@@ -141,7 +137,7 @@ const fmtAv = (e: AvSyncEstimate): string => {
     const o = Math.round(e.offsetMs);
     const unc = e.uncertaintyMs > 0 ? `±${Math.round(e.uncertaintyMs)}` : '';
     const what = o > 0 ? 'audio late' : o < 0 ? 'audio early' : 'in sync';
-    return `${o > 0 ? '+' : ''}${o}${unc}ms ${what}`;
+    return (o > 0 ? i18n.t('+{o}{unc}ms {what}', { o, unc, what }) : i18n.t('{o}{unc}ms {what}', { o, unc, what }));
 };
 
 const encryptionLabel = (pub: TrackPublication | undefined): { text: string; ok: boolean } | null => {
@@ -149,7 +145,7 @@ const encryptionLabel = (pub: TrackPublication | undefined): { text: string; ok:
     // publication, i.e. the server's view, not this client's belief.
     const e = (pub as unknown as { trackInfo?: { encryption?: number } } | undefined)?.trackInfo?.encryption;
     if (e === undefined) return null;
-    return e === 0 ? { text: 'OFF', ok: false } : { text: e === 1 ? 'GCM' : 'on', ok: true };
+    return e === 0 ? { text: i18n.t('OFF'), ok: false } : { text: e === 1 ? i18n.t('GCM') : 'on', ok: true };
 };
 
 /**
@@ -184,15 +180,14 @@ const CallLogSection: React.FC = () => {
         <div className="pointer-events-auto mt-1" onClick={stop} onPointerDown={stop} onMouseDown={stop}>
             <div className="flex gap-2">
                 <button type="button" className="p-0 bg-transparent border-0 text-white/60 hover:text-white cursor-pointer font-mono text-[10.5px]" onClick={e => { e.stopPropagation(); setOpen(o => !o); }}>
-                    {open ? '▾' : '▸'} Call log
-                </button>
+                    {(open ? i18n.t('▾ Call log') : i18n.t('▸ Call log'))}</button>
                 <button type="button" className="p-0 bg-transparent border-0 text-white/45 hover:text-white cursor-pointer font-mono text-[10.5px]" onClick={copy}>
-                    {copied ? 'copied' : 'Copy call log'}
+                    {(copied ? i18n.t('copied') : i18n.t('Copy call log'))}
                 </button>
             </div>
             {open && (
                 <div className="max-h-[180px] overflow-y-auto mt-0.5 text-white/75 leading-[1.3]">
-                    {events.length === 0 ? <span className="text-white/45">no events yet</span> : formatCallEvents(events).split('\n').map((line, i) => (
+                    {events.length === 0 ? <span className="text-white/45">{i18n.t('no events yet')}</span> : formatCallEvents(events).split('\n').map((line, i) => (
                         <div key={i} className="whitespace-nowrap">{line}</div>
                     ))}
                 </div>
@@ -350,9 +345,9 @@ export const StreamStatsHud: React.FC<{
                     <>
                         <Row label="capture">
                             <span className={TONE[fpsTone(sender.captureFps, reqFps)]}>{fmtFps(sender.captureFps)}</span>
-                            {shownReq ? <span className="text-white/45">{` / req ${Math.round(shownReq)}`}</span> : null}
+                            {shownReq ? <span className="text-white/45">{' '}{i18n.t('/ req {shownReq}', { shownReq: Math.round(shownReq) })}</span> : null}
                             {captureReqFps && shownReq && Math.round(captureReqFps) > Math.round(shownReq)
-                                ? <span className="text-white/45">{` (asks ${Math.round(captureReqFps)})`}</span>
+                                ? <span className="text-white/45">{' '}{i18n.t('(asks {captureReqFps})', { captureReqFps: Math.round(captureReqFps) })}</span>
                                 : null}
                             {' '}<span className="text-white/60">{fmtRes(sender.captureWidth, sender.captureHeight)}</span>
                         </Row>
@@ -360,12 +355,7 @@ export const StreamStatsHud: React.FC<{
                         {timing && (
                             <Row label="grab">
                                 <span className="text-white/60">
-                                    {`${timing.captureMs}ms · every ${timing.periodMs}ms`}
-                                    {timing.intervalMs !== undefined ? ` (real ${timing.intervalMs}ms)` : ''}
-                                    {` · no-new ${Math.round(timing.unchangedRatio * 100)}%`}
-                                    {timing.maxCpuPercent !== undefined ? ` · cpu cap ${timing.maxCpuPercent}%` : ''}
-                                    {/* What Chromium actually configured (Windows options line), not the prediction. */}
-                                    {timing.wgcScreenAllowed !== undefined ? ` · chromium WGC-screen ${timing.wgcScreenAllowed ? 'on' : 'off (DXGI)'}` : ''}
+                                    {i18n.t('{captureMs}ms · every {periodMs}ms{value} · no-new {round}%{value2}{value3}', { captureMs: timing.captureMs, periodMs: timing.periodMs, value: timing.intervalMs !== undefined ? ` (real ${timing.intervalMs}ms)` : '', round: Math.round(timing.unchangedRatio * 100), value2: timing.maxCpuPercent !== undefined ? ` · cpu cap ${timing.maxCpuPercent}%` : '', value3: timing.wgcScreenAllowed !== undefined ? ` · chromium WGC-screen ${timing.wgcScreenAllowed ? 'on' : 'off (DXGI)'}` : '' })}
                                 </span>
                             </Row>
                         )}
@@ -396,25 +386,24 @@ export const StreamStatsHud: React.FC<{
                         )}
                         <Row label="bitrate">
                             {fmtMbps(sender.sendMbps)}
-                            <span className="text-white/45"> / cap {fmtMbps(caps.maxBitrate !== undefined ? caps.maxBitrate / 1e6 : undefined)}</span>
-                            <span className="text-white/45"> · link {fmtMbps(sender.availableMbps)} Mbps</span>
+                            <span className="text-white/45"> {' '}{i18n.t('/ cap {mbps}', { mbps: fmtMbps(caps.maxBitrate !== undefined ? caps.maxBitrate / 1e6 : undefined) })}</span>
+                            <span className="text-white/45"> {' '}{i18n.t('· link {availableMbps} Mbps', { availableMbps: fmtMbps(sender.availableMbps) })}</span>
                         </Row>
                         <Row label="limit">
                             <span className={sender.limitation && sender.limitation !== 'none' ? 'text-amber-300' : 'text-green-400'}>
                                 {sender.limitation ?? '—'}
                             </span>
                             <span className="text-white/45">
-                                {' · enc '}{sender.encodeMs !== undefined ? `${sender.encodeMs.toFixed(1)}ms` : '—'}
-                                {' · kf '}{sender.keyFramesEncoded ?? '—'}
-                                {' · rs '}{sender.resolutionChanges ?? '—'}
+                                {' '}{(sender.encodeMs !== undefined ? i18n.t('· enc {encodeMs}ms · kf', { encodeMs: sender.encodeMs.toFixed(1) }) : i18n.t('· enc — · kf'))}{' '}{sender.keyFramesEncoded ?? '—'}
+                                {' '}{i18n.t('· rs')}{' '}{sender.resolutionChanges ?? '—'}
                             </span>
                         </Row>
                         <Row label="mode">
                             <span className={caps.degradation === 'maintain-framerate' ? 'text-white/90' : 'text-amber-300'}>
                                 {caps.degradation ?? '—'}
                             </span>
-                            {enc && <span className={enc.ok ? 'text-green-400' : 'text-red-400'}>{' · e2ee '}{enc.text}</span>}
-                            {sender.rttMs !== undefined && <span className="text-white/45">{` · rtt ${Math.round(sender.rttMs)}ms`}</span>}
+                            {enc && <span className={enc.ok ? 'text-green-400' : 'text-red-400'}>{' '}{i18n.t('· e2ee {encText}', { encText: enc.text })}</span>}
+                            {sender.rttMs !== undefined && <span className="text-white/45">{' '}{i18n.t('· rtt {rttMs}ms', { rttMs: Math.round(sender.rttMs) })}</span>}
                         </Row>
                         {hint && hint.verdict !== 'unknown' && (
                             <Row label="limited">
@@ -430,7 +419,7 @@ export const StreamStatsHud: React.FC<{
                             </Row>
                         )}
                     </>
-                ) : <span className="text-white/50">stats…</span>
+                ) : <span className="text-white/50">{i18n.t('stats…')}</span>
             ) : (
                 receiver ? (
                     <>
@@ -444,25 +433,21 @@ export const StreamStatsHud: React.FC<{
                             <span className="text-white/60">{receiver.decoder ?? 'hidden'}</span>
                         </Row>
                         <Row label="bitrate">
-                            {fmtMbps(receiver.recvMbps)} Mbps
-                            <span className={(receiver.lossPct ?? 0) >= 1 ? 'text-amber-300' : 'text-white/45'}>
-                                {' · loss '}{receiver.lossPct !== undefined ? `${receiver.lossPct.toFixed(1)}%` : '—'}
-                            </span>
+                            {(receiver.lossPct !== undefined ? i18n.tx('{recvMbps} Mbps<span> · loss {lossPct}%</span>', { recvMbps: fmtMbps(receiver.recvMbps), lossPct: receiver.lossPct.toFixed(1) }, { span: (chunks) => <span className={(receiver.lossPct ?? 0) >= 1 ? 'text-amber-300' : 'text-white/45'}>{chunks}</span> }) : i18n.tx('{recvMbps} Mbps<span> · loss —</span>', { recvMbps: fmtMbps(receiver.recvMbps) }, { span: (chunks) => <span className={(receiver.lossPct ?? 0) >= 1 ? 'text-amber-300' : 'text-white/45'}>{chunks}</span> }))}
                         </Row>
                         <Row label="dropped">
                             <span className={(receiver.droppedPerSec ?? 0) >= 1 ? 'text-amber-300' : 'text-white/90'}>
-                                {receiver.droppedPerSec !== undefined ? `${receiver.droppedPerSec.toFixed(0)}/s` : '—'}
+                                {(receiver.droppedPerSec !== undefined ? i18n.t('{droppedPerSec}/s', { droppedPerSec: receiver.droppedPerSec.toFixed(0) }) : i18n.t('—'))}
                             </span>
                             <span className="text-white/45">
-                                {' · total '}{receiver.framesDropped ?? '—'}{' · freezes '}{receiver.freezes ?? '—'}
+                                {' '}{i18n.t('· total')}{' '}{receiver.framesDropped ?? '—'}{' '}{i18n.t('· freezes')}{' '}{receiver.freezes ?? '—'}
                             </span>
                         </Row>
                         <Row label="latency">
                             <span className="text-white/60">
-                                {'jitter buf '}{receiver.jitterBufferMs !== undefined ? `${Math.round(receiver.jitterBufferMs)}ms` : '—'}
-                                {' · dec '}{receiver.decodeMs !== undefined ? `${receiver.decodeMs.toFixed(1)}ms` : '—'}
+                                {(receiver.jitterBufferMs !== undefined ? (receiver.decodeMs !== undefined ? i18n.t('jitter buf {jitterBufferMs}ms · dec {decodeMs}ms', { jitterBufferMs: Math.round(receiver.jitterBufferMs), decodeMs: receiver.decodeMs.toFixed(1) }) : i18n.t('jitter buf {jitterBufferMs}ms · dec —', { jitterBufferMs: Math.round(receiver.jitterBufferMs) })) : (receiver.decodeMs !== undefined ? i18n.t('jitter buf — · dec {decodeMs}ms', { decodeMs: receiver.decodeMs.toFixed(1) }) : i18n.t('jitter buf — · dec —')))}
                             </span>
-                            {enc && <span className={enc.ok ? 'text-green-400' : 'text-red-400'}>{' · e2ee '}{enc.text}</span>}
+                            {enc && <span className={enc.ok ? 'text-green-400' : 'text-red-400'}>{' '}{i18n.t('· e2ee {encText}', { encText: enc.text })}</span>}
                         </Row>
                         {avSync && (
                             // Receive-side estimate: the sender's own capture
@@ -471,13 +456,12 @@ export const StreamStatsHud: React.FC<{
                             <Row label="a/v">
                                 <span className={AV_TONE[avSync.verdict]}>{fmtAv(avSync)}</span>
                                 <span className="text-white/45">
-                                    {` · ${avSync.path === 'element' ? 'direct' : 'web audio'}`}
-                                    {` · a ${Math.round(avSync.audioPathMs)} / v ${Math.round(avSync.videoPathMs)}ms`}
+                                    {' '}{(avSync.path === 'element' ? i18n.t('· direct · a {audioPathMs} / v {videoPathMs}ms', { audioPathMs: Math.round(avSync.audioPathMs), videoPathMs: Math.round(avSync.videoPathMs) }) : i18n.t('· web audio · a {audioPathMs} / v {videoPathMs}ms', { audioPathMs: Math.round(avSync.audioPathMs), videoPathMs: Math.round(avSync.videoPathMs) }))}
                                 </span>
                             </Row>
                         )}
                     </>
-                ) : <span className="text-white/50">stats…</span>
+                ) : <span className="text-white/50">{i18n.t('stats…')}</span>
             )}
             <CallLogSection />
         </div>

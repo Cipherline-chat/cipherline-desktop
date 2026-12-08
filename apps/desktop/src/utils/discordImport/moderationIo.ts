@@ -11,6 +11,7 @@ import { publishRuleSet } from '../rules/rulesPublish';
 import { bindRulesSession, getRulesEngine, getRulesSession, openRulesRuntime, policyCrypto, publishIoFor } from '../rules/rulesRegistry';
 import { IMPORT_RULE_PREFIX } from './moderationPlan';
 import { preflightIssues, type ModerationApplyDeps } from './moderationApply';
+import { t } from '../../i18n';
 
 const isImportId = (id: string) => id.startsWith(IMPORT_RULE_PREFIX);
 
@@ -29,7 +30,7 @@ export function deviceModerationDeps(a: { serverId: string; token: string | null
             try { return preflightIssues(set.info); } finally { set.dispose(); }
         },
         async publishRules(set) {
-            if (!token || !userId || !deviceId) return { ok: false, message: 'Sign in again, then add them.' };
+            if (!token || !userId || !deviceId) return { ok: false, message: t('Sign in again, then add them.') };
             if (!getRulesSession() || getRulesSession()!.userId !== userId) bindRulesSession({ token, userId, deviceId });
             const rt = await openRulesRuntime(serverId);
             await rt?.refresh(true); // the head we chain onto is the server's CURRENT one
@@ -37,7 +38,7 @@ export function deviceModerationDeps(a: { serverId: string; token: string | null
             const doc = rt?.getDocument() ?? null;
             const head = doc ? { version: doc.version, hash: engine.contentHash(doc) } : { version: 0, hash: null as string | null };
             const words = rt?.getLists()['custom.words'] ?? null;
-            if (doc?.rules.some(r => r.id === 'preset.custom_words') && words === null) return { ok: false, message: 'The existing word list could not be read on this device yet.' };
+            if (doc?.rules.some(r => r.id === 'preset.custom_words') && words === null) return { ok: false, message: t('The existing word list could not be read on this device yet.') };
             const read = stateFromDocument(doc, words, rt?.getLists() ?? {});
             // A retry replaces what an earlier run of this import wrote; everything else on the server is carried through untouched.
             const keepEntries: Record<string, string[]> = {};
@@ -70,7 +71,7 @@ export function deviceModerationDeps(a: { serverId: string; token: string | null
                 return { ok: true };
             } catch (e) {
                 const m = (e as { response?: { data?: { message?: unknown } } }).response?.data?.message;
-                return { ok: false, message: typeof m === 'string' && m ? m : 'The server did not accept it.' };
+                return { ok: false, message: typeof m === 'string' && m ? m : t('The server did not accept it.') };
             }
         },
     };

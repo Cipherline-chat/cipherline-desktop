@@ -5,13 +5,13 @@
  * component-test harness, so these pin the exact source shape instead of
  * mounting it.
  */
-import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
+import { readEn } from '../test-support/enSource';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const src = readFileSync(join(here, 'ChatPane.tsx'), 'utf8');
+const src = readEn(join(here, 'ChatPane.tsx'));
 
 /**
  * Item 4: the personal "Save for me" hover-toolbar button used to show

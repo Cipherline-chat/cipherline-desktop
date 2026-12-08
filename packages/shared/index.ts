@@ -18,6 +18,7 @@ export const Colors = {
 export type Platform = 'windows' | 'mac' | 'linux' | 'ios' | 'android' | 'web';
 export * from './content';
 export * from './klipy';
+export * from './voice-note';
 export * from './explicit-label';
 export * from './user';
 export * from './permissions';

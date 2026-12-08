@@ -7,6 +7,7 @@ import { lockedByText, memberLockdownSentence, modLockdownSummary } from '../../
 import { useLockdownDetail, type LockdownDetail } from './lockdownModStore';
 import { openLiftLockdownDialog, openModMode } from './lockdownBus';
 import '../../../styles/mod-lockdown.css';
+import * as i18n from '../../../i18n';
 
 /**
  * The lockdown bar at the top of a server chat (ChatPane renders it while the server is locked down). LOCKDOWN MODE (owner 2026-12-01:
@@ -38,15 +39,14 @@ export function LockdownStripView({ serverId, serverName, until, now, detail, sa
             <div className="ld-bar is-mod" role="status" data-testid="lockdown-mod-banner">
                 <span className="ld-bar-ico" aria-hidden="true"><Lock size={15} /></span>
                 <span className="ld-bar-text">
-                    <b>Locked down</b>
+                    <b>{i18n.t('Locked down')}</b>
                     <span>{modLockdownSummary(detail)}</span>
                     <small>{by} · {copy.lockdownEnds(until, now)}</small>
                 </span>
                 <span className="ld-bar-actions">
                     <ClButton size="sm" variant="ghost" onClick={onOpenMode ?? (() => { openModMode(serverId, 'lockdown_bar'); })}>
-                        <ShieldAlert size={14} style={{ marginRight: 6 }} aria-hidden="true" />Moderation
-                    </ClButton>
-                    <ClButton size="sm" variant="danger" onClick={onLift ?? (() => openLiftLockdownDialog(serverId))} data-testid="lockdown-end">End lockdown</ClButton>
+                        <ShieldAlert size={14} style={{ marginRight: 6 }} aria-hidden="true" />{i18n.t('Moderation')}</ClButton>
+                    <ClButton size="sm" variant="danger" onClick={onLift ?? (() => openLiftLockdownDialog(serverId))} data-testid="lockdown-end">{i18n.t('End lockdown')}</ClButton>
                 </span>
             </div>
         );
@@ -57,7 +57,7 @@ export function LockdownStripView({ serverId, serverName, until, now, detail, sa
         <div className="ld-bar" role="status" data-testid="lockdown-banner">
             <span className="ld-bar-ico" aria-hidden="true"><Lock size={15} /></span>
             <span className="ld-bar-text">
-                <b>{serverName} is locked down</b>
+                <b>{i18n.t('{serverName} is locked down', { serverName })}</b>
                 <span>{memberLockdownSentence(detail)}</span>
             </span>
             <span className="ld-bar-when">{copy.lockdownEnds(until, now)}</span>

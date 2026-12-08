@@ -12,6 +12,7 @@
  * All picture settings are updatable in real-time without restarting.
  */
 
+import { t } from '../i18n';
 export interface CameraPictureSettings {
     cameraBrightness: number;  // 0-200, default 100 (CSS %)
     cameraContrast: number;    // 0-200, default 100
@@ -59,7 +60,7 @@ export class CipherlineCameraProcessor {
         // that their camera picture settings broke the whole video track.
         await this.videoEl.play().catch((err) => {
             console.warn('[CameraProcessor] video.play() failed:', err);
-            this._onError?.('Camera picture effects failed to start — try turning your camera off and on.');
+            this._onError?.(t('Camera picture effects failed to start — try turning your camera off and on.'));
         });
 
         // Canvas for frame composition

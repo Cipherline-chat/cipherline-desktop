@@ -68,6 +68,7 @@ import { LoadingTip } from './LoadingTip';
 import { readLoadingGameBest, saveLoadingGameBest } from '../utils/loadingGameBest';
 import { bestFor, recordRun, signedInUserId } from '../utils/flappyBest';
 import type { FromWorker } from '../workers/loadingScreenProtocol';
+import * as i18n from '../i18n';
 
 export type { LoadingStage } from './loadingWait';
 export type LoadingPhase = 'loading' | 'surfacing';
@@ -380,7 +381,7 @@ export const AppLoadingScreen: React.FC<Props> = ({ phase = 'loading', onSurface
         else workerRef.current?.postMessage({ type: 'quit' });
     }, playable && !leaving && (readyChip || game !== 'idle'));
 
-    const label = offline ? OFFLINE_LABEL : (STAGE_LABEL[stage] ?? STAGE_LABEL.start);
+    const label = offline ? i18n.tDynamic(OFFLINE_LABEL) : (STAGE_LABEL[stage] ?? STAGE_LABEL.start);
     const inGame = game !== 'idle';
     const hintDelay = Math.max(0, HINT_MS - (now() - wait.t0)) / 1000;
 
@@ -407,7 +408,7 @@ export const AppLoadingScreen: React.FC<Props> = ({ phase = 'loading', onSurface
                 <div className="lo-bar" ref={slotRef}>
                     {gl === 'static' && !reduced && <div className="lo-track"><div className="lo-sweep" /></div>}
                 </div>
-                <div className="lo-slow">{offline ? OFFLINE_SUB : SLOW_LABEL}</div>
+                <div className="lo-slow">{offline ? i18n.tDynamic(OFFLINE_SUB) : i18n.tDynamic(SLOW_LABEL)}</div>
             </div>
 
             {/* A short tip or dry line, changing every few seconds (not on the
@@ -416,8 +417,7 @@ export const AppLoadingScreen: React.FC<Props> = ({ phase = 'loading', onSurface
 
             {playable && !inGame && !leaving && !autoPlay && (
                 <div className="lo-hint" style={{ animationDelay: `${hintDelay.toFixed(3)}s` }} aria-hidden="true">
-                    Press <Kbd>Space</Kbd> to play
-                </div>
+                    {i18n.tx('Press <kbd>Space</kbd> to play', undefined, { kbd: (chunks) => <Kbd>{chunks}</Kbd> })}</div>
             )}
 
             {/* Game over holds on the score until they choose — even once the
@@ -425,15 +425,15 @@ export const AppLoadingScreen: React.FC<Props> = ({ phase = 'loading', onSurface
             {playable && game === 'over' && !leaving && (
                 <div className="lo-over" aria-hidden="true">
                     {newBest && (
-                        <div className="lo-newbest" role="status" data-testid="lo-new-best">New best!</div>
+                        <div className="lo-newbest" role="status" data-testid="lo-new-best">{i18n.t('New best!')}</div>
                     )}
                     <div className="lo-over-title">
-                        Score {score.now} <span className="lo-sep">·</span> Best {score.best}
+                        {i18n.tx('Score {now} <span>·</span> Best {best}', { now: score.now, best: score.best }, { span: (chunks) => <span className="lo-sep">{chunks}</span> })}
                     </div>
                     <div className="lo-over-sub">
                         {loaded
-                            ? <><Kbd>Enter</Kbd> to continue <span className="lo-sep">·</span> <Kbd>Space</Kbd> to play again</>
-                            : <><Kbd>Space</Kbd> to play again <span className="lo-sep">·</span> <Kbd>Esc</Kbd> to stop</>}
+                            ? <>{i18n.tx('<kbd>Enter</kbd> to continue <span>·</span> <kbd2>Space</kbd2> to play again', undefined, { kbd: (chunks) => <Kbd>{chunks}</Kbd>, span: (chunks) => <span className="lo-sep">{chunks}</span>, kbd2: (chunks) => <Kbd>{chunks}</Kbd> })}</>
+                            : <>{i18n.tx('<kbd>Space</kbd> to play again <span>·</span> <kbd2>Esc</kbd2> to stop', undefined, { kbd: (chunks) => <Kbd>{chunks}</Kbd>, span: (chunks) => <span className="lo-sep">{chunks}</span>, kbd2: (chunks) => <Kbd>{chunks}</Kbd> })}</>}
                     </div>
                 </div>
             )}
@@ -447,8 +447,7 @@ export const AppLoadingScreen: React.FC<Props> = ({ phase = 'loading', onSurface
                         {readyChip || (leaving && loaded) ? (
                             <button type="button" className="lo-ready" onClick={() => setContinued(true)}>
                                 <span className="lo-ready-dot" />
-                                {offline ? "You're back online" : 'Cipherline is ready'} <span className="lo-sep">·</span> <Kbd>Enter</Kbd> to continue
-                            </button>
+                                {(offline ? i18n.tx('You\'re back online <span>·</span> <kbd>Enter</kbd> to continue', undefined, { span: (chunks) => <span className="lo-sep">{chunks}</span>, kbd: (chunks) => <Kbd>{chunks}</Kbd> }) : i18n.tx('Cipherline is ready <span>·</span> <kbd>Enter</kbd> to continue', undefined, { span: (chunks) => <span className="lo-sep">{chunks}</span>, kbd: (chunks) => <Kbd>{chunks}</Kbd> }))}</button>
                         ) : (
                             <div className="lo-pill" aria-hidden="true">
                                 <span className="lo-pill-dot" />
@@ -458,17 +457,17 @@ export const AppLoadingScreen: React.FC<Props> = ({ phase = 'loading', onSurface
                     </div>
                     <div className="lo-score" aria-hidden="true">
                         <span className="lo-score-now">{score.now}</span>
-                        {score.best > 0 && <span className="lo-score-best">Best {score.best}</span>}
+                        {score.best > 0 && <span className="lo-score-best">{i18n.t('Best {best}', { best: score.best })}</span>}
                     </div>
-                    <div className="lo-hud-side lo-hud-keys" aria-hidden="true"><Kbd>Space</Kbd> swim <Kbd>Esc</Kbd> stop</div>
+                    <div className="lo-hud-side lo-hud-keys" aria-hidden="true">{i18n.tx('<kbd>Space</kbd> swim <kbd2>Esc</kbd2> stop', undefined, { kbd: (chunks) => <Kbd>{chunks}</Kbd>, kbd2: (chunks) => <Kbd>{chunks}</Kbd> })}</div>
                 </div>
             )}
 
             <span className="sr-only" role="status" aria-live="polite">
                 {readyChip
-                    ? (offline ? "You're back online. Press Enter to continue." : 'Cipherline is ready. Press Enter to continue.')
-                    : offline ? `${label}. ${OFFLINE_SUB}`
-                    : slow ? `${label}. ${SLOW_LABEL}` : `${label}…`}
+                    ? (offline ? i18n.t('You\'re back online. Press Enter to continue.') : i18n.t('Cipherline is ready. Press Enter to continue.'))
+                    : offline ? `${label}. ${i18n.tDynamic(OFFLINE_SUB)}`
+                    : slow ? `${label}. ${i18n.tDynamic(SLOW_LABEL)}` : `${label}…`}
             </span>
         </div>
     );

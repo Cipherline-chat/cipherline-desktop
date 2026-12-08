@@ -3,6 +3,7 @@ import { Gamepad2 } from 'lucide-react';
 import { ClToggle } from '../../cl';
 import { SettingsDisclosure } from '../SettingsDisclosure';
 import { getTracker, subscribeBind } from '../../../utils/achievements/tracker';
+import * as i18n from '../../../i18n';
 
 /**
  * Settings → Activity & Style → Activity → "Show my most played games to friends".
@@ -37,26 +38,24 @@ export const MostPlayedSetting: React.FC = () => {
 
     return (
         <SettingsDisclosure
-            id="personalize.activity" variant="card" title="Most played" defaultOpen
-            summary={on ? 'Most played shown to friends' : 'Most played is private'}
+            id="personalize.activity" variant="card" title={i18n.t('Most played')} defaultOpen
+            summary={on ? i18n.t('Most played shown to friends') : i18n.t('Most played is private')}
             labels={['Most played this week', 'Show my most played games to friends']}
         >
             <p className="su-hint" style={{ margin: '0 0 4px' }}>
-                Friends see your top three games from the last 7 days, with their minutes, only if you accept them as friends.
-                Play time is counted on this computer and needs &ldquo;Share what you&rsquo;re playing&rdquo; in Game Activity.
-            </p>
+                {i18n.t('Friends see your top three games from the last 7 days, with their minutes, only if you accept them as friends. Play time is counted on this computer and needs “Share what you’re playing” in Game Activity.')}</p>
             <div className="su-row">
                 <span className={`sd-tile${on ? '' : ' sd-tile--dim'}`}><Gamepad2 size={16} /></span>
                 <div className="su-row-text">
-                    <span className="su-row-label">Show my most played games to friends</span>
-                    <span className="su-row-hint">{on ? 'On. Turn it off and everything shared is deleted.' : 'Off. Nothing is shared.'}</span>
+                    <span className="su-row-label">{i18n.t('Show my most played games to friends')}</span>
+                    <span className="su-row-hint">{(on ? i18n.t('On. Turn it off and everything shared is deleted.') : i18n.t('Off. Nothing is shared.'))}</span>
                 </div>
                 <div className="su-row-ctl">
                     <ClToggle
                         checked={on}
                         disabled={!ready}
                         onChange={v => getTracker()?.setMostPlayed(v)}
-                        aria-label="Show my most played games to friends"
+                        aria-label={i18n.t('Show my most played games to friends')}
                     />
                 </div>
             </div>

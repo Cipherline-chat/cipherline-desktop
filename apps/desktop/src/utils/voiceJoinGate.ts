@@ -15,9 +15,10 @@
  * entitlements do not block an audio join and are not considered here.
  */
 import { Permissions } from '@cipherline/shared';
+import { msg } from '../i18n';
 
 /** Shown instead of attempting a join the server would refuse. */
-export const VOICE_JOIN_DENIED_MESSAGE = "You don't have permission to join this voice channel";
+export const VOICE_JOIN_DENIED_MESSAGE = msg("You don't have permission to join this voice channel");
 
 export interface VoiceJoinChannelFields {
     my_permissions?: string | null;

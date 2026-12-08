@@ -22,6 +22,7 @@ import {
 import { API_BASE } from '../../../constants';
 import { apiUrl } from '../../../utils/apiPath';
 import { useAuth } from '../../../contexts/AuthContext';
+import { t } from '../../../i18n';
 
 export interface GiftPurchaseBody {
     recipient_user_id: string;
@@ -41,7 +42,7 @@ export interface GiftsApi {
 /** Thrown (and recognised by `isGiftNotFound`) for an id that is not a UUID. */
 export class InvalidGiftIdError extends Error {
     readonly status = 404;
-    constructor() { super('This gift isn’t available.'); this.name = 'InvalidGiftIdError'; }
+    constructor() { super(t('This gift isn’t available.')); this.name = 'InvalidGiftIdError'; }
 }
 
 function giftPath(giftId: string, suffix = ''): string {

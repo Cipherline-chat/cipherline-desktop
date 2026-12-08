@@ -53,6 +53,7 @@ export function isSpoofVerdict(v: IdnVerdict): boolean {
     return v === 'invalid' || v === 'disallowed-character' || v === 'mixed-script' || v === 'whole-script-confusable';
 }
 
+// i18n-ignore — an identifier, not copy
 const SCRIPTS = [
     'Latin', 'Greek', 'Cyrillic', 'Armenian', 'Hebrew', 'Arabic', 'Syriac', 'Thaana',
     'Devanagari', 'Bengali', 'Gurmukhi', 'Gujarati', 'Oriya', 'Tamil', 'Telugu', 'Kannada',

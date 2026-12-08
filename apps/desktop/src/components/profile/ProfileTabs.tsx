@@ -4,6 +4,7 @@ import { ChevronRight } from 'lucide-react';
 import { padDiscriminator } from '@cipherline/shared';
 import { EncryptedAvatar } from '../EncryptedAvatar';
 import type { Mutuals } from '../../hooks/useProfileRelations';
+import * as i18n from '../../i18n';
 
 /**
  * The card's tabs (owner request 2026-10-24): the profile itself, then
@@ -26,9 +27,9 @@ export const ProfileTabs: React.FC<{
     servers: number;
 }> = ({ idBase, tab, onTab, friends, servers }) => {
     const tabs: Array<{ id: ProfileTab; label: string; n?: number }> = [
-        { id: 'profile', label: 'Profile' },
-        ...(friends > 0 ? [{ id: 'friends' as const, label: 'Mutual friends', n: friends }] : []),
-        ...(servers > 0 ? [{ id: 'servers' as const, label: 'Mutual servers', n: servers }] : []),
+        { id: 'profile', label: i18n.t('Profile') },
+        ...(friends > 0 ? [{ id: 'friends' as const, label: i18n.t('Mutual friends'), n: friends }] : []),
+        ...(servers > 0 ? [{ id: 'servers' as const, label: i18n.t('Mutual servers'), n: servers }] : []),
     ];
     const listRef = useRef<HTMLDivElement>(null);
     const onKey = (e: React.KeyboardEvent) => {
@@ -44,7 +45,7 @@ export const ProfileTabs: React.FC<{
         listRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[j]?.focus();
     };
     return (
-        <div ref={listRef} className="pcd-tabs" role="tablist" aria-label="Profile sections" onKeyDown={onKey}>
+        <div ref={listRef} className="pcd-tabs" role="tablist" aria-label={i18n.t('Profile sections')} onKeyDown={onKey}>
             {tabs.map((t) => (
                 <button
                     key={t.id} type="button" role="tab" id={`${idBase}-tab-${t.id}`}
@@ -76,7 +77,7 @@ export const MutualsPanel: React.FC<{
                 <li key={f.user_id}>
                     <button
                         type="button" className="pcd-row" disabled={!onOpenUser}
-                        aria-label={`${f.username}: open profile`}
+                        aria-label={i18n.t('{username}: open profile', { username: f.username })}
                         onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); onOpenUser?.(f.user_id, { x: r.left + 40, y: r.top + r.height / 2 }); }}
                     >
                         <span className="pcd-row-av">
@@ -93,7 +94,7 @@ export const MutualsPanel: React.FC<{
                 <li key={sv.server_id}>
                     <button
                         type="button" className="pcd-row" disabled={!onOpenServer}
-                        aria-label={`${sv.name}: go to server`}
+                        aria-label={i18n.t('{svName}: go to server', { svName: sv.name })}
                         onClick={(e) => { e.stopPropagation(); onOpenServer?.(sv.server_id); }}
                     >
                         <span className="pcd-row-av pcd-row-av--server">

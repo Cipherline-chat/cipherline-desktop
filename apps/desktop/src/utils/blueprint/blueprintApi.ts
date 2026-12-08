@@ -5,6 +5,7 @@
 import axios from 'axios';
 import type { BlueprintCapabilities, BlueprintPart, BlueprintV1, Op, Plan, Resolution } from '@cipherline/shared';
 import { apiUrl } from '../apiPath';
+import type { LiveLayout } from './changeTree';
 
 export interface ClientSteps {
     rules_to_publish: { rules: Array<Record<string, unknown>>; lists: Array<Record<string, unknown>>; rule_ids: string[] } | null;
@@ -58,6 +59,8 @@ export interface BlueprintApi {
     undo(serverId: string, applyId: string): Promise<{ ok: true; removed: Record<string, number>; kept: { channels: number; categories: number } }>;
     applies(serverId: string): Promise<AppliedRow[]>;
     exportDescribed(serverId: string): Promise<BlueprintV1>;
+    /** The live channel list's layout (divider categories, sub-categories, dividers), for the review's channel preview. Display only. */
+    channelLayout?(serverId: string): Promise<LiveLayout>;
     pinCard(serverId: string, channelId: string, messageId: string, position: 'top' | 'bottom'): Promise<void>;
 }
 
@@ -78,6 +81,30 @@ export function realBlueprintApi(token: string | null, opts: { via?: 'mcp' } = {
         undo: async (sid, applyId) => (await axios.post(apiUrl`/servers/${sid}/blueprint/undo`, { apply_id: applyId }, auth)).data,
         applies: async (sid) => ((await axios.get(apiUrl`/servers/${sid}/blueprint/applies`, auth)).data?.applies ?? []) as AppliedRow[],
         exportDescribed: async (sid) => (await axios.get(apiUrl`/servers/${sid}/blueprint`, auth)).data as BlueprintV1,
+        channelLayout: (sid) => fetchLiveLayout(sid, token),
         async pinCard(sid, channelId, messageId, position) { await axios.put(apiUrl`/servers/${sid}/channels/${channelId}/info-card`, { message_id: messageId, position }, auth); },
+    };
+}
+
+/**
+ * The server's channel list as the app loads it: `tree=1` categories (sub-category parents, divider-category looks) and every divider (both
+ * lists). Read-only; a failed half comes back empty, so the preview just draws less.
+ */
+export async function fetchLiveLayout(serverId: string, token: string | null): Promise<LiveLayout> {
+    const auth = { headers: { Authorization: `Bearer ${token ?? ''}` } };
+    const list = (r: { data?: unknown }): Array<Record<string, unknown>> => (Array.isArray(r.data) ? r.data.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object') : []);
+    const [cats, divs] = await Promise.all([
+        axios.get(apiUrl`/servers/${serverId}/categories?tree=1`, auth).catch(() => ({ data: [] })),
+        axios.get(apiUrl`/servers/${serverId}/dividers?list=all`, auth).catch(() => ({ data: [] })),
+    ]);
+    const str = (v: unknown) => (typeof v === 'string' ? v : null);
+    return {
+        categories: list(cats).filter((c) => typeof c.category_id === 'string').map((c) => ({
+            category_id: c.category_id as string, parent_category_id: str(c.parent_category_id), header_style: str(c.header_style), header_color: str(c.header_color), icon_name: str(c.icon_name),
+        })),
+        dividers: list(divs).filter((d) => typeof d.divider_id === 'string').map((d) => ({
+            divider_id: d.divider_id as string, parent_category_id: str(d.parent_category_id), position: typeof d.position === 'number' ? d.position : 0,
+            style: str(d.style) ?? 'line', label: str(d.label), color: str(d.color),
+        })),
     };
 }

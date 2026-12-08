@@ -33,6 +33,7 @@
  */
 
 import { logCallEvent } from './callEventLog';
+import { t } from '../i18n';
 
 export const HEVC_ATTR = 'cl.vdec';
 export const HEVC_ATTR_VERSION = '1';
@@ -156,15 +157,15 @@ export type HevcBlocked = '' | 'setting_off' | 'no_hw_encode' | 'gpu_lost' | 'fa
  * one of them: 2 rows for an empty room, 2 for the setting, none for a real viewer.
  */
 export function hevcSwitchReason(toH265: boolean, blocked: HevcBlocked | string, state: RoomHevcState): string {
-    if (toH265) return 'everyone can decode H.265';
+    if (toH265) return t('everyone can decode H.265');
     switch (blocked) {
         case 'gpu_lost': return 'graphics driver reset';
         case 'failed_earlier': return 'H.265 failed';
         case 'setting_off': return 'H.265 turned off in settings';
         case 'no_hw_encode': return 'no hardware H.265 encoder';
     }
-    if (state === 'alone') return 'nobody else in the call';
-    return 'someone cannot decode H.265';
+    if (state === 'alone') return t('nobody else in the call');
+    return t('someone cannot decode H.265');
 }
 
 export class HevcPolicy {

@@ -36,6 +36,7 @@
 import type { BadgeState } from '../../utils/unreadBadges';
 import { aggregateFolderBadge, folderKey, serverKey, type RailItem } from './serverFolders';
 import { scrollTopToReveal } from './railScrollReveal';
+import * as i18n from '../../i18n';
 
 /** `data-rail-id` of the fixed Direct-messages / Group-chats tiles. Prefixed so
  *  they can never collide with a `srv:` / `fld:` rail key. */
@@ -149,7 +150,7 @@ export function pingArrowCount(n: number): string {
 
 /** Accessible name of an arrow, e.g. "3 unread pings above". */
 export function pingArrowLabel(direction: 'up' | 'down', n: number): string {
-    return `${n} unread ${n === 1 ? 'ping' : 'pings'} ${direction === 'up' ? 'above' : 'below'}`;
+    return (direction === 'up' ? i18n.t('{n, plural, one {# unread ping above} other {# unread pings above}}', { n }) : i18n.t('{n, plural, one {# unread ping below} other {# unread pings below}}', { n }));
 }
 
 /**
@@ -164,5 +165,5 @@ export function pingAnnouncement(prev: OffscreenPings, next: OffscreenPings, pin
     const parts: string[] = [];
     if (next.above > prev.above) parts.push(pingArrowLabel('up', next.above));
     if (next.below > prev.below) parts.push(pingArrowLabel('down', next.below));
-    return parts.length ? `${parts.join(', ')} in the server list` : null;
+    return parts.length ? i18n.t('{parts} in the server list', { parts: parts.join(', ') }) : null;
 }

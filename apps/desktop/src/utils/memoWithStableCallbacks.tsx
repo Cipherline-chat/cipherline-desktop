@@ -1,4 +1,5 @@
 import React, { useRef } from 'react';
+import { useLocale } from '../i18n';
 
 /**
  * `React.memo` for a component whose parent passes fresh inline callbacks on
@@ -19,7 +20,9 @@ import React, { useRef } from 'react';
  * longer triggers a re-render on its own.
  */
 export function memoWithStableCallbacks<P extends object>(Component: React.ComponentType<P>): React.FC<P> {
-    const Inner = React.memo(Component) as unknown as React.ComponentType<P>;
+    // The memo boundary also listens for a language switch (it would otherwise stop the
+    // top-down re-render that repaints translated text: i18n/LocaleRoot.tsx).
+    const Inner = React.memo((p: P) => { useLocale(); return React.createElement(Component, p); }) as unknown as React.ComponentType<P>;
     const Outer: React.FC<P> = (props) => {
         const latest = useRef(props);
         latest.current = props;

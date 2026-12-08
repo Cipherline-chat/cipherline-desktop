@@ -5,6 +5,7 @@ import { ClButton } from '../ClButton';
 import { useCallOfferAnchor } from '../../hooks/useCallOfferAnchor';
 import { useCallPromptCue } from '../../hooks/useCallPromptCue';
 import { CALL_OFFER_ENTER_CLASS } from '../../utils/performanceOffer';
+import { msg, t, tDynamic } from '../../i18n';
 
 /**
  * "Your computer can't keep up with this stream": the encoder-overload suggestion
@@ -41,7 +42,7 @@ export interface ShareOverloadOfferProps extends ShareOverloadCopy {
     cue?: boolean;
 }
 
-const DEFAULT_TITLE = 'Your computer can’t keep up';
+const DEFAULT_TITLE = msg('Your computer can’t keep up');
 
 export const ShareOverloadCard: React.FC<ShareOverloadOfferProps> = ({
     current, suggested, sizeChange, title, body, acceptLabel, dismissLabel, icon, onSwitch, onDismiss,
@@ -49,7 +50,7 @@ export const ShareOverloadCard: React.FC<ShareOverloadOfferProps> = ({
     <div
         role="status"
         aria-live="polite"
-        aria-label={title ?? 'Your computer can’t keep up with this stream'}
+        aria-label={title ?? t('Your computer can’t keep up with this stream')}
         data-testid="share-overload-offer"
         className={`pointer-events-auto relative flex items-start gap-3 pl-4 pr-2 py-3 bg-cl-deep border border-white/[0.08] ring-1 ring-cl-lume/30 rounded-xl shadow-2xl overflow-hidden ${CALL_OFFER_ENTER_CLASS}`}
     >
@@ -58,21 +59,21 @@ export const ShareOverloadCard: React.FC<ShareOverloadOfferProps> = ({
             {icon ?? <Gauge size={17} />}
         </span>
         <div className="flex-1 min-w-0">
-            <p className="text-[13px] font-semibold text-white leading-tight m-0">{title ?? DEFAULT_TITLE}</p>
+            <p className="text-[13px] font-semibold text-white leading-tight m-0">{title ?? tDynamic(DEFAULT_TITLE)}</p>
             <p className="text-[12px] text-cl-muted leading-snug m-0 mt-0.5 break-words">
-                {body ?? `${current} is too much for it. ${suggested} should run smoothly.`}
+                {body ?? t('{current} is too much for it. {suggested} should run smoothly.', { current, suggested })}
             </p>
             {sizeChange && (
                 <p data-testid="share-overload-size" className="text-[11px] text-cl-muted leading-snug m-0 mt-1 tabular-nums">
-                    Stream size: {sizeChange}
+                    {t('Stream size: {sizeChange}', { sizeChange })}
                 </p>
             )}
             <div className="flex items-center gap-2 mt-2.5">
-                {onSwitch && <ClButton size="sm" variant="primary" onClick={onSwitch}>{acceptLabel ?? 'Switch'}</ClButton>}
-                <ClButton size="sm" variant={onSwitch ? 'ghost' : 'primary'} onClick={onDismiss}>{dismissLabel ?? 'Keep current'}</ClButton>
+                {onSwitch && <ClButton size="sm" variant="primary" onClick={onSwitch}>{acceptLabel ?? t('Switch')}</ClButton>}
+                <ClButton size="sm" variant={onSwitch ? 'ghost' : 'primary'} onClick={onDismiss}>{dismissLabel ?? t('Keep current')}</ClButton>
             </div>
         </div>
-        <ClButton icon size="sm" variant="ghost" onClick={onDismiss} tooltip="Dismiss">
+        <ClButton icon size="sm" variant="ghost" onClick={onDismiss} tooltip={t('Dismiss')}>
             <X size={14} />
         </ClButton>
     </div>

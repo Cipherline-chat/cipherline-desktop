@@ -14,6 +14,7 @@
  * Fredoka ("Fun") was dropped: next to Nunito it was a second rounded sans.
  */
 import { isMessageFont, isMessageSize, type MessageFont } from '@cipherline/shared';
+import { t } from '../../i18n';
 
 export interface FontOption {
     /** null = the default (no `font` field on the wire). */
@@ -25,13 +26,13 @@ export interface FontOption {
 }
 
 export const FONT_OPTIONS: readonly FontOption[] = [
-    { id: null, label: 'Default', hint: 'Nunito, the app font', stack: 'var(--cl-font-body)' },
-    { id: 'serif', label: 'Serif', hint: 'Lora, for longer reads', stack: "'Cipherline Lora', Georgia, 'Times New Roman', serif" },
-    { id: 'mono', label: 'Mono', hint: 'JetBrains Mono, even columns', stack: 'var(--cl-font-mono)' },
-    { id: 'hand', label: 'Handwritten', hint: 'Caveat, like a note', stack: "'Cipherline Caveat', 'Segoe Print', cursive" },
-    { id: 'typewriter', label: 'Typewriter', hint: 'Special Elite, inky keys', stack: "'Cipherline Special Elite', 'Courier New', monospace" },
-    { id: 'marker', label: 'Marker', hint: 'Permanent Marker, bold strokes', stack: "'Cipherline Permanent Marker', 'Comic Sans MS', cursive" },
-    { id: 'readable', label: 'Readable', hint: 'Atkinson Hyperlegible, easiest to read', stack: "'Cipherline Atkinson Hyperlegible', system-ui, sans-serif" },
+    { id: null, get label() { return t('Default'); }, get hint() { return t('Nunito, the app font'); }, stack: 'var(--cl-font-body)' },
+    { id: 'serif', get label() { return t('Serif'); }, get hint() { return t('Lora, for longer reads'); }, stack: "'Cipherline Lora', Georgia, 'Times New Roman', serif" },
+    { id: 'mono', get label() { return t('Mono'); }, get hint() { return t('JetBrains Mono, even columns'); }, stack: 'var(--cl-font-mono)' },
+    { id: 'hand', get label() { return t('Handwritten'); }, get hint() { return t('Caveat, like a note'); }, stack: "'Cipherline Caveat', 'Segoe Print', cursive" },
+    { id: 'typewriter', get label() { return t('Typewriter'); }, get hint() { return t('Special Elite, inky keys'); }, stack: "'Cipherline Special Elite', 'Courier New', monospace" },
+    { id: 'marker', get label() { return t('Marker'); }, get hint() { return t('Permanent Marker, bold strokes'); }, stack: "'Cipherline Permanent Marker', 'Comic Sans MS', cursive" },
+    { id: 'readable', get label() { return t('Readable'); }, get hint() { return t('Atkinson Hyperlegible, easiest to read'); }, stack: "'Cipherline Atkinson Hyperlegible', system-ui, sans-serif" },
 ];
 
 /** The validated font of a message's content, or null (sender-controlled: anything unknown is the default). */

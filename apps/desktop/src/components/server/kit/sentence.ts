@@ -5,6 +5,7 @@
 
 // ── Inline numbers ("5 messages in 10 seconds") ──────────────────────────────
 
+import * as i18n from '../../../i18n';
 export interface NumberParse { value: number | null; error: string | null }
 
 /**
@@ -14,9 +15,9 @@ export interface NumberParse { value: number | null; error: string | null }
 export function parseSentenceNumber(text: string, min: number, max: number): NumberParse {
     const t = text.trim();
     if (!t) return { value: null, error: null };
-    if (!/^\d+$/.test(t)) return { value: null, error: 'Use a whole number' };
+    if (!/^\d+$/.test(t)) return { value: null, error: i18n.t('Use a whole number') };
     const n = Number(t);
-    if (n < min || n > max) return { value: null, error: min === max ? `Must be ${min}` : `Use ${min} to ${max}` };
+    if (n < min || n > max) return { value: null, error: min === max ? i18n.t('Must be {min}', { min }) : i18n.t('Use {min} to {max}', { min, max }) };
     return { value: n, error: null };
 }
 
@@ -53,10 +54,10 @@ export function normaliseScope(v: ScopeValue): ScopeValue {
 /** "Everywhere", "Only #general", "Only #general and 2 more", "Everywhere except #rules". `name` resolves an id. */
 export function scopeSummary(v: ScopeValue, name: (id: string) => string): string {
     const s = normaliseScope(v);
-    if (s.mode === 'everywhere') return 'Everywhere';
+    if (s.mode === 'everywhere') return i18n.t('Everywhere');
     const names = s.ids.map(name);
     const list = names.length <= 2 ? names.join(' and ') : `${names[0]} and ${names.length - 1} more`;
-    return `${s.mode === 'only' ? 'Only' : 'Everywhere except'} ${list}`;
+    return (s.mode === 'only' ? i18n.t('Only {list}', { list }) : i18n.t('Everywhere except {list}', { list }));
 
 }
 
@@ -85,6 +86,6 @@ export function undoToast(input: UndoToastInput) {
         kind: 'success' as const,
         message: input.message,
         durationMs: input.durationMs ?? UNDO_WINDOW_MS,
-        action: { label: 'Undo', onClick: input.onUndo },
+        action: { label: i18n.t('Undo'), onClick: input.onUndo },
     };
 }

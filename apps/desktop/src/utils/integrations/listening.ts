@@ -8,7 +8,7 @@
  * (Settings > Connections; before that, only "is a music app playing?" to offer
  * the switch: electron/music-detect.ts). The API relays a small text record to your
  * ACCEPTED FRIENDS only (apps/api/src/integrations/listening.ts). Covers: for
- * the Spotify app, your own cover END-TO-END ENCRYPTED for friends
+ * Spotify and SoundCloud, your own cover END-TO-END ENCRYPTED for friends
  * (coverPublisher.ts); otherwise the catalogue cover the server picks
  * (listeningArt.ts) or the platform logo.
  *
@@ -19,6 +19,7 @@
  * clock, corrected by the skew measured from the record itself).
  */
 import { useSyncExternalStore } from 'react';
+import * as i18n from '../../i18n';
 
 /** Mirrors LISTEN_COVER_ID_RE in apps/api/src/integrations/listening-cover.ts (activityCover.ts's COVER_ID_RE). */
 const COVER_ID_RE = /^[A-Za-z0-9_-]{22}$/;
@@ -42,14 +43,14 @@ export type ActivitySource = ListenSource | WatchSource;
 export const isSourceOf = (kind: ActivityKind, v: unknown): v is ActivitySource => (kind === 'watching' ? isWatchSource(v) : isListenSource(v));
 
 export const SOURCE_LABEL: Record<ActivitySource, string | null> = {
-    spotify: 'Spotify', apple_music: 'Apple Music', youtube_music: 'YouTube Music', tidal: 'TIDAL', deezer: 'Deezer',
-    amazon_music: 'Amazon Music', soundcloud: 'SoundCloud', browser: null, other: null,
-    youtube: 'YouTube', netflix: 'Netflix', prime_video: 'Prime Video', disney_plus: 'Disney+', hulu: 'Hulu',
-    crunchyroll: 'Crunchyroll', twitch: 'Twitch', plex: 'Plex', jellyfin: 'Jellyfin',
+    spotify: 'Spotify', get apple_music() { return i18n.t('Apple Music'); }, get youtube_music() { return i18n.t('YouTube Music'); }, get tidal() { return i18n.t('TIDAL'); }, get deezer() { return i18n.t('Deezer'); },
+    get amazon_music() { return i18n.t('Amazon Music'); }, get soundcloud() { return i18n.t('SoundCloud'); }, browser: null, other: null,
+    youtube: 'YouTube', get netflix() { return i18n.t('Netflix'); }, get prime_video() { return i18n.t('Prime Video'); }, get disney_plus() { return i18n.t('Disney+'); }, get hulu() { return i18n.t('Hulu'); },
+    get crunchyroll() { return i18n.t('Crunchyroll'); }, twitch: 'Twitch', get plex() { return i18n.t('Plex'); }, get jellyfin() { return i18n.t('Jellyfin'); },
 };
 
 /** "Listening to" / "Watching": the words before the title. */
-export const ACTIVITY_LABEL: Record<ActivityKind, string> = { listening: 'Listening to', watching: 'Watching' };
+export const ACTIVITY_LABEL: Record<ActivityKind, string> = { get listening() { return i18n.t('Listening to'); }, get watching() { return i18n.t('Watching'); } };
 
 export interface Listening {
     /** Music or a video (records from before "Watching" are music). */
@@ -79,7 +80,7 @@ export interface Listening {
      */
     mediaId?: string | null;
     /**
-     * Friends only, Spotify music only: the id of the sharer's own cover,
+     * Friends only, Spotify and SoundCloud music only: the id of the sharer's own cover,
      * END-TO-END ENCRYPTED (activityCover.ts), fetched and decrypted on THIS
      * device by profile views only (friendCover.ts). Absent = none.
      */
@@ -102,6 +103,13 @@ export function mediaIdFits(kind: ActivityKind, source: unknown, id: unknown): i
     if (id.startsWith('spotify:track:')) return kind === 'listening' && source === 'spotify';
     return kind === 'watching' ? source === 'youtube' || source === 'browser' : source === 'youtube_music' || source === 'browser';
 }
+
+/**
+ * Whose own cover may be shared with friends, END-TO-END ENCRYPTED: Spotify and
+ * SoundCloud music. Mirrors coverFits in apps/api/src/integrations/listening.ts.
+ */
+export const coverFits = (kind: unknown, source: unknown): boolean =>
+    kind === 'listening' && (source === 'spotify' || source === 'soundcloud');
 
 /** Mirrors LISTEN_ART_REF_RE in apps/api/src/integrations/listening-art.ts (watching.test.ts reads that file). */
 export const LISTEN_ART_REF_RE = /^(?:spotify:i:ab67616d0000(?:b273|1e02|4851)[0-9a-f]{24}|mb:rg:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
@@ -135,7 +143,7 @@ export function readListening(raw: unknown, skewMs = 0, kind: ActivityKind = 'li
         startedAt: started + skewMs, durationMs: dur, endsAt: ends + skewMs,
         ...(kind === 'listening' && isListenArtRef(o.art_ref) ? { artRef: o.art_ref } : {}),
         ...(mediaIdFits(kind, o.source, o.media_id) ? { mediaId: o.media_id } : {}),
-        ...(kind === 'listening' && o.source === 'spotify' && typeof o.cover_id === 'string' && COVER_ID_RE.test(o.cover_id) ? { coverId: o.cover_id } : {}),
+        ...(coverFits(kind, o.source) && typeof o.cover_id === 'string' && COVER_ID_RE.test(o.cover_id) ? { coverId: o.cover_id } : {}),
     };
 }
 

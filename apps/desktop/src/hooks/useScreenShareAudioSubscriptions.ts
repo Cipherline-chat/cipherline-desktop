@@ -5,11 +5,16 @@
  */
 import { useEffect, useRef } from 'react';
 import type { Room } from 'livekit-client';
+import { isRemoteTrackTrusted } from '../utils/remoteTrackTrust';
 import {
     attachShareAudioReconciler,
     reconcileShareAudioSubscriptions,
     type ShareAudioRoomLike,
 } from '../utils/screenShareAudioWatch';
+
+/** In an E2EE call, only GCM-labelled, decrypting share audio is received (utils/remoteTrackTrust.ts). */
+const trusted = (room: Room) => (identity: string, pub: unknown) =>
+    isRemoteTrackTrusted(room, identity, pub as { trackInfo?: { encryption?: number } });
 
 export function useScreenShareAudioSubscriptions(
     room: Room | undefined | null,
@@ -22,13 +27,13 @@ export function useScreenShareAudioSubscriptions(
     useEffect(() => {
         watchedRef.current = watched;
         if (!room) return;
-        reconcileShareAudioSubscriptions(room.remoteParticipants.values(), watched, room.localParticipant?.identity);
+        reconcileShareAudioSubscriptions(room.remoteParticipants.values(), watched, room.localParticipant?.identity, trusted(room));
     }, [room, watched]);
 
     useEffect(() => {
         if (!room) return;
         // Cast: Room's typed `on` overloads don't take an event name from a
         // const array; the reconciler only needs the structural slice.
-        return attachShareAudioReconciler(room as unknown as ShareAudioRoomLike, () => watchedRef.current);
+        return attachShareAudioReconciler(room as unknown as ShareAudioRoomLike, () => watchedRef.current, trusted(room));
     }, [room]);
 }

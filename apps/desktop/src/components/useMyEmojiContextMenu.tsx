@@ -7,6 +7,7 @@ import type { EmojiEntry } from '../utils/personalEmoji/library';
 import { MY_EMOJI_TAB } from './emojiPickerTabs';
 import { MenuHost } from './primitives/MenuHost';
 import type { ContextMenuItem } from './primitives/ContextMenu';
+import * as i18n from '../i18n';
 
 /**
  * Which My Emojis entry an emoji-mart grid button shows, else null.
@@ -44,18 +45,18 @@ export function removeFromMyEmojisWithUndo(entry: EmojiEntry, push: (t: ToastInp
     lib.remove(entry.id);
     push({
         kind: 'info',
-        message: `Removed :${entry.name}: from My Emojis.`,
+        message: i18n.t('Removed :{entryName}: from My Emojis.', { entryName: entry.name }),
         durationMs: 6000,
         action: {
-            label: 'Undo',
+            label: i18n.t('Undo'),
             onClick: () => {
                 void lib.restore(entry).then(res => {
                     if (!res.ok) {
                         push({
                             kind: 'error',
                             message: res.error === 'full'
-                                ? 'My Emojis is full, so that emoji could not be restored.'
-                                : 'That emoji could not be restored.',
+                                ? i18n.t('My Emojis is full, so that emoji could not be restored.')
+                                : i18n.t('That emoji could not be restored.'),
                         });
                     }
                 });
@@ -90,7 +91,7 @@ export function useMyEmojiContextMenu(
             if (!entry) return;
             const items: ContextMenuItem[] = [{
                 icon: <Trash2 size={14} />,
-                label: 'Remove from My Emojis',
+                label: i18n.t('Remove from My Emojis'),
                 danger: true,
                 onSelect: () => removeFromMyEmojisWithUndo(entry, latest.current.push),
             }];

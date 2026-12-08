@@ -75,10 +75,11 @@ describe('reads', () => {
         await mount();
         const w = q('[data-testid=mcm-welcome-card]')!;
         expect(w.textContent).toContain('Everyone gets Member as soon as they join.');
-        expect(w.textContent).toContain('A card appears in general');
+        expect(w.textContent).toContain('A join line goes in #general');
         expect(q('[data-testid=mcm-sticky]')!.textContent).toContain('within 14 days');
-        expect(q('[data-testid=mca-panel]')).toBeTruthy();
-        expect(q('[data-testid=mca-privacy]')!.textContent).toMatch(/No message text|no message text/i);
+        // Activity counting, the leaderboard and level roles moved to their own page (2026-12-06): one pointer line is left here.
+        expect(q('[data-testid=mca-panel]')).toBeNull();
+        expect(q('[data-testid=mcm-leaderboard-note]')!.textContent).toContain('Insights & activity');
         expect(q('[data-testid=mcm-infocard-note]')!.textContent).toContain('Pinned info cards');
     });
     it('offers to set up onboarding when there are no questions (managers only) and summarises it when there are', async () => {

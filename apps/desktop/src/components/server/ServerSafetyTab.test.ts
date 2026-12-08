@@ -17,8 +17,8 @@ window.matchMedia = ((q: string) => ({
     addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
 })) as unknown as typeof window.matchMedia;
 
-const get = vi.fn(); const post = vi.fn(); const put = vi.fn(); const del = vi.fn();
-vi.mock('axios', () => ({ default: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a), put: (...a: unknown[]) => put(...a), delete: (...a: unknown[]) => del(...a) } }));
+const get = vi.fn(); const post = vi.fn(); const put = vi.fn(); const del = vi.fn(); const patch = vi.fn();
+vi.mock('axios', () => ({ default: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a), put: (...a: unknown[]) => put(...a), patch: (...a: unknown[]) => patch(...a), delete: (...a: unknown[]) => del(...a) } }));
 const push = vi.fn();
 vi.mock('../../contexts/ToastContext', () => ({ useToast: () => ({ push }) }));
 const kv = new Map<string, string>();
@@ -84,7 +84,8 @@ function route(v: Record<string, unknown> = view(), extra: Record<string, unknow
 }
 
 beforeEach(() => {
-    get.mockReset(); post.mockReset(); put.mockReset(); del.mockReset(); push.mockReset(); kv.clear();
+    get.mockReset(); post.mockReset(); put.mockReset(); del.mockReset(); patch.mockReset(); push.mockReset(); kv.clear();
+    patch.mockResolvedValue({ data: {} });
     put.mockImplementation(async (_u: string, body: Record<string, unknown>) => ({ data: view({ level: (body.level as string) ?? 'balanced' }) }));
     post.mockResolvedValue({ data: view() });
     host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host);
@@ -121,6 +122,25 @@ const PREVIEW = (body: Record<string, unknown> = {}) => ({
 const routePost = (rest: (url: string, body: Record<string, unknown>) => Promise<unknown> = async () => ({ data: { ok: true } })) =>
     post.mockImplementation(async (url: string, body: Record<string, unknown>) => (String(url).endsWith('/lockdown/preview') ? { data: PREVIEW(body) } : rest(url, body)));
 const startPosts = () => post.mock.calls.filter(c => /\/lockdown$/.test(String(c[0])));
+
+describe('settings search lands on the right place (audit 2026-12-07)', () => {
+    it('a sub-page target opens that sub-page', async () => {
+        route(); await mount({ target: { to: 'join', nonce: 1 } });
+        expect(document.querySelector('[data-testid="safety-join-page"]')).not.toBeNull();
+    });
+    it('a section target stays on the home page and scrolls that section into view, once', async () => {
+        const seen: string[] = [];
+        const orig = Element.prototype.scrollIntoView;
+        Element.prototype.scrollIntoView = function (this: Element) { seen.push(this.id); } as typeof orig;
+        try {
+            route(); await mount({ target: { to: 'logs', nonce: 1 } });
+            expect(document.querySelector('[data-testid="server-safety-tab"]')).not.toBeNull();
+            expect(seen).toEqual(['ms-sec-logs']);
+            await remount({ target: { to: 'level', nonce: 2 } });
+            expect(seen.at(-1)).toBe('ms-level-h');
+        } finally { Element.prototype.scrollIntoView = orig; }
+    });
+});
 
 describe('the home', () => {
     it('shows the level cards and plain-language ticks, then one section per question (no Advanced fold)', async () => {
@@ -809,6 +829,8 @@ describe('SafetyWizard', () => {
         expect(ch.permission_overrides.find(o => o.target_id === 'r-mod')!.allow_bits).not.toBe('0');
         expect(calls[2][1]).toEqual({ server_kind: 'public', level: 'strict', require_approval: true, rules: [{ title: 'Be kind and respectful' }] });
         expect(put.mock.calls[0][1]).toEqual({ mod: { logs: { mod_log_channel_id: 'c-log' } } });
+        // The new Moderator role is lifted above every other role, so it can moderate members who hold one (audit 2026-12-07).
+        expect(patch.mock.calls.map(c => [urlOf(c).replace(/^.*\/servers\/[^/]+/, ''), c[1]])).toEqual([['/roles/r-mod', { position: 1000 }]]);
         expect(onDone).toHaveBeenCalled(); expect(onClose).toHaveBeenCalled();
     });
 

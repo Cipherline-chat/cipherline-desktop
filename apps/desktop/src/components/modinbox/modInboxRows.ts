@@ -10,6 +10,7 @@
  *  - Bulk: the same per-kind limits, applied to the checked rows.
  */
 import { actionsFor, type InboxItem, type Viewer } from './modInboxModel';
+import * as i18n from '../../i18n';
 
 // ── Read / unread ──────────────────────────────────────────────────────────────────────────────
 
@@ -111,7 +112,7 @@ export function canTrash(item: InboxItem, v: Viewer): boolean {
 export const canUndoTrash = (item: InboxItem): boolean => item.kind === 'report' && !item.done;
 
 /** The Delete tooltip, true for the kind: reports land in Done; alerts have no Done list, they just close for every moderator. */
-export const trashHint = (item: InboxItem): string => (item.kind === 'report' ? 'Moves it to Done' : 'Closes it for every moderator');
+export const trashHint = (item: InboxItem): string => (item.kind === 'report' ? i18n.t('Moves it to Done') : i18n.t('Closes it for every moderator'));
 
 /** The toast after deleting one item. */
 export function trashToast(item: InboxItem): string {
@@ -129,9 +130,9 @@ export interface RowAction { id: RowActionId; label: string; hint?: string; pres
 export function claimLabel(item: InboxItem, userId: string | null): { label: string; mine: boolean } {
     const r = item.src.kind === 'report' ? item.src.report : null;
     const mine = !!r && !!userId && r.claimed_by === userId;
-    if (mine) return { label: 'Release', mine };
-    if (r?.claimed_by) return { label: r.claimed_by_username ? `Take over from ${r.claimed_by_username}` : 'Take over', mine };
-    return { label: "I'm on it", mine };
+    if (mine) return { label: i18n.t('Release'), mine };
+    if (r?.claimed_by) return { label: r.claimed_by_username ? i18n.t('Take over from {claimed_by_username}', { claimed_by_username: r.claimed_by_username }) : i18n.t('Take over'), mine };
+    return { label: i18n.t('I\'m on it'), mine };
 }
 
 /**
@@ -139,13 +140,13 @@ export function claimLabel(item: InboxItem, userId: string | null): { label: str
  * offers Reopen (reports; the API has no reopen for the others).
  */
 export function rowActions(item: InboxItem, v: Viewer, unread: boolean, userId: string | null): RowAction[] {
-    if (item.done) return item.kind === 'report' ? [{ id: 'reopen', label: 'Reopen', hint: 'Puts it back in the inbox' }] : [];
-    const out: RowAction[] = [unread ? { id: 'read', label: 'Mark as read' } : { id: 'unread', label: 'Mark as unread' }];
+    if (item.done) return item.kind === 'report' ? [{ id: 'reopen', label: i18n.t('Reopen'), hint: i18n.t('Puts it back in the inbox') }] : [];
+    const out: RowAction[] = [unread ? { id: 'read', label: i18n.t('Mark as read') } : { id: 'unread', label: i18n.t('Mark as unread') }];
     if (actionsFor(item, v).includes('claim')) {
         const c = claimLabel(item, userId);
-        out.push({ id: 'claim', label: c.label, pressed: c.mine, hint: c.mine ? 'Stop handling this' : 'Tell other moderators you are handling this' });
+        out.push({ id: 'claim', label: c.label, pressed: c.mine, hint: c.mine ? i18n.t('Stop handling this') : i18n.t('Tell other moderators you are handling this') });
     }
-    if (canTrash(item, v)) out.push({ id: 'trash', label: 'Delete', hint: trashHint(item), danger: true });
+    if (canTrash(item, v)) out.push({ id: 'trash', label: i18n.t('Delete'), hint: trashHint(item), danger: true });
     return out;
 }
 
@@ -198,9 +199,9 @@ export function bulkPlan(items: readonly InboxItem[], checked: ReadonlySet<strin
 
 /** "Delete 3" plus what stays, in plain words. */
 export function bulkTrashHint(p: BulkPlan): string {
-    if (!p.trash.length) return 'Join requests and appeals need a decision, so they cannot be deleted';
+    if (!p.trash.length) return i18n.t('Join requests and appeals need a decision, so they cannot be deleted');
     const base = `Delete ${p.trash.length}`;
-    return p.kept ? `${base}. ${p.kept} ${p.kept === 1 ? 'needs' : 'need'} a decision and ${p.kept === 1 ? 'stays' : 'stay'}` : base;
+    return p.kept ? i18n.t('{kept, plural, one {{base}. # needs a decision and stays} other {{base}. # need a decision and stay}}', { base, kept: p.kept }) : base;
 }
 
 export function bulkTrashToast(n: number): string { return n === 1 ? '1 marked done' : `${n} marked done`; }
@@ -243,8 +244,8 @@ export function listKeyAction(e: { key: string; ctrlKey?: boolean; metaKey?: boo
 export const LEGEND: ReadonlyArray<{ keys: string[]; label: string }> = [
     { keys: ['J', 'K'], label: 'move' }, { keys: ['E'], label: 'done' }, { keys: ['#'], label: 'delete' },
     { keys: ['⇧I'], label: 'read' }, { keys: ['⇧U'], label: 'unread' }, { keys: ['X'], label: 'select' },
-    { keys: ['D'], label: 'delete message' }, { keys: ['W'], label: 'warn' }, { keys: ['T'], label: 'time out' },
-    { keys: ['B'], label: 'ban' }, { keys: ['C'], label: 'open case' },
+    { keys: ['D'], get label() { return i18n.t('delete message'); } }, { keys: ['W'], label: 'warn' }, { keys: ['T'], get label() { return i18n.t('time out'); } },
+    { keys: ['B'], label: 'ban' }, { keys: ['C'], get label() { return i18n.t('open case'); } },
 ];
 
 // ── Pacing bulk requests under the API's modAction bucket (10 per 10 s, per route) ──────────────

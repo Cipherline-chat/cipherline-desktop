@@ -1,5 +1,6 @@
 import React from 'react';
 import { Loader2 } from 'lucide-react';
+import { t } from '../i18n';
 
 /**
  * Shown at boot only while the encrypted store is retrying a load that failed
@@ -24,11 +25,9 @@ const StorageOpeningScreen: React.FC = () => (
                 style={{ width: 28, height: 28, color: 'var(--cl-glow-text)', margin: '0 auto 14px', display: 'block' }}
             />
             <h1 style={{ fontSize: 17, fontWeight: 800, color: 'var(--cl-text)', marginBottom: 6 }}>
-                Opening your data…
-            </h1>
+                {t('Opening your data…')}</h1>
             <p style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--cl-faint)' }}>
-                This is taking a little longer than usual.
-            </p>
+                {t('This is taking a little longer than usual.')}</p>
         </div>
     </div>
 );

@@ -98,6 +98,9 @@ async function mountCard() {
     await act(async () => { root.render(React.createElement(MemberActivityCard, { server: { server_id: SID, name: 'G' }, token: 'tok', userId: 'u1' })); });
     await settle();
 }
+/** The page's two views: the board (opens first when the server shows one) and My progress. */
+const toProgress = () => click(qa('.seg button').find(b => b.textContent === 'My progress'));
+const toBoard = () => click(qa('.seg button').find(b => b.textContent === 'Leaderboard'));
 
 describe('ActivityPanel (manager)', () => {
     it('off: says nothing is counted, shows the privacy note and no level section', async () => {
@@ -150,7 +153,7 @@ describe('ActivityPanel (manager)', () => {
     it('a refused save shows the server sentence and re-reads', async () => {
         put.mockRejectedValueOnce(apiErr(400, { code: 'INVALID_SETTINGS', errors: [{ code: 'LEADERBOARD_NEEDS_COUNTING', message: 'x' }] }));
         await mountPanel();
-        await click(q('button[aria-label="Leaderboard"]'));
+        await click(q('button[aria-label="Show the leaderboard to members"]'));
         expect(q('[data-testid=mca-error]')?.textContent).toMatch(/needs activity counting/);
         expect(onChanged).toHaveBeenCalled();
     });
@@ -242,20 +245,42 @@ describe('ActivityPanel (manager)', () => {
 });
 
 describe('MemberActivityCard', () => {
-    it('shows totals, next level in words and the leaderboard with names and "you"', async () => {
+    it('opens on the leaderboard with names and "you", then My progress shows totals and the next level in words', async () => {
         await mountCard();
-        expect(q('[data-testid=mca-m-totals]')?.textContent).toContain('120 messages');
-        expect(q('[data-testid=mca-m-prog]')?.textContent).toContain('Next level at 200 messages: 80 to go, gives Veteran.');
-        expect(q('[data-testid=mca-m-prog]')?.textContent).toContain('Regular');
         const rows = qa('[data-testid=mca-b-row]');
         expect(rows).toHaveLength(2);
         expect(rows[0].textContent).toContain('ada (you)');
+        expect(rows[0].textContent).toContain('120 messages');
         expect(rows[1].textContent).toContain('Bo B');
-        expect(rows[1].textContent).toContain('2 voice hours');
+        expect(rows[1].getAttribute('title')).toContain('2 voice hours');
+        expect(q('[data-testid=mca-b-chase]')?.textContent).toBe('You lead the board.');
+        await toProgress();
+        expect(q('[data-testid=mca-m-totals]')?.textContent).toContain('120 messages');
+        expect(q('[data-testid=mca-m-prog]')?.textContent).toContain('Next level at 200 messages: 80 to go, gives Veteran.');
+        expect(q('[data-testid=mca-m-prog]')?.textContent).toContain('Regular');
+    });
+
+    it('ranks by voice or active days on request (?by=), and switching back costs no request', async () => {
+        await mountCard();
+        const boardCalls = () => get.mock.calls.filter(c => /\/leaderboard$/.test(String(c[0])));
+        expect(boardCalls()[0][1]).toMatchObject({ params: { by: 'messages' } });
+        board = { entries: [{ user_id: 'u2', counted_messages: 90, voice_seconds: 7200, active_days: 3 }, { user_id: 'u1', counted_messages: 120, voice_seconds: 0, active_days: 4 }] };
+        await click(q('[data-testid=mca-by-voice]'));
+        expect(boardCalls()).toHaveLength(2);
+        expect(boardCalls()[1][1]).toMatchObject({ params: { by: 'voice' } });
+        expect(q('[data-testid=mca-by-voice]')?.getAttribute('aria-checked')).toBe('true');
+        const rows = qa('[data-testid=mca-b-row]');
+        expect(rows[0].textContent).toContain('Bo B');
+        expect(rows[0].textContent).toContain('2 hours');
+        expect(q('[data-testid=mca-b-chase]')?.textContent).toBe('2 voice hours to pass Bo B.');
+        await click(q('[data-testid=mca-by-messages]'));
+        expect(boardCalls()).toHaveLength(2);
+        expect(qa('[data-testid=mca-b-row]')[0].textContent).toContain('ada (you)');
     });
 
     it('opting out asks first, then PUTs counting false and clears the totals', async () => {
         await mountCard();
+        await toProgress();
         await click(q('button[aria-label="Count my activity"]'));
         expect(put).not.toHaveBeenCalled();
         await click(btn(/^Stop counting$/));
@@ -267,6 +292,7 @@ describe('MemberActivityCard', () => {
     it('opting back in needs no confirm', async () => {
         me = { counted_messages: 0, voice_seconds: 0, active_days: 0, opted_out: true, counting: true };
         await mountCard();
+        await toProgress();
         await click(q('button[aria-label="Count my activity"]'));
         expect(put.mock.calls[0][1]).toEqual({ counting: true });
     });
@@ -274,6 +300,7 @@ describe('MemberActivityCard', () => {
     it('a failed opt-out puts the switch back and says why', async () => {
         put.mockRejectedValueOnce(apiErr(429));
         await mountCard();
+        await toProgress();
         await click(q('button[aria-label="Count my activity"]'));
         await click(btn(/^Stop counting$/));
         expect(q('[data-testid=mca-m-pref-error]')?.textContent).toMatch(/Slow down/);
@@ -287,9 +314,11 @@ describe('MemberActivityCard', () => {
         expect(get.mock.calls.some(c => /\/leaderboard$/.test(String(c[0])))).toBe(false);
     });
 
-    it('leaderboard off (404) is a quiet state, not an error', async () => {
+    it('leaderboard off (404): the page opens on My progress, and the board says it is private, not an error', async () => {
         board = apiErr(404);
         await mountCard();
+        expect(q('[data-testid=mca-m-card]')).not.toBeNull();
+        await toBoard();
         expect(q('[data-testid=mca-b-disabled]')?.textContent).toBe('This server keeps its leaderboard private.');
         expect(q('[data-testid=mca-b-error]')).toBeNull();
     });
@@ -302,7 +331,7 @@ describe('MemberActivityCard', () => {
         expect(own?.textContent).toContain('(you)');
         expect(own?.textContent).toContain('You have not posted yet');
         expect(own?.textContent).toContain('0 messages');
-        expect(own?.textContent).toContain('0 voice minutes');
+        expect(own?.querySelector('li')?.getAttribute('title')).toContain('0 voice minutes');
     });
 
     it('once counted, the real row replaces the zero row', async () => {
@@ -322,6 +351,7 @@ describe('MemberActivityCard', () => {
     it('no level roles yet says so; a failed activity read has a Retry', async () => {
         levels = { counting: true, levels: [] };
         await mountCard();
+        await toProgress();
         expect(q('[data-testid=mca-m-nolevels]')).not.toBeNull();
         act(() => root.unmount());
         root = createRoot(host);
@@ -330,6 +360,7 @@ describe('MemberActivityCard', () => {
         expect(q('[data-testid=mca-m-error]')).not.toBeNull();
         me = { counted_messages: 1, voice_seconds: 0, active_days: 1, opted_out: false, counting: true };
         await click(btn(/^Retry$/));
+        await toProgress();
         expect(q('[data-testid=mca-m-totals]')).not.toBeNull();
     });
 
@@ -382,9 +413,11 @@ describe('MemberActivityCard', () => {
         expect(qa('[data-testid=mca-b-row]')).toHaveLength(2);
         const boardCalls = () => get.mock.calls.filter(c => /\/leaderboard$/.test(String(c[0]))).length;
         const before = boardCalls();
+        await toProgress();
         await click(q('button[aria-label="Count my activity"]'));
         await click(btn(/^Stop counting$/));
         expect(boardCalls()).toBe(before + 1);
+        await toBoard();
         const rows = qa('[data-testid=mca-b-row]');
         expect(rows).toHaveLength(1);
         expect(rows[0].textContent).not.toContain('(you)');
@@ -394,6 +427,7 @@ describe('MemberActivityCard', () => {
     // ── Screen 22: what happens at each milestone ───────────────────────────────────────────────
     it('lists every milestone with the role it gives, and marks the ones reached', async () => {
         await mountCard();
+        await toProgress();
         const miles = qa('[data-testid=mca-mile]');
         expect(miles).toHaveLength(2);
         // One readable sentence per row (screen readers read the text, not the layout).
@@ -408,6 +442,7 @@ describe('MemberActivityCard', () => {
     it('opted out: the milestones still show what they give, with no reached marks', async () => {
         me = { counted_messages: 0, voice_seconds: 0, active_days: 0, opted_out: true, counting: true };
         await mountCard();
+        await toProgress();
         const miles = qa('[data-testid=mca-mile]');
         expect(miles).toHaveLength(2);
         expect(miles.every(m => m.dataset.reached === undefined)).toBe(true);

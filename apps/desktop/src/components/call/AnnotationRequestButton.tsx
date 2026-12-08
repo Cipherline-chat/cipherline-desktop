@@ -19,6 +19,7 @@
 import React, { useEffect, useState } from 'react';
 import { PenLine, Hourglass, Clock } from 'lucide-react';
 import { annotationStore, useAnnotationStore, selectCooldownUntil } from '../../utils/annotationStore';
+import { t } from '../../i18n';
 
 export interface AnnotationRequestButtonProps {
     trackKey: string;
@@ -67,8 +68,7 @@ export const AnnotationRequestButton: React.FC<AnnotationRequestButtonProps> = (
     if (asked) {
         return (
             <span className={`${btn} text-pure-white/70`} aria-live="polite" onClick={stop} onPointerDown={stop}>
-                <Hourglass size={12} /> Asked to draw
-            </span>
+                <Hourglass size={12} /> {' '}{t('Asked to draw')}</span>
         );
     }
     if (cooling) {
@@ -77,24 +77,23 @@ export const AnnotationRequestButton: React.FC<AnnotationRequestButtonProps> = (
                 className={`${btn} text-pure-white/55`}
                 role="status"
                 aria-live="polite"
-                title="They declined for now. You can ask again when this runs out."
+                title={t('They declined for now. You can ask again when this runs out.')}
                 onClick={stop}
                 onPointerDown={stop}
             >
-                <Clock size={12} aria-hidden /> {left === null ? 'Ask again shortly' : `Ask again in ${countdown(left)}`}
+                <Clock size={12} aria-hidden /> {(left === null ? t('Ask again shortly') : t('Ask again in {left}', { left: countdown(left) }))}
             </span>
         );
     }
     return (
         <button
             type="button"
-            title="Ask to draw on this video"
+            title={t('Ask to draw on this video')}
             onClick={e => { stop(e); annotationStore.requestAccess(trackKey); }}
             onDoubleClick={stop}
             onPointerDown={stop}
             className={`${btn} text-pure-white/85 hover:text-pure-white hover:bg-pure-black/50`}
         >
-            <PenLine size={12} /> Ask to draw
-        </button>
+            <PenLine size={12} /> {' '}{t('Ask to draw')}</button>
     );
 };

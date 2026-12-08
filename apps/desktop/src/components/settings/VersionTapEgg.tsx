@@ -4,6 +4,7 @@ import { eggCountNow, noteEggNow } from '../../hooks/useEasterEggs';
 import { recordEggFound } from '../../utils/eggProgress';
 import { DEV_MODE_EGG, versionTap } from '../../utils/versionTaps';
 import type { Streak } from '../../utils/eggStreak';
+import { t, tx } from '../../i18n';
 
 /**
  * Wraps the app-version chip in Settings → Advanced. Seven quick taps turn on
@@ -40,7 +41,7 @@ export const VersionTapEgg: React.FC<{ children: React.ReactNode }> = ({ childre
                 {devOn && (
                     <span
                         className="sd-mono"
-                        title="Keys developer mode. Purely cosmetic."
+                        title={t('Keys developer mode. Purely cosmetic.')}
                         data-testid="keys-dev-badge"
                         style={{
                             display: 'inline-flex', alignItems: 'center', gap: 5, padding: '1px 8px 1px 4px', borderRadius: 999,
@@ -50,8 +51,7 @@ export const VersionTapEgg: React.FC<{ children: React.ReactNode }> = ({ childre
                         <span aria-hidden="true" style={{ display: 'inline-flex' }}>
                             <Keys size={16} interactive={false} waveOnMount={false} idleSway={false} />
                         </span>
-                        dev mode
-                        <span className="sr-only"> (purely cosmetic)</span>
+                        {tx('dev mode<span> (purely cosmetic)</span>', undefined, { span: (chunks) => <span className="sr-only">{chunks}</span> })}
                     </span>
                 )}
                 {children}

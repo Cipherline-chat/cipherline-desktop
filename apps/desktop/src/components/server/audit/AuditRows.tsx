@@ -10,6 +10,7 @@ import { entitiesOf, highlight, reasonOf, segmentSentence, type Entity } from '.
 import { linkedRefs, undoOffer } from './auditDetail';
 import { actorName, isFormerModerator, categoryLabel, type Person } from './auditPeople';
 import { categoryIcon } from './auditCategoryIcon';
+import { t } from '../../../i18n';
 
 const AUTOMATED_ICON: Array<[RegExp, React.ReactNode]> = [
     [/automod|filter/i, <Filter key="f" size={16} />],
@@ -23,7 +24,7 @@ const AUTOMATED_ICON: Array<[RegExp, React.ReactNode]> = [
 /** The actor's avatar: a person's own, a tool icon for an automated actor, a dashed silhouette for a deleted moderator. */
 export const ActorAvatar: React.FC<{ entry: AuditRow; people: Map<string, Person>; token: string | null; size?: number }> = ({ entry, people, token, size = 36 }) => {
     const box: React.CSSProperties = { width: size, height: size };
-    if (isFormerModerator(entry)) return <span className="aud-av is-former" style={box} title="A moderator whose account was deleted" aria-hidden="true"><UserX size={size * 0.45} /></span>;
+    if (isFormerModerator(entry)) return <span className="aud-av is-former" style={box} title={t('A moderator whose account was deleted')} aria-hidden="true"><UserX size={size * 0.45} /></span>;
     if (!entry.actor_user_id) {
         const icon = AUTOMATED_ICON.find(([re]) => re.test(entry.actor_label ?? ''))?.[1] ?? <Bot size={16} />;
         return <span className="aud-av is-tool" style={box} aria-hidden="true">{icon}</span>;
@@ -99,10 +100,10 @@ export const AuditRowView: React.FC<RowProps> = ({ item, selected, active, now, 
                     <SentenceView sentence={sentence} entities={ents} people={people} words={words} reason={reason} />
                     <div className="aud-meta">
                         <AuditTag>{categoryIcon(first.action)} {categoryLabel(first.action)}</AuditTag>
-                        {first.automated && <AuditTag tone="auto"><Zap size={11} /> Automated</AuditTag>}
+                        {first.automated && <AuditTag tone="auto"><Zap size={11} /> {' '}{t('Automated')}</AuditTag>}
                         {refs.map(r => <AuditTag key={r.label} tone="case">{r.label}</AuditTag>)}
-                        {canUndo && <AuditTag tone="undo"><Undo2 size={11} /> Can be undone</AuditTag>}
-                        {burst && <AuditTag tone="count">{item.entries.length} actions</AuditTag>}
+                        {canUndo && <AuditTag tone="undo"><Undo2 size={11} /> {' '}{t('Can be undone')}</AuditTag>}
+                        {burst && <AuditTag tone="count">{t('{count} actions', { count: item.entries.length })}</AuditTag>}
                     </div>
                 </div>
                 <time className="aud-time" dateTime={when.toISOString()} title={formatFullDateTime(when)} aria-label={formatFullDateTime(when)}>
@@ -112,7 +113,7 @@ export const AuditRowView: React.FC<RowProps> = ({ item, selected, active, now, 
             {burst && (
                 <>
                     <button type="button" className="aud-expand" aria-expanded={open} onClick={() => setOpen(o => !o)}>
-                        <ChevronDown size={13} className={open ? 'is-open' : ''} aria-hidden="true" /> {open ? 'Hide' : 'Show'} the first {Math.min(6, item.entries.length)}
+                        <ChevronDown size={13} className={open ? 'is-open' : ''} aria-hidden="true" /> {(open ? t('Hide the first {min}', { min: Math.min(6, item.entries.length) }) : t('Show the first {min}', { min: Math.min(6, item.entries.length) }))}
                     </button>
                     {open && (
                         <ul className="aud-sub">

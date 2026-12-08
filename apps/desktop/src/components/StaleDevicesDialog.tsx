@@ -18,6 +18,7 @@ import { DialogHeader, DialogBody, DialogFooter, DialogText } from './dialog/Dia
 import { platformLabel } from '../utils/deviceApprovalEvents';
 import { formatLastActive, staleBadgeLabel, staleDialogCopy, staleTierOf, type OwnDevice } from '../utils/staleDevices';
 import '../styles/stale-devices.css';
+import { t, tx } from '../i18n';
 
 function platformIcon(platform: string) {
     const p = (platform || '').toLowerCase();
@@ -53,7 +54,7 @@ export const StaleDeviceRows: React.FC<{
                         </div>
                         <div className="stale-sub" title={badge ?? undefined}>
                             {platformLabel(d.platform)}
-                            {last ? <> · <span className={staleTierOf(d) === '180d' ? 'stale-when stale-when--old' : 'stale-when'}>last active {last}</span></> : null}
+                            {last ? <> {' '}{tx('· <span>last active {last}</span>', { last }, { span: (chunks) => <span className={staleTierOf(d) === '180d' ? 'stale-when stale-when--old' : 'stale-when'}>{chunks}</span> })}</> : null}
                         </div>
                         {s.error && <div className="stale-err" role="alert">{s.error}</div>}
                     </div>
@@ -62,13 +63,13 @@ export const StaleDeviceRows: React.FC<{
                             variant="ghost" size="sm" disabled={!!s.busy}
                             onClick={() => onKeep(d)}
                         >
-                            {s.busy === 'keeping' ? 'Keeping…' : 'Keep'}
+                            {(s.busy === 'keeping' ? t('Keeping…') : t('Keep'))}
                         </ClButton>
                         <ClButton
                             variant="ghost" size="sm" className="stale-remove" disabled={!!s.busy}
                             onClick={() => onRemove(d)}
                         >
-                            {s.busy === 'removing' ? 'Removing…' : 'Remove'}
+                            {(s.busy === 'removing' ? t('Removing…') : t('Remove'))}
                         </ClButton>
                     </div>
                 </div>
@@ -92,14 +93,12 @@ export const StaleDevicesDialog: React.FC<{
             <DialogHeader icon={<MonitorSmartphone size={18} />} title={copy.title} subtitle={copy.subtitle} />
             <DialogBody>
                 <DialogText>
-                    Each of your devices keeps its own keys and still gets a copy of every message. Remove the
-                    ones you no longer have — they are signed out right away.
-                    {copy.autoRemove ? <> {copy.autoRemove}</> : null}
+                    {t('Each of your devices keeps its own keys and still gets a copy of every message. Remove the ones you no longer have — they are signed out right away.')}{copy.autoRemove ? <> {copy.autoRemove}</> : null}
                 </DialogText>
                 <StaleDeviceRows devices={devices} state={state} onRemove={onRemove} onKeep={onKeep} />
             </DialogBody>
             <DialogFooter hint={copy.hint}>
-                <ClButton size="sm" onClick={onDone} disabled={busy}>Done</ClButton>
+                <ClButton size="sm" onClick={onDone} disabled={busy}>{t('Done')}</ClButton>
             </DialogFooter>
         </ClModal>
     );

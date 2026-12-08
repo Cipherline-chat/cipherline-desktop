@@ -11,6 +11,7 @@ import {
     initialPinState, isComplete, isEntering, pinHeadline, pinLockedHere, pinReducer, pinToggleOn, type PinLength,
 } from './pinEntry';
 import './privacy.css';
+import * as i18n from '../../../i18n';
 
 /**
  * Step 2: Privacy. Ported from the approved round-6 prototype
@@ -36,9 +37,9 @@ import './privacy.css';
 
 const SAT_KEYS: readonly SatKey[] = ['receipts', 'playing', 'mobile'];
 const ROWS: { key: SatKey; icon: React.ReactNode; title: string; desc: string }[] = [
-    { key: 'receipts', icon: <CheckCheck size={16} />, title: 'Send read receipts', desc: 'Friends see when you’ve read their messages. Turn it off and you won’t see theirs either.' },
-    { key: 'playing', icon: <Gamepad2 size={16} />, title: 'Share what you’re playing', desc: 'Friends see the game name as your status. Off means nothing is sent.' },
-    { key: 'mobile', icon: <Smartphone size={16} />, title: 'Show when you’re on mobile', desc: 'A small phone instead of the dot, when your phone is the only place you’re online.' },
+    { key: 'receipts', icon: <CheckCheck size={16} />, get title() { return i18n.t('Send read receipts'); }, get desc() { return i18n.t('Friends see when you’ve read their messages. Turn it off and you won’t see theirs either.'); } },
+    { key: 'playing', icon: <Gamepad2 size={16} />, get title() { return i18n.t('Share what you’re playing'); }, get desc() { return i18n.t('Friends see the game name as your status. Off means nothing is sent.'); } },
+    { key: 'mobile', icon: <Smartphone size={16} />, get title() { return i18n.t('Show when you’re on mobile'); }, get desc() { return i18n.t('A small phone instead of the dot, when your phone is the only place you’re online.'); } },
 ];
 const TAG_NAME: Record<SatKey, string> = { receipts: 'Read receipts', playing: 'Playing', mobile: 'On mobile' };
 
@@ -183,14 +184,14 @@ export const PrivacyStep: React.FC<StepProps> = ({ deps, reducedMotion, dots, sh
         ...SAT_KEYS.map((k): DotTag => ({
             id: k,
             at: anchors[k],
-            text: `${TAG_NAME[k]} · ${sat[k] ? 'shared' : 'just you'}`,
+            text: (sat[k] ? i18n.t('{TAG_NAME} · shared', { TAG_NAME: TAG_NAME[k] }) : i18n.t('{TAG_NAME} · just you', { TAG_NAME: TAG_NAME[k] })),
             cls: sat[k] ? '' : 'faded',
             opacity: sat[k] ? 1 : 0.75,
         })),
         {
             id: 'key',
             at: anchors.key,
-            text: <><KeyRound size={11} style={{ display: 'inline', verticalAlign: -1, marginRight: 5 }} />Your keys · this device only</>,
+            text: <><KeyRound size={11} style={{ display: 'inline', verticalAlign: -1, marginRight: 5 }} />{i18n.t('Your keys · this device only')}</>,
             cls: 'key',
         },
     ] : null;
@@ -206,14 +207,13 @@ export const PrivacyStep: React.FC<StepProps> = ({ deps, reducedMotion, dots, sh
     return (
         <div className="step step--privacy" data-ob-step="privacy">
             <div className="copy">
-                <p className="eyebrow">Privacy</p>
-                <h1 className="h1">Only you and your people can read it.</h1>
+                <p className="eyebrow">{i18n.t('Privacy')}</p>
+                <h1 className="h1">{i18n.t('Only you and your people can read it.')}</h1>
                 <p className="lede">
-                    Your keys were made on this computer, and they never leave it. Our servers pass along sealed messages they can’t open. What’s left is what you <b>choose</b> to show.
-                </p>
+                    {i18n.tx('Your keys were made on this computer, and they never leave it. Our servers pass along sealed messages they can’t open. What’s left is what you <b>choose</b> to show.', undefined, { b: (chunks) => <b>{chunks}</b> })}</p>
 
                 <div className="card pv-card" role="group" aria-labelledby="pv-friends">
-                    <p className="lbl" id="pv-friends">What friends can see</p>
+                    <p className="lbl" id="pv-friends">{i18n.t('What friends can see')}</p>
                     {ROWS.map(r => (
                         <div className="row" data-row={r.key} key={r.key}>
                             <span className={`tile${sat[r.key] ? '' : ' dim'}`} aria-hidden>{r.icon}</span>
@@ -224,28 +224,28 @@ export const PrivacyStep: React.FC<StepProps> = ({ deps, reducedMotion, dots, sh
                 </div>
 
                 <div className="card card--launch" role="group" aria-labelledby="pv-lock">
-                    <p className="lbl" id="pv-lock">Lock it down</p>
+                    <p className="lbl" id="pv-lock">{i18n.t('Lock it down')}</p>
                     {!entering ? (
                         <div className="launch">
                             <div className="row" data-row="capture">
                                 <span className={`tile${capture ? '' : ' dim'}`} aria-hidden><EyeOff size={15} /></span>
-                                <div className="rl"><b>Hide from screenshots &amp; recordings</b></div>
-                                <ClToggle checked={capture} onChange={privacy.setScreenCaptureProtection} aria-label="Hide from screenshots and recordings" />
+                                <div className="rl"><b>{i18n.t('Hide from screenshots & recordings')}</b></div>
+                                <ClToggle checked={capture} onChange={privacy.setScreenCaptureProtection} aria-label={i18n.t('Hide from screenshots and recordings')} />
                             </div>
                             <div className="row" data-row="pin">
                                 <span className={`tile${pinOn ? '' : ' dim'}`} aria-hidden><Lock size={15} /></span>
                                 <div className="rl">
-                                    <b>Unlock Cipherline with a PIN</b>
-                                    {pinDone && <em className="pin-chip"><Check size={11} /> <span>{pin.len}-digit PIN set</span></em>}
+                                    <b>{i18n.t('Unlock Cipherline with a PIN')}</b>
+                                    {pinDone && <em className="pin-chip"><Check size={11} /> <span>{i18n.t('{len}-digit PIN set', { len: pin.len })}</span></em>}
                                 </div>
                                 {lockedHere ? (
                                     // Set on an earlier visit: the PIN is not in memory here, so
                                     // turning it off (which needs the PIN) lives in Settings.
-                                    <span title="Turn it off or change it in Settings → Privacy & Safety">
-                                        <ClToggle checked disabled onChange={() => {}} aria-label="Unlock Cipherline with a PIN: on. Change it in Settings, Privacy and Safety" />
+                                    <span title={i18n.t('Turn it off or change it in Settings → Privacy & Safety')}>
+                                        <ClToggle checked disabled onChange={() => {}} aria-label={i18n.t('Unlock Cipherline with a PIN: on. Change it in Settings, Privacy and Safety')} />
                                     </span>
                                 ) : (
-                                    <ClToggle checked={pinOn} disabled={offBusy} onChange={v => { void onPinToggle(v); }} aria-label="Unlock Cipherline with a PIN" />
+                                    <ClToggle checked={pinOn} disabled={offBusy} onChange={v => { void onPinToggle(v); }} aria-label={i18n.t('Unlock Cipherline with a PIN')} />
                                 )}
                             </div>
                         </div>
@@ -258,7 +258,7 @@ export const PrivacyStep: React.FC<StepProps> = ({ deps, reducedMotion, dots, sh
                                 <b id="pv-pin-head" aria-live="polite">{pinHeadline(pin)}</b>
                                 {pin.stage === 'first' ? (
                                     // The 4 | 6 choice (ScreenLockSettings' ClSegment), compact, in the sub-line's place.
-                                    <span className="pin-len" role="radiogroup" aria-label="PIN length">
+                                    <span className="pin-len" role="radiogroup" aria-label={i18n.t('PIN length')}>
                                         {([4, 6] as PinLength[]).map(n => (
                                             <button
                                                 key={n}
@@ -270,10 +270,10 @@ export const PrivacyStep: React.FC<StepProps> = ({ deps, reducedMotion, dots, sh
                                                 {n}
                                             </button>
                                         ))}
-                                        <em>digits</em>
+                                        <em>{i18n.t('digits')}</em>
                                     </span>
                                 ) : (
-                                    <span>It never leaves this computer.</span>
+                                    <span>{i18n.t('It never leaves this computer.')}</span>
                                 )}
                             </div>
                             <label className="pin-slots">
@@ -286,30 +286,30 @@ export const PrivacyStep: React.FC<StepProps> = ({ deps, reducedMotion, dots, sh
                                     maxLength={pin.len}
                                     autoComplete="off"
                                     spellCheck={false}
-                                    aria-label="PIN"
+                                    aria-label={i18n.t('PIN')}
                                     aria-describedby="pv-pin-head"
                                     value={pin.val}
                                     disabled={pin.stage === 'saving'}
                                     onChange={e => dispatch({ type: 'type', raw: e.target.value })}
                                 />
                             </label>
-                            <button type="button" className="pin-x" aria-label="Cancel" onClick={() => dispatch({ type: 'cancel' })} disabled={pin.stage === 'saving'}>
+                            <button type="button" className="pin-x" aria-label={i18n.t('Cancel')} onClick={() => dispatch({ type: 'cancel' })} disabled={pin.stage === 'saving'}>
                                 <X size={14} />
                             </button>
                         </div>
                     )}
                 </div>
 
-                <p className="foot"><Info size={13} /><span>You’ll find the rest in <b>Settings → Privacy &amp; Safety</b>.</span></p>
+                <p className="foot"><Info size={13} /><span>{i18n.tx('You’ll find the rest in <b>Settings → Privacy & Safety</b>.', undefined, { b: (chunks) => <b>{chunks}</b> })}</span></p>
                 <StepActions onBack={onBack} onNext={onNext} nextDisabled={pin.stage === 'saving' || offBusy} />
             </div>
 
             <div className="viz" ref={vizRef}>
                 {dots && (
                     <div className="viz-cap">
-                        <span className="k"><i />Your keys stay here</span>
-                        <span className="s"><i />Lit: friends can see it</span>
-                        <span className="p"><i />Folded in: just you</span>
+                        <span className="k"><i />{i18n.t('Your keys stay here')}</span>
+                        <span className="s"><i />{i18n.t('Lit: friends can see it')}</span>
+                        <span className="p"><i />{i18n.t('Folded in: just you')}</span>
                     </div>
                 )}
             </div>

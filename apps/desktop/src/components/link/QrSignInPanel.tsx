@@ -20,6 +20,7 @@ import { useLinkController } from './useLinkController';
 import { useEscape } from '../../hooks/useEscape';
 import { fetchLinkAvatarPreview } from '../../utils/linkAvatarPreview';
 import '../../styles/link-signin.css';
+import * as i18n from '../../i18n';
 
 /**
  * QR sign-in — the NEW device's half (this desktop, at the sign-in screen).
@@ -75,7 +76,7 @@ function realDeps(login: (t: string, u: string, d: string, p: boolean, r?: strin
             await window.electronAPI?.linkEnd?.();
         },
         getDeviceName: async () => {
-            if (!window.electronAPI) return 'Cipherline Desktop';
+            if (!window.electronAPI) return i18n.t('Cipherline Desktop');
             return window.electronAPI.getDeviceName();
         },
         getPlatform: () => window.electronAPI?.platform ?? 'windows',
@@ -268,23 +269,21 @@ export const QrConfirmStep: React.FC<{
                     : (username || '?').slice(0, 1).toUpperCase()}
             </div>
             <div className="flex flex-col items-center gap-1 text-center w-full">
-                <p className="text-cl-faint text-sm m-0">You are about to sign in as</p>
+                <p className="text-cl-faint text-sm m-0">{i18n.t('You are about to sign in as')}</p>
                 <p className="qr-confirm-handle text-cl-text font-bold m-0" style={{ fontSize: 22 }} data-testid="qr-confirm-handle">{handle}</p>
                 <p className="text-cl-text text-sm m-0 mt-1" style={{ overflowWrap: 'anywhere' }} data-testid="qr-confirm-device">
-                    Approved from <b>{approvedByDeviceName}</b>
+                    {i18n.tx('Approved from <b>{approvedByDeviceName}</b>', { approvedByDeviceName }, { b: (chunks) => <b>{chunks}</b> })}
                 </p>
             </div>
             <div className="qr-confirm-warning" role="note" data-testid="qr-confirm-warning">
                 <ShieldAlert size={16} aria-hidden />
                 <p className="m-0">
-                    Only continue if this is <b>your</b> account and <b>your</b> phone. If either looks wrong, stop here and show a new code.
-                </p>
+                    {i18n.tx('Only continue if this is <b>your</b> account and <b2>your</b2> phone. If either looks wrong, stop here and show a new code.', undefined, { b: (chunks) => <b>{chunks}</b>, b2: (chunks) => <b>{chunks}</b> })}</p>
             </div>
-            <div ref={actionsRef} className="qr-confirm-actions" role="group" aria-label="Is this your account?" data-testid="qr-confirm-actions">
-                <ClButton fullWidth onClick={onContinue}>Continue</ClButton>
+            <div ref={actionsRef} className="qr-confirm-actions" role="group" aria-label={i18n.t('Is this your account?')} data-testid="qr-confirm-actions">
+                <ClButton fullWidth onClick={onContinue}>{i18n.t('Continue')}</ClButton>
                 <ClButton fullWidth variant="ghost" className="qr-confirm-reject" onClick={onReject}>
-                    This isn't my account
-                </ClButton>
+                    {i18n.t('This isn\'t my account')}</ClButton>
             </div>
         </div>
     );
@@ -321,9 +320,8 @@ const QrSignInPanel: React.FC = () => {
                     <QrCodeIcon size={56} style={{ color: 'var(--cl-faint)' }} />
                 </div>
                 <p className="text-cl-faint text-sm text-center max-w-[260px] m-0">
-                    Open Cipherline on your phone and scan a code to sign in here — no password needed.
-                </p>
-                <ClButton fullWidth onClick={() => void controllerRef.current?.begin()}>Show a code</ClButton>
+                    {i18n.t('Open Cipherline on your phone and scan a code to sign in here — no password needed.')}</p>
+                <ClButton fullWidth onClick={() => void controllerRef.current?.begin()}>{i18n.t('Show a code')}</ClButton>
             </div>
         );
     }
@@ -332,7 +330,7 @@ const QrSignInPanel: React.FC = () => {
         return (
             <div className="flex flex-col items-center gap-3" style={{ padding: '48px 0' }}>
                 <Loader2 className="animate-spin" size={26} style={{ color: 'var(--cl-lume-text)' }} />
-                <p className="text-cl-faint text-sm m-0">Preparing your code…</p>
+                <p className="text-cl-faint text-sm m-0">{i18n.t('Preparing your code…')}</p>
             </div>
         );
     }
@@ -344,29 +342,27 @@ const QrSignInPanel: React.FC = () => {
         return (
             <div className="flex flex-col items-center gap-3 py-2">
                 <Smartphone size={30} style={{ color: 'var(--cl-lume-text)' }} />
-                <p className="text-cl-text text-sm font-semibold text-center m-0">Enter this code on your phone</p>
+                <p className="text-cl-text text-sm font-semibold text-center m-0">{i18n.t('Enter this code on your phone')}</p>
                 <code
                     className="font-mono font-bold text-cl-text"
                     style={{ fontSize: 34, letterSpacing: '0.18em' }}
                     data-testid="qr-verification-code"
-                    aria-label="Verification code"
+                    aria-label={i18n.t('Verification code')}
                 >
                     {snap.verificationCode ? groupCode(snap.verificationCode) : '—'}
                 </code>
                 <p className="text-cl-faint text-xs text-center max-w-[280px] m-0">
-                    Your phone asks for it before it approves. Nobody who only has a picture of the QR code can see this.
-                </p>
+                    {i18n.t('Your phone asks for it before it approves. Nobody who only has a picture of the QR code can see this.')}</p>
                 <div className="flex items-center gap-1.5 text-cl-faint text-xs" role="status" aria-live="polite">
                     <ShieldCheck size={13} />
-                    <span>Code expires in {formatCountdown(snap.remainingS)}</span>
+                    <span>{i18n.t('Code expires in {remainingS}', { remainingS: formatCountdown(snap.remainingS) })}</span>
                 </div>
                 <button
                     type="button"
                     onClick={() => void controllerRef.current?.cancel()}
                     className="text-[13px] text-cl-faint hover:text-cl-text transition-colors mt-1"
                 >
-                    Cancel
-                </button>
+                    {i18n.t('Cancel')}</button>
             </div>
         );
     }
@@ -393,10 +389,10 @@ const QrSignInPanel: React.FC = () => {
         const icon = phase === 'denied'
             ? <XIcon size={40} style={{ color: 'var(--cl-flash-text)' }} />
             : <AlertTriangle size={40} style={{ color: phase === 'error' ? 'var(--cl-flash)' : 'var(--cl-faint)' }} />;
-        const heading = locked ? 'Too many wrong codes'
-            : phase === 'denied' ? 'Declined on your other device'
-            : phase === 'expired' ? 'This code expired'
-            : 'Sign-in failed';
+        const heading = locked ? i18n.t('Too many wrong codes')
+            : phase === 'denied' ? i18n.t('Declined on your other device')
+            : phase === 'expired' ? i18n.t('This code expired')
+            : i18n.t('Sign-in failed');
         const detail = phase === 'error' ? snap.error
             : locked ? 'The code entered on the other device did not match five times, so this sign-in was cancelled. Show a new code and read the digits carefully.'
             : null;
@@ -405,7 +401,7 @@ const QrSignInPanel: React.FC = () => {
                 {icon}
                 <p className="text-cl-text text-sm font-semibold text-center m-0" role="status">{heading}</p>
                 {detail && <p className="text-cl-faint text-xs text-center max-w-[260px] m-0">{detail}</p>}
-                <ClButton fullWidth onClick={() => void controllerRef.current?.begin()} className="mt-1">Show a new code</ClButton>
+                <ClButton fullWidth onClick={() => void controllerRef.current?.begin()} className="mt-1">{i18n.t('Show a new code')}</ClButton>
             </div>
         );
     }
@@ -421,7 +417,7 @@ const QrSignInPanel: React.FC = () => {
                 className="relative flex items-center justify-center rounded-2xl overflow-hidden"
                 style={{ width: 208, height: 208, background: '#FFFFFF' }}
             >
-                <img src={snap.qrDataUrl} alt="Scan with Cipherline on your phone to sign in" width={208} height={208} />
+                <img src={snap.qrDataUrl} alt={i18n.t('Scan with Cipherline on your phone to sign in')} width={208} height={208} />
                 {isBusy && (
                     <div
                         className="absolute inset-0 flex flex-col items-center justify-center gap-2"
@@ -429,14 +425,14 @@ const QrSignInPanel: React.FC = () => {
                     >
                         <Loader2 className="animate-spin" size={24} style={{ color: 'var(--cl-lume-text)' }} />
                         <span className="text-[12px] font-medium text-center px-3" style={{ color: 'var(--cl-text)' }}>
-                            {phase === 'approving' ? 'Approved — finishing up' : 'Finishing sign-in…'}
+                            {(phase === 'approving' ? i18n.t('Approved — finishing up') : i18n.t('Finishing sign-in…'))}
                         </span>
                     </div>
                 )}
             </div>
 
             <div className="flex flex-col items-center gap-1">
-                <span className="text-cl-faint text-[11px]">Check this code matches the one on your phone</span>
+                <span className="text-cl-faint text-[11px]">{i18n.t('Check this code matches the one on your phone')}</span>
                 <code
                     className="font-mono font-bold text-cl-text"
                     style={{ fontSize: 18, letterSpacing: '0.08em' }}
@@ -448,8 +444,8 @@ const QrSignInPanel: React.FC = () => {
             <div className="flex items-center gap-1.5 text-cl-faint text-xs" role="status" aria-live="polite">
                 <ShieldCheck size={13} />
                 {phase === 'active'
-                    ? <span>Code expires in {formatCountdown(snap.remainingS)}</span>
-                    : <span>Waiting on your phone…</span>}
+                    ? <span>{i18n.t('Code expires in {remainingS}', { remainingS: formatCountdown(snap.remainingS) })}</span>
+                    : <span>{i18n.t('Waiting on your phone…')}</span>}
             </div>
 
             {/* A code exists only on the server that issued it. A dev build
@@ -460,8 +456,7 @@ const QrSignInPanel: React.FC = () => {
                 work. Production and staging builds never render this. */}
             {IS_DEV_BUILD && phase === 'active' && (
                 <p className="text-cl-faint text-[11px] text-center max-w-[280px] m-0" data-testid="qr-dev-server-note">
-                    Development build: only a phone using this same server can approve this code.
-                </p>
+                    {i18n.t('Development build: only a phone using this same server can approve this code.')}</p>
             )}
 
             {!isBusy && (
@@ -470,8 +465,7 @@ const QrSignInPanel: React.FC = () => {
                     onClick={() => void controllerRef.current?.cancel()}
                     className="text-[13px] text-cl-faint hover:text-cl-text transition-colors mt-1"
                 >
-                    Cancel
-                </button>
+                    {i18n.t('Cancel')}</button>
             )}
         </div>
     );

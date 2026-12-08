@@ -12,6 +12,7 @@ import { useEscape } from '../hooks/useEscape';
 import { useDismissOnOutsideClick } from '../hooks/useDismissOnOutsideClick';
 import { ProfileLinkIcon } from './ProfileLinkIcon';
 import '../styles/profile-card.css';
+import * as i18n from '../i18n';
 
 /**
  * Profile badges as ONE designed set: every badge is the same round medallion
@@ -197,16 +198,16 @@ const BadgeMedallion: React.FC<{ badge: ProfileBadge; size: 'sm' | 'md'; index: 
         title: badge.label,
         body: <EggProgress found={count ?? 0} total={EGG_IDS.length} />,
     } : badge.badge_id === EARLY_ADOPTER_BADGE_ID ? {
-        title: 'Founder',
+        title: i18n.t('Founder'),
         body: (
             <>
-                <p>One of Cipherline's first 10,000 subscribers.</p>
-                <p className="pbm-pop-faint">A permanent badge.</p>
+                <p>{i18n.t('One of Cipherline\'s first 10,000 subscribers.')}</p>
+                <p className="pbm-pop-faint">{i18n.t('A permanent badge.')}</p>
             </>
         ),
     } : {
         title: badge.label,
-        body: <p>A badge from the Cipherline team.</p>,
+        body: <p>{i18n.t('A badge from the Cipherline team.')}</p>,
     };
     return (
         <Medallion label={badge.label} tip={badge.label} box={box} index={index} popover={popover} className={`${tokens.bg} ${tokens.border} ${tokens.text}`}>
@@ -220,9 +221,9 @@ const EggProgress: React.FC<{ found: number; total: number }> = ({ found, total 
     const n = Math.min(found, total);
     return (
         <>
-            <p>Found {n} of {total} hidden easter eggs.</p>
+            <p>{i18n.t('Found {n} of {total} hidden easter eggs.', { n, total })}</p>
             <span className="pbm-pop-bar" aria-hidden="true"><i style={{ transform: `scaleX(${total ? n / total : 0})` }} /></span>
-            <p className="pbm-pop-faint">Where they are stays a secret.</p>
+            <p className="pbm-pop-faint">{i18n.t('Where they are stays a secret.')}</p>
         </>
     );
 };
@@ -235,8 +236,8 @@ export const ProMedallion: React.FC<{ proSince?: string | null; index?: number; 
     const popover = interactive ? {
         title: 'Cipherline Pro',
         body: since
-            ? <p>Pro since {new Date(Date.UTC(since.year, since.month - 1, 1)).toLocaleString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' })}, {formatProDuration(proMonthsElapsed(since, new Date()))}.</p>
-            : <p>Supports Cipherline with Pro.</p>,
+            ? <p>{i18n.t('Pro since {value}, {proDuration}.', { value: new Date(Date.UTC(since.year, since.month - 1, 1)).toLocaleString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' }), proDuration: formatProDuration(proMonthsElapsed(since, new Date())) })}</p>
+            : <p>{i18n.t('Supports Cipherline with Pro.')}</p>,
     } : undefined;
     return (
         <Medallion label={tip} tip={tip} box={24} index={index} testId="pro-badge" popover={popover} className={`${tokens.bg} ${tokens.border} ${tokens.text}`}>
@@ -247,7 +248,7 @@ export const ProMedallion: React.FC<{ proSince?: string | null; index?: number; 
 
 /** Verified Steam: opens the Steam profile through the validated external-link path. */
 const SteamMedallion: React.FC<{ label: string; onOpen: () => void; index: number }> = ({ label, onOpen, index }) => (
-    <Medallion label={`Steam, verified: ${label}. Opens in your browser.`} tip={`Steam, verified: ${label}`} box={24} index={index} testId="steam-badge"
+    <Medallion label={i18n.t('Steam, verified: {label}. Opens in your browser.', { label })} tip={i18n.t('Steam, verified: {label}', { label })} box={24} index={index} testId="steam-badge"
         onActivate={onOpen} className="pbm-steam">
         <ProfileLinkIcon platform="steam" size={13} />
         <span className="pbm-tick" aria-hidden="true"><BadgeCheck size={10} strokeWidth={2.6} /></span>
@@ -259,9 +260,9 @@ export const LevelMedallion: React.FC<{ level: number; index?: number; onActivat
     const r = 11.25;
     const c = 2 * Math.PI * r;
     const fill = levelFill(level, MAX_LEVEL);
-    const label = level >= MAX_LEVEL ? `Profile level ${level} (max)` : `Profile level ${level} of ${MAX_LEVEL}`;
+    const label = level >= MAX_LEVEL ? i18n.t('Profile level {level} (max)', { level }) : i18n.t('Profile level {level} of {MAX_LEVEL}', { level, MAX_LEVEL });
     return (
-        <Medallion label={onActivate ? `${label}. Show achievement progress` : label} tip={onActivate ? `${label}. Click for achievement progress` : label}
+        <Medallion label={onActivate ? i18n.t('{label}. Show achievement progress', { label }) : label} tip={onActivate ? i18n.t('{label}. Click for achievement progress', { label }) : label}
             box={24} index={index} testId="profile-level" className="pbm-level" onActivate={onActivate}>
             <svg viewBox="0 0 26 26" aria-hidden="true" focusable="false">
                 <circle cx="13" cy="13" r={r} fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="2" />

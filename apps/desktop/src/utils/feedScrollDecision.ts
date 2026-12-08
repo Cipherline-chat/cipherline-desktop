@@ -40,6 +40,7 @@
  */
 
 /** What a composer submit does to the message list, from the viewport's point of view. */
+import { t } from '../i18n';
 export type FeedChangeKind =
     /** content the feed did not have before — the reader's own send or upload */
     | 'new-message'
@@ -268,7 +269,7 @@ export function appendedRows<T extends UnseenRow>(
  */
 export function newMessagesLabel(count: number, sinceMs: number | null, formatClock: (ms: number) => string): string {
     const n = count > 99 ? '99+' : String(count);
-    const noun = count === 1 ? 'new message' : 'new messages';
+    const noun = t('{count, plural, one {new message} other {new messages}}', { count });
     const since = sinceMs !== null && Number.isFinite(sinceMs) ? ` since ${formatClock(sinceMs)}` : '';
     return `${n} ${noun}${since}`;
 }

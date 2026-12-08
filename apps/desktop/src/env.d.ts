@@ -213,9 +213,9 @@ declare global {
 
         // E2EE message encryption/decryption (ECIES v:3 sealed sender, runs in main process)
         // senderDeviceId is optional (RC-7 / Phase 5 — TOFU per (user, device)).
-        encryptMessage: (contentJson: string, senderUserId: string, devices: { device_id: string; spk_pub_b64: string; sig_b64?: string; identity_pub_b64?: string; otp_pub_b64?: string | null; otp_id?: number | null }[], senderDeviceId?: string) => Promise<string>;
+        encryptMessage: (contentJson: string, senderUserId: string, devices: { device_id: string; spk_pub_b64: string; sig_b64?: string; identity_pub_b64?: string; otp_pub_b64?: string | null; otp_id?: number | null }[], senderDeviceId?: string, conversationId?: string) => Promise<string>;
         // v2: also returns which devices actually got wrapped (RC-2 fix — see encryptAndAddress.ts).
-        encryptMessageV2: (contentJson: string, senderUserId: string, devices: { device_id: string; spk_pub_b64: string; sig_b64?: string; identity_pub_b64?: string; otp_pub_b64?: string | null; otp_id?: number | null }[], senderDeviceId?: string) => Promise<{ envelope_b64: string; wrapped_device_ids: string[] }>;
+        encryptMessageV2: (contentJson: string, senderUserId: string, devices: { device_id: string; spk_pub_b64: string; sig_b64?: string; identity_pub_b64?: string; otp_pub_b64?: string | null; otp_id?: number | null }[], senderDeviceId?: string, conversationId?: string) => Promise<{ envelope_b64: string; wrapped_device_ids: string[] }>;
         decryptMessage: (ciphertextB64: string, myDeviceId: string) => Promise<{ contentJson: string; senderPub?: string; senderUserId?: string; senderDeviceId?: string; usedOneTimePrekey?: boolean; boundConversationId?: string }>;
 
         // Native WASAPI ApplicationLoopback audio capture (Windows)
@@ -464,6 +464,7 @@ declare global {
         registerClipMedia?: (pageUrl: string, mediaUrl: string) => Promise<{ ok: true; src: string } | { ok: false }>;
         /** Link embeds (phase 4): a SENDER-named video file for an X / Reddit post → its clmedia:// URL (video.twimg.com / v.redd.it only). */
         registerPostMedia?: (pageUrl: string, mediaUrl: string) => Promise<{ ok: true; src: string } | { ok: false }>;
+        bandcampPlayer?: (pageUrl: string) => Promise<{ kind: 'album' | 'track'; id: string } | null>;
         /** The SENDER's frame grab: a fresh, byte-budgeted clmedia:// URL for the video its unfurler found (clip page, post, direct video link). */
         registerThumbMedia?: (pageUrl: string, mediaUrl: string) => Promise<{ ok: true; src: string } | { ok: false }>;
         /** Sender-side link preview (electron/unfurl): a draft embed + preview image bytes, built on THIS device. */
@@ -484,6 +485,8 @@ declare global {
         onHoldKeyElevation?: (callback: (blocked: boolean) => void) => () => void;
         getHoldKeyDiagnostics?: () => Promise<unknown>;
         getUserDataPath: () => Promise<string>;
+        /** Settings → Storage → where local data is kept (utils/storageLocation.ts). Absent in older builds. */
+        storageLocation?: import('./utils/storageLocation').StorageLocationApi;
         setContentProtection: (enabled: boolean) => void;
         onDeepLinkInvite: (cb: (code: string) => void) => (() => void);
         getPendingDeepLinkCode: () => Promise<string | null>;
@@ -665,6 +668,8 @@ declare global {
         onNotificationClicked: (cb: (conv_id: string) => void) => (() => void);
         onNotificationReplied: (cb: (data: { conv_id: string; text: string }) => void) => (() => void);
         notifReplyReady: () => Promise<{ pending: number }>;
+        /** Cipherline Next only: the app language for the host's tray / native dialogs (a code, e.g. "de"). */
+        i18nSetLanguage?: (code: string) => Promise<boolean>;
         trayUpdateState: (state: { unreadCount: number; hasMention?: boolean; dndActive: boolean; dndManual: boolean; status: string; screenLockAvailable?: boolean }) => Promise<void>;
         traySetCallSpeaking: (inCall: boolean, isSpeaking: boolean, isMuted: boolean, isDeafened: boolean) => Promise<void>;
         onTraySetStatus: (cb: (status: 'online' | 'away' | 'dnd' | 'offline') => void) => (() => void);
@@ -684,8 +689,6 @@ declare global {
         electronAPI?: ElectronAPI;
         /** Linux hardware screen share bridge (electron/preload.ts); absent elsewhere. Off unless switched on (utils/nativeSharePrefs.ts). */
         nativeShare?: import('./utils/nativeShareApi').NativeShareApi;
-        /** "Connect an AI assistant" bridge (electron/mcp/*, electron/preload.ts); desktop only, off by default. */
-        aiAssistant?: import('./utils/mcpAssistant/types').AiAssistantApi;
         /** Native Strong noise suppression bridge (electron/preload.ts); the utility-process engine is optional (utils/clAudioNative.ts). */
         audioEngine?: import('./utils/clAudioNativeApi').AudioEngineApi;
     }

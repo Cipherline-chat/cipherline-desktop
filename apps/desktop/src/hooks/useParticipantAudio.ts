@@ -48,6 +48,8 @@
  *     truth per identity, callers always pass the same value — no thrashing.
  */
 import { useShareAudioHelper } from './useShareAudioHelper';
+import { useMaybeRoomContext } from '@livekit/components-react';
+import { isRemoteTrackTrusted } from '../utils/remoteTrackTrust';
 import secureLocalStore from '../utils/secureLocalStore';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { Participant, RemoteParticipant, RemoteTrackPublication, Track } from 'livekit-client';
@@ -998,7 +1000,14 @@ export function useParticipantAudio(
     // A phone sharer's share audio arrives on its helper connection (utils/shareAudioHelper.ts); everyone else's on their own.
     const helper = useShareAudioHelper(p.identity);
     const ssSource: RemoteParticipant = helper?.getTrackPublication?.(Track.Source.ScreenShareAudio) ? helper : remote;
-    const ssAudioTrack = ssSource.getTrackPublication?.(Track.Source.ScreenShareAudio)?.track?.mediaStreamTrack;
+    const ssPub = ssSource.getTrackPublication?.(Track.Source.ScreenShareAudio);
+    // In an E2EE call a share-audio track that is not labelled GCM (or whose
+    // publisher's frames fail to decrypt) is NEVER played — the label is the
+    // publisher's own claim; see utils/remoteTrackTrust.ts. The reconciler also
+    // unsubscribes it, this is the playback-side half.
+    const ssRoom = useMaybeRoomContext();
+    const ssTrusted = isRemoteTrackTrusted(ssRoom, ssSource.identity, ssPub);
+    const ssAudioTrack = ssTrusted ? ssPub?.track?.mediaStreamTrack : undefined;
 
     // Playback path (element vs Web Audio — see "Playback path" above). Only
     // used as an effect trigger: the chain itself decides from the persisted

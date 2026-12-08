@@ -29,6 +29,7 @@
  * the instant the reply lands would race a state push that is already on its
  * way. Waiting a beat costs nothing and removes a wrong answer.
  */
+import { t } from '../i18n';
 
 /** A phase-only view of UpdateStateShape (env.d.ts) — everything this module
  *  needs from the updater without depending on the version/percent fields. */
@@ -142,28 +143,28 @@ export interface ManualCheckDescriptor {
 export function describeManualCheck(state: ManualCheckState): ManualCheckDescriptor {
     switch (state.kind) {
         case 'idle':
-            return { label: 'Check now', detail: null, tone: 'neutral', busy: false };
+            return { label: t('Check now'), detail: null, tone: 'neutral', busy: false };
         case 'checking':
-            return { label: 'Checking…', detail: 'Asking the update server…', tone: 'busy', busy: true };
+            return { label: t('Checking…'), detail: t('Asking the update server…'), tone: 'busy', busy: true };
         case 'up-to-date':
-            return { label: 'Check now', detail: "You're up to date.", tone: 'ok', busy: false };
+            return { label: t('Check now'), detail: t('You\'re up to date.'), tone: 'ok', busy: false };
         case 'found':
             return {
-                label: 'Check now',
+                label: t('Check now'),
                 detail: state.version
-                    ? `Update found — downloading v${state.version} in the background.`
-                    : 'Update found — downloading in the background.',
+                    ? t('Update found — downloading v{version} in the background.', { version: state.version })
+                    : t('Update found — downloading in the background.'),
                 tone: 'info',
                 busy: false,
             };
         case 'unsupported':
             return {
-                label: 'Check now',
-                detail: 'Update checks only run in a packaged build.',
+                label: t('Check now'),
+                detail: t('Update checks only run in a packaged build.'),
                 tone: 'neutral',
                 busy: false,
             };
         case 'error':
-            return { label: 'Try again', detail: state.message, tone: 'error', busy: false };
+            return { label: t('Try again'), detail: state.message, tone: 'error', busy: false };
     }
 }

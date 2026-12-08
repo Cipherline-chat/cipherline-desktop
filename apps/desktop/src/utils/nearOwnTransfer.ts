@@ -9,6 +9,7 @@ import type { OwnDevicePresenceEntry } from '../hooks/useOwnDevicePresence';
 import { platformName, safeLabel } from './nearModel';
 import { askedDeviceName } from './ownTransferPicker';
 import type { NearSnapshot } from '../types/near';
+import * as i18n from '../i18n';
 
 export interface OwnTransferApi {
     /** `ownDeviceId` = this device; the host never guesses it. Resolves with the new session's snapshot. */
@@ -87,7 +88,7 @@ export function holderLabel(d: { device_name?: string; platform?: string; create
  *  next to a phone's name (found live, lan-transfer e2e B9). */
 export function splitHolderLabel(label: string | null | undefined): { name: string; detail: string } {
     const parts = String(label ?? '').split(' · ').map(x => x.trim()).filter(Boolean);
-    if (parts.length === 0) return { name: 'your other device', detail: '' };
+    if (parts.length === 0) return { name: i18n.t('your other device'), detail: '' };
     return { name: parts[0], detail: parts.slice(1).join(' · ') };
 }
 

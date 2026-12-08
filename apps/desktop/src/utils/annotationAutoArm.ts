@@ -26,6 +26,7 @@
  * ever set on the viewer, for a request the viewer made.
  */
 import { annotationStore, AUTO_ARM_WINDOW_MS } from './annotationStore';
+import { t } from '../i18n';
 
 export interface AutoArmContext {
     /** This tile is a place drawing exists: focused stage or a fullscreen view,
@@ -54,4 +55,4 @@ export function tryAutoArm(trackKey: string, ctx: AutoArmContext): boolean {
 
 /** What assistive tech (and the toast) is told when drawing starts by itself. */
 export const autoArmAnnouncement = (ownerName: string, isScreenShare: boolean): string =>
-    `Drawing on ${ownerName}'s ${isScreenShare ? 'screen' : 'video'} — Esc to stop`;
+    (isScreenShare ? t('Drawing on {ownerName}\'s screen — Esc to stop', { ownerName }) : t('Drawing on {ownerName}\'s video — Esc to stop', { ownerName }));

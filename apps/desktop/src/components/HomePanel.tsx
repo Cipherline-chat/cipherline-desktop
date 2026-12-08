@@ -38,6 +38,8 @@ import { hashSeed } from '../utils/easterEggs';
 import { StatusLine } from './StatusLine';
 import { statusLineModel } from '../utils/customStatus';
 import '../styles/home-deck.css';
+import { t, intlLocale } from '../i18n';
+import { homePill, resolveBadge, type BadgeState, type HomePill, type NotifMode } from '../utils/unreadBadges';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -86,6 +88,14 @@ interface HomePanelProps {
      *  utils/unreadBadges). Passed in rather than recomputed so the deck and
      *  the rail can never disagree about what a server owes you. */
     serverBadges?: Record<string, { unread: number; mentions: number }>;
+    /** server_id → exactly what that server's rail tile draws (Dashboard's
+     *  serverRailTileBadges: each channel weighed in its own level). The deck's
+     *  server pills use this so a server the rail shows grey or nothing for
+     *  looks the same here. Absent → the raw serverBadges totals, loud. */
+    serverTileBadges?: Record<string, BadgeState>;
+    /** A conversation's effective notification mode (mute folded in as
+     *  'none'), the same one its rail tile uses. Absent → 'all'. */
+    conversationMode?: (conversationId: string) => NotifMode;
     /** server_id → ms epoch of the newest message in any of its channels. The
      *  server-side counterpart to lastActivityAt; see Dashboard. */
     serverLastActivityAt?: Record<string, number>;
@@ -162,10 +172,10 @@ function idToHue(id: string): number {
 // Mirrors useUserStatus / StatusPicker so the deck can't drift from the rest of
 // the app. The dot itself (colour + the phone icon) is HomeStatusDot.
 const STATUS_LABEL: Record<string, string> = {
-    online: 'Online',
-    away: 'Idle',
-    dnd: 'Do Not Disturb',
-    offline: 'Offline',
+    get online() { return t('Online'); },
+    get away() { return t('Idle'); },
+    get dnd() { return t('Do Not Disturb'); },
+    get offline() { return t('Offline'); },
 };
 
 // ── Pin card ───────────────────────────────────────────────────────────────────
@@ -178,7 +188,7 @@ type ResolvedPin =
 
 /** A pin's display name — the card title, and what reorder announcements say. */
 function resolvedPinName(entry: ResolvedPin): string {
-    return entry.kind === 'conversation' ? (entry.conv.title || 'Chat')
+    return entry.kind === 'conversation' ? (entry.conv.title || t('Chat'))
         : entry.kind === 'server' ? entry.server.name
         : entry.channel.name;
 }
@@ -191,8 +201,8 @@ type RecentItem = {
     attention: number;
     /** ms epoch of the newest known activity; 0 when nothing is cached. */
     activity: number;
-    unread: number;
-    mention: number;
+    /** What the card's count draws (utils/unreadBadges.homePill); null = none. */
+    pill: HomePill | null;
 } & (
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt
     | { kind: 'conversation'; conv: any }
@@ -236,14 +246,26 @@ const HomeEmpty: React.FC<{ glyph: 'check' | 'moon' | 'person'; title: string; s
     </div>
 );
 
+/** A card's count, drawn the way its rail tile would (utils/unreadBadges.homePill):
+ *  the red "named you" pill for a mention, the counted lume pill for a source
+ *  that pings, the grey dot (no number, like the rail's quiet badge) for an
+ *  @mentions-only source. Nothing for null. */
+const HomeCountPill: React.FC<{ pill: HomePill | null }> = ({ pill }) => {
+    if (!pill) return null;
+    if (pill.style === 'quiet') return <span className="hd-pill hd-pill--quiet" role="img" aria-label={t('Unread')} />;
+    return <span className={`hd-pill${pill.style === 'named' ? ' hd-pill--named' : ''}`}>{pill.count}</span>;
+};
+
+/** Ranking weight: a mention first, then anything new (loud or quiet), then nothing. */
+const pillAttention = (pill: HomePill | null): number => (pill?.style === 'named' ? 2 : pill ? 1 : 0);
+
 const PinCard: React.FC<{
     entry: ResolvedPin;
     /** Resolved by the parent (see convAvatarId) so a pinned DM uses the same
      *  freshest-source-wins lookup every other row on the deck does. */
     avatarId?: string | null;
     token: string | null;
-    unread: number;
-    mention: number;
+    pill: HomePill | null;
     /** True only for a `channel`-kind pin whose channel is the voice channel
      *  this client is ALREADY connected to (resolvePinnedChannelAction ===
      *  'navigate'). Clicking still does something honest (onOpen navigates
@@ -254,7 +276,7 @@ const PinCard: React.FC<{
     onUnpin: () => void;
     /** Reorder wiring from HomePinsGrid (absent for a plain card). */
     dnd?: PinDnd;
-}> = ({ entry, avatarId, token, unread, mention, inCall, onOpen, onUnpin, dnd }) => {
+}> = ({ entry, avatarId, token, pill, inCall, onOpen, onUnpin, dnd }) => {
     const name = resolvedPinName(entry);
     const sub = entry.kind === 'conversation'
         ? (entry.conv.type === 'group' ? 'Group' : 'Direct message')
@@ -310,17 +332,13 @@ const PinCard: React.FC<{
                 <span className="hd-cardsub">{sub}</span>
             </span>
 
-            {(mention > 0 || unread > 0) && (
-                <span className={`hd-pill${mention > 0 ? ' hd-pill--named' : ''}`}>
-                    {mention > 0 ? mention : unread}
-                </span>
-            )}
+            <HomeCountPill pill={pill} />
 
             <button
                 className="hd-unpin"
                 onClick={e => { e.stopPropagation(); onUnpin(); }}
-                aria-label={`Unpin ${name}`}
-                title="Unpin"
+                aria-label={t('Unpin {name}', { name })}
+                title={t('Unpin')}
             >
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                      strokeWidth="3" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
@@ -395,10 +413,10 @@ const AddPinCard: React.FC<{
                 className="hd-addcard"
                 onClick={() => setOpen(v => !v)}
                 style={{ width: '100%', height: '100%', minHeight: 48 }}
-                aria-label="Pin something to home"
+                aria-label={t('Pin something to home')}
             >
                 <span style={{ fontSize: 15, lineHeight: 1 }}>+</span>
-                <span>Pin something</span>
+                <span>{t('Pin something')}</span>
             </button>
 
             <AnimatePresence>
@@ -428,7 +446,7 @@ const AddPinCard: React.FC<{
                                 ref={inputRef}
                                 value={search}
                                 onChange={e => setSearch(e.target.value)}
-                                placeholder="Search servers, chats & channels…"
+                                placeholder={t('Search servers, chats & channels…')}
                                 style={{
                                     width: '100%', borderRadius: 'var(--cl-r-sm)', padding: '8px 10px',
                                     fontSize: 13, boxSizing: 'border-box',
@@ -439,12 +457,12 @@ const AddPinCard: React.FC<{
                         <div style={{ maxHeight: 240, overflowY: 'auto', padding: '0 6px 8px' }}>
                             {!hasResults && (
                                 <div style={{ padding: '10px 6px', color: 'var(--cl-faint)', fontSize: 12.5, textAlign: 'center' }}>
-                                    {search ? noMatchLine : 'Start typing to search'}
+                                    {search ? noMatchLine : t('Start typing to search')}
                                 </div>
                             )}
                             {matchingServers.length > 0 && (
                                 <>
-                                    <div style={{ padding: '6px 6px 2px', fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--cl-faint)' }}>Servers</div>
+                                    <div style={{ padding: '6px 6px 2px', fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--cl-faint)' }}>{t('Servers')}</div>
                                     {matchingServers.map(sv => (
                                         <button
                                             key={sv.server_id}
@@ -479,7 +497,7 @@ const AddPinCard: React.FC<{
                             )}
                             {matchingConvs.length > 0 && (
                                 <>
-                                    <div style={{ padding: '6px 6px 2px', fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--cl-faint)' }}>Chats</div>
+                                    <div style={{ padding: '6px 6px 2px', fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--cl-faint)' }}>{t('Chats')}</div>
                                     {matchingConvs.map(conv => (
                                         <button
                                             key={conv.conversation_id}
@@ -505,7 +523,7 @@ const AddPinCard: React.FC<{
                                                 />
                                             </div>
                                             <span style={{ fontSize: 13, color: 'var(--cl-text)', fontFamily: 'var(--cl-font-body)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                                {conv.title || 'Chat'}
+                                                {conv.title || t('Chat')}
                                             </span>
                                         </button>
                                     ))}
@@ -513,7 +531,7 @@ const AddPinCard: React.FC<{
                             )}
                             {matchingChannels.length > 0 && (
                                 <>
-                                    <div style={{ padding: '8px 6px 2px', fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--cl-faint)' }}>Channels</div>
+                                    <div style={{ padding: '8px 6px 2px', fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--cl-faint)' }}>{t('Channels')}</div>
                                     {matchingChannels.map(ch => {
                                         const srv = servers.find(s => s.server_id === ch.server_id);
                                         return (
@@ -563,7 +581,7 @@ export const HomePanel: React.FC<HomePanelProps> = ({
     conversations, unreadCounts, mentionCounts, lastActivityAt, presence,
     friends,
     servers, serverChannels, voiceParticipants, huddleCalls, serverMemberAvatarMaps, voiceUserNames, voiceUserAvatarIds,
-    serverBadges, serverLastActivityAt, pinnedItems, friendStatuses, localCallSession, inAnyCall,
+    serverBadges, serverTileBadges, conversationMode, serverLastActivityAt, pinnedItems, friendStatuses, localCallSession, inAnyCall,
     myStatus = 'online', gaming = false, isPro = false, canPlayGame, onPlayGame,
     onSelectConversation, onJoinVoiceChannel, onJoinHuddleCall, onSelectServer, onOpenChannel,
     onPin, onUnpin, onReorderPins, onOpenStorage,
@@ -631,7 +649,7 @@ export const HomePanel: React.FC<HomePanelProps> = ({
 
     // Greeting
     const hour = new Date().getHours();
-    const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+    const greeting = hour < 12 ? t('Good morning') : hour < 18 ? t('Good afternoon') : t('Good evening');
     const firstName = displayName.split(' ')[0] || displayName;
 
     // ── Avatar resolution ─────────────────────────────────────────────────────
@@ -747,24 +765,34 @@ export const HomePanel: React.FC<HomePanelProps> = ({
     // their unread/mention rollup is the rail's own badge object, and their
     // clock is the newest activity across their channels (serverLastActivityAt,
     // derived in Dashboard from the same cached channel messages).
+    // One resolver per kind, shared by every card on the deck (Pick back up,
+    // What you missed, pins), so none of them can disagree with the rail.
+    const convPill = useCallback((id: string): HomePill | null => {
+        const mention = mentionCounts[id] || 0;
+        return homePill(resolveBadge(unreadCounts[id] || 0, mention, conversationMode?.(id) ?? 'all'), mention);
+    }, [unreadCounts, mentionCounts, conversationMode]);
+    const serverPill = useCallback((serverId: string): HomePill | null => {
+        const raw = serverBadges?.[serverId];
+        const tile = serverTileBadges ? serverTileBadges[serverId] : resolveBadge(raw?.unread ?? 0, raw?.mentions ?? 0);
+        return homePill(tile, raw?.mentions ?? 0);
+    }, [serverBadges, serverTileBadges]);
+
     const recentItems = useMemo<RecentItem[]>(() => {
         const convItems: RecentItem[] = conversations.map(c => {
-            const mention = mentionCounts[c.conversation_id] || 0;
-            const unread = unreadCounts[c.conversation_id] || 0;
+            const pill = convPill(c.conversation_id);
             return {
-                key: `conv-${c.conversation_id}`, kind: 'conversation', conv: c, unread, mention,
-                attention: (mention > 0 ? 2 : 0) + (unread > 0 ? 1 : 0),
+                key: `conv-${c.conversation_id}`, kind: 'conversation', conv: c, pill,
+                attention: pillAttention(pill),
                 activity: lastActivityAt?.[c.conversation_id]
                     ?? new Date(c.updated_at || c.created_at || 0).getTime(),
             };
         });
 
         const serverItems: RecentItem[] = servers.map(srv => {
-            const mention = serverBadges?.[srv.server_id]?.mentions ?? 0;
-            const unread = serverBadges?.[srv.server_id]?.unread ?? 0;
+            const pill = serverPill(srv.server_id);
             return {
-                key: `srv-${srv.server_id}`, kind: 'server', server: srv, unread, mention,
-                attention: (mention > 0 ? 2 : 0) + (unread > 0 ? 1 : 0),
+                key: `srv-${srv.server_id}`, kind: 'server', server: srv, pill,
+                attention: pillAttention(pill),
                 activity: serverLastActivityAt?.[srv.server_id] ?? 0,
             };
         });
@@ -772,14 +800,16 @@ export const HomePanel: React.FC<HomePanelProps> = ({
         // Reserved-slot merge — see utils/homeRecents for why a straight top-N
         // of the union quietly drops every server.
         return pickRecent(convItems, serverItems);
-    }, [conversations, servers, serverBadges, serverLastActivityAt, unreadCounts, mentionCounts, lastActivityAt]);
+    }, [conversations, servers, serverLastActivityAt, lastActivityAt, convPill, serverPill]);
 
     // ── What you missed ───────────────────────────────────────────────────────
     // Only conversations that actually need you, mentions first. This is the
     // one section that should empty out as you deal with it.
     const missedConvs = useMemo(() => {
         return conversations
-            .filter(c => (unreadCounts[c.conversation_id] || 0) > 0 || (mentionCounts[c.conversation_id] || 0) > 0)
+            // What its rail tile would show: a muted conversation's (or one set
+            // to nothing) plain unread doesn't "need you", its @mention does.
+            .filter(c => convPill(c.conversation_id) !== null)
             .sort((a, b) => {
                 const m = (mentionCounts[b.conversation_id] || 0 ? 1 : 0) - (mentionCounts[a.conversation_id] || 0 ? 1 : 0);
                 if (m !== 0) return m;
@@ -788,11 +818,13 @@ export const HomePanel: React.FC<HomePanelProps> = ({
                 return bt - at;
             })
             .slice(0, 6);
-    }, [conversations, unreadCounts, mentionCounts, lastActivityAt]);
+    }, [conversations, mentionCounts, lastActivityAt, convPill]);
 
+    // Same membership as the list above: a conversation whose rail tile shows
+    // nothing (muted, or set to nothing, with no mention) isn't waiting for you.
     const totalMissed = useMemo(
-        () => conversations.reduce((n, c) => n + (unreadCounts[c.conversation_id] || 0), 0),
-        [conversations, unreadCounts],
+        () => conversations.reduce((n, c) => n + (convPill(c.conversation_id) ? (unreadCounts[c.conversation_id] || 0) : 0), 0),
+        [conversations, unreadCounts, convPill],
     );
 
     // ── Friend activity ───────────────────────────────────────────────────────
@@ -828,11 +860,11 @@ export const HomePanel: React.FC<HomePanelProps> = ({
     const lastBackupMs = backupState.lastBackupMs;
     const lastBackupLabel = useMemo(() => {
         const ms = lastBackupMs;
-        if (!ms) return 'no backup yet';
+        if (!ms) return t('no backup yet');
         const mins = Math.floor((Date.now() - ms) / 60_000);
-        if (mins < 60) return `backed up ${Math.max(1, mins)}m ago`;
-        if (mins < 60 * 24) return `backed up ${Math.floor(mins / 60)}h ago`;
-        return `backed up ${Math.floor(mins / 1440)}d ago`;
+        if (mins < 60) return t('backed up {max}m ago', { max: Math.max(1, mins) });
+        if (mins < 60 * 24) return t('backed up {floor}h ago', { floor: Math.floor(mins / 60) });
+        return t('backed up {floor}d ago', { floor: Math.floor(mins / 1440) });
     }, [lastBackupMs]);
 
     const friendActivity = useMemo(() => {
@@ -956,7 +988,7 @@ export const HomePanel: React.FC<HomePanelProps> = ({
                             animate={{ opacity: 1 }}
                             transition={{ duration: 0.4 }}
                         >
-                            {new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
+                            {new Date().toLocaleDateString(intlLocale(), { weekday: 'long', month: 'long', day: 'numeric' })}
                         </motion.span>
                         <motion.h1
                             data-ob-anchor="home-greeting"
@@ -973,10 +1005,10 @@ export const HomePanel: React.FC<HomePanelProps> = ({
                             transition={{ duration: 0.4, delay: 0.14 }}
                         >
                             {activeCalls.length > 0
-                                ? `${activeCalls.length} active call${activeCalls.length > 1 ? 's' : ''} right now`
-                                : hasMentions ? 'You were mentioned while you were gone.'
-                                : hasUnreads ? 'Some threads moved while you were gone.'
-                                : 'Quiet since you left.'}
+                                ? t('{count, plural, one {# active call right now} other {# active calls right now}}', { count: activeCalls.length })
+                                : hasMentions ? t('You were mentioned while you were gone.')
+                                : hasUnreads ? t('Some threads moved while you were gone.')
+                                : t('Quiet since you left.')}
                         </motion.p>
                     </div>
 
@@ -1021,10 +1053,9 @@ export const HomePanel: React.FC<HomePanelProps> = ({
                             <h2 className="hd-attntitle">{backupNudge.title}</h2>
                             <p className="hd-attnbody">{backupNudge.body}</p>
                             <div className="hd-acts">
-                                <button className="hd-btn" onClick={onOpenStorage}>{backupNudge.cta ?? 'Back up now'}</button>
+                                <button className="hd-btn" onClick={onOpenStorage}>{backupNudge.cta ?? t('Back up now')}</button>
                                 <button className="hd-btn hd-btn--link" onClick={muteBackupNudge}>
-                                    Don&apos;t show again
-                                </button>
+                                    {t('Don\'t show again')}</button>
                             </div>
                         </section>
                     )}
@@ -1052,7 +1083,7 @@ export const HomePanel: React.FC<HomePanelProps> = ({
                                     <path d="M9 4h6l-1 6 4 3v2H6v-2l4-3-1-6zM12 15v5" />
                                 </svg>
                             </span>
-                            <h2>Pinned</h2>
+                            <h2>{t('Pinned')}</h2>
                         </div>
                         <HomePinsGrid
                             pins={resolvedPins}
@@ -1079,8 +1110,7 @@ export const HomePanel: React.FC<HomePanelProps> = ({
                                     entry={p}
                                     avatarId={p.kind === 'conversation' ? convAvatarId(p.conv) : null}
                                     token={token}
-                                    unread={p.kind === 'conversation' ? (unreadCounts[p.conv.conversation_id] || 0) : 0}
-                                    mention={p.kind === 'conversation' ? (mentionCounts[p.conv.conversation_id] || 0) : 0}
+                                    pill={p.kind === 'conversation' ? convPill(p.conv.conversation_id) : null}
                                     inCall={p.kind === 'channel' && p.channel.kind === 'voice' && channelAction === 'navigate'}
                                     onOpen={() => {
                                         if (p.kind === 'conversation') {
@@ -1127,17 +1157,17 @@ export const HomePanel: React.FC<HomePanelProps> = ({
                                     <path d="M12 8v4l3 2" /><circle cx="12" cy="12" r="9" />
                                 </svg>
                             </span>
-                            <h2>While you were away</h2>
+                            <h2>{t('While you were away')}</h2>
                             {missedConvs.length > 0 && (
-                                <span className="hd-count">{totalMissed} new</span>
+                                <span className="hd-count">{t('{totalMissed} new', { totalMissed })}</span>
                             )}
                         </div>
 
                         {missedConvs.length === 0 ? (
                             <HomeEmpty
                                 glyph="check"
-                                title="You're all caught up"
-                                sub="No unread messages in your DMs or groups."
+                                title={t('You\'re all caught up')}
+                                sub={t('No unread messages in your DMs or groups.')}
                             />
                         ) : (
                             <div className="hd-rows">
@@ -1171,16 +1201,14 @@ export const HomePanel: React.FC<HomePanelProps> = ({
                                             <span className="hd-body">
                                                 <span className="hd-top">
                                                     <span className="hd-name">{conv.title}</span>
-                                                    {mention > 0 && <span className="hd-tag">named you</span>}
+                                                    {mention > 0 && <span className="hd-tag">{t('named you')}</span>}
                                                     <span className="hd-time">{relativeTime(conv.updated_at)}</span>
                                                 </span>
                                                 <span className="hd-sub hd-sub--quiet">
-                                                    <span>{unread} new message{unread === 1 ? '' : 's'}</span>
+                                                    <span>{t('{unread, plural, one {# new message} other {# new messages}}', { unread })}</span>
                                                 </span>
                                             </span>
-                                            <span className={`hd-pill${mention > 0 ? ' hd-pill--named' : ''}`}>
-                                                {mention > 0 ? mention : unread}
-                                            </span>
+                                            <HomeCountPill pill={convPill(conv.conversation_id)} />
                                         </button>
                                     );
                                 })}
@@ -1199,11 +1227,10 @@ export const HomePanel: React.FC<HomePanelProps> = ({
                                     <path d="M19 19v-1.5a3.5 3.5 0 0 0-2.6-3.4M15 4.6a3.5 3.5 0 0 1 0 6.8" />
                                 </svg>
                             </span>
-                            <h2>Friends</h2>
+                            <h2>{t('Friends')}</h2>
                             {friendActivity.total > 0 && (
                                 <span className="hd-count">
-                                    {friendActivity.online.length} of {friendActivity.total} on
-                                </span>
+                                    {t('{count} of {total} on', { count: friendActivity.online.length, total: friendActivity.total })}</span>
                             )}
                         </div>
 
@@ -1211,14 +1238,14 @@ export const HomePanel: React.FC<HomePanelProps> = ({
                             friendActivity.total === 0 ? (
                                 <HomeEmpty
                                     glyph="person"
-                                    title="No friends here yet"
-                                    sub="Add a friend to see when they're around."
+                                    title={t('No friends here yet')}
+                                    sub={t('Add a friend to see when they\'re around.')}
                                 />
                             ) : (
                                 <HomeEmpty
                                     glyph="moon"
-                                    title="Nobody's around"
-                                    sub="Friends show up here when they come online."
+                                    title={t('Nobody\'s around')}
+                                    sub={t('Friends show up here when they come online.')}
                                 />
                             )
                         ) : (
@@ -1297,8 +1324,8 @@ export const HomePanel: React.FC<HomePanelProps> = ({
                                                         className="hd-live"
                                                         title={
                                                             withOthers.length > 0
-                                                                ? `In ${friendCall.channel.name} · ${friendCall.server.name} with ${labelVoiceUsers(withOthers, voiceUserNames).join(', ')}`
-                                                                : `In ${friendCall.channel.name} · ${friendCall.server.name}`
+                                                                ? t('In {channelName} · {serverName} with {withOthers}', { channelName: friendCall.channel.name, serverName: friendCall.server.name, withOthers: labelVoiceUsers(withOthers, voiceUserNames).join(', ') })
+                                                                : t('In {channelName} · {serverName}', { channelName: friendCall.channel.name, serverName: friendCall.server.name })
                                                         }
                                                     >
                                                         {callRoster && (
@@ -1320,8 +1347,7 @@ export const HomePanel: React.FC<HomePanelProps> = ({
                                                                 )}
                                                             </span>
                                                         )}
-                                                        in call
-                                                    </span>
+                                                        {t('in call')}</span>
                                                 )}
                                             </button>
                                         );
@@ -1329,9 +1355,9 @@ export const HomePanel: React.FC<HomePanelProps> = ({
                                 </div>
                                 {(friendActivity.offlineCount > 0 || friendActivity.online.length > 6) && (
                                     <p className="hd-more">
-                                        {friendActivity.online.length > 6 && `${friendActivity.online.length - 6} more online`}
+                                        {friendActivity.online.length > 6 && t('{value} more online', { value: friendActivity.online.length - 6 })}
                                         {friendActivity.online.length > 6 && friendActivity.offlineCount > 0 && ' · '}
-                                        {friendActivity.offlineCount > 0 && `${friendActivity.offlineCount} offline`}
+                                        {friendActivity.offlineCount > 0 && t('{offlineCount} offline', { offlineCount: friendActivity.offlineCount })}
                                     </p>
                                 )}
                             </>
@@ -1348,7 +1374,7 @@ export const HomePanel: React.FC<HomePanelProps> = ({
                                         <path d="M3 12a9 9 0 1 0 3-6.7M3 4v4h4" />
                                     </svg>
                                 </span>
-                                <h2>Pick back up</h2>
+                                <h2>{t('Pick back up')}</h2>
                             </div>
                             <div className="hd-cards">
                                 {recentItems.map(item => item.kind === 'server' ? (
@@ -1376,14 +1402,10 @@ export const HomePanel: React.FC<HomePanelProps> = ({
                                             <span className="hd-cardsub">
                                                 {item.activity
                                                     ? relativeTime(new Date(item.activity).toISOString())
-                                                    : 'Server'}
+                                                    : t('Server')}
                                             </span>
                                         </span>
-                                        {(item.mention > 0 || item.unread > 0) && (
-                                            <span className={`hd-pill${item.mention > 0 ? ' hd-pill--named' : ''}`}>
-                                                {item.mention > 0 ? item.mention : item.unread}
-                                            </span>
-                                        )}
+                                        <HomeCountPill pill={item.pill} />
                                     </button>
                                 ) : (
                                     <button
@@ -1415,14 +1437,10 @@ export const HomePanel: React.FC<HomePanelProps> = ({
                                             <span className="hd-cardsub">
                                                 {relativeTime(
                                                     item.activity ? new Date(item.activity).toISOString() : null,
-                                                ) || 'no activity yet'}
+                                                ) || t('no activity yet')}
                                             </span>
                                         </span>
-                                        {(item.mention > 0 || item.unread > 0) && (
-                                            <span className={`hd-pill${item.mention > 0 ? ' hd-pill--named' : ''}`}>
-                                                {item.mention > 0 ? item.mention : item.unread}
-                                            </span>
-                                        )}
+                                        <HomeCountPill pill={item.pill} />
                                     </button>
                                 ))}
                             </div>
@@ -1435,16 +1453,15 @@ export const HomePanel: React.FC<HomePanelProps> = ({
                 <footer className="hd-floor" data-ob-anchor="home-floor">
                     <span className="hd-floor-sec">
                         <i className="hd-floor-dot" aria-hidden />
-                        End-to-end encrypted — every message, every call
-                    </span>
+                        {t('End-to-end encrypted — every message, every call')}</span>
                     <span className="hd-floor-stats">
-                        <span>{friendActivity.online.length} of {friendActivity.total} friends on</span>
+                        <span>{t('{count} of {total} friends on', { count: friendActivity.online.length, total: friendActivity.total })}</span>
                         <i aria-hidden>·</i>
-                        <span>{totalMissed > 0 ? `${totalMissed} waiting for you` : 'inbox clear'}</span>
+                        <span>{(totalMissed > 0 ? t('{totalMissed} waiting for you', { totalMissed }) : t('inbox clear'))}</span>
                         <i aria-hidden>·</i>
                         <span className={lastBackupLabel === 'no backup yet' ? 'hd-floor-warn' : ''}>{lastBackupLabel}</span>
                     </span>
-                    <span className="hd-floor-ver">v{APP_VERSION}</span>
+                    <span className="hd-floor-ver">{t('v{APP_VERSION}', { APP_VERSION })}</span>
                 </footer>
             </div>
         </div>

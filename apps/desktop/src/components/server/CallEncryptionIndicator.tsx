@@ -1,5 +1,6 @@
 import { Lock, ShieldAlert, Loader2 } from 'lucide-react';
 import { ClButton } from '../ClButton';
+import { t } from '../../i18n';
 
 /**
  * The in-call encryption status indicator — replaced the old full-width
@@ -120,8 +121,7 @@ export const CallEncryptionIndicator = ({ mode, channelName, onLeave, unencrypte
                     {warning.onReview && (
                         <div className="mt-2">
                             <ClButton variant="ghost" size="sm" fullWidth onClick={warning.onReview}>
-                                Review device
-                            </ClButton>
+                                {t('Review device')}</ClButton>
                         </div>
                     )}
                 </div>
@@ -149,10 +149,10 @@ export const CallEncryptionIndicator = ({ mode, channelName, onLeave, unencrypte
                 style={{ color: 'rgb(252,165,165)', background: 'rgba(248,113,113,.10)' }}
                 role="status"
                 aria-live="polite"
-                title={`${who} on an older version of Cipherline that cannot encrypt call media. Their audio and video reach our server unencrypted; yours stay encrypted. Ask them to update to 1.0.13 or later.`}
+                title={t('{who} not end-to-end encrypted: an older version of Cipherline that cannot encrypt call media, or media this device cannot decrypt. Anything unencrypted reaches our server in the clear; yours stays encrypted.', { who })}
             >
                 <ShieldAlert className="w-3 h-3 shrink-0 mt-[1px]" />
-                <span className="min-w-0">{who} not encrypted — on an older version</span>
+                <span className="min-w-0">{t('{who} not encrypted', { who })}</span>
             </div>
         );
     }
@@ -167,13 +167,13 @@ export const CallEncryptionIndicator = ({ mode, channelName, onLeave, unencrypte
                     background: degraded ? 'rgba(255,201,77,.10)' : 'rgba(120,255,214,.08)',
                 }}
                 title={degraded
-                    ? "This device can no longer read this channel's key changes. The call stays encrypted under the key it joined with — if this doesn't clear on its own, leave and rejoin."
-                    : 'End-to-end encrypted — the server never sees this call’s audio or video.'}
+                    ? t('This device can no longer read this channel\'s key changes. The call stays encrypted under the key it joined with — if this doesn\'t clear on its own, leave and rejoin.')
+                    : t('End-to-end encrypted — the server never sees this call’s audio or video.')}
             >
                 {degraded
                     ? <ShieldAlert className="w-3 h-3 shrink-0" />
                     : <Lock className="w-3 h-3 shrink-0" />}
-                <span>Encrypted</span>
+                <span>{t('Encrypted')}</span>
             </div>
         );
     }
@@ -202,12 +202,10 @@ export const CallEncryptionIndicator = ({ mode, channelName, onLeave, unencrypte
                     <div className="mt-2 flex flex-col gap-1.5">
                         {refusal.onReview && (
                             <ClButton variant="primary" size="sm" fullWidth onClick={refusal.onReview}>
-                                Review device
-                            </ClButton>
+                                {t('Review device')}</ClButton>
                         )}
                         <ClButton variant="danger" size="sm" fullWidth onClick={onLeave}>
-                            Leave call
-                        </ClButton>
+                            {t('Leave call')}</ClButton>
                     </div>
                 </div>
             </div>
@@ -229,7 +227,7 @@ export const CallEncryptionIndicator = ({ mode, channelName, onLeave, unencrypte
                 >
                     <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" style={{ color: 'var(--cl-lume-text)' }} />
                     <span className="text-[11.5px] text-white/70">
-                        {channelName ? 'Setting up encryption…' : 'Securing call…'}
+                        {(channelName ? t('Setting up encryption…') : t('Securing call…'))}
                     </span>
                     {onLeave && (
                         <ClButton
@@ -238,8 +236,7 @@ export const CallEncryptionIndicator = ({ mode, channelName, onLeave, unencrypte
                             onClick={onLeave}
                             className="ml-auto"
                         >
-                            Leave
-                        </ClButton>
+                            {t('Leave')}</ClButton>
                     )}
                 </div>
             </div>
@@ -261,7 +258,7 @@ export const CallEncryptionIndicator = ({ mode, channelName, onLeave, unencrypte
             >
                 <div className="flex items-center gap-2 mb-1">
                     <ShieldAlert className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--cl-glow-text)' }} />
-                    <span className="text-[12px] font-semibold text-cl-text">Still waiting for encryption keys</span>
+                    <span className="text-[12px] font-semibold text-cl-text">{t('Still waiting for encryption keys')}</span>
                 </div>
                 {/* Two different waits, two different explanations. A Calls
                     channel is waiting on a member to deliver the CHANNEL key;
@@ -274,17 +271,12 @@ export const CallEncryptionIndicator = ({ mode, channelName, onLeave, unencrypte
                     the DM/group case, which is what distinguishes them. */}
                 <p className="text-[11px] leading-relaxed text-white/60">
                     {channelName
-                        ? <>No other device in {name} has delivered the channel key yet, and there is no way
-                            to join without it — an unencrypted call is not offered. Leave and try again
-                            once another member is online.</>
-                        : <>The key for this call hasn't reached this device yet, and there is no way to
-                            join without it — an unencrypted call is not offered. Leave and call again;
-                            if it keeps happening, the other device may be offline.</>}
+                        ? <>{t('No other device in {name} has delivered the channel key yet, and there is no way to join without it — an unencrypted call is not offered. Leave and try again once another member is online.', { name })}</>
+                        : <>{t('The key for this call hasn\'t reached this device yet, and there is no way to join without it — an unencrypted call is not offered. Leave and call again; if it keeps happening, the other device may be offline.')}</>}
                 </p>
                 <div className="mt-2">
                     <ClButton variant="danger" size="sm" fullWidth onClick={onLeave}>
-                        Leave call
-                    </ClButton>
+                        {t('Leave call')}</ClButton>
                 </div>
             </div>
         </div>

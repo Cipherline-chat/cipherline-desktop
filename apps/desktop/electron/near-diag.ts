@@ -16,7 +16,7 @@
  *   prompt_shown method=password|totp / prompt_unavailable / password_result result=ok|wrong|locked|other / prompt_closed verdict=... why=...
  *   approve result=approved|cancelled|failed / refuse / cancel
  *   capabilities usable=<0|1> peer_usable=<0|1> plan=... elig= wifi= eth= unk= filt= virt= vpn= unres=
- *   lan same_subnet=<0|1> dials=<n> result=<dial result> fail=<cause>
+ *   lan same_subnet=<0|1> dials=<n> result=<dial result> fail=<cause> [shape=<why no offered address was on-link>]
  *   prepare stage=start|progress|done|failed|aborted msgs= msgs_total= atts= atts_total= left_out= bytes= ms= heap_mb=   (sender's container build; page-reported)
  *   transfer bytes= bytes_total= recs= recs_total= tries=
  *   outcome role= state= cause= code=
@@ -49,7 +49,8 @@ const words = (...w: string[]): ReadonlySet<string> => new Set(w);
 const STATES = words('idle', 'creating_session', 'awaiting_approval', 'approving', 'approved', 'peer_connected', 'negotiating', 'proving_lan', 'proof_verified', 'transferring', 'transfer_paused', 'done', 'refused', 'expired', 'cancelled', 'failed');
 /** Every `NearDiag.cause` the engine can say (`near-engine/src/state.rs`), plus `other` for anything newer. */
 export const NEAR_CAUSES = words('ok', 'declined', 'busy', 'cancelled', 'peer_cancelled', 'different_network', 'no_usable_network', 'peer_no_usable_network', 'no_answer', 'not_found', 'denied', 'firewall', 'expired', 'refused', 'failed', 'other');
-const LAN_RESULTS = words('ok', 'off_link', 'bad_offer', 'timeout', 'refused', 'blocked', 'auth', 'tls', 'io', 'listen_timeout', 'listen_blocked', 'no_offer', 'other');
+const LAN_RESULTS = words('ok', 'off_link', 'bad_offer', 'timeout', 'refused', 'blocked', 'unreachable', 'reset', 'auth', 'tls', 'io', 'listen_timeout', 'listen_blocked', 'no_offer', 'other');
+const OFFER_SHAPES = words('none', 'capped', 'other_subnet', 'not_private', 'ipv6_only', 'other');
 const ERROR_CODES = words('peer_cancelled', 'own_no_answer', 'own_no_decision', 'no_proximity', 'denied', 'busy', 'bad_answer', 'keys', 'lan_blocked', 'near_error', 'peer_error', 'helper_exited', 'internal', 'assemble', 'session_expired', 'expired', 'bad_caps', 'other');
 const SIGNALS = words('SIGTERM', 'SIGKILL', 'SIGINT', 'SIGSEGV', 'SIGABRT', 'SIGHUP', 'other');
 
@@ -66,6 +67,7 @@ const SCHEMA: Record<string, ReadonlySet<string> | 'int' | 'bool'> = {
     fail: NEAR_CAUSES,
     code: ERROR_CODES,
     plan: words('listen', 'dial', 'none'),
+    shape: OFFER_SHAPES,
     sig: SIGNALS,
     exit: 'int',
     usable: 'bool', peer_usable: 'bool', same_subnet: 'bool',
@@ -157,10 +159,11 @@ export function createNearTrail(sink: NearTrailSink): NearTrail {
                 const lanResult = closed(d.lanResult, LAN_RESULTS);
                 if (lanResult) {
                     const fail = closed(d.lanFail, NEAR_CAUSES);
-                    const k = `${lanResult}:${fail ?? ''}:${String(d.sameSubnet)}`;
+                    const shape = closed(d.offerShape, OFFER_SHAPES);
+                    const k = `${lanResult}:${fail ?? ''}:${String(d.sameSubnet)}:${shape ?? ''}`;
                     if (k !== lanKey) {
                         lanKey = k;
-                        record('lan', { same_subnet: bool(d.sameSubnet), dials: num(d.dialAttempts), result: lanResult, fail });
+                        record('lan', { same_subnet: bool(d.sameSubnet), dials: num(d.dialAttempts), result: lanResult, fail, shape });
                     }
                 }
             }

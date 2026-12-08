@@ -16,13 +16,14 @@
  */
 
 import { stripBidiControls } from './fileSafety';
+import { msg, tDynamic } from '../i18n';
 
-export const SELF_LABEL = 'You';
+export const SELF_LABEL = msg('You');
 
 /** What every self row is called: `<your name> (You)`. */
 export function selfConversationTitle(username: string): string {
     const name = (username || '').trim();
-    return name ? `${name} (${SELF_LABEL})` : SELF_LABEL;
+    return name ? `${name} (${tDynamic(SELF_LABEL)})` : tDynamic(SELF_LABEL);
 }
 
 interface ConvLike {

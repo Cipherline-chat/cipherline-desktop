@@ -9,6 +9,7 @@ import { DiscordImportProgressView } from './DiscordImportProgressView';
 import { ImportPill } from './ImportPill';
 import { importPillModel } from './importPillModel';
 import '../../../styles/dialog-server.css';
+import { t } from '../../../i18n';
 
 /**
  * The Discord import while the wizard is closed (owner 2026-11-22: "do other
@@ -31,7 +32,7 @@ export interface DiscordImportHostProps {
 const ImportJobModal: React.FC<{ onClose: () => void; onOpenServer: DiscordImportHostProps['onOpenServer'] }> = ({ onClose, onOpenServer }) => {
     const { closing, handleClose } = useModalExit(onClose, 260);
     return (
-        <ClModal open={!closing} onClose={handleClose} width={600} label="Import from Discord" cardClassName="dlg-card dlg-card--srv">
+        <ClModal open={!closing} onClose={handleClose} width={600} label={t('Import from Discord')} cardClassName="dlg-card dlg-card--srv">
             <DiscordImportProgressView
                 onClose={handleClose}
                 onOpenServer={async (id, name) => { await onOpenServer(id, name); handleClose(); }}
@@ -62,19 +63,19 @@ export const DiscordImportHost: React.FC<DiscordImportHostProps> = ({ onOpenServ
             ].filter(Boolean);
             toast.push({
                 kind: 'error',
-                title: j.kind === 'copy' ? 'Copy finished — issues found' : 'Import finished — issues found',
-                message: parts.join(' ') || 'Some messages couldn’t be copied.',
+                title: j.kind === 'copy' ? t('Copy finished — issues found') : t('Import finished — issues found'),
+                message: parts.join(' ') || t('Some messages couldn’t be copied.'),
                 durationMs: 0,
-                action: { label: issues.retryable.length ? 'Review and retry' : 'See the report', onClick: () => setOpen(true) },
+                action: { label: issues.retryable.length ? t('Review and retry') : t('See the report'), onClick: () => setOpen(true) },
             });
             return;
         }
         toast.push({
             kind: ok ? 'success' : 'warning',
-            title: ok ? (j.kind === 'copy' ? 'Messages copied' : 'Import finished') : 'Import stopped',
-            message: ok ? (j.kind === 'copy' ? `Discord messages are in ${j.serverName}.` : `${j.serverName} is ready.`) : `Copying messages into ${j.serverName} stopped. What was copied is kept.`,
+            title: ok ? (j.kind === 'copy' ? t('Messages copied') : t('Import finished')) : t('Import stopped'),
+            message: ok ? (j.kind === 'copy' ? t('Discord messages are in {serverName}.', { serverName: j.serverName }) : t('{serverName} is ready.', { serverName: j.serverName })) : t('Copying messages into {serverName} stopped. What was copied is kept.', { serverName: j.serverName }),
             durationMs: 12_000,
-            action: { label: 'See the report', onClick: () => setOpen(true) },
+            action: { label: t('See the report'), onClick: () => setOpen(true) },
         });
     }), [toast]);
 
@@ -99,7 +100,7 @@ export const DiscordImportHost: React.FC<DiscordImportHostProps> = ({ onOpenServ
                 <ImportPill
                     model={importPillModel(job, importJobIssues(job))}
                     onClick={() => setOpen(true)}
-                    title={job.guildName ? `From the Discord server ${job.guildName}` : undefined}
+                    title={job.guildName ? t('From the Discord server {guildName}', { guildName: job.guildName }) : undefined}
                 />
             )}
             {open && <ImportJobModal onClose={close} onOpenServer={onOpenServer} />}

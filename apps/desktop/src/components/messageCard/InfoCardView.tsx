@@ -11,6 +11,7 @@ import { MessageCard } from './MessageCard';
 import { cardModeFor, resolveCard } from '../../utils/cardStyle/cardStyleReact';
 import { readMessageStylesMode } from '../../hooks/useCardStylePrefs';
 import '../../styles/mod-build3b.css';
+import { t } from '../../i18n';
 
 /** Where a role-menu button's menu lives: the server the card was posted in. Without it (or a host callback) the button is disabled. */
 export interface CardServerHost { serverId: string; token: string | null; roleName?: (roleId: string) => string | undefined }
@@ -41,7 +42,7 @@ export const InfoCardView: React.FC<{
         return (
             <div className="icard is-bad" data-testid={testId ?? 'icard'} data-fallback="true">
                 <p className="icard-body">{plan.text}</p>
-                <p className="icard-note">This card could not be shown in full.</p>
+                <p className="icard-note">{t('This card could not be shown in full.')}</p>
             </div>
         );
     }
@@ -103,11 +104,10 @@ const CardImage: React.FC<{ image: EmbedImage; serverId?: string }> = ({ image, 
     if (failed) {
         return (
             <p className="icard-img-note" role="status" data-testid="icard-img-failed">
-                <ImageOff size={14} aria-hidden="true" /> The picture could not be shown.
-            </p>
+                <ImageOff size={14} aria-hidden="true" /> {' '}{t('The picture could not be shown.')}</p>
         );
     }
-    if (!url) return <div className="icard-img icard-img--loading" style={{ aspectRatio: ratio, width: `min(100%, ${image.width}px)` }} role="status" aria-label="Loading the picture" data-testid="icard-img-loading" />;
+    if (!url) return <div className="icard-img icard-img--loading" style={{ aspectRatio: ratio, width: `min(100%, ${image.width}px)` }} role="status" aria-label={t('Loading the picture')} data-testid="icard-img-loading" />;
     const key = image.attachment_id ? `embed-thumb:${image.attachment_id}` : `card-inline:${(image.inline_b64 ?? '').slice(0, 48)}`;
     return <CardPictureFrame url={url} width={image.width} height={image.height} cacheKey={key} serverId={serverId} />;
 };

@@ -78,12 +78,12 @@ describe('SafetyRecovery', () => {
     it('lists snapshots, deleted channels (kept 7 days, with messages) and anti-nuke trips', async () => {
         routes(); await mount();
         expect(document.querySelector('[data-testid="snapshot-row"]')!.textContent).toContain('Before a risky action');
-        expect(document.querySelector('[data-testid="snapshot-row"]')!.textContent).toContain('7 channels, 4 roles');
+        expect(document.querySelector('[data-testid="snapshot-row"]')!.textContent!.replace(/\s+/g, ' ')).toContain('7 channels, 4 roles');
         expect(document.querySelector('[data-testid="deleted-channel"]')!.textContent).toContain('#announcements');
         expect(document.querySelector('[data-testid="deleted-channel"]')!.textContent).toContain('120 messages kept');
         const ev = document.querySelector('[data-testid="antinuke-event"]')!;
-        expect(ev.textContent).toContain('Mal went over the limit for deleting channels');
-        expect(ev.textContent).toContain('2 roles removed');
+        expect(ev.textContent!.replace(/\s+/g, ' ')).toContain('Mal went over the limit for deleting channels');
+        expect(ev.textContent!.replace(/\s+/g, ' ')).toContain('2 roles removed');
         expect(document.body.textContent).toMatch(/Never messages/);
     });
 
@@ -205,13 +205,20 @@ describe('SafetyHost (banner, waiting requests, moderator pokes)', () => {
         expect(waitingStore.get()).toEqual([]);
     });
 
-    it('a decline is a toast; moderator pokes are toasts (a raid is the host\'s card, not a toast); a settings poke is silent', async () => {
+    it('a decline is a toast AND stays as a turned-down request (audit 2026-12-07); moderator pokes are toasts (a raid is the host\'s card); a settings poke is silent', async () => {
         waitingStore.reset();
         const REQ = '00000000-0000-4000-8000-0000000000a2';
-        get.mockImplementation(async (url: string) => (url.endsWith('/join-requests/mine') ? { data: [{ id: REQ, server_id: SID, server_name: 'Cool Club', status: 'pending' }] } : { data: { lockdown: { active: false } } }));
+        let status = 'pending';
+        get.mockImplementation(async (url: string) => (url.endsWith('/join-requests/mine')
+            ? { data: [{ id: REQ, server_id: SID, server_name: 'Cool Club', status, ...(status === 'denied' ? { decided_at: new Date().toISOString() } : {}) }] }
+            : { data: { lockdown: { active: false } } }));
         await mountHost();
+        status = 'denied';
         await act(async () => { window.dispatchEvent(new CustomEvent(JOIN_DECISION_EVENT, { detail: { server_id: SID, request_id: REQ, decision: 'denied' } })); });
-        expect(push).toHaveBeenCalledWith({ kind: 'error', message: 'Your request to join Cool Club was declined.' });
+        await settle();
+        expect(push).toHaveBeenCalledWith({ kind: 'info', message: 'Cool Club didn’t accept your request this time' });
+        // Not gone: the rail draws a turned-down tile and the invite card / join dialog say so, even for someone who missed the toast.
+        expect(waitingStore.get()).toEqual([expect.objectContaining({ id: REQ, serverId: SID, status: 'denied' })]);
         push.mockClear();
         // A raid is shown by LockdownDialogHost as a card with "Open Mod mode" / "Lock down" (LockdownSheet.render.test.ts), so no toast here.
         await act(async () => { window.dispatchEvent(new CustomEvent(SAFETY_ALERT_EVENT, { detail: { server_id: SID, kind: 'raid_detected' } })); });

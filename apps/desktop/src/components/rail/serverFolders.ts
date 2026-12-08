@@ -24,6 +24,7 @@
  */
 
 import type { BadgeState } from '../../utils/unreadBadges';
+import * as i18n from '../../i18n';
 
 // ── Types ────────────────────────────────────────────────────────────────
 
@@ -41,7 +42,7 @@ export const FOLDER_COLOR_VAR: Record<FolderColor, string> = {
 };
 
 export const FOLDER_COLOR_LABEL: Record<FolderColor, string> = {
-    lume: 'Aqua', glow: 'Amber', flash: 'Coral', ok: 'Green', slate: 'Slate',
+    get lume() { return i18n.t('Aqua'); }, get glow() { return i18n.t('Amber'); }, get flash() { return i18n.t('Coral'); }, get ok() { return i18n.t('Green'); }, get slate() { return i18n.t('Slate'); },
 };
 
 export const DEFAULT_FOLDER_NAME = 'Folder';
@@ -545,8 +546,9 @@ export function applyRailDrop(layout: RailLayout, action: RailDropAction, newFol
 
 /**
  * A collapsed folder's badge from its servers' already-resolved badges
- * (utils/unreadBadges.resolveBadge — mute and @mentions-only are applied per
- * server BEFORE this, so a muted server contributes only its mentions).
+ * (utils/unreadBadges.serverRailBadgeStates — mute and @mentions-only are
+ * applied per channel BEFORE this, so a muted server contributes only its
+ * mentions).
  * Any loud badge → a loud pill with the summed count; otherwise any quiet
  * badge → the quiet dot; otherwise nothing.
  */

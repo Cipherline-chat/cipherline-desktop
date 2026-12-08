@@ -42,6 +42,8 @@ interface EncryptedAvatarProps {
      *  `playing`, but held through the pauses between words so the animation
      *  does not restart on every burst of speech. Static images ignore it. */
     speaking?: boolean;
+    /** Shown in place of the silhouette when there is no picture (none set, or still loading): the person's initials. */
+    fallbackText?: string;
 }
 
 export const EncryptedAvatar: React.FC<EncryptedAvatarProps> = ({
@@ -57,6 +59,7 @@ export const EncryptedAvatar: React.FC<EncryptedAvatarProps> = ({
     animate = false,
     playing = false,
     speaking = false,
+    fallbackText,
 }) => {
     const isFriendOrSelf = useIsFriendOrSelf();
     // Privacy gate: don't fetch / display a user's profile picture to strangers
@@ -221,7 +224,9 @@ export const EncryptedAvatar: React.FC<EncryptedAvatarProps> = ({
             onClick={handleClick}
             {...prefetchHandlers}
         >
-            <User size={fallbackSize} strokeWidth={2.2} />
+            {fallbackText
+                ? <span aria-hidden="true" style={{ fontSize: Math.round(fallbackSize * 0.82), fontWeight: 800, lineHeight: 1 }}>{fallbackText}</span>
+                : <User size={fallbackSize} strokeWidth={2.2} />}
         </div>
     );
 };

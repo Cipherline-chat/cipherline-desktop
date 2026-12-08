@@ -15,7 +15,8 @@ import { isRunningPhase, useImportJob } from '../../utils/discordImport/backgrou
 import { deviceModerationDeps } from '../../utils/discordImport/moderationIo';
 import { getDiscordImportApi, type GuildImportRequest, type GuildImportResponse, type GuildPreview } from '../../utils/discordImport/types';
 import { apiUrl } from '../../utils/apiPath';
-import { BLUEPRINT_FEATURES_DESKTOP, visibleTemplates, type TemplateEntry } from '@cipherline/shared';
+import { BLUEPRINT_FEATURES_DESKTOP, type TemplateEntry } from '@cipherline/shared';
+import { pickerTemplates } from './templates/pickerTemplates';
 import type { BlueprintApi, CreateResult } from '../../utils/blueprint/blueprintApi';
 import type { ClientStepsOutcome } from '../../utils/blueprint/clientSteps';
 import { TemplateGallery, type GalleryChoice } from './templates/TemplateGallery';
@@ -28,6 +29,7 @@ import type { DiscordTemplateImportRequest, DiscordTemplatePreview } from '../..
 import { imageUploadType, imageUploadExt } from '../../utils/imageCrop';
 import { openExternalLink } from '../../utils/openExternalLink';
 import '../../styles/dialog-server.css';
+import * as i18n from '../../i18n';
 
 /**
  * "Create a Server", in the house dialog pattern (components/dialog/DialogFrame).
@@ -147,8 +149,8 @@ export const CreateServerModal: React.FC<Props> = ({
         void blueprintApi.capabilities().then((c) => { if (!off) setLive(c ? c.live.filter((t) => (BLUEPRINT_FEATURES_DESKTOP as readonly string[]).includes(t)) : []); });
         return () => { off = true; };
     }, [blueprintApi]);
-    // Hide, don't grey out (decision 10): only templates whose every feature is live here, and only once the API has answered.
-    const templates = useMemo<TemplateEntry[]>(() => (live ? visibleTemplates(live) : []), [live]);
+    // Hide, don't grey out (decision 10): only the short list (pickerTemplates), only those whose every feature is live here, and only once the API has answered.
+    const templates = useMemo<TemplateEntry[]>(() => (live ? pickerTemplates(live) : []), [live]);
     const [mode, setMode] = useState<'gallery' | 'template' | 'scratch' | 'discord' | 'discord-guild'>(
         initialTemplateId && galleryEnabled ? 'template'
             : initialMode === 'scratch' && galleryEnabled ? 'gallery'
@@ -176,7 +178,7 @@ export const CreateServerModal: React.FC<Props> = ({
             handleClose();
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (err: any) {
-            setError(err?.response?.data?.message ?? 'Failed to create server');
+            setError(err?.response?.data?.message ?? i18n.t('Failed to create server'));
         } finally {
             setLoading(false);
         }
@@ -191,13 +193,13 @@ export const CreateServerModal: React.FC<Props> = ({
         <ClModal
             open={!closing}
             onClose={handleClose}
-            width={chosenTemplate ? 920 : inGallery ? 780 : importing || importingGuild ? 600 : 440}
-            label={importingGuild ? 'Import from Discord' : importing ? 'Import a Discord template' : chosenTemplate ? `Create a server from ${chosenTemplate.title}` : 'Create a Server'}
+            width={chosenTemplate ? 920 : inGallery ? 900 : importing || importingGuild ? 600 : 440}
+            label={importingGuild ? i18n.t('Import from Discord') : importing ? i18n.t('Import a Discord template') : chosenTemplate ? i18n.t('Create a server from {chosenTemplateTitle}', { chosenTemplateTitle: chosenTemplate.title }) : i18n.t('Create a Server')}
             cardClassName="dlg-card dlg-card--srv"
         >
             {inGallery ? (
                 <>
-                    <DialogHeader icon={<Server size={18} strokeWidth={2.2} />} title="Create a Server" subtitle="Pick a starting point. Everything can be changed later." />
+                    <DialogHeader icon={<Server size={18} strokeWidth={2.2} />} title={i18n.t('Create a Server')} subtitle={i18n.t('Pick a starting point. Everything can be changed later.')} />
                     <DialogBody>
                         <TemplateGallery
                             templates={templates} mode="create" onChoose={chooseStart} canImportDiscordTemplate={canImport} canImportDiscordGuild={canImportGuild}
@@ -205,7 +207,7 @@ export const CreateServerModal: React.FC<Props> = ({
                             emptyNote={live === null ? 'Checking which templates are available…' : undefined}
                         />
                     </DialogBody>
-                    <DialogFooter hint="Free for every account."><ClButton type="button" variant="ghost" size="sm" onClick={handleClose}>Cancel</ClButton></DialogFooter>
+                    <DialogFooter hint={i18n.t('Free for every account.')}><ClButton type="button" variant="ghost" size="sm" onClick={handleClose}>{i18n.t('Cancel')}</ClButton></DialogFooter>
                 </>
             ) : chosenTemplate ? (
                 <TemplateCreate entry={chosenTemplate} api={blueprintApi!} onBack={() => setMode('gallery')} onClose={handleClose} onCreated={onCreatedFromTemplate!} />
@@ -230,20 +232,20 @@ export const CreateServerModal: React.FC<Props> = ({
                 <>
                     <DialogHeader
                         icon={<Server size={18} strokeWidth={2.2} />}
-                        title="Create a Server"
-                        subtitle="Invite-only. Share an invite link after you create it."
+                        title={i18n.t('Create a Server')}
+                        subtitle={i18n.t('Invite-only. Share an invite link after you create it.')}
                     />
                     <DialogForm onSubmit={handleSubmit}>
                         <DialogBody>
                             <DialogStack>
-                                <DialogField label="Server name" htmlFor={nameId} aside={nameCounter(name, SERVER_NAME_MAX_GRAPHEMES)} help={serverNameDraftError(name) ?? 'Emoji, symbols and any letters work - paste what you like'}>
+                                <DialogField label={i18n.t('Server name')} htmlFor={nameId} aside={nameCounter(name, SERVER_NAME_MAX_GRAPHEMES)} help={serverNameDraftError(name) ?? 'Emoji, symbols and any letters work - paste what you like'}>
                                     <ClInput
                                         id={nameId}
                                         autoFocus
                                         autoComplete="off"
                                         value={name}
                                         onChange={e => { setName(e.target.value); setError(null); }}
-                                        placeholder="My Awesome Server"
+                                        placeholder={i18n.t('My Awesome Server')}
                                         maxLength={SERVER_NAME_INPUT_MAX_UNITS}
                                         aria-invalid={error || serverNameDraftError(name) ? true : undefined}
                                     />
@@ -256,8 +258,8 @@ export const CreateServerModal: React.FC<Props> = ({
                                     >
                                         <span className="dlg-choice-ico" aria-hidden="true"><Download size={16} /></span>
                                         <span className="dlg-choice-text">
-                                            <span className="dlg-choice-title">Import from a Discord template</span>
-                                            <span className="dlg-choice-sub">{DISCORD_TEMPLATE_SUB}</span>
+                                            <span className="dlg-choice-title">{i18n.t('Import from a Discord template')}</span>
+                                            <span className="dlg-choice-sub">{i18n.tDynamic(DISCORD_TEMPLATE_SUB)}</span>
                                         </span>
                                         <ChevronRight size={16} className="dlg-choice-chev" aria-hidden="true" />
                                     </button>
@@ -271,11 +273,11 @@ export const CreateServerModal: React.FC<Props> = ({
                                     >
                                         <span className="dlg-choice-ico" aria-hidden="true"><Bot size={16} /></span>
                                         <span className="dlg-choice-text">
-                                            <span className="dlg-choice-title">Import from Discord</span>
+                                            <span className="dlg-choice-title">{i18n.t('Import from Discord')}</span>
                                             <span className="dlg-choice-sub">
                                                 {importRunning && importJob
-                                                    ? `Importing ${importJob.serverName} now (${importJob.percent}%): open to see its progress`
-                                                    : DISCORD_IMPORT_SUB}
+                                                    ? i18n.t('Importing {serverName} now ({percent}%): open to see its progress', { serverName: importJob.serverName, percent: importJob.percent })
+                                                    : i18n.tDynamic(DISCORD_IMPORT_SUB)}
                                             </span>
                                         </span>
                                         <ChevronRight size={16} className="dlg-choice-chev" aria-hidden="true" />
@@ -284,11 +286,11 @@ export const CreateServerModal: React.FC<Props> = ({
                             </DialogStack>
                         </DialogBody>
                         {error && <DialogError>{error}</DialogError>}
-                        <DialogFooter hint={loading ? 'Creating your server…' : undefined}>
-                            {galleryEnabled && <ClButton type="button" variant="ghost" size="sm" onClick={() => { setMode('gallery'); setError(null); }}><ArrowLeft size={14} aria-hidden="true" style={{ marginRight: 4 }} />Back</ClButton>}
-                            <ClButton type="button" variant="ghost" size="sm" onClick={handleClose}>Cancel</ClButton>
+                        <DialogFooter hint={loading ? i18n.t('Creating your server…') : undefined}>
+                            {galleryEnabled && <ClButton type="button" variant="ghost" size="sm" onClick={() => { setMode('gallery'); setError(null); }}><ArrowLeft size={14} aria-hidden="true" style={{ marginRight: 4 }} />{i18n.t('Back')}</ClButton>}
+                            <ClButton type="button" variant="ghost" size="sm" onClick={handleClose}>{i18n.t('Cancel')}</ClButton>
                             <ClButton type="submit" size="sm" disabled={!name.trim()} className={loading ? 'dlg-busy' : undefined}>
-                                <BusyLabel busy={loading}>Create server</BusyLabel>
+                                <BusyLabel busy={loading}>{i18n.t('Create server')}</BusyLabel>
                             </ClButton>
                         </DialogFooter>
                     </DialogForm>

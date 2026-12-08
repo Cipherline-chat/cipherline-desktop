@@ -1,16 +1,17 @@
 /** Display helpers for the achievements / most-played panels (pure; kept out of the component files). */
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+import { msg, t, tDynamic } from '../../i18n';
+const MONTHS = [msg('Jan'), msg('Feb'), msg('Mar'), msg('Apr'), msg('May'), msg('Jun'), msg('Jul'), msg('Aug'), msg('Sep'), msg('Oct'), msg('Nov'), msg('Dec')];
 
 /** 'YYYY-MM' -> 'Oct 2026'. Anything malformed is shown as-is rather than guessed at. */
 export function formatUnlockMonth(m: string): string {
     const r = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(m);
-    return r ? `${MONTHS[Number(r[2]) - 1]} ${r[1]}` : m;
+    return r ? `${tDynamic(MONTHS[Number(r[2]) - 1])} ${r[1]}` : m;
 }
 
 /** 90 min -> "1.5 h"; under an hour -> "45 min". */
 export function formatPlayTime(minutes: number): string {
-    if (minutes < 60) return `${Math.max(1, Math.round(minutes))} min`;
+    if (minutes < 60) return t('{max} min', { max: Math.max(1, Math.round(minutes)) });
     const h = minutes / 60;
     return `${h < 10 ? h.toFixed(1).replace(/\.0$/, '') : Math.round(h)} h`;
 }
@@ -18,8 +19,8 @@ export function formatPlayTime(minutes: number): string {
 /** What the unlock toast says. Several unlocks that land together share ONE toast. */
 export function unlockToastText(defs: ReadonlyArray<{ name: string; description: string }>): { title: string; message: string } | null {
     if (defs.length === 0) return null;
-    if (defs.length === 1) return { title: `Achievement unlocked: ${defs[0].name}`, message: defs[0].description };
-    return { title: `${defs.length} achievements unlocked`, message: defs.map(d => d.name).join(' · ') };
+    if (defs.length === 1) return { title: t('Achievement unlocked: {name}', { name: defs[0].name }), message: defs[0].description };
+    return { title: t('{count} achievements unlocked', { count: defs.length }), message: defs.map(d => d.name).join(' · ') };
 }
 
 /** Unlocks this close together share one toast. */

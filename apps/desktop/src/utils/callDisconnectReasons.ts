@@ -1,4 +1,5 @@
 import { DisconnectReason } from 'livekit-client';
+import { t } from '../i18n';
 
 /**
  * callDisconnectReasons — maps LiveKit's DisconnectReason enum to a message
@@ -28,15 +29,15 @@ export interface DisconnectMessage {
  */
 const REASON_MESSAGES: Record<DisconnectReason, DisconnectMessage> = {
     [DisconnectReason.UNKNOWN_REASON]: {
-        title: 'Call ended',
-        message: 'The call ended.',
+        get title() { return t('Call ended'); },
+        get message() { return t('The call ended.'); },
         kind: 'info',
     },
     [DisconnectReason.CLIENT_INITIATED]: {
         // The normal "you clicked leave" path — no banner needed, callers
         // should generally skip showing anything for this one.
-        title: 'You left the call',
-        message: 'You left the call.',
+        get title() { return t('You left the call'); },
+        get message() { return t('You left the call.'); },
         kind: 'info',
     },
     [DisconnectReason.DUPLICATE_IDENTITY]: {
@@ -44,85 +45,85 @@ const REASON_MESSAGES: Record<DisconnectReason, DisconnectMessage> = {
         // dedicated call:answered_elsewhere event) — this fires if that
         // event is ever missed, so the user still gets SOME explanation
         // instead of an unexplained disconnect.
-        title: 'Answered on another device',
-        message: 'This call was answered on one of your other devices.',
+        get title() { return t('Answered on another device'); },
+        get message() { return t('This call was answered on one of your other devices.'); },
         kind: 'info',
     },
     [DisconnectReason.SERVER_SHUTDOWN]: {
-        title: 'Server restarted',
-        message: 'The call server restarted. Try rejoining in a moment.',
+        get title() { return t('Server restarted'); },
+        get message() { return t('The call server restarted. Try rejoining in a moment.'); },
         kind: 'warning',
     },
     [DisconnectReason.PARTICIPANT_REMOVED]: {
-        title: 'Removed from call',
-        message: 'You were removed from this call by a moderator.',
+        get title() { return t('Removed from call'); },
+        get message() { return t('You were removed from this call by a moderator.'); },
         kind: 'warning',
     },
     [DisconnectReason.ROOM_DELETED]: {
-        title: 'Call ended',
-        message: 'This call no longer exists.',
+        get title() { return t('Call ended'); },
+        get message() { return t('This call no longer exists.'); },
         kind: 'info',
     },
     [DisconnectReason.STATE_MISMATCH]: {
-        title: 'Connection lost',
-        message: "Your connection got out of sync and couldn't recover. Try rejoining.",
+        get title() { return t('Connection lost'); },
+        get message() { return t('Your connection got out of sync and couldn\'t recover. Try rejoining.'); },
         kind: 'error',
     },
     [DisconnectReason.JOIN_FAILURE]: {
-        title: "Couldn't join the call",
-        message: "Something went wrong joining this call. Try again.",
+        get title() { return t('Couldn\'t join the call'); },
+        get message() { return t('Something went wrong joining this call. Try again.'); },
         kind: 'error',
     },
     [DisconnectReason.MIGRATION]: {
-        title: 'Call migrating',
-        message: 'The call is moving to a different server — reconnecting automatically.',
+        get title() { return t('Call migrating'); },
+        get message() { return t('The call is moving to a different server — reconnecting automatically.'); },
         kind: 'info',
     },
     [DisconnectReason.SIGNAL_CLOSE]: {
-        title: 'Connection lost',
-        message: "Lost the connection and couldn't reconnect. Check your network and try rejoining.",
+        get title() { return t('Connection lost'); },
+        get message() { return t('Lost the connection and couldn\'t reconnect. Check your network and try rejoining.'); },
         kind: 'error',
     },
     [DisconnectReason.ROOM_CLOSED]: {
-        title: 'Call ended',
-        message: 'This call has ended.',
+        get title() { return t('Call ended'); },
+        get message() { return t('This call has ended.'); },
         kind: 'info',
     },
     [DisconnectReason.USER_UNAVAILABLE]: {
-        title: "Couldn't connect",
-        message: "You couldn't be reached for this call.",
+        get title() { return t('Couldn\'t connect'); },
+        get message() { return t('You couldn\'t be reached for this call.'); },
         kind: 'warning',
     },
     [DisconnectReason.USER_REJECTED]: {
-        title: 'Call declined',
-        message: 'The call was declined.',
+        get title() { return t('Call declined'); },
+        get message() { return t('The call was declined.'); },
         kind: 'info',
     },
     [DisconnectReason.SIP_TRUNK_FAILURE]: {
-        title: 'Call failed',
-        message: 'The call failed to connect. Try again.',
+        get title() { return t('Call failed'); },
+        get message() { return t('The call failed to connect. Try again.'); },
         kind: 'error',
     },
     [DisconnectReason.CONNECTION_TIMEOUT]: {
-        title: 'Connection timed out',
-        message: "Couldn't reconnect in time. Check your network and try rejoining.",
+        get title() { return t('Connection timed out'); },
+        get message() { return t('Couldn\'t reconnect in time. Check your network and try rejoining.'); },
         kind: 'error',
     },
     [DisconnectReason.MEDIA_FAILURE]: {
-        title: 'Media error',
-        message: 'A media error interrupted the call. Try rejoining.',
+        get title() { return t('Media error'); },
+        get message() { return t('A media error interrupted the call. Try rejoining.'); },
         kind: 'error',
     },
     [DisconnectReason.AGENT_ERROR]: {
-        title: 'Call error',
-        message: 'Something went wrong with the call.',
+        get title() { return t('Call error'); },
+        get message() { return t('Something went wrong with the call.'); },
         kind: 'error',
     },
 };
 
 const FALLBACK: DisconnectMessage = {
-    title: 'Call ended',
-    message: 'The call ended.',
+    get title() { return t('Call ended'); },
+    get message() { return t('The call ended.'); },
     kind: 'info',
 };
 

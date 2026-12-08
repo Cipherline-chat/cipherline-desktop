@@ -1,3 +1,6 @@
+import VoiceNotePlayer from './voice/VoiceNotePlayer';
+import { VoiceNoteLabel } from './voice/VoiceNoteLabel';
+import { voiceNoteOf, voicePreviewText } from '../utils/voiceNote/surfaces';
 import { outputSinkRef } from '../utils/audioOutput';
 import React from 'react';
 import {
@@ -17,6 +20,7 @@ import { safeDisplayFilename } from '../utils/fileSafety';
 import { extractYouTubeId } from '../utils/youtubeLink';
 import KlipyGifEmbed from './KlipyGifEmbed';
 import type { ReportedMessageRef } from '../utils/franking';
+import { t } from '../i18n';
 
 // URLs for the thumbnail come from utils/formatting/plainText embedUrlsOf (the
 // same rule as the chat's embeds).
@@ -127,7 +131,9 @@ const PinnedMessagesPanel: React.FC<PinnedMessagesPanelProps> = ({
     const filtered = resolvedPins.filter(({ msg }) => {
         if (!searchQuery.trim()) return true;
         const text = msg?.content?.text ?? msg?.content?.filename ?? '';
-        return messageTextMatches(text, searchQuery);
+        // A voice note is found by what it is ("voice message", its length), not only its filename.
+        const voice = voicePreviewText(msg?.content);
+        return messageTextMatches(text, searchQuery) || (voice !== null && messageTextMatches(voice, searchQuery));
     });
 
     return (
@@ -141,15 +147,15 @@ const PinnedMessagesPanel: React.FC<PinnedMessagesPanelProps> = ({
                 <div className="flex items-center gap-2 px-4 py-3 bg-cl-surface border-b border-white/[0.06] shrink-0">
                     <Pin className="w-4 h-4 shrink-0" style={{ color: 'var(--cl-lume-text)' }} />
                     <div className="flex-1 min-w-0">
-                        <p className="text-[13px] font-semibold leading-tight" style={{ color: 'var(--cl-text)' }}>Pinned Messages</p>
-                        <p className="text-[11px] leading-tight mt-0.5" style={{ color: 'var(--cl-faint)' }}>Search via the bar above</p>
+                        <p className="text-[13px] font-semibold leading-tight" style={{ color: 'var(--cl-text)' }}>{t('Pinned Messages')}</p>
+                        <p className="text-[11px] leading-tight mt-0.5" style={{ color: 'var(--cl-faint)' }}>{t('Search via the bar above')}</p>
                     </div>
                     <ClButton
                         icon
                         size="sm"
                         variant="ghost"
                         onClick={onClose}
-                        tooltip="Return to call"
+                        tooltip={t('Return to call')}
                         className="ml-auto shrink-0"
                     >
                         <X className="w-4 h-4" />
@@ -163,12 +169,11 @@ const PinnedMessagesPanel: React.FC<PinnedMessagesPanelProps> = ({
                     <div className="flex flex-col items-center justify-center py-16 text-center px-8">
                         <Pin className="w-10 h-10 mb-3" style={{ color: 'var(--cl-faint)' }} />
                         <h3 className="text-[15px] font-semibold" style={{ color: 'var(--cl-muted)' }}>
-                            {searchQuery.trim() ? 'No results' : 'No pinned messages'}
+                            {(searchQuery.trim() ? t('No results') : t('No pinned messages'))}
                         </h3>
                         {!searchQuery.trim() && (
                             <p className="text-[12px] mt-1 max-w-[220px]" style={{ color: 'var(--cl-faint)' }}>
-                                Pin an important message and it'll show up here for quick reference.
-                            </p>
+                                {t('Pin an important message and it\'ll show up here for quick reference.')}</p>
                         )}
                     </div>
                 ) : (
@@ -178,15 +183,14 @@ const PinnedMessagesPanel: React.FC<PinnedMessagesPanelProps> = ({
                             return (
                                 <div key={id} className="px-4 py-3 flex items-center gap-3 group">
                                     <span className="text-[13px] italic flex-1" style={{ color: 'var(--cl-faint)' }}>
-                                        Message no longer in local history
-                                    </span>
+                                        {t('Message no longer in local history')}</span>
                                     {canUnpin && (
                                         <ClButton
                                             icon
                                             size="sm"
                                             variant="ghost"
                                             onClick={() => onUnpin(id)}
-                                            tooltip="Unpin"
+                                            tooltip={t('Unpin')}
                                             className="dngr shrink-0"
                                         >
                                             <PinOff className="w-3.5 h-3.5" />
@@ -286,7 +290,7 @@ const PinnedMessagesPanel: React.FC<PinnedMessagesPanelProps> = ({
                                                 <div className="mt-1.5 rounded-lg overflow-hidden w-full max-w-[220px]">
                                                     <img
                                                         src={`https://img.youtube.com/vi/${firstYtId}/mqdefault.jpg`}
-                                                        alt="YouTube thumbnail"
+                                                        alt={t('YouTube thumbnail')}
                                                         className="w-full rounded-lg object-cover"
                                                         loading="lazy"
                                                     />
@@ -304,17 +308,34 @@ const PinnedMessagesPanel: React.FC<PinnedMessagesPanelProps> = ({
                                     {/* ── Attachment message ── */}
                                     {msg.content?.type === 'attachment' && (
                                         <>
-                                            {mime?.startsWith('image/') ? (
+                                            {voiceNoteOf(msg.content) ? (
+                                                /* Voice note: playable right here once it is on this device. */
+                                                objUrl ? (
+                                                    <div className="mt-1">
+                                                        <VoiceNotePlayer
+                                                            src={objUrl}
+                                                            voice={voiceNoteOf(msg.content)!}
+                                                            playerKey={id}
+                                                            variant="compact"
+                                                            own={isMe}
+                                                        />
+                                                    </div>
+                                                ) : (
+                                                    <span className="flex items-center text-[13px] text-[var(--cl-faint)] mt-0.5">
+                                                        <VoiceNoteLabel durationMs={voiceNoteOf(msg.content)!.durationMs} />
+                                                    </span>
+                                                )
+                                            ) : mime?.startsWith('image/') ? (
                                                 objUrl ? (
                                                     <img
                                                         src={objUrl}
                                                         className="max-h-32 max-w-full rounded-lg object-cover mt-1"
-                                                        alt={filename ?? 'Image'}
+                                                        alt={filename ?? t('Image')}
                                                     />
                                                 ) : (
                                                     <span className="flex items-center gap-1.5 text-[13px] text-[var(--cl-faint)] mt-0.5">
                                                         <Paperclip className="w-3.5 h-3.5 shrink-0" />
-                                                        {filename ?? 'Image'}
+                                                        {filename ?? t('Image')}
                                                     </span>
                                                 )
                                             ) : mime?.startsWith('video/') ? (
@@ -329,14 +350,14 @@ const PinnedMessagesPanel: React.FC<PinnedMessagesPanelProps> = ({
                                                 ) : (
                                                     <span className="flex items-center gap-1.5 text-[13px] text-[var(--cl-faint)] mt-0.5">
                                                         <Paperclip className="w-3.5 h-3.5 shrink-0" />
-                                                        {filename ?? 'Video'}
+                                                        {filename ?? t('Video')}
                                                     </span>
                                                 )
                                             ) : (
                                                 /* Other file types — show icon + filename */
                                                 <span className="flex items-center gap-1.5 text-[13px] text-[var(--cl-faint)] mt-0.5">
                                                     <FileTypeIcon mime={mime} filename={filename} />
-                                                    <span className="truncate">{filename ?? 'Attachment'}</span>
+                                                    <span className="truncate">{filename ?? t('Attachment')}</span>
                                                 </span>
                                             )}
                                         </>
@@ -356,8 +377,7 @@ const PinnedMessagesPanel: React.FC<PinnedMessagesPanelProps> = ({
                                     {msg.content?.type === 'server_invite' && (
                                         <span className="inline-flex items-center gap-1.5 text-[13px] text-[var(--cl-faint)] mt-0.5">
                                             <Ticket className="w-3.5 h-3.5 shrink-0" />
-                                            Server invite
-                                            {msg.content.code && (
+                                            {t('Server invite')}{msg.content.code && (
                                                 <span className="text-[11px] opacity-70 font-mono truncate" style={{ fontFamily: 'var(--cl-font-mono)' }}>
                                                     · {msg.content.code}
                                                 </span>
@@ -384,8 +404,7 @@ const PinnedMessagesPanel: React.FC<PinnedMessagesPanelProps> = ({
                                      msg.content?.type !== 'server_invite' &&
                                      msg.content?.type !== 'klipy_gif' && (
                                         <span className="text-[13px] italic text-[var(--cl-faint)] mt-0.5">
-                                            Unsupported message
-                                        </span>
+                                            {t('Unsupported message')}</span>
                                     )}
                                 </div>
 
@@ -414,7 +433,7 @@ const PinnedMessagesPanel: React.FC<PinnedMessagesPanelProps> = ({
                                         size="sm"
                                         variant="ghost"
                                         onClick={() => onJumpTo(id)}
-                                        tooltip="Jump to message"
+                                        tooltip={t('Jump to message')}
                                     >
                                         <CornerUpLeft className="w-3.5 h-3.5" />
                                     </ClButton>
@@ -430,10 +449,11 @@ const PinnedMessagesPanel: React.FC<PinnedMessagesPanelProps> = ({
                                             className="dngr"
                                             onClick={() => {
                                                 const snippet = textContent
-                                                    ?? (filename ? `[Attachment: ${filename}, sent ${ts}]` : undefined);
+                                                    ?? (voicePreviewText(msg.content) ? `[${voicePreviewText(msg.content)}, sent ${ts}]`
+                                                        : filename ? `[Attachment: ${filename}, sent ${ts}]` : undefined);
                                                 onReport(msg.sender_user_id, senderName, snippet, { content: msg.content, franking: msg.franking, sender_user_id: msg.sender_user_id, attachmentUrl: objUrl ?? null, id: msg.id });
                                             }}
-                                            tooltip="Report"
+                                            tooltip={t('Report')}
                                         >
                                             <Flag className="w-3.5 h-3.5" />
                                         </ClButton>
@@ -445,7 +465,7 @@ const PinnedMessagesPanel: React.FC<PinnedMessagesPanelProps> = ({
                                             variant="ghost"
                                             className="dngr"
                                             onClick={() => onUnpin(id)}
-                                            tooltip="Unpin"
+                                            tooltip={t('Unpin')}
                                         >
                                             <PinOff className="w-3.5 h-3.5" />
                                         </ClButton>

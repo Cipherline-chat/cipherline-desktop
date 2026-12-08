@@ -2,6 +2,7 @@ import React from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Link2 } from 'lucide-react';
 import type { ParsedAttribution } from '../../utils/signupAttribution';
+import { t } from '../../i18n';
 
 /**
  * First-launch offer: "You came here from a friend's link — use it?"
@@ -22,7 +23,7 @@ export const AttributionClipboardOffer: React.FC<{
     return (
         <motion.div
             role="region"
-            aria-label="Link found"
+            aria-label={t('Link found')}
             data-testid="attribution-clipboard-offer"
             initial={reduce ? { opacity: 0 } : { opacity: 0, y: -10 }}
             animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
@@ -37,12 +38,10 @@ export const AttributionClipboardOffer: React.FC<{
             <span style={{ color: 'var(--cl-lume-text)', marginTop: 2, flexShrink: 0 }}><Link2 size={16} /></span>
             <div style={{ flex: 1, minWidth: 0 }}>
                 <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: 'var(--cl-text)' }}>
-                    {isRef ? 'Use your friend’s invite link?' : 'Join the server you were invited to?'}
+                    {(isRef ? t('Use your friend’s invite link?') : t('Join the server you were invited to?'))}
                 </p>
                 <p style={{ margin: '2px 0 8px', fontSize: 12, color: 'var(--cl-muted)', lineHeight: 1.35 }}>
-                    {isRef
-                        ? 'The link you followed to get Cipherline is on your clipboard. Using it adds your friend’s referral code for you.'
-                        : 'The invite you followed to get Cipherline is on your clipboard. Using it offers you that server once your account is ready.'}
+                    {(isRef ? t('The link you followed to get Cipherline is on your clipboard. Using it adds your friend’s referral code for you.') : t('The invite you followed to get Cipherline is on your clipboard. Using it offers you that server once your account is ready.'))}
                 </p>
                 <div style={{ display: 'flex', gap: 8 }}>
                     <button
@@ -54,16 +53,14 @@ export const AttributionClipboardOffer: React.FC<{
                             background: 'var(--cl-lume)', color: '#06130f',
                         }}
                     >
-                        Use it
-                    </button>
+                        {t('Use it')}</button>
                     <button
                         type="button"
                         onClick={onDismiss}
                         className="text-[12px] text-cl-faint hover:text-cl-text transition-colors"
                         style={{ border: 'none', background: 'none', cursor: 'pointer', padding: '5px 8px' }}
                     >
-                        No thanks
-                    </button>
+                        {t('No thanks')}</button>
                 </div>
             </div>
         </motion.div>

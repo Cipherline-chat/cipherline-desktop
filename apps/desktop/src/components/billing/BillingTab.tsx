@@ -32,6 +32,7 @@ import { IntervalSwitch } from './IntervalSwitch';
 import { WithdrawContract } from './WithdrawContract';
 import { canSwitchInterval, currentInterval, planNameWithInterval, yearlyUpsellLabel } from './planInterval';
 import { GiftsSection } from './gifts/GiftsSection';
+import { t, tDynamic } from '../../i18n';
 
 /**
  * Standalone-field date. Returns the em-dash placeholder ONLY where that reads
@@ -47,8 +48,8 @@ function formatDate(iso: string | null): string {
 /** 'visa' -> 'Visa'. Stripe returns lowercase ids; 'amex' is the one that
  *  doesn't simply capitalise. */
 function cardBrandLabel(brand: string | null): string {
-    if (!brand) return 'Card';
-    if (brand === 'amex') return 'American Express';
+    if (!brand) return t('Card');
+    if (brand === 'amex') return t('American Express');
     return brand.charAt(0).toUpperCase() + brand.slice(1);
 }
 
@@ -88,13 +89,14 @@ interface ReferralStatus {
     days_per_referral: number;
 }
 
-const PRO_PERKS = [
-    ['HD video calls + screen sharing', 'free: audio calls'],
-    ['2 GB file uploads', 'free: 100 MB'],
-    ['Bigger saved storage that grows with your server (100 MB to 10 GB)', 'free: 25 MB per server'],
+/** A function, not a constant: the copy is read in the app's language at render time. */
+const proPerks = (): ReadonlyArray<readonly [string, string]> => [
+    [t('HD video calls + screen sharing'), t('free: audio calls')],
+    [t('2 GB file uploads'), t('free: 100 MB')],
+    [t('Bigger saved storage that grows with your server (100 MB to 10 GB)'), t('free: 25 MB per server')],
     // Owner 2026-11-16: "Add custom #0001 Tags to the list of features on pro".
-    [`${PRO_TAG_FEATURE_TITLE}: pick the number after your name`, 'free: a random #number'],
-] as const;
+    [t('{feature}: pick the number after your name', { feature: tDynamic(PRO_TAG_FEATURE_TITLE) }), t('free: a random #number')],
+];
 
 export const BillingTab: React.FC = () => {
     const {
@@ -151,18 +153,18 @@ export const BillingTab: React.FC = () => {
                 // Stripe accepted it but our own row hasn't caught up (e.g. a
                 // past-due account, or a write-through that was skipped). Don't
                 // claim a state the pane below isn't showing.
-                pushToast({ kind: 'info', title: 'Subscription', message: 'Your request was received. Your plan will update shortly.' });
+                pushToast({ kind: 'info', title: t('Subscription'), message: t('Your request was received. Your plan will update shortly.') });
                 setConfirmCancel(false);
             } else if (res.ok) {
                 pushToast({
                     kind: 'success',
                     message: cancel
-                        ? 'Cancelled. You keep Pro until the end of the period you already paid for.'
-                        : 'Welcome back — your subscription will renew as normal.',
+                        ? t('Cancelled. You keep Pro until the end of the period you already paid for.')
+                        : t('Welcome back — your subscription will renew as normal.'),
                 });
                 setConfirmCancel(false);
             } else {
-                pushToast({ kind: 'error', title: 'Subscription', message: res.message ?? 'That didn’t work. Please try again.' });
+                pushToast({ kind: 'error', title: t('Subscription'), message: res.message ?? t('That didn’t work. Please try again.') });
             }
         } finally {
             setCancelBusy(false);
@@ -208,9 +210,9 @@ export const BillingTab: React.FC = () => {
         setRefreshBusy(true);
         try {
             await refresh();
-            pushToast({ kind: 'success', message: 'Subscription status up to date.' });
+            pushToast({ kind: 'success', message: t('Subscription status up to date.') });
         } catch {
-            pushToast({ kind: 'error', message: 'Could not refresh subscription status.' });
+            pushToast({ kind: 'error', message: t('Could not refresh subscription status.') });
         } finally {
             setRefreshBusy(false);
         }
@@ -224,8 +226,8 @@ export const BillingTab: React.FC = () => {
             const r = await extendTrial();
             pushToast(
                 r.ok
-                    ? { kind: 'success', title: 'Trial extended', message: r.message ?? 'Added 3 more days.' }
-                    : { kind: 'error', title: 'Could not extend trial', message: r.message ?? 'Please try again.' },
+                    ? { kind: 'success', title: t('Trial extended'), message: r.message ?? t('Added 3 more days.') }
+                    : { kind: 'error', title: t('Could not extend trial'), message: r.message ?? t('Please try again.') },
             );
         } finally {
             setExtendBusy(false);
@@ -238,7 +240,7 @@ export const BillingTab: React.FC = () => {
             .then(r => { setReferral(r.data); setReferralError(null); })
             // Was `.catch(() => {})`, which left the referral panel on skeletons
             // forever with nothing explaining why.
-            .catch(() => setReferralError('Could not load your referral status.'));
+            .catch(() => setReferralError(t('Could not load your referral status.')));
     }, [token]);
 
     const handleCopyCode = useCallback(() => {
@@ -246,9 +248,9 @@ export const BillingTab: React.FC = () => {
         if (!code) return;
         writeToClipboard(code).then(() => {
             setCopied('code');
-            pushToast({ kind: 'success', message: 'Referral code copied!' });
+            pushToast({ kind: 'success', message: t('Referral code copied!') });
             setTimeout(() => setCopied(null), 2000);
-        }).catch(() => pushToast({ kind: 'error', message: 'Could not copy — try selecting and copying manually.' }));
+        }).catch(() => pushToast({ kind: 'error', message: t('Could not copy — try selecting and copying manually.') }));
     }, [referral?.referral_code, pushToast]);
 
     const handleCopyLink = useCallback(() => {
@@ -256,10 +258,10 @@ export const BillingTab: React.FC = () => {
         if (!code) return;
         writeToClipboard(`https://cipherline.chat/ref/${code}`).then(() => {
             setCopied('link');
-            pushToast({ kind: 'success', message: 'Referral link copied!' });
+            pushToast({ kind: 'success', message: t('Referral link copied!') });
             nudges.notify({ kind: 'invite_sent' });
             setTimeout(() => setCopied(null), 2000);
-        }).catch(() => pushToast({ kind: 'error', message: 'Could not copy — try selecting and copying manually.' }));
+        }).catch(() => pushToast({ kind: 'error', message: t('Could not copy — try selecting and copying manually.') }));
     }, [referral?.referral_code, pushToast]);
 
     // Load FAILED (as opposed to still loading). Without this branch the pane
@@ -273,11 +275,9 @@ export const BillingTab: React.FC = () => {
                     <div className="flex-1">
                         <p className="text-[13.5px] text-cl-text m-0">{statusError}</p>
                         <p className="text-[12px] text-cl-faint mt-1 mb-3">
-                            Your subscription itself isn’t affected — this is just the status readout.
-                        </p>
+                            {t('Your subscription itself isn’t affected — this is just the status readout.')}</p>
                         <ClButton type="button" variant="primary" onClick={handleRefresh} loading={refreshBusy}>
-                            Try again
-                        </ClButton>
+                            {t('Try again')}</ClButton>
                     </div>
                 </div>
             </div>
@@ -367,25 +367,18 @@ export const BillingTab: React.FC = () => {
                     <div className="flex items-center gap-3">
                         <span className="sd-tile sd-tile--flash"><AlertTriangle size={16} /></span>
                         <div>
-                            <h3 style={{ margin: 0 }}>Your payment didn’t go through</h3>
+                            <h3 style={{ margin: 0 }}>{t('Your payment didn’t go through')}</h3>
                             <p className="sd-sub" style={{ margin: 0, color: 'var(--cl-muted)' }}>
-                                Your card was declined for the last renewal.
-                            </p>
+                                {t('Your card was declined for the last renewal.')}</p>
                         </div>
                     </div>
                     <p className="text-[13px] leading-relaxed mt-3 mb-4" style={{ color: 'var(--cl-muted)' }}>
-                        Pro stays active while the charge is retried automatically over the next few
-                        days. If every retry fails, your account drops to the free tier — your messages,
-                        keys, and encrypted backups are not affected either way. The usual causes are an
-                        expired card, insufficient funds, or a bank block on online payments.
-                    </p>
+                        {t('Pro stays active while the charge is retried automatically over the next few days. If every retry fails, your account drops to the free tier — your messages, keys, and encrypted backups are not affected either way. The usual causes are an expired card, insufficient funds, or a bank block on online payments.')}</p>
                     <div className="flex flex-wrap items-center gap-3">
                         <ClButton type="button" variant="primary" onClick={() => setCardOpen(true)}>
-                            Update payment method
-                        </ClButton>
+                            {t('Update payment method')}</ClButton>
                         <ClButton type="button" variant="ghost" onClick={handleRefresh} loading={refreshBusy}>
-                            I’ve fixed it — recheck
-                        </ClButton>
+                            {t('I’ve fixed it — recheck')}</ClButton>
                     </div>
                 </div>
             )}
@@ -393,8 +386,8 @@ export const BillingTab: React.FC = () => {
             {/* ── Your plan ────────────────────────────────────────────── */}
             <div className="sd-card">
                 <div className="flex items-center justify-between">
-                    <h3>Your plan</h3>
-                    <ClButton type="button" variant="ghost" icon size="sm" onClick={handleRefresh} loading={refreshBusy} tooltip="Refresh">
+                    <h3>{t('Your plan')}</h3>
+                    <ClButton type="button" variant="ghost" icon size="sm" onClick={handleRefresh} loading={refreshBusy} tooltip={t('Refresh')}>
                         <RefreshCw size={14} />
                     </ClButton>
                 </div>
@@ -414,24 +407,24 @@ export const BillingTab: React.FC = () => {
                     <div>
                         <div className="flex items-center gap-2.5" style={{ fontFamily: 'var(--cl-font-display)', fontWeight: 600, fontSize: 22, color: 'var(--cl-text)', lineHeight: 1.2 }}>
                             {planName}
-                            {isExpired && <span className="sd-chip sd-chip--flash">{hadPro ? 'Pro expired' : 'Trial expired'}</span>}
-                            {isPastDue && <span className="sd-chip sd-chip--flash">Payment failed</span>}
+                            {isExpired && <span className="sd-chip sd-chip--flash">{(hadPro ? t('Pro expired') : t('Trial expired'))}</span>}
+                            {isPastDue && <span className="sd-chip sd-chip--flash">{t('Payment failed')}</span>}
                         </div>
                         <div className="text-[12.5px]" style={{ color: 'var(--cl-muted)' }}>
-                            {status.subscription_status === 'active' && !isComp && <>Renews on {formatDate(status.current_period_end)}{interval === 'year' && <> · {formatPlanPrice(status.plan_amount, status.plan_currency, { period: 'yr' })}</>}</>}
+                            {status.subscription_status === 'active' && !isComp && <>{t('Renews on {current_period_end}', { current_period_end: formatDate(status.current_period_end) })}{interval === 'year' && <> · {formatPlanPrice(status.plan_amount, status.plan_currency, { period: 'yr' })}</>}</>}
                             {isComp && (
                                 status.comp_expires_at
-                                    ? <>Complimentary access until {formatDate(status.comp_expires_at)}. Nothing to pay, and no card on file.</>
-                                    : <>Complimentary access, with no expiry. Nothing to pay, and no card on file.</>
+                                    ? <>{t('Complimentary access until {comp_expires_at}. Nothing to pay, and no card on file.', { comp_expires_at: formatDate(status.comp_expires_at) })}</>
+                                    : <>{t('Complimentary access, with no expiry. Nothing to pay, and no card on file.')}</>
                             )}
-                            {giftLive && <>A friend gifted you Pro. It runs until {formatDate(giftUntil)}, with nothing to pay and nothing that renews.</>}
-                            {trialLive && <>Ends {formatDate(status.trial_ends_at)} — {status.trial_days_left} day{status.trial_days_left === 1 ? '' : 's'} left</>}
-                            {status.subscription_status === 'canceled_pending' && !isExpired && !giftLive && <>Active until {formatDate(status.current_period_end)} — resubscribe anytime before then to keep access uninterrupted.</>}
-                            {isPastDue && <>Retrying your card — see above to fix it now.</>}
+                            {giftLive && <>{t('A friend gifted you Pro. It runs until {giftUntil}, with nothing to pay and nothing that renews.', { giftUntil: formatDate(giftUntil) })}</>}
+                            {trialLive && <>{t('{trial_days_left, plural, one {Ends {trial_ends_at} — # day left} other {Ends {trial_ends_at} — # days left}}', { trial_ends_at: formatDate(status.trial_ends_at), trial_days_left: status.trial_days_left })}</>}
+                            {status.subscription_status === 'canceled_pending' && !isExpired && !giftLive && <>{t('Active until {current_period_end} — resubscribe anytime before then to keep access uninterrupted.', { current_period_end: formatDate(status.current_period_end) })}</>}
+                            {isPastDue && <>{t('Retrying your card — see above to fix it now.')}</>}
                             {isExpired && (hadPro
-                                ? <>Your Pro subscription ended {status.current_period_end ? <>on {formatDate(status.current_period_end)}</> : null} — you’re on the free tier now. Text, audio calls, and encrypted backups keep working; video, screen share and big uploads are paused until you resubscribe, and servers you own keep a flat 25 MB of saved storage.</>
-                                : <>Your trial ended {status.trial_ends_at ? <>on {formatDate(status.trial_ends_at)}</> : null} — you’re on the free tier now. Text, audio calls, and encrypted backups keep working.</>)}
-                            {(status.subscription_status !== 'active' && !trialLive && !giftLive && status.subscription_status !== 'canceled_pending' && !isPastDue && !isExpired) && <>Messaging &amp; audio calls are free. Pro adds video, 2 GB uploads, bigger server storage &amp; custom #0001 tags.</>}
+                                ? <>{t('Your Pro subscription ended')}{' '}{status.current_period_end ? <>{t('on {current_period_end}', { current_period_end: formatDate(status.current_period_end) })}</> : null} {' '}{t('— you’re on the free tier now. Text, audio calls, and encrypted backups keep working; video, screen share and big uploads are paused until you resubscribe, and servers you own keep a flat 25 MB of saved storage.')}</>
+                                : <>{t('Your trial ended')}{' '}{status.trial_ends_at ? <>{t('on {trial_ends_at}', { trial_ends_at: formatDate(status.trial_ends_at) })}</> : null} {' '}{t('— you’re on the free tier now. Text, audio calls, and encrypted backups keep working.')}</>)}
+                            {(status.subscription_status !== 'active' && !trialLive && !giftLive && status.subscription_status !== 'canceled_pending' && !isPastDue && !isExpired) && <>{t('Messaging & audio calls are free. Pro adds video, 2 GB uploads, bigger server storage & custom #0001 tags.')}</>}
                         </div>
                     </div>
                 </div>
@@ -441,7 +434,7 @@ export const BillingTab: React.FC = () => {
 
                 {/* Perks */}
                 <div className="mt-3 mb-1">
-                    {PRO_PERKS.map(([perk, freeNote]) => (
+                    {proPerks().map(([perk, freeNote]) => (
                         <div key={perk} className="flex items-center gap-2.5 py-1 text-[13px] font-semibold" style={{ color: 'var(--cl-muted)' }}>
                             <Check size={14} style={{ color: 'var(--cl-lume-text)', flexShrink: 0 }} />
                             <span>{perk} {freeNote && <span style={{ color: 'var(--cl-faint)', fontWeight: 600 }}>({freeNote})</span>}</span>
@@ -449,7 +442,7 @@ export const BillingTab: React.FC = () => {
                     ))}
                     <div className="flex items-center gap-2.5 py-1 text-[13px] font-semibold" style={{ color: 'var(--cl-muted)' }}>
                         <Check size={14} style={{ color: 'var(--cl-lume-text)', flexShrink: 0 }} />
-                        <span>Always: unlimited E2EE messages and no ads — encryption was never the paid part</span>
+                        <span>{t('Always: unlimited E2EE messages and no ads — encryption was never the paid part')}</span>
                     </div>
                 </div>
 
@@ -466,24 +459,20 @@ export const BillingTab: React.FC = () => {
                                     openInAppCheckout();
                                 }}
                             >
-                                {isExpired && hadPro
-                                    ? `Resubscribe — ${formatPlanPrice(status.plan_amount, status.plan_currency)}`
-                                    : `Go Pro — ${formatPlanPrice(status.plan_amount, status.plan_currency)}`}
+                                {(isExpired && hadPro ? t('Resubscribe — {plan_amount}', { plan_amount: formatPlanPrice(status.plan_amount, status.plan_currency) }) : t('Go Pro — {plan_amount}', { plan_amount: formatPlanPrice(status.plan_amount, status.plan_currency) }))}
                             </ClButton>
                         </span>
                     )}
                     {showExtend && (
                         <ClButton type="button" variant="ghost" onClick={handleExtendTrial} loading={extendBusy}>
-                            Extend trial +3 days
-                        </ClButton>
+                            {t('Extend trial +3 days')}</ClButton>
                     )}
                     {/* Resume is the prominent action while a cancellation is
                         pending — it's the one thing that undoes it, and only
                         until the paid period runs out. */}
                     {status.subscription_status === 'canceled_pending' && !isExpired && (
                         <ClButton type="button" variant="primary" onClick={() => handleSetCancellation(false)} loading={cancelBusy}>
-                            Resume subscription
-                        </ClButton>
+                            {t('Resume subscription')}</ClButton>
                     )}
                     {/* Cancel only where there is genuinely a paid subscription
                         to cancel. Not for comps (nothing to cancel), not while
@@ -491,8 +480,7 @@ export const BillingTab: React.FC = () => {
                         writes nothing server-side anyway). */}
                     {status.subscription_status === 'active' && !isComp && !confirmCancel && (
                         <ClButton type="button" variant="ghost" onClick={armCancel}>
-                            Cancel subscription
-                        </ClButton>
+                            {t('Cancel subscription')}</ClButton>
                     )}
                 </div>
 
@@ -530,8 +518,7 @@ export const BillingTab: React.FC = () => {
                             </p>
 
                             <p className="text-[12.5px] leading-relaxed" style={{ color: 'var(--cl-faint)', margin: '0 0 12px' }}>
-                                Servers you own stay yours on the free tier, with 25 MB of saved storage each.
-                            </p>
+                                {t('Servers you own stay yours on the free tier, with 25 MB of saved storage each.')}</p>
 
                             <CancelServerStorageNotice overCount={serversOverFree} />
 
@@ -565,7 +552,7 @@ export const BillingTab: React.FC = () => {
                                 border: '1px solid var(--cl-border)',
                             }}
                         >
-                            <b style={{ fontSize: 14 }}>Cancel your subscription?</b>
+                            <b style={{ fontSize: 14 }}>{t('Cancel your subscription?')}</b>
                             {shared}
 
                             <div className="flex flex-wrap items-center gap-2">
@@ -575,11 +562,9 @@ export const BillingTab: React.FC = () => {
                                     onClick={() => handleSetCancellation(true)}
                                     loading={cancelBusy}
                                 >
-                                    Yes, cancel at period end
-                                </ClButton>
+                                    {t('Yes, cancel at period end')}</ClButton>
                                 <ClButton type="button" variant="ghost" onClick={() => setConfirmCancel(false)} disabled={cancelBusy}>
-                                    Keep my subscription
-                                </ClButton>
+                                    {t('Keep my subscription')}</ClButton>
                             </div>
                         </div>
                     );
@@ -589,8 +574,8 @@ export const BillingTab: React.FC = () => {
                         {(() => {
                             const yearly = yearlyUpsellLabel(status);
                             return yearly
-                                ? <>Pick monthly or yearly ({yearly}) at checkout. Renews until cancelled. Cancelling takes two clicks, not a phone call.</>
-                                : <>Renews monthly until cancelled. Cancelling takes two clicks, not a phone call.</>;
+                                ? <>{t('Pick monthly or yearly ({yearly}) at checkout. Renews until cancelled. Cancelling takes two clicks, not a phone call.', { yearly })}</>
+                                : <>{t('Renews monthly until cancelled. Cancelling takes two clicks, not a phone call.')}</>;
                         })()}
                     </p>
                 )}
@@ -607,10 +592,10 @@ export const BillingTab: React.FC = () => {
             {hasBillingAccount && (
                 <div className="sd-card">
                     <div className="flex items-center justify-between">
-                        <h3>Payment method</h3>
+                        <h3>{t('Payment method')}</h3>
                         <ClButton
                             type="button" variant="ghost" icon size="sm"
-                            onClick={loadBillingDetails} loading={detailsBusy} tooltip="Refresh"
+                            onClick={loadBillingDetails} loading={detailsBusy} tooltip={t('Refresh')}
                         >
                             <RefreshCw size={14} />
                         </ClButton>
@@ -619,25 +604,23 @@ export const BillingTab: React.FC = () => {
                     <div className="sd-row">
                         <div className="sd-rl">
                             <b>{paymentMethod
-                                ? `${cardBrandLabel(paymentMethod.brand)} ending ${paymentMethod.last4 ?? '••••'}`
-                                : detailsBusy ? 'Checking…' : 'No card on file'}</b>
+                                ? t('{cardBrandLabel} ending {value}', { cardBrandLabel: cardBrandLabel(paymentMethod.brand), value: paymentMethod.last4 ?? '••••' })
+                                : detailsBusy ? t('Checking…') : t('No card on file')}</b>
                             <span>
-                                {paymentMethod?.exp_month && paymentMethod?.exp_year
-                                    ? `Expires ${String(paymentMethod.exp_month).padStart(2, '0')}/${String(paymentMethod.exp_year).slice(-2)}`
-                                    : 'This is the card your renewals are charged to.'}
+                                {(paymentMethod?.exp_month && paymentMethod?.exp_year ? t('Expires {string}/{string2}', { string: String(paymentMethod.exp_month).padStart(2, '0'), string2: String(paymentMethod.exp_year).slice(-2) }) : t('This is the card your renewals are charged to.'))}
                             </span>
                         </div>
                         <div className="sd-rc">
                             <ClButton type="button" variant="ghost" size="sm" onClick={() => setCardOpen(true)}>
-                                {paymentMethod ? 'Update card' : 'Add card'}
+                                {(paymentMethod ? t('Update card') : t('Add card'))}
                             </ClButton>
                         </div>
                     </div>
 
-                    <h3 style={{ marginTop: 22 }}>Payment history</h3>
+                    <h3 style={{ marginTop: 22 }}>{t('Payment history')}</h3>
                     {invoices.length === 0 && (
                         <p className="sd-sub" style={{ margin: 0 }}>
-                            {detailsBusy ? 'Loading…' : 'No payments yet.'}
+                            {(detailsBusy ? t('Loading…') : t('No payments yet.'))}
                         </p>
                     )}
                     {invoices.map(inv => (
@@ -651,10 +634,9 @@ export const BillingTab: React.FC = () => {
                 <div className="flex items-center gap-3">
                     <span className="sd-tile"><Gift size={16} /></span>
                     <div>
-                        <h3 style={{ margin: 0 }}>Refer a friend</h3>
+                        <h3 style={{ margin: 0 }}>{t('Refer a friend')}</h3>
                         <p className="sd-sub" style={{ margin: 0 }}>
-                            You both get +7 trial days when they sign up with your code. Up to {maxRef} friends.
-                        </p>
+                            {t('You both get +7 trial days when they sign up with your code. Up to {maxRef} friends.', { maxRef })}</p>
                     </div>
                 </div>
 
@@ -684,7 +666,7 @@ export const BillingTab: React.FC = () => {
                                 className="shrink-0 flex items-center gap-1 rounded px-2 text-[11px] font-medium transition-colors disabled:opacity-40"
                                 style={{ color: copied === 'code' ? '#4ade80' : 'var(--cl-lume)', height: 28, background: 'none', border: 'none', cursor: 'pointer' }}
                             >
-                                {copied === 'code' ? <><Check size={12} />Copied!</> : <><Copy size={12} />Copy</>}
+                                {copied === 'code' ? <><Check size={12} />{t('Copied!')}</> : <><Copy size={12} />{t('Copy')}</>}
                             </button>
                         </div>
 
@@ -697,25 +679,24 @@ export const BillingTab: React.FC = () => {
                         >
                             <Link2 size={13} className="shrink-0" style={{ color: 'var(--cl-faint)' }} />
                             <span className="flex-1 text-[12px] truncate" style={{ color: 'var(--cl-muted)' }}>
-                                cipherline.chat/ref/{referral.referral_code ?? '…'}
+                                {t('cipherline.chat/ref/')}{referral.referral_code ?? '…'}
                             </span>
                             <span
                                 className="shrink-0 text-[11px] font-medium"
                                 style={{ color: copied === 'link' ? '#4ade80' : 'var(--cl-lume)' }}
                             >
-                                {copied === 'link' ? 'Copied!' : 'Copy link'}
+                                {(copied === 'link' ? t('Copied!') : t('Copy link'))}
                             </span>
                         </button>
                         <p className="text-[11.5px] mt-0 mb-3" style={{ color: 'var(--cl-faint)' }}>
-                            Anyone with this link sees your username and profile picture.
-                        </p>
+                            {t('Anyone with this link sees your username and profile picture.')}</p>
 
                         {/* Progress */}
                         <div className="flex flex-col gap-1.5">
                             <div className="flex justify-between items-center">
-                                <span className="text-[12px]" style={{ color: 'var(--cl-muted)' }}>{refCount} of {maxRef} friends referred</span>
+                                <span className="text-[12px]" style={{ color: 'var(--cl-muted)' }}>{t('{refCount} of {maxRef} friends referred', { refCount, maxRef })}</span>
                                 {daysEarned > 0 && (
-                                    <span className="text-[12px] font-medium" style={{ color: 'var(--cl-ok-text)' }}>+{daysEarned} free trial days earned</span>
+                                    <span className="text-[12px] font-medium" style={{ color: 'var(--cl-ok-text)' }}>{t('+{daysEarned} free trial days earned', { daysEarned })}</span>
                                 )}
                             </div>
                             <div className="rounded-full overflow-hidden" style={{ height: 5, background: 'var(--cl-sink)', boxShadow: 'inset 0 1px 2px rgb(var(--cl-shade-rgb) / .6)' }}>
@@ -737,7 +718,7 @@ export const BillingTab: React.FC = () => {
                 onClose={() => setCardOpen(false)}
                 onUpdated={() => {
                     setCardOpen(false);
-                    pushToast({ kind: 'success', message: 'Card updated — your next renewal will use it.' });
+                    pushToast({ kind: 'success', message: t('Card updated — your next renewal will use it.') });
                     void loadBillingDetails();
                     // A past-due account becomes payable again the moment the
                     // card is good, and Stripe retries on its own schedule —

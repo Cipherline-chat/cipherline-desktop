@@ -8,8 +8,9 @@ import {
     MONTH_LABELS, daysInMonth, parseIsoDate, formatIsoDate, formatMdyDate,
     applyDobEdit, checkTypedDob, resolveTypedDate, type IsoDateParts,
 } from '../utils/isoDate';
+import * as i18n from '../i18n';
 
-const WEEKDAY_LABELS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+const WEEKDAY_LABELS = [i18n.msg('Su'), i18n.msg('Mo'), i18n.msg('Tu'), i18n.msg('We'), i18n.msg('Th'), i18n.msg('Fr'), i18n.msg('Sa')];
 
 /**
  * Where the calendar POPUP opens when there is no value yet — deliberately
@@ -30,8 +31,8 @@ const NEUTRAL_YEAR = 1990;
 const NEUTRAL_MONTH = 0; // January
 
 const DOB_FORMAT_HINT = 'MM/DD/YYYY';
-const ERROR_INVALID = 'Enter your date of birth as MM/DD/YYYY (e.g. 01/31/1990), or pick it from the calendar.';
-const ERROR_FUTURE = 'That date is in the future.';
+const ERROR_INVALID = i18n.msg('Enter your date of birth as MM/DD/YYYY (e.g. 01/31/1990), or pick it from the calendar.');
+const ERROR_FUTURE = i18n.msg('That date is in the future.');
 
 /** Local "today" for the not-in-the-future check. Read at event time, never at module load. */
 const todayParts = (): IsoDateParts => {
@@ -245,7 +246,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
         ...Array.from({ length: numDays }, (_, i) => i + 1),
     ];
 
-    const errorText = typedError === 'future' ? ERROR_FUTURE : typedError === 'invalid' ? ERROR_INVALID : null;
+    const errorText = typedError === 'future' ? i18n.tDynamic(ERROR_FUTURE) : typedError === 'invalid' ? i18n.tDynamic(ERROR_INVALID) : null;
 
     return (
         <div ref={containerRef} className="relative">
@@ -300,7 +301,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
                     aria-label={ariaLabel ?? placeholder}
                 />
             </div>
-            <span id={hintId} className="sr-only">Month, day, year, as {DOB_FORMAT_HINT}. Or pick it from the calendar.</span>
+            <span id={hintId} className="sr-only">{i18n.t('Month, day, year, as {DOB_FORMAT_HINT}. Or pick it from the calendar.', { DOB_FORMAT_HINT })}</span>
             {errorText && (
                 <p id={errorId} role="alert" className="text-xs mt-1" style={{ color: 'var(--cl-flash-text)' }}>
                     {errorText}
@@ -310,7 +311,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
             {open && (
                 <div
                     role="dialog"
-                    aria-label="Choose a date"
+                    aria-label={i18n.t('Choose a date')}
                     className="absolute mt-2 p-3 rounded-2xl shadow-2xl bg-cl-deep border border-cl-border"
                     style={{ zIndex: 100, width: 300 }}
                 >
@@ -319,29 +320,29 @@ export const DatePicker: React.FC<DatePickerProps> = ({
                             `aria-describedby`, not an accessible NAME), so an
                             icon-only button needs its own sr-only text — the
                             standard pattern, and it costs nothing in `cl/`. */}
-                        <ClButton icon variant="ghost" size="sm" onClick={() => goMonth(-1)} tooltip="Previous month">
+                        <ClButton icon variant="ghost" size="sm" onClick={() => goMonth(-1)} tooltip={i18n.t('Previous month')}>
                             <ChevronLeft size={15} />
-                            <span className="sr-only">Previous month</span>
+                            <span className="sr-only">{i18n.t('Previous month')}</span>
                         </ClButton>
                         <div className="flex items-center gap-1.5 flex-1 justify-center min-w-0">
                             <span
                                 className="text-sm font-bold truncate"
                                 style={{ color: 'var(--cl-text)', fontFamily: 'var(--cl-font-display)' }}
                             >
-                                {MONTH_LABELS[viewMonth]}
+                                {i18n.tDynamic(MONTH_LABELS[viewMonth])}
                             </span>
                             <div style={{ width: 96 }}>
                                 <ClSelect
                                     options={years}
                                     value={String(viewYear)}
                                     onChange={v => setViewYear(Number(v))}
-                                    ariaLabel="Year"
+                                    ariaLabel={i18n.t('Year')}
                                 />
                             </div>
                         </div>
-                        <ClButton icon variant="ghost" size="sm" onClick={() => goMonth(1)} tooltip="Next month">
+                        <ClButton icon variant="ghost" size="sm" onClick={() => goMonth(1)} tooltip={i18n.t('Next month')}>
                             <ChevronRight size={15} />
-                            <span className="sr-only">Next month</span>
+                            <span className="sr-only">{i18n.t('Next month')}</span>
                         </ClButton>
                     </div>
 
@@ -352,7 +353,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
                                 className="text-center text-[10px] font-bold uppercase"
                                 style={{ color: 'var(--cl-faint)' }}
                             >
-                                {w}
+                                {i18n.tDynamic(w)}
                             </div>
                         ))}
                     </div>

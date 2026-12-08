@@ -39,6 +39,23 @@ describe('applySendPatch', () => {
     });
 });
 
+describe('applySendPatch — content finalised behind an instantly-shown row (a sticker\'s sender-side label)', () => {
+    it('replaces the row\'s content with what went on the wire, keeping the send marker', () => {
+        const t = [row('s', { send_state: 'sending' })];
+        const labelled = { ...t[0].content, explicit: 'suggestive' };
+        const out = applySendPatch(t, 's', { content: labelled });
+        expect(out[0].content).toBe(labelled);
+        expect(out[0].send_state).toBe('sending');
+        expect(t[0].content).not.toHaveProperty('explicit'); // input untouched
+    });
+
+    it('is a no-op for the same object, and ignores a non-object', () => {
+        const t = [row('s')];
+        expect(applySendPatch(t, 's', { content: t[0].content })).toBe(t);
+        expect(applySendPatch(t, 's', { content: 'nope' })).toBe(t);
+    });
+});
+
 describe('adoptServerCopy', () => {
     it('the server copy of our pending row takes over its id instead of duplicating', () => {
         const t = [row('x'), row('c1', { send_state: 'sending' })];

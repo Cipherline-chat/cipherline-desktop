@@ -6,6 +6,7 @@ import type { OverlayScreenChoice } from '../../utils/annotationOverlayTypes';
 import { layoutScreenChoice } from '../../utils/screenChoiceLayout';
 import { CALL_PROMPT_OVERLAY_STYLE } from '../../utils/callNoticeLayer';
 import { useHoldCallNotices } from '../../hooks/useCallNoticeLayer';
+import * as i18n from '../../i18n';
 
 const BOX_W = 440;
 const BOX_H = 200;
@@ -36,18 +37,18 @@ export const ScreenChoiceDialog: React.FC<{
             closeOnOverlay={false}
             overlayStyle={CALL_PROMPT_OVERLAY_STYLE}
             width={500}
-            label="Which screen are you sharing?"
+            label={i18n.t('Which screen are you sharing?')}
             cardClassName="dlg-card"
         >
             <DialogHeader
                 icon={<MonitorUp size={19} strokeWidth={2.2} />}
-                title="Which screen are you sharing?"
-                subtitle="Your system doesn't tell us, and two of your screens look the same. Pick the one you're sharing so drawings from the call land on it."
+                title={i18n.t('Which screen are you sharing?')}
+                subtitle={i18n.t('Your system doesn\'t tell us, and two of your screens look the same. Pick the one you\'re sharing so drawings from the call land on it.')}
             />
             <DialogBody>
                 <div
                     role="group"
-                    aria-label="Your screens"
+                    aria-label={i18n.t('Your screens')}
                     data-testid="screen-choice-layout"
                     style={{ position: 'relative', width: BOX_W, height: BOX_H, maxWidth: '100%', margin: '0 auto' }}
                 >
@@ -57,7 +58,7 @@ export const ScreenChoiceDialog: React.FC<{
                             type="button"
                             disabled={!t.selectable}
                             onClick={() => onPick(t.id)}
-                            aria-label={`Screen ${t.number}, ${t.pxWidth} by ${t.pxHeight}${t.primary ? ', main screen' : ''}${t.selectable ? '' : ', not the shared size'}`}
+                            aria-label={(t.primary ? (t.selectable ? i18n.t('Screen {number}, {pxWidth} by {pxHeight}, main screen', { number: t.number, pxWidth: t.pxWidth, pxHeight: t.pxHeight }) : i18n.t('Screen {number}, {pxWidth} by {pxHeight}, main screen, not the shared size', { number: t.number, pxWidth: t.pxWidth, pxHeight: t.pxHeight })) : (t.selectable ? i18n.t('Screen {number}, {pxWidth} by {pxHeight}', { number: t.number, pxWidth: t.pxWidth, pxHeight: t.pxHeight }) : i18n.t('Screen {number}, {pxWidth} by {pxHeight}, not the shared size', { number: t.number, pxWidth: t.pxWidth, pxHeight: t.pxHeight })))}
                             data-testid={`screen-choice-${t.number}`}
                             data-preselected={t.selectable && t.id === preselectId ? 'true' : undefined}
                             autoFocus={t.selectable && t.id === preselectId}
@@ -67,13 +68,13 @@ export const ScreenChoiceDialog: React.FC<{
                             style={{ left: t.left, top: t.top, width: t.width, height: t.height, ...(t.selectable ? { border: t.id === preselectId ? '3px solid rgba(37,224,200,1)' : '2px solid rgba(37,224,200,0.75)' } : null) }}
                         >
                             <span className="text-2xl font-semibold leading-none">{t.number}</span>
-                            <span className="text-[11px] mt-1 opacity-80">{t.pxWidth}×{t.pxHeight}{t.primary ? ' · main' : ''}</span>
+                            <span className="text-[11px] mt-1 opacity-80">{(t.primary ? i18n.t('{pxWidth}×{pxHeight} · main', { pxWidth: t.pxWidth, pxHeight: t.pxHeight }) : i18n.t('{pxWidth}×{pxHeight}', { pxWidth: t.pxWidth, pxHeight: t.pxHeight }))}</span>
                         </button>
                     ))}
                 </div>
             </DialogBody>
-            <DialogFooter hint={preselectId !== null ? 'Last time you picked the highlighted screen. Asked once per share.' : 'Asked once per share.'}>
-                <ClButton variant="ghost" size="sm" onClick={onDecline}>Not now</ClButton>
+            <DialogFooter hint={preselectId !== null ? i18n.t('Last time you picked the highlighted screen. Asked once per share.') : i18n.t('Asked once per share.')}>
+                <ClButton variant="ghost" size="sm" onClick={onDecline}>{i18n.t('Not now')}</ClButton>
             </DialogFooter>
         </ClModal>
     );

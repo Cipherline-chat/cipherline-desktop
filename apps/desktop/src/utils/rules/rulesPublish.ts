@@ -15,6 +15,7 @@ import type { RuleListDecl, RuleSetBody, RuleSetDocument, RuleTrustedSigner } fr
 import type { RulesEngine } from './index';
 import { buildBody, CUSTOM_LIST_ID, SLUR_LIST_ID, type BuiltRules } from './rulePresets';
 import { encryptLists, type PolicyCrypto } from './policyLists';
+import { t } from '../../i18n';
 
 export type PublishFailure =
     | 'conflict'          // another moderator saved first: review and save again
@@ -37,13 +38,13 @@ export interface PublishIo {
 }
 
 export const FAILURE_COPY: Record<PublishFailure, string> = {
-    conflict: 'Another moderator changed the rules. Review and save again.',
-    no_signature: 'This device couldn’t sign the change. Restart Cipherline and try again.',
-    key_mismatch: 'This device’s key doesn’t match what the server has for it, so other members wouldn’t accept the change. Sign out and back in on this device.',
-    lists_failed: 'Couldn’t save your word list yet (this server’s keys are still syncing). Try again in a moment.',
-    invalid: 'The server didn’t accept these rules. Nothing was changed.',
-    pending_migration: 'Server rules aren’t available yet on this server. Nothing was changed.',
-    error: 'Couldn’t save the rules. Nothing was changed.',
+    get conflict() { return t('Another moderator changed the rules. Review and save again.'); },
+    get no_signature() { return t('This device couldn’t sign the change. Restart Cipherline and try again.'); },
+    get key_mismatch() { return t('This device’s key doesn’t match what the server has for it, so other members wouldn’t accept the change. Sign out and back in on this device.'); },
+    get lists_failed() { return t('Couldn’t save your word list yet (this server’s keys are still syncing). Try again in a moment.'); },
+    get invalid() { return t('The server didn’t accept these rules. Nothing was changed.'); },
+    get pending_migration() { return t('Server rules aren’t available yet on this server. Nothing was changed.'); },
+    get error() { return t('Couldn’t save the rules. Nothing was changed.'); },
 };
 const fail = (code: PublishFailure, current?: { version: number; hash: string | null }): PublishResult => ({ ok: false, code, message: FAILURE_COPY[code], current });
 

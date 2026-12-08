@@ -20,9 +20,10 @@
  * the old rule (starting needs only VIEW_CHANNEL + CONNECT).
  */
 import { Permissions } from '@cipherline/shared';
+import { msg } from '../i18n';
 
 /** Shown on the disabled "start a call" affordances, and on a refused start. */
-export const START_CALLS_DENIED_MESSAGE = "You don't have permission to start calls here";
+export const START_CALLS_DENIED_MESSAGE = msg("You don't have permission to start calls here");
 
 /** The fields of a channel-list row this module reads. */
 export interface StartCallsChannelFields {

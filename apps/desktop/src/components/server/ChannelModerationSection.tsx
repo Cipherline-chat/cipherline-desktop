@@ -10,6 +10,7 @@ import { Clock, ShieldAlert } from 'lucide-react';
 import { SLOWMODE_OPTIONS_SECONDS, slowmodeLabel } from '@cipherline/shared';
 import { ClSelect, ClToggle } from '../cl';
 import { Row } from './CallNamingSection';
+import { msg, t, tDynamic } from '../../i18n';
 
 interface Props {
     slowmode: number;
@@ -19,8 +20,8 @@ interface Props {
     disabled?: boolean;
 }
 
-export const SLOWMODE_HINT = 'How long each member must wait between messages. Moderators with Manage Messages or Manage Channels are exempt.';
-export const AGE_RESTRICTED_HINT = 'Members must confirm they are 18 or older before they can open this channel. Its messages stay hidden until they do.';
+export const SLOWMODE_HINT = msg('How long each member must wait between messages. Moderators with Manage Messages or Manage Channels are exempt.');
+export const AGE_RESTRICTED_HINT = msg('Members must confirm they are 18 or older before they can open this channel. Its messages stay hidden until they do.');
 
 const OPTIONS = SLOWMODE_OPTIONS_SECONDS.map(n => ({ value: String(n), label: slowmodeLabel(n) }));
 
@@ -28,15 +29,15 @@ export const ChannelModerationSection: React.FC<Props> = ({ slowmode, onSlowmode
     <div className="rounded-xl border border-solid border-cl-border/50 bg-cl-surface/40 divide-y divide-white/[0.05]" data-testid="channel-moderation">
         <Row
             icon={<Clock size={13} />}
-            label="Slowmode"
-            sublabel={SLOWMODE_HINT}
+            label={t('Slowmode')}
+            sublabel={tDynamic(SLOWMODE_HINT)}
             control={
                 <div className="w-[130px]" data-testid="slowmode-picker">
                     <ClSelect
                         options={OPTIONS}
                         value={String(slowmode)}
                         onChange={v => onSlowmode(Number(v))}
-                        ariaLabel="Slowmode"
+                        ariaLabel={t('Slowmode')}
                         disabled={disabled}
                         style={{ width: '100%' }}
                     />
@@ -45,9 +46,9 @@ export const ChannelModerationSection: React.FC<Props> = ({ slowmode, onSlowmode
         />
         <Row
             icon={<ShieldAlert size={13} />}
-            label="Age-restricted"
-            sublabel={AGE_RESTRICTED_HINT}
-            control={<ClToggle checked={ageRestricted} onChange={onAgeRestricted} disabled={disabled} aria-label="Age-restricted" />}
+            label={t('Age-restricted')}
+            sublabel={tDynamic(AGE_RESTRICTED_HINT)}
+            control={<ClToggle checked={ageRestricted} onChange={onAgeRestricted} disabled={disabled} aria-label={t('Age-restricted')} />}
         />
     </div>
 );

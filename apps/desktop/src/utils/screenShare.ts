@@ -5,6 +5,7 @@ import { planSoftwareHold } from './shareQualityPlan';
 import { UNPROCESSED_TRACK_SETTINGS } from './audioInput';
 import { linuxHwEncodeDistrusted, noteLinuxHwEncodeFailure } from './linuxHwEncode';
 import { portalRetuneTouchesCapture, type CaptureAsk } from './portalCapturePlan';
+import * as i18n from '../i18n';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Screen-share pipeline settings: capture box → codec → publish options →
@@ -420,26 +421,26 @@ export function decideScreenShareCodec(
     const highUsable = !!hw && !opts.h264HighFailed && hardwareH264IsHighOnly(hw, gpus, cbSoftware);
     if (pref === 'h264') {
         return highUsable
-            ? { codec: 'h264', h264Profile: 'high', reason: 'set in Settings · High (HW)' }
-            : { codec: 'h264', h264Profile: 'cb', reason: opts.h264HighFailed ? 'set in Settings · High HW failed → CB' : 'set in Settings' };
+            ? { codec: 'h264', h264Profile: 'high', reason: i18n.t('set in Settings · High (HW)') }
+            : { codec: 'h264', h264Profile: 'cb', reason: opts.h264HighFailed ? i18n.t('set in Settings · High HW failed → CB') : i18n.t('set in Settings') };
     }
-    if (pref !== 'auto') return { codec: pref, reason: 'set in Settings' };
-    if (hw?.h264 && !nvidiaIsPrimary(gpus) && !cbSoftware) return { codec: 'h264', h264Profile: 'cb', reason: 'auto: HW H.264' };
+    if (pref !== 'auto') return { codec: pref, reason: i18n.t('set in Settings') };
+    if (hw?.h264 && !nvidiaIsPrimary(gpus) && !cbSoftware) return { codec: 'h264', h264Profile: 'cb', reason: i18n.t('auto: HW H.264') };
     if (highUsable) {
         return {
             codec: 'h264',
             h264Profile: 'high',
-            reason: !hw!.h264 ? 'auto: HW H.264 High (CB not HW)'
-                : cbSoftware ? 'auto: HW H.264 High (CB ran in software)'
-                    : 'auto: HW H.264 High (NVIDIA skips CB)',
+            reason: !hw!.h264 ? i18n.t('auto: HW H.264 High (CB not HW)')
+                : cbSoftware ? i18n.t('auto: HW H.264 High (CB ran in software)')
+                    : i18n.t('auto: HW H.264 High (NVIDIA skips CB)'),
         };
     }
-    if (hw?.vp9) return { codec: 'vp9', reason: 'auto: HW VP9' };
-    if (!hw) return { codec: 'vp8', reason: 'auto: no probe → VP8' };
-    if (opts.h264HighFailed && hw.h264High) return { codec: 'vp8', reason: 'auto: H.264 High HW encoder failed → VP8' };
-    if (hw.h264 && cbSoftware) return { codec: 'vp8', reason: 'auto: H.264 CB ran in software → VP8' };
-    if (hw.h264 && nvidiaIsPrimary(gpus)) return { codec: 'vp8', reason: 'auto: NVIDIA skips H.264 CB → VP8' };
-    return { codec: 'vp8', reason: 'auto: no HW encoder → VP8' };
+    if (hw?.vp9) return { codec: 'vp9', reason: i18n.t('auto: HW VP9') };
+    if (!hw) return { codec: 'vp8', reason: i18n.t('auto: no probe → VP8') };
+    if (opts.h264HighFailed && hw.h264High) return { codec: 'vp8', reason: i18n.t('auto: H.264 High HW encoder failed → VP8') };
+    if (hw.h264 && cbSoftware) return { codec: 'vp8', reason: i18n.t('auto: H.264 CB ran in software → VP8') };
+    if (hw.h264 && nvidiaIsPrimary(gpus)) return { codec: 'vp8', reason: i18n.t('auto: NVIDIA skips H.264 CB → VP8') };
+    return { codec: 'vp8', reason: i18n.t('auto: no HW encoder → VP8') };
 }
 
 /** Codec only — see decideScreenShareCodec. */

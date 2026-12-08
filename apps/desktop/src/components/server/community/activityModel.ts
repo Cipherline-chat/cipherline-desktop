@@ -10,6 +10,7 @@ import {
     mapAutomationError, roleIsDangerous, type AutoError, type AutomationRowView, type RoleLite,
 } from './automationsModel';
 import { mapSettingsError } from './welcomeModel';
+import * as i18n from '../../../i18n';
 
 // ── Metrics ─────────────────────────────────────────────────────────────────────────────────────────
 
@@ -17,8 +18,8 @@ export type ActivityMetric = 'messages' | 'voice_hours' | 'active_days';
 export const METRIC_ORDER: readonly ActivityMetric[] = ['messages', 'voice_hours', 'active_days'];
 export const METRIC_OPTIONS: ReadonlyArray<{ value: ActivityMetric; label: string }> = [
     { value: 'messages', label: 'messages' },
-    { value: 'voice_hours', label: 'voice hours' },
-    { value: 'active_days', label: 'active days' },
+    { value: 'voice_hours', get label() { return i18n.t('voice hours'); } },
+    { value: 'active_days', get label() { return i18n.t('active days'); } },
 ];
 export const AT_MIN = 1;
 export const AT_MAX = 1_000_000;
@@ -94,9 +95,9 @@ export const pruneExcluded = (ids: readonly string[], channelIds: readonly strin
     return ids.filter(i => have.has(i.toLowerCase()));
 };
 export function excludedWords(ids: readonly string[], channelName: (id: string) => string): string {
-    if (ids.length === 0) return 'Every channel counts.';
-    if (ids.length <= 2) return `Not counted in ${ids.map(i => `#${channelName(i)}`).join(' or ')}.`;
-    return `Not counted in ${ids.length} channels.`;
+    if (ids.length === 0) return i18n.t('Every channel counts.');
+    if (ids.length <= 2) return i18n.t('Not counted in {map}.', { map: ids.map(i => `#${channelName(i)}`).join(' or ') });
+    return i18n.t('Not counted in {count} channels.', { count: ids.length });
 }
 
 // ── Levels as automations ───────────────────────────────────────────────────────────────────────────
@@ -114,7 +115,7 @@ export function isLevelAutomation(doc: AnyAutomationDoc | undefined | null): doc
     return doc.actions.length === 1 && doc.actions[0].type === 'add_role' && doc.conditions.length === 0;
 }
 
-export const levelName = (metric: ActivityMetric, at: number): string => `Level: ${metricAmount(metric, at)}`;
+export const levelName = (metric: ActivityMetric, at: number): string => i18n.t('Level: {metric}', { metric: metricAmount(metric, at) });
 
 /** The stored document. New levels start as "Test only": they record who WOULD get the role and change nothing until turned on. */
 export function levelDoc(d: LevelDraft, mode: 'on' | 'test' = 'test'): AutomationDoc {
@@ -124,7 +125,7 @@ export function levelDoc(d: LevelDraft, mode: 'on' | 'test' = 'test'): Automatio
     };
 }
 
-export const LEVEL_STATUS_WORD: Record<LevelRow['status'], string> = { live: 'On', test: 'Test only', paused: 'Paused', off: 'Off' };
+export const LEVEL_STATUS_WORD: Record<LevelRow['status'], string> = { get live() { return i18n.t('On'); }, get test() { return i18n.t('Test only'); }, get paused() { return i18n.t('Paused'); }, get off() { return i18n.t('Off'); } };
 
 export function levelsFromRows(rows: readonly AutomationRowView[]): LevelRow[] {
     const out: LevelRow[] = [];
@@ -183,19 +184,19 @@ export function levelStateWords(l: Pick<LevelRow, 'status' | 'pausedWhy'>): stri
         case 'live': return 'On. Members who already have this much get the role within a few minutes.';
         case 'test': return 'Test only. It records who would get the role and changes nothing yet.';
         case 'paused': return l.pausedWhy ? 'Paused. Open Automations to see why.' : 'Paused.';
-        default: return 'Off.';
+        default: return i18n.t('Off.');
     }
 }
 
-export const BACKFILL_NOTE = 'When a level is turned on, members who already have enough get the role within a few minutes.';
+export const BACKFILL_NOTE = i18n.msg('When a level is turned on, members who already have enough get the role within a few minutes.');
 
 /** The page's own live-state sentence. */
 export function activityLiveWords(a: { enabled: boolean; leaderboard: boolean; tz: string }, levels: readonly LevelRow[]): string {
-    if (!a.enabled) return 'Off. Nothing is counted and no level roles are given.';
+    if (!a.enabled) return i18n.t('Off. Nothing is counted and no level roles are given.');
     const on = levels.filter(l => l.status === 'live').length;
     const test = levels.filter(l => l.status === 'test').length;
     const lv = levels.length === 0 ? 'no levels yet' : `${on} level${on === 1 ? '' : 's'} on${test ? `, ${test} in test` : ''}`;
-    return `Counting is on (days change at midnight in ${a.tz}), ${lv}, leaderboard ${a.leaderboard ? 'on' : 'off'}.`;
+    return (a.leaderboard ? i18n.t('Counting is on (days change at midnight in {tz}), {lv}, leaderboard on.', { tz: a.tz, lv }) : i18n.t('Counting is on (days change at midnight in {tz}), {lv}, leaderboard off.', { tz: a.tz, lv }));
 }
 
 // ── Request bodies ──────────────────────────────────────────────────────────────────────────────────
@@ -250,18 +251,18 @@ export function progressOf(me: Pick<ActivityMe, 'counted_messages' | 'voice_seco
 export function totalWords(metric: ActivityMetric, value: number): string {
     if (metric === 'voice_hours') {
         const minutes = Math.round(value * 60);
-        if (minutes < 60) return `${minutes} voice ${minutes === 1 ? 'minute' : 'minutes'}`;
+        if (minutes < 60) return i18n.t('{minutes, plural, one {# voice minute} other {# voice minutes}}', { minutes });
         const h = Math.round(value * 10) / 10;
-        return `${num(h)} voice ${h === 1 ? 'hour' : 'hours'}`;
+        return i18n.t('{h2, plural, one {{h} voice hour} other {{h} voice hours}}', { h: num(h), h2: h });
     }
     return metricAmount(metric, value);
 }
 
 /** "Next level at 200 messages: 38 to go, gives Regular." or the top-of-ladder sentence. */
 export function nextLevelWords(p: MetricProgress, roleName: (id: string) => string): string {
-    if (!p.next) return `You have reached the last level for ${NOUN[p.metric][1]}.`;
+    if (!p.next) return i18n.t('You have reached the last level for {value2}.', { value2: NOUN[p.metric][1] });
     const left = p.metric === 'voice_hours' ? `${Math.ceil(p.next.remaining * 10) / 10} to go` : `${num(Math.ceil(p.next.remaining))} to go`;
-    return `Next level at ${metricAmount(p.metric, p.next.at)}: ${left}, gives ${roleName(p.next.role_id)}.`;
+    return i18n.t('Next level at {metric}: {left}, gives {roleName}.', { metric: metricAmount(p.metric, p.next.at), left, roleName: roleName(p.next.role_id) });
 }
 
 // ── Milestones (member side) ────────────────────────────────────────────────────────────────────────
@@ -284,8 +285,6 @@ export const milestoneEffect = (roleName: string): string => `You get the ${role
 
 // ── Leaderboard ─────────────────────────────────────────────────────────────────────────────────────
 
-export interface LeaderRow { rank: number; user_id: string; name: string; messages: string; voice: string; days: string; mine: boolean }
-
 /**
  * The rows to rank. A member who opted out is never on the board (the server leaves them out); their own row is also dropped here in
  * case an older server, or a moment-old answer from before the switch, still has it.
@@ -296,31 +295,111 @@ export function boardWithoutMe(entries: readonly LeaderboardEntry[], myId: strin
     return entries.filter(e => e.user_id.toLowerCase() !== me);
 }
 
-/** Ranks come from the server's order (messages, then voice). Ties share a rank. `nameOf` is the member lookup; unknown people read "Member". */
-export function leaderRows(entries: readonly LeaderboardEntry[], nameOf: (userId: string) => string | null, myId: string | null): LeaderRow[] {
-    let prevKey = ''; let prevRank = 0;
-    return entries.map((e, i) => {
-        const key = `${e.counted_messages}:${e.voice_seconds}`;
-        const rank = key === prevKey ? prevRank : i + 1;
-        prevKey = key; prevRank = rank;
+/** The member page's switch: what the board ranks by, as the tab reads and as the API's `?by=` spells it. */
+export const BOARD_TABS: ReadonlyArray<{ value: ActivityMetric; label: string; by: 'messages' | 'voice' | 'days' }> = [
+    { value: 'messages', get label() { return i18n.t('Messages'); }, by: 'messages' },
+    { value: 'voice_hours', get label() { return i18n.t('Voice'); }, by: 'voice' },
+    { value: 'active_days', get label() { return i18n.t('Active days'); }, by: 'days' },
+];
+export const boardBy = (metric: ActivityMetric): 'messages' | 'voice' | 'days' => BOARD_TABS.find(t => t.value === metric)?.by ?? 'messages';
+
+/** One measure of a member's totals, in that measure's own unit (voice in hours). */
+export const metricOf = (metric: ActivityMetric, e: Pick<LeaderboardEntry, 'counted_messages' | 'voice_seconds' | 'active_days'>): number =>
+    metric === 'messages' ? e.counted_messages : metric === 'voice_hours' ? voiceHours(e.voice_seconds) : e.active_days;
+
+/**
+ * A number set large with its unit beside it: "4,210" "messages", "61.5" "hours", "24" "min", "1" "day". Voice under an hour reads in
+ * minutes (never "0.3 hours"); an hour and over in hours with one decimal only when needed.
+ */
+export function bigNumber(metric: ActivityMetric, value: number): { big: string; unit: string } {
+    if (metric === 'voice_hours') {
+        const minutes = Math.round(value * 60);
+        if (minutes < 60) return { big: num(minutes), unit: 'min' };
+        const h = Math.round(value * 10) / 10;
+        return { big: num(h), unit: h === 1 ? 'hour' : 'hours' };
+    }
+    const n = Math.round(value);
+    return { big: num(n), unit: metric === 'messages' ? (n === 1 ? 'message' : 'messages') : (n === 1 ? 'day' : 'days') };
+}
+
+export interface BoardRow {
+    /** 1-based; members level on the ranked measure share a rank. 0 = not ranked (my own row before anything is counted). */
+    rank: number;
+    user_id: string;
+    name: string;
+    value: number;
+    big: string;
+    unit: string;
+    /** Bar length against the top of the board, 0 to 100 (a member with anything at all shows at least a sliver). */
+    pct: number;
+    mine: boolean;
+    /** All three totals in words, for the row's tooltip and screen readers. */
+    detail: string;
+}
+
+const detailOf = (e: Pick<LeaderboardEntry, 'counted_messages' | 'voice_seconds' | 'active_days'>): string =>
+    `${metricAmount('messages', e.counted_messages)}, ${totalWords('voice_hours', voiceHours(e.voice_seconds))}, ${metricAmount('active_days', e.active_days)}`;
+
+/**
+ * Rank the board by one measure. The server already sorts by what was asked; sorting again here (stable, so the server's tie order holds)
+ * keeps the view right against an older server that only ranks by messages. Members level on that measure share a rank.
+ * `nameOf` is the member lookup; unknown people read "Member".
+ */
+export function rankBoard(entries: readonly LeaderboardEntry[], metric: ActivityMetric, nameOf: (userId: string) => string | null, myId: string | null): BoardRow[] {
+    const sorted = entries.map((e, i) => ({ e, i, v: metricOf(metric, e) })).sort((a, b) => b.v - a.v || a.i - b.i);
+    const top = sorted[0]?.v ?? 0;
+    const me = myId?.toLowerCase() ?? null;
+    let prevV = Number.NaN; let prevRank = 0;
+    return sorted.map(({ e, v }, i) => {
+        const rank = v === prevV ? prevRank : i + 1;
+        prevV = v; prevRank = rank;
+        const { big, unit } = bigNumber(metric, v);
         return {
-            rank, user_id: e.user_id, name: nameOf(e.user_id) ?? 'Member',
-            messages: metricAmount('messages', e.counted_messages), voice: totalWords('voice_hours', voiceHours(e.voice_seconds)), days: metricAmount('active_days', e.active_days),
-            mine: !!myId && e.user_id.toLowerCase() === myId.toLowerCase(),
+            rank, user_id: e.user_id, name: nameOf(e.user_id) ?? i18n.t('Member'), value: v, big, unit,
+            pct: top > 0 ? (v > 0 ? Math.max(3, Math.round((v / top) * 100)) : 0) : 0,
+            mine: me !== null && e.user_id.toLowerCase() === me, detail: detailOf(e),
         };
     });
 }
 
 /** What a member with nothing counted yet reads on the board, in place of a row that does not exist. */
-export const BOARD_NOTHING_YET = 'You have not posted yet';
+export const BOARD_NOTHING_YET = i18n.msg('You have not posted yet');
 
 /**
  * The member's own row, with zeros, when the board has none for them (they have not been counted yet). Only ever THEIR row: other members with
  * nothing counted are never added. Null when they are already on the board, opted out, or unknown. `rank` is 0: they are not ranked yet.
  */
-export function ownEmptyRow(rows: readonly LeaderRow[], myId: string | null, myName: string, optedOut: boolean): LeaderRow | null {
+export function ownEmptyRow(rows: readonly BoardRow[], metric: ActivityMetric, myId: string | null, myName: string, optedOut: boolean): BoardRow | null {
     if (!myId || optedOut || rows.some(r => r.mine)) return null;
-    return { rank: 0, user_id: myId, name: myName, messages: metricAmount('messages', 0), voice: totalWords('voice_hours', 0), days: metricAmount('active_days', 0), mine: true };
+    const { big, unit } = bigNumber(metric, 0);
+    return { rank: 0, user_id: myId, name: myName, value: 0, big, unit, pct: 0, mine: true, detail: detailOf({ counted_messages: 0, voice_seconds: 0, active_days: 0 }) };
+}
+
+/**
+ * The one line under my own pinned row: how far to the next person up, in the board's measure. "You lead the board." at the top,
+ * "Level with mira for 2nd." when tied, "112 messages to pass elena." otherwise. Null when I am not on the board.
+ */
+export function chaseWords(rows: readonly BoardRow[], metric: ActivityMetric): string | null {
+    const i = rows.findIndex(r => r.mine);
+    if (i < 0) return null;
+    const mine = rows[i];
+    if (mine.rank === 1 && !rows.some(r => !r.mine && r.rank === 1)) return i18n.t('You lead the board.');
+    const level = rows.find(r => !r.mine && r.rank === mine.rank);
+    if (level) return i18n.t('Level with {levelName} for {rank}.', { levelName: level.name, rank: ordinal(mine.rank) });
+    const ahead = [...rows.slice(0, i)].reverse().find(r => r.value > mine.value);
+    if (!ahead) return null;
+    const gap = ahead.value - mine.value;
+    const left = metric === 'voice_hours'
+        ? (gap < 1 ? `${Math.max(1, Math.ceil(gap * 60))} voice ${Math.ceil(gap * 60) === 1 ? 'minute' : 'minutes'}` : `${Math.ceil(gap * 10) / 10} voice hours`)
+        : metricAmount(metric, Math.floor(gap) + 1);
+    return i18n.t('{left} to pass {aheadName}.', { left, aheadName: ahead.name });
+}
+
+/** 1st, 2nd, 3rd, 4th ... 11th, 12th, 13th, 21st. */
+export function ordinal(n: number): string {
+    const t = n % 100;
+    if (t >= 11 && t <= 13) return `${n}th`;
+    return `${n}${n % 10 === 1 ? 'st' : n % 10 === 2 ? 'nd' : n % 10 === 3 ? 'rd' : 'th'}`;
 }
 
 /**
@@ -339,25 +418,25 @@ interface ErrShape { response?: { status?: number } }
 
 /** The leaderboard answers 404 when the server has it off: that is a state, not a failure. */
 export function mapLeaderboardError(e: unknown): ActivityError {
-    if ((e as ErrShape)?.response?.status === 404) return { kind: 'disabled', code: 'NOT_FOUND', message: BOARD_PRIVATE };
-    const m = mapAutomationError(e, 'The leaderboard did not load.');
-    return m.kind === 'rate' ? { ...m, message: 'Slow down a little. Try again in a minute.' } : { ...m, message: m.kind === 'other' ? 'The leaderboard did not load.' : m.message };
+    if ((e as ErrShape)?.response?.status === 404) return { kind: 'disabled', code: 'NOT_FOUND', message: i18n.tDynamic(BOARD_PRIVATE) };
+    const m = mapAutomationError(e, i18n.t('The leaderboard did not load.'));
+    return m.kind === 'rate' ? { ...m, message: i18n.t('Slow down a little. Try again in a minute.') } : { ...m, message: m.kind === 'other' ? i18n.t('The leaderboard did not load.') : m.message };
 }
 export function mapPrefError(e: unknown): AutoError {
-    return mapAutomationError(e, 'That did not save. Check your connection and try again.');
+    return mapAutomationError(e, i18n.t('That did not save. Check your connection and try again.'));
 }
 export const mapActivitySaveError = (e: unknown): AutoError => mapSettingsError(e);
 
 /** The sentence under "Stop counting activity?": plainly what is deleted (how many members' totals) and that it cannot be undone. */
 export function stopCountingMessage(members: number | null): string {
     const who = members === null ? "every member's totals" : members === 0 ? 'the totals (no member has any yet)' : `the totals of ${members} ${members === 1 ? 'member' : 'members'}`;
-    return `This deletes ${who}: messages, voice hours and active days. It cannot be undone. The leaderboard switches off too, and comes back if you turn counting on again. Levels already given stay as they are.`;
+    return i18n.t('This deletes {who}: messages, voice hours and active days. It cannot be undone. The leaderboard switches off too, and comes back if you turn counting on again. Levels already given stay as they are.', { who });
 }
-export function mapLevelError(e: unknown): AutoError { return mapAutomationError(e, 'That level did not save. Check your connection and try again.'); }
+export function mapLevelError(e: unknown): AutoError { return mapAutomationError(e, i18n.t('That level did not save. Check your connection and try again.')); }
 
 /** The quiet line on the leaderboard for a member who opted out (the board itself still shows, without them). */
 /** Counting is on but the leaderboard is off: say so, so members are not left guessing. */
-export const BOARD_PRIVATE = 'This server keeps its leaderboard private.';
-export const BOARD_NOT_COUNTED = 'You are not counted, so you are not on the leaderboard.';
+export const BOARD_PRIVATE = i18n.msg('This server keeps its leaderboard private.');
+export const BOARD_NOT_COUNTED = i18n.msg('You are not counted, so you are not on the leaderboard.');
 
-export const MEMBER_PRIVACY = 'Only totals are kept: how many messages, how many hours in voice and how many days active. Never what you wrote, when, or where. Turn this off and your totals here are deleted.';
+export const MEMBER_PRIVACY = i18n.msg('Only totals are kept: how many messages, how many hours in voice and how many days active. Never what you wrote, when, or where. Turn this off and your totals here are deleted.');

@@ -5,6 +5,7 @@ import type { ClSelectOption } from '../../cl';
 import { filterOptions, shouldSearch, toggleValue } from '../../cl/menuNav';
 import { EVERYWHERE, normaliseScope, parseSentenceNumber, scopeSummary, type ScopeMode, type ScopeValue, type SentenceUnitId } from './sentence';
 import '../../../styles/mod-kit.css';
+import { t } from '../../../i18n';
 
 /**
  * Moderation kit (docs/design/moderation-ux/SPEC.md section 3): the small set of controls every moderation
@@ -32,7 +33,7 @@ export const SettingRow: React.FC<{
         <div className="mk-row-text">
             <label className="mk-row-label" htmlFor={htmlFor}>
                 {label}
-                {changed && <span className="mk-dot" role="img" aria-label="Changed from the default" title="Changed from the default" />}
+                {changed && <span className="mk-dot" role="img" aria-label={t('Changed from the default')} title={t('Changed from the default')} />}
             </label>
             {hint && <div className="mk-row-hint">{hint}</div>}
         </div>
@@ -74,7 +75,7 @@ export const PageHeader: React.FC<{
 // ── ModuleCard ────────────────────────────────────────────────────────────────
 
 export type ModuleTone = 'on' | 'off' | 'test' | 'attention';
-const TONE_LABEL: Record<ModuleTone, string> = { on: 'On', off: 'Off', test: 'Test only', attention: 'Needs attention' };
+const TONE_LABEL: Record<ModuleTone, string> = { get on() { return t('On'); }, get off() { return t('Off'); }, get test() { return t('Test only'); }, get attention() { return t('Needs attention'); } };
 
 /** One protection / module: icon, name, status tag, toggle, one sentence of what it does now, "Set up". */
 export const ModuleCard: React.FC<{
@@ -96,7 +97,7 @@ export const ModuleCard: React.FC<{
         <header className="mk-card-head">
             <span className="mk-card-ico" aria-hidden="true">{icon}</span>
             <h3 className="mk-card-title">{title}</h3>
-            {!hideToggle && <ClToggle checked={enabled} onChange={onToggle} disabled={disabled} aria-label={`${title}: ${enabled ? 'on' : 'off'}`} />}
+            {!hideToggle && <ClToggle checked={enabled} onChange={onToggle} disabled={disabled} aria-label={(enabled ? t('{title}: on', { title }) : t('{title}: off', { title }))} />}
         </header>
         <div className="mk-card-meta"><span className={`mk-tag is-${tone}`}>{statusLabel ?? TONE_LABEL[tone]}</span></div>
         <div className="mk-card-sum">{summary}</div>
@@ -170,13 +171,13 @@ export const SentenceRule: React.FC<{
         {(title || onToggle) && (
             <header className="mk-rule-head">
                 {title && <h3 className="mk-rule-title">{title}</h3>}
-                {testOnly && <span className="mk-tag is-test">Test only</span>}
-                {onToggle && <ClToggle checked={!!enabled} onChange={onToggle} aria-label={`${title ?? 'Rule'}: ${enabled ? 'on' : 'off'}`} />}
+                {testOnly && <span className="mk-tag is-test">{t('Test only')}</span>}
+                {onToggle && <ClToggle checked={!!enabled} onChange={onToggle} aria-label={(enabled ? t('{value}: on', { value: title ?? 'Rule' }) : t('{value}: off', { value: title ?? 'Rule' }))} />}
             </header>
         )}
-        <div className="mk-rule-line"><span className="mk-rule-word">When</span><div className="mk-rule-body">{when}</div></div>
-        {then && <div className="mk-rule-line"><span className="mk-rule-word">Then</span><div className="mk-rule-body">{then}</div></div>}
-        {where && <div className="mk-rule-line"><span className="mk-rule-word">Where</span><div className="mk-rule-body">{where}</div></div>}
+        <div className="mk-rule-line"><span className="mk-rule-word">{t('When')}</span><div className="mk-rule-body">{when}</div></div>
+        {then && <div className="mk-rule-line"><span className="mk-rule-word">{t('Then')}</span><div className="mk-rule-body">{then}</div></div>}
+        {where && <div className="mk-rule-line"><span className="mk-rule-word">{t('Where')}</span><div className="mk-rule-body">{where}</div></div>}
     </section>
 );
 
@@ -206,8 +207,8 @@ export const ActionChips: React.FC<{
             {chips.map(c => (
                 <span key={c.id} className={`mk-chip is-${c.tone ?? 'neutral'}`} role="listitem">
                     <span className="mk-chip-label">{c.label}{c.detail && <span className="mk-chip-detail"> {c.detail}</span>}</span>
-                    {onConfigure && <button type="button" className="mk-chip-btn" aria-label={`Change ${c.label}`} onClick={() => onConfigure(c.id)}><Settings2 size={12} /></button>}
-                    <button type="button" className="mk-chip-btn" aria-label={`Remove ${c.label}`} onClick={() => onRemove(c.id)}><X size={12} /></button>
+                    {onConfigure && <button type="button" className="mk-chip-btn" aria-label={t('Change {cLabel}', { cLabel: c.label })} onClick={() => onConfigure(c.id)}><Settings2 size={12} /></button>}
+                    <button type="button" className="mk-chip-btn" aria-label={t('Remove {cLabel}', { cLabel: c.label })} onClick={() => onRemove(c.id)}><X size={12} /></button>
                 </span>
             ))}
             {left.length > 0 && (
@@ -226,7 +227,7 @@ export const ActionChips: React.FC<{
 
 // ── ScopePicker ───────────────────────────────────────────────────────────────
 
-const MODE_LABEL: Record<ScopeMode, string> = { everywhere: 'Everywhere', only: 'Only these', except: 'Everywhere except' };
+const MODE_LABEL: Record<ScopeMode, string> = { get everywhere() { return t('Everywhere'); }, get only() { return t('Only these'); }, get except() { return t('Everywhere except'); } };
 
 /**
  * The "where" of a rule: Everywhere / Only these / Everywhere except, with a checkbox list of the channels
@@ -271,7 +272,7 @@ export const ScopePicker: React.FC<{
                 <span className="mk-pill-text">{scopeSummary(v, id => names.get(id) ?? noun.one)}</span>
                 <ChevronDown size={14} aria-hidden="true" className="mk-pill-chev" />
             </button>
-            <ClMenu open={open} onClose={() => setOpen(false)} anchorRef={trigger} role="dialog" label="Where this applies" align={align} contentWidth={280}>
+            <ClMenu open={open} onClose={() => setOpen(false)} anchorRef={trigger} role="dialog" label={t('Where this applies')} align={align} contentWidth={280}>
                 <div className="mk-scroll">
                     {(['everywhere', 'only', 'except'] as ScopeMode[]).map(m => (
                         <ClMenuItem key={m} role="option" checked={mode === m}
@@ -280,11 +281,11 @@ export const ScopePicker: React.FC<{
                     {mode !== 'everywhere' && (
                         <>
                             <ClMenuSeparator />
-                            <ClMenuLabel>{mode === 'only' ? `Only these ${noun.many}` : `Skip these ${noun.many}`}</ClMenuLabel>
+                            <ClMenuLabel>{(mode === 'only' ? t('Only these {many}', { many: noun.many }) : t('Skip these {many}', { many: noun.many }))}</ClMenuLabel>
                             {shouldSearch(options.length) && (
-                                <div className="mk-search"><input data-mk-item="" value={query} onChange={e => setQuery(e.target.value)} placeholder={`Find ${noun.one}`} aria-label={`Find ${noun.one}`} /></div>
+                                <div className="mk-search"><input data-mk-item="" value={query} onChange={e => setQuery(e.target.value)} placeholder={t('Find {one}', { one: noun.one })} aria-label={t('Find {one}', { one: noun.one })} /></div>
                             )}
-                            {shown.length === 0 && <div className="mk-empty" role="status">{query ? `No ${noun.one} matches.` : `No ${noun.many} yet.`}</div>}
+                            {shown.length === 0 && <div className="mk-empty" role="status">{(query ? t('No {one} matches.', { one: noun.one }) : t('No {many} yet.', { many: noun.many }))}</div>}
                             {shown.map(o => (
                                 <ClMenuItem key={o.value} role="menuitemcheckbox" check="box" checked={ids.includes(o.value)}
                                     onSelect={() => toggle(o.value)}>{o.label}</ClMenuItem>
@@ -293,7 +294,7 @@ export const ScopePicker: React.FC<{
                     )}
                 </div>
                 {note && <div className="mk-menu-note">{note}</div>}
-                <div className="mk-menu-foot"><span /><button type="button" className="mk-link is-strong" data-mk-item="" onClick={() => setOpen(false)}>Done</button></div>
+                <div className="mk-menu-foot"><span /><button type="button" className="mk-link is-strong" data-mk-item="" onClick={() => setOpen(false)}>{t('Done')}</button></div>
             </ClMenu>
         </>
     );

@@ -22,6 +22,7 @@
  * conversations at all) over an existing file of real size.
  */
 
+import { t } from '../i18n';
 export type ShrinkDestination = 'local' | 'drive';
 
 /** What is known about the backup already at a destination. */
@@ -77,9 +78,9 @@ export function describeShrink(
     const known = destinations.find(d => d.conversations !== null);
     const places = [...new Set(destinations.map(d => where(d.label)))].join(' and ');
     const message = known
-        ? `This device has ${plural(nextConversations, 'conversation', 'conversations')} to back up, but the backup in ${places} holds ${plural(known.conversations!, 'conversation', 'conversations')}. Replacing it would lose the rest.`
-        : `This device has no conversations to back up, but there is already a backup in ${places}. Replacing it would lose what it holds.`;
-    return { destinations, nextConversations, title: 'Replace your backup with a much smaller one?', message };
+        ? t('This device has {nextConversations} to back up, but the backup in {places} holds {plural}. Replacing it would lose the rest.', { nextConversations: plural(nextConversations, 'conversation', 'conversations'), places, plural: plural(known.conversations!, 'conversation', 'conversations') })
+        : t('This device has no conversations to back up, but there is already a backup in {places}. Replacing it would lose what it holds.', { places });
+    return { destinations, nextConversations, title: t('Replace your backup with a much smaller one?'), message };
 }
 
 /** The per-destination error when a drastic shrink was not confirmed. */
@@ -87,5 +88,5 @@ export function shrinkRefusedMessage(existing: ExistingBackupShape, nextConversa
     const detail = existing.conversations !== null
         ? ` (${nextConversations} conversation${nextConversations === 1 ? '' : 's'} here, ${existing.conversations} in the backup)`
         : '';
-    return `Kept your existing backup: the new one would hold far fewer conversations${detail}. Use Back up now to replace it if that’s expected.`;
+    return t('Kept your existing backup: the new one would hold far fewer conversations{detail}. Use Back up now to replace it if that’s expected.', { detail });
 }

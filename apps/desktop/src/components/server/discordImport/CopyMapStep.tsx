@@ -5,6 +5,7 @@ import { DialogNote } from '../../dialog/DialogExtras';
 import { HISTORY_WINDOW_SUMMARY } from '../../../utils/discordImport/historyWindow';
 import { copyable, type CopyRow, type CopyTargetChannel } from '../../../utils/discordImport/copyMapping';
 import type { ImportChannelMap } from '../../../utils/discordImport/history/host';
+import * as i18n from '../../../i18n';
 
 /**
  * "Copy messages from Discord" into an existing server: the mapping step. One row per Discord message
@@ -45,26 +46,26 @@ function statusLine(r: CopyRow, map: ImportChannelMap | null): { text: string; t
 }
 
 export const CopyMapStep: React.FC<CopyMapStepProps> = ({ guildName, serverName, rows, targets, picked, onPick, onPickAll, onRetarget, map, clash, onEndActive, endingActive }) => {
-    const options = [{ value: NONE, label: 'Don’t copy' }, ...targets.map(t => ({ value: t.channel_id, label: `# ${t.name}` }))];
+    const options = [{ value: NONE, label: i18n.t('Don’t copy') }, ...targets.map(t => ({ value: t.channel_id, label: `# ${t.name}` }))];
     const pickable = rows.filter(copyable);
     const nPicked = rows.filter(r => picked.has(r.source.num) && copyable(r)).length;
     const left = map ? Math.max(0, map.imports.limit - map.imports.used) : null;
     return (
         <>
             <div className="dlg-help flex flex-wrap gap-x-1 min-w-0" data-testid="copy-intro">
-                <span>From Discord server</span>
+                <span>{i18n.t('From Discord server')}</span>
                 <span className="text-cl-muted font-semibold truncate min-w-0">{guildName}</span>
-                <span>into</span>
+                <span>{i18n.t('into')}</span>
                 <span className="text-cl-muted font-semibold truncate min-w-0">{serverName}</span>
             </div>
             <fieldset className="m-0 p-0 border-0 flex flex-col gap-2" data-testid="copy-map">
-                <legend className="sr-only">Which Discord channels fill which channels here</legend>
+                <legend className="sr-only">{i18n.t('Which Discord channels fill which channels here')}</legend>
                 <div className="flex items-center gap-3 text-[12px] text-cl-faint">
-                    <span data-testid="copy-picked">{nPicked} of {pickable.length} channel{pickable.length === 1 ? '' : 's'} to copy</span>
-                    <button type="button" className="dlg-linkbtn" onClick={() => onPickAll(true)} disabled={pickable.length === 0}>All</button>
-                    <button type="button" className="dlg-linkbtn" onClick={() => onPickAll(false)}>None</button>
+                    <span data-testid="copy-picked">{i18n.t('{count, plural, one {{nPicked} of # channel to copy} other {{nPicked} of # channels to copy}}', { nPicked, count: pickable.length })}</span>
+                    <button type="button" className="dlg-linkbtn" onClick={() => onPickAll(true)} disabled={pickable.length === 0}>{i18n.t('All')}</button>
+                    <button type="button" className="dlg-linkbtn" onClick={() => onPickAll(false)}>{i18n.t('None')}</button>
                 </div>
-                <ul className="m-0 p-0 list-none flex flex-col gap-1.5" aria-label="Channels">
+                <ul className="m-0 p-0 list-none flex flex-col gap-1.5" aria-label={i18n.t('Channels')}>
                     {rows.map(r => {
                         const st = statusLine(r, map);
                         const can = copyable(r);
@@ -84,14 +85,14 @@ export const CopyMapStep: React.FC<CopyMapStepProps> = ({ guildName, serverName,
                                             value={r.target ?? NONE}
                                             onChange={v => onRetarget(r.source.num, v === NONE ? null : v)}
                                             options={options}
-                                            ariaLabel={`Channel here for #${r.source.name}`}
+                                            ariaLabel={i18n.t('Channel here for #{sourceName}', { sourceName: r.source.name })}
                                             disabled={r.status.kind === 'copied'}
                                             style={{ width: '100%', minWidth: 0 }}
                                         />
                                     </div>
                                 </div>
                                 <div className={`text-[11.5px] leading-snug ${st.tone === 'warn' ? 'text-cl-muted' : st.tone === 'faint' ? 'text-cl-faint' : 'text-cl-faint'}`} data-testid="copy-row-status">
-                                    {clashes ? 'Two Discord channels go into this channel. Pick a different one for one of them.' : st.text}
+                                    {clashes ? i18n.t('Two Discord channels go into this channel. Pick a different one for one of them.') : st.text}
                                 </div>
                             </li>
                         );
@@ -99,25 +100,21 @@ export const CopyMapStep: React.FC<CopyMapStepProps> = ({ guildName, serverName,
                 </ul>
             </fieldset>
             <div className="dlg-help" data-testid="copy-window">
-                {HISTORY_WINDOW_SUMMARY} They arrive as normal messages under each person’s name and picture, after the messages
-                already in the channel, and delete 30 days after the copy (files after 14 days) unless you save them. Pins are saved for you.
-            </div>
+                {i18n.t('{HISTORY_WINDOW_SUMMARY} They arrive as normal messages under each person’s name and picture, after the messages already in the channel, and delete 30 days after the copy (files after 14 days) unless you save them. Pins are saved for you.', { HISTORY_WINDOW_SUMMARY })}</div>
             {map && (
                 <DialogNote tone={left === 0 ? 'warn' : 'info'} icon={left === 0 ? <AlertTriangle size={15} aria-hidden="true" /> : <Info size={15} aria-hidden="true" />} data-testid="copy-quota">
                     {left === 0
-                        ? <>This server already used its {map.imports.limit} message imports for the last {map.imports.window_days} days. Try again later.</>
-                        : <>This copy counts as one of the server’s {map.imports.limit} message imports per {map.imports.window_days} days ({map.imports.used} used, {left} left).</>}
+                        ? <>{i18n.t('This server already used its {limit} message imports for the last {window_days} days. Try again later.', { limit: map.imports.limit, window_days: map.imports.window_days })}</>
+                        : <>{i18n.t('This copy counts as one of the server’s {limit} message imports per {window_days} days ({used} used, {left} left).', { limit: map.imports.limit, window_days: map.imports.window_days, used: map.imports.used, left })}</>}
                 </DialogNote>
             )}
             {map?.active && (
                 <DialogNote tone="info" icon={<Info size={15} aria-hidden="true" />} data-testid="copy-active">
-                    {map.active.supersedable
-                        ? 'An earlier import from your account was interrupted. Starting this copy ends it; what it copied stays.'
-                        : `An import from your account is still running here (active ${map.active.idle_minutes} minute${map.active.idle_minutes === 1 ? '' : 's'} ago). If it was interrupted, end it now (what it copied stays), or it ends on its own after 15 minutes without activity.`}
+                    {(map.active.supersedable ? i18n.t('An earlier import from your account was interrupted. Starting this copy ends it; what it copied stays.') : i18n.t('{idle_minutes, plural, one {An import from your account is still running here (active # minute ago). If it was interrupted, end it now (what it copied stays), or it ends on its own after 15 minutes without activity.} other {An import from your account is still running here (active # minutes ago). If it was interrupted, end it now (what it copied stays), or it ends on its own after 15 minutes without activity.}}', { idle_minutes: map.active.idle_minutes }))}
                     {!map.active.supersedable && onEndActive && (
                         <div className="mt-2">
                             <button type="button" className="dlg-linkbtn" data-testid="copy-end-active" onClick={onEndActive} disabled={endingActive}>
-                                {endingActive ? 'Ending…' : 'End that import now'}
+                                {(endingActive ? i18n.t('Ending…') : i18n.t('End that import now'))}
                             </button>
                         </div>
                     )}

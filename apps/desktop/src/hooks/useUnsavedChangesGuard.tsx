@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { UnsavedChangesDialog } from '../components/primitives/UnsavedChangesDialog';
+import { t } from '../i18n';
 
 /**
  * ONE "you have unsaved changes" guard for every settings shell (Settings, Server Settings, the channel settings dialog).
@@ -79,7 +80,7 @@ export function useUnsavedChangesGuard(what = 'Your changes') {
         try { ok = (await saveOne.save!()) !== false; } catch { ok = false; }
         setSaving(false);
         if (ok) finish(pending.action);
-        else setSaveError('That did not save. Your edits are still here.');
+        else setSaveError(t('That did not save. Your edits are still here.'));
     } : undefined;
 
     const labels = dirtyList.map(s => s.label).filter((l): l is string => !!l);

@@ -32,6 +32,7 @@ import React, { useRef, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { ClButton, ClModal } from '../cl';
 import { DialogHeader, DialogBody, DialogFooter, DialogText, type DialogTone } from '../dialog/DialogFrame';
+import { t } from '../../i18n';
 
 /** Exit-animation window before the chosen callback runs. ClModal's own exit
  *  transition is ~180ms; the parent unmounts this component right after the
@@ -116,10 +117,10 @@ export const ConfirmDialog: React.FC<Props> = ({
             )}
             <DialogFooter hint={hint}>
                 {confirmDisabled ? (
-                    <ClButton size="sm" onClick={() => startClose(onCancel)}>Got it</ClButton>
+                    <ClButton size="sm" onClick={() => startClose(onCancel)}>{t('Got it')}</ClButton>
                 ) : (
                     <>
-                        <ClButton variant="ghost" size="sm" onClick={() => startClose(onCancel)}>Cancel</ClButton>
+                        <ClButton variant="ghost" size="sm" onClick={() => startClose(onCancel)}>{t('Cancel')}</ClButton>
                         <ClButton variant="danger" size="sm" onClick={() => startClose(onConfirm)}>{confirmLabel}</ClButton>
                     </>
                 )}

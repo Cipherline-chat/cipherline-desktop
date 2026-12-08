@@ -11,6 +11,7 @@ import axios from 'axios';
 import { Pin } from 'lucide-react';
 import { formatBytes } from '@cipherline/shared';
 import { apiUrl } from '../../utils/apiPath';
+import { t, tx } from '../../i18n';
 
 interface Props {
     serverId: string;
@@ -40,7 +41,7 @@ export const StorageMeter: React.FC<Props> = ({ serverId, token, refreshKey = 0 
         }).then(res => {
             if (!cancelled) { setData(res.data); setError(null); }
         }).catch(e => {
-            if (!cancelled) setError(e?.response?.data?.message ?? 'Failed to load storage');
+            if (!cancelled) setError(e?.response?.data?.message ?? t('Failed to load storage'));
         }).finally(() => {
             if (!cancelled) setLoading(false);
         });
@@ -49,11 +50,11 @@ export const StorageMeter: React.FC<Props> = ({ serverId, token, refreshKey = 0 
 
     if (loading && !data) {
         return (
-            <div className="text-[11px] text-cl-faint italic">Loading storage…</div>
+            <div className="text-[11px] text-cl-faint italic">{t('Loading storage…')}</div>
         );
     }
     if (error || !data) {
-        return <div className="text-[11px] text-red-400/70">{error ?? 'Storage unavailable'}</div>;
+        return <div className="text-[11px] text-red-400/70">{error ?? t('Storage unavailable')}</div>;
     }
 
     const pct = data.limit_bytes > 0 ? Math.min(100, (data.used_bytes / data.limit_bytes) * 100) : 0;
@@ -72,8 +73,7 @@ export const StorageMeter: React.FC<Props> = ({ serverId, token, refreshKey = 0 
                 <div className="flex items-center gap-1.5 text-[11px] text-cl-muted">
                     <Pin size={11} className="text-cl-faint" />
                     <span className="font-mono font-semibold uppercase tracking-widest text-[10px] text-cl-faint">
-                        Pinned-Content Storage
-                    </span>
+                        {t('Pinned-Content Storage')}</span>
                 </div>
                 <span className="text-[11px] text-cl-muted font-mono tabular-nums">
                     {formatBytes(data.used_bytes)} / {formatBytes(data.limit_bytes)}
@@ -87,14 +87,12 @@ export const StorageMeter: React.FC<Props> = ({ serverId, token, refreshKey = 0 
                 />
             </div>
             <div className="flex items-center justify-between text-[10px] text-cl-faint">
-                <span>Tier: <span className="text-cl-muted">{data.tier_label}</span></span>
-                <span>{Math.round(pct)}% used</span>
+                <span>{tx('Tier: <span>{tier_label}</span>', { tier_label: data.tier_label }, { span: (chunks) => <span className="text-cl-muted">{chunks}</span> })}</span>
+                <span>{t('{pct}% used', { pct: Math.round(pct) })}</span>
             </div>
             {isNearLimit && (
                 <p className="text-[11px] text-amber-400/80 leading-snug">
-                    You're near the storage limit. Unpin old messages to free space, or grow the
-                    server's member count to unlock the next tier.
-                </p>
+                    {t('You\'re near the storage limit. Unpin old messages to free space, or grow the server\'s member count to unlock the next tier.')}</p>
             )}
         </div>
     );

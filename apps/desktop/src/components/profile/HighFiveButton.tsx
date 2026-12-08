@@ -6,6 +6,7 @@ import { highFiveAgainLabel, highFiveResultOf } from '../../utils/profileExtras'
 import { noteAchievementHighFive } from '../../utils/achievements/tracker';
 import { invalidateProfile } from '../../utils/profileCache';
 import '../../styles/profile-card.css';
+import * as i18n from '../../i18n';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -89,24 +90,24 @@ export const HighFiveButton: React.FC<{
                 sentThisSession.set(userId, { until: Date.now() + (known ? wait * 1000 : DAY_MS), known });
                 bump((n) => n + 1); invalidateProfile(userId);
             }
-            else setErr(r === 'gone' ? 'Unavailable right now.' : 'Could not send. Try again.');
+            else setErr(r === 'gone' ? i18n.t('Unavailable right now.') : i18n.t('Could not send. Try again.'));
         } finally {
             setBusy(false);
         }
     };
 
     const doneTip = highFiveAgainLabel(againAtMs, now);
-    const label = done ? `High-fived today. ${doneTip}. ${shown} high-five${shown === 1 ? '' : 's'}` : `Send a high five. ${shown} high-five${shown === 1 ? '' : 's'} so far`;
+    const label = done ? i18n.t('{shown, plural, one {High-fived today. {doneTip}. # high-five} other {High-fived today. {doneTip}. # high-fives}}', { doneTip, shown }) : i18n.t('{shown, plural, one {Send a high five. # high-five so far} other {Send a high five. # high-fives so far}}', { shown });
     return (
         <span className="pcd-hf" data-testid="high-five" data-burst={burst ? "true" : undefined}>
             <button
                 type="button" className="pcd-hf-btn" data-done={done ? 'true' : undefined}
                 onClick={(e) => { e.stopPropagation(); void send(); }}
                 disabled={busy} aria-disabled={done} aria-pressed={done} aria-label={label}
-                title={done ? doneTip : 'High five'}
+                title={done ? doneTip : i18n.t('High five')}
             >
                 <Hand size={16} aria-hidden="true" />
-                {shown > 0 ? <span className="pcd-hf-n" data-testid="high-five-count" aria-hidden="true">{shown}</span> : <span aria-hidden="true">High five</span>}
+                {shown > 0 ? <span className="pcd-hf-n" data-testid="high-five-count" aria-hidden="true">{shown}</span> : <span aria-hidden="true">{i18n.t('High five')}</span>}
             </button>
             {burst > 0 && (
                 <>

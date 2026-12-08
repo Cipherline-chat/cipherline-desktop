@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contentProblem } from '../utils/contentValidation';
 import { SETTINGS_INDEX } from './settings/settingsSearchIndex';
+import { readEn } from '../test-support/enSource';
 
 /**
  * My Emojis is many modules that only work if they are CONNECTED: the send
@@ -13,7 +13,7 @@ import { SETTINGS_INDEX } from './settings/settingsSearchIndex';
  * failure class where a module is tested in isolation and never registered).
  */
 const here = dirname(fileURLToPath(import.meta.url));
-const read = (rel: string) => readFileSync(join(here, rel), 'utf8');
+const read = (rel: string) => readEn(join(here, rel));
 const count = (text: string, needle: string) => text.split(needle).length - 1;
 
 describe('My Emojis wiring', () => {

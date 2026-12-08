@@ -1,4 +1,5 @@
 import { knownRunErrorWords, runActionWord, runErrorWords, type RunRow } from '../automationsModel';
+import { msg, t, tDynamic } from '../../../../i18n';
 
 /**
  * The run log in plain words. The server stores ids and numbers only (what the action touched, or the condition that stopped the run); this
@@ -44,26 +45,26 @@ const why = (code: string | null, outcome?: string): string | null =>
     (code && WHY[code]) || knownRunErrorWords(code) || (outcome === 'skipped' || outcome === 'dry_run' ? null : runErrorWords(code));
 
 /** Who a row is by when no automation did it (the server names these; older rows carry no name). */
-export const PLATFORM_RUN_NAMES = ['Welcome & roles', 'Role while in voice', 'Role for a set time'] as const;
+export const PLATFORM_RUN_NAMES = [msg('Welcome & roles'), msg('Role while in voice'), msg('Role for a set time')] as const;
 /** The bold name on a run-log row: the automation, the built-in feature that did it, or a deleted automation (with its old name when known). */
 export function runSourceName(r: Pick<RunRow, 'automation_id' | 'automation_name' | 'trigger_kind' | 'action'>): string {
     const name = r.automation_name;
-    if (r.automation_id) return name ?? 'An automation';
+    if (r.automation_id) return name ?? t('An automation');
     if (name && (PLATFORM_RUN_NAMES as readonly string[]).includes(name)) return name;
-    if (name) return `${name} (deleted)`;
+    if (name) return t('{name} (deleted)', { name });
     // Rows written before the server named them: the join flow, and roles taken back when someone leaves voice or their time is up.
-    if (r.trigger_kind === 'member_joined' && ['add_role', 'sticky_role', 'welcome_row', 'send_notice'].includes(r.action)) return PLATFORM_RUN_NAMES[0];
-    if (r.action === 'remove_role' && r.trigger_kind === 'voice_joined') return PLATFORM_RUN_NAMES[1];
-    if (r.action === 'remove_role' && r.trigger_kind === 'role_added') return PLATFORM_RUN_NAMES[2];
-    return 'A deleted automation';
+    if (r.trigger_kind === 'member_joined' && ['add_role', 'sticky_role', 'welcome_row', 'send_notice'].includes(r.action)) return tDynamic(PLATFORM_RUN_NAMES[0]);
+    if (r.action === 'remove_role' && r.trigger_kind === 'voice_joined') return tDynamic(PLATFORM_RUN_NAMES[1]);
+    if (r.action === 'remove_role' && r.trigger_kind === 'role_added') return tDynamic(PLATFORM_RUN_NAMES[2]);
+    return t('A deleted automation');
 }
 
 const TRIGGER_WORD: Record<string, string> = {
-    member_joined: 'a member joining', member_verified: 'a member being verified', rules_accepted: 'a member accepting the rules', role_added: 'a role being given',
-    role_removed: 'a role being taken away', warn_count_reached: 'a member reaching a number of warnings', voice_joined: 'someone joining voice', call_started: 'a call starting',
-    schedule: 'a schedule', report_filed: 'a report being filed', activity_threshold: 'a member reaching an activity level',
+    get member_joined() { return t('a member joining'); }, get member_verified() { return t('a member being verified'); }, get rules_accepted() { return t('a member accepting the rules'); }, get role_added() { return t('a role being given'); },
+    get role_removed() { return t('a role being taken away'); }, get warn_count_reached() { return t('a member reaching a number of warnings'); }, get voice_joined() { return t('someone joining voice'); }, get call_started() { return t('a call starting'); },
+    get schedule() { return t('a schedule'); }, get report_filed() { return t('a report being filed'); }, get activity_threshold() { return t('a member reaching an activity level'); },
 };
-const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAY = [msg('Sun'), msg('Mon'), msg('Tue'), msg('Wed'), msg('Thu'), msg('Fri'), msg('Sat')];
 const METRIC: Record<string, string> = { messages: 'messages', voice_hours: 'voice hours', active_days: 'active days' };
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -91,7 +92,7 @@ export function conditionWords(d: RunDetail | null | undefined, n: RunNames): st
         }
         case 'time_between': return `${neg ? 'it was' : 'it was not'} between ${str(d, 'from') ?? '?'} and ${str(d, 'to') ?? '?'}${str(d, 'tz') ? ` (${str(d, 'tz')})` : ''}`;
         case 'day_of_week': {
-            const list = (str(d, 'dow') ?? '').split(',').map(x => DAY[Number(x)]).filter(Boolean).join(', ');
+            const list = (str(d, 'dow') ?? '').split(',').map(x => tDynamic(DAY[Number(x)])).filter(Boolean).join(', ');
             return `${neg ? 'it was' : 'it was not'} on ${list || 'the chosen days'}`;
         }
         case 'activity_at_least': return `the member ${neg ? 'already has' : 'does not have'} ${num(d, 'at') ?? '?'} ${METRIC[str(d, 'metric') ?? ''] ?? 'activity'}${neg ? '' : ' yet'}`;
@@ -110,7 +111,7 @@ function phrase(r: RunRowWithDetail, n: RunNames): Phrase {
     const who = n.member(r.target_user_id) ?? 'the member';
     const roleId = str(d, 'role_id');
     const roleName = roleId ? (n.role(roleId) ?? 'a deleted role') : null;
-    const roleText = roleName ? (roleName === 'a deleted role' ? 'a role that no longer exists' : `the ${roleName} role`) : 'a role';
+    const roleText = roleName ? (roleName === 'a deleted role' ? t('a role that no longer exists') : t('the {roleName} role', { roleName })) : t('a role');
     const chId = str(d, 'channel_id');
     const chName = chId ? (n.channel(chId) ?? null) : null;
     const ch = chName ? `#${chName}` : chId ? 'a deleted channel' : 'a channel';
@@ -138,17 +139,17 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export function runSentence(r: RunRowWithDetail, n: RunNames): { text: string; why: string | null } {
     if (r.action === 'condition' || r.error_code === 'CONDITION') {
         const c = conditionWords(r.detail, n);
-        return { text: c ? `Did not run: ${c}.` : 'Did not run: a condition was not met.', why: null };
+        return { text: c ? t('Did not run: {c}.', { c }) : t('Did not run: a condition was not met.'), why: null };
     }
     if (r.error_code === 'CONDITION_NO_LONGER_HOLDS') {
         // The row stores the condition that changed (when the server could tell), not the action's ids, so the action is named without them.
         const c = conditionWords(r.detail, n);
         const q = phrase(c ? { ...r, detail: null } : r, n);
-        return { text: `Skipped: ${q.give}.`, why: c ? `It was not needed any more: ${c}.` : why(r.error_code, r.outcome) };
+        return { text: t('Skipped: {give}.', { give: q.give }), why: c ? `It was not needed any more: ${c}.` : why(r.error_code, r.outcome) };
     }
     const p = phrase(r, n);
     // Saved system posts are switched off on this server: the welcome still went out live, it just is not kept in the channel.
-    if (r.error_code === 'POSTING_OFF') return { text: `${p.done} for members online.`, why: why(r.error_code) };
+    if (r.error_code === 'POSTING_OFF') return { text: t('{done} for members online.', { done: p.done }), why: why(r.error_code) };
     switch (r.outcome) {
         case 'done': return { text: `${p.done}.`, why: null };
         case 'dry_run': return { text: `Would ${p.give}.`, why: null };

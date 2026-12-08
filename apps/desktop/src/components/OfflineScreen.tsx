@@ -42,6 +42,7 @@ import { Keys } from './mascot/Keys';
 import { AppLoadingScreen } from './AppLoadingScreen';
 import { canOfferGame } from './loadingWorkerHost';
 import { HINT_MS } from './loadingWait';
+import * as i18n from '../i18n';
 
 /** Cosmetic-only pause before clearing the overlay once we're confirmed back
  *  online — long enough to see the mascot perk up, short enough that it never
@@ -67,7 +68,7 @@ const OfflineMascot: React.FC<{ sad: boolean }> = ({ sad }) => (
         wave={!sad}
         interactive={false}
         waveOnMount={false}
-        ariaLabel={sad ? 'Keys, looking sad' : 'Keys, happy to be back'}
+        ariaLabel={sad ? i18n.t('Keys, looking sad') : i18n.t('Keys, happy to be back')}
     />
 );
 
@@ -196,11 +197,9 @@ export const OfflineScreen: React.FC<Props> = ({ isOnline }) => {
                     <>
                         <div className="space-y-1.5">
                             <p style={{ fontFamily: 'var(--cl-font-display)', fontWeight: 500, fontSize: 18, color: 'var(--cl-text)', margin: 0, lineHeight: 1.3 }}>
-                                You're offline
-                            </p>
+                                {i18n.t('You\'re offline')}</p>
                             <p style={{ fontFamily: 'var(--cl-font-body)', fontSize: 13, color: 'var(--cl-faint)', lineHeight: 1.5, margin: 0 }}>
-                                Cipherline will reconnect automatically the moment your connection is back.
-                            </p>
+                                {i18n.t('Cipherline will reconnect automatically the moment your connection is back.')}</p>
                         </div>
 
                         {/* Bouncing dots, recolored to the brand accent. */}
@@ -223,17 +222,15 @@ export const OfflineScreen: React.FC<Props> = ({ isOnline }) => {
                                 transition: 'opacity 700ms ease-out', minHeight: 18,
                             }}
                         >
-                            {gameOffered && <>Press <kbd className="lo-kbd">Space</kbd> to play</>}
+                            {gameOffered && <>{i18n.tx('Press <kbd>Space</kbd> to play', undefined, { kbd: (chunks) => <kbd className="lo-kbd">{chunks}</kbd> })}</>}
                         </p>
                     </>
                 ) : (
                     <div className="space-y-1.5">
                         <p style={{ fontFamily: 'var(--cl-font-display)', fontWeight: 500, fontSize: 18, color: 'var(--cl-text)', margin: 0, lineHeight: 1.3 }}>
-                            Back online!
-                        </p>
+                            {i18n.t('Back online!')}</p>
                         <p style={{ fontFamily: 'var(--cl-font-body)', fontSize: 13, color: 'var(--cl-faint)', lineHeight: 1.5, margin: 0 }}>
-                            Reconnecting…
-                        </p>
+                            {i18n.t('Reconnecting…')}</p>
                     </div>
                 )}
             </div>

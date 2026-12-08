@@ -19,6 +19,15 @@ export const MOD_INBOX_EVENT = 'cipherline:mod_inbox';
 /** A person joined, left, was kicked/banned or edited on a server (`server:member_joined` / `server:members_changed`). Detail: `{ server_id }`. Lets an open Settings > Members list refetch. */
 export const SERVER_ROSTER_EVENT = 'cipherline:server_roster';
 export const MOD_CASE_EVENT = 'cipherline:mod_case';
+/**
+ * THIS device just changed what the Mod inbox holds (let someone in, turned them down, closed a report or an alert). Local
+ * only, never from the gateway: the server sends no poke for a decision, so without it the badge kept the old number
+ * while the list said "All clear" (moderation audit 2026-12-07). Detail: `{ server_id }`.
+ */
+export const MOD_INBOX_CHANGED_EVENT = 'cipherline:mod_inbox_changed';
+export const announceInboxChanged = (serverId: string): void => {
+    window.dispatchEvent(new CustomEvent(MOD_INBOX_CHANGED_EVENT, { detail: { server_id: serverId } }));
+};
 
 export interface MessagesRedactedDetail { server_id: string; channel_id: string; ids: string[] }
 export interface ModReportDetail { server_id: string; report_id: string; category: string }

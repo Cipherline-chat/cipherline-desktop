@@ -1,6 +1,7 @@
 import React from 'react';
 import { useServerEmojiUrl } from '../../../hooks/useServerEmojiUrl';
 import type { RoleIcon } from '../../../utils/roleStyle';
+import { t } from '../../../i18n';
 
 /**
  * A role's icon (emoji or uploaded image) at a fixed square size, with the
@@ -20,7 +21,7 @@ export const RoleIconBadge: React.FC<{
     /** Decorative where the role name is already right next to it. */
     decorative?: boolean;
 }> = ({ icon, token, size = 16, className, decorative }) => {
-    const label = `${icon.roleName} role icon`;
+    const label = t('{roleName} role icon', { roleName: icon.roleName });
     const a11y = decorative ? { 'aria-hidden': true as const } : { role: 'img', 'aria-label': label };
     const box: React.CSSProperties = { width: size, height: size };
     if (icon.kind === 'emoji') {

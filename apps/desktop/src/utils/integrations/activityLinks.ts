@@ -25,6 +25,7 @@
  * same https/mailto gate as the main process's shell:open-external).
  */
 import { MEDIA_ID_RE, SOURCE_LABEL, type ActivityKind, type ActivitySource } from './listening';
+import { t } from '../../i18n';
 
 export interface ActivityLink {
     url: string;
@@ -59,9 +60,9 @@ type Search = { name: string; url: (q: string) => string };
  */
 const SEARCH: Partial<Record<ActivitySource, Search>> = {
     spotify: { name: 'Spotify', url: (q) => `https://open.spotify.com/search/${encPath(q)}` },
-    apple_music: { name: 'Apple Music', url: (q) => `https://music.apple.com/search?term=${enc(q)}` },
-    youtube_music: { name: 'YouTube Music', url: (q) => `https://music.youtube.com/search?q=${enc(q)}` },
-    deezer: { name: 'Deezer', url: (q) => `https://www.deezer.com/search/${encPath(q)}` },
+    apple_music: { get name() { return t('Apple Music'); }, url: (q) => `https://music.apple.com/search?term=${enc(q)}` },
+    youtube_music: { get name() { return t('YouTube Music'); }, url: (q) => `https://music.youtube.com/search?q=${enc(q)}` },
+    deezer: { get name() { return t('Deezer'); }, url: (q) => `https://www.deezer.com/search/${encPath(q)}` },
     soundcloud: { name: 'SoundCloud', url: (q) => `https://soundcloud.com/search?q=${enc(q)}` },
     youtube: { name: 'YouTube', url: (q) => `https://www.youtube.com/results?search_query=${enc(q)}` },
     twitch: { name: 'Twitch', url: (q) => `https://www.twitch.tv/search?term=${enc(q)}` },
@@ -79,15 +80,15 @@ export function searchText(l: Pick<ActivityLinkInput, 'track' | 'artist' | 'sour
 export function activityLink(l: ActivityLinkInput): ActivityLink | null {
     const id = typeof l.mediaId === 'string' && MEDIA_ID_RE.test(l.mediaId) ? l.mediaId : null;
     if (id?.startsWith('spotify:track:') && l.source === 'spotify' && l.kind === 'listening') {
-        return { url: `https://open.spotify.com/track/${id.slice('spotify:track:'.length)}`, label: `Open ${l.track} on Spotify`, exact: true };
+        return { url: `https://open.spotify.com/track/${id.slice('spotify:track:'.length)}`, label: t('Open {track} on Spotify', { track: l.track }), exact: true };
     }
     if (id?.startsWith('youtube:')) {
         const v = id.slice('youtube:'.length);
-        if (l.source === 'youtube_music' && l.kind === 'listening') return { url: `https://music.youtube.com/watch?v=${v}`, label: `Open ${l.track} on YouTube Music`, exact: true };
-        if (l.source === 'youtube' || l.source === 'browser') return { url: `https://www.youtube.com/watch?v=${v}`, label: `Open ${l.track} on YouTube`, exact: true };
+        if (l.source === 'youtube_music' && l.kind === 'listening') return { url: `https://music.youtube.com/watch?v=${v}`, label: t('Open {track} on YouTube Music', { track: l.track }), exact: true };
+        if (l.source === 'youtube' || l.source === 'browser') return { url: `https://www.youtube.com/watch?v=${v}`, label: t('Open {track} on YouTube', { track: l.track }), exact: true };
     }
     const s = SEARCH[l.source];
     const q = searchText(l);
     if (!s || !q) return null;
-    return { url: s.url(q), label: `Search ${s.name} for ${l.track}`, exact: false };
+    return { url: s.url(q), label: t('Search {sName} for {track}', { sName: s.name, track: l.track }), exact: false };
 }

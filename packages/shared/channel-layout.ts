@@ -155,3 +155,72 @@ export function compareLayoutItems(
     if (a.kind !== b.kind) return KIND_RANK[a.kind] - KIND_RANK[b.kind];
     return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
+
+// ── The top level: uncategorized items mixed in with categories ─────────────
+//
+// Owner, 2026-12-05 (community report): uncategorized channels and dividers
+// may sit anywhere at the top level of the list, BELOW or BETWEEN categories,
+// not only above the first one.
+//
+// No new column: the top-of-list container (`parent_category_id IS NULL`)
+// keeps its own position space, split in two bands.
+//   - position <  TOP_BAND_BASE: the PRE-CATEGORY band, drawn above every
+//     category exactly as before (so every existing server looks the same).
+//   - position >= TOP_BAND_BASE: the CATEGORY band. The item's key is
+//     `position - TOP_BAND_BASE`, compared with top-level categories' own
+//     `position`; it is drawn after every category whose position is <= its
+//     key (a tie puts the category first).
+// A client that predates this simply draws band items at the end of the
+// uncategorized list, above the categories: nothing is hidden or lost.
+// `positions` are Postgres int4: the base leaves ~1.1e9 of headroom.
+
+export const TOP_BAND_BASE = 1_000_000_000;
+
+/** Does this top-of-list position sit in the category band? */
+export function isCategoryBandPosition(position: number): boolean {
+    return position >= TOP_BAND_BASE;
+}
+
+export type TopLevelEntry<L, C> = { type: 'leaf'; item: L } | { type: 'category'; item: C };
+
+/**
+ * The merged display order of the top level: top-of-list items (channels and
+ * dividers with no category) and top-level categories of ONE list.
+ */
+export function mergeTopLevel<
+    L extends { kind: LayoutItemKind; id: string; position: number },
+    C extends { id: string; position: number },
+>(leaves: L[], categories: C[]): Array<TopLevelEntry<L, C>> {
+    const pre = leaves.filter(l => !isCategoryBandPosition(l.position)).sort(compareLayoutItems);
+    // rank: on a tied key the category comes first, so an item stays below it.
+    const band: Array<{ key: number; rank: number; entry: TopLevelEntry<L, C> }> = [
+        ...categories.map(c => ({ key: c.position, rank: 0, entry: { type: 'category' as const, item: c } })),
+        ...leaves.filter(l => isCategoryBandPosition(l.position))
+            .map(l => ({ key: l.position - TOP_BAND_BASE, rank: 1, entry: { type: 'leaf' as const, item: l } })),
+    ];
+    band.sort((a, b) => {
+        if (a.key !== b.key) return a.key - b.key;
+        if (a.rank !== b.rank) return a.rank - b.rank;
+        if (a.entry.type === 'leaf' && b.entry.type === 'leaf') return compareLayoutItems(a.entry.item, b.entry.item);
+        const ai = a.entry.item.id, bi = b.entry.item.id;
+        return ai < bi ? -1 : ai > bi ? 1 : 0;
+    });
+    return [...pre.map(item => ({ type: 'leaf' as const, item })), ...band.map(b => b.entry)];
+}
+
+/**
+ * Positions for a merged top-level order (`true` = a category): items before
+ * the first category get `(i + 1) * 1000` (the pre-category band); from the
+ * first category on, a running key `(j + 1) * 1000` - a category takes the
+ * key, an item `TOP_BAND_BASE + key`. Categories are numbered exactly as
+ * PATCH .../categories/reorder numbers them.
+ */
+export function topLevelPositions(isCategory: boolean[]): number[] {
+    const first = isCategory.indexOf(true);
+    if (first < 0) return isCategory.map((_, i) => (i + 1) * 1000);
+    return isCategory.map((cat, i) => {
+        if (i < first) return (i + 1) * 1000;
+        const key = (i - first + 1) * 1000;
+        return cat ? key : TOP_BAND_BASE + key;
+    });
+}

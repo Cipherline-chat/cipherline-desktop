@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { readEn } from '../test-support/enSource';
 
 /**
  * "End call when the starter leaves" - source-level wiring pins. It is a CALL
@@ -14,7 +15,7 @@ import { join } from 'node:path';
  * disconnect plumbing and must never carry it, or flaky Wi-Fi would end a call
  * for everyone. The rules themselves are unit-tested in utils/endCallOnLeave.test.ts.
  */
-const read = (...p: string[]) => readFileSync(join(__dirname, ...p), 'utf8');
+const read = (...p: string[]) => readEn(join(__dirname, ...p));
 const dash = read('Dashboard.tsx');
 const pane = read('CallPane.tsx');
 const conf = read('SidebarConference.tsx');
@@ -107,6 +108,7 @@ describe('only the user\'s own Leave is deliberate', () => {
             'false',                         // creator-ended / moderator disconnect (ref)
             'false',                         // key-wait "Leave" (CallEncryptionIndicator)
             'false',                         // still-connecting "Leave" (JoiningControlBar)
+            'false',                         // the call we are in was ended: call_destroyed (runCallDestroyed, ref)
             'true',                          // asleep-while-ended teardown (ref)
             'wasLastPerson, deliberate === true, displaced === true', // CallPane forwarder
         ].sort());

@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, Laptop } from 'lucide-react';
 import { ClButton } from './ClButton';
 import { ClBanner } from './ClBanner';
 import type { OwnDeviceAlert as Alert } from '../utils/ownDeviceLedger';
+import { t, tx } from '../i18n';
 
 /**
  * The own-device alarm: the Dashboard half of the ghost-device fix
@@ -47,17 +48,17 @@ const NO_REMOVALS: Record<string, OwnDeviceRemoval> = {};
 function label(id: string, names: Record<string, OwnDeviceName>, removals: Record<string, OwnDeviceRemoval> = NO_REMOVALS): string {
     const n = names[id] ?? removals[id]?.name;
     if (n?.device_name) return n.platform ? `${n.device_name} (${n.platform})` : n.device_name;
-    return `Device •••${id.replace(/-/g, '').slice(-4)}`;
+    return t('Device •••{replace}', { replace: id.replace(/-/g, '').slice(-4) });
 }
 
 function ago(ms: number): string {
     const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
-    if (s < 90) return 'just now';
+    if (s < 90) return t('just now');
     const m = Math.round(s / 60);
-    if (m < 90) return `${m} minutes ago`;
+    if (m < 90) return t('{m} minutes ago', { m });
     const h = Math.round(m / 60);
-    if (h < 36) return `${h} hours ago`;
-    return `${Math.round(h / 24)} days ago`;
+    if (h < 36) return t('{h} hours ago', { h });
+    return t('{round} days ago', { round: Math.round(h / 24) });
 }
 
 export const OwnDeviceAlert: React.FC<Props> = ({
@@ -68,9 +69,7 @@ export const OwnDeviceAlert: React.FC<Props> = ({
     const danger = alerts.length > 0 || selfKeyMismatch;
     const alertIds = new Set(alerts.map(a => a.device_id));
     const removedIds = Object.keys(removals).filter(id => removals[id].state === 'removed' && !alertIds.has(id));
-    const removedText = removedIds.length === 1
-        ? `${label(removedIds[0], names, removals)} was signed out and removed.`
-        : `${removedIds.length} devices were signed out and removed.`;
+    const removedText = t('{count, plural, one {{label} was signed out and removed.} other {# devices were signed out and removed.}}', { label: removedIds.length ? label(removedIds[0], names, removals) : '', count: removedIds.length });
 
     // The confirmation for a removal must show even if "Hide until next launch"
     // was used on the alarm earlier: it is the answer to the click just made.
@@ -83,12 +82,10 @@ export const OwnDeviceAlert: React.FC<Props> = ({
                 testId="own-device-removed"
                 icon={<CheckCircle2 size={15} />}
                 title={removedText}
-                description={removedIds.length === 1
-                    ? "It can no longer read your messages. If you didn't add it, change your password."
-                    : "They can no longer read your messages. If you didn't add them, change your password."}
+                description={t('{count, plural, one {It can no longer read your messages. If you didn\'t add it, change your password.} other {They can no longer read your messages. If you didn\'t add them, change your password.}}', { count: removedIds.length })}
                 actions={[
-                    { key: 'manage', label: 'Manage devices', variant: 'ghost', onClick: onManage },
-                    { key: 'done', label: 'Done', variant: 'primary', onClick: onRemovedDone },
+                    { key: 'manage', label: t('Manage devices'), variant: 'ghost', onClick: onManage },
+                    { key: 'done', label: t('Done'), variant: 'primary', onClick: onRemovedDone },
                 ]}
                 onDismiss={onRemovedDone}
             />
@@ -105,15 +102,12 @@ export const OwnDeviceAlert: React.FC<Props> = ({
                 priority={45}
                 testId="own-device-review"
                 icon={<Laptop size={15} />}
-                title="Cipherline now alerts you when a device is added to your account."
+                title={t('Cipherline now alerts you when a device is added to your account.')}
                 description={<>
-                    These are the {unreviewedBaseline.length + 1} devices on it today: this device,{' '}
-                    {unreviewedBaseline.map(id => label(id, names, removals)).join(', ')}. If one isn't yours, remove it
-                    and change your password.
-                </>}
+                    {t('These are the')}{' '}{unreviewedBaseline.length + 1} {' '}{t('devices on it today: this device, {map}. If one isn\'t yours, remove it and change your password.', { map: unreviewedBaseline.map(id => label(id, names, removals)).join(', ') })}</>}
                 actions={[
-                    { key: 'manage', label: 'Manage devices', variant: 'ghost', onClick: onManage },
-                    { key: 'reviewed', label: 'Looks right', variant: 'primary', onClick: onReviewed },
+                    { key: 'manage', label: t('Manage devices'), variant: 'ghost', onClick: onManage },
+                    { key: 'reviewed', label: t('Looks right'), variant: 'primary', onClick: onReviewed },
                 ]}
             />
         );
@@ -131,9 +125,9 @@ export const OwnDeviceAlert: React.FC<Props> = ({
             priority={100}
             testId="own-device-alert"
             icon={<AlertTriangle size={15} />}
-            title={selfKeyMismatch ? 'The server is publishing a key for this device that this device does not hold.' : alertsHead}
+            title={selfKeyMismatch ? t('The server is publishing a key for this device that this device does not hold.') : alertsHead}
             description={selfKeyMismatch
-                ? "Messages sent to that key are not reaching this device, and could be read by whoever holds it. Don't share your verification code or send anything sensitive until this is resolved."
+                ? t('Messages sent to that key are not reaching this device, and could be read by whoever holds it. Don\'t share your verification code or send anything sensitive until this is resolved.')
                 : alertsBody}
             dismissLabel="Hide until next launch"
             onDismiss={() => setHidden(true)}
@@ -151,24 +145,23 @@ export const OwnDeviceAlert: React.FC<Props> = ({
                         <strong className="text-cl-text">{label(a.device_id, names, removals)}</strong>
                         {' · '}
                         {removal === 'removing'
-                            ? 'signing it out…'
+                            ? t('signing it out…')
                             : removal === 'failed'
-                            ? "couldn't remove it. Check your connection and try again."
+                            ? t('couldn\'t remove it. Check your connection and try again.')
                             : a.kind === 'key_changed'
-                            ? 'now presents a different key'
+                            ? t('now presents a different key')
                             : a.kind === 'rejected_still_listed'
-                                ? 'you said this is not yours, and it is still on your account'
-                                : `added ${ago(a.first_seen)}`}
-                        {a.gone && ' (no longer listed)'}
+                                ? t('you said this is not yours, and it is still on your account')
+                                : t('added {first_seen}', { first_seen: ago(a.first_seen) })}
+                        {a.gone && ' ' + t('(no longer listed)')}
                     </span>
                     <span className="flex gap-2 shrink-0">
                         <ClButton size="sm" variant="danger" loading={removal === 'removing'} onClick={() => onReject(a.device_id, a.pub)}>
-                            {removal === 'failed' ? 'Try again' : 'Not me — remove it'}
+                            {(removal === 'failed' ? t('Try again') : t('Not me — remove it'))}
                         </ClButton>
                         {a.kind !== 'rejected_still_listed' && removal === undefined && (
                             <ClButton size="sm" variant="ghost" onClick={() => onConfirm(a.device_id, a.pub)}>
-                                This was me
-                            </ClButton>
+                                {t('This was me')}</ClButton>
                         )}
                     </span>
                 </div>
@@ -178,8 +171,7 @@ export const OwnDeviceAlert: React.FC<Props> = ({
                 <div key={id} className="flex items-center gap-2 py-1" data-testid="own-device-removed-row">
                     <CheckCircle2 size={14} className="text-cl-ok shrink-0" aria-hidden />
                     <span className="min-w-0">
-                        <strong className="text-cl-text">{label(id, names, removals)}</strong> · signed out and removed
-                    </span>
+                        {tx('<strong>{label}</strong> · signed out and removed', { label: label(id, names, removals) }, { strong: (chunks) => <strong className="text-cl-text">{chunks}</strong> })}</span>
                 </div>
             ))}
         </ClBanner>

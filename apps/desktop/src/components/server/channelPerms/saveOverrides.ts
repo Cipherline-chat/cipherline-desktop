@@ -34,6 +34,7 @@ import {
     diffDraft, memberKey, roleKey,
     type DraftMap, type OverrideBits, type OverrideDelete, type OverrideUpsert,
 } from './overrideDraft';
+import * as i18n from '../../../i18n';
 
 export interface OverrideHttp {
     patch: (url: string, body: unknown) => Promise<unknown>;
@@ -47,9 +48,9 @@ export interface SaveResult {
 
 /** The server's 403/400 codes for override writes, in the dialog's voice. */
 const CODE_MESSAGES: Record<string, string> = {
-    OVERRIDE_HIERARCHY: 'that role or member is at or above your highest role',
-    OVERRIDE_MISSING_PERMISSION: 'you can only change permissions you have here yourself',
-    OVERRIDE_INVALID_BITS: 'the permission values were not valid',
+    get OVERRIDE_HIERARCHY() { return i18n.t('that role or member is at or above your highest role'); },
+    get OVERRIDE_MISSING_PERMISSION() { return i18n.t('you can only change permissions you have here yourself'); },
+    get OVERRIDE_INVALID_BITS() { return i18n.t('the permission values were not valid'); },
 };
 
 const errMessage = (e: unknown): string => {
@@ -59,7 +60,7 @@ const errMessage = (e: unknown): string => {
     const m = data?.message;
     if (typeof m === 'string') return m;
     if (Array.isArray(m) && typeof m[0] === 'string') return m[0];
-    return 'Request failed';
+    return i18n.t('Request failed');
 };
 
 type Change =

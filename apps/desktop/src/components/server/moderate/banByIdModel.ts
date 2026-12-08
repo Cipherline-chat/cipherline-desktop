@@ -4,6 +4,7 @@
  * Contract: `POST servers/:sid/members/:uid/ban` (docs/plans/mod-phase1-api.md, mod-phase25-api.md sections 4 and 5).
  */
 import { classifyModError, type ConfirmFlags, type ModError } from './moderateModel';
+import * as i18n from '../../../i18n';
 
 export const BAN_BY_ID_MAX = 200;
 /** From this many ids the moderator types the count to confirm. */
@@ -57,8 +58,8 @@ export const isOverridable = (s: RowStatus): boolean => s === 'already' || s ===
 export const isFailure = (s: RowStatus): boolean => s === 'not_found' || s === 'protected' || s === 'forbidden' || s === 'rate' || s === 'error';
 
 export const ROW_LABEL: Record<RowStatus, string> = {
-    queued: 'Waiting', working: 'Banning…', banned: 'Banned', already: 'Already banned', recent: 'Actioned a moment ago', not_found: 'User not found',
-    protected: 'Protected role', forbidden: 'Not allowed', rate: 'Too fast, try again', error: 'Failed', skipped: 'Not tried',
+    get queued() { return i18n.t('Waiting'); }, get working() { return i18n.t('Banning…'); }, get banned() { return i18n.t('Banned'); }, get already() { return i18n.t('Already banned'); }, get recent() { return i18n.t('Actioned a moment ago'); }, get not_found() { return i18n.t('User not found'); },
+    get protected() { return i18n.t('Protected role'); }, get forbidden() { return i18n.t('Not allowed'); }, get rate() { return i18n.t('Too fast, try again'); }, get error() { return i18n.t('Failed'); }, get skipped() { return i18n.t('Not tried'); },
 };
 
 /** An API error for one id -> that row's status. `reason_required` is NOT a row: it stops the whole run (see runBanBatch). */

@@ -9,7 +9,9 @@ import { ActivitySourceIcon } from '../integrations/PlatformLogo';
 import { useContextMenu } from '../../hooks/useContextMenu';
 import { MenuHost } from '../primitives/MenuHost';
 import type { ProfileActivity } from './integrationTypes';
-import { detailSummary, needsTick, partyLine, timeLine, type GameDetail } from '../../utils/richPresence';
+import { needsTick, type GameDetail } from '../../utils/richPresence';
+import { detailSummary, partyLine, timeLine } from '../../utils/richPresenceText';
+import * as i18n from '../../i18n';
 
 /**
  * "Playing / Listening to / Watching / Streaming" - what someone is doing now.
@@ -19,7 +21,7 @@ import { detailSummary, needsTick, partyLine, timeLine, type GameDetail } from '
  */
 
 const KIND_LABEL: Record<ProfileActivity['kind'], string> = {
-    playing: 'Playing', listening: 'Listening to', watching: 'Watching', streaming: 'Streaming',
+    get playing() { return i18n.t('Playing'); }, get listening() { return i18n.t('Listening to'); }, get watching() { return i18n.t('Watching'); }, get streaming() { return i18n.t('Streaming'); },
 };
 
 /**
@@ -59,7 +61,7 @@ const Progress: React.FC<{ p: NonNullable<ProfileActivity['progress']> }> = ({ p
     const at = Math.min(p.durationMs, Math.max(0, now - p.startedAt));
     const f = p.durationMs > 0 ? at / p.durationMs : 0;
     return (
-        <span className="pfa-prog" aria-label={`${fmt(at)} of ${fmt(p.durationMs)}`}>
+        <span className="pfa-prog" aria-label={i18n.t('{at} of {durationMs}', { at: fmt(at), durationMs: fmt(p.durationMs) })}>
             <span className="pfa-bar"><i style={{ transform: `scaleX(${f})` }} /></span>
             <span className="pfa-time" aria-hidden="true"><span>{fmt(at)}</span><span>{fmt(p.durationMs)}</span></span>
         </span>
@@ -129,7 +131,7 @@ const Row: React.FC<{ a: ProfileActivity; full: boolean; open?: OpenProfile }> =
         e.preventDefault();
         e.stopPropagation();
         ctx.open(keyboard ? { clientX: r.left + 12, clientY: r.bottom } : e, [
-            { icon: <Flag size={14} aria-hidden="true" />, label: 'Report this cover', danger: true, onSelect: report },
+            { icon: <Flag size={14} aria-hidden="true" />, label: i18n.t('Report this cover'), danger: true, onSelect: report },
         ]);
     };
     return (
@@ -159,7 +161,7 @@ const OpenableRow: React.FC<{ a: ProfileActivity; open: OpenProfile }> = ({ a, o
     const detail = lineDetail(a);
     const text = `${KIND_LABEL[a.kind]} ${a.title}${detail ? ` \u00b7 ${detail}` : ''}`;
     const url = a.url;
-    const linkLabel = a.linkLabel ?? `Open ${a.title} in your browser`;
+    const linkLabel = a.linkLabel ?? i18n.t('Open {aTitle} in your browser', { aTitle: a.title });
     const follow = (e: React.SyntheticEvent) => {
         e.stopPropagation();
         if (url) openExternalLink(url);
@@ -220,7 +222,7 @@ const RowBody: React.FC<{ a: ProfileActivity; full: boolean }> = ({ a, full }) =
     );
     if (a.url) {
         const url = a.url;
-        const label = a.linkLabel ?? `${KIND_LABEL[a.kind]} ${a.title}${a.detail ? `, ${a.detail}` : ''}. Opens in your browser.`;
+        const label = a.linkLabel ?? (a.detail ? i18n.t('{KIND_LABEL} {aTitle}, {detail}. Opens in your browser.', { KIND_LABEL: KIND_LABEL[a.kind], aTitle: a.title, detail: a.detail }) : i18n.t('{KIND_LABEL} {aTitle}. Opens in your browser.', { KIND_LABEL: KIND_LABEL[a.kind], aTitle: a.title }));
         // A media link names where it goes first ("Open Midnight City on Spotify"), then what is playing.
         return (
             <button type="button" className="pfa-row" data-variant={full ? 'full' : 'compact'} data-link={a.linkLabel ? 'item' : 'url'}

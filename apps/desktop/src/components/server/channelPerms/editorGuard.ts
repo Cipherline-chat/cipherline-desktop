@@ -27,6 +27,7 @@ import { ALL_PERMISSIONS, Permissions, isAdministrator } from '@cipherline/share
 import { resolveEffective, type PermRole, type PermTier } from './effectivePermissions';
 import { tierFromDraft } from './accessSummary';
 import { memberKey, roleKey, type DraftMap, type EditGuard } from './overrideDraft';
+import { t } from '../../../i18n';
 
 export interface GuardMember {
     user_id: string;
@@ -95,17 +96,17 @@ export function computeGuard(input: GuardInput): GuardResult {
     // server enforces (and what Server Settings → Roles already did).
     for (const r of input.roles) {
         if (r.is_everyone) continue;
-        if (r.position >= myHighest) lockReasons.set(roleKey(r.role_id), 'At or above your highest role');
+        if (r.position >= myHighest) lockReasons.set(roleKey(r.role_id), t('At or above your highest role'));
     }
     for (const m of input.members) {
         if (m.user_id === input.ownerUserId) lockReasons.set(memberKey(m.user_id), 'Server owner');
         else if (m.user_id !== input.currentUserId && highestOf(m.role_ids) >= myHighest) {
-            lockReasons.set(memberKey(m.user_id), 'Has a role at or above yours');
+            lockReasons.set(memberKey(m.user_id), t('Has a role at or above yours'));
         }
     }
 
     // What the caller holds IN the target, before this draft is saved.
-    const tierLabel = input.scope === 'channel' ? 'this channel' : 'this category';
+    const tierLabel = input.scope === 'channel' ? t('this channel') : t('this category');
     const resolveMine = me
         ? (draft: DraftMap) => resolveEffective(
             { roles: input.roles, ownerUserId: input.ownerUserId, tiers: [...input.inheritedTiers, tierFromDraft(input.scope, tierLabel, draft)] },

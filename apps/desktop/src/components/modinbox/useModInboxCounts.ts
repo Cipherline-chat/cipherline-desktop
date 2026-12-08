@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { apiUrl } from '../../utils/apiPath';
-import { MOD_REPORT_EVENT, MOD_INBOX_EVENT } from '../../utils/modEvents';
+import { MOD_REPORT_EVENT, MOD_INBOX_EVENT, MOD_INBOX_CHANGED_EVENT } from '../../utils/modEvents';
 import { SAFETY_ALERT_EVENT } from '../../utils/safety';
 import { countsFrom, type NeedsAttention } from './modInboxCounts';
 import { useCaptureSessionAlerts, useSessionAlerts } from './modInboxSessionStore';
@@ -21,7 +21,7 @@ export { countsFrom, ZERO_BY_KIND } from './modInboxCounts';
 export type { NeedsAttention, ModInboxByKind } from './modInboxCounts';
 
 export const COUNTS_DEBOUNCE_MS = 400;
-const POKES = [MOD_REPORT_EVENT, MOD_INBOX_EVENT, SAFETY_ALERT_EVENT];
+const POKES = [MOD_REPORT_EVENT, MOD_INBOX_EVENT, SAFETY_ALERT_EVENT, MOD_INBOX_CHANGED_EVENT];
 
 export function useModInboxCounts(serverId: string | null | undefined, token: string | null, enabled: boolean = true) {
     const [body, setBody] = useState<NeedsAttention | null>(null);

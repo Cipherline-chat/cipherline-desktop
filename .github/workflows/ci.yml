@@ -5,7 +5,8 @@ name: CI
 # change proposed here is exercised before anyone applies it upstream. "Build and test" is a required status check
 # of the "Protect main" ruleset.
 #
-# Builds nothing that ships and signs nothing: no installer, no electron-builder, no native addon rebuild, no secrets.
+# Signs and publishes nothing: no installer, no electron-builder, no native addon rebuild, no secrets. The one compiled
+# thing it builds is the moderation rule engine (WebAssembly, from crates/cl-rules), which the app build needs.
 # `--ignore-scripts` keeps dependency install scripts (and the Electron binary download) out of the run; the tests
 # do not need them. GitHub-hosted runner, every action pinned to a full commit SHA.
 #
@@ -45,6 +46,14 @@ jobs:
 
       - name: Install dependencies
         run: npm ci --legacy-peer-deps --ignore-scripts --no-audit --no-fund
+
+      # The rule engine is in this repo as source only (crates/cl-rules). It is built with the compiler pinned in
+      # crates/cl-rules/rust-toolchain.toml (rustup ships on the runner image) and installed only if its sha256 equals
+      # apps/desktop/src/utils/rules/cl_rules.wasm.json: source, lockfile or toolchain changed without a new record fails here.
+      - name: Build the rules engine from source (must match the recorded sha256)
+        run: |
+          bash scripts/build-rules-wasm.sh
+          node apps/desktop/scripts/gen-cl-rules-wasm.mjs --from-record
 
       - name: Build the shared package
         run: npm run build -w @cipherline/shared

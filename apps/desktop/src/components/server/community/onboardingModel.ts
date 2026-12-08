@@ -6,6 +6,7 @@
 import { AUTOMATION_LIMITS, validateOnboarding, type OnboardingConfig, type OnboardingQuestion } from '@cipherline/shared';
 import { mapSettingsError } from './welcomeModel';
 import type { RoleLite } from './automationsModel';
+import { t } from '../../../i18n';
 
 export const MAX_QUESTIONS = AUTOMATION_LIMITS.onboardingQuestions;
 export const MAX_OPTIONS_PER_QUESTION = AUTOMATION_LIMITS.onboardingOptionsPerQuestion;
@@ -24,8 +25,14 @@ const nextId = (prefix: string, used: readonly string[]): string => {
     return `${prefix}${n}`;
 };
 
-export const blankOption = (used: readonly DraftOption[]): DraftOption => ({ id: nextId('o', used.map(o => o.id)), label: '', role_ids: [] });
-export const blankQuestion = (used: readonly DraftQuestion[]): DraftQuestion => ({ id: nextId('q', used.map(q => q.id)), title: '', multiple: false, required: false, options: [blankOption([]), blankOption([{ id: 'o1', label: '', role_ids: [] }])] });
+/** Every answer id in the whole set: the server needs answer ids unique across ALL questions, not just within one. */
+const allOptionIds = (qs: readonly DraftQuestion[]): string[] => qs.flatMap(q => q.options.map(o => o.id));
+export const blankOption = (usedIds: readonly string[]): DraftOption => ({ id: nextId('o', usedIds), label: '', role_ids: [] });
+export function blankQuestion(used: readonly DraftQuestion[]): DraftQuestion {
+    const first = blankOption(allOptionIds(used));
+    const second = blankOption([...allOptionIds(used), first.id]);
+    return { id: nextId('q', used.map(q => q.id)), title: '', multiple: false, required: false, options: [first, second] };
+}
 
 export const draftFrom = (cfg: Pick<OnboardingConfig, 'questions'>): DraftQuestion[] =>
     cfg.questions.map(q => ({ id: q.id, title: q.title, multiple: q.multiple, required: q.required, options: q.options.map(o => ({ id: o.id, label: o.label, role_ids: [...o.role_ids] })) }));
@@ -43,7 +50,7 @@ export function moveQuestion(qs: readonly DraftQuestion[], id: string, by: -1 | 
     return next;
 }
 export const addAnswer = (qs: readonly DraftQuestion[], qid: string): DraftQuestion[] =>
-    qs.map(q => (q.id === qid && q.options.length < MAX_OPTIONS_PER_QUESTION ? { ...q, options: [...q.options, blankOption(q.options)] } : q));
+    qs.map(q => (q.id === qid && q.options.length < MAX_OPTIONS_PER_QUESTION ? { ...q, options: [...q.options, blankOption(allOptionIds(qs))] } : q));
 export const removeAnswer = (qs: readonly DraftQuestion[], qid: string, oid: string): DraftQuestion[] =>
     qs.map(q => (q.id === qid && q.options.length > 1 ? { ...q, options: q.options.filter(o => o.id !== oid) } : q));
 export const patchAnswer = (qs: readonly DraftQuestion[], qid: string, oid: string, patch: Partial<Omit<DraftOption, 'id'>>): DraftQuestion[] =>
@@ -51,9 +58,16 @@ export const patchAnswer = (qs: readonly DraftQuestion[], qid: string, oid: stri
 
 /** The body for `PUT automation-settings/onboarding` (trimmed; blank answers are dropped so a half-typed row never blocks a save). */
 export function onboardingSaveBody(enabled: boolean, qs: readonly DraftQuestion[]): { value: { enabled: boolean; questions: OnboardingQuestion[] } } {
+    // Backstop: an answer id already used by an earlier question gets a fresh one, so the server's "unique across all questions" check always passes.
+    const seen = new Set<string>();
+    const all = allOptionIds(qs);
     const questions = qs.map(q => ({
         id: q.id, title: q.title.trim(), multiple: q.multiple, required: q.required,
-        options: q.options.filter(o => o.label.trim()).map(o => ({ id: o.id, label: o.label.trim(), role_ids: [...new Set(o.role_ids)] })),
+        options: q.options.filter(o => o.label.trim()).map(o => {
+            const id = seen.has(o.id) ? nextId('o', [...all, ...seen]) : o.id;
+            seen.add(id);
+            return { id, label: o.label.trim(), role_ids: [...new Set(o.role_ids)] };
+        }),
     }));
     return { value: { enabled, questions } };
 }
@@ -61,7 +75,7 @@ export function onboardingSaveBody(enabled: boolean, qs: readonly DraftQuestion[
 /** Plain sentences for everything that stops a save: empty titles, a question with fewer than two answers, a powerful or missing role. */
 export function onboardingProblems(qs: readonly DraftQuestion[], roles: readonly RoleLite[] = [], enabled = true): string[] {
     const out: string[] = [];
-    if (qs.length > MAX_QUESTIONS) out.push(`Ask at most ${MAX_QUESTIONS} questions.`);
+    if (qs.length > MAX_QUESTIONS) out.push(t('Ask at most {MAX_QUESTIONS} questions.', { MAX_QUESTIONS }));
     qs.forEach((q, i) => {
         const at = `Question ${i + 1}`;
         if (!q.title.trim()) out.push(`${at} needs the question written.`);
@@ -75,7 +89,7 @@ export function onboardingProblems(qs: readonly DraftQuestion[], roles: readonly
             }
         });
     });
-    if (enabled && qs.length === 0) out.push('Add a question first, or leave onboarding off.');
+    if (enabled && qs.length === 0) out.push(t('Add a question first, or leave onboarding off.'));
     if (!out.length) {
         const v = validateOnboarding(onboardingSaveBody(enabled, qs).value);
         if (!v.ok) out.push(v.errors[0]?.message ?? 'That is not a valid set of questions.');
@@ -119,20 +133,20 @@ export const answerBody = (qs: readonly MemberQuestion[], a: Answers): { option_
 export interface SubmitAnswer { ok?: boolean; added?: string[]; skipped?: Array<{ role_id: string; code: string }> }
 export function submitWords(a: SubmitAnswer | null | undefined, nameOf: (roleId: string) => string): string {
     const added = a?.added ?? [];
-    if (added.length) return `Thanks. You now have ${added.map(nameOf).join(', ')}.`;
-    return 'Thanks. Your answers are saved.';
+    if (added.length) return t('Thanks. You now have {nameOf}.', { nameOf: added.map(nameOf).join(', ') });
+    return t('Thanks. Your answers are saved.');
 }
 
 const WORDS: Record<string, string> = {
-    ONBOARDING_OFF: 'This server turned its questions off. Nothing to answer now.',
-    ANSWER_REQUIRED: 'Please answer every question marked required.',
-    ONE_ANSWER: 'One of the questions takes a single answer.',
-    UNKNOWN_OPTION: 'The questions changed while you were answering. Close this and open it again.',
+    get ONBOARDING_OFF() { return t('This server turned its questions off. Nothing to answer now.'); },
+    get ANSWER_REQUIRED() { return t('Please answer every question marked required.'); },
+    get ONE_ANSWER() { return t('One of the questions takes a single answer.'); },
+    get UNKNOWN_OPTION() { return t('The questions changed while you were answering. Close this and open it again.'); },
 };
 export function mapOnboardingError(e: unknown): { message: string; stale: boolean } {
     const code = (e as { response?: { data?: { code?: string } } })?.response?.data?.code;
     if (code && WORDS[code]) return { message: WORDS[code], stale: code === 'UNKNOWN_OPTION' || code === 'ONBOARDING_OFF' };
-    return { message: mapSettingsError(e, 'Your answers did not save. Check your connection and try again.').message, stale: false };
+    return { message: mapSettingsError(e, t('Your answers did not save. Check your connection and try again.')).message, stale: false };
 }
 
 /** One flow per (server, version) per session: a member who chose "Later" is not asked again until the questions change or the app restarts. */

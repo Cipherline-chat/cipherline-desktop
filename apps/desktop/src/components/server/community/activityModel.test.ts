@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { Permissions, validateAutomation } from '@cipherline/shared';
 import {
-    AT_MAX, BOARD_NOT_COUNTED, EXCLUDED_MAX, activityLiveWords, boardWithoutMe, createLevelBody, excludedWords, isLevelAutomation, leaderRows, levelDoc, levelModeBody, levelName, levelProblem, levelSentence, levelStateWords,
+    AT_MAX, BOARD_NOT_COUNTED, EXCLUDED_MAX, activityLiveWords, bigNumber, boardBy, boardWithoutMe, chaseWords, createLevelBody, excludedWords, isLevelAutomation, levelDoc, levelModeBody, levelName, levelProblem, levelSentence, levelStateWords,
     levelsFromRows, mapLeaderboardError, mapLevelError, metricAmount, milestoneEffect, milestoneRows, nextLevelWords, normaliseLeaderboard, normaliseLevels, normaliseMe, parseAt, progressOf, pruneExcluded,
-    ownEmptyRow, sortTiers, switchOnPatch, stopCountingMessage, toggleExcluded, totalWords, tzProblem, updateLevelBody, voiceHours, type LevelRow,
+    ordinal, ownEmptyRow, rankBoard, sortTiers, switchOnPatch, stopCountingMessage, toggleExcluded, totalWords, tzProblem, updateLevelBody, voiceHours, type LevelRow,
 } from './activityModel';
 import { type AutomationRowView, type RoleLite } from './automationsModel';
 
@@ -214,13 +214,66 @@ describe('leaderboard rows', () => {
         { user_id: 'u2', counted_messages: 10, voice_seconds: 0, active_days: 1 },
         { user_id: 'u3', counted_messages: 5, voice_seconds: 7200, active_days: 1 },
     ];
-    it('ties share a rank, names fall back, my row is marked case-insensitively', () => {
-        const r = leaderRows(e, id => (id === 'u2' ? 'Sam' : null), 'u1');
+    it('ties on the ranked measure share a rank, names fall back, my row is marked case-insensitively', () => {
+        const r = rankBoard(e, 'messages', id => (id === 'u2' ? 'Sam' : null), 'u1');
         expect(r.map(x => x.rank)).toEqual([1, 1, 3]);
-        expect(r[0]).toMatchObject({ name: 'Member', mine: true, messages: '10 messages' });
+        expect(r[0]).toMatchObject({ name: 'Member', mine: true, big: '10', unit: 'messages', pct: 100 });
         expect(r[1].name).toBe('Sam');
-        expect(r[2].voice).toBe('2 voice hours');
-        expect(leaderRows([], () => null, null)).toEqual([]);
+        expect(r[2]).toMatchObject({ pct: 50, detail: '5 messages, 2 voice hours, 1 active day' });
+        expect(rankBoard([], 'messages', () => null, null)).toEqual([]);
+    });
+    it('ranks by the measure asked for, even when an older server sent the messages order', () => {
+        const r = rankBoard(e, 'voice_hours', () => null, null);
+        expect(r.map(x => x.user_id)).toEqual(['u3', 'U1', 'u2']);
+        expect(r.map(x => x.rank)).toEqual([1, 2, 2]);
+        expect(r[0]).toMatchObject({ big: '2', unit: 'hours', pct: 100 });
+        expect(r[1]).toMatchObject({ big: '0', unit: 'min', pct: 0 });
+        expect(rankBoard(e, 'active_days', () => null, null).map(x => x.user_id)).toEqual(['U1', 'u2', 'u3']);
+    });
+    it('a member with anything at all gets at least a sliver of bar', () => {
+        const r = rankBoard([{ user_id: 'a', counted_messages: 1000, voice_seconds: 0, active_days: 1 }, { user_id: 'b', counted_messages: 1, voice_seconds: 0, active_days: 1 }], 'messages', () => null, null);
+        expect(r[1].pct).toBe(3);
+    });
+    it('the API spells the measures messages, voice and days', () => {
+        expect([boardBy('messages'), boardBy('voice_hours'), boardBy('active_days')]).toEqual(['messages', 'voice', 'days']);
+    });
+});
+
+describe('big numbers', () => {
+    it('reads the unit beside the number, singular when it is one; voice under an hour in minutes', () => {
+        expect(bigNumber('messages', 4210)).toEqual({ big: '4,210', unit: 'messages' });
+        expect(bigNumber('messages', 1)).toEqual({ big: '1', unit: 'message' });
+        expect(bigNumber('voice_hours', 0.4)).toEqual({ big: '24', unit: 'min' });
+        expect(bigNumber('voice_hours', 1)).toEqual({ big: '1', unit: 'hour' });
+        expect(bigNumber('voice_hours', 61.54)).toEqual({ big: '61.5', unit: 'hours' });
+        expect(bigNumber('active_days', 1)).toEqual({ big: '1', unit: 'day' });
+    });
+});
+
+describe('how far to the next person up', () => {
+    const board = (mine: string) => rankBoard([
+        { user_id: 'a', counted_messages: 300, voice_seconds: 3600 * 3, active_days: 9 },
+        { user_id: 'b', counted_messages: 120, voice_seconds: 1800, active_days: 9 },
+        { user_id: 'c', counted_messages: 100, voice_seconds: 1500, active_days: 2 },
+    ], 'messages', id => ({ a: 'Ada', b: 'Bo', c: 'Cy' } as Record<string, string>)[id], mine);
+    it('says what it takes to pass the person just above (one more than the gap)', () => {
+        expect(chaseWords(board('c'), 'messages')).toBe('21 messages to pass Bo.');
+        expect(chaseWords(board('b'), 'messages')).toBe('181 messages to pass Ada.');
+    });
+    it('first place leads; nobody on the board says nothing', () => {
+        expect(chaseWords(board('a'), 'messages')).toBe('You lead the board.');
+        expect(chaseWords(board('zz'), 'messages')).toBeNull();
+    });
+    it('a tie says who you are level with', () => {
+        const r = rankBoard([{ user_id: 'a', counted_messages: 5, voice_seconds: 0, active_days: 9 }, { user_id: 'b', counted_messages: 1, voice_seconds: 0, active_days: 9 }], 'active_days', id => id.toUpperCase(), 'b');
+        expect(chaseWords(r, 'active_days')).toBe('Level with A for 1st.');
+    });
+    it('voice reads in minutes under an hour of gap', () => {
+        const r = rankBoard([{ user_id: 'a', counted_messages: 0, voice_seconds: 3000, active_days: 1 }, { user_id: 'b', counted_messages: 0, voice_seconds: 1200, active_days: 1 }], 'voice_hours', id => id, 'b');
+        expect(chaseWords(r, 'voice_hours')).toBe('30 voice minutes to pass a.');
+    });
+    it('ordinals', () => {
+        expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 101].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '23rd', '101st']);
     });
 });
 
@@ -233,14 +286,15 @@ describe('switching counting on picks the owner\'s zone', () => {
 });
 
 describe('my own row when I am not counted yet', () => {
-    const rows = leaderRows([{ user_id: 'u2', counted_messages: 4, voice_seconds: 0, active_days: 1 }], () => 'Sam', 'u1');
-    it('a member with no row gets their own row with zeros, ranked nowhere', () => {
-        expect(ownEmptyRow(rows, 'u1', 'Ada', false)).toEqual({ rank: 0, user_id: 'u1', name: 'Ada', messages: '0 messages', voice: '0 voice minutes', days: '0 active days', mine: true });
+    const rows = rankBoard([{ user_id: 'u2', counted_messages: 4, voice_seconds: 0, active_days: 1 }], 'messages', () => 'Sam', 'u1');
+    it('a member with no row gets their own row with zeros, ranked nowhere, in the board\'s measure', () => {
+        expect(ownEmptyRow(rows, 'messages', 'u1', 'Ada', false)).toMatchObject({ rank: 0, user_id: 'u1', name: 'Ada', big: '0', unit: 'messages', pct: 0, mine: true });
+        expect(ownEmptyRow(rows, 'voice_hours', 'u1', 'Ada', false)).toMatchObject({ big: '0', unit: 'min' });
     });
     it('nothing is added when they are already on the board, opted out, or unknown', () => {
-        expect(ownEmptyRow(leaderRows([{ user_id: 'u1', counted_messages: 1, voice_seconds: 0, active_days: 1 }], () => 'Ada', 'u1'), 'u1', 'Ada', false)).toBeNull();
-        expect(ownEmptyRow(rows, 'u1', 'Ada', true)).toBeNull();
-        expect(ownEmptyRow(rows, null, 'Ada', false)).toBeNull();
+        expect(ownEmptyRow(rankBoard([{ user_id: 'u1', counted_messages: 1, voice_seconds: 0, active_days: 1 }], 'messages', () => 'Ada', 'u1'), 'messages', 'u1', 'Ada', false)).toBeNull();
+        expect(ownEmptyRow(rows, 'messages', 'u1', 'Ada', true)).toBeNull();
+        expect(ownEmptyRow(rows, 'messages', null, 'Ada', false)).toBeNull();
     });
 });
 
@@ -255,7 +309,7 @@ describe('leaderboard without me (screen 23: opting out keeps the board, minus y
     it('opted out: my row (any case) is dropped, everyone else stays and is re-ranked', () => {
         const rest = boardWithoutMe(e, 'u1', true);
         expect(rest.map(x => x.user_id)).toEqual(['u2']);
-        expect(leaderRows(rest, () => null, 'u1')).toEqual([expect.objectContaining({ rank: 1, user_id: 'u2', mine: false })]);
+        expect(rankBoard(rest, 'messages', () => null, 'u1')).toEqual([expect.objectContaining({ rank: 1, user_id: 'u2', mine: false })]);
     });
     it('opted out but the server already left me off: unchanged; no user id: unchanged', () => {
         expect(boardWithoutMe([e[1]], 'u1', true)).toEqual([e[1]]);

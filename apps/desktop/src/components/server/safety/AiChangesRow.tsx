@@ -2,6 +2,7 @@ import { ClToggle } from '../../cl';
 import { SettingRow } from '../kit/ModKit';
 import { buildAiChangesPut, modConfigOf } from './safetyLogic';
 import type { SafetyCtx } from './parts';
+import { t } from '../../../i18n';
 
 /**
  * Safety -> Rogue moderators & AI -> "Changes made by AI assistants" (it was hidden in the Advanced fold until 2026-11-28). The owner decides whether a change made through an AI assistant (a connected tool the owner
@@ -16,8 +17,7 @@ export function AiChangesRow({ ctx }: { ctx: SafetyCtx }) {
     if (!ctx.isOwner) {
         return (
             <p className="ms-row-note" data-testid="ai-changes-readonly">
-                AI assistants {allowed ? 'may' : 'may not'} change this server’s settings. Only the server owner can change that.
-            </p>
+                {(allowed ? t('AI assistants may change this server’s settings. Only the server owner can change that.') : t('AI assistants may not change this server’s settings. Only the server owner can change that.'))}</p>
         );
     }
     const set = (next: boolean) => void ctx.saveMod(
@@ -26,8 +26,8 @@ export function AiChangesRow({ ctx }: { ctx: SafetyCtx }) {
         buildAiChangesPut(next ? 'blocked' : 'allowed'),
     );
     return (
-        <SettingRow label="Accept changes made through an AI assistant" hint="When off, they are refused. Either way they are marked “Made through an AI assistant” in the audit log. This stops honest mistakes; it is not a lock against a modified app.">
-            <ClToggle checked={allowed} disabled={ctx.saving} aria-label="Let AI assistants change settings" onChange={set} />
+        <SettingRow label={t('Accept changes made through an AI assistant')} hint={t('When off, they are refused. Either way they are marked “Made through an AI assistant” in the audit log. This stops honest mistakes; it is not a lock against a modified app.')}>
+            <ClToggle checked={allowed} disabled={ctx.saving} aria-label={t('Let AI assistants change settings')} onChange={set} />
         </SettingRow>
     );
 }

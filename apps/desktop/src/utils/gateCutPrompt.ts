@@ -12,6 +12,7 @@ import {
     parseEchoPromptStore, afterDismiss, afterNever, offerDontAskAgain,
     type EchoPromptStore,
 } from './echoPrompt';
+import { t } from '../i18n';
 
 /** Remembered per account (secureLocalStore is per account): dismissals and "never". Not backed up (backupRegistry). */
 export const GATE_CUT_PROMPT_STORAGE_KEY = 'cipherline_gate_cut_prompt_v1';
@@ -46,10 +47,10 @@ export function mayPromptForGateCut(c: GateCutPromptContext): boolean {
 }
 
 export const GATE_CUT_PROMPT_COPY = {
-    title: 'Your voice gate may be cutting you off',
+    get title() { return t('Your voice gate may be cutting you off'); },
     body: (thr: number) => `parts of your speech are quieter than the gate threshold (${thr} dB).`,
     lower: (s: number) => `Lower to ${s} dB`,
-    turnOff: 'Turn off voice gate',
-    dismiss: 'Dismiss',
-    never: "Don't ask again",
+    get turnOff() { return t('Turn off voice gate'); },
+    get dismiss() { return t('Dismiss'); },
+    get never() { return t('Don\'t ask again'); },
 } as const;

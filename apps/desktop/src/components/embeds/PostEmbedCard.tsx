@@ -43,6 +43,7 @@ import { compactCount, postTextParts, type PostProvider } from '../../utils/link
 import { formatDateTime } from '../../utils/a11y/timeFormat';
 import '../../styles/sender-embeds.css';
 import '../../styles/post-embeds.css';
+import * as i18n from '../../i18n';
 
 const SITE: Record<PostProvider, string> = { x: 'X', reddit: 'Reddit' };
 
@@ -71,7 +72,7 @@ const PostImage: React.FC<{ image: EmbedImage; index: number; total: number; url
         <button
             type="button"
             className="cl-pe-cell"
-            aria-label={`Enlarge picture ${index + 1} of ${total}`}
+            aria-label={i18n.t('Enlarge picture {value} of {total}', { value: index + 1, total })}
             onClick={(e) => { e.stopPropagation(); if (isLocalPicture(pic.url)) onOpen(pic.url, image.mime); }}
             data-picture-of={url}
             data-picture-open="true"
@@ -171,7 +172,7 @@ const PostVideo: React.FC<{ embed: LinkEmbed; provider: PostProvider; layout: Em
                         playsInline
                         muted={media.no_audio === true}
                         preload="metadata"
-                        aria-label={embed.title ?? `${site} video`}
+                        aria-label={embed.title ?? i18n.t('{site} video', { site })}
                         onPlay={claim}
                         onError={() => { setState({ phase: 'error' }); release(); }}
                     />
@@ -182,9 +183,9 @@ const PostVideo: React.FC<{ embed: LinkEmbed; provider: PostProvider; layout: Em
                             <button
                                 type="button"
                                 className="cl-pe-play"
-                                aria-label={loop ? 'Play GIF' : `Play ${site} video`}
+                                aria-label={loop ? i18n.t('Play GIF') : i18n.t('Play {site} video', { site })}
                                 aria-busy={state.phase === 'loading'}
-                                title={`${loop ? 'Play GIF' : 'Play video'}. Loads from ${provider === 'x' ? 'video.twimg.com' : 'v.redd.it'} when you press play.`}
+                                title={(loop ? (provider === 'x' ? i18n.t('Play GIF. Loads from video.twimg.com when you press play.') : i18n.t('Play GIF. Loads from v.redd.it when you press play.')) : (provider === 'x' ? i18n.t('Play video. Loads from video.twimg.com when you press play.') : i18n.t('Play video. Loads from v.redd.it when you press play.')))}
                                 onClick={(e) => { e.stopPropagation(); if (state.phase === 'idle') void start(); }}
                             >
                                 {state.phase === 'loading' ? <span className="cl-ve-spin" /> : <Play />}
@@ -196,14 +197,14 @@ const PostVideo: React.FC<{ embed: LinkEmbed; provider: PostProvider; layout: Em
             </div>
             {state.phase === 'error' && (
                 <div className="cl-pe-note" role="status">
-                    <span>This {loop ? 'GIF' : 'video'} can't be played here.</span>
-                    <button type="button" onClick={(e) => { e.stopPropagation(); openExternalLink(embed.url); }}>Open on {site}</button>
+                    <span>{(loop ? i18n.t('This GIF can\'t be played here.') : i18n.t('This video can\'t be played here.'))}</span>
+                    <button type="button" onClick={(e) => { e.stopPropagation(); openExternalLink(embed.url); }}>{i18n.t('Open on {site}', { site })}</button>
                 </div>
             )}
             {state.phase === 'ready' && media.no_audio && (
                 <div className="cl-pe-note" role="note">
-                    <span>Playing without sound.</span>
-                    <button type="button" onClick={(e) => { e.stopPropagation(); openExternalLink(embed.url); }}>Open on {site} for sound</button>
+                    <span>{i18n.t('Playing without sound.')}</span>
+                    <button type="button" onClick={(e) => { e.stopPropagation(); openExternalLink(embed.url); }}>{i18n.t('Open on {site} for sound', { site })}</button>
                 </div>
             )}
         </>
@@ -279,8 +280,8 @@ export const PostEmbedCard: React.FC<PostEmbedCardProps> = ({ embed, provider, l
                         )}
                     {veiled && (
                         <button type="button" className="cl-pe-veil" onClick={(e) => { e.stopPropagation(); setRevealed(true); }}
-                            aria-label={embed.nsfw ? 'Adult content: show the media' : 'Spoiler: show the media'}>
-                            <span>{embed.nsfw ? 'NSFW' : 'Spoiler'} · Click to show</span>
+                            aria-label={embed.nsfw ? i18n.t('Adult content: show the media') : i18n.t('Spoiler: show the media')}>
+                            <span>{(embed.nsfw ? i18n.t('NSFW · Click to show') : i18n.t('Spoiler · Click to show'))}</span>
                         </button>
                     )}
                 </div>
@@ -289,14 +290,14 @@ export const PostEmbedCard: React.FC<PostEmbedCardProps> = ({ embed, provider, l
                 {when && !Number.isNaN(when.getTime()) && (
                     <span title={when.toISOString()}>{formatDateTime(when, undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
                 )}
-                {embed.score !== undefined && <span aria-label={`Score ${embed.score}`}>▲ {compactCount(embed.score)}</span>}
-                {embed.comments !== undefined && <span>{compactCount(embed.comments)} comment{embed.comments === 1 ? '' : 's'}</span>}
+                {embed.score !== undefined && <span aria-label={i18n.t('Score {score}', { score: embed.score })}>▲ {compactCount(embed.score)}</span>}
+                {embed.comments !== undefined && <span>{i18n.t('{comments2, plural, one {{comments} comment} other {{comments} comments}}', { comments: compactCount(embed.comments), comments2: embed.comments })}</span>}
                 <button type="button" className="cl-pe-open" onClick={open} title={embed.url}>
-                    Open on {site} <ExternalLink />
+                    {i18n.t('Open on {site}', { site })} <ExternalLink />
                 </button>
             </div>
             {onRemove && (
-                <button type="button" className="cl-se-remove" aria-label="Remove embed" title="Remove embed"
+                <button type="button" className="cl-se-remove" aria-label={i18n.t('Remove embed')} title={i18n.t('Remove embed')}
                     onClick={(e) => { e.stopPropagation(); onRemove(); }}>
                     <XIcon />
                 </button>

@@ -233,9 +233,13 @@ pub struct NearDiag {
     pub same_subnet: Option<bool>,
     /// How many addresses were dialled.
     pub dial_attempts: u32,
-    /// `ok` | `off_link` | `bad_offer` | `timeout` | `refused` | `blocked` | `auth` | `tls` | `io` | `listen_timeout` | `listen_blocked` | `no_offer`
+    /// `ok` | `off_link` | `bad_offer` | `timeout` | `refused` | `blocked` | `unreachable` | `reset` | `auth` | `tls` | `io` | `listen_timeout` | `listen_blocked` | `no_offer`
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lan_result: Option<&'static str>,
+    /// Set with `lan_result: off_link`: why no address in the peer's offer was on-link (`netdiag::offer_shape`).
+    /// `none` | `capped` | `other_subnet` | `not_private` | `ipv6_only`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub offer_shape: Option<&'static str>,
     /// Why the local-network leg did not hold: `different_network` | `no_usable_network` | `peer_no_usable_network` | `no_answer` | `not_found`
     /// | `denied` | `firewall`. The wire keeps cl-near's older closed set (`netdiag::wire_lan_cause`).
     #[serde(skip_serializing_if = "Option::is_none")]

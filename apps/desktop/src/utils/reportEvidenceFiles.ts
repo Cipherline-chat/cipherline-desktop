@@ -9,6 +9,7 @@
  */
 import axios from 'axios';
 import { apiUrl } from './apiPath';
+import { t } from '../i18n';
 
 export const REPORT_IMAGE_MAX_COUNT = 4;
 export const REPORT_IMAGE_MAX_BYTES = 8 * 1024 * 1024;
@@ -45,7 +46,7 @@ export async function pickReportImages(existing: number, picked: File[]): Promis
     for (const file of picked) {
         const name = file.name || 'That file';
         if (existing + accepted.length >= REPORT_IMAGE_MAX_COUNT) {
-            problems.push(`You can attach up to ${REPORT_IMAGE_MAX_COUNT} images; ${name} was not added.`);
+            problems.push(t('You can attach up to {REPORT_IMAGE_MAX_COUNT} images; {name} was not added.', { REPORT_IMAGE_MAX_COUNT, name }));
             continue;
         }
         if (file.size > REPORT_IMAGE_MAX_BYTES) {

@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { apiUrl } from '../../../utils/apiPath';
 import type { AuditRow } from './auditModel';
+import * as i18n from '../../../i18n';
 
 /** Network side of the audit log. Everything returns plain data; errors carry the server's message. */
 
@@ -68,7 +69,7 @@ export const undoRequests = {
         const items = (Array.isArray(list.data) ? list.data : []) as Array<{ id: string; name: string; deleted_at: string }>;
         const t = new Date(deletedAt).getTime();
         const hit = items.find(i => i.name === name && Math.abs(new Date(i.deleted_at).getTime() - t) < 120_000);
-        if (!hit) throw Object.assign(new Error('gone'), { response: { status: 404, data: { message: 'That channel can no longer be restored.' } } });
+        if (!hit) throw Object.assign(new Error('gone'), { response: { status: 404, data: { message: i18n.t('That channel can no longer be restored.') } } });
         return axios.post(apiUrl`/servers/${serverId}/safety/deleted-channels/${hit.id}/restore`, {}, { headers: auth(token) });
     },
 };

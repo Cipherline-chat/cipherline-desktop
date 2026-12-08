@@ -423,6 +423,34 @@ describe('own-device endings: the local-network failure told apart (diag.cause)'
         expect(e.body).toBe('Your computer and Dawson’s Pixel aren’t on the same network. Connect both to the same Wi‑Fi and turn off any VPN, then try again.');
     });
 
+    it('different network, this computer on Ethernet only and the phone on another subnet: says the router is splitting wired and Wi-Fi', () => {
+        const e = endingFor({ ...refused('different_network'), diag: { cause: 'different_network', offerShape: 'other_subnet', adapters: { wifi: 0, ethernet: 1 } } }, DEV)!;
+        expect(e.kind).toBe('diffnet');
+        expect(e.body).toContain('connected by cable');
+        expect(e.body).toContain('Dawson’s Pixel is on Wi‑Fi');
+        expect(e.body).toContain('same Wi‑Fi');
+    });
+
+    it('different network but this computer has Wi-Fi, or the shape is unknown: the generic wording', () => {
+        const generic = 'Your computer and Dawson’s Pixel aren’t on the same network. Connect both to the same Wi‑Fi and turn off any VPN, then try again.';
+        expect(endingFor({ ...refused('different_network'), diag: { cause: 'different_network', offerShape: 'other_subnet', adapters: { wifi: 1, ethernet: 1 } } }, DEV)!.body).toBe(generic);
+        expect(endingFor({ ...refused('different_network'), diag: { cause: 'different_network', offerShape: 'ipv6_only', adapters: { wifi: 0, ethernet: 1 } } }, DEV)!.body).toBe(generic);
+        expect(endingFor({ ...refused('different_network'), diag: { cause: 'different_network' } }, DEV)!.body).toBe(generic);
+    });
+
+    it('different network that the small-range cap refused: names the wide network', () => {
+        const e = endingFor({ ...refused('different_network'), diag: { cause: 'different_network', offerShape: 'capped', adapters: { wifi: 1, ethernet: 0 } } }, DEV)!;
+        expect(e.body).toContain('one large network');
+    });
+
+    it('the network refused the connection outright on a shared subnet: names client isolation, not "not on the same Wi-Fi"', () => {
+        const e = endingFor({ ...refused('not_found'), diag: { cause: 'not_found', sameSubnet: true, lanResult: 'unreachable' } }, DEV)!;
+        expect(e.kind).toBe('isolated');
+        expect(e.body).toContain('client isolation');
+        // a plain timeout or refusal stays the generic ending
+        expect(endingFor({ ...refused('not_found'), diag: { cause: 'not_found', sameSubnet: true, lanResult: 'timeout' } }, DEV)!.kind).toBe('nonet');
+    });
+
     it('no usable adapter on this PC: names the VPN as a possible hider, says what to connect', () => {
         const e = endingFor(refused('no_usable_network', 'own_sender'), DEV)!;
         expect(e.kind).toBe('nousable');

@@ -1,5 +1,6 @@
 import { nextScheduleRuns } from '@cipherline/shared';
 import { formatClock } from '../../../utils/a11y/timeFormat';
+import { msg, t } from '../../../i18n';
 
 // A schedule read aloud. Lives in its own file so both the list summaries (automationsModel) and the builder (automationBuilderModel) use it.
 
@@ -18,7 +19,7 @@ export function partsFromCron(cron: string): CronParts {
     if (d !== null && d <= 7) return { ...base, mode: 'weekly', hour: h, minute: m, dow: d === 7 ? 0 : d };
     return base;
 }
-export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export const WEEKDAYS = [msg('Sunday'), msg('Monday'), msg('Tuesday'), msg('Wednesday'), msg('Thursday'), msg('Friday'), msg('Saturday')];
 export const hm = (h: number, m: number): string => `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 
 /** The clock time of the next run in the viewer's own zone ("10:00 AM"), or null when the schedule has no single clock time or the zones agree. */
@@ -42,8 +43,8 @@ export function cronPhrase(cron: string, tz: string, opts: { /** The reader's zo
     const zone = ` (${z})`;
     const p = partsFromCron(cron);
     const mine = (): string => { if (!opts.viewer) return ''; const v = viewerClock(cron, z, opts.viewer, opts.now ?? new Date()); return v ? `, ${v} your time` : ''; };
-    if (p.mode === 'daily') return `every day at ${hm(p.hour, p.minute)}${zone}${mine()}`;
-    if (p.mode === 'weekly') return `every ${WEEKDAYS[p.dow]} at ${hm(p.hour, p.minute)}${zone}${mine()}`;
-    if (p.mode === 'hourly') return `every hour at :${String(p.minute).padStart(2, '0')}${zone}`;
-    return `on the schedule "${cron}"${zone}`;
+    if (p.mode === 'daily') return t('every day at {hour}{zone}{mine}', { hour: hm(p.hour, p.minute), zone, mine: mine() });
+    if (p.mode === 'weekly') return t('every {WEEKDAYS} at {hour}{zone}{mine}', { WEEKDAYS: WEEKDAYS[p.dow], hour: hm(p.hour, p.minute), zone, mine: mine() });
+    if (p.mode === 'hourly') return t('every hour at :{string}{zone}', { string: String(p.minute).padStart(2, '0'), zone });
+    return t('on the schedule "{cron}"{zone}', { cron, zone });
 }

@@ -10,6 +10,7 @@ import {
     REVEAL, assembledShape, clearBuildMarks, collectReveal, markForBuild, revealEl, startHandover,
 } from './buildOut';
 import './ending.css';
+import * as i18n from '../../../i18n';
 
 /**
  * The ending of the first-run setup (round 6). Port of the approved
@@ -63,9 +64,9 @@ const SKIP_FADE_MS = 260;
 
 const Chips: React.FC = () => (
     <div className="fin-chips">
-        <span>Video &amp; screen share</span>
-        <span>2 GB uploads <small>free: 100 MB</small></span>
-        <span>Server storage up to 10 GB <small>free: 25 MB</small></span>
+        <span>{i18n.t('Video & screen share')}</span>
+        <span>{i18n.t('2 GB uploads')}{' '}<small>{i18n.t('free: 100 MB')}</small></span>
+        <span>{i18n.t('Server storage up to 10 GB')}{' '}<small>{i18n.t('free: 25 MB')}</small></span>
     </div>
 );
 
@@ -79,7 +80,7 @@ const BeatView: React.FC<{ b: Beat; i: number; n: number; out?: boolean; still?:
                 {Array.from({ length: n }, (_, k) => <i key={k} className={k === i ? 'on' : ''} />)}
             </div>
         )}
-        {!still && (n !== 0 || b.chips) && <p className="fin-hint">Click or press → for the next one</p>}
+        {!still && (n !== 0 || b.chips) && <p className="fin-hint">{i18n.t('Click or press → for the next one')}</p>}
     </div>
 );
 
@@ -171,7 +172,7 @@ export const OnboardingEnding: React.FC<EndingProps> = ({ deps, flow, reducedMot
         devPhase('done');
         const done = () => {
             if (flow.friendRequestSentTo) {
-                deps.pushToast({ kind: 'success', title: 'Friend request sent', message: `Friend request sent to ${flow.friendRequestSentTo}` });
+                deps.pushToast({ kind: 'success', title: i18n.t('Friend request sent'), message: i18n.t('Friend request sent to {friendRequestSentTo}', { friendRequestSentTo: flow.friendRequestSentTo }) });
             }
             showDots(false);
             onDone();
@@ -294,7 +295,7 @@ export const OnboardingEnding: React.FC<EndingProps> = ({ deps, flow, reducedMot
             {isStatic ? (
                 <div className="fin fin--static">
                     <div className="fin-static">
-                        <p className="eyebrow">Welcome to Cipherline</p>
+                        <p className="eyebrow">{i18n.t('Welcome to Cipherline')}</p>
                         <ul>
                             {STATEMENTS.map((b) => <li key={b.t}><b>{b.t}</b><span>{b.s}</span></li>)}
                         </ul>
@@ -303,7 +304,7 @@ export const OnboardingEnding: React.FC<EndingProps> = ({ deps, flow, reducedMot
                         ) : <div className="fin-static-noTrial" />}
                         <div ref={goRef} className="fin-go">
                             <ClButton onClick={() => finish('open')}>
-                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>Open Cipherline <ArrowRight size={16} /></span>
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>{i18n.t('Open Cipherline')}{' '}<ArrowRight size={16} /></span>
                             </ClButton>
                         </div>
                     </div>
@@ -315,7 +316,7 @@ export const OnboardingEnding: React.FC<EndingProps> = ({ deps, flow, reducedMot
             )}
             {mode !== 'wait' && (
                 <button type="button" className="ob-skip" onClick={() => finish('skip')}>
-                    Skip <kbd>Esc</kbd>
+                    {i18n.tx('Skip <kbd>Esc</kbd>', undefined, { kbd: (chunks) => <kbd>{chunks}</kbd> })}
                 </button>
             )}
         </div>

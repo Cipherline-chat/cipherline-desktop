@@ -23,6 +23,7 @@ import {
     type ServerStorageResolvedReason,
 } from '@cipherline/shared';
 import { parseDismissedIds, recordDismissal } from './announcements';
+import * as i18n from '../i18n';
 
 /** `calm` > 14 days left, `amber` 4–14, `red` <= 3. */
 export type StorageGraceUrgency = 'calm' | 'amber' | 'red';
@@ -76,8 +77,8 @@ export function statusDaysLeft(status: ServerStorageStatus, nowMs: number = Date
 
 /** "12 days left" / "1 day left" / "Trimming soon" (0: the deadline has passed and the trim is running). */
 export function daysLeftLabel(daysLeft: number): string {
-    if (daysLeft <= 0) return 'Trimming soon';
-    return `${daysLeft} day${daysLeft === 1 ? '' : 's'} left`;
+    if (daysLeft <= 0) return i18n.t('Trimming soon');
+    return i18n.t('{daysLeft, plural, one {# day left} other {# days left}}', { daysLeft });
 }
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
@@ -106,7 +107,7 @@ export function resolvedReasonText(
         case 'under_limit':
             return `${serverName} is back under ${FREE_STORAGE_LABEL}, so nothing will be removed.`;
         default:
-            return `nothing in ${serverName} will be removed.`;
+            return i18n.t('nothing in {serverName} will be removed.', { serverName });
     }
 }
 
@@ -118,7 +119,7 @@ export function pruneSummaryText(status: ServerStorageStatus): string | null {
     if (s.emojis_deleted > 0) parts.push(plural(s.emojis_deleted, 'emoji', 'emojis'));
     if (s.saves_removed > 0) parts.push(plural(s.saves_removed, 'saved message', 'saved messages'));
     if (parts.length === 0) return null;
-    return `removed ${parts.join(' and ')}`;
+    return i18n.t('removed {parts}', { parts: parts.join(' and ') });
 }
 
 export interface BuildBannerOptions {
@@ -260,9 +261,7 @@ export function isOverFreeStorage(status: ServerStorageStatus | null | undefined
  */
 export function cancelServerStorageNotice(overCount: number): string | null {
     if (!Number.isFinite(overCount) || overCount <= 0) return null;
-    return overCount === 1
-        ? `1 of your servers uses more than ${FREE_STORAGE_LABEL}. After Pro ends you'll have ${SERVER_STORAGE_GRACE_DAYS} days to transfer it to a Pro member before it's trimmed.`
-        : `${overCount.toLocaleString('en-US')} of your servers use more than ${FREE_STORAGE_LABEL}. After Pro ends you'll have ${SERVER_STORAGE_GRACE_DAYS} days to transfer them to a Pro member before they're trimmed.`;
+    return i18n.t('{overCount2, plural, one {1 of your servers uses more than {FREE_STORAGE_LABEL}. After Pro ends you\'ll have {SERVER_STORAGE_GRACE_DAYS} days to transfer it to a Pro member before it\'s trimmed.} other {{overCount} of your servers use more than {FREE_STORAGE_LABEL}. After Pro ends you\'ll have {SERVER_STORAGE_GRACE_DAYS} days to transfer them to a Pro member before they\'re trimmed.}}', { FREE_STORAGE_LABEL, SERVER_STORAGE_GRACE_DAYS, overCount: overCount.toLocaleString('en-US'), overCount2: overCount });
 }
 
 /**

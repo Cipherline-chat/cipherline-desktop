@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, Layers, Loader2, Undo2, Upload } from 'lucide-react';
-import { BLUEPRINT_FEATURES_DESKTOP, visibleTemplates, type BlueprintCapabilities, type BlueprintPart, type BlueprintV1, type Resolution, type TemplateEntry } from '@cipherline/shared';
+import { BLUEPRINT_FEATURES_DESKTOP, type BlueprintCapabilities, type BlueprintPart, type BlueprintV1, type Resolution, type TemplateEntry } from '@cipherline/shared';
 import { ClButton, ClCheckbox, ClInput, ClModal } from '../../cl';
 import { DialogHeader, DialogBody, DialogFooter, DialogError } from '../../dialog/DialogFrame';
 import { useModalExit } from '../../../hooks/useModalExit';
@@ -12,12 +12,16 @@ import { describeOutcome, type ClientStepsOutcome } from '../../../utils/bluepri
 import { parseSetupFile } from '../../../utils/blueprint/exportSetup';
 import { PART_COPY, availableParts, confirmMatches, reviewModel, typeToConfirmReason } from '../../../utils/blueprint/templateApplyModel';
 import { TemplateGallery, templateIcon, type GalleryChoice } from './TemplateGallery';
-import { TemplateDiffReview } from './TemplateDiffReview';
+import { pickerTemplates } from './pickerTemplates';
+import { CompactChangeReview } from './CompactChangeReview';
+import { buildChangeTree, compactStructure, decisionsFor, rememberConflicts, withLiveLayout, type TreeStructure } from '../../../utils/blueprint/changeTree';
+import type { ConflictRow } from '../../../utils/blueprint/templateApplyModel';
 import '../../../styles/dialog-server.css';
 import '../../../styles/templates.css';
+import * as i18n from '../../../i18n';
 
 type Step = 'pick' | 'parts' | 'review' | 'applying' | 'done';
-const STEP_LABEL: Record<'pick' | 'parts' | 'review' | 'done', string> = { pick: 'Choose', parts: 'Parts', review: 'Review', done: 'Done' };
+const STEP_LABEL: Record<'pick' | 'parts' | 'review' | 'done', string> = { get pick() { return i18n.t('Choose'); }, get parts() { return i18n.t('Parts'); }, get review() { return i18n.t('Review'); }, get done() { return i18n.t('Done'); } };
 
 interface Source { kind: 'template' | 'file'; id?: string; title: string; blueprint: BlueprintV1 }
 
@@ -59,11 +63,24 @@ export const ApplyTemplateDialog: React.FC<{
     const [notice, setNotice] = useState<string | null>(null);
     const [typed, setTyped] = useState('');
     const [result, setResult] = useState<{ apply: ApplyResult; outcome: ClientStepsOutcome | null } | null>(null);
+    // The server as it is now (one read when the review opens), so the review can draw it as a tree. Null: drawn without the unchanged context.
+    const [serverNow, setServerNow] = useState<TreeStructure | null>(null);
+    // Every decision this review has shown: one settled with "Use the template's" leaves the next plan, and its card must not vanish under the click.
+    const [seen, setSeen] = useState<Map<string, ConflictRow>>(new Map());
+    const [pendingRef, setPendingRef] = useState<string | null>(null);
+    const askedNow = useRef(false);
+    useEffect(() => {
+        if (step !== 'review' || askedNow.current) return;
+        askedNow.current = true;
+        // The described server, plus what it leaves out of the channel list (dividers, divider categories), so the preview looks like the list.
+        Promise.all([api.exportDescribed(server.server_id), api.channelLayout?.(server.server_id).catch(() => null) ?? Promise.resolve(null)])
+            .then(([bp, live]) => setServerNow(withLiveLayout(compactStructure(bp), live))).catch(() => undefined);
+    }, [step, api, server.server_id]);
     const idem = useRef(newIdempotencyKey());
     useEffect(() => { if (openFilePicker) fileRef.current?.click(); }, [openFilePicker]);
 
     const live = useMemo(() => (capabilities ? capabilities.live.filter((t) => (BLUEPRINT_FEATURES_DESKTOP as readonly string[]).includes(t)) : []), [capabilities]);
-    const templates = useMemo<TemplateEntry[]>(() => visibleTemplates(live), [live]);
+    const templates = useMemo<TemplateEntry[]>(() => pickerTemplates(live), [live]);
 
     const body = useCallback((p: Set<BlueprintPart>, m: typeof merge, c: typeof choices, s: Source) => ({
         bundle: s.blueprint, parts: [...p], merge: { safety: m }, choices: c, source: s.kind === 'template' ? { kind: 'template' as const, template_id: s.id } : { kind: 'file' as const },
@@ -100,19 +117,40 @@ export const ApplyTemplateDialog: React.FC<{
 
     // ---------------------------------------------------------------- step 2 -> 3
 
-    const toReview = async () => { if (source && (await refresh(parts, merge, choices, source))) { setTyped(''); setNotice(null); setStep('review'); } };
-    const onChoose = async (ref: string, r: Resolution) => { if (!source) return; const next = { ...choices, [ref]: r }; setChoices(next); await refresh(parts, merge, next, source); };
+    const toReview = async () => {
+        if (!source) return;
+        setSeen(new Map());
+        if (await refresh(parts, merge, choices, source)) {
+            setTyped(''); setNotice(null); setStep('review');
+        }
+    };
+    const onChoose = async (ref: string, r: Resolution) => {
+        if (!source || busy) return;
+        const prev = choices;
+        const next = { ...choices, [ref]: r };
+        setChoices(next); setPendingRef(ref);
+        try { if (!(await refresh(parts, merge, next, source))) setChoices(prev); } finally { setPendingRef(null); }
+    };
     const onMerge = async (m: typeof merge) => { if (!source) return; setMerge(m); await refresh(parts, m, choices, source); };
 
     // ---------------------------------------------------------------- step 4: apply
 
     const model = useMemo(() => (plan ? reviewModel(plan.plan, source?.title ?? '') : null), [plan, source]);
+    // Remember every conflict a plan has shown (adjusting state while rendering, React's pattern for "derive from a changed value").
+    const [seenModel, setSeenModel] = useState<typeof model>(null);
+    if (seenModel !== model) { setSeenModel(model); if (model?.conflicts.length) setSeen((cur) => rememberConflicts(cur, model.conflicts)); }
+    const decisions = useMemo(() => (model ? decisionsFor(seen, model.conflicts, choices) : []), [model, seen, choices]);
+    const tree = useMemo(() => (plan && model ? buildChangeTree({
+        plan: plan.plan, current: serverNow, desired: compactStructure(source?.blueprint),
+        weaker: model.red.map((r) => r.text),
+        keptYours: new Set(Object.entries(choices).filter(([, v]) => v === 'keep_mine').map(([k]) => k)),
+    }) : null), [plan, model, serverNow, source, choices]);
     const confirmReason = plan ? typeToConfirmReason(plan.plan) : null;
     const hasSafetyChange = !!plan?.plan.ops.some((o) => o.op === 'set_safety');
     const canApply = !!plan && plan.can_apply && !busy && !!model && !model.nothingToDo && (!confirmReason || confirmMatches(typed, source?.title ?? ''));
 
     const undoNow = useCallback(async (applyId: string, title: string) => {
-        try { await api.undo(server.server_id, applyId); toast.push({ kind: 'success', message: `Undone: ${title}. What it added is removed and what it changed is back.` }); }
+        try { await api.undo(server.server_id, applyId); toast.push({ kind: 'success', message: i18n.t('Undone: {title}. What it added is removed and what it changed is back.', { title }) }); }
         catch (e) { toast.push({ kind: 'error', message: describeFailure(e).message }); }
     }, [api, server.server_id, toast]);
 
@@ -126,7 +164,7 @@ export const ApplyTemplateDialog: React.FC<{
             setResult({ apply: res, outcome });
             setStep('done');
             onApplied?.(res);
-            toast.push({ kind: 'success', message: `Template applied: ${res.title}`, durationMs: 10_000, action: { label: 'Undo', onClick: () => { void undoNow(res.apply_id, res.title); } } });
+            toast.push({ kind: 'success', message: i18n.t('Template applied: {resTitle}', { resTitle: res.title }), durationMs: 10_000, action: { label: i18n.t('Undo'), onClick: () => { void undoNow(res.apply_id, res.title); } } });
         } catch (e) {
             const f = describeFailure(e);
             if (f.code === 'BLUEPRINT_CONFLICT' && f.fresh) { setPlan(f.fresh); idem.current = newIdempotencyKey(); setNotice(f.message); setTyped(''); }
@@ -142,10 +180,10 @@ export const ApplyTemplateDialog: React.FC<{
     const err = failure ? (failure.blocked?.length ? failure.blocked.map((b) => b.reason).join(' ') : failure.errors?.length ? `${failure.message} ${failure.errors.slice(0, 2).map((x) => x.message).join(' ')}` : failure.message) : null;
 
     return (
-        <ClModal open={!closing} onClose={handleClose} width={step === 'pick' ? 760 : 640} label="Apply a template" cardClassName="dlg-card dlg-card--srv dlg-card--tpl">
-            <DialogHeader icon={<Layers size={18} strokeWidth={2.2} />} title={step === 'done' ? 'Template applied' : 'Apply a template'} subtitle={`${server.name}. Nothing is deleted, and you can undo it.`} />
+        <ClModal open={!closing} onClose={handleClose} width={step === 'pick' ? 760 : step === 'review' ? 720 : 640} label={i18n.t('Apply a template')} cardClassName="dlg-card dlg-card--srv dlg-card--tpl">
+            <DialogHeader icon={<Layers size={18} strokeWidth={2.2} />} title={step === 'done' ? i18n.t('Template applied') : i18n.t('Apply a template')} subtitle={i18n.t('{serverName}. Nothing is deleted, and you can undo it.', { serverName: server.name })} />
             <DialogBody>
-                <ol className="tpl-apply-steps" aria-label="Steps">{crumbs.map((c) => <li key={c} aria-current={c === current ? 'step' : undefined}>{STEP_LABEL[c]}</li>)}</ol>
+                <ol className="tpl-apply-steps" aria-label={i18n.t('Steps')}>{crumbs.map((c) => <li key={c} aria-current={c === current ? 'step' : undefined}>{STEP_LABEL[c]}</li>)}</ol>
 
                 {step === 'pick' && (
                     <>
@@ -153,7 +191,7 @@ export const ApplyTemplateDialog: React.FC<{
                         <input ref={fileRef} type="file" accept=".json,application/json" hidden data-testid="tpl-file-input" onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
                         {problems.length > 0 && (
                             <div role="alert" style={{ marginTop: 12 }}>
-                                <div className="tpl-group-title"><Upload size={12} aria-hidden="true" /> That file can’t be used</div>
+                                <div className="tpl-group-title"><Upload size={12} aria-hidden="true" /> {' '}{i18n.t('That file can’t be used')}</div>
                                 <ul className="tpl-problems">{problems.map((p) => <li key={p}>{p}</li>)}</ul>
                             </div>
                         )}
@@ -162,8 +200,8 @@ export const ApplyTemplateDialog: React.FC<{
 
                 {step === 'parts' && source && (
                     <>
-                        <div className="tpl-group-title">What should be applied from <b>{source.title}</b>?</div>
-                        <div className="tpl-parts" role="group" aria-label="Parts">
+                        <div className="tpl-group-title">{i18n.tx('What should be applied from <b>{sourceTitle}</b>?', { sourceTitle: source.title }, { b: (chunks) => <b>{chunks}</b> })}</div>
+                        <div className="tpl-parts" role="group" aria-label={i18n.t('Parts')}>
                             {availableParts(source.blueprint).map((p) => (
                                 <button key={p} type="button" role="checkbox" aria-checked={parts.has(p)} className="tpl-part" onClick={() => setParts((cur) => { const n = new Set(cur); if (n.has(p)) n.delete(p); else n.add(p); return n; })}>
                                     <ClCheckbox checked={parts.has(p)} onChange={() => undefined} className="tpl-part-box" />
@@ -176,11 +214,26 @@ export const ApplyTemplateDialog: React.FC<{
 
                 {step === 'review' && plan && model && (
                     <>
-                        <TemplateDiffReview model={model} safetyMerge={merge} hasSafetyChange={hasSafetyChange} onMerge={(m) => void onMerge(m)} onChoose={(r, c) => void onChoose(r, c)} warnings={plan.warnings} notice={notice} />
+                        {tree && <CompactChangeReview
+                            tree={tree} decisions={decisions} theirs="template" onChoose={(r, c) => void onChoose(r, c)} pendingRef={pendingRef} busy={busy}
+                            blocked={model.blocked.map((b) => b.text)} warnings={plan.warnings} notice={notice} nothingToDo={model.nothingToDo}
+                            note={i18n.t('Nothing is deleted, and you can undo this for 7 days.')}
+                            leftAlone={serverNow ? undefined : model.left.map((l) => `${l.kind === 'channel' ? '#' : ''}${l.name}`)}
+                            afterDecisions={hasSafetyChange ? (
+                                <div className="ccr-blocked" role="group" aria-label={i18n.t('How to merge protection')}>
+                                    <div className="ccr-h">{i18n.t('Protection')}</div>
+                                    <div className="tpl-choice">
+                                        <button type="button" aria-pressed={merge === 'keep_stronger'} disabled={busy} onClick={() => void onMerge('keep_stronger')}>{i18n.t('Keep whichever is stronger')}</button>
+                                        <button type="button" aria-pressed={merge === 'use_template'} disabled={busy} onClick={() => void onMerge('use_template')}>{i18n.t('Use the template’s settings')}</button>
+                                    </div>
+                                    <div className="tpl-note">{(merge === 'keep_stronger' ? i18n.t('Applying a template never makes your server less protected.') : i18n.t('Anything weaker than today is marked in red below.'))}</div>
+                                </div>
+                            ) : undefined}
+                        />}
                         {confirmReason && plan.can_apply && !model.nothingToDo && (
                             <div className="tpl-confirm" data-testid="tpl-type-confirm">
-                                <div className="tpl-confirm-msg">{confirmReason} To apply it, type <b>{source?.title}</b> below.</div>
-                                <ClInput value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" aria-label={`Type ${source?.title} to confirm`} placeholder={source?.title} data-testid="tpl-type-input" />
+                                <div className="tpl-confirm-msg">{i18n.tx('{confirmReason} To apply it, type <b>{sourceTitle}</b> below.', { confirmReason, sourceTitle: source?.title }, { b: (chunks) => <b>{chunks}</b> })}</div>
+                                <ClInput value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" aria-label={i18n.t('Type {sourceTitle} to confirm', { sourceTitle: source?.title })} placeholder={source?.title} data-testid="tpl-type-input" />
                             </div>
                         )}
                     </>
@@ -188,8 +241,8 @@ export const ApplyTemplateDialog: React.FC<{
 
                 {step === 'applying' && (
                     <ol className="tpl-steps" aria-live="polite" data-testid="tpl-applying">
-                        <li className="tpl-step" data-state="run"><span className="tpl-step-dot"><Loader2 size={13} className="tpl-spin" /></span><span>Applying to your server (a backup is taken first)</span></li>
-                        {plan?.plan.ops.some((o) => o.op === 'publish_rules') && <li className="tpl-step" data-state="wait"><span className="tpl-step-dot" /><span>Signing your filters on this device</span></li>}
+                        <li className="tpl-step" data-state="run"><span className="tpl-step-dot"><Loader2 size={13} className="tpl-spin" /></span><span>{i18n.t('Applying to your server (a backup is taken first)')}</span></li>
+                        {plan?.plan.ops.some((o) => o.op === 'publish_rules') && <li className="tpl-step" data-state="wait"><span className="tpl-step-dot" /><span>{i18n.t('Signing your filters on this device')}</span></li>}
                     </ol>
                 )}
 
@@ -199,30 +252,30 @@ export const ApplyTemplateDialog: React.FC<{
                             <li className="tpl-step" data-state="done"><span className="tpl-step-dot"><Check size={13} /></span><span>{summaryLine(result.apply)}</span></li>
                             {result.outcome && describeOutcome(result.outcome).lines.map((l) => <li className="tpl-step" data-state={result.outcome!.pending ? 'fail' : 'done'} key={l}><span className="tpl-step-dot"><Check size={13} /></span><span>{l}</span></li>)}
                         </ol>
-                        <div className="tpl-note" style={{ marginTop: 10 }}>You can undo this for 7 days from Server Settings, or restore the backup taken just before.</div>
+                        <div className="tpl-note" style={{ marginTop: 10 }}>{i18n.t('You can undo this for 7 days from Server Settings, or restore the backup taken just before.')}</div>
                     </div>
                 )}
             </DialogBody>
             {err && <DialogError>{err}</DialogError>}
-            {step === 'pick' && <DialogFooter hint="Free for every account."><ClButton variant="ghost" size="sm" onClick={handleClose}>Cancel</ClButton></DialogFooter>}
+            {step === 'pick' && <DialogFooter hint={i18n.t('Free for every account.')}><ClButton variant="ghost" size="sm" onClick={handleClose}>{i18n.t('Cancel')}</ClButton></DialogFooter>}
             {step === 'parts' && (
-                <DialogFooter hint={parts.size ? `${parts.size} part${parts.size === 1 ? '' : 's'} selected` : 'Choose at least one part'}>
-                    <ClButton variant="ghost" size="sm" onClick={() => setStep('pick')}><ArrowLeft size={14} aria-hidden="true" style={{ marginRight: 4 }} />Back</ClButton>
-                    <span data-testid="tpl-to-review" style={{ display: 'contents' }}><ClButton size="sm" disabled={parts.size === 0 || busy} loading={busy} onClick={() => void toReview()}>Review changes</ClButton></span>
+                <DialogFooter hint={parts.size ? i18n.t('{count, plural, one {# part selected} other {# parts selected}}', { count: parts.size }) : i18n.t('Choose at least one part')}>
+                    <ClButton variant="ghost" size="sm" onClick={() => setStep('pick')}><ArrowLeft size={14} aria-hidden="true" style={{ marginRight: 4 }} />{i18n.t('Back')}</ClButton>
+                    <span data-testid="tpl-to-review" style={{ display: 'contents' }}><ClButton size="sm" disabled={parts.size === 0 || busy} loading={busy} onClick={() => void toReview()}>{i18n.t('Review changes')}</ClButton></span>
                 </DialogFooter>
             )}
             {step === 'review' && plan && model && (
-                <DialogFooter hint={plan.can_apply ? (model.nothingToDo ? 'Already in place' : 'A backup is taken first') : 'Fix the items above to continue'}>
-                    <ClButton variant="ghost" size="sm" onClick={() => setStep('parts')}><ArrowLeft size={14} aria-hidden="true" style={{ marginRight: 4 }} />Back</ClButton>
+                <DialogFooter hint={plan.can_apply ? (model.nothingToDo ? i18n.t('Already in place') : i18n.t('A backup is taken first')) : i18n.t('Fix the items above to continue')}>
+                    <ClButton variant="ghost" size="sm" onClick={() => setStep('parts')}><ArrowLeft size={14} aria-hidden="true" style={{ marginRight: 4 }} />{i18n.t('Back')}</ClButton>
                     <span data-testid="tpl-apply" style={{ display: 'contents' }}><ClButton size="sm" disabled={!canApply} onClick={() => void apply()}>{applyLabel(model)}</ClButton></span>
                 </DialogFooter>
             )}
-            {step === 'applying' && <DialogFooter hint="Don’t close this window"><ClButton size="sm" disabled loading>Applying…</ClButton></DialogFooter>}
+            {step === 'applying' && <DialogFooter hint={i18n.t('Don’t close this window')}><ClButton size="sm" disabled loading>{i18n.t('Applying…')}</ClButton></DialogFooter>}
             {step === 'done' && result && (
-                <DialogFooter hint={result.outcome?.pending ? 'Some steps are left: Settings → Overview shows “Finish setting up”.' : undefined}>
-                    {onOpenBackups && <ClButton variant="ghost" size="sm" onClick={() => { handleClose(); onOpenBackups(); }}>Restore from backup…</ClButton>}
-                    <ClButton variant="ghost" size="sm" onClick={() => void undoNow(result.apply.apply_id, result.apply.title).then(handleClose)}><Undo2 size={14} aria-hidden="true" style={{ marginRight: 4 }} />Undo</ClButton>
-                    <ClButton size="sm" onClick={handleClose}>Done</ClButton>
+                <DialogFooter hint={result.outcome?.pending ? i18n.t('Some steps are left: Settings → Overview shows “Finish setting up”.') : undefined}>
+                    {onOpenBackups && <ClButton variant="ghost" size="sm" onClick={() => { handleClose(); onOpenBackups(); }}>{i18n.t('Restore from backup…')}</ClButton>}
+                    <ClButton variant="ghost" size="sm" onClick={() => void undoNow(result.apply.apply_id, result.apply.title).then(handleClose)}><Undo2 size={14} aria-hidden="true" style={{ marginRight: 4 }} />{i18n.t('Undo')}</ClButton>
+                    <ClButton size="sm" onClick={handleClose}>{i18n.t('Done')}</ClButton>
                 </DialogFooter>
             )}
         </ClModal>
@@ -232,12 +285,12 @@ export const ApplyTemplateDialog: React.FC<{
 function summaryLine(r: ApplyResult): string {
     const c = r.counts;
     const bits = [c.new_channels ? `${c.new_channels} channel${c.new_channels === 1 ? '' : 's'}` : '', c.new_roles ? `${c.new_roles} role${c.new_roles === 1 ? '' : 's'}` : '', c.new_categories ? `${c.new_categories} categor${c.new_categories === 1 ? 'y' : 'ies'}` : ''].filter(Boolean);
-    return bits.length ? `Added ${bits.join(', ')}` + (c.changed ? ` and updated ${c.changed} setting${c.changed === 1 ? '' : 's'}.` : '.') : `Updated ${c.changed} setting${c.changed === 1 ? '' : 's'}.`;
+    return bits.length ? `Added ${bits.join(', ')}` + (c.changed ? ` and updated ${c.changed} setting${c.changed === 1 ? '' : 's'}.` : '.') : i18n.t('{changed, plural, one {Updated # setting.} other {Updated # settings.}}', { changed: c.changed });
 }
 function applyLabel(model: { adds: unknown[]; changes: unknown[] }): string {
     const n = model.adds.length, c = model.changes.length;
-    if (n > 0) return `Add ${n} item${n === 1 ? '' : 's'}${c ? ` and change ${c}` : ''}`;
-    return c > 0 ? `Change ${c} thing${c === 1 ? '' : 's'}` : 'Apply';
+    if (n > 0) return (c ? i18n.t('{n, plural, one {Add # item and change {c}} other {Add # items and change {c}}}', { c, n }) : i18n.t('{n, plural, one {Add # item} other {Add # items}}', { n }));
+    return c > 0 ? i18n.t('{c, plural, one {Change # thing} other {Change # things}}', { c }) : i18n.t('Apply');
 }
 
 export { templateIcon };

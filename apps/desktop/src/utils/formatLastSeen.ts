@@ -14,6 +14,7 @@
  * Returns null when the timestamp is null/undefined so the caller can
  * fall back to a plain "Offline" label.
  */
+import { t } from '../i18n';
 export function formatLastSeen(lastSeenAt: string | Date | null | undefined): string | null {
     if (!lastSeenAt) return null;
 
@@ -33,14 +34,14 @@ export function formatLastSeen(lastSeenAt: string | Date | null | undefined): st
 
     // Compact units (owner 2026-11-16: "Last seen 20h ago", never "Offline ...").
     let ago: string;
-    if (diffSecs < 60)            return 'Last seen just now';
+    if (diffSecs < 60)            return t('Last seen just now');
     else if (diffMins < 60)       ago = `${diffMins}m`;
     else if (diffHours < 24)      ago = `${diffHours}h`;
-    else if (diffDays === 1)      return 'Last seen yesterday';
+    else if (diffDays === 1)      return t('Last seen yesterday');
     else if (diffDays < 7)        ago = `${diffDays}d`;
     else if (diffWeeks < 5)       ago = `${diffWeeks}w`;
     else if (diffMonths < 12)     ago = `${diffMonths}mo`;
     else                          ago = `${diffYears}y`;
 
-    return `Last seen ${ago} ago`;
+    return t('Last seen {ago} ago', { ago });
 }

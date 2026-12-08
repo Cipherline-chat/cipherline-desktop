@@ -64,6 +64,7 @@ import { verdictMessage, type SenderVerdict } from '../utils/senderTrust';
 import { markVerified, getKnownDevices } from '../utils/keyVerification';
 import { isLegacyVerified } from '../utils/verificationStrength';
 import type { ShareOwnCodeOutcome } from '../utils/ownContactCode';
+import { t, tx } from '../i18n';
 
 interface Props {
     /** `content.code` exactly as it arrived. */
@@ -352,9 +353,8 @@ export const SafetyNumberEmbed: React.FC<Props> = ({
             <div className="cl-sn-card cl-sn-card--neutral">
                 <div className="cl-sn-eyebrow">
                     <Fingerprint size={12} aria-hidden="true" />
-                    Safety code
-                </div>
-                <p className="cl-sn-sub">This safety code couldn’t be shown.</p>
+                    {t('Safety code')}</div>
+                <p className="cl-sn-sub">{t('This safety code couldn’t be shown.')}</p>
             </div>
         );
     }
@@ -369,7 +369,7 @@ export const SafetyNumberEmbed: React.FC<Props> = ({
         >
             <div className="cl-sn-eyebrow">
                 <Fingerprint size={12} aria-hidden="true" />
-                {isMine ? 'You shared your safety code' : 'Compare safety codes'}
+                {(isMine ? t('You shared your safety code') : t('Compare safety codes'))}
             </div>
 
             <div className="cl-sn-body">
@@ -377,7 +377,7 @@ export const SafetyNumberEmbed: React.FC<Props> = ({
                     string so the match flourish can settle them left-to-right —
                     and so a group never wraps mid-token, which is the
                     transcription ambiguity the grouping exists to prevent. */}
-                <div className="cl-sn-code" aria-label={`Safety code: ${groups.join(' ')}`}>
+                <div className="cl-sn-code" aria-label={t('Safety code: {groups}', { groups: groups.join(' ') })}>
                     {groups.map((g, i) => (
                         <span key={i} className="cl-sn-grp">{g}</span>
                     ))}
@@ -385,17 +385,15 @@ export const SafetyNumberEmbed: React.FC<Props> = ({
 
                 <p className="cl-sn-sub">
                     {isMine ? (
-                        <>Your identity fingerprint{typeof deviceCount === 'number' && deviceCount > 0
-                            ? <> across {deviceCount} device{deviceCount === 1 ? '' : 's'}</> : null}.
-                            {' '}They can check it against what their app shows for you, then share theirs back.</>
+                        <>{t('Your identity fingerprint')}{typeof deviceCount === 'number' && deviceCount > 0
+                            ? <> {' '}{t('{deviceCount, plural, one {across # device} other {across # devices}}', { deviceCount })}</> : null}{t('. They can check it against what their app shows for you, then share theirs back.')}</>
                     ) : (
-                        <><strong className="text-cl-muted">{senderName}</strong> shared their safety code so you can
-                            compare.{' '}
+                        <>{tx('<strong>{senderName}</strong> shared their safety code so you can compare.', { senderName }, { strong: (chunks) => <strong className="text-cl-muted">{chunks}</strong> })}{' '}
                             {offerShareBack && !sharedBack
                                 ? (phase.s === 'idle'
-                                    ? 'Check theirs, then share yours so they can check you too.'
-                                    : 'Share yours so they can check you too.')
-                                : phase.s === 'idle' && 'Check it against the keys this device holds for them.'}</>
+                                    ? t('Check theirs, then share yours so they can check you too.')
+                                    : t('Share yours so they can check you too.'))
+                                : phase.s === 'idle' && t('Check it against the keys this device holds for them.')}</>
                     )}
                 </p>
             </div>
@@ -459,13 +457,7 @@ export const SafetyNumberEmbed: React.FC<Props> = ({
                                     <span>
                                         {restingClear ? (
                                             <>
-                                                <strong>You already verified {senderName}.</strong> This code is the
-                                                one this device has pinned for{' '}
-                                                {restingTrust.trust.deviceCount === 1
-                                                    ? 'their device'
-                                                    : `all ${restingTrust.trust.deviceCount} of their devices`}
-                                                {' '}— nothing to do here.
-                                            </>
+                                                {tx('{deviceCount, plural, one {<strong>You already verified {senderName}.</strong> This code is the one this device has pinned for their device — nothing to do here.} other {<strong>You already verified {senderName}.</strong> This code is the one this device has pinned for all # of their devices — nothing to do here.}}', { senderName, deviceCount: restingTrust.trust.deviceCount }, { strong: (chunks) => <strong>{chunks}</strong> })}</>
                                         ) : restingTrust.trust.level === 'compromised' ? (
                                             verdictMessage(restingTrust.trust.verdict!, senderName)
                                                 || trustExplanation(restingTrust.trust, senderName)
@@ -474,13 +466,7 @@ export const SafetyNumberEmbed: React.FC<Props> = ({
                                                 {trustExplanation(restingTrust.trust, senderName)}
                                                 {!restingTrust.commitsToPinnedSet && (
                                                     <>
-                                                        {' '}
-                                                        <strong>
-                                                            This code also commits to a different set of devices than
-                                                            this one has pinned for them
-                                                        </strong>
-                                                        , so check it before relying on it.
-                                                    </>
+                                                        {' '}{tx('<strong>This code also commits to a different set of devices than this one has pinned for them</strong>, so check it before relying on it.', undefined, { strong: (chunks) => <strong>{chunks}</strong> })}</>
                                                 )}
                                             </>
                                         )}
@@ -495,7 +481,7 @@ export const SafetyNumberEmbed: React.FC<Props> = ({
                                     variant={restingClear ? 'ghost' : undefined}
                                     onClick={handleCheck}
                                 >
-                                    <ShieldQuestion size={14} /> Check this code{restingClear ? ' again' : ''}
+                                    <ShieldQuestion size={14} /> {' '}{(restingClear ? t('Check this code again') : t('Check this code'))}
                                 </ClButton>
                             ) : (
                                 // The button used to render here and silently do
@@ -505,16 +491,14 @@ export const SafetyNumberEmbed: React.FC<Props> = ({
                                 <div className="cl-sn-result cl-sn-result--neutral" role="status">
                                     <ShieldQuestion size={14} className="shrink-0" aria-hidden="true" />
                                     <span>
-                                        This device couldn’t confirm who sent this code, so there is nothing to check it
-                                        against. Ask them to send it again, or compare codes in Safety verification.
-                                    </span>
+                                        {t('This device couldn’t confirm who sent this code, so there is nothing to check it against. Ask them to send it again, or compare codes in Safety verification.')}</span>
                                 </div>
                             )}
                         </>
                     )}
 
                     {phase.s === 'checking' && (
-                        <ClButton size="sm" fullWidth loading disabled>Checking</ClButton>
+                        <ClButton size="sm" fullWidth loading disabled>{t('Checking')}</ClButton>
                     )}
 
                     {verdict?.kind === 'match' && (
@@ -523,23 +507,19 @@ export const SafetyNumberEmbed: React.FC<Props> = ({
                                 <div className="cl-sn-result cl-sn-result--warn" role="alert">
                                     <ShieldQuestion size={16} className="shrink-0" aria-hidden="true" />
                                     <span>
-                                        <strong>This code matches the keys the server gave this device for {senderName} just
-                                        now</strong>
+                                        <strong>{t('This code matches the keys the server gave this device for {senderName} just now', { senderName })}</strong>
                                         {caution.reason === 'pins_differ'
-                                            ? <> — not the keys this device had pinned for them. </>
+                                            ? <> {' '}{t('— not the keys this device had pinned for them.')}{' '}</>
                                             : <>. </>}
                                         {(contactVerdict && verdictMessage(contactVerdict, senderName))
-                                            || 'Someone who can intercept your messages could send a matching code for their own keys.'}
-                                        {' '}It is not verified until you confirm it somewhere else.
-                                    </span>
+                                            || t('Someone who can intercept your messages could send a matching code for their own keys.')}
+                                        {' '}{t('It is not verified until you confirm it somewhere else.')}</span>
                                 </div>
                             ) : (
                                 <div className="cl-sn-result cl-sn-result--ok" role="status">
                                     <span className="cl-sn-shield"><ShieldCheck size={16} aria-hidden="true" /></span>
                                     <span>
-                                        <strong>This code matches.</strong> The keys this device holds for {senderName} are
-                                        the keys they say are theirs.
-                                    </span>
+                                        {tx('<strong>This code matches.</strong> The keys this device holds for {senderName} are the keys they say are theirs.', { senderName }, { strong: (chunks) => <strong>{chunks}</strong> })}</span>
                                 </div>
                             )}
 
@@ -552,23 +532,18 @@ export const SafetyNumberEmbed: React.FC<Props> = ({
                                     <ShieldCheck size={14} aria-hidden="true" />
                                     <span>
                                         {attested
-                                            ? <>Marked verified. {senderName}'s devices are now pinned.</>
+                                            ? <>{t('Marked verified. {senderName}\'s devices are now pinned.', { senderName })}</>
                                             // Reached when every pub just compared was ALREADY
                                             // vouched for — a re-check of work done earlier.
                                             // Re-showing the attestation prompt here is the
                                             // reported bug in its second form.
-                                            : <>Already verified. You confirmed these keys with {senderName} out
-                                                of band, and they have not changed since.</>}
+                                            : <>{t('Already verified. You confirmed these keys with {senderName} out of band, and they have not changed since.', { senderName })}</>}
                                     </span>
                                 </div>
                             ) : (
                                 <>
                                     <p className="cl-sn-caveat">
-                                        A matching code proves these two views agree — it cannot prove the code
-                                        reached you untampered, because it travelled over Cipherline. Only confirm
-                                        below if you also have it from {senderName} <strong>somewhere else</strong>:
-                                        in person, or a call you recognise their voice on.
-                                    </p>
+                                        {tx('A matching code proves these two views agree — it cannot prove the code reached you untampered, because it travelled over Cipherline. Only confirm below if you also have it from {senderName} <strong>somewhere else</strong>: in person, or a call you recognise their voice on.', { senderName }, { strong: (chunks) => <strong>{chunks}</strong> })}</p>
                                     {/* No name in this label, and a smaller cap than
                                         the kit's `sm` default. `.cap` is white-space:nowrap,
                                         so interpolating a username here truncated the
@@ -584,8 +559,7 @@ export const SafetyNumberEmbed: React.FC<Props> = ({
                                         className="cl-sn-attest"
                                         onClick={handleAttest}
                                     >
-                                        I compared this elsewhere
-                                    </ClButton>
+                                        {t('I compared this elsewhere')}</ClButton>
                                 </>
                             )}
                         </>
@@ -595,11 +569,7 @@ export const SafetyNumberEmbed: React.FC<Props> = ({
                         <div className="cl-sn-result cl-sn-result--bad" role="alert">
                             <ShieldAlert size={16} className="shrink-0" aria-hidden="true" />
                             <span>
-                                <strong>This code does not match.</strong> The keys this device holds for {senderName}
-                                {' '}are not the keys this message commits to. That can mean they added or removed a
-                                device since sending — or that someone is intercepting your messages. Nothing has been
-                                marked verified. Reach them another way before sending anything sensitive.
-                            </span>
+                                {tx('<strong>This code does not match.</strong> The keys this device holds for {senderName} are not the keys this message commits to. That can mean they added or removed a device since sending — or that someone is intercepting your messages. Nothing has been marked verified. Reach them another way before sending anything sensitive.', { senderName }, { strong: (chunks) => <strong>{chunks}</strong> })}</span>
                         </div>
                     )}
 
@@ -607,9 +577,7 @@ export const SafetyNumberEmbed: React.FC<Props> = ({
                         <div className="cl-sn-result cl-sn-result--bad" role="alert">
                             <ShieldAlert size={16} className="shrink-0" aria-hidden="true" />
                             <span>
-                                <strong>This code names a different account than the one that sent it.</strong>{' '}
-                                Nothing was compared. A genuine client never does this.
-                            </span>
+                                {tx('<strong>This code names a different account than the one that sent it.</strong> Nothing was compared. A genuine client never does this.', undefined, { strong: (chunks) => <strong>{chunks}</strong> })}</span>
                         </div>
                     )}
 
@@ -624,7 +592,7 @@ export const SafetyNumberEmbed: React.FC<Props> = ({
                         <div className="cl-sn-result cl-sn-result--neutral" role="status">
                             <ShieldQuestion size={14} className="shrink-0" aria-hidden="true" />
                             <span>{verdict.reason}</span>
-                            <button type="button" className="cl-sn-retry" onClick={handleCheck}>Retry</button>
+                            <button type="button" className="cl-sn-retry" onClick={handleCheck}>{t('Retry')}</button>
                         </div>
                     )}
 
@@ -633,7 +601,7 @@ export const SafetyNumberEmbed: React.FC<Props> = ({
                             {sharedBack && (
                                 <div className="cl-sn-shared" role="status" tabIndex={-1}>
                                     <Check size={13} className="shrink-0" aria-hidden="true" />
-                                    <span>You shared yours, so {senderName} can check it too.</span>
+                                    <span>{t('You shared yours, so {senderName} can check it too.', { senderName })}</span>
                                 </div>
                             )}
                             {/* Stays after a share (owner, 2026-11-16): sharing once
@@ -647,12 +615,11 @@ export const SafetyNumberEmbed: React.FC<Props> = ({
                                 loading={shareBack === 'sending'}
                                 onClick={handleShareBack}
                             >
-                                <Send size={14} className="ico" /> {sharedBack ? 'Send mine again' : 'Share mine back'}
+                                <Send size={14} className="ico" /> {(sharedBack ? t('Send mine again') : t('Share mine back'))}
                             </ClButton>
                             {shareBack === 'failed' && (
                                 <span className="cl-sn-share-error" role="alert">
-                                    Could not send. Check your connection and try again.
-                                </span>
+                                    {t('Could not send. Check your connection and try again.')}</span>
                             )}
                         </div>
                     )}

@@ -22,6 +22,7 @@
 import React from 'react';
 import { Pencil } from 'lucide-react';
 import { useAnnotationStore, selectCanAnnotate } from '../../utils/annotationStore';
+import { t } from '../../i18n';
 
 export interface AnnotationGrantBadgeProps {
     /** LiveKit identity (= Cipherline user_id) of the person the name belongs to. */
@@ -39,8 +40,8 @@ export const AnnotationGrantBadge: React.FC<AnnotationGrantBadgeProps> = ({ iden
             // role=img + a label: the pencil carries meaning, so it must not be
             // aria-hidden like the app's decorative icons.
             role="img"
-            aria-label="Can annotate shared video"
-            title="Can draw on shared video"
+            aria-label={t('Can annotate shared video')}
+            title={t('Can draw on shared video')}
             className={`inline-flex shrink-0 items-center text-cl-lume-text ${className ?? ''}`}
         >
             <Pencil size={size} aria-hidden="true" />

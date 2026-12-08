@@ -209,7 +209,7 @@ describe('Bulk ban', () => {
         const chips = document.querySelector('[data-testid="bulk-picked"]')!;
         expect(chips.textContent).toContain('Mira');
         expect(chips.textContent).not.toContain(U1);
-        expect(banBtn().textContent).toMatch(/Ban 1 member/);
+        expect(banBtn().textContent).toMatch(/Ban 1\s+member/);
     });
 
     it('is disabled with no valid ids, counts valid ones and flags junk', async () => {

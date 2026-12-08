@@ -204,7 +204,7 @@ describe('Server Settings -> Rules & filters', () => {
         await mount();
         await goTo(/^Filters/);
         expect((host.querySelector('[aria-label="Block slurs: what happens"]') as HTMLElement).textContent).toContain('Block');
-        expect(host.querySelector('[data-testid="slurs-suggested"]')!.textContent).toMatch(/Balanced protection level suggests/);
+        expect(host.querySelector('[data-testid="slurs-suggested"]')!.textContent).toMatch(/Balanced\s+protection level suggests/);
         expect(button(/^Save$/)!.disabled).toBe(false); // nothing is published until the owner presses Save
         expect(puts).toHaveLength(0);
     });
@@ -395,7 +395,7 @@ describe('Server Settings -> Rules & filters', () => {
         existingDoc = kit.signDoc(engine, kit.bodyOf(1, null, mod, [kit.BLOCK_INVITES] as never, { server_id: SID, created_at: 1_700_000_000 }), mod) as unknown as Record<string, unknown>;
         await mount({ preselectSlurs: true }); await goTo(/^Filters/);
         expect((host.querySelector('[aria-label="Block slurs: what happens"]') as HTMLElement).textContent).toContain('Block');
-        expect(host.querySelector('[data-testid="slurs-suggested"]')!.textContent).toMatch(/Strict protection level suggests/);
+        expect(host.querySelector('[data-testid="slurs-suggested"]')!.textContent).toMatch(/Strict\s+protection level suggests/);
         expect(button(/^Save$/)!.disabled).toBe(false);
         expect(puts).toHaveLength(0); // nothing is published until the owner presses Save
     });

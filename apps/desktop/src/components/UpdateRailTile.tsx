@@ -3,6 +3,7 @@ import { AlertTriangle, Download, ExternalLink, RotateCw } from 'lucide-react';
 import { useUpdate } from '../contexts/UpdateContext';
 import { ClConfirm } from './cl';
 import { describeUpdateTile } from '../utils/updateTile';
+import { t } from '../i18n';
 
 /** 44×44 — matches Dashboard.tsx's RailTile geometry exactly so this sits in
  *  the deck as if it were one, without pulling in RailTile itself (which
@@ -135,10 +136,10 @@ export default function UpdateRailTile({ inCall }: { inCall: boolean }) {
                 open={confirmOpen}
                 onClose={() => setConfirmOpen(false)}
                 onConfirm={() => { setConfirmOpen(false); installNow(); }}
-                title="Leave your call to update?"
-                message="Installing this update restarts Cipherline, which will end your current call. You can install it later from this same icon."
-                confirmLabel="Leave & install"
-                cancelLabel="Cancel"
+                title={t('Leave your call to update?')}
+                message={t('Installing this update restarts Cipherline, which will end your current call. You can install it later from this same icon.')}
+                confirmLabel={t('Leave & install')}
+                cancelLabel={t('Cancel')}
                 danger
                 // ClModal's default overlay z-index (1000) sits BELOW a
                 // fullscreen call (SidebarConference's z-[99999]) — without

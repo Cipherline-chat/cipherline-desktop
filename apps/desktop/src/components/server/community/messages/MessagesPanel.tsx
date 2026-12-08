@@ -17,6 +17,7 @@ import '../../../../styles/mod-kit.css';
 import '../../../../styles/mod-community.css';
 import '../../../../styles/mod-build3b.css';
 import '../../../../styles/mod-messages.css';
+import { t } from '../../../../i18n';
 
 export interface MessagesPanelProps {
     server: ServerRef; token: string | null; userId: string | null; myPermissions: bigint; roles: RoleLite[]; channels: ChannelLite[];
@@ -57,15 +58,15 @@ export const MessagesPanel: React.FC<MessagesPanelProps> = ({ server, token, use
     const persist = (next: SavedCard[]): boolean => {
         if (!userId) return false;
         try { secureLocalStore.setItem(draftsKey(userId), serializeSaved(next)); setSaved(next); return true; }
-        catch { toast.push({ kind: 'error', message: 'Could not save on this device. Its storage may be locked.' }); return false; }
+        catch { toast.push({ kind: 'error', message: t('Could not save on this device. Its storage may be locked.') }); return false; }
     };
     const onSave = (card: SavedCard): boolean => {
         const r = upsertSaved(saved, card);
-        if (r.full) { toast.push({ kind: 'error', message: 'You have the most saved cards you can keep. Delete one first.' }); return false; }
+        if (r.full) { toast.push({ kind: 'error', message: t('You have the most saved cards you can keep. Delete one first.') }); return false; }
         return persist(r.list);
     };
 
-    if (!userId || !token) return <div className="mcm-state" role="status" data-testid="messages-panel"><p>Sign in to build messages.</p></div>;
+    if (!userId || !token) return <div className="mcm-state" role="status" data-testid="messages-panel"><p>{t('Sign in to build messages.')}</p></div>;
 
     if (editing) {
         return (
@@ -79,8 +80,8 @@ export const MessagesPanel: React.FC<MessagesPanelProps> = ({ server, token, use
     return (
         <div className="mmsg" data-testid="messages-panel">
             <div className="mmsg-head">
-                <ClSegment<Tab> options={[{ value: 'cards', label: 'Cards' }, { value: 'scheduled', label: 'Scheduled' }]} value={tab} onChange={setTab} />
-                {tab === 'cards' && <ClButton size="sm" variant="primary" onClick={() => setEditing({ card: null, start: blankCard() })}><Plus size={14} aria-hidden="true" /> New card</ClButton>}
+                <ClSegment<Tab> options={[{ value: 'cards', label: t('Cards') }, { value: 'scheduled', label: t('Scheduled') }]} value={tab} onChange={setTab} />
+                {tab === 'cards' && <ClButton size="sm" variant="primary" onClick={() => setEditing({ card: null, start: blankCard() })}><Plus size={14} aria-hidden="true" /> {' '}{t('New card')}</ClButton>}
             </div>
 
             {tab === 'scheduled' ? (
@@ -88,28 +89,28 @@ export const MessagesPanel: React.FC<MessagesPanelProps> = ({ server, token, use
             ) : phase === 'loading' ? (
                 <ul className="mcm-skel" aria-hidden="true" data-testid="messages-skeleton">{[0, 1].map(i => <li key={i}><span className="mcm-skel-a" /><span className="mcm-skel-b" /></li>)}</ul>
             ) : phase === 'error' ? (
-                <div className="mcm-state" role="alert" data-testid="messages-error"><p>Saved cards cannot be opened right now.</p><span>This device's storage is locked or unreadable. Unlock it, then try again. You can still build a new card.</span>
-                    <ClButton size="sm" variant="ghost" onClick={() => { setPhase('loading'); void load(); }}>Try again</ClButton></div>
+                <div className="mcm-state" role="alert" data-testid="messages-error"><p>{t('Saved cards cannot be opened right now.')}</p><span>{t('This device\'s storage is locked or unreadable. Unlock it, then try again. You can still build a new card.')}</span>
+                    <ClButton size="sm" variant="ghost" onClick={() => { setPhase('loading'); void load(); }}>{t('Try again')}</ClButton></div>
             ) : (
                 <>
-                    <KitNote>{POSTS_AS_YOU} Saved cards stay on this device (and in your encrypted backup).</KitNote>
+                    <KitNote>{t('{POSTS_AS_YOU} Saved cards stay on this device (and in your encrypted backup).', { POSTS_AS_YOU })}</KitNote>
                     {saved.length === 0 ? (
-                        <div className="mcm-state" role="status" data-testid="messages-empty"><FileText size={22} aria-hidden="true" /><p>No saved cards yet</p><span>A card is a message with a title, some text and link buttons. Start from one of these, or from nothing.</span>
-                            <div className="mcb-starters" role="group" aria-label="Starters">
+                        <div className="mcm-state" role="status" data-testid="messages-empty"><FileText size={22} aria-hidden="true" /><p>{t('No saved cards yet')}</p><span>{t('A card is a message with a title, some text and link buttons. Start from one of these, or from nothing.')}</span>
+                            <div className="mcb-starters" role="group" aria-label={t('Starters')}>
                                 {CARD_STARTERS.map(s => <button key={s.id} type="button" className="mcb-chip" title={s.blurb} data-testid={`messages-starter-${s.id}`} onClick={() => setEditing({ card: null, start: s.draft() })}>{s.title}</button>)}
                             </div>
                         </div>
                     ) : (
-                        <ul className="mmsg-rows" aria-label="Saved cards" data-testid="messages-saved">
+                        <ul className="mmsg-rows" aria-label={t('Saved cards')} data-testid="messages-saved">
                             {saved.map(c => (
                                 <li key={c.id} className="mmsg-row" data-testid="messages-saved-row">
                                     <div className="mmsg-row-main">
                                         <span className="mmsg-row-title">{c.name}</span>
-                                        <span className="mmsg-row-sub">{c.draft.title.trim() || 'No title'}{c.draft.buttons.length ? ` - ${c.draft.buttons.length} button${c.draft.buttons.length === 1 ? '' : 's'}` : ''}</span>
+                                        <span className="mmsg-row-sub">{c.draft.title.trim() || t('No title')}{c.draft.buttons.length ? ` - ${c.draft.buttons.length} button${c.draft.buttons.length === 1 ? '' : 's'}` : ''}</span>
                                     </div>
                                     <div className="mmsg-row-actions">
-                                        <ClButton size="sm" variant="ghost" onClick={() => setEditing({ card: c, start: c.draft })}><Pencil size={14} aria-hidden="true" /> Open</ClButton>
-                                        <button type="button" className="mk-iconbtn" aria-label={`Delete ${c.name}`} onClick={() => setDel(c)}><Trash2 size={15} /></button>
+                                        <ClButton size="sm" variant="ghost" onClick={() => setEditing({ card: c, start: c.draft })}><Pencil size={14} aria-hidden="true" /> {' '}{t('Open')}</ClButton>
+                                        <button type="button" className="mk-iconbtn" aria-label={t('Delete {cName}', { cName: c.name })} onClick={() => setDel(c)}><Trash2 size={15} /></button>
                                     </div>
                                 </li>
                             ))}
@@ -117,8 +118,8 @@ export const MessagesPanel: React.FC<MessagesPanelProps> = ({ server, token, use
                     )}
                 </>
             )}
-            <ClConfirm open={del !== null} onClose={() => setDel(null)} danger title="Delete this saved card?" message="Only the draft on this device is deleted. Messages already posted or scheduled are not affected."
-                confirmLabel="Delete" onConfirm={() => { if (del) persist(removeSaved(saved, del.id)); setDel(null); }} />
+            <ClConfirm open={del !== null} onClose={() => setDel(null)} danger title={t('Delete this saved card?')} message={t('Only the draft on this device is deleted. Messages already posted or scheduled are not affected.')}
+                confirmLabel={t('Delete')} onConfirm={() => { if (del) persist(removeSaved(saved, del.id)); setDel(null); }} />
         </div>
     );
 };

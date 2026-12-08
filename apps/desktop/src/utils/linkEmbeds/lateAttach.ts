@@ -12,7 +12,8 @@
  * edit always is.
  *
  * runLateAttach does the wait and the edit with injected pieces (ChatPane
- * gives it the chat's rows and its send; unit-tested without either).
+ * gives it the app store's rows and its send; unit-tested without either).
+ * It carries on when the person leaves the chat.
  */
 import { sanitizeLinkEmbeds, type ChannelRef, type LinkEmbed, type MessageFont, type MessageSize } from '@cipherline/shared';
 import { embedUrlsOf } from '../formatting/plainText';
@@ -79,7 +80,7 @@ export interface LateAttachDeps {
     awaitFinal: (url: string, deadlineAt: number) => Promise<PreparedEmbed | null>;
     /** Pictures inline or uploaded (prepare.ts finalizeEmbeds); copies of media get `copyBudgetMs`. */
     finalize: (text: string, prepared: PreparedEmbed[], upload: ThumbUploader | null, budgetMs: number, copyBudgetMs?: number) => Promise<LinkEmbed[]>;
-    /** The sent row as the chat has it now; null when the chat is no longer the one it was sent in. */
+    /** The sent row as the app's message store has it now (sentRowIn); null when it is not there. */
     findRow: () => { id: string; content?: unknown; send_state?: string } | null;
     /** Send the edit (encrypted, like any edit). */
     send: (edit: EmbedsOnlyEdit) => Promise<void>;
@@ -106,6 +107,16 @@ export interface EmbedsOnlyEdit {
 export type LateAttachOutcome = 'attached' | 'nothing-better' | 'moved-on' | 'changed' | 'undelivered';
 
 /**
+ * The row of the message this device sent as `clientMsgId` (a channel row takes
+ * the server's id once delivered). `rows` must come from the app's message
+ * store, not from the chat pane: leaving the chat unmounts the pane, its list
+ * freezes, and the late preview was lost for good (2026-12-07).
+ */
+export function sentRowIn<R extends { id: string; content?: unknown }>(rows: readonly R[], clientMsgId: string): R | null {
+    return rows.find((m) => m.id === clientMsgId || (m.content as { client_msg_id?: unknown } | undefined)?.client_msg_id === clientMsgId) ?? null;
+}
+
+/**
  * Wait (until LATE_EMBED_WAIT_MS after the send) for the late previews; when
  * one is better than what went out, upload its picture and send the
  * embeds-only edit. Gives up, sending nothing, when the chat changed, the
@@ -130,7 +141,8 @@ export async function runLateAttach(job: LateAttachJob, deps: LateAttachDeps): P
     // A channel edit names the server's id for the row: wait for the delivery to land.
     let row = deps.findRow();
     const until = deadline + (withCopy ? LATE_EMBED_COPY_UPLOAD_MS : LATE_EMBED_UPLOAD_MS);
-    while (row && row.send_state === 'sending' && now() < until) {
+    // Not there yet counts as still on its way: a preview that lands right after the send can beat the row into the store.
+    while ((!row || row.send_state === 'sending') && now() < until) {
         await sleep(250);
         row = deps.findRow();
     }

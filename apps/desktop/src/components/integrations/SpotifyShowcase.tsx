@@ -4,6 +4,7 @@ import { ProfileLinkIcon } from '../ProfileLinkIcon';
 import { IntegrationArt } from './IntegrationArt';
 import { openExternalLink } from '../../utils/openExternalLink';
 import { spotifyItemUrl, type SpotifyItem } from '../../utils/integrations/api';
+import { t } from '../../i18n';
 
 /**
  * The Spotify showcase: up to three public playlists / albums the owner picked.
@@ -24,7 +25,7 @@ export const SpotifyShowcase: React.FC<{
     const base = useId();
     if (items.length === 0) return null;
     return (
-        <ul className={['ig-sp', className ?? ''].filter(Boolean).join(' ')} aria-label="Spotify playlists" data-testid="spotify-showcase">
+        <ul className={['ig-sp', className ?? ''].filter(Boolean).join(' ')} aria-label={t('Spotify playlists')} data-testid="spotify-showcase">
             {items.map((it) => {
                 const isOpen = open === it.id;
                 const panelId = `${base}-${it.id}`;
@@ -38,7 +39,7 @@ export const SpotifyShowcase: React.FC<{
                             <IntegrationArt refs={it.cover} token={token} className="ig-sp-cover" fallback={<ListMusic size={18} aria-hidden="true" />} />
                             <span className="ig-sp-txt">
                                 <b>{it.title}</b>
-                                <span>{kind} on Spotify</span>
+                                <span>{t('{kind} on Spotify', { kind })}</span>
                             </span>
                             <ChevronDown size={16} className="ig-sp-chev" aria-hidden="true" />
                         </button>
@@ -53,7 +54,7 @@ export const SpotifyShowcase: React.FC<{
                                     <b className="ig-sp-title">{it.title}</b>
                                     <button type="button" className="ig-sp-open"
                                         onClick={(e) => { e.stopPropagation(); openExternalLink(spotifyItemUrl(it)); }}>
-                                        Open in Spotify <ExternalLink size={13} aria-hidden="true" />
+                                        {t('Open in Spotify')}{' '}<ExternalLink size={13} aria-hidden="true" />
                                     </button>
                                 </span>
                             </div>

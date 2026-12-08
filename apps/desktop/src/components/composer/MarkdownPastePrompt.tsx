@@ -13,6 +13,7 @@ import React from 'react';
 import { SquareCode, WandSparkles } from 'lucide-react';
 import { useEscape } from '../../hooks/useEscape';
 import '../../styles/formatting.css';
+import { t } from '../../i18n';
 
 export interface MarkdownPastePromptProps {
     onFormat: () => void;
@@ -27,20 +28,18 @@ export const MarkdownPastePrompt: React.FC<MarkdownPastePromptProps> = ({ onForm
     useEscape(() => { onKeep(); });
     const code = kind === 'code';
     return (
-        <div className="fmt-paste" role="group" aria-label={code ? 'Pasted code' : 'Pasted Markdown'} data-md-paste-prompt="" data-kind={kind}>
+        <div className="fmt-paste" role="group" aria-label={code ? t('Pasted code') : t('Pasted Markdown')} data-md-paste-prompt="" data-kind={kind}>
             {code
                 ? <SquareCode size={16} strokeWidth={2.2} className="fmt-paste-ico" aria-hidden="true" />
                 : <WandSparkles size={16} strokeWidth={2.2} className="fmt-paste-ico" aria-hidden="true" />}
             <span className="fmt-paste-text" aria-live="polite">
-                {code ? 'Paste as a code block?' : 'Paste as formatted text?'}
+                {(code ? t('Paste as a code block?') : t('Paste as formatted text?'))}
                 <small>
-                    {code
-                        ? `That looked like ${lang ? `${lang} ` : ''}code. A code block keeps it monospaced, highlighted and exact.`
-                        : 'That looked like Markdown. We can convert it to chat formatting.'}
+                    {(code ? (lang ? t('That looked like {lang} code. A code block keeps it monospaced, highlighted and exact.', { lang }) : t('That looked like code. A code block keeps it monospaced, highlighted and exact.')) : t('That looked like Markdown. We can convert it to chat formatting.'))}
                 </small>
             </span>
-            <button type="button" className="fmt-paste-btn fmt-paste-btn--go" onMouseDown={(e) => e.preventDefault()} onClick={onFormat}>Format</button>
-            <button type="button" className="fmt-paste-btn" onMouseDown={(e) => e.preventDefault()} onClick={onKeep}>Keep as plain</button>
+            <button type="button" className="fmt-paste-btn fmt-paste-btn--go" onMouseDown={(e) => e.preventDefault()} onClick={onFormat}>{t('Format')}</button>
+            <button type="button" className="fmt-paste-btn" onMouseDown={(e) => e.preventDefault()} onClick={onKeep}>{t('Keep as plain')}</button>
         </div>
     );
 };

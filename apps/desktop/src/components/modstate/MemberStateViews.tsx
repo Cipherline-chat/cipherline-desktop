@@ -15,7 +15,7 @@
  * UX only. The server is the gate for everything; none of these grants or refuses anything.
  */
 import { useEffect, useRef, useState } from 'react';
-import { AlertCircle, BookOpen, Check, Clock, DoorOpen, Download, Ban, Home as HomeIcon, Hourglass, Lock, Shield, Timer, Bell, MailCheck, Users, Link2, ShieldCheck, Trash2 } from 'lucide-react';
+import { AlertCircle, BookOpen, Check, Clock, DoorClosed, DoorOpen, Download, Ban, Home as HomeIcon, Hourglass, Lock, Shield, Timer, Bell, MailCheck, Users, Link2, ShieldCheck, Trash2 } from 'lucide-react';
 import { ClModal } from '../cl';
 import { DialogBody, DialogFooter, DialogHeader, DialogText } from '../dialog/DialogFrame';
 import { useCountdown } from '../../hooks/useCountdown';
@@ -31,6 +31,7 @@ import {
     ModStateBanner, ModStateBar, ModStateButton, ModStateFacts, ModStateHint, ModStateLeft, ModStateNotice, ModStatePage, ModStateQuote,
     ModStateRules, ModStateSeal, ModStateSteps,
 } from './ModState';
+import * as i18n from '../../i18n';
 
 const ICON = 18;
 
@@ -54,12 +55,12 @@ export function ComposerStateBar({ state, channelName, totalMs, actions, onTimer
 }) {
     const until = state.kind === 'timeout' ? state.until : state.kind === 'paused' ? state.until : state.kind === 'hold' ? state.until : state.kind === 'lockdown' ? state.until : null;
     const c = useCountdown(until, onTimerDone);
-    const rules = actions.onRules ? <ModStateButton onClick={actions.onRules}><BookOpen size={14} aria-hidden="true" /> Rules</ModStateButton> : null;
+    const rules = actions.onRules ? <ModStateButton onClick={actions.onRules}><BookOpen size={14} aria-hidden="true" /> {' '}{i18n.t('Rules')}</ModStateButton> : null;
 
     if (state.kind === 'update') {
         return (
             <ModStateBar tone="info" icon={<Download size={ICON} />} title={copy.UPDATE_TITLE} testId="ms-bar-update"
-                actions={<ModStateButton primary onClick={actions.onUpdate}><Download size={14} aria-hidden="true" /> Update now</ModStateButton>}>
+                actions={<ModStateButton primary onClick={actions.onUpdate}><Download size={14} aria-hidden="true" /> {' '}{i18n.t('Update now')}</ModStateButton>}>
                 {copy.updateLead(channelName)}
             </ModStateBar>
         );
@@ -79,6 +80,13 @@ export function ComposerStateBar({ state, channelName, totalMs, actions, onTimer
             </ModStateBar>
         );
     }
+    if (state.kind === 'paused' && state.lockdown) {
+        return (
+            <ModStateBar tone="lockdown" icon={<Lock size={ICON} />} title={copy.lockdownChatTitle(serverName ?? 'This server')} testId="ms-bar-paused" actions={rules}>
+                {copy.lockdownChatLead(state.until, c.now)}
+            </ModStateBar>
+        );
+    }
     if (state.kind === 'paused') {
         return (
             <ModStateBar icon={<Lock size={ICON} />} title={copy.pausedTitle(channelName)} testId="ms-bar-paused" actions={rules}>
@@ -91,7 +99,7 @@ export function ComposerStateBar({ state, channelName, totalMs, actions, onTimer
     const ring = totalMs ? { leftMs: c.leftMs, totalMs } : undefined;
     return (
         <ModStateBar icon={<Clock size={ICON} />} title={copy.TIMEOUT_TITLE} testId="ms-bar-timeout" ring={ring} actions={<>{rules}<AppealButton appealable={state.appealable} serverId={serverId} serverName={serverName} caseNumber={state.caseNumber} /></>}>
-            Until <span className="ms-when">{formatWhen(state.until, c.now)}</span> · <ModStateLeft leftMs={c.leftMs} /> left. {copy.TIMEOUT_LEAD}
+            {i18n.tx('Until <span>{until}</span> ·', { until: formatWhen(state.until, c.now) }, { span: (chunks) => <span className="ms-when">{chunks}</span> })}{' '}<ModStateLeft leftMs={c.leftMs} /> {' '}{i18n.t('left. {TIMEOUT_LEAD}', { TIMEOUT_LEAD: copy.TIMEOUT_LEAD })}
             {state.reasonPublic && <span className="ms-bar__why" title={state.reasonPublic} data-testid="ms-bar-reason">{copy.REASON_LABEL}: {state.reasonPublic}</span>}
         </ModStateBar>
     );
@@ -118,7 +126,7 @@ export function SlowmodeHint({ channelName, leftMs }: { channelName: string; lef
     const t = copy.slowmodeHint(channelName, formatLeft(leftMs)); // the lead sentence; the live figure below ticks silently
     return (
         <ModStateHint icon={<Timer size={16} aria-hidden="true" />} testId="ms-hint-slowmode">
-            <b>{t.lead}</b> <span className="ms-hint__tail">You can send again in <ModStateLeft leftMs={leftMs} />. Your message stays here.</span>
+            <b>{t.lead}</b> <span className="ms-hint__tail">{i18n.t('You can send again in')}{' '}<ModStateLeft leftMs={leftMs} />{i18n.t('. Your message stays here.')}</span>
         </ModStateHint>
     );
 }
@@ -127,7 +135,7 @@ export function SlowmodeHint({ channelName, leftMs }: { channelName: string; lef
 export function SendRing({ leftMs, totalMs }: { leftMs: number; totalMs: number }) {
     const C = 2 * Math.PI * 12;
     return (
-        <span className="ms ms-send-ring" role="timer" aria-live="off" aria-label={`Send available in ${Math.ceil(leftMs / 1000)} seconds`} data-testid="ms-send-ring">
+        <span className="ms ms-send-ring" role="timer" aria-live="off" aria-label={i18n.t('Send available in {ceil} seconds', { ceil: Math.ceil(leftMs / 1000) })} data-testid="ms-send-ring">
             <svg viewBox="0 0 30 30" aria-hidden="true" focusable="false">
                 <circle className="trk" cx="15" cy="15" r="12" />
                 <circle className="val" cx="15" cy="15" r="12" strokeDasharray={C} strokeDashoffset={C * ringElapsed(leftMs, totalMs)} />
@@ -141,7 +149,7 @@ export function SendRing({ leftMs, totalMs }: { leftMs: number; totalMs: number 
 export function BlockedHint({ text, onWhy }: { text: string; onWhy?: () => void }) {
     return (
         <ModStateHint icon={<Shield size={16} aria-hidden="true" />} testId="ms-hint-blocked"
-            aside={onWhy ? <button type="button" onClick={onWhy} style={{ background: 'none', border: 0, color: 'var(--cl-lume-text)', fontWeight: 800, cursor: 'pointer' }}>Why?</button> : undefined}>
+            aside={onWhy ? <button type="button" onClick={onWhy} style={{ background: 'none', border: 0, color: 'var(--cl-lume-text)', fontWeight: 800, cursor: 'pointer' }}>{i18n.t('Why?')}</button> : undefined}>
             <b>{text}</b> <span className="ms-hint__tail">{copy.blockedHintTail}</span>
         </ModStateHint>
     );
@@ -152,17 +160,17 @@ export function RulesGateCard({ serverName, rules, changed, busy, error, onAccep
     serverName: string; rules: Array<{ title: string; detail?: string }>; changed: boolean; busy: boolean; error: string | null; onAccept: () => void;
 }) {
     return (
-        <div className="ms ms-gate" data-tone="info" role="region" aria-label="Server rules" data-testid="ms-rules-gate">
+        <div className="ms ms-gate" data-tone="info" role="region" aria-label={i18n.t('Server rules')} data-testid="ms-rules-gate">
             <div className="ms-gate__h">
                 <ModStateSeal icon={<BookOpen size={ICON} />} />
                 <div><h3>{copy.rulesGateTitle(serverName, changed)}</h3><p>{copy.rulesGateLead(changed)}</p></div>
             </div>
             <div className="ms-gate__b">
-                {rules.length > 0 ? <ModStateRules rules={rules} /> : <p style={{ color: 'var(--cl-muted)', fontSize: 13, margin: '0 0 8px' }}>The moderators haven’t written any rules yet.</p>}
+                {rules.length > 0 ? <ModStateRules rules={rules} /> : <p style={{ color: 'var(--cl-muted)', fontSize: 13, margin: '0 0 8px' }}>{i18n.t('The moderators haven’t written any rules yet.')}</p>}
             </div>
             <div className="ms-gate__f">
                 <span className="grow">{error ?? copy.RULES_GATE_FOOT}</span>
-                <ModStateButton primary onClick={onAccept} disabled={busy}>{busy ? 'Saving…' : changed ? copy.RULES_ACCEPT_CHANGED : copy.RULES_ACCEPT}</ModStateButton>
+                <ModStateButton primary onClick={onAccept} disabled={busy}>{busy ? i18n.t('Saving…') : changed ? copy.RULES_ACCEPT_CHANGED : copy.RULES_ACCEPT}</ModStateButton>
             </div>
         </div>
     );
@@ -171,24 +179,33 @@ export function RulesGateCard({ serverName, rules, changed, busy, error, onAccep
 /**
  * The rules wait, said in ONE line where the composer goes (UX round 2026-12-02, screen 08): the rules themselves and the agree
  * button live on the Server guide page, which the button opens. The channel stays readable above it.
+ *
+ * Shaped like the message box it replaces (owner 2026-12-08, "why so much dead space"): the composer's pill, radius and height, a small
+ * inline icon instead of the 38px tile, and the sentence and the button kept together in the middle instead of pushed to opposite
+ * ends of a wide pane. A long translation wraps: the sentence centred over the button, never a squeezed column. The whole pill opens the guide on click; the button is the one
+ * keyboard stop, so there is no nested button and screen readers hear one action.
  */
 export function RulesGateLine({ changed, onOpen }: { changed: boolean; onOpen: () => void }) {
     return (
-        <ModStateBar tone="info" icon={<BookOpen size={ICON} />} title={copy.rulesLineTitle(changed)} testId="ms-rules-gate-line"
-            actions={<ModStateButton primary onClick={onOpen}>{copy.RULES_LINE_OPEN}</ModStateButton>} />
+        <div className="ms-barwrap" data-testid="ms-rules-gate-line">
+            <div className="ms ms-rulesline" data-tone="info" role="status" onClick={(e) => { if (!(e.target as HTMLElement).closest('button')) onOpen(); }}>
+                <span className="ms-rulesline__msg"><BookOpen size={16} aria-hidden="true" /><span>{copy.rulesLineTitle(changed)}</span></span>
+                <ModStateButton primary onClick={onOpen}>{copy.RULES_LINE_OPEN}</ModStateButton>
+            </div>
+        </div>
     );
 }
 
 /** The server's rules, from a "Rules" button: the standard Cipherline pop-up (owner's UX round 2026-12-02, mark 27). The list scrolls, the footer stays. */
 export function RulesDialog({ open, onClose, serverName, rules }: { open: boolean; onClose: () => void; serverName: string; rules: Array<{ title: string; detail?: string }> }) {
     return (
-        <ClModal open={open} onClose={onClose} width={520} label={`${serverName} rules`} cardClassName="dlg-card">
-            <DialogHeader icon={<BookOpen size={ICON} />} title={`${serverName} rules`} />
+        <ClModal open={open} onClose={onClose} width={520} label={i18n.t('{serverName} rules', { serverName })} cardClassName="dlg-card">
+            <DialogHeader icon={<BookOpen size={ICON} />} title={i18n.t('{serverName} rules', { serverName })} />
             <DialogBody>
-                {rules.length ? <ModStateRules rules={rules} /> : <DialogText>The moderators haven’t written any rules yet.</DialogText>}
+                {rules.length ? <ModStateRules rules={rules} /> : <DialogText>{i18n.t('The moderators haven’t written any rules yet.')}</DialogText>}
             </DialogBody>
-            <DialogFooter hint={rules.length ? `${rules.length} rule${rules.length === 1 ? '' : 's'}` : null}>
-                <ModStateButton primary onClick={onClose}>Close</ModStateButton>
+            <DialogFooter hint={rules.length ? i18n.t('{count, plural, one {# rule} other {# rules}}', { count: rules.length }) : null}>
+                <ModStateButton primary onClick={onClose}>{i18n.t('Close')}</ModStateButton>
             </DialogFooter>
         </ClModal>
     );
@@ -220,7 +237,7 @@ export function TimelineNotices({ notices, onDismiss, onRules }: { notices: read
 
 function TimelineCard({ n, onDismiss, onRules }: { n: TimelineNotice; onDismiss: () => void; onRules?: () => void }) {
     const now = n.at;
-    const rulesBtn = onRules ? <ModStateButton onClick={onRules}><BookOpen size={14} aria-hidden="true" /> Read the rules</ModStateButton> : null;
+    const rulesBtn = onRules ? <ModStateButton onClick={onRules}><BookOpen size={14} aria-hidden="true" /> {' '}{i18n.t('Read the rules')}</ModStateButton> : null;
     if (n.kind === 'timeout_start' && n.until !== null) {
         return (
             <ModStateNotice icon={<Clock size={16} />} title={copy.timeoutNoticeTitle(n.until, now)} onDismiss={onDismiss} testId="ms-notice-timeout" actions={rulesBtn}>
@@ -248,8 +265,8 @@ function TimelineCard({ n, onDismiss, onRules }: { n: TimelineNotice; onDismiss:
             <div className="ms ms-tomb" role="status" data-testid="ms-notice-removed" style={{ padding: '2px 4px' }}>
                 <Trash2 size={14} aria-hidden="true" />
                 {n.removed.count === 1 ? copy.REMOVED_ONE : copy.removedMany(n.removed.count, n.removed.channelName, n.at, n.at)}
-                <span className="ms-tomb__only">Only you see this</span>
-                <button type="button" onClick={onDismiss} aria-label="Dismiss" style={{ background: 'none', border: 0, color: 'var(--cl-faint)', cursor: 'pointer' }}>×</button>
+                <span className="ms-tomb__only">{i18n.t('Only you see this')}</span>
+                <button type="button" onClick={onDismiss} aria-label={i18n.t('Dismiss')} style={{ background: 'none', border: 0, color: 'var(--cl-faint)', cursor: 'pointer' }}>×</button>
             </div>
         );
     }
@@ -278,7 +295,7 @@ export function RemovedServerPage({ info, onHome, now: nowProp }: { info: Remove
     const c = useCountdown(temp ? info.expiresAt : null);
     const rows: Array<[string, React.ReactNode]> = [
         ['Reason', info.reasonPublic ?? copy.NO_REASON_GIVEN.replace(/\.$/, '')],
-        ...(ban ? [['Ends', info.expiresAt === null ? 'Doesn’t end on its own' : <>{formatDayTime(info.expiresAt, c.now)}<span className="sub">in <ModStateLeft leftMs={c.leftMs} className="" /></span></>] as [string, React.ReactNode]] : []),
+        ...(ban ? [['Ends', info.expiresAt === null ? 'Doesn’t end on its own' : <>{formatDayTime(info.expiresAt, c.now)}<span className="sub">{i18n.t('in')}{' '}<ModStateLeft leftMs={c.leftMs} className="" /></span></>] as [string, React.ReactNode]] : []),
         ...(!ban ? [['When', formatDayTime(info.at, c.now)] as [string, React.ReactNode], ['If you rejoin', copy.REJOIN_FRESH] as [string, React.ReactNode]] : []),
         ...(info.caseNumber !== null ? [['Case', `#${info.caseNumber}`] as [string, React.ReactNode]] : []),
     ];
@@ -289,7 +306,7 @@ export function RemovedServerPage({ info, onHome, now: nowProp }: { info: Remove
             facts={<ModStateFacts rows={rows} />}
             actions={<>
                 {ban && <AppealButton appealable={banAppealStillApplies(info.appealable, info.expiresAt, c.now)} serverId={info.serverId} serverName={info.serverName} caseNumber={info.caseNumber} />}
-                <ModStateButton primary onClick={onHome}><HomeIcon size={14} aria-hidden="true" /> Go to Home</ModStateButton>
+                <ModStateButton primary onClick={onHome}><HomeIcon size={14} aria-hidden="true" /> {' '}{i18n.t('Go to Home')}</ModStateButton>
             </>}
             foot={copy.PRIVATE_PAGE_FOOT} />
     );
@@ -300,13 +317,14 @@ export function RemindButton({ label, onRemind }: { label: string; onRemind: () 
     const [done, setDone] = useState(false);
     return (
         <ModStateButton primary disabled={done} onClick={() => { setDone(true); onRemind(); }}>
-            <Bell size={14} aria-hidden="true" /> {done ? 'We’ll remind you' : label}
+            <Bell size={14} aria-hidden="true" /> {done ? i18n.t('We’ll remind you') : label}
         </ModStateButton>
     );
 }
 
 const JOIN_ICON: Record<JoinView['icon'], React.ReactNode> = {
     ban: <Ban size={ICON} />, clock: <Clock size={ICON} />, mail: <MailCheck size={ICON} />, shield: <Shield size={ICON} />, users: <Users size={ICON} />, link: <Link2 size={ICON} />,
+    door: <DoorClosed size={ICON} />,
 };
 
 /** The invite dialog's state row: a seal and one calm sentence (SPEC 9.3 rows 4c, 5a-5h, 7a). The caller renders the server card and the buttons. */
@@ -327,8 +345,8 @@ export function JoinPowCard({ slow }: { slow: boolean }) {
             <div>
                 <h3>{copy.JOIN_POW_TITLE}</h3>
                 <p>{copy.JOIN_POW_BODY}</p>
-                <div className="ms-pow" role="progressbar" aria-label="Checking" aria-valuetext="Working"><i /></div>
-                <div className="ms-faint" style={{ marginTop: 6 }}>{slow ? copy.JOIN_POW_SLOW : 'Usually a few seconds.'}</div>
+                <div className="ms-pow" role="progressbar" aria-label={i18n.t('Checking')} aria-valuetext={i18n.t('Working')}><i /></div>
+                <div className="ms-faint" style={{ marginTop: 6 }}>{slow ? copy.JOIN_POW_SLOW : i18n.t('Usually a few seconds.')}</div>
             </div>
         </div>
     );

@@ -18,6 +18,7 @@ import { ClToggle, ClButton, ClInput, ClSelect, ClSlider } from './cl';
 import type { ClSelectOption } from './cl';
 import { SettingsDisclosure } from './settings/SettingsDisclosure';
 import { IDLE_TIMEOUT_CHOICES_MINUTES, normalizeIdleTimeoutMinutes } from '../utils/idleThreshold';
+import { msg, t, tDynamic } from '../i18n';
 
 const reveal = {
     initial:    { height: 0, opacity: 0 },
@@ -36,9 +37,9 @@ const revealUnclipped = {
 };
 
 const PREVIEW_OPTIONS: ClSelectOption<string>[] = [
-    { value: 'full',        label: 'Full message' },
-    { value: 'sender_only', label: 'Sender name only' },
-    { value: 'hidden',      label: 'Hidden' },
+    { value: 'full',        get label() { return t('Full message'); } },
+    { value: 'sender_only', get label() { return t('Sender name only'); } },
+    { value: 'hidden',      get label() { return t('Hidden'); } },
 ];
 
 // ── Idle timeout choices (minutes) — the one value behind auto-Away and
@@ -46,7 +47,7 @@ const PREVIEW_OPTIONS: ClSelectOption<string>[] = [
 
 const IDLE_TIMEOUT_OPTIONS: ClSelectOption<string>[] = IDLE_TIMEOUT_CHOICES_MINUTES.map(m => ({
     value: String(m),
-    label: m === 1 ? '1 minute' : `${m} minutes`,
+    label: t('{m, plural, one {1 minute} other {# minutes}}', { m }),
 }));
 
 // ── Time picker — two kit selects (hour : minute), no native number spinners ──
@@ -136,7 +137,7 @@ const SubLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 );
 
 const DAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-const DAY_NAMES  = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAY_NAMES  = [msg('Sun'), msg('Mon'), msg('Tue'), msg('Wed'), msg('Thu'), msg('Fri'), msg('Sat')];
 
 // ── Main component ────────────────────────────────────────────────────────────
 
@@ -190,16 +191,16 @@ export const NotificationsTab: React.FC = () => {
     return (
         <div className="space-y-4">
             {/* ── 1. General ──────────────────────────────────────────────────── */}
-            <Section icon={<Bell size={13} />} title="General">
+            <Section icon={<Bell size={13} />} title={t('General')}>
                 <Row
-                    label="Desktop notifications"
-                    desc="Show OS toasts when new messages arrive"
+                    label={t('Desktop notifications')}
+                    desc={t('Show OS toasts when new messages arrive')}
                     right={<ClToggle checked={prefs.desktop_notifications_enabled} onChange={v => set('desktop_notifications_enabled', v)} />}
                 />
                 <Divider />
                 <Row
-                    label="Notification sounds"
-                    desc="Play audio cues on messages and events"
+                    label={t('Notification sounds')}
+                    desc={t('Play audio cues on messages and events')}
                     right={<ClToggle checked={prefs.sounds_enabled} onChange={v => set('sounds_enabled', v)} />}
                 />
 
@@ -230,8 +231,8 @@ export const NotificationsTab: React.FC = () => {
 
                 <Divider />
                 <Row
-                    label="Message preview"
-                    desc="How much content is shown in the toast"
+                    label={t('Message preview')}
+                    desc={t('How much content is shown in the toast')}
                     right={
                         <ClSelect<string>
                             value={prefs.show_preview}
@@ -244,8 +245,8 @@ export const NotificationsTab: React.FC = () => {
                 />
                 <Divider />
                 <Row
-                    label="Idle timeout"
-                    desc="How long you can be away from this computer before you show as Away. New messages start going to your phone after this time, but never later than 5 minutes, even if this is set higher."
+                    label={t('Idle timeout')}
+                    desc={t('How long you can be away from this computer before you show as Away. New messages start going to your phone after this time, but never later than 5 minutes, even if this is set higher.')}
                     right={
                         <ClSelect<string>
                             value={String(normalizeIdleTimeoutMinutes(prefs.idle_timeout_minutes))}
@@ -258,15 +259,15 @@ export const NotificationsTab: React.FC = () => {
                 <div className="px-4">
                     <SettingsDisclosure
                         id="notifications.more"
-                        title="More options"
-                        summary="Profile pictures, quick reply, when to stay quiet, the taskbar badge and tips."
+                        title={t('More options')}
+                        summary={t('Profile pictures, quick reply, when to stay quiet, the taskbar badge and tips.')}
                         icon={<SlidersHorizontal size={15} />}
                         labels={['Quick reply', 'Badge count', 'Flash taskbar', 'Getting-started tips', 'Show profile pictures']}
                     >
                         <div className="-mx-4">
                             <Row
-                                label="Show profile pictures"
-                                desc="Use the sender's picture as the notification icon. Only when message preview is set to Full message."
+                                label={t('Show profile pictures')}
+                                desc={t('Use the sender\'s picture as the notification icon. Only when message preview is set to Full message.')}
                                 right={
                                     <ClToggle
                                         checked={prefs.show_sender_avatar !== false}
@@ -277,8 +278,8 @@ export const NotificationsTab: React.FC = () => {
                             />
                             <Divider />
                             <Row
-                                label="Quick reply from notification"
-                                desc="Reply inline without opening the app (macOS)"
+                                label={t('Quick reply from notification')}
+                                desc={t('Reply inline without opening the app (macOS)')}
                                 right={
                                     <ClToggle
                                         checked={prefs.quick_reply_enabled}
@@ -289,26 +290,26 @@ export const NotificationsTab: React.FC = () => {
                             />
                             <Divider />
                             <Row
-                                label="Suppress when chat is open"
-                                desc="No toast if you're already viewing that conversation"
+                                label={t('Suppress when chat is open')}
+                                desc={t('No toast if you\'re already viewing that conversation')}
                                 right={<ClToggle checked={prefs.suppress_when_active_conv} onChange={v => set('suppress_when_active_conv', v)} />}
                             />
                             <Divider />
                             <Row
-                                label="Suppress when app is focused"
-                                desc="No toast when Cipherline is in the foreground"
+                                label={t('Suppress when app is focused')}
+                                desc={t('No toast when Cipherline is in the foreground')}
                                 right={<ClToggle checked={prefs.suppress_when_window_focused} onChange={v => set('suppress_when_window_focused', v)} />}
                             />
                             <Divider />
                             <Row
-                                label="Getting-started tips"
-                                desc="A gentle hint now and then during your first week, only while you're here. In-app only, never an email."
+                                label={t('Getting-started tips')}
+                                desc={t('A gentle hint now and then during your first week, only while you\'re here. In-app only, never an email.')}
                                 right={<ClToggle checked={tipsOn} onChange={setTipsOn} />}
                             />
                             <Divider />
                             <Row
-                                label="Show unread badge"
-                                desc="Red dot or number on the taskbar / dock icon"
+                                label={t('Show unread badge')}
+                                desc={t('Red dot or number on the taskbar / dock icon')}
                                 right={<ClToggle checked={prefs.show_badge_count} onChange={v => set('show_badge_count', v)} />}
                             />
                             <AnimatePresence initial={false}>
@@ -317,15 +318,15 @@ export const NotificationsTab: React.FC = () => {
                                         <div>
                                             <Divider />
                                             <Row
-                                                label="Mentions only"
-                                                desc="Only count messages that directly @ping you"
+                                                label={t('Mentions only')}
+                                                desc={t('Only count messages that directly @ping you')}
                                                 indent
                                                 right={<ClToggle checked={prefs.badge_only_mentions} onChange={v => set('badge_only_mentions', v)} />}
                                             />
                                             <Divider />
                                             <Row
-                                                label="Include muted conversations"
-                                                desc="Count unread messages from muted chats too"
+                                                label={t('Include muted conversations')}
+                                                desc={t('Count unread messages from muted chats too')}
                                                 indent
                                                 right={<ClToggle checked={prefs.badge_includes_muted} onChange={v => set('badge_includes_muted', v)} />}
                                             />
@@ -337,8 +338,8 @@ export const NotificationsTab: React.FC = () => {
                                 <>
                                     <Divider />
                                     <Row
-                                        label="Flash taskbar on new message"
-                                        desc="Blinks the taskbar button until you open the app"
+                                        label={t('Flash taskbar on new message')}
+                                        desc={t('Blinks the taskbar button until you open the app')}
                                         right={<ClToggle checked={prefs.flash_taskbar} onChange={v => set('flash_taskbar', v)} />}
                                     />
                                 </>
@@ -351,30 +352,30 @@ export const NotificationsTab: React.FC = () => {
             {/* ── 2. Do Not Disturb ─────────────────────────────────────────────── */}
             <Section
                 icon={<BellOff size={13} />}
-                title="Do Not Disturb"
+                title={t('Do Not Disturb')}
                 badge={prefs.dnd_manual ? (
-                    <span className="ml-1 text-[10px] px-2 py-0.5 rounded-full font-semibold" style={{ background: 'rgba(249,115,22,.2)', color: '#fdba74' }}>Active</span>
+                    <span className="ml-1 text-[10px] px-2 py-0.5 rounded-full font-semibold" style={{ background: 'rgba(249,115,22,.2)', color: '#fdba74' }}>{t('Active')}</span>
                 ) : undefined}
             >
                 <Row
-                    label="Pause all notifications"
-                    desc="Manually enable Do Not Disturb until you turn it off"
+                    label={t('Pause all notifications')}
+                    desc={t('Manually enable Do Not Disturb until you turn it off')}
                     right={<ClToggle checked={prefs.dnd_manual} onChange={v => set('dnd_manual', v)} />}
                 />
 
                 <div className="px-4">
                     <SettingsDisclosure
                         id="notifications.dnd-auto"
-                        title="Schedule & auto-pause"
-                        summary="Quiet hours, pausing during calls, screen share or games, and letting @mentions through."
+                        title={t('Schedule & auto-pause')}
+                        summary={t('Quiet hours, pausing during calls, screen share or games, and letting @mentions through.')}
                         icon={<Clock size={15} />}
-                        badge={prefs.dnd_schedule.enabled ? 'Schedule on' : null}
+                        badge={prefs.dnd_schedule.enabled ? t('Schedule on') : null}
                         labels={['DND schedule']}
                     >
                         <div className="-mx-4">
-                            <SubLabel>Quiet hours schedule</SubLabel>
+                            <SubLabel>{t('Quiet hours schedule')}</SubLabel>
                             <Row
-                                label="Enable schedule"
+                                label={t('Enable schedule')}
                                 indent
                                 right={<ClToggle checked={prefs.dnd_schedule.enabled} onChange={v => setSchedule({ enabled: v })} />}
                             />
@@ -383,9 +384,9 @@ export const NotificationsTab: React.FC = () => {
                                     <motion.div {...reveal} className="overflow-hidden">
                                         <div className="px-9 pb-4 space-y-3">
                                             <div className="flex items-center gap-3">
-                                                <span className="text-[12px] w-8" style={{ color: 'var(--cl-faint)' }}>From</span>
+                                                <span className="text-[12px] w-8" style={{ color: 'var(--cl-faint)' }}>{t('From')}</span>
                                                 <TimePicker value={prefs.dnd_schedule.start_minute} onChange={v => setSchedule({ start_minute: v })} />
-                                                <span className="text-[12px]" style={{ color: 'var(--cl-faint)' }}>to</span>
+                                                <span className="text-[12px]" style={{ color: 'var(--cl-faint)' }}>{t('to')}</span>
                                                 <TimePicker value={prefs.dnd_schedule.end_minute} onChange={v => setSchedule({ end_minute: v })} />
                                             </div>
                                             <div className="flex items-center gap-1.5">
@@ -393,7 +394,7 @@ export const NotificationsTab: React.FC = () => {
                                                     <ClButton
                                                         key={i}
                                                         type="button"
-                                                        tooltip={DAY_NAMES[i]}
+                                                        tooltip={tDynamic(DAY_NAMES[i])}
                                                         onClick={() => toggleDay(i)}
                                                         active={prefs.dnd_schedule.days.includes(i)}
                                                         variant="ghost"
@@ -409,13 +410,13 @@ export const NotificationsTab: React.FC = () => {
                             </AnimatePresence>
 
                             <Divider />
-                            <SubLabel>Auto-pause when…</SubLabel>
+                            <SubLabel>{t('Auto-pause when…')}</SubLabel>
                             {([
-                                { key: 'when_in_call',       icon: <Phone size={14} />,       label: 'In a voice or video call', locked: false },
-                                { key: 'when_screensharing', icon: <ScreenShare size={14} />,  label: 'Sharing your screen', locked: false },
-                                { key: 'when_in_game',       icon: <Gamepad2 size={14} />,     label: 'Playing a game', locked: false },
-                                { key: 'when_status_dnd',    icon: <BellOff size={14} />,      label: 'Status is Do Not Disturb', locked: true },
-                                { key: 'when_status_away',   icon: <Clock size={14} />,        label: 'Status is Idle / Away', locked: false },
+                                { key: 'when_in_call',       icon: <Phone size={14} />,       label: t('In a voice or video call'), locked: false },
+                                { key: 'when_screensharing', icon: <ScreenShare size={14} />,  label: t('Sharing your screen'), locked: false },
+                                { key: 'when_in_game',       icon: <Gamepad2 size={14} />,     label: t('Playing a game'), locked: false },
+                                { key: 'when_status_dnd',    icon: <BellOff size={14} />,      label: t('Status is Do Not Disturb'), locked: true },
+                                { key: 'when_status_away',   icon: <Clock size={14} />,        label: t('Status is Idle / Away'), locked: false },
                             ] as const).map(({ key, icon, label, locked }, idx) => (
                                 <React.Fragment key={key}>
                                     {idx > 0 && <Divider />}
@@ -426,7 +427,7 @@ export const NotificationsTab: React.FC = () => {
                                             </div>
                                             <span className="text-[13.5px] font-medium" style={{ color: 'var(--cl-text)' }}>{label}</span>
                                             {locked && (
-                                                <span title="Always active when status is DND" style={{ display: 'inline-flex', flexShrink: 0 }}>
+                                                <span title={t('Always active when status is DND')} style={{ display: 'inline-flex', flexShrink: 0 }}>
                                                     <Info size={12} style={{ color: 'var(--cl-faint)' }} />
                                                 </span>
                                             )}
@@ -443,7 +444,7 @@ export const NotificationsTab: React.FC = () => {
 
                             <Divider />
                             <Row
-                                label="Let @mentions through"
+                                label={t('Let @mentions through')}
                                 desc="@pings and keyword matches still notify you during DND"
                                 right={<ClToggle checked={prefs.dnd_let_mentions_through} onChange={v => set('dnd_let_mentions_through', v)} />}
                             />
@@ -453,12 +454,10 @@ export const NotificationsTab: React.FC = () => {
             </Section>
 
             {/* ── 3. Mention Keywords ───────────────────────────────────────────── */}
-            <Section icon={<AtSign size={13} />} title="Mention keywords">
+            <Section icon={<AtSign size={13} />} title={t('Mention keywords')}>
                 <div className="px-4 pt-2 pb-4 space-y-3">
                     <p className="text-[12px] leading-relaxed" style={{ color: 'var(--cl-faint)' }}>
-                        Words that trigger a mention notification even without a direct @ping.
-                        Matched whole-word, case-insensitively.
-                    </p>
+                        {t('Words that trigger a mention notification even without a direct @ping. Matched whole-word, case-insensitively.')}</p>
 
                     <div className="flex flex-wrap gap-2 min-h-[28px]">
                         <AnimatePresence mode="popLayout">
@@ -487,7 +486,7 @@ export const NotificationsTab: React.FC = () => {
                             ))}
                         </AnimatePresence>
                         {prefs.keywords.length === 0 && (
-                            <span className="text-[12px] italic" style={{ color: 'var(--cl-faint)' }}>No keywords added yet</span>
+                            <span className="text-[12px] italic" style={{ color: 'var(--cl-faint)' }}>{t('No keywords added yet')}</span>
                         )}
                     </div>
 
@@ -497,7 +496,7 @@ export const NotificationsTab: React.FC = () => {
                                 ref={kwInputRef}
                                 value={newKeyword}
                                 onChange={e => setNewKeyword(e.target.value)}
-                                placeholder="Add a keyword…"
+                                placeholder={t('Add a keyword…')}
                                 maxLength={60}
                                 style={{ width: '100%' }}
                             />
@@ -514,13 +513,11 @@ export const NotificationsTab: React.FC = () => {
                 uploads are gone. Every cue plays its stock sound; the one level
                 people asked to tune is how loud an incoming call rings. The
                 slider is on top of the master volume, like every cue. */}
-            <Section icon={<Phone size={13} />} title="Incoming calls">
+            <Section icon={<Phone size={13} />} title={t('Incoming calls')}>
                 <div className="px-4 py-3">
-                    <p className="text-[13.5px] font-medium" style={{ color: 'var(--cl-text)' }}>Ringtone volume</p>
+                    <p className="text-[13.5px] font-medium" style={{ color: 'var(--cl-text)' }}>{t('Ringtone volume')}</p>
                     <p className="text-[11.5px] mt-0.5 mb-3 leading-relaxed" style={{ color: 'var(--cl-faint)' }}>
-                        {prefs.sounds_enabled
-                            ? 'How loud an incoming call rings. 0% rings silently (you still see the call).'
-                            : 'Turn on Notification sounds above to hear incoming calls.'}
+                        {(prefs.sounds_enabled ? t('How loud an incoming call rings. 0% rings silently (you still see the call).') : t('Turn on Notification sounds above to hear incoming calls.'))}
                     </p>
                     <div className="flex items-center gap-3 rounded-xl px-3.5 py-3" style={{ background: 'rgb(var(--cl-shade-rgb) / .2)', border: '1px solid var(--cl-border)', opacity: prefs.sounds_enabled ? 1 : 0.5 }}>
                         <VolumeX size={13} style={{ color: 'var(--cl-faint)', flexShrink: 0 }} />
@@ -532,7 +529,7 @@ export const NotificationsTab: React.FC = () => {
                                 resetValue={Math.round(DEFAULT_SOUND_PREFS[RING_VOLUME_CATEGORY].volume * 100)}
                                 formatLabel={v => `${v}%`}
                                 disabled={!prefs.sounds_enabled}
-                                ariaLabel="Incoming call ringtone volume"
+                                ariaLabel={t('Incoming call ringtone volume')}
                             />
                         </div>
                         <Volume2 size={13} style={{ color: 'var(--cl-faint)', flexShrink: 0 }} />
@@ -545,8 +542,7 @@ export const NotificationsTab: React.FC = () => {
                             disabled={!prefs.sounds_enabled || ringVolumeOf(prefs) === 0}
                             onClick={() => playSound(RING_VOLUME_CATEGORY, prefs)}
                         >
-                            <Play size={12} /> Test
-                        </ClButton>
+                            <Play size={12} /> {' '}{t('Test')}</ClButton>
                     </div>
                 </div>
             </Section>
@@ -563,21 +559,19 @@ export const NotificationsTab: React.FC = () => {
                             className="flex items-center gap-3 rounded-xl px-4 py-2.5"
                             style={{ background: 'var(--cl-deep)', border: '1px solid var(--cl-border)' }}
                         >
-                            <span className="text-[13px]" style={{ color: 'var(--cl-muted)' }}>Reset all notification settings?</span>
+                            <span className="text-[13px]" style={{ color: 'var(--cl-muted)' }}>{t('Reset all notification settings?')}</span>
                             <ClButton
                                 size="sm"
                                 variant="danger"
                                 onClick={() => { resetPrefs(); setConfirmReset(false); }}
                             >
-                                Reset
-                            </ClButton>
+                                {t('Reset')}</ClButton>
                             <ClButton
                                 size="sm"
                                 variant="ghost"
                                 onClick={() => setConfirmReset(false)}
                             >
-                                Cancel
-                            </ClButton>
+                                {t('Cancel')}</ClButton>
                         </motion.div>
                     ) : (
                         <motion.div
@@ -591,8 +585,7 @@ export const NotificationsTab: React.FC = () => {
                                 size="sm"
                                 onClick={() => setConfirmReset(true)}
                             >
-                                <RotateCcw size={12} /> Reset to defaults
-                            </ClButton>
+                                <RotateCcw size={12} /> {' '}{t('Reset to defaults')}</ClButton>
                         </motion.div>
                     )}
                 </AnimatePresence>

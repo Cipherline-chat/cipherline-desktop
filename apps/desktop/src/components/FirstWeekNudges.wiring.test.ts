@@ -6,12 +6,12 @@
  * actually connected, and that the cost/privacy constraints hold.
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readEn } from '../test-support/enSource';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const read = (rel: string) => readFileSync(join(here, '..', rel), 'utf8');
+const read = (rel: string) => readEn(join(here, '..', rel));
 
 const dash = read('components/Dashboard.tsx');
 const hook = read('hooks/useFirstWeekNudges.ts');

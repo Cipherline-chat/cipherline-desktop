@@ -31,6 +31,7 @@ import {
     describeApprovalError, fetchApprovalStatus, formatCountdown, requestDeviceReset,
     secondsUntil, submitRecoveryKeyProof, type ApprovalStatus,
 } from '../utils/deviceApproval';
+import * as i18n from '../i18n';
 
 const POLL_MS = 3000;
 
@@ -79,7 +80,7 @@ export const DeviceApprovalPending: React.FC<Props> = ({ userId, deviceId, token
         let cancelled = false;
         deriveDeviceApprovalCode(userId, approval.identityPub, approval.nonceB64)
             .then(c => { if (!cancelled) setCode(c); })
-            .catch(() => { if (!cancelled) setError('Could not compute the verification code on this device.'); });
+            .catch(() => { if (!cancelled) setError(i18n.t('Could not compute the verification code on this device.')); });
         return () => { cancelled = true; };
     }, [userId, approval.identityPub, approval.nonceB64]);
 
@@ -176,15 +177,13 @@ export const DeviceApprovalPending: React.FC<Props> = ({ userId, deviceId, token
                         <Clock className="w-7 h-7 text-cl-flash-text" />
                     </div>
                     <h2 className="text-xl font-bold text-cl-text mb-1">
-                        {terminal === 'expired' ? 'Request expired' : 'Request declined'}
+                        {(terminal === 'expired' ? i18n.t('Request expired') : i18n.t('Request declined'))}
                     </h2>
                     <p className="text-cl-faint text-sm leading-relaxed">
-                        {terminal === 'expired'
-                            ? 'Nobody approved this device in time. Sign in again to send a new request.'
-                            : 'This device was not approved, so it has been signed out. If that was a mistake, sign in again to send a new request.'}
+                        {(terminal === 'expired' ? i18n.t('Nobody approved this device in time. Sign in again to send a new request.') : i18n.t('This device was not approved, so it has been signed out. If that was a mistake, sign in again to send a new request.'))}
                     </p>
                 </div>
-                <ClButton fullWidth onClick={onBack}>Back to sign in</ClButton>
+                <ClButton fullWidth onClick={onBack}>{i18n.t('Back to sign in')}</ClButton>
             </>
         );
     }
@@ -195,11 +194,9 @@ export const DeviceApprovalPending: React.FC<Props> = ({ userId, deviceId, token
                 <div className="w-14 h-14 rounded-2xl bg-cl-lume/10 border border-cl-lume/20 flex items-center justify-center mx-auto mb-4">
                     <ShieldCheck className="w-7 h-7 text-cl-lume-text" />
                 </div>
-                <h2 className="text-xl font-bold text-cl-text mb-1">Approve this device</h2>
+                <h2 className="text-xl font-bold text-cl-text mb-1">{i18n.t('Approve this device')}</h2>
                 <p className="text-cl-faint text-sm leading-relaxed">
-                    Open Cipherline on one of your other devices and approve this sign-in.
-                    It will ask for the code below — make sure the codes match.
-                </p>
+                    {i18n.t('Open Cipherline on one of your other devices and approve this sign-in. It will ask for the code below — make sure the codes match.')}</p>
             </div>
 
             <div
@@ -207,7 +204,7 @@ export const DeviceApprovalPending: React.FC<Props> = ({ userId, deviceId, token
                 style={{ background: 'var(--cl-surface)', border: '1.5px solid var(--cl-border)' }}
                 aria-live="polite"
             >
-                <p className="text-[11px] uppercase tracking-widest mb-2" style={{ color: 'var(--cl-faint)' }}>Verification code</p>
+                <p className="text-[11px] uppercase tracking-widest mb-2" style={{ color: 'var(--cl-faint)' }}>{i18n.t('Verification code')}</p>
                 {code ? (
                     <p
                         data-testid="device-approval-code"
@@ -222,17 +219,14 @@ export const DeviceApprovalPending: React.FC<Props> = ({ userId, deviceId, token
                 {resetDueAt == null && remaining != null && (
                     <p className="text-xs mt-3" style={{ color: 'var(--cl-faint)' }}>
                         <Clock size={12} style={{ display: 'inline', marginRight: 4, verticalAlign: '-2px' }} />
-                        Expires in {formatCountdown(remaining)}
+                        {i18n.t('Expires in {remaining}', { remaining: formatCountdown(remaining) })}
                     </p>
                 )}
             </div>
 
             {resetDueAt != null && (
                 <div className="mb-4 px-4 py-3 rounded-xl text-sm text-center" style={{ background: 'rgb(var(--cl-lume-rgb) / .06)', border: '1px solid var(--cl-border)', color: 'var(--cl-text)' }}>
-                    Device reset scheduled. If none of your other devices are used before then, this device is approved
-                    {resetRemaining != null ? ` in ${Math.max(1, Math.ceil(resetRemaining / 3600))} h` : ''} and your other devices are signed out.
-                    Using any of them cancels the reset.
-                </div>
+                    {(resetRemaining != null ? i18n.t('Device reset scheduled. If none of your other devices are used before then, this device is approved in {max} h and your other devices are signed out. Using any of them cancels the reset.', { max: Math.max(1, Math.ceil(resetRemaining / 3600)) }) : i18n.t('Device reset scheduled. If none of your other devices are used before then, this device is approved and your other devices are signed out. Using any of them cancels the reset.'))}</div>
             )}
 
             {error && <div className="mb-4"><ErrorLine msg={error} /></div>}
@@ -240,35 +234,29 @@ export const DeviceApprovalPending: React.FC<Props> = ({ userId, deviceId, token
             {mode === 'recovery' ? (
                 <form onSubmit={submitRecovery} className="flex flex-col gap-3">
                     <p className="text-cl-faint text-sm leading-relaxed">
-                        Paste the <b>Storage Recovery Key</b> from Settings on any device you have already signed in with.
-                    </p>
+                        {i18n.tx('Paste the <b>Storage Recovery Key</b> from Settings on any device you have already signed in with.', undefined, { b: (chunks) => <b>{chunks}</b> })}</p>
                     <ClInput
                         type="password" autoFocus autoComplete="off" spellCheck={false}
-                        placeholder="Recovery key" value={recoveryKey} disabled={busy}
+                        placeholder={i18n.t('Recovery key')} value={recoveryKey} disabled={busy}
                         onChange={e => setRecoveryKey(e.target.value)}
                     />
-                    <ClButton type="submit" fullWidth disabled={busy || !recoveryKey.trim()} loading={busy}>Use recovery key</ClButton>
+                    <ClButton type="submit" fullWidth disabled={busy || !recoveryKey.trim()} loading={busy}>{i18n.t('Use recovery key')}</ClButton>
                     <ClButton type="button" variant="ghost" fullWidth disabled={busy} onClick={() => { setMode('wait'); setError(''); setRecoveryKey(''); }}>
-                        ← Back
-                    </ClButton>
+                        {i18n.t('← Back')}</ClButton>
                 </form>
             ) : (
                 <div className="flex flex-col gap-3">
                     <div className="flex items-center justify-center gap-2 text-sm" style={{ color: 'var(--cl-faint)' }}>
-                        <Loader2 size={14} className="animate-spin" /> Waiting for approval…
-                    </div>
+                        <Loader2 size={14} className="animate-spin" /> {' '}{i18n.t('Waiting for approval…')}</div>
                     <ClButton variant="ghost" fullWidth onClick={onUseQr}>
-                        <QrCode size={15} /> Sign in with a QR code instead
-                    </ClButton>
+                        <QrCode size={15} /> {' '}{i18n.t('Sign in with a QR code instead')}</ClButton>
                     <ClButton variant="ghost" fullWidth onClick={() => { setMode('recovery'); setError(''); }}>
-                        <KeyRound size={15} /> Use a recovery key
-                    </ClButton>
+                        <KeyRound size={15} /> {' '}{i18n.t('Use a recovery key')}</ClButton>
                     {resetDueAt == null && (
                         <ClButton variant="ghost" fullWidth onClick={() => setConfirmReset(true)}>
-                            <LifeBuoy size={15} /> I've lost my other devices
-                        </ClButton>
+                            <LifeBuoy size={15} /> {' '}{i18n.t('I\'ve lost my other devices')}</ClButton>
                     )}
-                    <ClButton variant="ghost" fullWidth onClick={onBack}>← Back to sign in</ClButton>
+                    <ClButton variant="ghost" fullWidth onClick={onBack}>{i18n.t('← Back to sign in')}</ClButton>
                 </div>
             )}
 
@@ -277,9 +265,9 @@ export const DeviceApprovalPending: React.FC<Props> = ({ userId, deviceId, token
                 onClose={() => setConfirmReset(false)}
                 onConfirm={doReset}
                 loading={busy}
-                title="Reset your devices?"
-                message="If none of your other devices are used in the next 24 hours, they will all be signed out and this device will be approved. We'll email you now, and using any other device cancels the reset. Only do this if you can't reach your other devices or a recovery key."
-                confirmLabel="Schedule reset"
+                title={i18n.t('Reset your devices?')}
+                message={i18n.t('If none of your other devices are used in the next 24 hours, they will all be signed out and this device will be approved. We\'ll email you now, and using any other device cancels the reset. Only do this if you can\'t reach your other devices or a recovery key.')}
+                confirmLabel={i18n.t('Schedule reset')}
                 danger
             />
         </>

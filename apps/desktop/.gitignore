@@ -40,3 +40,4 @@ package_custom.js
 *.njsproj
 *.sln
 *.sw?
+i18n-work/

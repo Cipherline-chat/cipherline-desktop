@@ -24,6 +24,7 @@ import { EncryptedAvatar } from '../EncryptedAvatar';
 import { useAuth } from '../../contexts/AuthContext';
 import { useModalExit } from '../../hooks/useModalExit';
 import { formatHourMinute } from '../../utils/messageTimeFormat';
+import { t } from '../../i18n';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -85,20 +86,20 @@ const NOTIF_OPTIONS: { mode: NotifMode; icon: React.ReactNode; label: string; su
     {
         mode: 'all',
         icon: <Bell size={14} />,
-        label: 'All Notifications',
-        sub: 'Every message in this server pings you',
+        get label() { return t('All Notifications'); },
+        get sub() { return t('Every message in this server pings you'); },
     },
     {
         mode: 'mentions',
         icon: <BellDot size={14} />,
-        label: 'Mentions Only',
-        sub: '@mentions and direct replies still come through',
+        get label() { return t('Mentions Only'); },
+        get sub() { return t('@mentions and direct replies still come through'); },
     },
     {
         mode: 'none',
         icon: <BellOff size={14} />,
-        label: 'Muted',
-        sub: 'No pings — @mention badges still show',
+        get label() { return t('Muted'); },
+        get sub() { return t('No pings — @mention badges still show'); },
     },
 ];
 
@@ -115,9 +116,9 @@ export type MemberOptionsTab = 'notifications' | 'identity' | 'storage';
 /** The page titles, worded like the server menu rows that open them. */
 // eslint-disable-next-line react-refresh/only-export-components -- co-located constant; splitting the file would only affect dev Fast Refresh
 export const MEMBER_OPTIONS_TITLE: Record<MemberOptionsTab, string> = {
-    notifications: 'Notifications',
-    identity: 'My profile here',
-    storage: 'Storage',
+    get notifications() { return t('Notifications'); },
+    get identity() { return t('My profile here'); },
+    get storage() { return t('Storage'); },
 };
 
 /** Shared card chrome for the retention / usage rows. */
@@ -252,7 +253,7 @@ export const ServerMemberOptionsModal: React.FC<Props> = ({
             onNicknameSaved?.();
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (e: any) {
-            setNicknameError(e?.response?.data?.message ?? 'Failed to save nickname');
+            setNicknameError(e?.response?.data?.message ?? t('Failed to save nickname'));
         } finally {
             setNicknameSaving(false);
         }
@@ -288,7 +289,7 @@ export const ServerMemberOptionsModal: React.FC<Props> = ({
             pageKey={tab}
             onClose={handleClose}
             testId={`server-page-${tab}`}
-            subtitle={`${server.name} · only you see this`}
+            subtitle={t('{serverName} · only you see this', { serverName: server.name })}
         >
             {/* The same pop-up as Server guide / Roles / Leaderboard (ServerPageShell): frame, header, size. One page per
                 server-menu row, so no section needs scrolling and there is no tab strip to learn. */}
@@ -379,14 +380,13 @@ export const ServerMemberOptionsModal: React.FC<Props> = ({
                                         className="text-white/90 break-words whitespace-pre-wrap overflow-hidden"
                                         style={{ fontSize: '15px', lineHeight: 'normal', wordBreak: 'break-word' }}
                                     >
-                                        Hey everyone 👋
-                                    </div>
+                                        {t('Hey everyone 👋')}</div>
                                 </div>
                             </div>
                         </div>
 
                         <div className="flex items-center justify-between mb-1.5">
-                            <div className={`${sectionLabel} mb-0`}>Nickname</div>
+                            <div className={`${sectionLabel} mb-0`}>{t('Nickname')}</div>
                             <span className="text-[10px] font-mono text-cl-faint tabular-nums">
                                 {nickname.length}/32
                             </span>
@@ -398,14 +398,13 @@ export const ServerMemberOptionsModal: React.FC<Props> = ({
                                 setNicknameError(null);
                                 setNicknameSaved(false);
                             }}
-                            placeholder={nicknameLoading ? 'Loading…' : (user?.username || 'Your username')}
+                            placeholder={nicknameLoading ? t('Loading…') : (user?.username || t('Your username'))}
                             disabled={nicknameLoading}
                             maxLength={32}
                             onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter') saveNickname(); }}
                         />
                         <div className="text-[11px] text-cl-faint mt-1.5 leading-snug">
-                            Leave empty to go back to your username. Only applies to this server.
-                        </div>
+                            {t('Leave empty to go back to your username. Only applies to this server.')}</div>
 
                         <div className="flex items-center gap-2 mt-3">
                             <ClButton
@@ -415,7 +414,7 @@ export const ServerMemberOptionsModal: React.FC<Props> = ({
                                 disabled={nicknameSaving || nicknameLoading}
                                 loading={nicknameSaving}
                             >
-                                {nicknameSaved ? <><Check size={12} /> Saved</> : 'Save'}
+                                {nicknameSaved ? <><Check size={12} /> {' '}{t('Saved')}</> : t('Save')}
                             </ClButton>
                             {nickname.length > 0 && (
                                 <ClButton
@@ -424,8 +423,7 @@ export const ServerMemberOptionsModal: React.FC<Props> = ({
                                     disabled={nicknameSaving || nicknameLoading}
                                     onClick={() => { setNickname(''); saveNickname(); }}
                                 >
-                                    Reset
-                                </ClButton>
+                                    {t('Reset')}</ClButton>
                             )}
                         </div>
 
@@ -438,12 +436,9 @@ export const ServerMemberOptionsModal: React.FC<Props> = ({
                 {/* ── Storage — retention and usage are one concern, not two ──── */}
                 {tab === 'storage' && (
                     <div className="fade-enter">
-                        <div className={sectionLabel}>Retention</div>
+                        <div className={sectionLabel}>{t('Retention')}</div>
                         <div className="text-[11px] text-cl-faint mb-2.5 leading-relaxed">
-                            How long this server's messages and attachments stay cached on
-                            this device. Server-saved messages are unaffected. This setting
-                            applies to this device only and doesn’t sync.
-                        </div>
+                            {t('How long this server\'s messages and attachments stay cached on this device. Server-saved messages are unaffected. This setting applies to this device only and doesn’t sync.')}</div>
 
                         {/* Same card shape as the Notifications options — icon
                             chip, label, trailing control — so the tabs read as
@@ -453,7 +448,7 @@ export const ServerMemberOptionsModal: React.FC<Props> = ({
                                 <span className="w-8 h-8 rounded-lg bg-white/[0.04] text-cl-faint flex items-center justify-center shrink-0">
                                     <Clock size={15} />
                                 </span>
-                                <div className="text-[13px] font-semibold text-cl-muted flex-1 min-w-0">Messages</div>
+                                <div className="text-[13px] font-semibold text-cl-muted flex-1 min-w-0">{t('Messages')}</div>
                                 <ClSelect
                                     options={msgRetentionOptions}
                                     value={retention.messageRetention}
@@ -466,7 +461,7 @@ export const ServerMemberOptionsModal: React.FC<Props> = ({
                                 <span className="w-8 h-8 rounded-lg bg-white/[0.04] text-cl-faint flex items-center justify-center shrink-0">
                                     <HardDrive size={15} />
                                 </span>
-                                <div className="text-[13px] font-semibold text-cl-muted flex-1 min-w-0">Attachments</div>
+                                <div className="text-[13px] font-semibold text-cl-muted flex-1 min-w-0">{t('Attachments')}</div>
                                 <ClSelect
                                     options={attRetentionOptions}
                                     value={retention.attachmentRetention}
@@ -485,13 +480,12 @@ export const ServerMemberOptionsModal: React.FC<Props> = ({
                                     </div>
                                     <div className="flex-1 min-w-0">
                                         <div className="text-[12px] text-cl-text font-semibold leading-snug">
-                                            Shortening to {purgeConfirm.label}
+                                            {t('Shortening to {purgeConfirmLabel}', { purgeConfirmLabel: purgeConfirm.label })}
                                         </div>
                                         <div className="text-[11px] text-cl-faint mt-0.5">
-                                            Older messages will be removed from this server's local cache.
-                                        </div>
+                                            {t('Older messages will be removed from this server\'s local cache.')}</div>
                                     </div>
-                                    <ClButton icon onClick={() => setPurgeConfirm(null)} variant="ghost" size="sm" tooltip="Dismiss">
+                                    <ClButton icon onClick={() => setPurgeConfirm(null)} variant="ghost" size="sm" tooltip={t('Dismiss')}>
                                         <X size={11} />
                                     </ClButton>
                                 </div>
@@ -502,27 +496,25 @@ export const ServerMemberOptionsModal: React.FC<Props> = ({
                                         fullWidth
                                         onClick={() => { commitRetention(purgeConfirm.proposed); setPurgeConfirm(null); }}
                                     >
-                                        Going Forward
-                                    </ClButton>
+                                        {t('Going Forward')}</ClButton>
                                     <ClButton
                                         variant="danger"
                                         size="sm"
                                         fullWidth
                                         onClick={applyPurge}
                                     >
-                                        Purge Now
-                                    </ClButton>
+                                        {t('Purge Now')}</ClButton>
                                 </div>
                             </div>
                         )}
 
                         {/* ── Usage ─────────────────────────────────────────── */}
-                        <div className={`${sectionLabel} mt-5`}>Usage</div>
+                        <div className={`${sectionLabel} mt-5`}>{t('Usage')}</div>
 
                         {combinedBytes === 0 ? (
                             <div className={`${cardCls} px-3 py-4 flex items-center gap-2.5`}>
                                 <Database size={14} className="text-cl-faint shrink-0" />
-                                <div className="text-[13px] text-cl-faint">Nothing cached from this server yet.</div>
+                                <div className="text-[13px] text-cl-faint">{t('Nothing cached from this server yet.')}</div>
                             </div>
                         ) : (
                             <div className={`${cardCls} px-3 py-3`}>
@@ -530,7 +522,7 @@ export const ServerMemberOptionsModal: React.FC<Props> = ({
                                     <span className="font-mono tabular-nums text-[18px] text-cl-text font-semibold leading-none">
                                         {formatBytes(combinedBytes)}
                                     </span>
-                                    <span className="text-[11px] text-cl-faint">on this device</span>
+                                    <span className="text-[11px] text-cl-faint">{t('on this device')}</span>
                                 </div>
 
                                 {/* Split bar — the two segments are the two rows below. */}
@@ -548,19 +540,18 @@ export const ServerMemberOptionsModal: React.FC<Props> = ({
                                 <div className="mt-3 space-y-2">
                                     <div className="flex items-center gap-2 text-[13px]">
                                         <i className="w-2 h-2 rounded-sm bg-cl-lume/70 shrink-0" />
-                                        <span className="text-cl-muted flex-1 min-w-0">Messages</span>
+                                        <span className="text-cl-muted flex-1 min-w-0">{t('Messages')}</span>
                                         <span className="text-[11px] text-cl-faint tabular-nums">
-                                            {localStats.messageCount} cached
-                                        </span>
+                                            {t('{messageCount} cached', { messageCount: localStats.messageCount })}</span>
                                         <span className="font-mono tabular-nums text-cl-muted w-16 text-right">
                                             {formatBytes(localStats.totalBytes)}
                                         </span>
                                     </div>
                                     <div className="flex items-center gap-2 text-[13px]">
                                         <i className="w-2 h-2 rounded-sm bg-white/25 shrink-0" />
-                                        <span className="text-cl-muted flex-1 min-w-0">Attachments</span>
+                                        <span className="text-cl-muted flex-1 min-w-0">{t('Attachments')}</span>
                                         <span className="text-[11px] text-cl-faint tabular-nums">
-                                            {localStats.attachmentCount} file{localStats.attachmentCount !== 1 ? 's' : ''}
+                                            {t('{attachmentCount, plural, one {# file} other {# files}}', { attachmentCount: localStats.attachmentCount })}
                                         </span>
                                         <span className="font-mono tabular-nums text-cl-muted w-16 text-right">
                                             {formatBytes(localStats.attachmentBytes)}

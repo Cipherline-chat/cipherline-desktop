@@ -42,6 +42,6 @@ describe('openServerPage / listenServerPages', () => {
     });
 
     it('the page names match the menu rows', () => {
-        expect(SERVER_PAGE_TITLE).toEqual({ guide: 'Server guide', roles: 'Roles', activity: 'Leaderboard & my activity' });
+        expect(SERVER_PAGE_TITLE).toEqual({ guide: 'Server guide', roles: 'Roles', activity: 'Leaderboard' });
     });
 });

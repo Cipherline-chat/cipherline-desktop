@@ -19,6 +19,7 @@ import '../src/styles/theme-midnight.css';
 import '../src/styles/role-style.css';
 import '../src/styles/modstate.css';
 import '../src/styles/theme-contrast.css';
+import '../src/styles/i18n.css';
 import { loadWebFonts } from '../src/utils/webFonts';
 import { secureLocalStore } from '../src/utils/secureLocalStore';
 import * as engine from '../src/theme/engine';

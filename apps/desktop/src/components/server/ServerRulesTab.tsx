@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ClSegment } from '../cl';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRulesEditor } from '../../hooks/useRulesEditor';
@@ -15,8 +15,9 @@ import { TestPanel } from './rules/TestPanel';
 import { ModCopyRulesNote } from './rules/ModCopyRulesNote';
 import '../../styles/mod-safety.css';
 import '../../styles/mod-rules.css';
+import { t, tx } from '../../i18n';
 
-type RulesPage = 'rules' | 'filters' | 'lists' | 'test';
+export type RulesPage = 'rules' | 'filters' | 'lists' | 'test';
 
 /**
  * Server Settings -> Rules & filters (SPEC 5.4). LAYOUT ONLY: all state and every decision is in `useRulesEditor` (hooks/useRulesEditor.ts)
@@ -26,12 +27,14 @@ type RulesPage = 'rules' | 'filters' | 'lists' | 'test';
  * Everyday path: pick what happens on the filters you want and press Save. Numbers, scope, roles and the member note sit behind each
  * row's chevron.
  */
-export function ServerRulesTab({ server, token, userId, preselectSlurs, headerActions, onOpenMessages }: {
+export function ServerRulesTab({ server, token, userId, preselectSlurs, headerActions, onOpenMessages, pageRequest }: {
     server: { server_id: string; name?: string; owner_user_id?: string | null };
     token: string | null;
     userId: string | null;
     /** Opened from "Recommended: turn on the slur filter": the draft starts with "Block slurs" on, unsaved. */
     preselectSlurs?: boolean;
+    /** Open on this sub-page (settings search: "filters" opens Filters). A new nonce re-applies it while the page is open. */
+    pageRequest?: { page: RulesPage; nonce: number };
     /** The page header's right side (the help button). */
     headerActions?: ReactNode;
     /** Opens Automations -> Messages; with it, the rules page offers "Post the rules as a card" (a styled, pinnable info card). */
@@ -39,7 +42,9 @@ export function ServerRulesTab({ server, token, userId, preselectSlurs, headerAc
 }) {
     const { deviceId } = useAuth();
     const ed = useRulesEditor({ serverId: server.server_id, token, userId, deviceId, preselectSlurs });
-    const [page, setPage] = useState<RulesPage>('rules');
+    const [page, setPage] = useState<RulesPage>(pageRequest?.page ?? 'rules');
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- follows an explicit request from settings search
+    useEffect(() => { if (pageRequest) setPage(pageRequest.page); }, [pageRequest]);
     // Unsaved rules text or filters make Server Settings ask before closing or switching tabs. The prompt's Save saves whichever halves are
     // dirty (the rules text first, then the signed filter set) and resolves true only when every one of them was accepted; a failure
     // keeps the person here with the on-screen error, and a half that did save stays saved.
@@ -48,15 +53,15 @@ export function ServerRulesTab({ server, token, userId, preselectSlurs, headerAc
         if (ed.dirty && !(await ed.publish())) return false;
         return true;
     };
-    useUnsavedReport(ed.load === 'ready' && (ed.dirty || ed.rulesTextDirty), { label: ed.dirty && ed.rulesTextDirty ? 'Rules and filters' : ed.dirty ? 'Filters' : 'Rules', save: saveFromPrompt });
+    useUnsavedReport(ed.load === 'ready' && (ed.dirty || ed.rulesTextDirty), { label: ed.dirty && ed.rulesTextDirty ? t('Rules and filters') : ed.dirty ? t('Filters') : t('Rules'), save: saveFromPrompt });
 
-    const header = <PageHeader title="Rules & filters" subtitle="The rules members read, and the filters their apps run before anything is sent." actions={headerActions} />;
+    const header = <PageHeader title={t('Rules & filters')} subtitle={t('The rules members read, and the filters their apps run before anything is sent.')} actions={headerActions} />;
     if (ed.load === 'loading') {
         return (
-            <div className="mr-root" role="status" aria-live="polite" aria-label="Loading rules">
+            <div className="mr-root" role="status" aria-live="polite" aria-label={t('Loading rules')}>
                 {header}
                 <div className="mr-skel" /><div className="mr-skel" /><div className="mr-skel" />
-                <span className="mr-sr">Loading rules&hellip;</span>
+                <span className="mr-sr">{t('Loading rules…')}</span>
             </div>
         );
     }
@@ -64,22 +69,21 @@ export function ServerRulesTab({ server, token, userId, preselectSlurs, headerAc
         return (
             <div className="mr-root">
                 {header}
-                <KitNote tone="caution" action={<button type="button" className="ms-btn is-sm" onClick={() => void ed.reload()}>Try again</button>}>
-                    Couldn&rsquo;t load this server&rsquo;s rules.
-                </KitNote>
+                <KitNote tone="caution" action={<button type="button" className="ms-btn is-sm" onClick={() => void ed.reload()}>{t('Try again')}</button>}>
+                    {t('Couldn’t load this server’s rules.')}</KitNote>
             </div>
         );
     }
 
     const saving = ed.save.kind === 'saving';
-    const dot = (on: boolean) => (on ? <span className="mr-dot" role="img" aria-label="Unsaved changes" /> : null);
+    const dot = (on: boolean) => (on ? <span className="mr-dot" role="img" aria-label={t('Unsaved changes')} /> : null);
     const anyOn = PRESET_IDS.some(p => responseOf(ed.state, p) !== 'off');
     const anyTest = PRESET_IDS.some(p => responseOf(ed.state, p) === 'test');
     const saveBar = (
         <div className="mr-savebar is-sticky">
-            <button type="button" className="ms-btn is-primary" disabled={!ed.dirty || saving} onClick={() => void ed.publish()}>{saving ? 'Saving…' : 'Save'}</button>
+            <button type="button" className="ms-btn is-primary" disabled={!ed.dirty || saving} onClick={() => void ed.publish()}>{(saving ? t('Saving…') : t('Save'))}</button>
             <span role="status" aria-live="polite" className={`mr-status${ed.save.kind === 'failed' ? ' is-warn' : ''}`}>
-                {ed.save.kind === 'saved' ? 'Saved. Everyone gets it in a few seconds.' : ed.save.kind === 'failed' ? ed.save.message : ed.dirty ? 'You have unsaved changes.' : ''}
+                {ed.save.kind === 'saved' ? t('Saved. Everyone gets it in a few seconds.') : ed.save.kind === 'failed' ? ed.save.message : ed.dirty ? t('You have unsaved changes.') : ''}
             </span>
         </div>
     );
@@ -88,20 +92,20 @@ export function ServerRulesTab({ server, token, userId, preselectSlurs, headerAc
         <div className="mr-root" data-testid="rules-root">
             {header}
             {ed.unverified && (
-                <KitNote tone="caution">Couldn&rsquo;t verify the latest rules, so this device is still using the last ones it trusted.</KitNote>
+                <KitNote tone="caution">{t('Couldn’t verify the latest rules, so this device is still using the last ones it trusted.')}</KitNote>
             )}
             <ModCopyRulesNote serverId={server.server_id} token={token} />
             <div className="mr-tabs">
                 <ClSegment<RulesPage>
                     value={page} onChange={setPage}
                     options={[
-                        { value: 'rules', label: <>Server rules{dot(ed.rulesTextDirty)}</> },
-                        { value: 'filters', label: <>Filters{dot(ed.dirty)}</> },
-                        { value: 'lists', label: 'Word & link lists' },
-                        { value: 'test', label: 'Test a message' },
+                        { value: 'rules', label: <>{tx('Server rules{rulesTextDirty}', { rulesTextDirty: dot(ed.rulesTextDirty) })}</> },
+                        { value: 'filters', label: <>{tx('Filters{dirty}', { dirty: dot(ed.dirty) })}</> },
+                        { value: 'lists', label: t('Word & link lists') },
+                        { value: 'test', label: t('Test a message') },
                     ]}
                 />
-                {ed.version > 0 && <span className="mr-muted">Version {ed.version}</span>}
+                {ed.version > 0 && <span className="mr-muted">{t('Version {version}', { version: ed.version })}</span>}
             </div>
 
             {page === 'rules' && (
@@ -114,9 +118,9 @@ export function ServerRulesTab({ server, token, userId, preselectSlurs, headerAc
             {page === 'filters' && (
                 <>
                     {ed.suggestedFromLevel && ed.dirty && ed.state.enabled.slurs && (
-                        <KitNote><span data-testid="slurs-suggested">Your {ed.suggestedFromLevel.charAt(0).toUpperCase() + ed.suggestedFromLevel.slice(1)} protection level suggests “Block slurs”, so it is switched on below. Nothing changes until you press Save. You can switch it off or change what it does.</span></KitNote>
+                        <KitNote><span data-testid="slurs-suggested">{t('Your')}{' '}{ed.suggestedFromLevel.charAt(0).toUpperCase() + ed.suggestedFromLevel.slice(1)} {' '}{t('protection level suggests “Block slurs”, so it is switched on below. Nothing changes until you press Save. You can switch it off or change what it does.')}</span></KitNote>
                     )}
-                    {anyTest && <KitNote>Filters set to “Test only” never act. Use Test a message to see what they would have caught, then switch them to Block.</KitNote>}
+                    {anyTest && <KitNote>{t('Filters set to “Test only” never act. Use Test a message to see what they would have caught, then switch them to Block.')}</KitNote>}
                     <FiltersPanel
                         state={ed.state} channels={ed.channels} roles={ed.roles} unavailable={ed.unavailable} disabled={saving}
                         onResponse={ed.setResponse} onAdvanced={ed.setAdvanced} onTune={ed.setTune} onExplicitBlur={ed.setExplicitBlur}

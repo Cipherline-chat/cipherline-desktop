@@ -4,6 +4,7 @@ import { useWindowFocus } from '../../hooks/useWindowFocus';
 import { VideoTile } from './VideoTile';
 import { getNativeShareLive, isNativeShareLive } from '../../utils/nativeShareLive';
 import { NativeSharePreview } from './NativeSharePreview';
+import { t } from '../../i18n';
 
 // Self-view of your own screenshare — unlike everyone else's screenshare tile,
 // which other participants need decoded to actually watch, nothing in the call
@@ -44,8 +45,7 @@ export const LocalScreenShareTile = (props: React.ComponentProps<typeof VideoTil
                 } ${props.isFilled ? '' : 'rounded-xl ring-inset ring-1 ring-white/5'}`}
             >
                 <span className="text-[11px] font-semibold text-cl-text/35 text-center px-4 leading-snug">
-                    Preview paused — Cipherline isn&rsquo;t focused
-                </span>
+                    {t('Preview paused — Cipherline isn’t focused')}</span>
             </div>
         );
     }

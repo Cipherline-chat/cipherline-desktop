@@ -7,10 +7,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as path from 'node:path';
 import { GroupMembersHeading } from './GroupMembersHeading';
+import { readEn } from '../test-support/enSource';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -75,8 +75,8 @@ describe('GroupMembersHeading', () => {
 
     it('uses the exact style literal of the "Shared" heading in Dashboard (jsdom drops var() colours, so compare source)', () => {
         const dir = path.dirname(fileURLToPath(import.meta.url));
-        const dash = readFileSync(path.join(dir, 'Dashboard.tsx'), 'utf8');
-        const heading = readFileSync(path.join(dir, 'GroupMembersHeading.tsx'), 'utf8');
+        const dash = readEn(path.join(dir, 'Dashboard.tsx'));
+        const heading = readEn(path.join(dir, 'GroupMembersHeading.tsx'));
         const shared = dash.match(/<div style=\{\{ (fontSize: 11[^}]*)\}\}>Shared<\/div>/);
         expect(shared).not.toBeNull();
         expect(heading).toContain(shared![1].trim());

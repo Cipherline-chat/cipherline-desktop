@@ -71,7 +71,8 @@
 .mab-sched-pick{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
 .mab-slug{display:flex;flex-direction:column;gap:4px;min-width:0}
 .mab-fields .mab-field.is-wording,.mab-fields .mab-field.is-scheduled{flex-basis:100%}
-.mab-newsched{max-height:min(82vh,820px);overflow:auto;padding:4px}
+/* "Write a message to schedule": the message builder in the house dialog frame; taller than the frame's default 680px cap so the builder breathes. */
+.mcard.dlg-card.mab-newsched-card{max-height:min(860px, calc(100vh - 48px))}
 .mab-num-unit{display:inline-flex;align-items:center;gap:8px}
 .mab-blocked-note{margin:0}
 

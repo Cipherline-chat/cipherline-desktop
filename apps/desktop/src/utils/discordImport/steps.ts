@@ -3,6 +3,7 @@
  * (what unlocks what) are tested without rendering. UX only: the server
  * enforces everything that matters.
  */
+import { msg, t } from '../../i18n';
 export type WizardStep = 'token' | 'guild' | 'preview' | 'consent' | 'run' | 'done' | 'keep';
 
 /**
@@ -76,9 +77,9 @@ export const CONSENT_TEXT =
 
 /** The two extra consents when messages come over too (plan A5 item 8 b and c). */
 export const HISTORY_CONSENT_MEMBERS =
-    'I have told the members, or will, that their recent messages are being copied, and I will honour requests to remove them.';
+    msg('I have told the members, or will, that their recent messages are being copied, and I will honour requests to remove them.');
 export const HISTORY_CONSENT_CONTENT =
-    'The messages follow Cipherline’s rules, I have the right to re-post them, and I will not change them.';
+    msg('The messages follow Cipherline’s rules, I have the right to re-post them, and I will not change them.');
 
 /** A ready-made note the admin can post to their members (plan A4 / D8). */
 export const ANNOUNCEMENT_TEXT =
@@ -122,14 +123,14 @@ export function guildImportErrorMessage(err: unknown): string {
     const e = err as { response?: { status?: number; data?: { code?: string; message?: unknown } } } | null;
     const status = e?.response?.status;
     const code = e?.response?.data?.code;
-    if (code === 'GUILD_SNAPSHOT_INVALID') return 'The Discord server data could not be read. Go back and pick the server again.';
-    if (status === 429) return 'Too many tries. Wait a minute, then try again.';
-    if (status === 413) return 'That Discord server is too large to import in one go.';
+    if (code === 'GUILD_SNAPSHOT_INVALID') return t('The Discord server data could not be read. Go back and pick the server again.');
+    if (status === 429) return t('Too many tries. Wait a minute, then try again.');
+    if (status === 413) return t('That Discord server is too large to import in one go.');
     if (status === 400) {
         const m = e?.response?.data?.message;
         const text = Array.isArray(m) ? m.join(' ') : typeof m === 'string' ? m : '';
-        return text || 'Something about that request wasn’t valid.';
+        return text || t('Something about that request wasn’t valid.');
     }
-    if (!e?.response) return 'Couldn’t reach Cipherline. Check your connection and try again.';
-    return 'Something went wrong. Try again.';
+    if (!e?.response) return t('Couldn’t reach Cipherline. Check your connection and try again.');
+    return t('Something went wrong. Try again.');
 }

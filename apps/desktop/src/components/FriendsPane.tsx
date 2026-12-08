@@ -32,6 +32,7 @@ import { HoverPlayRow } from './server/HoverPlayRow';
 import { STATUS_CONFIG } from '../utils/userStatusModel';
 import { friendRequestTiming, expiryLabel, daysAgoLabel } from '../utils/friendRequestTiming';
 import '../styles/friends-pane.css';
+import { t, tx } from '../i18n';
 
 interface FriendsPaneProps {
     onStartChat: (chat: { id: string, title?: string, type?: string, other_user_id?: string }) => void;
@@ -132,7 +133,7 @@ const PaneEmpty: React.FC<{
 /** What a friend's status line says when there is no custom status or game. */
 function quietStatusLabel(status: string, onMobile: boolean): string | null {
     if (status === 'offline') return null;
-    if (onMobile) return 'On mobile';
+    if (onMobile) return t('On mobile');
     return STATUS_CONFIG[status as keyof typeof STATUS_CONFIG]?.label ?? null;
 }
 
@@ -241,7 +242,7 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
             fetchFriends(true);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (err: any) {
-            toast.push({ kind: 'error', title: 'Request Failed', message: err?.response?.data?.message || 'Could not decline the request' });
+            toast.push({ kind: 'error', title: t('Request Failed'), message: err?.response?.data?.message || t('Could not decline the request') });
         } finally {
             setRejectingRequestIds(prev => { const next = new Set(prev); next.delete(rowId); return next; });
         }
@@ -260,7 +261,7 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
                     fetchFriends(true);
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
                 } catch (err: any) {
-                    toast.push({ kind: 'error', title: 'Block Failed', message: err?.response?.data?.message || 'Failed to block user' });
+                    toast.push({ kind: 'error', title: t('Block Failed'), message: err?.response?.data?.message || t('Failed to block user') });
                 }
             }
         });
@@ -274,7 +275,7 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
             fetchFriends(true);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (err: any) {
-            toast.push({ kind: 'error', title: 'Unblock Failed', message: err?.response?.data?.message || 'Failed to unblock user' });
+            toast.push({ kind: 'error', title: t('Unblock Failed'), message: err?.response?.data?.message || t('Failed to unblock user') });
         }
     };
 
@@ -287,7 +288,7 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
             fetchFriends(true);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (err: any) {
-            toast.push({ kind: 'error', title: 'Accept Failed', message: err?.response?.data?.message || 'Failed to accept' });
+            toast.push({ kind: 'error', title: t('Accept Failed'), message: err?.response?.data?.message || t('Failed to accept') });
         } finally {
             setAcceptingRequestIds(prev => { const next = new Set(prev); next.delete(friendId); return next; });
         }
@@ -309,7 +310,7 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
             });
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (err: any) {
-            toast.push({ kind: 'error', title: 'DM Failed', message: err?.response?.data?.message || 'Failed to start DM' });
+            toast.push({ kind: 'error', title: t('DM Failed'), message: err?.response?.data?.message || t('Failed to start DM') });
         }
     };
 
@@ -327,7 +328,7 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
                     fetchFriends(true);
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
                 } catch (err: any) {
-                    toast.push({ kind: 'error', title: 'Remove Failed', message: err?.response?.data?.message || 'Failed to remove friend.' });
+                    toast.push({ kind: 'error', title: t('Remove Failed'), message: err?.response?.data?.message || t('Failed to remove friend.') });
                 }
             }
         });
@@ -353,13 +354,13 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
     // only waiting on someone else: a plain count, shown when nothing is incoming.
     const incomingCount = friends.pending_incoming.length;
     const tabs: { id: SubTab; label: string; icon: React.ReactNode; badge?: number; unread?: number }[] = [
-        { id: 'all', label: 'All friends', icon: <UserCheck size={16} />, badge: friends.accepted.length },
+        { id: 'all', label: t('All friends'), icon: <UserCheck size={16} />, badge: friends.accepted.length },
         {
-            id: 'pending', label: 'Pending', icon: <Clock size={16} />,
+            id: 'pending', label: t('Pending'), icon: <Clock size={16} />,
             unread: incomingCount || undefined,
             badge: incomingCount ? undefined : (pendingCount || undefined),
         },
-        { id: 'blocked', label: 'Blocked', icon: <Ban size={16} />, badge: friends.blocked?.length ? friends.blocked.length : undefined },
+        { id: 'blocked', label: t('Blocked'), icon: <Ban size={16} />, badge: friends.blocked?.length ? friends.blocked.length : undefined },
     ];
 
     const openProfileAt = (userId: string, at: { x: number; y: number }) => {
@@ -371,12 +372,12 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
     const openFriendMenu = (f: any, at: React.MouseEvent | { clientX: number; clientY: number }) => {
         const anchor = { x: at.clientX, y: at.clientY };
         friendMenu.open(at, [
-            { icon: <User />, label: 'Profile', onSelect: () => openProfileAt(f.user_id, anchor) },
-            { icon: <PhoneCall />, label: 'Call', onSelect: () => onStartCall?.(f.user_id) },
-            { icon: <MessagesSquare />, label: 'Add to Group Chat', onSelect: () => onAddToGroup?.(f) },
+            { icon: <User />, label: t('Profile'), onSelect: () => openProfileAt(f.user_id, anchor) },
+            { icon: <PhoneCall />, label: t('Call'), onSelect: () => onStartCall?.(f.user_id) },
+            { icon: <MessagesSquare />, label: t('Add to Group Chat'), onSelect: () => onAddToGroup?.(f) },
             { divider: true },
-            { icon: <UserMinus />, label: 'Remove Friend', danger: true, onSelect: () => handleRemoveFriend(f) },
-            { icon: <Ban />, label: 'Block', danger: true,
+            { icon: <UserMinus />, label: t('Remove Friend'), danger: true, onSelect: () => handleRemoveFriend(f) },
+            { icon: <Ban />, label: t('Block'), danger: true,
               onSelect: () => handleBlock(f.user_id, formatUserTag(f.username, f.discriminator)) },
         ], formatUserTag(f.username, f.discriminator));
     };
@@ -390,7 +391,7 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
     const expiryChip = (requestedAt: string | null | undefined) => {
         const { expiresInDays } = friendRequestTiming(requestedAt);
         return expiresInDays === null ? null : (
-            <span className="fp-expiry" title="Pending requests are removed after 30 days">
+            <span className="fp-expiry" title={t('Pending requests are removed after 30 days')}>
                 <Clock size={11} aria-hidden="true" />
                 {expiryLabel(expiresInDays)}
             </span>
@@ -450,22 +451,22 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
                                     entry={fs}
                                     userId={f.user_id}
                                     className="block truncate"
-                                    renderGame={(g) => <span className="fp-sub--game">Playing {g}</span>}
+                                    renderGame={(g) => <span className="fp-sub--game">{t('Playing {g}', { g })}</span>}
                                     fallback={quiet ? <span className="fp-sub--quiet">{quiet}</span> : null}
                                 />
                             </div>
                         </div>
                         <div data-friend-dropdown={f.user_id} className="fp-acts">
-                            <RowAction label="Message" className="fp-act--msg" onClick={() => handleMessageFriend(f)}>
+                            <RowAction label={t('Message')} className="fp-act--msg" onClick={() => handleMessageFriend(f)}>
                                 <MessageSquare size={16} />
                             </RowAction>
                             {onStartCall && (
-                                <RowAction label="Call" className="fp-act--call" onClick={() => onStartCall(f.user_id)}>
+                                <RowAction label={t('Call')} className="fp-act--call" onClick={() => onStartCall(f.user_id)}>
                                     <PhoneCall size={16} />
                                 </RowAction>
                             )}
                             <RowAction
-                                label="More"
+                                label={t('More')}
                                 onClick={(e) => {
                                     // A keyboard press reports (0,0): anchor the menu under the button instead.
                                     const r = e.currentTarget.getBoundingClientRect();
@@ -482,10 +483,10 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
     };
 
     const requesterNames = (() => {
-        const names = friends.pending_incoming.map(r => String(r.username ?? 'Someone'));
-        if (names.length === 1) return `${names[0]} wants to be friends`;
-        if (names.length === 2) return `${names[0]} and ${names[1]} want to be friends`;
-        return `${names[0]}, ${names[1]} and ${names.length - 2} more want to be friends`;
+        const names = friends.pending_incoming.map(r => String(r.username ?? t('Someone')));
+        if (names.length === 1) return t('{name} wants to be friends', { name: names[0] });
+        if (names.length === 2) return t('{name} and {name2} want to be friends', { name: names[0], name2: names[1] });
+        return t('{name}, {name2} and {count, plural, one {# more want to be friends} other {# more want to be friends}}', { name: names[0], name2: names[1], count: names.length - 2 });
     })();
 
     return (
@@ -496,12 +497,12 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
                 <div className="fp-col">
                     <div className="fp-titlerow">
                         <div className="min-w-0">
-                            <h1 className="fp-title">Friends</h1>
+                            <h1 className="fp-title">{t('Friends')}</h1>
                             <p className="fp-summary">
                                 {!loaded ? ' '
-                                    : friends.accepted.length === 0 ? 'No friends yet'
-                                    : onlineTotal === 0 ? `${friends.accepted.length} friend${friends.accepted.length !== 1 ? 's' : ''}, nobody online right now`
-                                    : <><b>{onlineTotal}</b> online of {friends.accepted.length} friend{friends.accepted.length !== 1 ? 's' : ''}</>}
+                                    : friends.accepted.length === 0 ? t('No friends yet')
+                                    : onlineTotal === 0 ? t('{count, plural, one {# friend, nobody online right now} other {# friends, nobody online right now}}', { count: friends.accepted.length })
+                                    : <>{tx('{count, plural, one {<b>{onlineTotal}</b> online of # friend} other {<b>{onlineTotal}</b> online of # friends}}', { onlineTotal, count: friends.accepted.length }, { b: (chunks) => <b>{chunks}</b> })}</>}
                             </p>
                         </div>
                         <div className="fp-headacts">
@@ -509,7 +510,7 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
                                 variant="ghost"
                                 icon
                                 size="sm"
-                                tooltip="Refresh"
+                                tooltip={t('Refresh')}
                                 disabled={refreshing}
                                 onClick={() => fetchFriends()}
                             >
@@ -522,12 +523,10 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
                                 onClick={() => onStartGroupChat?.()}
                             >
                                 <MessagesSquare size={15} />
-                                New Group
-                            </ClButton>
+                                {t('New Group')}</ClButton>
                             <ClButton onClick={() => setShowAddFriendModal(true)}>
                                 <UserPlus size={15} />
-                                Add Friend
-                            </ClButton>
+                                {t('Add Friend')}</ClButton>
                         </div>
                     </div>
 
@@ -545,7 +544,7 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
                                         {tab.unread !== undefined && tab.unread > 0 && (
                                             <span
                                                 role="img"
-                                                aria-label={`${tab.unread} new friend request${tab.unread === 1 ? '' : 's'}`}
+                                                aria-label={t('{unread, plural, one {# new friend request} other {# new friend requests}}', { unread: tab.unread })}
                                                 style={{
                                                     minWidth: 17, height: 17, padding: '0 5px', borderRadius: 99,
                                                     background: 'var(--cl-flash)', color: 'var(--cl-on-flash)',
@@ -574,8 +573,8 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
                                 <ClSearch
                                     icon={<Search size={14} />}
                                     type="text"
-                                    aria-label="Search friends"
-                                    placeholder="Search friends"
+                                    aria-label={t('Search friends')}
+                                    placeholder={t('Search friends')}
                                     value={search}
                                     onChange={e => setSearch(e.target.value)}
                                 />
@@ -594,17 +593,16 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
                     <div className="fp-col" role="status" aria-live="polite">
                         {friendsStatus === 'error' ? (
                             <MascotEmpty
-                                title="Couldn't load your friends"
-                                sub="We can't reach the server right now. Your friends are fine - we'll keep trying."
+                                title={t('Couldn\'t load your friends')}
+                                sub={t('We can\'t reach the server right now. Your friends are fine - we\'ll keep trying.')}
                             >
                                 <ClButton size="sm" onClick={() => { void fetchFriends(); }} disabled={refreshing}>
                                     <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
-                                    Try again
-                                </ClButton>
+                                    {t('Try again')}</ClButton>
                             </MascotEmpty>
                         ) : (
                             <>
-                                <span className="fp-sr">Loading your friends…</span>
+                                <span className="fp-sr">{t('Loading your friends…')}</span>
                                 <div className="fp-sheet fp-skel" aria-hidden="true">
                                     {[62, 44, 70, 52].map((w, i) => (
                                         <div key={i} className="fp-row">
@@ -625,8 +623,7 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
                 {loaded && friendsStatus === 'error' && (
                     <div className="fp-col" role="status" aria-live="polite">
                         <p className="fp-note">
-                            Couldn&rsquo;t refresh your friends - showing the last list we have. Retrying&hellip;
-                            <button type="button" className="fp-linkbtn" onClick={() => { void fetchFriends(); }}>Try now</button>
+                            {t('Couldn’t refresh your friends - showing the last list we have. Retrying…')}<button type="button" className="fp-linkbtn" onClick={() => { void fetchFriends(); }}>{t('Try now')}</button>
                         </p>
                     </div>
                 )}
@@ -639,42 +636,41 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
                                 <span className="fp-callout-ic" aria-hidden="true"><UserPlus size={17} /></span>
                                 <div className="fp-callout-text">
                                     <p className="fp-callout-title">
-                                        {incomingCount === 1 ? '1 friend request' : `${incomingCount} friend requests`}
+                                        {t('{incomingCount, plural, one {1 friend request} other {# friend requests}}', { incomingCount })}
                                     </p>
                                     <p className="fp-callout-sub">{requesterNames}</p>
                                 </div>
-                                <ClButton size="sm" variant="ghost" onClick={() => setSubTab('pending')}>Review</ClButton>
+                                <ClButton size="sm" variant="ghost" onClick={() => setSubTab('pending')}>{t('Review')}</ClButton>
                             </div>
                         )}
 
                         {friends.accepted.length === 0 ? (
                             <MascotEmpty
-                                title="Your circle is quiet for now"
-                                sub="Add people you trust. Every message is end-to-end encrypted — just you and them."
+                                title={t('Your circle is quiet for now')}
+                                sub={t('Add people you trust. Every message is end-to-end encrypted — just you and them.')}
                             >
                                 <ClButton size="sm" onClick={() => setShowAddFriendModal(true)}>
                                     <UserPlus size={14} />
-                                    Add a Friend
-                                </ClButton>
+                                    {t('Add a Friend')}</ClButton>
                             </MascotEmpty>
                         ) : filteredFriends.length === 0 ? (
                             <PaneEmpty
                                 icon={<Search size={22} />}
-                                title={<>No friends match &ldquo;{search}&rdquo;</>}
-                                sub="Search looks at usernames."
+                                title={<>{t('No friends match “{search}”', { search })}</>}
+                                sub={t('Search looks at usernames.')}
                                 extra={noFriendLine || undefined}
                             >
-                                <ClButton size="sm" variant="ghost" onClick={() => setSearch('')}>Clear search</ClButton>
+                                <ClButton size="sm" variant="ghost" onClick={() => setSearch('')}>{t('Clear search')}</ClButton>
                             </PaneEmpty>
                         ) : (
                             <>
                                 {onlineFriends.length > 0 && (
-                                    <Group title="Online" count={onlineFriends.length}>
+                                    <Group title={t('Online')} count={onlineFriends.length}>
                                         {onlineFriends.map((f, i) => renderFriendRow(f, i))}
                                     </Group>
                                 )}
                                 {offlineFriends.length > 0 && (
-                                    <Group title="Offline" count={offlineFriends.length}>
+                                    <Group title={t('Offline')} count={offlineFriends.length}>
                                         {offlineFriends.map((f, i) => renderFriendRow(f, onlineFriends.length + i))}
                                     </Group>
                                 )}
@@ -687,7 +683,7 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
                 {loaded && subTab === 'blocked' && (
                     <div className="fp-col">
                         {friends.blocked && friends.blocked.length > 0 ? (
-                            <Group title="Blocked" count={friends.blocked.length} hint="They can't message you or send you requests">
+                            <Group title={t('Blocked')} count={friends.blocked.length} hint={t('They can\'t message you or send you requests')}>
                                 {/* eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt */}
                                 {friends.blocked.map((f: any, i: number) => {
                                     const blockedAgo = daysAgoLabel(f.blocked_at);
@@ -716,12 +712,11 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
                                                             <span className="fp-name">{f.username}</span>
                                                             {tagOf(f.discriminator, true)}
                                                         </div>
-                                                        <div className="fp-sub fp-sub--quiet">{blockedAgo ? `Blocked ${blockedAgo}` : 'Blocked'}</div>
+                                                        <div className="fp-sub fp-sub--quiet">{(blockedAgo ? t('Blocked {blockedAgo}', { blockedAgo }) : t('Blocked'))}</div>
                                                     </div>
                                                     {/* shrink-0: never let the name squeeze "Unblock" onto two lines. */}
                                                     <ClButton variant="ghost" size="sm" className="shrink-0 whitespace-nowrap" onClick={() => handleUnblock(f.user_id)}>
-                                                        Unblock
-                                                    </ClButton>
+                                                        {t('Unblock')}</ClButton>
                                                 </>
                                             )}
                                         </HoverPlayRow>
@@ -732,8 +727,8 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
                             <PaneEmpty
                                 icon={<Ban size={22} />}
                                 accent="var(--cl-muted)"
-                                title="You haven't blocked anyone"
-                                sub="Blocked people can't message you or send you friend requests, and they aren't told."
+                                title={t('You haven\'t blocked anyone')}
+                                sub={t('Blocked people can\'t message you or send you friend requests, and they aren\'t told.')}
                             />
                         )}
                     </div>
@@ -744,7 +739,7 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
                     <div className="fp-col">
                         {/* Incoming */}
                         {friends.pending_incoming.length > 0 && (
-                            <Group title="Incoming" count={friends.pending_incoming.length}>
+                            <Group title={t('Incoming')} count={friends.pending_incoming.length}>
                                 {/* eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt */}
                                 {friends.pending_incoming.map((f: any, i: number) => {
                                     const { age } = friendRequestTiming(f.requested_at);
@@ -765,7 +760,7 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
                                                             {tagOf(f.discriminator, true)}
                                                         </div>
                                                         <div className="fp-sub fp-subrow">
-                                                            <span className="fp-subtext">{age ? `Sent you a request ${age}` : 'Sent you a friend request'}</span>
+                                                            <span className="fp-subtext">{(age ? t('Sent you a request {age}', { age }) : t('Sent you a friend request'))}</span>
                                                             {expiryChip(f.requested_at)}
                                                         </div>
                                                     </div>
@@ -778,10 +773,10 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
                                                             loading={acceptingRequestIds.has(f.friend_table_id)}
                                                             disabled={rejectingRequestIds.has(f.friend_table_id)}
                                                             onClick={() => handleAccept(f.friend_table_id)}
-                                                            tooltip={compact ? 'Accept' : undefined}
+                                                            tooltip={compact ? t('Accept') : undefined}
                                                         >
                                                             <Check size={14} strokeWidth={2.6} aria-hidden="true" />
-                                                            <span className="fp-btn-label">Accept</span>
+                                                            <span className="fp-btn-label">{t('Accept')}</span>
                                                         </ClButton>
                                                         <ClButton
                                                             variant="ghost"
@@ -789,10 +784,10 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
                                                             loading={rejectingRequestIds.has(f.friend_table_id)}
                                                             disabled={acceptingRequestIds.has(f.friend_table_id)}
                                                             onClick={() => handleReject(f.requester_id, f.friend_table_id)}
-                                                            tooltip={compact ? 'Decline' : undefined}
+                                                            tooltip={compact ? t('Decline') : undefined}
                                                         >
                                                             <X size={14} strokeWidth={2.6} aria-hidden="true" />
-                                                            <span className="fp-btn-label">Decline</span>
+                                                            <span className="fp-btn-label">{t('Decline')}</span>
                                                         </ClButton>
                                                     </div>
                                                 </>
@@ -805,7 +800,7 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
 
                         {/* Outgoing */}
                         {friends.pending_outgoing.length > 0 && (
-                            <Group title="Sent" count={friends.pending_outgoing.length} hint="Requests expire after 30 days">
+                            <Group title={t('Sent')} count={friends.pending_outgoing.length} hint={t('Requests expire after 30 days')}>
                                 {/* eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt */}
                                 {friends.pending_outgoing.map((f: any, i: number) => {
                                     const { age } = friendRequestTiming(f.requested_at);
@@ -824,14 +819,13 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
                                                             {tagOf(f.discriminator, true)}
                                                         </div>
                                                         <div className="fp-sub fp-sub--quiet fp-subrow">
-                                                            <span className="fp-subtext">{age ? `Request sent ${age}` : 'Waiting for a reply'}</span>
+                                                            <span className="fp-subtext">{(age ? t('Request sent {age}', { age }) : t('Waiting for a reply'))}</span>
                                                             {expiryChip(f.requested_at)}
                                                         </div>
                                                     </div>
-                                                    <span className="fp-pending" aria-label="Waiting for a reply">
+                                                    <span className="fp-pending" aria-label={t('Waiting for a reply')}>
                                                         <Clock size={13} aria-hidden="true" />
-                                                        Waiting
-                                                    </span>
+                                                        {t('Waiting')}</span>
                                                 </>
                                             )}
                                         </HoverPlayRow>
@@ -844,13 +838,12 @@ const FriendsPane: React.FC<FriendsPaneProps> = ({
                             <PaneEmpty
                                 icon={<Inbox size={22} />}
                                 accent="var(--cl-ok)"
-                                title="No pending requests"
-                                sub="Requests you send or receive wait here for up to 30 days."
+                                title={t('No pending requests')}
+                                sub={t('Requests you send or receive wait here for up to 30 days.')}
                             >
                                 <ClButton size="sm" variant="ghost" onClick={() => setShowAddFriendModal(true)}>
                                     <UserPlus size={14} />
-                                    Add Friend
-                                </ClButton>
+                                    {t('Add Friend')}</ClButton>
                             </PaneEmpty>
                         )}
                     </div>

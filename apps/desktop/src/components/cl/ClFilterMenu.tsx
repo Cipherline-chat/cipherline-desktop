@@ -3,6 +3,7 @@ import { ChevronDown, Search, X } from 'lucide-react';
 import { ClMenu, ClMenuItem } from './ClMenu';
 import { filterOptions, pillText, shouldSearch, toggleValue, type MenuOption } from './menuNav';
 import '../../styles/mod-kit.css';
+import { t } from '../../i18n';
 
 export interface ClFilterOption extends MenuOption {
     /** Leading visual (an avatar, a channel hash). */
@@ -85,19 +86,19 @@ export const ClFilterMenu: React.FC<ClFilterMenuProps> = ({
                                 data-mk-item=""
                                 value={query}
                                 onChange={e => setQuery(e.target.value)}
-                                placeholder={searchPlaceholder ?? `Find ${label.toLowerCase()}`}
-                                aria-label={searchPlaceholder ?? `Find ${label.toLowerCase()}`}
+                                placeholder={searchPlaceholder ?? t('Find {label}', { label: label.toLowerCase() })}
+                                aria-label={searchPlaceholder ?? t('Find {label}', { label: label.toLowerCase() })}
                             />
-                            {query && <button type="button" className="mk-search-x" aria-label="Clear search" onClick={() => setQuery('')}><X size={12} /></button>}
+                            {query && <button type="button" className="mk-search-x" aria-label={t('Clear search')} onClick={() => setQuery('')}><X size={12} /></button>}
                         </div>
                     )}
                     <div className="mk-scroll">
                         {!multi && clearLabel && !query && (
                             <ClMenuItem role="option" checked={!active} onSelect={() => { onChange([]); close(); }}>{clearLabel}</ClMenuItem>
                         )}
-                        {loading && !options.length && <div className="mk-empty" role="status">Loading…</div>}
+                        {loading && !options.length && <div className="mk-empty" role="status">{t('Loading…')}</div>}
                         {!loading && shown.length === 0 && (
-                            <div className="mk-empty" role="status">{query ? `No match for “${query}”.` : emptyText}</div>
+                            <div className="mk-empty" role="status">{query ? t('No match for “{query}”.', { query }) : emptyText}</div>
                         )}
                         {shown.map(o => (
                             <ClMenuItem
@@ -116,8 +117,8 @@ export const ClFilterMenu: React.FC<ClFilterMenuProps> = ({
                     </div>
                     {multi && (
                         <div className="mk-menu-foot">
-                            <button type="button" className="mk-link" disabled={!active} onClick={() => onChange([])}>Clear</button>
-                            <button type="button" className="mk-link is-strong" data-mk-item="" onClick={close}>Done</button>
+                            <button type="button" className="mk-link" disabled={!active} onClick={() => onChange([])}>{t('Clear')}</button>
+                            <button type="button" className="mk-link is-strong" data-mk-item="" onClick={close}>{t('Done')}</button>
                         </div>
                     )}
                 </div>

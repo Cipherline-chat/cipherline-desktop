@@ -44,6 +44,7 @@ import {
 } from './permissions';
 import type { Role } from './types';
 import { ClButton } from '../../cl';
+import { t, tx } from '../../../i18n';
 
 interface Props {
     role: Role;
@@ -114,8 +115,8 @@ export const RolePermissionsEditor: React.FC<Props> = ({
                 <div className="mb-6 rounded-[14px] border border-cl-flash/30 bg-cl-flash/10 px-4 py-3 flex items-start gap-3">
                     <AlertTriangle size={18} className="text-cl-flash-text shrink-0 mt-0.5" />
                     <div>
-                        <p className="text-[13px] font-semibold text-cl-flash-text">Administrator bypasses every other permission.</p>
-                        <p className="text-[12px] text-cl-flash-text/70 mt-0.5">Members in this role can do anything in the server. Grant carefully.</p>
+                        <p className="text-[13px] font-semibold text-cl-flash-text">{t('Administrator bypasses every other permission.')}</p>
+                        <p className="text-[12px] text-cl-flash-text/70 mt-0.5">{t('Members in this role can do anything in the server. Grant carefully.')}</p>
                     </div>
                 </div>
             )}
@@ -128,10 +129,7 @@ export const RolePermissionsEditor: React.FC<Props> = ({
                 <div className="mb-3 flex items-center gap-2 text-[11px]" style={{ color: 'var(--cl-faint)' }}>
                     <Users size={12} className="shrink-0" style={{ color: 'var(--cl-lume-text)' }} />
                     <span>
-                        Marked permissions are already granted to <strong className="font-semibold">@everyone</strong>,
-                        so all members have them whether or not this role does. Turning one on here only matters
-                        if @everyone later loses it.
-                    </span>
+                        {tx('Marked permissions are already granted to <strong>@everyone</strong>, so all members have them whether or not this role does. Turning one on here only matters if @everyone later loses it.', undefined, { strong: (chunks) => <strong className="font-semibold">{chunks}</strong> })}</span>
                 </div>
             )}
 
@@ -158,12 +156,10 @@ export const RolePermissionsEditor: React.FC<Props> = ({
                             </p>
                             <span className="text-[10px] font-mono font-semibold shrink-0">
                                 <span style={{ color: tally.own > 0 ? 'var(--cl-lume)' : 'var(--cl-faint)' }}>
-                                    {tally.own}/{tally.total} on this role
-                                </span>
+                                    {t('{own}/{total} on this role', { own: tally.own, total: tally.total })}</span>
                                 {tally.viaEveryoneOnly > 0 && (
                                     <span style={{ color: 'var(--cl-faint)' }}>
-                                        {' · '}{tally.viaEveryoneOnly} via @everyone
-                                    </span>
+                                        {' '}{t('· {viaEveryoneOnly} via @everyone', { viaEveryoneOnly: tally.viaEveryoneOnly })}</span>
                                 )}
                             </span>
                         </div>
@@ -191,7 +187,7 @@ export const RolePermissionsEditor: React.FC<Props> = ({
                                             {s.viaEveryone && (
                                                 <Users
                                                     size={11}
-                                                    aria-label="already granted to @everyone"
+                                                    aria-label={t('already granted to @everyone')}
                                                     style={{
                                                         // Always lume, never the chip's own text colour: the
                                                         // marker states a fact about @everyone, not about
@@ -223,8 +219,7 @@ export const RolePermissionsEditor: React.FC<Props> = ({
                                     {active.description ? <> — {active.description}</> : null}
                                     {activeState?.viaEveryone && (
                                         <span style={{ color: 'var(--cl-lume-text)' }}>
-                                            {' · '}already granted to @everyone
-                                        </span>
+                                            {' '}{t('· already granted to @everyone')}</span>
                                     )}
                                 </>
                             )}
@@ -240,10 +235,10 @@ export const RolePermissionsEditor: React.FC<Props> = ({
                     className="sticky bottom-0 mt-6 -mx-2 px-4 py-3 rounded-[14px] border border-cl-border/50 flex items-center justify-between shadow-lg"
                     style={{ background: 'var(--cl-deep)' }}
                 >
-                    <span className="text-[13px] text-cl-muted">Unsaved permission changes</span>
+                    <span className="text-[13px] text-cl-muted">{t('Unsaved permission changes')}</span>
                     <div className="flex gap-2">
-                        <ClButton size="sm" variant="ghost" onClick={reset}>Reset</ClButton>
-                        <ClButton size="sm" disabled={saving} loading={saving} onClick={save}>Save</ClButton>
+                        <ClButton size="sm" variant="ghost" onClick={reset}>{t('Reset')}</ClButton>
+                        <ClButton size="sm" disabled={saving} loading={saving} onClick={save}>{t('Save')}</ClButton>
                     </div>
                 </div>
             )}

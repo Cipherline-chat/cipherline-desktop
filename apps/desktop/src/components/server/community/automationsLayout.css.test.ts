@@ -36,12 +36,12 @@ describe('automations layout rules', () => {
         expect(rule(css('mod-activity.css'), '.mca-word')).toContain('white-space:nowrap');
     });
 
-    it('the schedule dialog keeps its buttons stuck to the bottom of its scroll area', () => {
+    it('the message dialogs use the house frame (its footer stays in view) and no longer carry their own sticky footer', () => {
         const src = css('mod-messages.css');
-        expect(rule(src, '.mmsg-dlg')).toContain('overflow:auto');
-        const r = rule(src, '.mmsg-dlg > .mcb-actions');
-        expect(r).toContain('position:sticky');
-        expect(r).toContain('bottom:0');
+        expect(src).not.toContain('.mmsg-dlg');
+        const frame = css('dialog-frame.css');
+        expect(rule(frame, '.dlg-body')).toContain('overflow-y:auto');
+        expect(rule(frame, '.dlg-foot')).toContain('flex:none');
     });
 
     it('the role-menu card in chat has no height cap or inner scroll box', () => {

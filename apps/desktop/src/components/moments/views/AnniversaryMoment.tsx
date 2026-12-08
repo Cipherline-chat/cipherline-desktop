@@ -1,6 +1,7 @@
 import React from 'react';
 import { Keys } from '../../mascot/Keys';
 import '../../../styles/moment-anniversary.css';
+import { t } from '../../../i18n';
 
 /**
  * "Happy Cipherversary. Thanks for sticking around." — your account's birthday.
@@ -35,8 +36,8 @@ export const AnniversaryMoment: React.FC = () => (
                     <Keys size={96} costume="party" interactive={false} waveOnMount={false} wave />
                 </div>
             </div>
-            <div className="mo-anv-title mo-punch" data-read>Happy Cipherversary.</div>
-            <div className="mo-anv-sub mo-punch" data-read>Thanks for sticking around.</div>
+            <div className="mo-anv-title mo-punch" data-read>{t('Happy Cipherversary.')}</div>
+            <div className="mo-anv-sub mo-punch" data-read>{t('Thanks for sticking around.')}</div>
         </div>
     </div>
 );

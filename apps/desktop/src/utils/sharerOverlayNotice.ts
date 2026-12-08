@@ -15,6 +15,7 @@
  * (utils/callNoticeLayer.ts). Annotation itself is never blocked.
  */
 import type { OverlayStatus } from './desktopAnnotationOverlay';
+import { t } from '../i18n';
 
 export interface SharerOverlayNote {
     /** The refusal it explains (an enum, safe for the call event log). */
@@ -25,8 +26,8 @@ export interface SharerOverlayNote {
 
 export const SHARER_NO_COMPOSITOR_NOTE: Readonly<SharerOverlayNote> = Object.freeze({
     reason: 'no_compositor',
-    title: 'Drawings won’t show on your screen',
-    body: 'People watching your share still see every drawing. Your screen can’t show them because no compositor is running.',
+    get title() { return t('Drawings won’t show on your screen'); },
+    get body() { return t('People watching your share still see every drawing. Your screen can’t show them because no compositor is running.'); },
 });
 
 /**

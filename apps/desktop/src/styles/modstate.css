@@ -40,6 +40,18 @@
   .ms-bar__acts { width: 100%; justify-content: flex-start; padding-left: 50px; }
 }
 
+/* Rules line: the rules wait, in the message box's own shape (owner 2026-12-08). Same pill, radius, edge and lift as ChatPane's
+   .cl-composer, so the bottom of the chat does not jump when it swaps in. Sentence + button sit together, centred: no dead middle. */
+.ms-rulesline { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; min-height: 48px; padding: 6px 8px;
+  border-radius: 26px; background: var(--cl-composer-bg, var(--cl-surface)); border: 1.5px solid var(--cl-composer-edge, var(--cl-border));
+  box-shadow: var(--cl-shadow-composer); cursor: pointer; transition: border-color .18s ease; }
+.ms-rulesline:hover { border-color: var(--t-line); }
+.ms-rulesline__msg { display: block; min-width: 0; padding: 0 6px; text-align: center; font-size: 13.5px; font-weight: 700; line-height: 1.35; color: var(--cl-text); overflow-wrap: anywhere; }
+.ms-rulesline__msg > svg { display: inline-block; vertical-align: -3px; margin-right: 8px; color: var(--t-text); }
+.ms-rulesline > :last-child { flex: none; }
+/* The button follows the pill's curve (26px radius, 6px inset). */
+.ms-rulesline .clb { --cr: 20px; }
+
 /* Hint: attached to the top of a LIVE composer (blocked draft, slowmode). */
 .ms-hint { display: flex; gap: 10px; align-items: flex-start; margin: 0 8px; padding: 9px 12px; border-radius: 12px; background: var(--t-tint); border: 1.5px solid var(--t-line); font-size: 13px; color: var(--cl-text); }
 .ms-hint > svg { color: var(--t-text); margin-top: 2px; flex: none; }

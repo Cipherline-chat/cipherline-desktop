@@ -15,6 +15,7 @@
  * every one of them already has it.
  */
 
+import { t } from '../../i18n';
 export interface ComposerEdit {
     value: string;
     selStart: number;
@@ -140,11 +141,11 @@ export function insertLink(value: string, selStart: number, selEnd: number): Com
     const sel = value.slice(s, e).trim();
     if (sel && URLISH.test(sel)) {
         const url = /^www\./i.test(sel) ? `https://${sel}` : sel;
-        const label = 'link text';
+        const label = t('link text');
         const ins = `[${label}](${url})`;
         return { value: value.slice(0, s) + ins + value.slice(e), selStart: s + 1, selEnd: s + 1 + label.length };
     }
-    const label = sel || 'link text';
+    const label = sel || t('link text');
     const ins = `[${label}](${LINK_PLACEHOLDER})`;
     const urlStart = s + label.length + 3;
     if (!sel) {

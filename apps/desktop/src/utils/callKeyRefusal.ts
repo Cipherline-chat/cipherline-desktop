@@ -32,6 +32,7 @@
  * Pure and bounded; no ids are ever logged from here.
  */
 import type { SenderVerdict } from './senderTrust';
+import { t } from '../i18n';
 
 /** Why a call key was refused. `unknown` = the envelope carried no usable sender identity. */
 export type CallKeyRefusalReason = Exclude<SenderVerdict, 'ok' | 'first_contact'> | 'unknown';
@@ -142,8 +143,8 @@ export function callKeyRefusalNotice(reason: CallKeyRefusalReason, who: string):
             };
         default:
             return {
-                title: `Couldn't confirm who sent this call's key`,
-                body: `This call's key could not be tied to ${name}, so it was not used. Review ${name}'s devices in your chat before joining.`,
+                title: t('Couldn\'t confirm who sent this call\'s key'),
+                body: t('This call\'s key could not be tied to {name}, so it was not used. Review {name}\'s devices in your chat before joining.', { name }),
             };
     }
 }

@@ -23,6 +23,7 @@ import {
     GROUP_OF_TWO_INSISTED, GROUP_OF_TWO_SHOWN, groupOfTwoCopy, groupOfTwoTarget, type GroupOfTwoPerson,
 } from '../utils/groupOfTwo';
 import { startDirectMessage, type StartedDm } from '../utils/startDirectMessage';
+import { msg, t, tDynamic, tx } from '../i18n';
 
 interface CreateGroupModalProps {
     onClose: () => void;
@@ -40,11 +41,11 @@ interface CreateGroupModalProps {
 }
 
 const PLACEHOLDERS = [
-    'e.g. The Cipherline Squad',
-    'e.g. Secret Cuttlefish Society',
-    'e.g. Operation Deep Blue',
-    'e.g. The Encrypted Ones',
-    'e.g. Just Between Us',
+    msg('e.g. The Cipherline Squad'),
+    msg('e.g. Secret Cuttlefish Society'),
+    msg('e.g. Operation Deep Blue'),
+    msg('e.g. The Encrypted Ones'),
+    msg('e.g. Just Between Us'),
 ];
 
 /** How many friends can be picked: the server's member cap minus you. */
@@ -144,11 +145,11 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ onClose, onG
 
     const handleCreate = async (opts?: { skipGroupOfTwo?: boolean }) => {
         if (!groupName.trim()) {
-            setError('Group name is required');
+            setError(t('Group name is required'));
             return;
         }
         if (selectedFriendIds.size === 0) {
-            setError('Select at least one friend');
+            setError(t('Select at least one friend'));
             return;
         }
 
@@ -181,7 +182,7 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ onClose, onG
             conversationId = res.data.conversation_id;
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (err: any) {
-            setError(err?.response?.data?.message || 'Failed to create group');
+            setError(err?.response?.data?.message || t('Failed to create group'));
             setIsCreating(false);
             return;
         }
@@ -209,8 +210,8 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ onClose, onG
             } catch {
                 toast.push({
                     kind: 'error',
-                    title: 'Photo not set',
-                    message: 'The group was created, but its photo failed to upload. You can set one from group settings.',
+                    title: t('Photo not set'),
+                    message: t('The group was created, but its photo failed to upload. You can set one from group settings.'),
                 });
             }
         }
@@ -240,8 +241,8 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ onClose, onG
         } catch (err: any) {
             setDmError(
                 err?.response?.status === 403
-                    ? `You can't message ${twoOf.person.username} right now. Make the group anyway, or sort out the friendship first.`
-                    : `Couldn't open your chat with ${twoOf.person.username}. Check your connection, or make the group anyway.`,
+                    ? t('You can\'t message {username} right now. Make the group anyway, or sort out the friendship first.', { username: twoOf.person.username })
+                    : t('Couldn\'t open your chat with {username}. Check your connection, or make the group anyway.', { username: twoOf.person.username }),
             );
         } finally {
             setDmBusy(false);
@@ -273,9 +274,9 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ onClose, onG
     const atCap = selectedFriendIds.size >= MAX_GROUP_PICKS;
     const ready = !!groupName.trim() && selectedFriendIds.size > 0;
     let hint: React.ReactNode;
-    if (atCap) hint = <span><span className="dlg-hint-strong">Group limit reached</span> ({GROUP_MAX_MEMBERS} with you)</span>;
-    else if (selectedFriendIds.size > 0) hint = <><Users size={14} /><span><span className="dlg-hint-strong">{selectedFriendIds.size}</span> selected</span></>;
-    else hint = <span>Pick at least one friend</span>;
+    if (atCap) hint = <span>{tx('<span>Group limit reached</span> ({GROUP_MAX_MEMBERS} with you)', { GROUP_MAX_MEMBERS }, { span: (chunks) => <span className="dlg-hint-strong">{chunks}</span> })}</span>;
+    else if (selectedFriendIds.size > 0) hint = <><Users size={14} /><span>{tx('<span>{count}</span> selected', { count: selectedFriendIds.size }, { span: (chunks) => <span className="dlg-hint-strong">{chunks}</span> })}</span></>;
+    else hint = <span>{t('Pick at least one friend')}</span>;
 
     return (
       <>
@@ -283,14 +284,14 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ onClose, onG
             open={!closing}
             onClose={requestClose}
             width={480}
-            label="Create group chat"
+            label={t('Create group chat')}
             cardClassName="dlg-card"
         >
           <form className="dlg-form" noValidate onSubmit={(e) => { e.preventDefault(); if (!isCreating && !twoOf) void handleCreate(); }}>
             <DialogHeader
                 icon={<Users size={19} strokeWidth={2.2} />}
-                title="New group chat"
-                subtitle="Name it, add a photo, and pick who's in."
+                title={t('New group chat')}
+                subtitle={t('Name it, add a photo, and pick who\'s in.')}
             />
             <DialogBody>
                 {/* Photo + name — plain buttons throughout, not ClButton: the kit's
@@ -304,7 +305,7 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ onClose, onG
                             type="button"
                             onClick={() => avatarInputRef.current?.click()}
                             className="cl-newgroup-avatar-picker group"
-                            aria-label="Set a group photo"
+                            aria-label={t('Set a group photo')}
                         >
                             {avatarPreview ? (
                                 <img src={avatarPreview} alt="" className="w-full h-full object-cover" />
@@ -320,7 +321,7 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ onClose, onG
                                 type="button"
                                 onClick={clearAvatar}
                                 className="cl-newgroup-avatar-remove"
-                                aria-label="Remove photo"
+                                aria-label={t('Remove photo')}
                             >
                                 <X size={11} />
                             </button>
@@ -334,13 +335,13 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ onClose, onG
                         className="hidden"
                     />
                     <div className="dlg-field" style={{ flex: 1, minWidth: 0 }}>
-                        <label className="dlg-label" htmlFor="create-group-name">Group name</label>
+                        <label className="dlg-label" htmlFor="create-group-name">{t('Group name')}</label>
                         <ClInput
                             id="create-group-name"
                             type="text"
                             value={groupName}
                             onChange={handleNameChange}
-                            placeholder={PLACEHOLDERS[placeholderIdx.current]}
+                            placeholder={tDynamic(PLACEHOLDERS[placeholderIdx.current])}
                             autoFocus
                             autoComplete="off"
                         />
@@ -350,11 +351,10 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ onClose, onG
                 {egg && <div className="text-[12px] font-bold text-cl-lume-text" style={{ marginTop: 8 }}>{egg}</div>}
 
                 <div className="dlg-label" style={{ margin: '18px 0 8px', display: 'flex', justifyContent: 'space-between' }}>
-                    <span>Members</span>
+                    <span>{t('Members')}</span>
                     {preSelectedUsers && preSelectedUsers.length > 0 && (
                         <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 700 }}>
-                            {preSelectedUsers.map(u => u.username).join(', ')} pre-added
-                        </span>
+                            {t('{map} pre-added', { map: preSelectedUsers.map(u => u.username).join(', ') })}</span>
                     )}
                 </div>
                 <MemberPicker
@@ -367,7 +367,7 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ onClose, onG
                     max={MAX_GROUP_PICKS}
                     token={token}
                     knownPeople={preSelectedUsers}
-                    ariaLabel="Search friends to add"
+                    ariaLabel={t('Search friends to add')}
                     emptyTitle="No friends yet"
                     emptyBody="Add a friend first, then you can start a group with them."
                     onSubmit={() => { if (!isCreating && !twoOf) void handleCreate(); }}
@@ -378,17 +378,15 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ onClose, onG
             {error && <DialogError>{error}</DialogError>}
             <DialogFooter hint={hint}>
                 <ClButton type="button" variant="ghost" size="sm" disabled={isCreating} onClick={handleClose}>
-                    Cancel
-                </ClButton>
+                    {t('Cancel')}</ClButton>
                 <ClButton
                     type="submit"
                     size="sm"
                     disabled={isCreating || !ready}
                     loading={isCreating}
-                    tooltip={!ready ? 'Name the group and pick a friend' : undefined}
+                    tooltip={!ready ? t('Name the group and pick a friend') : undefined}
                 >
-                    Create group
-                </ClButton>
+                    {t('Create group')}</ClButton>
             </DialogFooter>
           </form>
         </ClModal>
@@ -412,7 +410,7 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ onClose, onG
             outputHeight={AVATAR_OUTPUT.height}
             shape="circle"
             keepTransparency
-            title="Position the group photo"
+            title={t('Position the group photo')}
             onCancel={() => setCropFile(null)}
             onConfirm={handleCropped}
         />

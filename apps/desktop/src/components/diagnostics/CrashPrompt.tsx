@@ -4,6 +4,7 @@ import { Bug } from 'lucide-react';
 import { ClButton } from '../cl';
 import { useEscape } from '../../hooks/useEscape';
 import './reportProblem.css';
+import * as i18n from '../../i18n';
 
 /**
  * "Cipherline closed unexpectedly. Send a crash report?" — a floating card,
@@ -47,17 +48,16 @@ export const CrashPrompt: React.FC<{
                 <div className="rp-prompt-head">
                     <div className="rp-tile rp-tile--flash" style={{ width: 38, height: 38, borderRadius: 12 }} aria-hidden><Bug size={18} /></div>
                     <div style={{ minWidth: 0 }}>
-                        <h3 id="rp-crash-title">{hung ? 'Cipherline stopped responding last time' : 'Cipherline closed unexpectedly'}</h3>
+                        <h3 id="rp-crash-title">{(hung ? i18n.t('Cipherline stopped responding last time') : i18n.t('Cipherline closed unexpectedly'))}</h3>
                         <p id="rp-crash-desc">
-                            Send a crash report so we can fix it? You’ll see exactly what’s in it first — no messages, files or names.
-                            {count > 1 ? ` This has happened ${count} times.` : ''}
+                            {i18n.t('{count, plural, one {Send a crash report so we can fix it? You’ll see exactly what’s in it first — no messages, files or names.} other {Send a crash report so we can fix it? You’ll see exactly what’s in it first — no messages, files or names. This has happened # times.}}', { count })}
                         </p>
                     </div>
                 </div>
                 <div className="rp-prompt-actions">
-                    <ClButton variant="ghost" onClick={() => setLeaving('later')} disabled={!!leaving}>Not now</ClButton>
+                    <ClButton variant="ghost" onClick={() => setLeaving('later')} disabled={!!leaving}>{i18n.t('Not now')}</ClButton>
                     <div ref={primaryRef} style={{ display: 'contents' }}>
-                        <ClButton onClick={() => setLeaving('review')} disabled={!!leaving}>Review &amp; send</ClButton>
+                        <ClButton onClick={() => setLeaving('review')} disabled={!!leaving}>{i18n.t('Review & send')}</ClButton>
                     </div>
                 </div>
             </div>

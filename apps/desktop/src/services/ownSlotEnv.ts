@@ -20,6 +20,7 @@ import {
 } from '../utils/crypto';
 import { isOwnSender, type OwnDeviceIdentity } from '../utils/ownSlotSync';
 import type { OwnSlotEnv, UnwrappedKey } from './personalSavesSyncService';
+import { t } from '../i18n';
 
 export interface OwnSlotAuth {
     userId: string;
@@ -30,7 +31,7 @@ export interface OwnSlotAuth {
 /** Thrown when a snapshot decrypts but was not written by one of our devices. */
 export class ForeignSnapshotError extends Error {
     constructor() {
-        super('Snapshot was not written by one of this account\'s devices');
+        super(t('Snapshot was not written by one of this account\'s devices'));
         this.name = 'ForeignSnapshotError';
     }
 }

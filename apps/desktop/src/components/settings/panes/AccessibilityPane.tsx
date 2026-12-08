@@ -15,6 +15,7 @@ import { MotionEffectsCard } from './MotionEffectsCard';
 import '../../../styles/formatting.css';
 import { ReadabilityCards } from './ReadabilityCards';
 import '../../../styles/a11y.css';
+import { t, tx } from '../../../i18n';
 
 /**
  * Settings → Accessibility. First slice of the accessibility suite (owner,
@@ -93,18 +94,18 @@ export const AccessibilityPane: React.FC = () => {
     return (
         <>
             <div className="sd-card" data-labels="Interface size|Message text size|Zoom">
-                <h3>Size</h3>
-                <p className="sd-sub">Make Cipherline easier to read. Interface size scales everything; message text size changes only conversations.</p>
+                <h3>{t('Size')}</h3>
+                <p className="sd-sub">{t('Make Cipherline easier to read. Interface size scales everything; message text size changes only conversations.')}</p>
 
                 {/* Interface size */}
                 <div className="sd-row a11y-row" style={{ borderTop: 'none' }}>
                     <span className="sd-tile"><Maximize2 size={16} /></span>
                     <div className="sd-rl">
-                        <b id="a11y-ui-scale-label">Interface size</b>
+                        <b id="a11y-ui-scale-label">{t('Interface size')}</b>
                         <span>
                             {ui.supported
-                                ? <>Everything in the window. Shortcut: <kbd className="a11y-kbd">Ctrl</kbd> <kbd className="a11y-kbd">+</kbd> / <kbd className="a11y-kbd">−</kbd>, <kbd className="a11y-kbd">Ctrl</kbd> <kbd className="a11y-kbd">0</kbd> resets.</>
-                                : 'Not available in this version of the app.'}
+                                ? <>{tx('Everything in the window. Shortcut: <kbd>Ctrl</kbd> <kbd2>+</kbd2> / <kbd3>−</kbd3>, <kbd4>Ctrl</kbd4> <kbd5>0</kbd5> resets.', undefined, { kbd: (chunks) => <kbd className="a11y-kbd">{chunks}</kbd>, kbd2: (chunks) => <kbd className="a11y-kbd">{chunks}</kbd>, kbd3: (chunks) => <kbd className="a11y-kbd">{chunks}</kbd>, kbd4: (chunks) => <kbd className="a11y-kbd">{chunks}</kbd>, kbd5: (chunks) => <kbd className="a11y-kbd">{chunks}</kbd> })}</>
+                                : t('Not available in this version of the app.')}
                         </span>
                     </div>
                     <div className="sd-rc a11y-value" aria-hidden="true">{uiScaleLabel(shown)}</div>
@@ -119,7 +120,7 @@ export const AccessibilityPane: React.FC = () => {
                         formatLabel={i => uiScaleLabel(uiScaleAt(i))}
                         resetValue={uiScaleIndex(UI_SCALE_DEFAULT)}
                         disabled={!ui.supported || !ui.state}
-                        ariaLabel="Interface size"
+                        ariaLabel={t('Interface size')}
                         ariaValueText={uiScaleValueText(shown, limited && pending === null ? effective : undefined)}
                         style={{ width: '100%' }}
                     />
@@ -128,24 +129,23 @@ export const AccessibilityPane: React.FC = () => {
                 <div className="a11y-foot">
                     <span className="a11y-note" role="status" aria-live="polite">
                         {limited && pending === null
-                            ? `Limited to ${uiScaleLabel(effective)} by your display. Move the window to a bigger screen and it goes up to ${uiScaleLabel(applied)}.`
+                            ? t('Limited to {uiScaleLabel} by your display. Move the window to a bigger screen and it goes up to {uiScaleLabel2}.', { uiScaleLabel: uiScaleLabel(effective), uiScaleLabel2: uiScaleLabel(applied) })
                             : shown > max
-                                ? `This display fits up to ${uiScaleLabel(max)}.`
+                                ? t('This display fits up to {uiScaleLabel}.', { uiScaleLabel: uiScaleLabel(max) })
                                 : ''}
                     </span>
                     <ClButton size="sm" variant="ghost" onClick={() => commit(UI_SCALE_DEFAULT)} disabled={!ui.supported || applied === UI_SCALE_DEFAULT}>
-                        <RotateCcw size={13} /> Reset
-                    </ClButton>
+                        <RotateCcw size={13} /> {' '}{t('Reset')}</ClButton>
                 </div>
 
                 {/* Message text size */}
                 <div className="sd-row a11y-row">
                     <span className="sd-tile"><Type size={16} /></span>
                     <div className="sd-rl">
-                        <b id="a11y-text-size-label">Message text size</b>
-                        <span>Messages, the message box, replies and conversation notices.</span>
+                        <b id="a11y-text-size-label">{t('Message text size')}</b>
+                        <span>{t('Messages, the message box, replies and conversation notices.')}</span>
                     </div>
-                    <div className="sd-rc a11y-value" aria-hidden="true">{textPx}px</div>
+                    <div className="sd-rc a11y-value" aria-hidden="true">{t('{textPx}px', { textPx })}</div>
                 </div>
                 <div className="a11y-slider">
                     <ClSlider
@@ -156,7 +156,7 @@ export const AccessibilityPane: React.FC = () => {
                         onChange={i => setTextPx(textAt(i))}
                         formatLabel={i => `${textAt(i)}px`}
                         resetValue={idxOfText(MESSAGE_TEXT_DEFAULT)}
-                        ariaLabel="Message text size"
+                        ariaLabel={t('Message text size')}
                         ariaValueText={messageTextValueText(textPx)}
                         style={{ width: '100%' }}
                     />
@@ -165,12 +165,11 @@ export const AccessibilityPane: React.FC = () => {
                 <div className="a11y-foot">
                     <span className="a11y-note" />
                     <ClButton size="sm" variant="ghost" onClick={() => setTextPx(MESSAGE_TEXT_DEFAULT)} disabled={textPx === MESSAGE_TEXT_DEFAULT}>
-                        <RotateCcw size={13} /> Reset
-                    </ClButton>
+                        <RotateCcw size={13} /> {' '}{t('Reset')}</ClButton>
                 </div>
 
                 {/* Live preview: the pending interface size (relative zoom) and the text size. */}
-                <div className="a11y-preview-frame" aria-label="Preview" role="img">
+                <div className="a11y-preview-frame" aria-label={t('Preview')} role="img">
                     <div
                         className="a11y-preview"
                         style={{
@@ -179,15 +178,14 @@ export const AccessibilityPane: React.FC = () => {
                             [MSG_TEXT_SCALE_VAR as string]: textVars[MSG_TEXT_SCALE_VAR],
                         } as React.CSSProperties}
                     >
-                        <div className="a11y-pv-sys cl-sys-text">Mara joined the channel</div>
+                        <div className="a11y-pv-sys cl-sys-text">{t('Mara joined the channel')}</div>
                         <div className="a11y-pv-row">
-                            <span className="a11y-pv-av" aria-hidden="true">M</span>
+                            <span className="a11y-pv-av" aria-hidden="true">{t('M')}</span>
                             <div className="a11y-pv-col">
-                                <div className="a11y-pv-head"><b>Mara</b><span>Today at 9:41</span></div>
-                                <div className="a11y-pv-quote" style={{ fontSize: msgTextPx(12) }}>Replying to Theo: are we still on for tonight?</div>
+                                <div className="a11y-pv-head"><b>{t('Mara')}</b><span>{t('Today at 9:41')}</span></div>
+                                <div className="a11y-pv-quote" style={{ fontSize: msgTextPx(12) }}>{t('Replying to Theo: are we still on for tonight?')}</div>
                                 <div className={MESSAGE_BODY_CLASS} style={{ fontSize: messageBodyFontSize(), lineHeight: MESSAGE_BODY_LINE_HEIGHT }}>
-                                    Yes! Bring the <code className="cl-fmt-code">notes.md</code> file <span style={{ fontSize: '1.25em' }}>🎉</span>{' '}
-                                    <span style={{ fontSize: 'calc(1em * 1.5)' }}>see you at 8</span>
+                                    {t('Yes! Bring the')}{' '}<code className="cl-fmt-code">notes.md</code> {' '}{tx('file <span>🎉</span> <span2>see you at 8</span2>', undefined, { span: (chunks) => <span style={{ fontSize: '1.25em' }}>{chunks}</span>, span2: (chunks) => <span style={{ fontSize: 'calc(1em * 1.5)' }}>{chunks}</span> })}
                                 </div>
                             </div>
                         </div>

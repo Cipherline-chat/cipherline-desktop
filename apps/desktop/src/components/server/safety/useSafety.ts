@@ -4,6 +4,7 @@ import { apiUrl } from '../../../utils/apiPath';
 import { MOD_INBOX_EVENT, MOD_CASE_EVENT } from '../../../utils/modEvents';
 import { LOCKDOWN_EVENT, SAFETY_ALERT_EVENT, SAFETY_CHANGED_EVENT, type SafetyView } from '../../../utils/safety';
 import type { AttentionBody } from './safetyLogic';
+import * as i18n from '../../../i18n';
 
 /**
  * The Safety screens' data: `GET safety` (the manager view) or, for a moderator who gets 403, `GET safety/status` (the reduced
@@ -19,10 +20,10 @@ export interface PutResult { ok: boolean; error: string | null; view?: SafetyVie
 export const errText = (e: unknown, fallback: string): string => {
     const r = (e as { response?: { status?: number; data?: { message?: string | string[]; code?: string; errors?: string[] } } })?.response;
     const d = r?.data;
-    if (d?.code === 'OWNER_ONLY') return 'Only the server owner can turn rogue-moderator protection down.';
-    if (d?.code === 'MIGRATION_PENDING') return 'Safety is not switched on for this server yet. Try again later.';
-    if (r?.status === 429) return 'Slow down a moment, then try again.';
-    if (r?.status === 403) return d?.message && typeof d.message === 'string' ? d.message : 'You do not have permission to change this.';
+    if (d?.code === 'OWNER_ONLY') return i18n.t('Only the server owner can turn rogue-moderator protection down.');
+    if (d?.code === 'MIGRATION_PENDING') return i18n.t('Safety is not switched on for this server yet. Try again later.');
+    if (r?.status === 429) return i18n.t('Slow down a moment, then try again.');
+    if (r?.status === 403) return d?.message && typeof d.message === 'string' ? d.message : i18n.t('You do not have permission to change this.');
     if (Array.isArray(d?.errors) && d!.errors!.length) return d!.errors!.join(' ');
     if (Array.isArray(d?.message) && d!.message.length) return d!.message.join(' ');
     return typeof d?.message === 'string' ? d.message : fallback;
@@ -102,7 +103,7 @@ export function useSafety(serverId: string, token: string | null) {
             void loadAttention();
             return { ok: true, error: null, view: v };
         } catch (e) {
-            const error = errText(e, 'Could not save that.');
+            const error = errText(e, i18n.t('Could not save that.'));
             setSaveError(error);
             void load(); // re-read so the screen shows what the server really holds
             return { ok: false, error };

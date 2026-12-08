@@ -7,6 +7,7 @@ import {
     BULK_EMOJI_MAX_FILES, buildRows, isPendingStatus, overSlotIds, runBatch, validateRows,
     type BulkRow, type RowStatus,
 } from '../../utils/emojiBulk/batch';
+import { t } from '../../i18n';
 
 /**
  * Review-then-upload list for many emojis at once. Used by Server Settings ->
@@ -46,7 +47,7 @@ export interface BulkEmojiDialogProps {
     overlayStyle?: React.CSSProperties;
 }
 
-const sizeText = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+const sizeText = (n: number) => (n >= 1024 * 1024 ? t('{value} MB', { value: (n / 1024 / 1024).toFixed(1) }) : t('{max} KB', { max: Math.max(1, Math.round(n / 1024)) }));
 
 const isImageFile = (f: File) => f.type.startsWith('image/');
 
@@ -138,21 +139,21 @@ export const BulkEmojiDialog: React.FC<BulkEmojiDialogProps> = (p) => {
     const removeProblems = () => setRows(rs => rs.filter(r => !problems.has(r.id) || !isPendingStatus(r.status)));
 
     const primaryLabel = started
-        ? (problemRows.length > 0 ? `Fix ${problemRows.length} to upload`
-            : failedCount > 0 && readyCount === 0 ? `Retry ${failedCount} failed` : `Upload ${runnable} remaining`)
+        ? (problemRows.length > 0 ? t('Fix {count} to upload', { count: problemRows.length })
+            : failedCount > 0 && readyCount === 0 ? t('Retry {failedCount} failed', { failedCount }) : t('Upload {runnable} remaining', { runnable }))
         : problemRows.length > 0
-            ? `Fix ${problemRows.length} to upload`
-            : `Upload ${runnable} ${p.noun ?? 'emoji'}${runnable === 1 ? '' : 's'}`;
+            ? t('Fix {count} to upload', { count: problemRows.length })
+            : t('{runnable, plural, one {Upload # {value}} other {Upload # {value}s}}', { value: p.noun ?? 'emoji', runnable });
 
     const hint = running
-        ? `${finishedCount} of ${total} done`
+        ? t('{finishedCount} of {total} done', { finishedCount, total })
         : started && runnable === 0 && failedCount === 0
-            ? `All ${doneCount} added.`
+            ? t('All {doneCount} added.', { doneCount })
             : problemRows.length > 0
-                ? `${problemRows.length} need${problemRows.length === 1 ? 's' : ''} attention before you can continue.`
+                ? t('{count, plural, one {# needs attention before you can continue.} other {# need attention before you can continue.}}', { count: problemRows.length })
                 : started
-                    ? `${doneCount} added${failedCount ? `, ${failedCount} failed` : ''}`
-                    : `${runnable} ready. ${Math.max(0, slotsAtOpen - doneCount - runnable)} spots left after this.`;
+                    ? (failedCount ? t('{doneCount} added, {failedCount} failed', { doneCount, failedCount }) : t('{doneCount} added', { doneCount }))
+                    : t('{runnable} ready. {max} spots left after this.', { runnable, max: Math.max(0, slotsAtOpen - doneCount - runnable) });
 
     const onDrop = (e: React.DragEvent) => {
         e.preventDefault(); setDropActive(false);
@@ -161,11 +162,11 @@ export const BulkEmojiDialog: React.FC<BulkEmojiDialogProps> = (p) => {
 
     const statusCell = (r: BulkRow, problem?: string) => {
         const s: RowStatus = r.status;
-        if (s === 'done') return <span className="flex items-center gap-1 text-cl-lume text-xs"><Check size={14} aria-hidden="true" />Added</span>;
+        if (s === 'done') return <span className="flex items-center gap-1 text-cl-lume text-xs"><Check size={14} aria-hidden="true" />{t('Added')}</span>;
         if (s === 'uploading') return <span className="flex items-center gap-1 text-cl-faint text-xs"><Loader2 size={14} className="animate-spin" aria-hidden="true" />{p.activeLabel}...</span>;
-        if (s === 'queued') return <span className="flex items-center gap-1 text-cl-faint text-xs"><Clock size={14} aria-hidden="true" />Waiting</span>;
-        if (s === 'waiting') return <span className="flex items-center gap-1 text-cl-glow text-xs"><Clock size={14} aria-hidden="true" />Slowing down ({r.waitSeconds}s)</span>;
-        if (s === 'error' || problem) return <span className="flex items-center gap-1 text-cl-flash text-xs"><AlertTriangle size={14} aria-hidden="true" />{s === 'error' ? 'Failed' : 'Fix this'}</span>;
+        if (s === 'queued') return <span className="flex items-center gap-1 text-cl-faint text-xs"><Clock size={14} aria-hidden="true" />{t('Waiting')}</span>;
+        if (s === 'waiting') return <span className="flex items-center gap-1 text-cl-glow text-xs"><Clock size={14} aria-hidden="true" />{t('Slowing down ({waitSeconds}s)', { waitSeconds: r.waitSeconds })}</span>;
+        if (s === 'error' || problem) return <span className="flex items-center gap-1 text-cl-flash text-xs"><AlertTriangle size={14} aria-hidden="true" />{(s === 'error' ? t('Failed') : t('Fix this'))}</span>;
         return <span className="text-cl-faint text-xs">{sizeText(r.file.size)}</span>;
     };
 
@@ -182,22 +183,19 @@ export const BulkEmojiDialog: React.FC<BulkEmojiDialogProps> = (p) => {
                     {(overIds.length > 0 || slotsAtOpen - doneCount <= 3) && !started && (
                         <div className={`text-xs rounded-lg px-3 py-2 flex flex-wrap items-center gap-2 ${overIds.length ? 'bg-cl-flash/10 text-cl-flash' : 'bg-cl-raise/40 text-cl-faint'}`} role="status">
                             <span className="min-w-0 flex-1">
-                                {overIds.length > 0
-                                    ? `Only ${slotsAtOpen} more fit ${p.slotNoun}. ${overIds.length} file${overIds.length === 1 ? ' is' : 's are'} over. Remove rows to choose which ones you want, or keep the first ${slotsAtOpen}.`
-                                    : `Room for ${slotsAtOpen} more ${p.slotNoun}.`}
+                                {(overIds.length > 0 ? t('{count, plural, one {Only {slotsAtOpen} more fit {slotNoun}. # file is over. Remove rows to choose which ones you want, or keep the first {slotsAtOpen}.} other {Only {slotsAtOpen} more fit {slotNoun}. # files are over. Remove rows to choose which ones you want, or keep the first {slotsAtOpen}.}}', { slotsAtOpen, slotNoun: p.slotNoun, count: overIds.length }) : t('Room for {slotsAtOpen} more {slotNoun}.', { slotsAtOpen, slotNoun: p.slotNoun }))}
                             </span>
-                            {overIds.length > 0 && <ClButton size="sm" variant="ghost" onClick={keepFirst}>Keep the first {slotsAtOpen}</ClButton>}
+                            {overIds.length > 0 && <ClButton size="sm" variant="ghost" onClick={keepFirst}>{t('Keep the first {slotsAtOpen}', { slotsAtOpen })}</ClButton>}
                         </div>
                     )}
-                    {clipped && <div className="text-xs text-cl-faint" role="status">Only the first {BULK_EMOJI_MAX_FILES} files are taken at a time.</div>}
+                    {clipped && <div className="text-xs text-cl-faint" role="status">{t('Only the first {BULK_EMOJI_MAX_FILES} files are taken at a time.', { BULK_EMOJI_MAX_FILES })}</div>}
                     {p.extra && !started && <div>{p.extra}</div>}
 
                     {rows.length === 0 ? (
                         <div className="text-center text-[13px] text-cl-faint py-8">
-                            Nothing left in the list. Add some pictures, or drop them here.
-                        </div>
+                            {t('Nothing left in the list. Add some pictures, or drop them here.')}</div>
                     ) : (
-                        <ul className="flex flex-col gap-1.5 overflow-y-auto pr-1 m-0 p-0 list-none !shrink min-h-[132px]" aria-label="Emojis to upload">
+                        <ul className="flex flex-col gap-1.5 overflow-y-auto pr-1 m-0 p-0 list-none !shrink min-h-[132px]" aria-label={t('Emojis to upload')}>
                             {rows.map(r => {
                                 const problem = isPendingStatus(r.status) ? problems.get(r.id) : undefined;
                                 const detail = r.status === 'error' || r.status === 'cancelled' ? r.error : problem;
@@ -217,7 +215,7 @@ export const BulkEmojiDialog: React.FC<BulkEmojiDialogProps> = (p) => {
                                                     disabled={!editable}
                                                     style={{ padding: '5px 10px', fontSize: 13, borderRadius: 10 }}
                                                     error={!!problem && !!r.name}
-                                                    aria-label={`Name for ${r.file.name}`}
+                                                    aria-label={t('Name for {fileName}', { fileName: r.file.name })}
                                                     aria-invalid={!!problem}
                                                     aria-describedby={detail ? errId : undefined}
                                                     onChange={e => patchRow(r.id, { name: sanitizeEmojiNameInput(e.target.value) })}
@@ -231,7 +229,7 @@ export const BulkEmojiDialog: React.FC<BulkEmojiDialogProps> = (p) => {
                                         <div className="shrink-0 w-[112px] flex justify-end">{statusCell(r, problem)}</div>
                                         <ClButton
                                             size="sm" variant="ghost"
-                                            ariaLabel={`Remove ${r.file.name} from the list`}
+                                            ariaLabel={t('Remove {fileName} from the list', { fileName: r.file.name })}
                                             disabled={running && !isPendingStatus(r.status)}
                                             style={{ visibility: r.status === 'done' ? 'hidden' : undefined }}
                                             onClick={() => setRows(rs => rs.filter(x => x.id !== r.id))}
@@ -247,23 +245,21 @@ export const BulkEmojiDialog: React.FC<BulkEmojiDialogProps> = (p) => {
                             <div className="h-1.5 rounded-full bg-cl-raise/60 overflow-hidden" aria-hidden="true">
                                 <div className="h-full bg-cl-lume transition-[width]" style={{ width: `${total ? (finishedCount / total) * 100 : 0}%` }} />
                             </div>
-                            <div className="text-xs text-cl-faint mt-1">{finishedCount} of {total} finished</div>
+                            <div className="text-xs text-cl-faint mt-1">{t('{finishedCount} of {total} finished', { finishedCount, total })}</div>
                         </div>
                     )}
                     {!running && started && (
                         <div className="text-[13px]" role="status" aria-live="polite">
-                            {doneCount} added{failedCount ? `, ${failedCount} failed` : ''}{rows.some(r => r.status === 'cancelled') ? `, ${rows.filter(r => r.status === 'cancelled').length} not sent` : ''}.
-                            {failedCount > 0 && ' Fix the names or just retry.'}
+                            {(failedCount ? (rows.some(r => r.status === 'cancelled') ? t('{doneCount} added, {failedCount} failed, {count} not sent.', { doneCount, failedCount, count: rows.filter(r => r.status === 'cancelled').length }) : t('{doneCount} added, {failedCount} failed.', { doneCount, failedCount })) : (rows.some(r => r.status === 'cancelled') ? t('{doneCount} added, {count} not sent.', { doneCount, count: rows.filter(r => r.status === 'cancelled').length }) : t('{doneCount} added.', { doneCount })))}{failedCount > 0 && ' ' + t('Fix the names or just retry.')}
                         </div>
                     )}
 
                     {!running && (
                         <div className="flex flex-wrap items-center gap-2">
                             <ClButton size="sm" variant="ghost" onClick={() => fileRef.current?.click()} disabled={rows.length >= BULK_EMOJI_MAX_FILES}>
-                                <Plus size={14} className="mr-1.5" aria-hidden="true" />Add more pictures
-                            </ClButton>
+                                <Plus size={14} className="mr-1.5" aria-hidden="true" />{t('Add more pictures')}</ClButton>
                             {problemRows.length > 0 && (
-                                <ClButton size="sm" variant="ghost" onClick={removeProblems}>Remove {problemRows.length} with problems</ClButton>
+                                <ClButton size="sm" variant="ghost" onClick={removeProblems}>{t('Remove {count} with problems', { count: problemRows.length })}</ClButton>
                             )}
                             <input
                                 ref={fileRef} type="file" multiple hidden tabIndex={-1}
@@ -277,8 +273,8 @@ export const BulkEmojiDialog: React.FC<BulkEmojiDialogProps> = (p) => {
             </DialogBody>
             <DialogFooter hint={hint}>
                 {running
-                    ? <ClButton variant="ghost" size="sm" onClick={stop}>Stop</ClButton>
-                    : <ClButton variant="ghost" size="sm" onClick={close}>{started ? 'Done' : 'Cancel'}</ClButton>}
+                    ? <ClButton variant="ghost" size="sm" onClick={stop}>{t('Stop')}</ClButton>
+                    : <ClButton variant="ghost" size="sm" onClick={close}>{(started ? t('Done') : t('Cancel'))}</ClButton>}
                 {!(started && !running && runnable === 0) && (
                     <ClButton size="sm" onClick={() => void start()} disabled={!canRun} loading={running}>{primaryLabel}</ClButton>
                 )}

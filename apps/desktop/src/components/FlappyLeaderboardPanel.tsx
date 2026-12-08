@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Trophy, X } from 'lucide-react';
 import { useEscape } from '../hooks/useEscape';
 import { flappyApi, type FlappyBoard, type FlappyEntry, type FlappyMe, type FlappyScope } from '../utils/flappyBest';
+import { t, tx } from '../i18n';
 
 /**
  * The Firewall game's leaderboard: a panel over the game, Friends and Global
@@ -26,8 +27,8 @@ export interface FlappyLeaderboardPanelProps {
 type Load = { status: 'loading' } | { status: 'error' } | { status: 'ok'; board: FlappyBoard };
 
 const SCOPES: Array<{ id: FlappyScope; label: string }> = [
-    { id: 'friends', label: 'Friends' },
-    { id: 'global', label: 'Global' },
+    { id: 'friends', get label() { return t('Friends'); } },
+    { id: 'global', get label() { return t('Global'); } },
 ];
 
 const tag = (e: Pick<FlappyEntry, 'username' | 'discriminator'>) =>
@@ -104,15 +105,15 @@ export const FlappyLeaderboardPanel: React.FC<FlappyLeaderboardPanelProps> = ({ 
     const youBelowCut = !!board && scope === 'global' && !!me?.global_opt_in && me.rank !== null && !board.entries.some((e) => e.is_me);
 
     return (
-        <section className="fw-lb" role="dialog" aria-label="Firewall leaderboard" data-testid="fw-leaderboard">
+        <section className="fw-lb" role="dialog" aria-label={t('Firewall leaderboard')} data-testid="fw-leaderboard">
             <header className="fw-lb-head">
-                <span className="fw-lb-title"><Trophy size={15} strokeWidth={2.4} aria-hidden="true" /> Leaderboard</span>
-                <button type="button" className="fw-close" onClick={onClose} aria-label="Close the leaderboard">
+                <span className="fw-lb-title"><Trophy size={15} strokeWidth={2.4} aria-hidden="true" /> {' '}{t('Leaderboard')}</span>
+                <button type="button" className="fw-close" onClick={onClose} aria-label={t('Close the leaderboard')}>
                     <X size={16} strokeWidth={2.4} />
                 </button>
             </header>
 
-            <div className="fw-lb-tabs" role="tablist" aria-label="Leaderboard scope" onKeyDown={onTabKey}>
+            <div className="fw-lb-tabs" role="tablist" aria-label={t('Leaderboard scope')} onKeyDown={onTabKey}>
                 {SCOPES.map((s) => (
                     <button
                         key={s.id}
@@ -132,29 +133,26 @@ export const FlappyLeaderboardPanel: React.FC<FlappyLeaderboardPanelProps> = ({ 
             </div>
 
             <div id="fw-lb-list" className="fw-lb-body" role="tabpanel" aria-labelledby={`fw-lb-tab-${scope}`} aria-busy={load.status === 'loading'}>
-                {load.status === 'loading' && <div className="fw-lb-note" role="status">Loading the leaderboard…</div>}
+                {load.status === 'loading' && <div className="fw-lb-note" role="status">{t('Loading the leaderboard…')}</div>}
 
                 {load.status === 'error' && (
                     <div className="fw-lb-note" role="alert">
-                        Couldn’t load the leaderboard.
-                        <div><button type="button" className="fw-btn" onClick={retry}>Try again</button></div>
+                        {t('Couldn’t load the leaderboard.')}<div><button type="button" className="fw-btn" onClick={retry}>{t('Try again')}</button></div>
                     </div>
                 )}
 
                 {board && board.entries.length === 0 && (
                     <div className="fw-lb-note" role="status">
-                        {scope === 'friends'
-                            ? 'None of your friends have played yet. Set the first score.'
-                            : 'Nobody has joined the global leaderboard yet. Turn it on below to be the first.'}
+                        {(scope === 'friends' ? t('None of your friends have played yet. Set the first score.') : t('Nobody has joined the global leaderboard yet. Turn it on below to be the first.'))}
                     </div>
                 )}
 
                 {board && board.entries.length > 0 && (
-                    <ol className="fw-lb-list" aria-label={scope === 'friends' ? 'Friends leaderboard' : 'Global top 100'}>
+                    <ol className="fw-lb-list" aria-label={scope === 'friends' ? t('Friends leaderboard') : t('Global top 100')}>
                         {board.entries.map((e) => (
                             <li key={`${e.rank}-${e.username}-${e.discriminator ?? 0}`} className={`fw-lb-row${e.is_me ? ' is-me' : ''}`} aria-current={e.is_me ? 'true' : undefined}>
                                 <span className="fw-lb-rank">{e.rank}</span>
-                                <span className="fw-lb-name">{tag(e)}{e.is_me && <span className="fw-lb-you">You</span>}</span>
+                                <span className="fw-lb-name">{tag(e)}{e.is_me && <span className="fw-lb-you">{t('You')}</span>}</span>
                                 <span className="fw-lb-score">{e.score}</span>
                             </li>
                         ))}
@@ -164,13 +162,13 @@ export const FlappyLeaderboardPanel: React.FC<FlappyLeaderboardPanelProps> = ({ 
                 {youBelowCut && me && (
                     <div className="fw-lb-row is-me fw-lb-below" aria-current="true">
                         <span className="fw-lb-rank">{me.rank}</span>
-                        <span className="fw-lb-name">You<span className="fw-lb-you">outside the top 100</span></span>
+                        <span className="fw-lb-name">{tx('You<span>outside the top 100</span>', undefined, { span: (chunks) => <span className="fw-lb-you">{chunks}</span> })}</span>
                         <span className="fw-lb-score">{me.best_score}</span>
                     </div>
                 )}
 
                 {board && scope === 'friends' && me && me.best_score === 0 && board.entries.length > 0 && (
-                    <div className="fw-lb-foot">Play a run to put yourself on the board.</div>
+                    <div className="fw-lb-foot">{t('Play a run to put yourself on the board.')}</div>
                 )}
             </div>
 
@@ -186,14 +184,14 @@ export const FlappyLeaderboardPanel: React.FC<FlappyLeaderboardPanelProps> = ({ 
                     data-testid="fw-optin"
                 >
                     <span className="fw-switch-knob" aria-hidden="true" />
-                    <span className="fw-switch-label">Show me on the global leaderboard</span>
+                    <span className="fw-switch-label">{t('Show me on the global leaderboard')}</span>
                 </button>
                 <div id="fw-lb-opt-help" className="fw-lb-help">
                     {optError
-                        ? 'Couldn’t save that. Try again.'
+                        ? t('Couldn’t save that. Try again.')
                         : optIn
-                            ? 'Anyone can see your name#tag and best score on the global list. Friends see you either way.'
-                            : 'Off. Only your friends see your score. Nobody appears on the global list without choosing to.'}
+                            ? t('Anyone can see your name#tag and best score on the global list. Friends see you either way.')
+                            : t('Off. Only your friends see your score. Nobody appears on the global list without choosing to.')}
                 </div>
             </div>
         </section>

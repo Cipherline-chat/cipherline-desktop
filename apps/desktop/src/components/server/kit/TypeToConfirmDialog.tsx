@@ -4,6 +4,7 @@ import { ClModal, ClButton } from '../../cl';
 import { DialogHeader, DialogBody, DialogFooter } from '../../dialog/DialogFrame';
 import { typedMatches } from './sentence';
 import '../../../styles/mod-kit.css';
+import { t, tx } from '../../../i18n';
 
 /**
  * Irreversible AND large (purge 50+ messages, ban 10+ people, delete a big word list): the person types
@@ -36,7 +37,7 @@ export const TypeToConfirmDialog: React.FC<{
             <DialogHeader tone="danger" icon={<ShieldAlert size={18} />} title={title} />
             <DialogBody>
                 <div className="mk-tc-msg">{message}</div>
-                <label className="mk-tc-label" htmlFor={id}>Type <strong className="mk-tc-expected">{expected}</strong> to confirm</label>
+                <label className="mk-tc-label" htmlFor={id}>{tx('Type <strong>{expected}</strong> to confirm', { expected }, { strong: (chunks) => <strong className="mk-tc-expected">{chunks}</strong> })}</label>
                 <input
                     id={id}
                     ref={input}
@@ -51,7 +52,7 @@ export const TypeToConfirmDialog: React.FC<{
                 />
             </DialogBody>
             <DialogFooter hint={hint}>
-                <ClButton variant="ghost" size="sm" disabled={loading} onClick={close}>Cancel</ClButton>
+                <ClButton variant="ghost" size="sm" disabled={loading} onClick={close}>{t('Cancel')}</ClButton>
                 <ClButton variant="danger" size="sm" disabled={!ok} loading={loading} onClick={onConfirm}>{confirmLabel}</ClButton>
             </DialogFooter>
         </ClModal>

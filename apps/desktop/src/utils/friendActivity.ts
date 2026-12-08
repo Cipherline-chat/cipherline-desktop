@@ -25,6 +25,7 @@
  *   - there is no "went offline" entry at all.
  */
 
+import * as i18n from '../i18n';
 export type FriendActivityKind =
     | 'online'
     | 'playing'
@@ -215,11 +216,11 @@ export function shortAgo(at: number, now: number): string {
 /** The accessible "4 minutes ago" for the same instant. */
 export function longAgo(at: number, now: number): string {
     const s = Math.max(0, Math.floor((now - at) / 1000));
-    if (s < 60) return 'just now';
+    if (s < 60) return i18n.t('just now');
     const m = Math.floor(s / 60);
-    if (m < 60) return `${m} minute${m === 1 ? '' : 's'} ago`;
+    if (m < 60) return i18n.t('{m, plural, one {# minute ago} other {# minutes ago}}', { m });
     const h = Math.floor(m / 60);
-    return `${h} hour${h === 1 ? '' : 's'} ago`;
+    return i18n.t('{h, plural, one {# hour ago} other {# hours ago}}', { h });
 }
 
 /** The verb phrase after the name: "started playing", "came online", … (new_friend reads "You and <name> …"). */
@@ -232,7 +233,7 @@ export function entryVerb(e: FriendActivityEntry): string {
         case 'status': return 'set a status';
         case 'avatar': return 'got a new profile picture';
         case 'renamed': return 'changed their username';
-        case 'high_five': return (e.count ?? 1) > 1 ? `high-fived you ×${e.count}` : 'high-fived you';
+        case 'high_five': return i18n.t('{count2, plural, one {high-fived you} other {high-fived you ×{count}}}', { count: e.count, count2: (e.count ?? 1) });
         case 'new_friend': return 'and you are now friends';
     }
 }

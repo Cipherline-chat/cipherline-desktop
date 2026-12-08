@@ -3,6 +3,7 @@ import { PhoneCall, Loader2 } from 'lucide-react';
 import { MicIcon, HeadphonesIcon } from '../icons/SlashableIcon';
 import type { CallJoinPhase } from '../../utils/callJoinFlow';
 import { joinPhaseLabel } from '../../utils/callJoinFlow';
+import { t } from '../../i18n';
 
 /**
  * The call controls while a join is still in flight (see utils/callJoinFlow.ts).
@@ -51,8 +52,8 @@ export const JoiningControlBar = ({ phase, muted, deafened, canSpeak, onToggleMu
                         data-tone={micOff ? 'off' : 'neutral'}
                         disabled={!canSpeak}
                         aria-pressed={micOff}
-                        aria-label={!canSpeak ? "You don't have permission to speak here" : micOff ? 'Unmute' : 'Mute'}
-                        title={!canSpeak ? "You don't have permission to speak here" : micOff ? 'Unmute' : 'Mute'}
+                        aria-label={!canSpeak ? t('You don\'t have permission to speak here') : micOff ? t('Unmute') : t('Mute')}
+                        title={!canSpeak ? t('You don\'t have permission to speak here') : micOff ? t('Unmute') : t('Mute')}
                         onClick={onToggleMute}
                         style={!canSpeak ? disabledTone : micOff ? offTone : neutralTone}
                     >
@@ -64,8 +65,8 @@ export const JoiningControlBar = ({ phase, muted, deafened, canSpeak, onToggleMu
                         className="cl-ctrlbtn"
                         data-tone={deafened ? 'off' : 'neutral'}
                         aria-pressed={deafened}
-                        aria-label={deafened ? 'Undeafen' : 'Deafen'}
-                        title={deafened ? 'Undeafen' : 'Deafen'}
+                        aria-label={deafened ? t('Undeafen') : t('Deafen')}
+                        title={deafened ? t('Undeafen') : t('Deafen')}
                         onClick={onToggleDeafen}
                         style={deafened ? offTone : neutralTone}
                     >
@@ -88,12 +89,12 @@ export const JoiningControlBar = ({ phase, muted, deafened, canSpeak, onToggleMu
                         className="cl-ctrlbtn cl-ctrlbtn--wide"
                         data-tone="danger"
                         onClick={onLeave}
-                        title="Leave Call"
-                        aria-label="Leave call"
+                        title={t('Leave Call')}
+                        aria-label={t('Leave call')}
                         style={{ background: 'var(--cl-flash)', color: '#fff' }}
                     >
                         <span className="cl-ico"><PhoneCall className="w-4 h-4 rotate-[135deg]" /></span>
-                        <span className="cl-ctrl-label">Leave</span>
+                        <span className="cl-ctrl-label">{t('Leave')}</span>
                     </button>
                 </div>
             </div>

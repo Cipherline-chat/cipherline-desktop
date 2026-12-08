@@ -18,6 +18,7 @@ import { fetchAppealContext, submitAppeal, type AppealContext } from '../../util
 import { readReply, sendAppeal, type KeyStore, type SendResult } from '../../utils/modAppeals/appealFlow';
 import { appealViewOf, toneOf, type AppealView } from '../../utils/modAppeals/appealView';
 import { ModStateButton, type ModTone } from './ModState';
+import * as i18n from '../../i18n';
 
 const ICON = 18;
 const toneAttr = (t: ModTone): string => (t === 'wait' ? '' : t);
@@ -45,7 +46,7 @@ export function AppealSheetView({ serverName, view, now, text, onText, busy, fai
     let icon = <LifeBuoy size={ICON} />; let title: string = copy.appealTitle(serverName);
     let body: React.ReactNode = null;
     switch (view.kind) {
-        case 'loading': icon = <Hourglass size={ICON} />; body = <div className="dlg-text" role="status">Checking…</div>; break;
+        case 'loading': icon = <Hourglass size={ICON} />; body = <div className="dlg-text" role="status">{i18n.t('Checking…')}</div>; break;
         case 'error': icon = <Clock size={ICON} />; title = copy.APPEAL_NOT_READY_TITLE; body = <div className="dlg-text" role="alert">{copy.APPEAL_LOAD_ERROR}</div>; break;
         case 'pending':
             icon = <Hourglass size={ICON} />; title = copy.APPEAL_SENT_TITLE;
@@ -69,7 +70,7 @@ export function AppealSheetView({ serverName, view, now, text, onText, busy, fai
                 <>
                     <DialogText>{view.afterRejected ? copy.APPEAL_AFTER_REJECTED : copy.APPEAL_COMPOSE_LEAD}</DialogText>
                     <div className="ms-appeal__field">
-                        <DialogField label="Your appeal" htmlFor="ms-appeal-text"
+                        <DialogField label={i18n.t('Your appeal')} htmlFor="ms-appeal-text"
                             help={<span id="ms-appeal-priv" className="ms-appeal__priv"><ShieldCheck size={14} aria-hidden="true" /> {copy.appealPrivacy(serverName)}</span>}>
                             <ClTextarea
                                 id="ms-appeal-text" ref={taRef} className="ms-appeal__ta" rows={6} value={text} placeholder={copy.APPEAL_PLACEHOLDER}
@@ -98,7 +99,7 @@ export function AppealSheetView({ serverName, view, now, text, onText, busy, fai
                         <ModStateButton primary onClick={onSend} disabled={!canSend}>{busy ? copy.APPEAL_SENDING : copy.APPEAL_SEND}</ModStateButton>
                     </>
                 ) : (
-                    <ModStateButton primary onClick={onClose}>{view.kind === 'error' ? 'Close' : 'Got it'}</ModStateButton>
+                    <ModStateButton primary onClick={onClose}>{(view.kind === 'error' ? i18n.t('Close') : i18n.t('Got it'))}</ModStateButton>
                 )}
             </DialogFooter>
         </div>

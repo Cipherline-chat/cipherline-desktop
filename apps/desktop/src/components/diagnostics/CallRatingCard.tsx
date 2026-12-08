@@ -17,6 +17,7 @@ import { dismissRatingCard, submitCallRating, useRatingCard } from '../../utils/
 import { RATING_TAGS, type CallType, type RatingTag } from '../../utils/betaDiagnostics/types';
 import './reportProblem.css';
 import './betaDiagnostics.css';
+import * as i18n from '../../i18n';
 
 /**
  * "How was that call?" — a 1-tap call rating (contract: after a call of 30 s
@@ -48,11 +49,11 @@ import './betaDiagnostics.css';
 
 export const AUTO_DISMISS_MS = 45_000;
 
-const STAR_HINT = ['', 'Bad', 'Poor', 'Okay', 'Good', 'Great'] as const;
+const STAR_HINT = ['', i18n.msg('Bad'), i18n.msg('Poor'), i18n.msg('Okay'), i18n.msg('Good'), i18n.msg('Great')] as const;
 const TAG_LABEL: Record<RatingTag, string> = {
-    echo: 'Echo', robotic: 'Robotic voice', cut_out: 'Audio cut out', one_way: 'Couldn’t hear / be heard',
-    lag: 'Delay / lag', video_frozen: 'Video froze', video_blurry: 'Video blurry', share_problem: 'Screen share issue',
-    too_quiet: 'Too quiet', too_loud: 'Too loud', other: 'Something else',
+    get echo() { return i18n.t('Echo'); }, get robotic() { return i18n.t('Robotic voice'); }, get cut_out() { return i18n.t('Audio cut out'); }, get one_way() { return i18n.t('Couldn’t hear / be heard'); },
+    get lag() { return i18n.t('Delay / lag'); }, get video_frozen() { return i18n.t('Video froze'); }, get video_blurry() { return i18n.t('Video blurry'); }, get share_problem() { return i18n.t('Screen share issue'); },
+    get too_quiet() { return i18n.t('Too quiet'); }, get too_loud() { return i18n.t('Too loud'); }, get other() { return i18n.t('Something else'); },
 };
 
 type Step = 'rate' | 'thanks' | 'offer' | 'sending' | 'done';
@@ -154,51 +155,49 @@ export const CallRatingCardView: React.FC<CallRatingCardViewProps> = ({ onSubmit
                     <div style={{ minWidth: 0 }}>
                         {step === 'offer' || step === 'sending' || (step === 'done' && outcome) ? (
                             <>
-                                <h3 id="bd-rate-title">Send a call quality report?</h3>
-                                <p id="bd-rate-desc">Sorry that call was rough. A report shares call audio, camera and screen share diagnostics from it, never message content.</p>
+                                <h3 id="bd-rate-title">{i18n.t('Send a call quality report?')}</h3>
+                                <p id="bd-rate-desc">{i18n.t('Sorry that call was rough. A report shares call audio, camera and screen share diagnostics from it, never message content.')}</p>
                             </>
                         ) : (
                             <>
-                                <h3 id="bd-rate-title">How was that call?</h3>
-                                <p id="bd-rate-desc">Your rating is sent with this call’s quality stats. Optional.</p>
+                                <h3 id="bd-rate-title">{i18n.t('How was that call?')}</h3>
+                                <p id="bd-rate-desc">{i18n.t('Your rating is sent with this call’s quality stats. Optional.')}</p>
                             </>
                         )}
                     </div>
                 </div>
 
                 {step === 'thanks' ? (
-                    <div className="bd-thanks" role="status"><Check size={16} aria-hidden /> Thanks — that helps.</div>
+                    <div className="bd-thanks" role="status"><Check size={16} aria-hidden /> {' '}{i18n.t('Thanks — that helps.')}</div>
                 ) : step === 'offer' ? (
                     <div className="rp-prompt-actions">
-                        <ClButton variant="ghost" onClick={onDismiss}>Not now</ClButton>
+                        <ClButton variant="ghost" onClick={onDismiss}>{i18n.t('Not now')}</ClButton>
                         <div ref={offerSendRef} style={{ display: 'contents' }}>
-                            <ClButton onClick={sendReports}>Send report</ClButton>
+                            <ClButton onClick={sendReports}>{i18n.t('Send report')}</ClButton>
                         </div>
                     </div>
                 ) : step === 'sending' ? (
                     <div className="bd-thanks bd-sending" role="status" aria-live="polite">
-                        {progress.waiting
-                            ? `Sent ${progress.sent} of ${progress.total}. The rest will send automatically in about a minute.`
-                            : `Sending… ${progress.sent} of ${progress.total}`}
+                        {(progress.waiting ? i18n.t('Sent {sent} of {total}. The rest will send automatically in about a minute.', { sent: progress.sent, total: progress.total }) : i18n.t('Sending… {sent} of {total}', { sent: progress.sent, total: progress.total }))}
                     </div>
                 ) : step === 'done' && outcome ? (
                     <>
                         <div className={`bd-thanks${outcome.sent < outcome.total ? ' bd-thanks-warn' : ''}`} role="status">
                             {outcome.sent === outcome.total
-                                ? <><Check size={16} aria-hidden /> Reports sent. Thank you.</>
-                                : `Sent ${outcome.sent} of ${outcome.total}. The rest couldn’t be sent right now; you can send one from Settings → Report a problem.`}
+                                ? <><Check size={16} aria-hidden /> {' '}{i18n.t('Reports sent. Thank you.')}</>
+                                : i18n.t('Sent {sent} of {total}. The rest couldn’t be sent right now; you can send one from Settings → Report a problem.', { sent: outcome.sent, total: outcome.total })}
                         </div>
                         {outcome.sent < outcome.total && (
                             <div className="rp-prompt-actions">
                                 <div ref={closeRef} style={{ display: 'contents' }}>
-                                    <ClButton variant="ghost" onClick={onDismiss}>Close</ClButton>
+                                    <ClButton variant="ghost" onClick={onDismiss}>{i18n.t('Close')}</ClButton>
                                 </div>
                             </div>
                         )}
                     </>
                 ) : (
                     <>
-                        <div className="bd-stars" role="radiogroup" aria-label="Call quality, 1 to 5 stars" onKeyDown={onStarKey}>
+                        <div className="bd-stars" role="radiogroup" aria-label={i18n.t('Call quality, 1 to 5 stars')} onKeyDown={onStarKey}>
                             {[1, 2, 3, 4, 5].map(n => (
                                 <button
                                     key={n}
@@ -206,7 +205,7 @@ export const CallRatingCardView: React.FC<CallRatingCardViewProps> = ({ onSubmit
                                     type="button"
                                     role="radio"
                                     aria-checked={rating === n}
-                                    aria-label={`${n} star${n === 1 ? '' : 's'} — ${STAR_HINT[n]}`}
+                                    aria-label={i18n.t('{n, plural, one {# star — {STAR_HINT}} other {# stars — {STAR_HINT}}}', { STAR_HINT: STAR_HINT[n], n })}
                                     tabIndex={n - 1 === tabStop ? 0 : -1}
                                     className={`bd-star${n <= rating ? ' is-on' : ''}`}
                                     onClick={() => choose(n)}
@@ -215,11 +214,11 @@ export const CallRatingCardView: React.FC<CallRatingCardViewProps> = ({ onSubmit
                                 </button>
                             ))}
                         </div>
-                        <p className="bd-star-hint" aria-hidden>{rating ? STAR_HINT[rating] : ''}</p>
+                        <p className="bd-star-hint" aria-hidden>{rating ? i18n.tDynamic(STAR_HINT[rating]) : ''}</p>
 
                         {rating > 0 && rating < 5 && (
                             <>
-                                <p className="bd-tags-label" id="bd-tags-label">What went wrong? <span style={{ fontWeight: 500 }}>(optional)</span></p>
+                                <p className="bd-tags-label" id="bd-tags-label">{i18n.tx('What went wrong? <span>(optional)</span>', undefined, { span: (chunks) => <span style={{ fontWeight: 500 }}>{chunks}</span> })}</p>
                                 <div className="bd-tags" role="group" aria-labelledby="bd-tags-label">
                                     {RATING_TAGS.map(t => (
                                         <button key={t} type="button" className="bd-tag" aria-pressed={tags.includes(t)} onClick={() => toggleTag(t)}>
@@ -231,9 +230,9 @@ export const CallRatingCardView: React.FC<CallRatingCardViewProps> = ({ onSubmit
                         )}
 
                         <div className="rp-prompt-actions">
-                            <ClButton variant="ghost" onClick={onDismiss}>Not now</ClButton>
+                            <ClButton variant="ghost" onClick={onDismiss}>{i18n.t('Not now')}</ClButton>
                             <div style={{ display: 'contents' }}>
-                                <ClButton onClick={submit} disabled={!rating}>Send</ClButton>
+                                <ClButton onClick={submit} disabled={!rating}>{i18n.t('Send')}</ClButton>
                             </div>
                         </div>
                     </>
@@ -289,8 +288,8 @@ const LiveRatingCard: React.FC<{ callSummaryId: string | null; heldSummary?: Cal
         // The card may have been closed while a rate-limit wait ran; say how it ended.
         if (!mounted.current) {
             toast.push(out.sent === out.total
-                ? { kind: 'info', title: 'Call quality reports sent', message: 'Thank you.', durationMs: 5000 }
-                : { kind: 'error', title: 'Some call reports weren’t sent', message: `Sent ${out.sent} of ${out.total}. You can send one from Settings → Report a problem.`, durationMs: 8000 });
+                ? { kind: 'info', title: i18n.t('Call quality reports sent'), message: i18n.t('Thank you.'), durationMs: 5000 }
+                : { kind: 'error', title: i18n.t('Some call reports weren’t sent'), message: i18n.t('Sent {sent} of {total}. You can send one from Settings → Report a problem.', { sent: out.sent, total: out.total }), durationMs: 8000 });
         }
         return out;
     }, [toast]);

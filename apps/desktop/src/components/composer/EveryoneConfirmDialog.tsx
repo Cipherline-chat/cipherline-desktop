@@ -17,6 +17,7 @@ import { Megaphone } from 'lucide-react';
 import { ClButton, ClModal } from '../cl';
 import { DialogHeader, DialogBody, DialogFooter, DialogText } from '../dialog/DialogFrame';
 import { everyoneConfirmCopy } from '../../utils/composerFun';
+import { t } from '../../i18n';
 
 /** Must stay under ClModal's ~260ms unmount timer (see primitives/ConfirmDialog). */
 const EXIT_MS = 200;
@@ -54,7 +55,7 @@ export const EveryoneConfirmDialog: React.FC<EveryoneConfirmDialogProps> = ({ ki
                 <DialogText>{copy.message}</DialogText>
             </DialogBody>
             <DialogFooter>
-                <ClButton variant="ghost" size="sm" onClick={() => close(onCancel)}>Cancel</ClButton>
+                <ClButton variant="ghost" size="sm" onClick={() => close(onCancel)}>{t('Cancel')}</ClButton>
                 <ClButton variant="primary" size="sm" onClick={() => close(onConfirm)}>{copy.confirmLabel}</ClButton>
             </DialogFooter>
         </ClModal>

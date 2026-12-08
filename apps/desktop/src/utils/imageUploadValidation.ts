@@ -14,6 +14,7 @@
  *   - image/heic / image/heif — Chromium support is patchy
  *   - image/avif — supported but not always rendered consistently
  */
+import { t } from '../i18n';
 export const ALLOWED_IMAGE_MIME_TYPES = [
     'image/jpeg',
     'image/png',
@@ -45,18 +46,18 @@ export interface RejectedImage {
  * sees feedback instead of a silent no-op.
  */
 export function validateImageUpload(file: File | null | undefined): ValidatedImage | RejectedImage {
-    if (!file) return { ok: false, reason: 'No file selected.' };
+    if (!file) return { ok: false, reason: t('No file selected.') };
     if (!(ALLOWED_IMAGE_MIME_TYPES as readonly string[]).includes(file.type)) {
         return {
             ok: false,
-            reason: `Unsupported file type "${file.type || 'unknown'}". Use JPG, PNG, WEBP, or GIF.`,
+            reason: t('Unsupported file type "{value}". Use JPG, PNG, WEBP, or GIF.', { value: file.type || 'unknown' }),
         };
     }
     if (file.size > IMAGE_MAX_BYTES) {
         const mb = (file.size / 1024 / 1024).toFixed(1);
         return {
             ok: false,
-            reason: `File is ${mb} MB. Maximum is ${IMAGE_MAX_BYTES / 1024 / 1024} MB.`,
+            reason: t('File is {mb} MB. Maximum is {value} MB.', { mb, value: IMAGE_MAX_BYTES / 1024 / 1024 }),
         };
     }
     return { ok: true, file };
@@ -84,18 +85,18 @@ export function validateImageUpload(file: File | null | undefined): ValidatedIma
 export const EMOJI_MAX_BYTES = 5 * 1024 * 1024;
 
 export function validateEmojiUpload(file: File | null | undefined): ValidatedImage | RejectedImage {
-    if (!file) return { ok: false, reason: 'No file selected.' };
+    if (!file) return { ok: false, reason: t('No file selected.') };
     if (!(ALLOWED_IMAGE_MIME_TYPES as readonly string[]).includes(file.type)) {
         return {
             ok: false,
-            reason: `Unsupported file type "${file.type || 'unknown'}". Use JPG, PNG, WEBP, or GIF.`,
+            reason: t('Unsupported file type "{value}". Use JPG, PNG, WEBP, or GIF.', { value: file.type || 'unknown' }),
         };
     }
     if (file.size > EMOJI_MAX_BYTES) {
         const mb = (file.size / 1024 / 1024).toFixed(1);
         return {
             ok: false,
-            reason: `File is ${mb} MB. Maximum is ${EMOJI_MAX_BYTES / 1024 / 1024} MB.`,
+            reason: t('File is {mb} MB. Maximum is {value} MB.', { mb, value: EMOJI_MAX_BYTES / 1024 / 1024 }),
         };
     }
     return { ok: true, file };

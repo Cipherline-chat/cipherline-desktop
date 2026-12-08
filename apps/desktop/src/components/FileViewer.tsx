@@ -6,7 +6,8 @@ import { sanitizeMime } from '../utils/crypto';
 import { ImageLightbox } from './ImageLightbox';
 import { GifPlayer } from './GifPlayer';
 import { ExplicitGuard } from './explicit/ExplicitMedia';
-import type { ExplicitLabel } from '@cipherline/shared';
+import type { ExplicitLabel, ParsedVoiceNote } from '@cipherline/shared';
+import VoiceNotePlayer from './voice/VoiceNotePlayer';
 import { acquireMediaThumb, peekMediaThumb, putMediaThumb, releaseMediaThumb, type MediaThumb } from '../utils/decryptedMediaCache';
 import { ClButton } from './cl';
 import { hasTransparentPixel, mayHaveAlpha, pickThumbEncoding, thumbPreservesAlpha } from '../utils/imageThumbEncoding';
@@ -17,6 +18,7 @@ import {
 import { parseDocumentPreview } from '../utils/documentPreviewHost';
 import { isExecutableFilename, safeDisplayFilename } from '../utils/fileSafety';
 import { saveReceivedFile } from './executableDownloadGuard';
+import * as i18n from '../i18n';
 
 interface FileViewerProps {
     objectUrl: string | null;
@@ -26,6 +28,19 @@ interface FileViewerProps {
     explicitLabel?: ExplicitLabel | null;
     /** Stable identity for tap-to-show (the message id). */
     explicitKey?: string | null;
+    /**
+     * A validated voice note (parseVoiceNote on the content, done by the caller): the audio route then draws
+     * the voice-note player instead of the plain audio card. Invalid / absent → the ordinary card.
+     */
+    voice?: ParsedVoiceNote | null;
+    /** The message id (one-at-a-time playback, the local "played" mark). */
+    voiceKey?: string | null;
+    /** Sent by this account. */
+    voiceOwn?: boolean;
+    /** The next consecutive voice note in this chat (auto-advance). */
+    voiceNextKey?: string | null;
+    /** Download progress (0-100) while the audio is still coming. */
+    voiceProgress?: number;
 }
 
 // ── Image thumbnail ──────────────────────────────────────────────────────────
@@ -109,7 +124,7 @@ function langLabel(mime: string, f: string) {
         ini:'INI', cfg:'Config', conf:'Config', log:'Log', txt:'Text',
     };
     if (e && map[e]) return map[e];
-    if (['dockerfile','makefile','procfile'].includes(f.toLowerCase())) return 'Config';
+    if (['dockerfile','makefile','procfile'].includes(f.toLowerCase())) return i18n.t('Config');
     if (TEXT_MIME_SET.has(mime)) {
         if (mime.includes('json'))       return 'JSON';
         if (mime.includes('yaml'))       return 'YAML';
@@ -117,7 +132,7 @@ function langLabel(mime: string, f: string) {
         if (mime.includes('typescript')) return 'TS';
         if (mime.includes('xml'))        return 'XML';
     }
-    return 'Text';
+    return i18n.t('Text');
 }
 
 // ── Constants ────────────────────────────────────────────────────────────────
@@ -168,8 +183,7 @@ function DownloadLink({ href, filename }: { href: string; filename: string }) {
                 transition: 'color 150ms, background 150ms',
             }}
             onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}>
-            <Download size={12} /> Download
-        </a>
+            <Download size={12} /> {' '}{i18n.t('Download')}</a>
     );
 }
 
@@ -223,7 +237,7 @@ function SheetTable({ rows, totalRows, totalCols }: {
                         <tr>
                             <td colSpan={colCount + (extraCols ? 1 : 0)}
                                 style={{ padding: '4px 8px', opacity: 0.3, fontSize: '0.68rem', fontStyle: 'italic' }}>
-                                … {totalRows - MAX_TABLE_ROWS} more row{totalRows - MAX_TABLE_ROWS !== 1 ? 's' : ''}
+                                … {totalRows - MAX_TABLE_ROWS} {' '}{i18n.t('{count, plural, one {more row} other {more rows}}', { count: totalRows - MAX_TABLE_ROWS })}
                             </td>
                         </tr>
                     )}
@@ -234,7 +248,7 @@ function SheetTable({ rows, totalRows, totalCols }: {
 }
 
 // ── Component ────────────────────────────────────────────────────────────────
-const FileViewer: React.FC<FileViewerProps> = ({ objectUrl, filename: rawFilename, mime: rawMime, explicitLabel = null, explicitKey = null }) => {
+const FileViewer: React.FC<FileViewerProps> = ({ objectUrl, filename: rawFilename, mime: rawMime, explicitLabel = null, explicitKey = null, voice = null, voiceKey = null, voiceOwn = false, voiceNextKey = null, voiceProgress }) => {
     // Both come from the sender's message. The content boundary refuses a
     // non-string, but a row stored before it existed must not throw here.
     // Bidi / control characters are stripped: "a\u202Etxt.exe" must not
@@ -385,7 +399,7 @@ const FileViewer: React.FC<FileViewerProps> = ({ objectUrl, filename: rawFilenam
             if (!cancelled) { setTextTruncated(blob.size > TEXT_PREVIEW_READ_BYTES); setTextContent(text); notifyLoaded(); }
         }).catch(err => {
             console.error('FileViewer: text load failed', err);
-            if (!cancelled) setPreviewError('Preview failed to load.');
+            if (!cancelled) setPreviewError(i18n.t('Preview failed to load.'));
         });
         return () => { cancelled = true; };
     }, [objectUrl, isText, isCsv]);
@@ -420,14 +434,14 @@ const FileViewer: React.FC<FileViewerProps> = ({ objectUrl, filename: rawFilenam
                 setGate({ state: 'ask', bytes: blob.size });
             } else if (!r.ok) {
                 console.warn(`FileViewer: ${docKind} preview not shown (${r.reason})`);
-                setPreviewError(r.reason === 'limits' ? 'Too large to preview.'
-                    : r.reason === 'timeout' ? 'Preview took too long.'
-                    : r.reason === 'unavailable' ? 'Preview unavailable.'
-                    : 'Preview failed to load.');
+                setPreviewError(r.reason === 'limits' ? i18n.t('Too large to preview.')
+                    : r.reason === 'timeout' ? i18n.t('Preview took too long.')
+                    : r.reason === 'unavailable' ? i18n.t('Preview unavailable.')
+                    : i18n.t('Preview failed to load.'));
             }
         })().catch(err => {
             console.error(`FileViewer: ${docKind} preview failed`, err);
-            if (!cancelled) setPreviewError('Preview failed to load.');
+            if (!cancelled) setPreviewError(i18n.t('Preview failed to load.'));
         });
         return () => { cancelled = true; };
     }, [objectUrl, docKind, forcedPreview]);
@@ -443,24 +457,42 @@ const FileViewer: React.FC<FileViewerProps> = ({ objectUrl, filename: rawFilenam
     const gateNotice = (g: PreviewGate) => (
         <div style={{ padding: '12px', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
             <span style={{ opacity: 0.55 }}>
-                {g.state === 'too_large'
-                    ? `Too large to preview (${formatPreviewBytes(g.bytes)}).`
-                    : 'Large file — not previewed automatically.'}
+                {(g.state === 'too_large' ? i18n.t('Too large to preview ({bytes}).', { bytes: formatPreviewBytes(g.bytes) }) : i18n.t('Large file — not previewed automatically.'))}
             </span>
             {g.state === 'ask' && (
                 <ClButton variant="ghost" size="sm" onClick={(e: React.MouseEvent) => { e.stopPropagation(); setForcedPreview(true); }}>
-                    Preview anyway
-                </ClButton>
+                    {i18n.t('Preview anyway')}</ClButton>
             )}
         </div>
     );
+
+    // ── Voice note ───────────────────────────────────────────────────────────
+    // Before the generic loading card: a voice note draws its bubble (the
+    // waveform is in the content) while the audio is still decrypting. A file
+    // the browser cannot decode drops to the download card like any audio.
+    if (voice && isAudio && !mediaError) {
+        return (
+            <div ref={rootRef} style={{ width: '100%', maxWidth: 360 }}>
+                <VoiceNotePlayer
+                    src={objectUrl}
+                    voice={voice}
+                    playerKey={voiceKey ?? explicitKey ?? filename}
+                    own={voiceOwn}
+                    nextKey={voiceNextKey}
+                    loadingProgress={voiceProgress}
+                    onLoaded={notifyLoaded}
+                    onMediaError={() => setMediaError(true)}
+                />
+            </div>
+        );
+    }
 
     // ── Loading ──────────────────────────────────────────────────────────────
     if (!objectUrl) {
         return (
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px', background: 'rgb(var(--cl-bright-rgb) / 0.05)', borderRadius: '12px' }}>
                 <div style={{ width: '16px', height: '16px', border: '2px solid var(--cl-border)', borderTopColor: 'var(--cl-lume)', borderRadius: '50%', animation: 'spin 1s linear infinite', flexShrink: 0 }} />
-                <span style={{ fontSize: '0.9rem', opacity: 0.7 }}>Decrypting {filename}…</span>
+                <span style={{ fontSize: '0.9rem', opacity: 0.7 }}>{i18n.t('Decrypting {filename}…', { filename })}</span>
                 <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
             </div>
         );
@@ -511,8 +543,8 @@ const FileViewer: React.FC<FileViewerProps> = ({ objectUrl, filename: rawFilenam
                             type="button"
                             onClick={handleSaveGif}
                             disabled={gifSaving || !gifBlob}
-                            title={gifSaved ? 'Remove from favorites' : 'Favorite GIF'}
-                            aria-label={gifSaved ? 'Remove from favorites' : 'Favorite GIF'}
+                            title={gifSaved ? i18n.t('Remove from favorites') : i18n.t('Favorite GIF')}
+                            aria-label={gifSaved ? i18n.t('Remove from favorites') : i18n.t('Favorite GIF')}
                             className={`gif-msg-save-btn${gifSaved ? ' saved' : ''}`}
                         >
                             <Bookmark size={13} style={{ fill: gifSaved ? 'currentColor' : 'none' }} />
@@ -621,8 +653,7 @@ const FileViewer: React.FC<FileViewerProps> = ({ objectUrl, filename: rawFilenam
                 ) : (
                     <div style={{ padding: '12px', display: 'flex', alignItems: 'center', gap: '10px' }}>
                         <ClButton variant="ghost" size="sm" onClick={(e: React.MouseEvent) => { e.stopPropagation(); setPdfOpen(true); }}>
-                            Preview PDF
-                        </ClButton>
+                            {i18n.t('Preview PDF')}</ClButton>
                     </div>
                 )}
 
@@ -647,7 +678,7 @@ const FileViewer: React.FC<FileViewerProps> = ({ objectUrl, filename: rawFilenam
                     <span style={{ fontSize: '0.8rem', fontWeight: 500, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', opacity: 0.85 }}>
                         {filename}
                     </span>
-                    <span style={badge('#1d6f42')}>Excel</span>
+                    <span style={badge('#1d6f42')}>{i18n.t('Excel')}</span>
                 </div>
 
                 {/* Sheet tabs (only if multiple sheets) */}
@@ -669,18 +700,18 @@ const FileViewer: React.FC<FileViewerProps> = ({ objectUrl, filename: rawFilenam
 
                 {excelSheets === null && gate ? gateNotice(gate) : excelSheets === null ? (
                     <div style={{ padding: '14px 12px', fontSize: '0.78rem', opacity: 0.5, color: previewError ? 'var(--cl-flash)' : undefined }}>
-                        {previewError ?? 'Loading…'}
+                        {previewError ?? i18n.t('Loading…')}
                     </div>
                 ) : rowCount === 0 ? (
-                    <div style={{ padding: '14px 12px', fontSize: '0.78rem', opacity: 0.3, fontStyle: 'italic' }}>(empty sheet)</div>
+                    <div style={{ padding: '14px 12px', fontSize: '0.78rem', opacity: 0.3, fontStyle: 'italic' }}>{i18n.t('(empty sheet)')}</div>
                 ) : (
                     <SheetTable rows={preview.slice(0, MAX_TABLE_ROWS)} totalRows={rowCount} totalCols={totalCols} />
                 )}
 
                 {excelSheets && rowCount > 0 && (
                     <div style={{ padding: '4px 12px 0', fontSize: '0.67rem', opacity: 0.3 }}>
-                        {rowCount} row{rowCount !== 1 ? 's' : ''} · {totalCols} col{totalCols !== 1 ? 's' : ''}
-                        {excelSheets.length > 1 && ` · ${excelSheets.length} sheets`}
+                        {(totalCols !== 1 ? i18n.t('{rowCount, plural, one {# row · {totalCols} cols} other {# rows · {totalCols} cols}}', { totalCols, rowCount }) : i18n.t('{rowCount, plural, one {# row · {totalCols} col} other {# rows · {totalCols} col}}', { totalCols, rowCount }))}
+                        {excelSheets.length > 1 && ' ' + i18n.t('· {count} sheets', { count: excelSheets.length })}
                     </div>
                 )}
 
@@ -704,7 +735,7 @@ const FileViewer: React.FC<FileViewerProps> = ({ objectUrl, filename: rawFilenam
                     <span style={{ fontSize: '0.8rem', fontWeight: 500, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', opacity: 0.85 }}>
                         {filename}
                     </span>
-                    <span style={badge('#2b5eb8')}>Word</span>
+                    <span style={badge('#2b5eb8')}>{i18n.t('Word')}</span>
                 </div>
 
                 <div style={{
@@ -719,8 +750,8 @@ const FileViewer: React.FC<FileViewerProps> = ({ objectUrl, filename: rawFilenam
                     {wordText === null && gate
                         ? gateNotice(gate)
                         : wordText === null
-                        ? <span style={{ opacity: 0.5, color: previewError ? 'var(--cl-flash)' : undefined }}>{previewError ?? 'Loading preview…'}</span>
-                        : preview || <span style={{ opacity: 0.3, fontStyle: 'italic' }}>(empty document)</span>
+                        ? <span style={{ opacity: 0.5, color: previewError ? 'var(--cl-flash)' : undefined }}>{previewError ?? i18n.t('Loading preview…')}</span>
+                        : preview || <span style={{ opacity: 0.3, fontStyle: 'italic' }}>{i18n.t('(empty document)')}</span>
                     }
                     {wordText !== null && isTrunc && (
                         <span style={{ opacity: 0.3, marginTop: '4px' }}>…</span>
@@ -753,17 +784,17 @@ const FileViewer: React.FC<FileViewerProps> = ({ objectUrl, filename: rawFilenam
 
                 {textContent === null ? (
                     <div style={{ padding: '14px 12px', fontSize: '0.78rem', opacity: 0.5, color: previewError ? 'var(--cl-flash)' : undefined }}>
-                        {previewError ?? 'Loading preview…'}
+                        {previewError ?? i18n.t('Loading preview…')}
                     </div>
                 ) : rowCount === 0 ? (
-                    <div style={{ padding: '14px 12px', fontSize: '0.78rem', opacity: 0.3, fontStyle: 'italic' }}>(empty file)</div>
+                    <div style={{ padding: '14px 12px', fontSize: '0.78rem', opacity: 0.3, fontStyle: 'italic' }}>{i18n.t('(empty file)')}</div>
                 ) : (
                     <SheetTable rows={(csv?.rows ?? []).slice(0, MAX_TABLE_ROWS)} totalRows={rowCount} totalCols={totalCols} />
                 )}
 
                 {textContent !== null && rowCount > 0 && (
                     <div style={{ padding: '4px 12px 0', fontSize: '0.67rem', opacity: 0.3 }}>
-                        {rowCount}{more} row{rowCount !== 1 || more ? 's' : ''} · {totalCols} col{totalCols !== 1 ? 's' : ''}
+                        {(rowCount !== 1 || more ? i18n.t('{totalCols, plural, one {{rowCount}{more} rows · # col} other {{rowCount}{more} rows · # cols}}', { rowCount, more, totalCols }) : i18n.t('{totalCols, plural, one {{rowCount}{more} row · # col} other {{rowCount}{more} row · # cols}}', { rowCount, more, totalCols }))}
                     </div>
                 )}
 
@@ -803,8 +834,8 @@ const FileViewer: React.FC<FileViewerProps> = ({ objectUrl, filename: rawFilenam
                     justifyContent: textContent === null ? 'center' : undefined,
                 }}>
                     {textContent === null
-                        ? <span style={{ opacity: 0.5, fontFamily: 'sans-serif', color: previewError ? 'var(--cl-flash)' : undefined }}>{previewError ?? 'Loading preview…'}</span>
-                        : preview || <span style={{ opacity: 0.3, fontStyle: 'italic' }}>(empty file)</span>
+                        ? <span style={{ opacity: 0.5, fontFamily: 'sans-serif', color: previewError ? 'var(--cl-flash)' : undefined }}>{previewError ?? i18n.t('Loading preview…')}</span>
+                        : preview || <span style={{ opacity: 0.3, fontStyle: 'italic' }}>{i18n.t('(empty file)')}</span>
                     }
                     {textContent !== null && isTrunc && (
                         <span style={{ opacity: 0.3, marginTop: '4px' }}>…</span>
@@ -827,7 +858,7 @@ const FileViewer: React.FC<FileViewerProps> = ({ objectUrl, filename: rawFilenam
                 {/* When we got here because playback failed, say so — otherwise
                     a video silently rendering as a file row looks like a bug. */}
                 <span style={{ fontSize: '0.75rem', opacity: 0.5 }}>
-                    {mediaError ? "Can't play this format here — download to watch" : mime}
+                    {mediaError ? i18n.t('Can\'t play this format here — download to watch') : mime}
                 </span>
             </div>
             <a href={objectUrl} download={filename}

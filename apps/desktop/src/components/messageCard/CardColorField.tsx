@@ -10,9 +10,12 @@ import { ClSlider } from '../ClSlider';
 import { ColourSwatchButton } from '../settings/ui/ColourPicker';
 import { DESKTOP_CARD_THEME } from '../../utils/cardStyle/cardStyleReact';
 import { joinCardColor, splitCardColor } from '../../utils/cardStyle/cardColorParts';
+import * as i18n from '../../i18n';
 
+// The `muted` token is labelled "Subtle": the bare "Muted" id means the mute STATE
+// (notification level, muted-channel glyph), and one id can't carry both senses.
 const TOKEN_LABEL: Record<CardThemeToken, string> = {
-    accent: 'Accent', success: 'Success', warning: 'Warning', danger: 'Danger', info: 'Info', muted: 'Muted',
+    get accent() { return i18n.t('Accent'); }, get success() { return i18n.t('Success'); }, get warning() { return i18n.t('Warning'); }, get danger() { return i18n.t('Danger'); }, get info() { return i18n.t('Info'); }, get muted() { return i18n.t('Subtle'); },
 };
 
 export interface CardColorFieldProps {
@@ -35,15 +38,15 @@ export const CardColorField: React.FC<CardColorFieldProps> = ({ label, value, on
                         className="cse-token"
                         data-token={t}
                         aria-pressed={token === t}
-                        aria-label={`${label}: theme ${TOKEN_LABEL[t]}`}
-                        title={`${TOKEN_LABEL[t]} (theme colour: adapts to the reader's theme)`}
+                        aria-label={i18n.t('{label}: theme {TOKEN_LABEL}', { label, TOKEN_LABEL: TOKEN_LABEL[t] })}
+                        title={i18n.t('{TOKEN_LABEL} (theme colour: adapts to the reader\'s theme)', { TOKEN_LABEL: TOKEN_LABEL[t] })}
                         style={{ background: DESKTOP_CARD_THEME.tokens[t] }}
                         onClick={() => onChange(joinCardColor(t, hex, alpha))}
                     />
                 ))}
                 <span className="cse-color-sep" aria-hidden="true" />
                 <ColourSwatchButton
-                    label={`${label}: custom colour`}
+                    label={i18n.t('{label}: custom colour', { label })}
                     value={hex}
                     size={22}
                     className={token ? undefined : 'cse-custom-on'}
@@ -59,7 +62,7 @@ export const CardColorField: React.FC<CardColorFieldProps> = ({ label, value, on
                     step={1}
                     onChange={(a) => onChange(joinCardColor(token, hex, a))}
                     formatLabel={(a) => `${Math.round(a)}%`}
-                    ariaLabel={`${label} opacity`}
+                    ariaLabel={i18n.t('{label} opacity', { label })}
                     resetValue={100}
                     className="cse-slider"
                 />

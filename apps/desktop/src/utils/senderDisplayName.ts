@@ -17,6 +17,7 @@
  */
 import type { ImportMark } from '@cipherline/shared';
 import { importedNameOf, verifiedBlockOf } from './importedAuthor';
+import { t } from '../i18n';
 
 export interface SenderNameContext {
     inServerChannel: boolean;
@@ -46,10 +47,10 @@ export function senderDisplayName(
     // A claimed imported author (phase 3 seam; never set in phase 2) is named
     // as the claimant's account, only on a verified imported row.
     const claimed = verifiedBlockOf(m) ? (m.import_mark?.claimed_user_id ?? null) : null;
-    if (claimed) return (ctx.inServerChannel && ctx.nicknames?.[claimed]) || ctx.userIdToUsername[claimed] || 'Unknown User';
+    if (claimed) return (ctx.inServerChannel && ctx.nicknames?.[claimed]) || ctx.userIdToUsername[claimed] || t('Unknown User');
     const uid = m.sender_user_id || null;
     return (ctx.inServerChannel && uid && ctx.nicknames?.[uid])
         || (uid ? ctx.userIdToUsername[uid] : null)
         || (uid ? null : ctx.deviceToUsername[m.sender_device_id ?? ''])
-        || (isOwnMessage(m, ctx) ? (ctx.myUsername ?? 'You') : 'Unknown User');
+        || (isOwnMessage(m, ctx) ? (ctx.myUsername ?? t('You')) : t('Unknown User'));
 }

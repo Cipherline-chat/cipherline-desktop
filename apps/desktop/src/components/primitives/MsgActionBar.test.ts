@@ -20,7 +20,6 @@
  * Section 2 has NEGATIVE CONTROLS: the same analyzer is run over deliberately
  * broken copies of the stylesheet and must report violations.
  */
-import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import React from 'react';
@@ -28,10 +27,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect } from 'vitest';
 import { MsgActionBar, MSG_ACTION_BAR_CLASS } from './MsgActionBar';
 import { MsgBarBtn } from './MsgBarBtn';
+import { readEn } from '../../test-support/enSource';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const css = readFileSync(join(here, '..', '..', 'index.css'), 'utf8');
-const chatPane = readFileSync(join(here, '..', 'ChatPane.tsx'), 'utf8');
+const css = readEn(join(here, '..', '..', 'index.css'));
+const chatPane = readEn(join(here, '..', 'ChatPane.tsx'));
 
 // ── 1. component ─────────────────────────────────────────────────────────────
 describe('MsgActionBar markup', () => {

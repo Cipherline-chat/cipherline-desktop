@@ -1,11 +1,14 @@
 /**
- * layoutDrop — pure drop planning for the channel list's channels, dividers
- * and sub-categories (category headers still reorder through
- * /categories/reorder). Split out of ServerChannelList so every rule is
- * unit-tested without simulating dnd-kit pointer gestures.
+ * layoutDrop — pure drop planning for the channel list's channels, dividers,
+ * sub-categories AND top-level category headers. Split out of
+ * ServerChannelList so every rule is unit-tested without simulating dnd-kit
+ * pointer gestures.
  *
  * The list is a set of CONTAINERS, each an ordered list of item keys:
- *   ''          the top of the list (uncategorized channels + dividers)
+ *   ''          the TOP LEVEL: uncategorized channels + dividers and the
+ *               top-level categories (`cat:<id>`), in display order - an
+ *               uncategorized item may sit above, between or below the
+ *               categories (owner, 2026-12-05)
  *   <catId>     a top-level category (channels, dividers, sub-categories)
  *   <subId>     a sub-category (channels, dividers)
  *
@@ -17,11 +20,23 @@
  */
 
 import { closestCenter, pointerWithin, type CollisionDetection } from '@dnd-kit/core';
+import { topLevelPositions } from '@cipherline/shared';
 import { UNCATEGORIZED_END_ID } from './channelDrop';
 import { itemKey, parseItemKey, type ChannelTree } from './channelTree';
 
 export type LayoutOrder = Record<string, string[]>;
-export type DropPlace = 'before' | 'after';
+/**
+ * Where on the drop target the dragged item is: its top or bottom half.
+ * Over a top-level category section, 'before' means the strip at the top of
+ * its header (land ABOVE the category, at the top level) and 'into' (or
+ * 'after') means inside it, at its end.
+ */
+export type DropPlace = 'before' | 'after' | 'into';
+
+/** Sentinel droppable after the last category: the very end of the list. */
+export const LIST_END_ID = 'list-end';
+
+const isCatKey = (k: string) => k.startsWith('cat:');
 
 /** Container key of the top of the list. */
 export const TOP = '';
@@ -30,7 +45,12 @@ export const TOP = '';
  *  (ids starting `pending:`) are not real yet and are left out. */
 export function layoutOrderFromTree(tree: ChannelTree): LayoutOrder {
     const real = (id: string) => !id.startsWith('pending:');
-    const order: LayoutOrder = { [TOP]: tree.top.filter(i => real(i.id)).map(i => i.key) };
+    const order: LayoutOrder = {
+        [TOP]: [
+            ...tree.top.filter(i => real(i.id)).map(i => i.key),
+            ...tree.categories.flatMap(c => [`cat:${c.category.category_id}`, ...c.after.filter(i => real(i.id)).map(i => i.key)]),
+        ],
+    };
     for (const c of tree.categories) {
         order[c.category.category_id] = c.items.filter(i => real(i.id)).map(i => i.key);
         for (const it of c.items) {
@@ -49,14 +69,26 @@ export interface LayoutDropPlan {
     order: LayoutOrder;
     /** Containers whose order changed (source and/or target) - the PATCH body. */
     changed: string[];
+    /**
+     * The top container's write lists the top-level categories (kind
+     * 'category'): an uncategorized item sits among them. When false, the top
+     * is written as plain items, and a category-only move can go through
+     * PATCH .../categories/reorder (what every API version understands).
+     */
+    includeTopCategories: boolean;
 }
 
 /**
- * What dropping `activeKey` (`ch:` / `div:` / `sub:`) on `overId` does.
+ * What dropping `activeKey` (`ch:` / `div:` / `sub:`, or `cat:` for a
+ * top-level category) on `overId` does.
  *
  * Targets:
- *   - UNCATEGORIZED_END_ID          end of the top of the list
- *   - `cat:<id>` (category section) end of that category
+ *   - UNCATEGORIZED_END_ID          end of the items above the first category
+ *   - LIST_END_ID                   the very end of the list (top level)
+ *   - `cat:<id>` (category section) end of that category; for a channel or
+ *     divider in the top strip of its header (`place` 'before'), just above
+ *     that category at the top level; for a category, sortable semantics
+ *   - a category (`cat:`) only ever moves within the top level
  *   - `sub:<id>` for a channel/divider: INTO that sub-category - its start
  *     when the pointer is in the top half (`place` 'before'), else its end
  *   - any item in the same container: sortable semantics (takes its index)
@@ -109,8 +141,9 @@ export function decideLayoutDrop(
     topLevelCategoryIds: ReadonlySet<string>,
 ): LayoutDropVerdict {
     const NOOP: LayoutDropVerdict = { kind: 'noop' };
-    const active = parseItemKey(activeKey);
-    if (!active) return NOOP;
+    const activeIsCat = isCatKey(activeKey);
+    const active = activeIsCat ? null : parseItemKey(activeKey);
+    if (!active && !activeIsCat) return NOOP;
     const source = containerOf(start, activeKey);
     if (source === null) return NOOP;
     if (overId === activeKey) return NOOP;
@@ -118,15 +151,27 @@ export function decideLayoutDrop(
     let target: string | null = null;
     let overKey: string | null = null; // the item to land next to, if any
     let atStart = false;
+    /** Insert at the end of the items above the first category (top level). */
+    let beforeCategories = false;
 
     if (overId === UNCATEGORIZED_END_ID) {
         target = TOP;
-    } else if (overId.startsWith('cat:')) {
-        target = overId.slice(4);
+        beforeCategories = true;
+    } else if (overId === LIST_END_ID) {
+        target = TOP;
+    } else if (isCatKey(overId)) {
+        if (activeIsCat || (place === 'before' && active?.kind !== 'subcategory')) {
+            // A category over a category: reorder. A channel / divider over the
+            // top strip of a category header: just above that category.
+            target = TOP;
+            overKey = overId;
+        } else {
+            target = overId.slice(4);
+        }
     } else {
         const over = parseItemKey(overId);
         if (!over) return NOOP;
-        if (over.kind === 'subcategory' && active.kind !== 'subcategory') {
+        if (over.kind === 'subcategory' && active?.kind !== 'subcategory' && !activeIsCat) {
             target = over.id;
             atStart = place === 'before';
         } else {
@@ -136,7 +181,10 @@ export function decideLayoutDrop(
     }
     if (target === null || !(target in start)) return NOOP;
 
-    if (active.kind === 'subcategory') {
+    if (activeIsCat) {
+        // A top-level category only moves within the top level.
+        if (target !== TOP) return NOOP;
+    } else if (active!.kind === 'subcategory') {
         // The top of the list: a sub-category cannot be an orphan there.
         if (target === TOP) return { kind: 'refused', reason: 'orphan-subcategory' };
         // Over something INSIDE a sub-category: land beside that sub-category.
@@ -147,13 +195,14 @@ export function decideLayoutDrop(
             atStart = false;
         }
         if (target === null || !topLevelCategoryIds.has(target)) return NOOP;
-        if (target === active.id || overKey === activeKey) return NOOP;
+        if (target === active!.id || overKey === activeKey) return NOOP;
     }
 
     const next: LayoutOrder = { ...start };
     const without = (c: string) => next[c].filter(k => k !== activeKey);
+    const side: 'before' | 'after' = place === 'before' ? 'before' : 'after';
 
-    if (target === source && overKey) {
+    if (target === source && overKey && !(isCatKey(overKey) && !activeIsCat)) {
         // Same container: ordinary sortable move.
         const list = next[source].slice();
         const from = list.indexOf(activeKey);
@@ -166,7 +215,12 @@ export function decideLayoutDrop(
         let index: number;
         if (overKey) {
             const at = list.indexOf(overKey);
-            index = at < 0 ? list.length : at + (place === 'after' ? 1 : 0);
+            // Over a category header's top strip: always just above it.
+            const s2 = isCatKey(overKey) && !activeIsCat ? 'before' : side;
+            index = at < 0 ? list.length : at + (s2 === 'after' ? 1 : 0);
+        } else if (beforeCategories) {
+            const firstCat = list.findIndex(isCatKey);
+            index = firstCat < 0 ? list.length : firstCat;
         } else {
             index = atStart ? 0 : list.length;
         }
@@ -177,30 +231,73 @@ export function decideLayoutDrop(
 
     const changed = [...new Set([source, target])].filter(c => next[c].join('|') !== start[c].join('|'));
     if (changed.length === 0) return NOOP;
-    return { kind: 'move', plan: { order: next, changed } };
+    return { kind: 'move', plan: { order: next, changed, includeTopCategories: topNeedsCategories(next[TOP] ?? [], start[TOP] ?? [], activeIsCat) } };
+}
+
+/** Does this top-level order have an uncategorized item below a category? */
+export function hasItemsAmongCategories(top: string[]): boolean {
+    const first = top.findIndex(isCatKey);
+    return first >= 0 && top.slice(first).some(k => !isCatKey(k));
+}
+
+/**
+ * Must the top container's write list the categories? Only when an item sits
+ * among them (before or after the move) or a category itself moved. A plain
+ * top-of-list reorder stays the request every API version understands.
+ */
+function topNeedsCategories(next: string[], start: string[], activeIsCat: boolean): boolean {
+    if (hasItemsAmongCategories(next)) return true;
+    return activeIsCat && hasItemsAmongCategories(start);
 }
 
 /** The PATCH /servers/:sid/channel-layout body for the changed containers. */
 export function layoutPatchBody(plan: LayoutDropPlan): {
     containers: Array<{ parent_category_id: string | null; items: Array<{ kind: string; id: string }> }>;
 } {
+    const asItem = (k: string) => (isCatKey(k) ? { kind: 'category', id: k.slice(4) } : (() => {
+        const p = parseItemKey(k)!;
+        return { kind: p.kind as string, id: p.id };
+    })());
     return {
         containers: plan.changed.map(c => ({
             parent_category_id: c === TOP ? null : c,
-            items: plan.order[c].map(k => parseItemKey(k)!).map(p => ({ kind: p.kind, id: p.id })),
+            items: plan.order[c]
+                .filter(k => !(c === TOP && isCatKey(k) && !plan.includeTopCategories))
+                .map(asItem),
         })),
     };
+}
+
+/** The new top-level category order, if the plan changed it (for PATCH .../categories/reorder). */
+export function topCategoryOrder(plan: LayoutDropPlan): string[] | null {
+    if (!plan.changed.includes(TOP)) return null;
+    return plan.order[TOP].filter(isCatKey).map(k => k.slice(4));
 }
 
 /**
  * Apply a plan to the local rows (optimistic): every item in a changed
  * container gets its new container and `(i + 1) * 1000` - exactly what the
- * server will write (channel-layout.ts planLayoutWrites).
+ * server will write (channel-layout.ts planLayoutWrites). The top level, when
+ * it lists categories, is numbered with the shared `topLevelPositions`, and
+ * its `cat:` keys get the categories' new positions.
  */
 export function applyPlanPositions(plan: LayoutDropPlan): Map<string, { parent: string | null; position: number }> {
     const out = new Map<string, { parent: string | null; position: number }>();
     for (const c of plan.changed) {
-        plan.order[c].forEach((k, i) => out.set(k, { parent: c === TOP ? null : c, position: (i + 1) * 1000 }));
+        if (c === TOP) {
+            if (plan.includeTopCategories) {
+                const keys = plan.order[TOP];
+                const pos = topLevelPositions(keys.map(isCatKey));
+                keys.forEach((k, i) => out.set(k, { parent: null, position: pos[i] }));
+            } else {
+                const keys = plan.order[TOP];
+                // Plain top-of-list write: items only (a category-only move is
+                // numbered by the caller, as PATCH .../categories/reorder does).
+                keys.filter(k => !isCatKey(k)).forEach((k, i) => out.set(k, { parent: null, position: (i + 1) * 1000 }));
+            }
+            continue;
+        }
+        plan.order[c].forEach((k, i) => out.set(k, { parent: c, position: (i + 1) * 1000 }));
     }
     return out;
 }
@@ -210,7 +307,7 @@ export function applyPlanPositions(plan: LayoutDropPlan): Map<string, { parent: 
 /** Most specific first: a row, then a sub-category block, then a category section. */
 const specificity = (id: string): number =>
     id.startsWith('ch:') || id.startsWith('div:') ? 0
-        : id === UNCATEGORIZED_END_ID ? 0
+        : id === UNCATEGORIZED_END_ID || id === LIST_END_ID ? 0
             : id.startsWith('sub:') ? 1
                 : id.startsWith('cat:') ? 2 : 3;
 
@@ -228,12 +325,21 @@ const specificity = (id: string): number =>
  *   - pointer in a gap between droppables: nearest row / sub-category /
  *     sentinel by centre, never a whole category section.
  */
-export const layoutCollisionDetection: CollisionDetection = (args) => {
+export const layoutCollisionDetection: CollisionDetection = (args) => makeLayoutCollisionDetection(() => false)(args);
+
+/**
+ * `layoutCollisionDetection`, where a dragged CATEGORY may also land next to
+ * an uncategorized item of the top level (`isTopLevelItem`) or on the
+ * end-of-list zones: categories and top-level items share one order.
+ */
+export const makeLayoutCollisionDetection = (isTopLevelItem: (id: string) => boolean): CollisionDetection => (args) => {
     const activeId = String(args.active.id);
     const only = (keep: (id: string) => boolean) => ({
         ...args, droppableContainers: args.droppableContainers.filter(c => keep(String(c.id))),
     });
-    if (activeId.startsWith('cat:')) return closestCenter(only(id => id.startsWith('cat:')));
+    if (activeId.startsWith('cat:')) {
+        return closestCenter(only(id => id.startsWith('cat:') || isTopLevelItem(id) || id === UNCATEGORIZED_END_ID || id === LIST_END_ID));
+    }
     const within = pointerWithin(args);
     if (within.length) {
         const best = [...within].sort((a, b) => specificity(String(a.id)) - specificity(String(b.id)))[0];

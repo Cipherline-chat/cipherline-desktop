@@ -90,6 +90,16 @@ describe('auto-send policy', () => {
         expect(planAutoSend({ enabled: true, signedIn: true, pending: [old], log: [], now: NOW, currentVersion: '0.0.0' }).send.map(p => p.signature)).toEqual(['old']);
         expect(planAutoSend({ enabled: true, signedIn: true, pending: [old], log: [], now: NOW }).send.map(p => p.signature)).toEqual(['old']);
     });
+    it('does not auto-send a recovered GPU context-loss restart (exit 34); clears it quietly (reports 2da5d93c / 0d850afc)', () => {
+        const gpu34 = (signature: string, handled?: string, exit_code = 34) => ({ signature, ...(handled ? { handled } : {}), crash: { kind: 'child_process_gone', process_type: 'GPU', exit_code } });
+        const pend = [gpu34('rec', 'recovered'), gpu34('nocall', 'not_in_call'), gpu34('prompted', 'restart_prompted'), gpu34('unhandled'), gpu34('other', 'recovered', -1073741819),
+            { signature: 'renderer', handled: 'recovered', crash: { kind: 'renderer_gone', process_type: 'renderer', exit_code: 34 } }];
+        const plan = planAutoSend({ enabled: true, signedIn: true, pending: pend, log: [], now: 1_000 * 3_600_000, currentVersion: '0.1.11' });
+        expect(plan.quiet.map(p => p.signature).sort()).toEqual(['nocall', 'rec']);
+        // Everything else still goes (cap is 3, newest first): the quiet ones do not eat the daily budget.
+        expect(plan.send.map(p => p.signature)).toEqual(['renderer', 'other', 'unhandled']);
+        expect(plan.deferred.map(p => p.signature)).toEqual(['prompted']);
+    });
     const pending = (sigs: string[]) => sigs.map(signature => ({ signature }));
     const NOW = 1_000 * H;
 

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 import { ClButton } from './ClButton';
 import { restartApp } from '../utils/restartApp';
+import * as i18n from '../i18n';
 
 interface Props {
     /** Carry on without this device's stored data for this session. */
@@ -103,17 +104,15 @@ const StorageReadFailedScreen: React.FC<Props> = ({ onContinue, code }) => {
                         <AlertTriangle style={{ width: 28, height: 28, color: 'var(--cl-glow-text)' }} />
                     </div>
                     <h1 style={{ fontSize: 20, fontWeight: 800, color: 'var(--cl-text)', marginBottom: 8 }}>
-                        Couldn’t read your data on this device
-                    </h1>
+                        {i18n.t('Couldn’t read your data on this device')}</h1>
                     <p style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--cl-faint)' }}>
-                        Nothing was deleted. Restarting Cipherline is usually all it takes.
-                    </p>
+                        {i18n.t('Nothing was deleted. Restarting Cipherline is usually all it takes.')}</p>
                     {code && (
                         <p
                             className="font-mono"
                             style={{ fontSize: 11, color: 'var(--cl-faint)', marginTop: 8, userSelect: 'text', overflowWrap: 'anywhere' }}
                         >
-                            Code: {code}
+                            {i18n.t('Code: {code}', { code })}
                         </p>
                     )}
                 </div>
@@ -125,16 +124,14 @@ const StorageReadFailedScreen: React.FC<Props> = ({ onContinue, code }) => {
                     }}
                 >
                     <ClButton fullWidth onClick={retry} disabled={restarting}>
-                        {restarting ? <Loader2 className="animate-spin" style={{ width: 16, height: 16 }} aria-label="Restarting" /> : 'Restart and try again'}
+                        {restarting ? <Loader2 className="animate-spin" style={{ width: 16, height: 16 }} aria-label={i18n.t('Restarting')} /> : i18n.t('Restart and try again')}
                     </ClButton>
                     <p style={{ fontSize: 12, color: 'var(--cl-faint)', marginTop: 8, textAlign: 'center' }}>
-                        Cipherline closes and opens again to read your data afresh.
-                    </p>
+                        {i18n.t('Cipherline closes and opens again to read your data afresh.')}</p>
 
                     <div style={{ marginTop: 16 }}>
                         <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--cl-muted)', marginBottom: 6 }}>
-                            If it keeps happening
-                        </div>
+                            {i18n.t('If it keeps happening')}</div>
                         <ol style={{ margin: 0, paddingLeft: 18, fontSize: 12, lineHeight: 1.5, color: 'var(--cl-faint)', listStyle: 'decimal' }}>
                             {tips.map(t => (
                                 <li key={t} style={{ marginBottom: 4, overflowWrap: 'anywhere' }}>{t}</li>
@@ -145,12 +142,9 @@ const StorageReadFailedScreen: React.FC<Props> = ({ onContinue, code }) => {
                     <div style={{ height: 1, background: 'var(--cl-border)', margin: '16px 0 14px' }} />
 
                     <p style={{ fontSize: 12, color: 'var(--cl-faint)', marginBottom: 10, lineHeight: 1.5 }}>
-                        If you continue, you’ll need to sign in, your history won’t show, and nothing you
-                        change will be saved on this device. Your stored data stays as it is for next time.
-                    </p>
+                        {i18n.t('If you continue, you’ll need to sign in, your history won’t show, and nothing you change will be saved on this device. Your stored data stays as it is for next time.')}</p>
                     <ClButton fullWidth variant="ghost" onClick={onContinue}>
-                        Continue anyway
-                    </ClButton>
+                        {i18n.t('Continue anyway')}</ClButton>
                 </div>
             </div>
         </div>

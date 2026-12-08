@@ -4,6 +4,7 @@ import { StatusLine } from '../StatusLine';
 import { STATUS_CONFIG } from '../../hooks/useUserStatus';
 import { statusDotFill } from '../../utils/userStatusModel';
 import type { FriendStatusEntry } from '../../hooks/useUserStatus';
+import { t } from '../../i18n';
 
 /** The presence line + custom status shown under a name on the profile card (the game is the activity row below it). */
 export const ProfilePresence: React.FC<{
@@ -21,7 +22,7 @@ export const ProfilePresence: React.FC<{
                     <>
                         <span className="pcd-status-dot" style={{ background: statusDotFill(entry.status, cfg.color) }} aria-hidden="true" />
                         <b style={{ color: cfg.color }}>{cfg.label}</b>
-                        {onMobile && <span>· on mobile</span>}
+                        {onMobile && <span>{t('· on mobile')}</span>}
                     </>
                 )}
             </span>
@@ -37,7 +38,7 @@ export const ProfilePresence: React.FC<{
 export const ProfileAvatarBadge: React.FC<{ entry: FriendStatusEntry; onMobile: boolean }> = ({ entry, onMobile }) => {
     const cfg = STATUS_CONFIG[entry.status] ?? STATUS_CONFIG.offline;
     return onMobile ? (
-        <span className="pcd-mobile" title={`${cfg.label} · on mobile`}>
+        <span className="pcd-mobile" title={t('{cfgLabel} · on mobile', { cfgLabel: cfg.label })}>
             <MobileStatusGlyph status={entry.status} size={16} />
         </span>
     ) : (

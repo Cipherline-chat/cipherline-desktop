@@ -5,17 +5,22 @@
  *
  * Shape (see @cipherline/shared channel-layout.ts for the server side):
  *
- *   top        uncategorized channels + top-of-list dividers
+ *   top        uncategorized channels + top-of-list dividers drawn ABOVE
+ *              the first category
  *   categories each TOP-LEVEL text category, with its items:
  *                channels, dividers and SUB-CATEGORIES (one level), all in
- *                one order; a sub-category holds channels + dividers.
+ *                one order; a sub-category holds channels + dividers;
+ *              and `after`: uncategorized channels + dividers drawn right
+ *                after that category (below / between categories - the
+ *                shared TOP_BAND_BASE "category band", owner 2026-12-05).
  *
  * Every container's items are sorted with the shared `compareLayoutItems`, so
  * the order here is the server's order, tie-breaks included.
  */
 
-import { compareLayoutItems, isLabelDividerStyle, type LayoutItemKind } from '@cipherline/shared';
+import { compareLayoutItems, isLabelDividerStyle, mergeTopLevel, type LayoutItemKind } from '@cipherline/shared';
 import type { ChannelInfo, CategoryInfo, DividerInfo } from '../../hooks/useServers';
+import { t } from '../../i18n';
 
 export interface TreeChannel { kind: 'channel'; key: string; id: string; position: number; channel: ChannelInfo }
 export interface TreeDivider { kind: 'divider'; key: string; id: string; position: number; divider: DividerInfo }
@@ -26,7 +31,12 @@ export interface TreeSub {
     items: TreeLeaf[];
 }
 export type TreeItem = TreeLeaf | TreeSub;
-export interface TreeCategory { category: CategoryInfo; items: TreeItem[] }
+export interface TreeCategory {
+    category: CategoryInfo;
+    items: TreeItem[];
+    /** Uncategorized channels / dividers drawn straight after this category (top level, not inside it). */
+    after: TreeLeaf[];
+}
 export interface ChannelTree { top: TreeLeaf[]; categories: TreeCategory[] }
 
 /** dnd-kit / anchor ids for list items. `cat:` stays the top-level category section. */
@@ -84,16 +94,33 @@ export function buildChannelTree(
         items: [...(leaves.get(sub.category_id) ?? [])].sort(byLayout) as TreeLeaf[],
     });
 
-    return {
-        top: [...(leaves.get(null) ?? [])].sort(byLayout) as TreeLeaf[],
-        categories: tops.map(cat => ({
+    // The top level: items above the first category, then each category
+    // followed by the items placed after it (@cipherline/shared mergeTopLevel).
+    const merged = mergeTopLevel(leaves.get(null) ?? [], tops.map(c => ({ id: c.category_id, position: c.position, cat: c })));
+    const top: TreeLeaf[] = [];
+    const categoriesOut: TreeCategory[] = [];
+    for (const e of merged) {
+        if (e.type === 'leaf') {
+            if (categoriesOut.length) categoriesOut[categoriesOut.length - 1].after.push(e.item);
+            else top.push(e.item);
+            continue;
+        }
+        const cat = e.item.cat;
+        categoriesOut.push({
             category: cat,
             items: [
                 ...(leaves.get(cat.category_id) ?? []),
                 ...subs.filter(s => s.parent_category_id === cat.category_id).map(subItems),
             ].sort(byLayout),
-        })),
-    };
+            after: [],
+        });
+    }
+    return { top, categories: categoriesOut };
+}
+
+/** Every uncategorized (top-level) leaf, in display order: above, then between / below the categories. */
+export function topLevelLeaves(tree: ChannelTree): TreeLeaf[] {
+    return [...tree.top, ...tree.categories.flatMap(c => c.after)];
 }
 
 /** Every channel in a list of items, sub-categories included, in display order. */
@@ -134,11 +161,11 @@ export function dividerVisibility(tree: ChannelTree): { shown: Set<string>; fade
         }
     };
     walk(tree.top);
-    for (const c of tree.categories) walk(c.items);
+    for (const c of tree.categories) { walk(c.items); walk(c.after); }
     return { shown, faded: new Set<string>() };
 }
 
 /** Screen-reader text for a divider: a separator, labelled when it has words. */
 export function dividerAriaLabel(d: Pick<DividerInfo, 'style' | 'label'>): string {
-    return isLabelDividerStyle(d.style) && d.label ? `Section: ${d.label}` : 'Divider';
+    return isLabelDividerStyle(d.style) && d.label ? t('Section: {dLabel}', { dLabel: d.label }) : t('Divider');
 }

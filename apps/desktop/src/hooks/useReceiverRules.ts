@@ -83,6 +83,31 @@ export function useReceiverRules(args: {
         return v.hidden ? { reasonText: v.reason } : null;
     }, [enabled, runtime, channelId, userId, senderRoleIds, revealed, state.version]);
 
+    // Your OWN messages: would the other members' apps hide this one? Judged exactly as they judge it (`on_receipt`, the sender's roles
+    // from the same member store, so an exempt role counts the same way), never flagged, nothing sent. Drives the private
+    // "Others see this message as hidden" note under the sender's message; the rule itself is never named.
+    const own = useRef(new Map<string, { version: number; text: string; hidden: boolean }>());
+    useEffect(() => { own.current.clear(); }, [state.version, state.listsPending, channelId, senderRoleIds]);
+    const hiddenFromOthers = useCallback((msg: ReceiverMsg): boolean => {
+        if (!enabled || !runtime || !channelId || !userId || state.version === 0) return false;
+        if (msg.sender_user_id !== userId) return false;
+        if (msg.content?.type !== 'text' || typeof msg.content.text !== 'string') return false;
+        let v = own.current.get(msg.id);
+        if (!v || v.version !== state.version || v.text !== msg.content.text) {
+            const mentions = ruleMentionsFromContent(msg.content.mentions);
+            const roles = senderRoleIds?.(userId);
+            const verdict = runtime.evaluate(
+                channelId,
+                { text: msg.content.text, ...(mentions ? { mentions } : {}) },
+                'on_receipt',
+                { user_id: userId, ...(roles ? { roles: [...roles] } : {}) },
+            );
+            v = { version: state.version, text: msg.content.text, hidden: receiverDisposition(verdict).hidden };
+            own.current.set(msg.id, v);
+        }
+        return v.hidden;
+    }, [enabled, runtime, channelId, userId, senderRoleIds, state.version]);
+
     const reveal = useCallback((id: string) => setRevealed(prev => new Set(prev).add(id)), []);
-    return { isHidden, reveal };
+    return { isHidden, reveal, hiddenFromOthers };
 }

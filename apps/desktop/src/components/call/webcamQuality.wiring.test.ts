@@ -75,9 +75,9 @@ describe('publisher side', () => {
 
 describe('settings', () => {
     it('Voice & Video has Camera quality; Advanced has Camera encoder', () => {
-        expect(vv).toMatch(/label="Camera quality"/);
+        expect(vv).toMatch(/label=\{i18n\.t\(.Camera quality.\)\}/);
         expect(vv).toMatch(/onChange=\{setCameraQualityTier\}/);
-        expect(adv).toMatch(/<b>Camera encoder<\/b>/);
+        expect(adv).toMatch(/<b>\{t\(.Camera encoder.\)\}<\/b>/);
         expect(adv).toMatch(/setCameraCodecPref\(o\.value\)/);
     });
 });
@@ -101,7 +101,7 @@ describe('receive-side load + incoming video quality', () => {
         expect(fullscreen).toMatch(/!budgetHiddenVideoIds\?\.has\(p\.identity\)/);
     });
     it('Voice & Video has Incoming video quality', () => {
-        expect(vv).toMatch(/label="Incoming video quality"/);
+        expect(vv).toMatch(/label=\{i18n\.t\(.Incoming video quality.\)\}/);
         expect(vv).toMatch(/onChange=\{setIncomingVideoMode\}/);
     });
 });
@@ -152,8 +152,8 @@ describe('bandwidth round: 1:1 layering, H.265 negotiation, lighter share copy, 
         expect(auth).toMatch(/clearCallEvents\(\); \/\/ the in-memory call event log never outlives a session/);
     });
     it('Advanced has the H.265 switch and the lighter-copy switch', () => {
-        expect(adv).toMatch(/<b>Allow H\.265 when everyone supports it<\/b>/);
-        expect(adv).toMatch(/<b>Lighter copy for viewers \(saves bandwidth\)<\/b>/);
+        expect(adv).toMatch(/<b>\{t\(.Allow H\.265 when everyone supports it.\)\}<\/b>/);
+        expect(adv).toMatch(/<b>\{t\(.Lighter copy for viewers \(saves bandwidth\).\)\}<\/b>/);
         expect(adv).toMatch(/value: 'h265', title: 'H\.265'/);
     });
 });

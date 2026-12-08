@@ -533,7 +533,11 @@
 .vv-lab>b{font-size:13.5px;font-weight:800;line-height:1.3;color:var(--cl-text)}
 .vv-ctl{display:flex;align-items:center;justify-content:flex-end;gap:12px;min-width:0}
 .vv-val{flex:none;width:40px;text-align:right;font-family:var(--cl-font-mono);font-variant-numeric:tabular-nums;font-size:11.5px;color:var(--cl-faint)}
-.vv-val--wide{width:52px}
+/* The live mic level: as wide as the wider of "-42 dB" and the translated "quiet" (both stacked in one
+   cell, the sizer invisible), so a long word fits and the meter beside it does not jump (i18n 2026-11-29). */
+.vv-val--wide{width:auto;min-width:52px;display:inline-grid;justify-items:end}
+.vv-val--wide>*{grid-area:1/1;white-space:nowrap}
+.vv-val-sizer{visibility:hidden}
 .vv-gateval{width:64px;display:inline-flex;align-items:center;justify-content:flex-end;gap:6px}
 .vv-dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--cl-border);transition:background-color 120ms ease}
 .vv-gateval.vv-live{color:var(--cl-muted)}
@@ -669,3 +673,13 @@
 :root[data-scheme="light"] .sd-bead{box-shadow:0 0 0 3px rgb(var(--cl-lume-rgb) / .25)}
 :root[data-scheme="light"] .sd-root.sd-z-abyss .sd-bead{box-shadow:0 0 0 3px rgb(var(--cl-flash-rgb) / .25)}
 :root[data-scheme="light"] .sd-zone--abyss .sd-nitem.sd-on{background:rgb(var(--cl-flash-rgb) / .16)}
+
+/* Settings → Storage → Encrypted backup: the passphrase field (components/BackupSection.tsx). The box is
+   the wrapper's, so the input ends where Show / Hide begins: the button may be as long as a language
+   needs without running over the text (i18n 2026-11-29). Same look as the kit's .inp. */
+.bk-pw{position:relative;display:flex;align-items:center;gap:6px;padding-right:6px;border-radius:13px;background:var(--surface);
+  box-shadow:inset 0 0 0 1.5px var(--border);transition:box-shadow .25s}
+.bk-pw:focus-within{box-shadow:inset 0 0 0 1.5px var(--lume),0 0 14px rgb(var(--cl-lume-rgb) / .22)}
+.bk-pw-lock{position:absolute;left:14px;top:50%;transform:translateY(-50%);display:flex;pointer-events:none;color:var(--cl-faint);z-index:1}
+.bk-pw .inp,.bk-pw .inp:focus{flex:1 1 auto;width:auto;min-width:0;padding-left:40px;background:transparent;border-color:transparent;box-shadow:none;animation:none}
+.bk-pw .clb{flex:none}

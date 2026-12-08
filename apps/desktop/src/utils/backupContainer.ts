@@ -118,6 +118,7 @@
 
 import { deriveBackupKey } from './crypto';
 import { BackupWrongPasswordError } from './backupErrors';
+import { t } from '../i18n';
 export { BackupWrongPasswordError } from './backupErrors';
 
 /** The version every writer emits. */
@@ -205,7 +206,7 @@ const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 export class BackupRecordIntegrityError extends Error {
     readonly recordId: string;
     constructor(recordId: string) {
-        super(`Backup record "${recordId}" does not match its index (the file was modified)`);
+        super(t('Backup record "{recordId}" does not match its index (the file was modified)', { recordId }));
         this.name = 'BackupRecordIntegrityError';
         this.recordId = recordId;
     }

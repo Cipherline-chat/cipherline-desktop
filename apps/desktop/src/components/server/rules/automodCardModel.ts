@@ -9,6 +9,7 @@
  * Without kick / ban switched on, a "kick" or "ban" choice stops at a timeout (automodVerdict.ts does the same), and the select says so.
  */
 import type { AutomodBypassAction } from '../../../utils/rules/automodVerdict';
+import * as i18n from '../../../i18n';
 
 export const AUTOMOD_TIMEOUT_MIN_S = 60;
 export const AUTOMOD_TIMEOUT_MAX_S = 28 * 86_400;
@@ -29,19 +30,19 @@ export function automodSettingsOf(raw: unknown): AutomodSettingsView {
 export function bypassOptions(allowKickBan: boolean): Array<{ value: AutomodBypassAction; label: string }> {
     const capped = allowKickBan ? '' : ' (times out until kick and ban are on)';
     return [
-        { value: 'delete', label: 'Delete the message' },
-        { value: 'delete_timeout', label: 'Delete it and time them out' },
-        { value: 'delete_kick', label: `Delete it and kick them${capped}` },
-        { value: 'delete_ban', label: `Delete it and ban them${capped}` },
+        { value: 'delete', label: i18n.t('Delete the message') },
+        { value: 'delete_timeout', label: i18n.t('Delete it and time them out') },
+        { value: 'delete_kick', label: i18n.t('Delete it and kick them{capped}', { capped }) },
+        { value: 'delete_ban', label: i18n.t('Delete it and ban them{capped}', { capped }) },
     ];
 }
 
 export function durationLabel(s: number): string {
-    if (s % 604_800 === 0) { const w = s / 604_800; return `${w} week${w === 1 ? '' : 's'}`; }
-    if (s % 86_400 === 0) { const d = s / 86_400; return `${d} day${d === 1 ? '' : 's'}`; }
-    if (s % 3600 === 0) { const h = s / 3600; return `${h} hour${h === 1 ? '' : 's'}`; }
-    if (s % 60 === 0) { const m = s / 60; return `${m} minute${m === 1 ? '' : 's'}`; }
-    return `${s} seconds`;
+    if (s % 604_800 === 0) { const w = s / 604_800; return i18n.t('{w, plural, one {# week} other {# weeks}}', { w }); }
+    if (s % 86_400 === 0) { const d = s / 86_400; return i18n.t('{d, plural, one {# day} other {# days}}', { d }); }
+    if (s % 3600 === 0) { const h = s / 3600; return i18n.t('{h, plural, one {# hour} other {# hours}}', { h }); }
+    if (s % 60 === 0) { const m = s / 60; return i18n.t('{m, plural, one {# minute} other {# minutes}}', { m }); }
+    return i18n.t('{s} seconds', { s });
 }
 
 /** Timeout lengths, plus the stored one when an API or blueprint set something else. */
@@ -65,10 +66,10 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 export function statusLine(s: AutomodStatusView): string {
     const waiting = s.waiting > 0 ? ` ${plural(s.waiting, 'flagged message is', 'flagged messages are')} waiting for it.` : '';
     if (s.verifier_devices <= 0) {
-        return `No moderator’s device is running automod right now, so flagged messages wait in the Mod inbox.${waiting}`;
+        return i18n.t('No moderator’s device is running automod right now, so flagged messages wait in the Mod inbox.{waiting}', { waiting });
     }
     const here = s.enabled_here ? ' This device is one of them.' : '';
-    return `${plural(s.verifier_devices, 'moderator device is', 'moderator devices are')} running automod.${here}${waiting}`;
+    return i18n.t('{verifier_devices} running automod.{here}{waiting}', { verifier_devices: plural(s.verifier_devices, 'moderator device is', 'moderator devices are'), here, waiting });
 }
 
 /** The `PUT servers/:sid/safety` body for one automod setting. */

@@ -6,6 +6,7 @@
  * up to a day after the 30-day mark. That is why the countdown only appears in
  * a request's last week and never claims an exact hour.
  */
+import * as i18n from '../i18n';
 export const FRIEND_REQUEST_TTL_DAYS = 30;
 /** Only a request this close to lapsing shows a countdown. */
 export const FRIEND_REQUEST_EXPIRY_NOTICE_DAYS = 7;
@@ -26,7 +27,7 @@ export function daysAgoLabel(iso: string | null | undefined, now: number = Date.
     const t = iso ? Date.parse(iso) : NaN;
     if (!Number.isFinite(t)) return null;
     const elapsedDays = Math.max(0, Math.floor((now - t) / DAY_MS));
-    return elapsedDays === 0 ? 'today' : elapsedDays === 1 ? 'yesterday' : `${elapsedDays} days ago`;
+    return elapsedDays === 0 ? 'today' : i18n.t('{elapsedDays, plural, one {yesterday} other {# days ago}}', { elapsedDays });
 }
 
 export function friendRequestTiming(requestedAt: string | null | undefined, now: number = Date.now()): FriendRequestTiming {
@@ -39,7 +40,7 @@ export function friendRequestTiming(requestedAt: string | null | undefined, now:
 
 /** "Expires in 3 days" / "Expires tomorrow" / "Expires soon". */
 export function expiryLabel(days: number): string {
-    if (days <= 0) return 'Expires soon';
-    if (days === 1) return 'Expires tomorrow';
-    return `Expires in ${days} days`;
+    if (days <= 0) return i18n.t('Expires soon');
+    if (days === 1) return i18n.t('Expires tomorrow');
+    return i18n.t('Expires in {days} days', { days });
 }

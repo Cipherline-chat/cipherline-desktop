@@ -23,6 +23,7 @@ import { deriveDeviceApprovalCode } from './deviceApprovalCode';
 
 export * from './deviceApprovalEvents';
 import { parseApprovalPendingEvent, type PendingDeviceRequest, type ApprovalStatusResponse } from './deviceApprovalEvents';
+import { t } from '../i18n';
 
 // ── the code ────────────────────────────────────────────────────────────────
 
@@ -61,10 +62,10 @@ export function describeApprovalError(err: unknown): DescribedApprovalError {
         case 'device_approval_required':
             return { kind: 'enforce_required', message: 'This device has to be approved from another device, with a recovery key, or by updating Cipherline.' };
     }
-    if (status === 429) return { kind: 'rate_limited', message: 'Too many attempts — wait a few seconds and try again.' };
-    if (status === 404) return { kind: 'expired', message: 'This request is no longer pending.' };
-    if (!e?.response && e?.request) return { kind: 'network', message: "Can't reach Cipherline — check your connection." };
-    return { kind: 'unknown', message: data?.message || e?.message || 'Something went wrong.' };
+    if (status === 429) return { kind: 'rate_limited', message: t('Too many attempts — wait a few seconds and try again.') };
+    if (status === 404) return { kind: 'expired', message: t('This request is no longer pending.') };
+    if (!e?.response && e?.request) return { kind: 'network', message: t('Can\'t reach Cipherline — check your connection.') };
+    return { kind: 'unknown', message: data?.message || e?.message || t('Something went wrong.') };
 }
 
 export class NoSignerError extends Error {

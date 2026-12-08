@@ -53,6 +53,7 @@ export function toPortable(bp: BlueprintV1): PortableResult {
             roles: out.structure.roles.filter((r) => r.ref !== EVERYONE_REF).map(({ id: _i, ...r }) => (void _i, r)),
             categories: out.structure.categories.map(({ id: _i, ...c }) => (void _i, c)),
             channels: out.structure.channels.map(({ id: _i, ...c }) => (void _i, c)),
+            ...(out.structure.dividers ? { dividers: out.structure.dividers.map(({ id: _i, position: _p, ...d }) => (void _i, void _p, d)) } : {}),
         };
     }
     if (out.automations) out.automations = out.automations.map(({ id: _i, ...a }) => (void _i, a));

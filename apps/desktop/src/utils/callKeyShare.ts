@@ -315,5 +315,12 @@ const CRYPTOR_REASON_MISSING_KEY = 1;
 export function isDecryptKeyFailure(err: unknown): boolean {
     if (typeof err !== 'object' || err === null) return false;
     const reason = (err as { reason?: unknown }).reason;
-    return reason === CRYPTOR_REASON_INVALID_KEY || reason === CRYPTOR_REASON_MISSING_KEY;
+    if (reason === CRYPTOR_REASON_INVALID_KEY || reason === CRYPTOR_REASON_MISSING_KEY) return true;
+    // livekit-client's E2EE worker posts the error to the page as a PLAIN Error
+    // whose message is "<ReasonName>: <detail>" (`.reason` does not survive
+    // postMessage), so by the time RoomEvent.EncryptionError fires `reason` is
+    // gone and only the message prefix is left (measured on 2.18.8; same test as
+    // remoteE2EEWatch.isKeyFailureError). Without this the re-ask never fired.
+    const msg = (err as { message?: unknown }).message;
+    return typeof msg === 'string' && /^(InvalidKey|MissingKey)\b/.test(msg);
 }

@@ -7,6 +7,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { readEn } from '../../../test-support/enSource';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 Element.prototype.scrollIntoView = function scrollIntoView() {};
@@ -208,9 +209,8 @@ describe('Removed messages (Tier B, option 2, D4)', () => {
 
 describe('Audit log tabs (wiring)', () => {
     it('the Removed messages tab no longer carries a Pending decision tag, and the AI filter pill is on the audit bar', async () => {
-        const { readFileSync } = await import('node:fs');
         const { join } = await import('node:path');
-        const src = readFileSync(join(__dirname, 'AuditLogTab.tsx'), 'utf8');
+        const src = readEn(join(__dirname, 'AuditLogTab.tsx'));
         expect(src).toMatch(/\{ id: 'edits', label: 'Removed messages' \}/);
         expect(src).not.toMatch(/Pending decision/);
         expect(src).toMatch(/data-testid="audit-ai-filter"/);

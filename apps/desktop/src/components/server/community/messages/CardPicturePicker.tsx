@@ -3,6 +3,7 @@ import { ImagePlus, ImageOff } from 'lucide-react';
 import { ClButton } from '../../../cl';
 import { bytesToBase64, reencodeThumb, sniffImageMime } from '../../../../utils/linkEmbeds/thumb';
 import { CARD_PICTURE_ACCEPT, PICTURE_COPY, pictureLabel, prepareCardPicture, type DraftPicture, type PictureFailure, type PicturePrepDeps } from '../../../messageCard/cardPicture';
+import { t } from '../../../../i18n';
 
 /** Opening the bytes first tells a damaged file ("Couldn't read that file") from a picture that simply will not fit ("too big"). */
 const REAL_DEPS: PicturePrepDeps = {
@@ -44,26 +45,25 @@ export const CardPicturePicker: React.FC<{
 
     return (
         <section className="mcb-step" aria-labelledby="msg-s-pic" data-testid="msg-picture">
-            <div className="mcb-step-head"><h4 className="mcb-step-title" id="msg-s-pic">Picture</h4></div>
-            <input ref={input} type="file" accept={CARD_PICTURE_ACCEPT} hidden data-testid="msg-picture-input" aria-label="Choose a picture for the card" onChange={e => void choose(e.target.files?.[0])} />
+            <div className="mcb-step-head"><h4 className="mcb-step-title" id="msg-s-pic">{t('Picture')}</h4></div>
+            <input ref={input} type="file" accept={CARD_PICTURE_ACCEPT} hidden data-testid="msg-picture-input" aria-label={t('Choose a picture for the card')} onChange={e => void choose(e.target.files?.[0])} />
             {!has ? (
                 <>
-                    <p className="mcm-hint">Optional. PNG, JPEG or WebP. It is shrunk on this device and encrypted like any file you send.</p>
+                    <p className="mcm-hint">{t('Optional. PNG, JPEG or WebP. It is shrunk on this device and encrypted like any file you send.')}</p>
                     <div className="mmsg-pic">
-                        <ClButton size="sm" variant="ghost" loading={busy} disabled={busy} onClick={() => input.current?.click()}><ImagePlus size={14} aria-hidden="true" /> Add picture</ClButton>
+                        <ClButton size="sm" variant="ghost" loading={busy} disabled={busy} onClick={() => input.current?.click()}><ImagePlus size={14} aria-hidden="true" /> {' '}{t('Add picture')}</ClButton>
                     </div>
                 </>
             ) : (
                 <div className="mmsg-pic">
                     <span className="mmsg-pic-name" data-testid="msg-picture-label">
-                        <ImagePlus size={14} aria-hidden="true" /> Picture added
-                        {picture && <span className="mmsg-pic-meta">{pictureLabel(picture)}</span>}
+                        <ImagePlus size={14} aria-hidden="true" /> {' '}{t('Picture added')}{picture && <span className="mmsg-pic-meta">{pictureLabel(picture)}</span>}
                     </span>
-                    <ClButton size="sm" variant="ghost" loading={busy} disabled={busy} onClick={() => input.current?.click()}>Replace</ClButton>
-                    <ClButton size="sm" variant="ghost" disabled={busy} onClick={() => { setErr(null); onChange(null); }}>Remove</ClButton>
+                    <ClButton size="sm" variant="ghost" loading={busy} disabled={busy} onClick={() => input.current?.click()}>{t('Replace')}</ClButton>
+                    <ClButton size="sm" variant="ghost" disabled={busy} onClick={() => { setErr(null); onChange(null); }}>{t('Remove')}</ClButton>
                 </div>
             )}
-            {busy && <p className="mcb-mini" role="status">Shrinking the picture…</p>}
+            {busy && <p className="mcb-mini" role="status">{t('Shrinking the picture…')}</p>}
             {err && <p className="mcm-err mmsg-pic-err" role="alert" data-testid="msg-picture-error"><ImageOff size={14} aria-hidden="true" /><span>{PICTURE_COPY[err]}</span></p>}
         </section>
     );

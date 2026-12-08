@@ -1,4 +1,5 @@
-/**
+
+import { tDynamic } from '../../i18n';/**
  * "Take me to that setting": after the settings search lands on a pane, find
  * the setting the search matched, open any disclosure it is folded inside,
  * scroll it into view and flash it once.
@@ -44,7 +45,8 @@ export function findSettingTarget(root: ParentNode, label: string): SettingTarge
     if (!target) {
         target = all.find(el => {
             const raw = el.getAttribute('data-labels');
-            return !!raw && raw.split('|').some(l => norm(l) === want);
+            // data-labels are English (attributes, not copy); the index label is in the app language.
+            return !!raw && raw.split('|').some(l => norm(l) === want || norm(tDynamic(l)) === want);
         }) ?? null;
     }
     // 3. heading-ish element containing the label

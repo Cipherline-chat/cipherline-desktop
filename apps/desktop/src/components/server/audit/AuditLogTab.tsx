@@ -26,6 +26,7 @@ import { useAuditPeople } from './auditPeople';
 import { AuditDetailPanel } from './AuditDetailPanel';
 import { RemovedMessagesPanel, LogChannelsPanel } from './LogsPanels';
 import '../../../styles/audit-log.css';
+import * as i18n from '../../../i18n';
 
 interface Props {
     server: { server_id: string; owner_user_id?: string | null };
@@ -39,18 +40,18 @@ interface Props {
 }
 
 const VIEWS: Array<{ id: AuditViewId; label: string; hint: string }> = [
-    { id: 'everything', label: 'Everything', hint: 'Every entry' },
-    { id: 'moderation', label: 'Moderation', hint: 'Bans, timeouts, deleted messages and safety actions, without joins and leaves' },
-    { id: 'settings', label: 'Settings history', hint: 'Changes with a before and after' },
+    { id: 'everything', get label() { return i18n.t('Everything'); }, get hint() { return i18n.t('Every entry'); } },
+    { id: 'moderation', get label() { return i18n.t('Moderation'); }, get hint() { return i18n.t('Bans, timeouts, deleted messages and safety actions, without joins and leaves'); } },
+    { id: 'settings', get label() { return i18n.t('Settings history'); }, get hint() { return i18n.t('Changes with a before and after'); } },
 ];
 const SUBTABS: Array<{ id: 'log' | 'channels' | 'edits'; label: string; tag?: string }> = [
-    { id: 'log', label: 'Audit log' }, { id: 'channels', label: 'Log channels' }, { id: 'edits', label: 'Removed messages' },
+    { id: 'log', get label() { return i18n.t('Audit log'); } }, { id: 'channels', get label() { return i18n.t('Log channels'); } }, { id: 'edits', get label() { return i18n.t('Removed messages'); } },
 ];
 const WHO: ClSegmentOption<AuditWho>[] = [
-    { value: 'everyone', label: 'Everyone' }, { value: 'people', label: 'People' }, { value: 'automated', label: 'Automated' },
+    { value: 'everyone', get label() { return i18n.t('Everyone'); } }, { value: 'people', get label() { return i18n.t('People'); } }, { value: 'automated', get label() { return i18n.t('Automated'); } },
 ];
 const RANGES: Array<{ id: AuditRange; label: string }> = [
-    { id: 'today', label: 'Today' }, { id: '7d', label: 'Last 7 days' }, { id: '30d', label: 'Last 30 days' }, { id: '90d', label: `Last ${RETENTION_DAYS} days (everything we keep)` },
+    { id: 'today', get label() { return i18n.t('Today'); } }, { id: '7d', get label() { return i18n.t('Last 7 days'); } }, { id: '30d', get label() { return i18n.t('Last 30 days'); } }, { id: '90d', get label() { return i18n.t('Last {RETENTION_DAYS} days (everything we keep)', { RETENTION_DAYS }); } },
 ];
 
 const longDate = (d: Date) => formatDateTime(d, undefined, { weekday: 'long', day: 'numeric', month: 'long' });
@@ -70,20 +71,20 @@ const DateFilter: React.FC<{ value: AuditFilterState; onChange: (r: AuditRange, 
         <>
             <button ref={ref} type="button" className={`mk-pill${value.range !== '90d' ? ' is-active' : ''}${open ? ' is-open' : ''}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(o => !o)}>
                 <span className="mk-pill-ico" aria-hidden="true"><CalendarDays size={14} /></span>
-                <span className="mk-pill-text">{value.range === '90d' ? `Last ${RETENTION_DAYS} days` : rangeLabel(value)}</span>
+                <span className="mk-pill-text">{value.range === '90d' ? i18n.t('Last {RETENTION_DAYS} days', { RETENTION_DAYS }) : rangeLabel(value)}</span>
             </button>
-            <ClMenu open={open} onClose={close} anchorRef={ref} align="end" label="Date" focusFirst contentWidth={260}>
+            <ClMenu open={open} onClose={close} anchorRef={ref} align="end" label={i18n.t('Date')} focusFirst contentWidth={260}>
                 <div className="mk-scroll">
                     {RANGES.map(r => (
                         <ClMenuItem key={r.id} role="menuitem" checked={value.range === r.id} onSelect={() => { onChange(r.id, null, null); setOpen(false); }}>{r.label}</ClMenuItem>
                     ))}
-                    <ClMenuItem checked={value.range === 'custom'} onSelect={() => setPicking(p => !p)}>Pick dates…</ClMenuItem>
+                    <ClMenuItem checked={value.range === 'custom'} onSelect={() => setPicking(p => !p)}>{i18n.t('Pick dates…')}</ClMenuItem>
                     {picking && (
                         <div className="aud-dates">
-                            <label>From<input type="date" min={min} max={max} value={from} onChange={e => setFrom(e.target.value)} /></label>
-                            <label>To<input type="date" min={min} max={max} value={to} onChange={e => setTo(e.target.value)} /></label>
-                            {bad && <div className="aud-dates-err" role="alert">The start date is after the end date.</div>}
-                            <ClButton size="sm" disabled={bad || (!from && !to)} onClick={() => { onChange('custom', from || null, to || null); setOpen(false); }}>Show these dates</ClButton>
+                            <label>{i18n.t('From')}<input type="date" min={min} max={max} value={from} onChange={e => setFrom(e.target.value)} /></label>
+                            <label>{i18n.t('To')}<input type="date" min={min} max={max} value={to} onChange={e => setTo(e.target.value)} /></label>
+                            {bad && <div className="aud-dates-err" role="alert">{i18n.t('The start date is after the end date.')}</div>}
+                            <ClButton size="sm" disabled={bad || (!from && !to)} onClick={() => { onChange('custom', from || null, to || null); setOpen(false); }}>{i18n.t('Show these dates')}</ClButton>
                         </div>
                     )}
                 </div>
@@ -98,14 +99,14 @@ const ExportMenu: React.FC<{ onExport: (f: 'csv' | 'json') => void; busy: boolea
     return (
         <>
             <button ref={ref} type="button" className="mk-pill" aria-haspopup="menu" aria-expanded={open} disabled={busy} onClick={() => setOpen(o => !o)}>
-                <span className="mk-pill-ico" aria-hidden="true"><Download size={14} /></span><span className="mk-pill-text">{busy ? 'Exporting…' : 'Export'}</span>
+                <span className="mk-pill-ico" aria-hidden="true"><Download size={14} /></span><span className="mk-pill-text">{(busy ? i18n.t('Exporting…') : i18n.t('Export'))}</span>
             </button>
-            <ClMenu open={open} onClose={() => setOpen(false)} anchorRef={ref} align="end" label="Export" focusFirst contentWidth={300}>
+            <ClMenu open={open} onClose={() => setOpen(false)} anchorRef={ref} align="end" label={i18n.t('Export')} focusFirst contentWidth={300}>
                 <div className="mk-scroll">
-                    <ClMenuItem onSelect={() => { setOpen(false); onExport('csv'); }} description="Opens in a spreadsheet">CSV file</ClMenuItem>
-                    <ClMenuItem onSelect={() => { setOpen(false); onExport('json'); }} description="For other tools">JSON file</ClMenuItem>
+                    <ClMenuItem onSelect={() => { setOpen(false); onExport('csv'); }} description={i18n.t('Opens in a spreadsheet')}>{i18n.t('CSV file')}</ClMenuItem>
+                    <ClMenuItem onSelect={() => { setOpen(false); onExport('json'); }} description={i18n.t('For other tools')}>{i18n.t('JSON file')}</ClMenuItem>
                 </div>
-                <div className="mk-menu-note">Exports what the filters show: names, actions, reasons and times. No IP addresses and no message text. Owners, and members who can manage the server.</div>
+                <div className="mk-menu-note">{i18n.t('Exports what the filters show: names, actions, reasons and times. No IP addresses and no message text. Owners, and members who can manage the server.')}</div>
             </ClMenu>
         </>
     );
@@ -172,8 +173,8 @@ export const AuditLogTab: React.FC<Props> = ({ server, token, userId, myPermissi
             if (selectNewest.current && data[0]) { selectNewest.current = false; setSelectedId(data[0].id); }
         } catch (e) {
             if (isCancel(e)) return;
-            const f = describeFailure(e, 'The audit log could not be loaded.');
-            setError({ message: f.pending ? 'Search is not available on this server yet. Everything else still works.' : f.message, pending: f.pending });
+            const f = describeFailure(e, i18n.t('The audit log could not be loaded.'));
+            setError({ message: f.pending ? i18n.t('Search is not available on this server yet. Everything else still works.') : f.message, pending: f.pending });
             setPhase('error');
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- filtersKey is the serialised `filters`
@@ -192,7 +193,7 @@ export const AuditLogTab: React.FC<Props> = ({ server, token, userId, myPermissi
             setRows(prev => { const seen = new Set(prev.map(r => r.id)); return [...prev, ...data.filter(r => !seen.has(r.id))]; });
             setHasMore(data.length === PAGE_SIZE);
         } catch (e) {
-            if (!isCancel(e)) setMoreError(describeFailure(e, 'Older entries could not be loaded.').message);
+            if (!isCancel(e)) setMoreError(describeFailure(e, i18n.t('Older entries could not be loaded.')).message);
         } finally { setLoadingMore(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- filtersKey is the serialised `filters`
     }, [sid, token, rows, hasMore, loadingMore, filtersKey]);
@@ -237,7 +238,7 @@ export const AuditLogTab: React.FC<Props> = ({ server, token, userId, myPermissi
     const categoryOptions = useMemo<ClFilterOption[]>(() => AUDIT_CATEGORIES.map(c => ({ value: c.id, label: c.label, description: c.description, count: facets?.categories?.[c.id] })), [facets]);
     const actorOptions = useMemo<ClFilterOption[]>(() => {
         const o: ClFilterOption[] = (facets?.actors ?? []).filter(a => a.label).map(a => ({
-            value: a.actor_user_id ? `u:${a.actor_user_id}` : `l:${a.label}`, label: a.label as string, description: a.automated ? 'Automated' : undefined, count: a.count,
+            value: a.actor_user_id ? `u:${a.actor_user_id}` : `l:${a.label}`, label: a.label as string, description: a.automated ? i18n.t('Automated') : undefined, count: a.count,
         }));
         if (filters.actor && !o.some(x => x.value === filters.actor)) o.unshift({ value: filters.actor, label: filters.actor.slice(2) });
         return o;
@@ -259,14 +260,14 @@ export const AuditLogTab: React.FC<Props> = ({ server, token, userId, myPermissi
     const lookup = {
         categoryLabel: (id: string) => AUDIT_CATEGORIES.find(c => c.id === id)?.label ?? id,
         actorLabel: (k: string) => actorOptions.find(o => o.value === k)?.label ?? k.slice(2),
-        memberLabel: (id: string) => memberOptions.find(o => o.value === id)?.label ?? 'Someone',
-        channelLabel: (id: string) => channelOptions.find(o => o.value === id)?.label ?? 'A channel',
+        memberLabel: (id: string) => memberOptions.find(o => o.value === id)?.label ?? i18n.t('Someone'),
+        channelLabel: (id: string) => channelOptions.find(o => o.value === id)?.label ?? i18n.t('A channel'),
     };
     const chips = activeFilterChips(filters, lookup);
     const filtered = isFiltered(filters);
 
     const matching = filters.categories.length && facets ? filters.categories.reduce((n, c) => n + (facets.categories?.[c] ?? 0), 0) : facets?.total ?? null;
-    const countLabel = matching === null ? '' : filtered && allTotal !== null && allTotal !== matching ? `${matching} of ${allTotal} entries` : `${matching} ${matching === 1 ? 'entry' : 'entries'}`;
+    const countLabel = matching === null ? '' : filtered && allTotal !== null && allTotal !== matching ? i18n.t('{matching} of {allTotal} entries', { matching, allTotal }) : i18n.t('{matching, plural, one {# entry} other {# entries}}', { matching });
 
     const clearAll = () => { setFilters(DEFAULT_FILTERS); setQInput(''); };
     const set = (patch: Partial<AuditFilterState>) => setFilters(f => ({ ...f, ...patch }));
@@ -303,10 +304,10 @@ export const AuditLogTab: React.FC<Props> = ({ server, token, userId, myPermissi
             const a = document.createElement('a');
             a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
             setTimeout(() => URL.revokeObjectURL(url), 10_000);
-            toast.push({ kind: 'success', message: `Exported ${filtered ? 'the filtered' : 'all'} entries as ${format.toUpperCase()}.` });
+            toast.push({ kind: 'success', message: (filtered ? i18n.t('Exported the filtered entries as {format}.', { format: format.toUpperCase() }) : i18n.t('Exported all entries as {format}.', { format: format.toUpperCase() })) });
         } catch (e) {
-            const f = describeFailure(e, 'The export did not work. Try again in a minute.');
-            toast.push({ kind: 'error', message: f.status === 429 ? 'You can export twice a minute. Try again shortly.' : f.message });
+            const f = describeFailure(e, i18n.t('The export did not work. Try again in a minute.'));
+            toast.push({ kind: 'error', message: f.status === 429 ? i18n.t('You can export twice a minute. Try again shortly.') : f.message });
         } finally { setExporting(false); }
     };
 
@@ -319,12 +320,12 @@ export const AuditLogTab: React.FC<Props> = ({ server, token, userId, myPermissi
             else if (offer.kind === 'untimeout' && offer.userId) await undoRequests.untimeout(sid, token, offer.userId);
             else if (offer.kind === 'safety_level' && offer.level) await undoRequests.safetyLevel(sid, token, offer.level);
             else if (offer.kind === 'restore_channel' && offer.channelName) await undoRequests.restoreChannel(sid, token, offer.channelName, entry.created_at);
-            toast.push({ kind: 'success', message: `Done: ${offer.confirmLabel}. The log has its own entry for it.` });
+            toast.push({ kind: 'success', message: i18n.t('Done: {confirmLabel}. The log has its own entry for it.', { confirmLabel: offer.confirmLabel }) });
             setUndoing(null);
             selectNewest.current = true;
             await loadFirst();
         } catch (e) {
-            toast.push({ kind: 'error', message: describeFailure(e, 'That could not be undone.').message });
+            toast.push({ kind: 'error', message: describeFailure(e, i18n.t('That could not be undone.')).message });
         } finally { setUndoBusy(false); }
     };
 
@@ -334,14 +335,14 @@ export const AuditLogTab: React.FC<Props> = ({ server, token, userId, myPermissi
         setSelectedId(null);
     };
     const copyId = (id: string) => {
-        void copyText(id).then(ok => toast.push(ok ? { kind: 'success', message: 'Entry ID copied.' } : { kind: 'error', message: 'Could not copy. Select the ID in the details instead.' }));
+        void copyText(id).then(ok => toast.push(ok ? { kind: 'success', message: i18n.t('Entry ID copied.') } : { kind: 'error', message: i18n.t('Could not copy. Select the ID in the details instead.') }));
     };
 
     return (
         <div className="aud" onKeyDown={onRootKey} data-testid="audit-log">
             <div className="aud-top">
-                <PageHeader title="Audit log" subtitle={`Who did what in this server. Kept for ${RETENTION_DAYS} days.`} actions={canExport && sub === 'log' ? <ExportMenu onExport={doExport} busy={exporting} /> : null} />
-                <div className="aud-views aud-subtabs" role="tablist" aria-label="Audit log sections">
+                <PageHeader title={i18n.t('Audit log')} subtitle={i18n.t('Who did what in this server. Kept for {RETENTION_DAYS} days.', { RETENTION_DAYS })} actions={canExport && sub === 'log' ? <ExportMenu onExport={doExport} busy={exporting} /> : null} />
+                <div className="aud-views aud-subtabs" role="tablist" aria-label={i18n.t('Audit log sections')}>
                     {SUBTABS.map(t => (
                         <button key={t.id} type="button" role="tab" id={`aud-sub-${t.id}`} aria-selected={sub === t.id} className={`aud-view${sub === t.id ? ' is-on' : ''}`} onClick={() => setSub(t.id)} data-testid={`aud-sub-${t.id}`}>
                             {t.label}{t.tag && <span className="aud-subtag" data-testid="pending-decision">{t.tag}</span>}
@@ -354,7 +355,7 @@ export const AuditLogTab: React.FC<Props> = ({ server, token, userId, myPermissi
 
             <div className="aud-bar" hidden={sub !== 'log'}>
                 <div className="aud-bar-row">
-                    <div className="aud-views" role="group" aria-label="View">
+                    <div className="aud-views" role="group" aria-label={i18n.t('View')}>
                         {VIEWS.map(v => (
                             <button key={v.id} type="button" className={`aud-view${filters.view === v.id ? ' is-on' : ''}`} aria-pressed={filters.view === v.id} title={v.hint} onClick={() => set({ view: v.id })}>{v.label}</button>
                         ))}
@@ -369,30 +370,30 @@ export const AuditLogTab: React.FC<Props> = ({ server, token, userId, myPermissi
                             value={qInput}
                             maxLength={100}
                             onChange={e => setQInput(e.target.value)}
-                            placeholder="Search names, reasons, settings, case numbers…"
-                            aria-label="Search the audit log"
+                            placeholder={i18n.t('Search names, reasons, settings, case numbers…')}
+                            aria-label={i18n.t('Search the audit log')}
                             data-testid="audit-search"
                         />
-                        {qInput ? <button type="button" className="aud-search-x" aria-label="Clear search" onClick={() => setQInput('')}><X size={13} /></button> : <kbd aria-hidden="true">/</kbd>}
+                        {qInput ? <button type="button" className="aud-search-x" aria-label={i18n.t('Clear search')} onClick={() => setQInput('')}><X size={13} /></button> : <kbd aria-hidden="true">/</kbd>}
                     </label>
                     <ClSegment options={WHO} value={filters.who} onChange={v => set({ who: v })} />
                 </div>
                 <div className="aud-bar-row aud-pills">
-                    <ClFilterMenu label="Category" noun="categories" icon={<Tag size={14} />} multi options={categoryOptions} value={filters.categories} onChange={v => set({ categories: v })} />
-                    <ClFilterMenu label="Done by" icon={<User size={14} />} options={actorOptions} value={filters.actor ? [filters.actor] : []} onChange={v => set({ actor: v[0] ?? null })} searchPlaceholder="Find a person or tool" clearLabel="Anyone" emptyText="No one has done anything yet." searchable />
-                    <ClFilterMenu label="About member" icon={<AtSign size={14} />} options={memberOptions} value={filters.member ? [filters.member] : []} onChange={v => set({ member: v[0] ?? null })} searchPlaceholder="Find a member, even one who left" clearLabel="Anyone" align="end" searchable />
-                    <ClFilterMenu label="Channel" icon={<Hash size={14} />} options={channelOptions} value={filters.channel ? [filters.channel] : []} onChange={v => set({ channel: v[0] ?? null })} searchPlaceholder="Find a channel" clearLabel="Any channel" emptyText="No channels yet." align="end" searchable />
+                    <ClFilterMenu label={i18n.t('Category')} noun="categories" icon={<Tag size={14} />} multi options={categoryOptions} value={filters.categories} onChange={v => set({ categories: v })} />
+                    <ClFilterMenu label={i18n.t('Done by')} icon={<User size={14} />} options={actorOptions} value={filters.actor ? [filters.actor] : []} onChange={v => set({ actor: v[0] ?? null })} searchPlaceholder="Find a person or tool" clearLabel="Anyone" emptyText={i18n.t('No one has done anything yet.')} searchable />
+                    <ClFilterMenu label={i18n.t('About member')} icon={<AtSign size={14} />} options={memberOptions} value={filters.member ? [filters.member] : []} onChange={v => set({ member: v[0] ?? null })} searchPlaceholder="Find a member, even one who left" clearLabel="Anyone" align="end" searchable />
+                    <ClFilterMenu label={i18n.t('Channel')} icon={<Hash size={14} />} options={channelOptions} value={filters.channel ? [filters.channel] : []} onChange={v => set({ channel: v[0] ?? null })} searchPlaceholder="Find a channel" clearLabel="Any channel" emptyText={i18n.t('No channels yet.')} align="end" searchable />
                     <DateFilter value={filters} now={now} onChange={(range, from, to) => set({ range, from, to })} />
                     <button type="button" className={`mk-pill${filters.ai ? ' is-active' : ''}`} aria-pressed={filters.ai} onClick={() => set({ ai: !filters.ai })} data-testid="audit-ai-filter">
-                        <span className="mk-pill-ico" aria-hidden="true"><Bot size={14} /></span><span className="mk-pill-text">Made through an AI assistant</span>
+                        <span className="mk-pill-ico" aria-hidden="true"><Bot size={14} /></span><span className="mk-pill-text">{i18n.t('Made through an AI assistant')}</span>
                     </button>
                 </div>
                 {chips.length > 0 && (
-                    <div className="aud-bar-row aud-active" aria-label="Active filters">
+                    <div className="aud-bar-row aud-active" aria-label={i18n.t('Active filters')}>
                         {chips.map(c => (
-                            <span key={c.key} className="aud-chip">{c.label}<button type="button" aria-label={`Remove filter: ${c.label}`} onClick={() => { setFilters(f => clearFilter(f, c.key)); if (c.key === 'q') setQInput(''); }}><X size={11} /></button></span>
+                            <span key={c.key} className="aud-chip">{c.label}<button type="button" aria-label={i18n.t('Remove filter: {cLabel}', { cLabel: c.label })} onClick={() => { setFilters(f => clearFilter(f, c.key)); if (c.key === 'q') setQInput(''); }}><X size={11} /></button></span>
                         ))}
-                        <button type="button" className="mk-link" onClick={clearAll}>Clear all</button>
+                        <button type="button" className="mk-link" onClick={clearAll}>{i18n.t('Clear all')}</button>
                     </div>
                 )}
             </div>
@@ -403,24 +404,24 @@ export const AuditLogTab: React.FC<Props> = ({ server, token, userId, myPermissi
                     {phase === 'error' && (
                         <div className="aud-state" role="alert" data-testid="audit-error">
                             <History size={22} aria-hidden="true" />
-                            <div className="aud-state-h">{error?.pending ? 'Search is not ready yet' : 'The log did not load'}</div>
+                            <div className="aud-state-h">{(error?.pending ? i18n.t('Search is not ready yet') : i18n.t('The log did not load'))}</div>
                             <div className="aud-state-p">{error?.message}</div>
                             <div className="aud-state-actions">
-                                {error?.pending && qInput && <ClButton variant="ghost" size="sm" onClick={() => setQInput('')}>Clear the search</ClButton>}
-                                <ClButton size="sm" onClick={() => void loadFirst()}>Try again</ClButton>
+                                {error?.pending && qInput && <ClButton variant="ghost" size="sm" onClick={() => setQInput('')}>{i18n.t('Clear the search')}</ClButton>}
+                                <ClButton size="sm" onClick={() => void loadFirst()}>{i18n.t('Try again')}</ClButton>
                             </div>
                         </div>
                     )}
                     {phase === 'ready' && rows.length === 0 && (
                         <div className="aud-state" data-testid="audit-empty">
                             <ListFilter size={22} aria-hidden="true" />
-                            <div className="aud-state-h">{filtered ? 'Nothing matches those filters' : 'No entries yet'}</div>
-                            <div className="aud-state-p">{filtered ? 'Try a wider date range, fewer filters or a different word.' : 'Actions in this server show up here as they happen.'}</div>
-                            {filtered && <div className="aud-state-actions"><ClButton size="sm" onClick={clearAll}>Clear filters</ClButton></div>}
+                            <div className="aud-state-h">{(filtered ? i18n.t('Nothing matches those filters') : i18n.t('No entries yet'))}</div>
+                            <div className="aud-state-p">{(filtered ? i18n.t('Try a wider date range, fewer filters or a different word.') : i18n.t('Actions in this server show up here as they happen.'))}</div>
+                            {filtered && <div className="aud-state-actions"><ClButton size="sm" onClick={clearAll}>{i18n.t('Clear filters')}</ClButton></div>}
                         </div>
                     )}
                     {phase === 'ready' && rows.length > 0 && (
-                        <div role="listbox" aria-label="Audit log entries" aria-activedescendant={undefined}>
+                        <div role="listbox" aria-label={i18n.t('Audit log entries')} aria-activedescendant={undefined}>
                             {groups.map((g, gi) => (
                                 <section key={g.key} className="aud-day" aria-label={g.label}>
                                     <h3 className="aud-day-h">{g.label}{(gi < groups.length - 1 || !hasMore) && <span className="aud-day-n">{g.items.reduce((n, it) => n + (it.kind === 'row' ? 1 : it.entries.length), 0)}</span>}</h3>
@@ -434,9 +435,9 @@ export const AuditLogTab: React.FC<Props> = ({ server, token, userId, myPermissi
                             ))}
                             <div ref={sentinel} className="aud-end" aria-hidden="true" />
                             {loadingMore && <AuditSkeleton rows={3} />}
-                            {moreError && <KitNote tone="caution" action={<button type="button" className="mk-link" onClick={() => void loadMore()}>Try again</button>}>{moreError}</KitNote>}
-                            {hasMore && !loadingMore && !moreError && <div className="aud-more"><ClButton variant="ghost" size="sm" onClick={() => void loadMore()}>Load older entries</ClButton></div>}
-                            {!hasMore && <div className="aud-more aud-faint" data-testid="audit-end">That is everything from the last {RETENTION_DAYS} days. Older entries are deleted automatically.</div>}
+                            {moreError && <KitNote tone="caution" action={<button type="button" className="mk-link" onClick={() => void loadMore()}>{i18n.t('Try again')}</button>}>{moreError}</KitNote>}
+                            {hasMore && !loadingMore && !moreError && <div className="aud-more"><ClButton variant="ghost" size="sm" onClick={() => void loadMore()}>{i18n.t('Load older entries')}</ClButton></div>}
+                            {!hasMore && <div className="aud-more aud-faint" data-testid="audit-end">{i18n.t('That is everything from the last {RETENTION_DAYS} days. Older entries are deleted automatically.', { RETENTION_DAYS })}</div>}
                         </div>
                     )}
                 </div>
@@ -450,9 +451,9 @@ export const AuditLogTab: React.FC<Props> = ({ server, token, userId, myPermissi
                 open={!!undoing}
                 onClose={() => !undoBusy && setUndoing(null)}
                 onConfirm={() => void confirmUndo()}
-                title={undoing?.offer.label ?? 'Undo'}
+                title={undoing?.offer.label ?? i18n.t('Undo')}
                 message={undoing ? undoExplanation(undoing.offer) : undefined}
-                confirmLabel={undoing?.offer.confirmLabel ?? 'Undo'}
+                confirmLabel={undoing?.offer.confirmLabel ?? i18n.t('Undo')}
                 loading={undoBusy}
             />
         </div>

@@ -28,6 +28,7 @@ import { isHardwareCodec } from './streamStatsHud';
 import { logCallEvent } from './callEventLog';
 import { markHevcFailed } from './hevcNegotiation';
 import { DRIFT_REPUBLISH_COOLDOWN_MS, cameraCodecDriftNotice, type CodecDrift } from './shareCodecDrift';
+import * as i18n from '../i18n';
 
 /** How long both publications coexist in a make-before-break republish. */
 export const REPUBLISH_HOLD_MS = 1500;
@@ -326,10 +327,10 @@ export async function fallBackFromHardwareCamera(
     const wasHevc = asCameraCodec(track.publishOptions?.videoCodec) === 'h265';
     if (wasHevc) markHevcFailed(); else markHwCameraFailed();
     const name = wasHevc ? 'H.265' : 'H.264';
-    const reason = why === 'no-frames' ? `HW ${name} produced no frames`
-        : why === 'stalled' ? `HW ${name} encoder stopped mid-call`
-        : why === 'drift' ? `${name} sender silently switched codec`
-        : `${name} fell back to software`;
+    const reason = why === 'no-frames' ? i18n.t('HW {name} produced no frames', { name })
+        : why === 'stalled' ? i18n.t('HW {name} encoder stopped mid-call', { name })
+        : why === 'drift' ? i18n.t('{name} sender silently switched codec', { name })
+        : i18n.t('{name} fell back to software', { name });
     // Preferred: make-before-break onto the fallback codec (no blink, no
     // re-capture).
     if (opts.makeTrack) {
@@ -570,7 +571,7 @@ async function republishCameraLocked(
         setState({
             ...lastState,
             plan,
-            codec: sameCodec ? lastState.codec : { codec, reason: opts.reason ?? `switched to ${codec}`, hardware: codec === 'h265' ? true : lastState.codec.hardware },
+            codec: sameCodec ? lastState.codec : { codec, reason: opts.reason ?? i18n.t('switched to {codec}', { codec }), hardware: codec === 'h265' ? true : lastState.codec.hardware },
         });
     }
     if (single !== wasSingle) logCallEvent('camera_layering', { mode: single ? 'single' : 'simulcast', layers: plan.lower.length + 1 });

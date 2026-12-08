@@ -4,6 +4,7 @@ import { ClButton } from '../../cl';
 import { MessageSquare, Hand, UserPlus } from 'lucide-react';
 import type { VisibilityField } from '../../../utils/profileVisibility';
 import { previewCardData, type ProfilePreviewData } from './profilePreviewData';
+import { t } from '../../../i18n';
 
 export type { ProfilePreviewData } from './profilePreviewData';
 
@@ -40,18 +41,18 @@ export const ProfilePreviewCard: React.FC<{
             bannerSrc={seen.banner ? data.bannerSrc ?? null : null}
             bannerFriendsOnly={showLocks && friendsOnly.includes('banner')}
             avatarLabel="Your avatar"
-            avatarBadge={<span className="pcd-dot" style={{ backgroundColor: 'var(--cl-ok)' }} title="Online" />}
-            presence={<span className="pcd-status-line"><span className="pcd-status-dot" style={{ backgroundColor: 'var(--cl-ok)' }} aria-hidden="true" /><b style={{ color: 'var(--cl-ok-text)' }}>Online</b></span>}
+            avatarBadge={<span className="pcd-dot" style={{ backgroundColor: 'var(--cl-ok)' }} title={t('Online')} />}
+            presence={<span className="pcd-status-line"><span className="pcd-status-dot" style={{ backgroundColor: 'var(--cl-ok)' }} aria-hidden="true" /><b style={{ color: 'var(--cl-ok-text)' }}>{t('Online')}</b></span>}
             data={previewCardData(data, seen, friendsOnly, asFriend)}
             // What the viewer's buttons will be; inert here (this is a picture of the card).
             actionsInert
             actions={(
                 <>
                     <ClButton variant="primary" fullWidth>
-                        {asFriend ? <MessageSquare size={14} /> : <UserPlus size={14} />} {asFriend ? 'Message' : 'Add friend'}
+                        {asFriend ? <MessageSquare size={14} /> : <UserPlus size={14} />} {(asFriend ? t('Message') : t('Add friend'))}
                     </ClButton>
                     <span className="pcd-hf">
-                        <span className="pcd-hf-btn"><Hand size={16} />{(data.highFiveCount ?? 0) > 0 ? <span className="pcd-hf-n">{data.highFiveCount}</span> : <span>High five</span>}</span>
+                        <span className="pcd-hf-btn"><Hand size={16} />{(data.highFiveCount ?? 0) > 0 ? <span className="pcd-hf-n">{data.highFiveCount}</span> : <span>{t('High five')}</span>}</span>
                     </span>
                     <OpenProfileButton onClick={() => onOpenFull?.()} />
                 </>

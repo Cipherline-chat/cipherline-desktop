@@ -5,6 +5,7 @@ import { useToast } from '../contexts/ToastContext';
 import { openExternalLink } from '../utils/openExternalLink';
 import { patchErrorMessage } from '../utils/patchErrorMessage';
 import { forgetSteamCard } from './useProfileRelations';
+import * as i18n from '../i18n';
 
 /**
  * The VERIFIED Steam flow, shared by every place that offers it (Settings >
@@ -54,7 +55,7 @@ export function useSteamConnect(opts: {
         if (!linked || !waitedRef.current) return;
         waitedRef.current = false;
         setWaitingSince(null); // the wait ends when the server says linked
-        toast.push({ kind: 'success', title: 'Steam linked', message: 'Your Steam account now shows as verified.' });
+        toast.push({ kind: 'success', title: i18n.t('Steam linked'), message: i18n.t('Your Steam account now shows as verified.') });
     }, [linked, toast]);
 
     useEffect(() => {
@@ -79,9 +80,9 @@ export function useSteamConnect(opts: {
             forgetSteamCard(userId);
             setWaitingSince(Date.now());
         } catch (err) {
-            const message = patchErrorMessage(err, 'Steam linking is unavailable right now. Try again in a minute.');
+            const message = patchErrorMessage(err, i18n.t('Steam linking is unavailable right now. Try again in a minute.'));
             setError(message);
-            toast.push({ kind: 'error', title: 'Could not start', message });
+            toast.push({ kind: 'error', title: i18n.t('Could not start'), message });
         } finally {
             setBusy(false);
         }
@@ -98,9 +99,9 @@ export function useSteamConnect(opts: {
             await onChanged();
             return true;
         } catch (err) {
-            const message = patchErrorMessage(err, 'Could not unlink Steam. Try again.');
+            const message = patchErrorMessage(err, i18n.t('Could not unlink Steam. Try again.'));
             setError(message);
-            toast.push({ kind: 'error', title: 'Not unlinked', message });
+            toast.push({ kind: 'error', title: i18n.t('Not unlinked'), message });
             return false;
         } finally {
             setBusy(false);

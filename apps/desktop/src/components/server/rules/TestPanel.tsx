@@ -4,6 +4,7 @@ import { ClInput, ClSelect } from '../../cl';
 import type { ClSelectOption } from '../../cl';
 import type { DryRun, EditorChannel } from '../../../hooks/useRulesEditor';
 import { KitNote } from '../kit/ModKit';
+import { t, tx } from '../../../i18n';
 
 /** What each outcome means in plain words, and its tone: aqua = goes through, amber = stopped, neutral = hidden / flagged / held. */
 const VERDICT: Record<string, { says: string; tone: 'ok' | 'stop' | 'quiet' }> = {
@@ -79,46 +80,46 @@ export function TestPanel({ channels, run, anyOn }: {
 
     return (
         <div className="mr-stack" data-testid="rules-test">
-            <p className="mr-muted">Try a message against the filters you have set up on this page, even before you save. <strong>Runs on this device only.</strong> Nothing is sent or saved.</p>
-            {!anyOn && <KitNote>No filter is on yet, so everything would go through. Switch one on in Filters first.</KitNote>}
+            <p className="mr-muted">{tx('Try a message against the filters you have set up on this page, even before you save. <strong>Runs on this device only.</strong> Nothing is sent or saved.', undefined, { strong: (chunks) => <strong>{chunks}</strong> })}</p>
+            {!anyOn && <KitNote>{t('No filter is on yet, so everything would go through. Switch one on in Filters first.')}</KitNote>}
             <div className="mr-testform">
-                <textarea className="mr-textarea" aria-label="Sample message" rows={3} placeholder="Type a message to try" value={text} onChange={e => setText(e.target.value)} />
+                <textarea className="mr-textarea" aria-label={t('Sample message')} rows={3} placeholder={t('Type a message to try')} value={text} onChange={e => setText(e.target.value)} />
                 <div className="mr-testrow">
-                    <span className="mr-field-label">As a member with no special roles, in</span>
-                    {channels.length > 0 && <ClSelect ariaLabel="Channel to test in" className="mr-chan" options={options} value={channelId} onChange={setChannel} />}
+                    <span className="mr-field-label">{t('As a member with no special roles, in')}</span>
+                    {channels.length > 0 && <ClSelect ariaLabel={t('Channel to test in')} className="mr-chan" options={options} value={channelId} onChange={setChannel} />}
                 </div>
                 <div className="mr-testrow">
-                    <label className="mr-field-label" htmlFor="rules-test-file">Pretend a file is attached</label>
-                    <ClInput id="rules-test-file" aria-label="File name to test" placeholder="setup.exe" value={file} onChange={e => setFile(e.target.value)} />
+                    <label className="mr-field-label" htmlFor="rules-test-file">{t('Pretend a file is attached')}</label>
+                    <ClInput id="rules-test-file" aria-label={t('File name to test')} placeholder="setup.exe" value={file} onChange={e => setFile(e.target.value)} />
                 </div>
             </div>
 
             <div role="status" aria-live="polite" className="mr-result-wrap">
                 {phase === 'error' && (
                     <div className="mr-result is-stop" role="alert">
-                        Couldn’t run the test. <button type="button" className="mk-link" onClick={() => setAgain(n => n + 1)}>Try again</button>
+                        {t('Couldn’t run the test.')}{' '}<button type="button" className="mk-link" onClick={() => setAgain(n => n + 1)}>{t('Try again')}</button>
                     </div>
                 )}
                 {phase === 'running' && !out && <div className="mr-skel" aria-hidden="true" />}
                 {out && send && recv && (
                     <div className={`mr-result is-${tone}`} data-testid="rules-verdict">
-                        <div className="mr-verdict"><strong>Sending:</strong> {VERDICT[send.outcome]?.says ?? send.outcome}</div>
-                        <div className="mr-verdict"><strong>Receiving:</strong> {VERDICT[recv.outcome]?.says ?? recv.outcome}</div>
+                        <div className="mr-verdict"><strong>{t('Sending:')}</strong> {VERDICT[send.outcome]?.says ?? send.outcome}</div>
+                        <div className="mr-verdict"><strong>{t('Receiving:')}</strong> {VERDICT[recv.outcome]?.says ?? recv.outcome}</div>
                         {spans.length > 0 && (
-                            <p className="mr-matched" aria-label="The text that matched">
+                            <p className="mr-matched" aria-label={t('The text that matched')}>
                                 {highlightPieces(text, spans).map((p, i) => p.hit ? <mark key={i} className="mr-mark">{p.text}</mark> : <span key={i}>{p.text}</span>)}
                             </p>
                         )}
-                        {fired.length > 0 && <div className="mr-fired"><span className="mr-field-label">Filters that fired</span>{fired.map(f => <span key={f} className="mk-tag is-on">{f}</span>)}</div>}
+                        {fired.length > 0 && <div className="mr-fired"><span className="mr-field-label">{t('Filters that fired')}</span>{fired.map(f => <span key={f} className="mk-tag is-on">{f}</span>)}</div>}
                         {testFired.length > 0 && (
                             <div className="mr-fired">
-                                <span className="mr-field-label">“Test only” would have caught it</span>{testFired.map(f => <span key={f} className="mk-tag is-test">{f}</span>)}
-                                <span className="mr-muted">It {send.wouldHaveBlocked === 1 ? 'would have caught this once.' : `would have caught this ${send.wouldHaveBlocked} times.`}</span>
+                                <span className="mr-field-label">{t('“Test only” would have caught it')}</span>{testFired.map(f => <span key={f} className="mk-tag is-test">{f}</span>)}
+                                <span className="mr-muted">{t('{wouldHaveBlocked, plural, one {It would have caught this once.} other {It would have caught this # times.}}', { wouldHaveBlocked: send.wouldHaveBlocked })}</span>
                             </div>
                         )}
                         {note && (
                             <div className="mr-membernote">
-                                <span className="mr-field-label">What the member would see</span>
+                                <span className="mr-field-label">{t('What the member would see')}</span>
                                 <div className="mr-notecard"><Lock size={14} aria-hidden="true" /><span>{note}</span></div>
                             </div>
                         )}

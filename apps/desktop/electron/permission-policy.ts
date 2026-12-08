@@ -36,6 +36,8 @@ export const FULLSCREEN_EMBED_ORIGINS: readonly string[] = [
     'https://clips.twitch.tv',
     'https://player.twitch.tv',
     'https://www.tiktok.com',
+    // Instagram's post / reel embed page (reader-built from the visible link, 2026-12-05).
+    'https://www.instagram.com',
 ];
 
 export function originOf(url: string | undefined): string | null {

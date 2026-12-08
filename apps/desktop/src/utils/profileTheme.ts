@@ -15,6 +15,7 @@
  * worst-case colours).
  */
 
+import * as i18n from '../i18n';
 export const THEME_HEX = /^#[0-9a-f]{6}$/;
 export interface ProfileTheme { primary: string; accent: string }
 
@@ -40,14 +41,14 @@ export const themeEquals = (a: ProfileTheme | null, b: ProfileTheme | null) =>
 // ── presets: the "glow in the deep" tokens (tailwind.config cl-*) ────────────
 
 export const THEME_PRESETS: ReadonlyArray<{ id: string; label: string; theme: ProfileTheme }> = [
-    { id: 'lume', label: 'Lume', theme: { primary: '#25e0c8', accent: '#0e8f7c' } },
-    { id: 'glow', label: 'Glow', theme: { primary: '#ffc94d', accent: '#ff6b5e' } },
-    { id: 'flash', label: 'Flash', theme: { primary: '#ff6b5e', accent: '#b23a30' } },
-    { id: 'deep-sea', label: 'Deep sea', theme: { primary: '#5e8ee0', accent: '#25e0c8' } },
-    { id: 'tide', label: 'Tide', theme: { primary: '#4ade80', accent: '#25e0c8' } },
-    { id: 'abyss', label: 'Abyss', theme: { primary: '#243056', accent: '#0b0f1e' } },
-    { id: 'coral', label: 'Coral', theme: { primary: '#ff8fb1', accent: '#ff6b5e' } },
-    { id: 'sunken', label: 'Sunken', theme: { primary: '#ffc94d', accent: '#0e8f7c' } },
+    { id: 'lume', get label() { return i18n.t('Lume'); }, theme: { primary: '#25e0c8', accent: '#0e8f7c' } },
+    { id: 'glow', get label() { return i18n.t('Glow'); }, theme: { primary: '#ffc94d', accent: '#ff6b5e' } },
+    { id: 'flash', get label() { return i18n.t('Flash'); }, theme: { primary: '#ff6b5e', accent: '#b23a30' } },
+    { id: 'deep-sea', get label() { return i18n.t('Deep sea'); }, theme: { primary: '#5e8ee0', accent: '#25e0c8' } },
+    { id: 'tide', get label() { return i18n.t('Tide'); }, theme: { primary: '#4ade80', accent: '#25e0c8' } },
+    { id: 'abyss', get label() { return i18n.t('Abyss'); }, theme: { primary: '#243056', accent: '#0b0f1e' } },
+    { id: 'coral', get label() { return i18n.t('Coral'); }, theme: { primary: '#ff8fb1', accent: '#ff6b5e' } },
+    { id: 'sunken', get label() { return i18n.t('Sunken'); }, theme: { primary: '#ffc94d', accent: '#0e8f7c' } },
 ];
 
 // ── contrast maths (WCAG 2.x relative luminance) ─────────────────────────────

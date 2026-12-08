@@ -2,41 +2,29 @@
 /**
  * The "Review changes" window for an AI assistant's proposal, rendered for real (docs/plans/mod-phase5c-mcp.md): plain-language rows, the
  * assistant's note labelled as unchecked, red items that need their own tick, custom words shown to the user only, the Apply gate (a second on
- * screen, window focused, trusted click), reject with a reason, Esc hides without answering, a re-plan after a conflict starts the gate over,
- * the consent prompt, remembered assistants and one-click Claude Desktop config.
+ * screen, window focused, trusted click), reject with a reason, Esc hides without answering, a re-plan after a conflict starts the gate over.
+ * The pill, toasts and the claim / apply flow around it are covered by CloudReviewHost.render.test.ts.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
-import type { McpReview, McpState } from '../../utils/mcpAssistant/types';
+import type { McpReview } from '../../utils/mcpAssistant/types';
 
 const trust = vi.hoisted(() => ({ on: false }));
-const toasts = vi.hoisted(() => [] as Array<{ kind?: string; message: string }>);
-vi.mock('../../contexts/ToastContext', () => ({ useToast: () => ({ push: (t: { kind?: string; message: string }) => { toasts.push(t); }, dismiss: () => undefined }) }));
-vi.mock('axios', () => ({ default: { get: vi.fn(async () => ({ data: [{ server_id: '11111111-1111-4111-8111-111111111111', name: 'Raid Night' }] })), isAxiosError: () => false } }));
 // jsdom never produces trusted events (isTrusted is always false for a synthesized click), which is exactly what the gate relies on in a real window.
 vi.mock('./changeReviewModel', async (orig) => { const m = await orig<typeof import('./changeReviewModel')>(); return { ...m, isTrustedClick: (e: { isTrusted?: boolean }) => trust.on || m.isTrustedClick(e) }; });
-vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ userId: 'u1', token: 'tok' }) }));
-vi.mock('../../utils/clipboard', () => ({ writeToClipboard: vi.fn(async () => true) }));
-vi.mock('../../utils/mcpAssistant/wiring', () => ({ startMcpExecutor: () => () => undefined }));
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 window.matchMedia = ((q: string) => ({ matches: false, media: q, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as unknown as typeof window.matchMedia;
 
-const { AiAssistantHost } = await import('./AiAssistantHost');
-const { AiAssistantSettings } = await import('../settings/AiAssistantSettings');
+const { AiChangeReview } = await import('./AiChangeReview');
 const { applyBlockedReason, viewOf, APPLY_DELAY_MS } = await import('./changeReviewModel');
 const h = React.createElement as (...a: any[]) => React.ReactElement;
 let host: HTMLDivElement; let root: Root;
 
 const SID = '11111111-1111-4111-8111-111111111111';
 const FP = 'a'.repeat(64);
-const state = (over: Partial<McpState> = {}): McpState => ({
-    enabled: true, listening: true, error: null, notice: null, enabled_at: 1, last_used_at: 1, auto_off_at: null, pending: [], connected: [{ id: 1, name: 'Claude Desktop', version: '1', code: 'K7Q2', since: 1, calls: 1 }],
-    no_ai_servers: [], remembered: [], claude_config_path: null, consents: [], last_outcome: null, reviews_waiting: 0,
-    relay: { available: true, command: '/r/cipherline-mcp', args: ['--bridge-file', '/b/bridge.json'], bridge_file: '/b/bridge.json' }, snippets: { claude_desktop: '{}', claude_code: 'x', generic: '{}' }, activity: [], tools: [], ...over,
-});
 const plan = {
     ops: [
         { op: 'create_channel', ref: 'c:announcements', name: 'announcements', kind: 'text', category: null },
@@ -50,27 +38,46 @@ const review = (over: Partial<McpReview> = {}, payload: Record<string, unknown> 
     fingerprint: FP, requested_at: Date.now(), expires_at: Date.now() + 9 * 60_000, seq: 1, replanned: false, item_count: 2, ...over,
 });
 
-function install(st: McpState, reviews: McpReview[] = []) {
-    let pushState: ((s: McpState) => void) | null = null;
-    let pushReviews: ((r: McpReview[]) => void) | null = null;
-    const api = {
-        getState: vi.fn(async () => st), setEnabled: vi.fn(async () => st), bindAccount: vi.fn(async () => st), signedOut: vi.fn(async () => st), decide: vi.fn(async () => true), disconnect: vi.fn(async () => 1),
-        setNoAiChanges: vi.fn(async () => st), execResult: vi.fn(async () => true), getReviews: vi.fn(async () => reviews), decideChangeSet: vi.fn(async () => ({ ok: true })),
-        decideConsent: vi.fn(async () => true), forget: vi.fn(async () => st), writeClaudeConfig: vi.fn(async () => ({ ok: true as const, path: '/c/claude_desktop_config.json', backup: '/c/b', replaced: false })),
-        onState: vi.fn((cb: (s: McpState) => void) => { pushState = cb; return () => { pushState = null; }; }),
-        onReviews: vi.fn((cb: (r: McpReview[]) => void) => { pushReviews = cb; return () => { pushReviews = null; }; }), onExec: vi.fn(() => () => undefined),
-    };
-    (window as unknown as { aiAssistant?: unknown }).aiAssistant = api;
-    return { api, pushState: (s: McpState) => act(() => pushState?.(s)), pushReviews: (r: McpReview[]) => act(() => pushReviews?.(r)) };
+/** The window the way its host mounts it: one review at a time, remounted per change set (not per fingerprint), "Leave this out" kept by fingerprint. */
+function TestHost({ api, bind }: { api: Api; bind: (set: (r: McpReview[]) => void) => void }) {
+    const [reviews, setReviews] = React.useState(api.initial);
+    const [leftOut, setLeftOut] = React.useState<Record<string, string[]>>({});
+    const [hidden, setHidden] = React.useState(false);
+    React.useEffect(() => bind(setReviews), [bind]);
+    const visible = reviews[0];
+    if (!visible) return null;
+    if (hidden) return h('button', { onClick: () => setHidden(false) }, 'Review');
+    return h(AiChangeReview, {
+        key: visible.change_set_id,
+        review: visible,
+        onDecide: (d: string, reason?: string, leaveOut?: string[]) => (leaveOut && leaveOut.length > 0
+            ? api.decideChangeSet(visible.change_set_id, d, visible.fingerprint, reason, leaveOut)
+            : api.decideChangeSet(visible.change_set_id, d, visible.fingerprint, reason)),
+        leftOut: leftOut[visible.fingerprint],
+        onLeftOutChange: (ids: string[]) => setLeftOut((m) => ({ ...m, [visible.fingerprint]: ids })),
+        onHide: () => { api.onHide(); setHidden(true); },
+    });
+}
+type Api = { initial: McpReview[]; decideChangeSet: ReturnType<typeof vi.fn<(...a: unknown[]) => Promise<{ ok: boolean }>>>; onHide: ReturnType<typeof vi.fn<() => void>> };
+
+function install(reviews: McpReview[] = []) {
+    const api: Api = { initial: reviews, decideChangeSet: vi.fn<(...a: unknown[]) => Promise<{ ok: boolean }>>(async () => ({ ok: true })), onHide: vi.fn<() => void>() };
+    let set: ((r: McpReview[]) => void) | null = null;
+    const bind = (s: (r: McpReview[]) => void) => { set = s; };
+    return { api, el: () => h(TestHost, { api, bind }), pushReviews: (r: McpReview[]) => act(() => set?.(r)) };
 }
 
 const flush = (ms = 30) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
 const text = () => document.body.textContent ?? '';
-const btn = (needle: string) => [...document.body.querySelectorAll('button')].find((b) => (b.textContent ?? '').trim().includes(needle)) as HTMLButtonElement | undefined;
+const btn = (needle: string) => { const all = [...document.body.querySelectorAll('button')]; return (all.find((b) => (b.textContent ?? '').trim() === needle) ?? all.find((b) => (b.textContent ?? '').trim().includes(needle))) as HTMLButtonElement | undefined; };
 const click = (needle: string) => { const b = btn(needle); if (!b) throw new Error(`no button "${needle}"`); act(() => { b.click(); }); };
-const applyBtn = () => btn('Apply') as HTMLButtonElement;
+const applyBtn = () => document.querySelector('[data-testid="ai-review-apply"] button') as HTMLButtonElement;
+/** The review is folded into dropdowns; open every one (and any that appear inside) so the test can read the rows. */
+const openAll = () => { for (let i = 0; i < 5; i++) { const shut = [...document.body.querySelectorAll('.ccr-drop-btn[aria-expanded="false"]')] as HTMLButtonElement[]; if (!shut.length) return; for (const b of shut) act(() => b.click()); } };
+const openDrop = (id: string) => { const b = document.querySelector(`[data-testid="ccr-drop-${id}"] .ccr-drop-btn`) as HTMLButtonElement; if (b.getAttribute('aria-expanded') === 'false') act(() => b.click()); };
+const approveAll = () => document.querySelector('[data-testid="ai-review-approve-all"] [role="checkbox"]') as HTMLElement | null;
 
-beforeEach(() => { toasts.length = 0; trust.on = true; host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host); delete (window as unknown as { aiAssistant?: unknown }).aiAssistant; vi.spyOn(document, 'hasFocus').mockReturnValue(true); });
+beforeEach(() => { trust.on = true; host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host); vi.spyOn(document, 'hasFocus').mockReturnValue(true); });
 afterEach(() => { act(() => root.unmount()); host.remove(); document.body.innerHTML = ''; vi.restoreAllMocks(); });
 
 describe('changeReviewModel', () => {
@@ -96,8 +103,8 @@ describe('changeReviewModel', () => {
         expect(applyBlockedReason(v, ok)).toBeNull();
         expect(applyBlockedReason(v, { ...ok, visibleForMs: APPLY_DELAY_MS - 1 })).toMatch(/moment to read/);
         expect(applyBlockedReason(v, { ...ok, focused: false })).toMatch(/Click this window/);
-        expect(applyBlockedReason(v, { ...ok, ticked: 1 })).toMatch(/Tick the 1 red item\b/);
-        expect(applyBlockedReason(v, { ...ok, ticked: 0 })).toMatch(/Tick the 2 red items/);
+        expect(applyBlockedReason(v, { ...ok, ticked: 1 })).toMatch(/^1 change needs your OK/);
+        expect(applyBlockedReason(v, { ...ok, ticked: 0 })).toMatch(/^2 changes need your OK/);
         expect(applyBlockedReason(v, { ...ok, busy: true })).toBe('Working…');
         expect(applyBlockedReason(viewOf(review({}, { can_apply: false })), ok)).toMatch(/can’t be applied/);
     });
@@ -105,18 +112,19 @@ describe('changeReviewModel', () => {
 
 describe('the review window', () => {
     it('shows every change in words, the assistant\'s note marked as NOT checked, and the code; Apply starts disabled (a stray Enter cannot apply)', async () => {
-        const { api } = install(state(), [review()]);
-        act(() => root.render(h(AiAssistantHost, { userId: 'u1' })));
+        const { api, el } = install([review()]);
+        act(() => root.render(el()));
         await flush();
-        for (const s of ['Review changes', 'Claude Desktop wants to make 2 changes to Raid Night', 'Add #announcements', 'Change the role Mods', 'gains kick members', 'Assistant’s note (not checked by Cipherline):', 'Adding an announcements channel', '(code K7Q2)']) expect(text()).toContain(s);
+        openAll();
+        for (const s of ['Review changes', 'Claude Desktop wants to make 2 changes to Raid Night', 'announcements', 'Mods', 'gains kick members', 'Assistant’s note (not checked by Cipherline):', 'Adding an announcements channel', '(code K7Q2']) expect(text()).toContain(s);
         expect(applyBtn().disabled).toBe(true);
         click('Apply'); // disabled: nothing happens
         expect(api.decideChangeSet).not.toHaveBeenCalled();
     });
 
     it('after a second on screen with the window focused, Apply sends the decision with the review\'s EXACT fingerprint', async () => {
-        const { api } = install(state(), [review()]);
-        act(() => root.render(h(AiAssistantHost, { userId: 'u1' })));
+        const { api, el } = install([review()]);
+        act(() => root.render(el()));
         await flush(); await flush(1300);
         expect(applyBtn().disabled).toBe(false);
         click('Apply');
@@ -126,8 +134,8 @@ describe('the review window', () => {
 
     it('a SYNTHESIZED click (a script, not a person) never approves, even when every other condition is met', async () => {
         trust.on = false;
-        const { api } = install(state(), [review()]);
-        act(() => root.render(h(AiAssistantHost, { userId: 'u1' })));
+        const { api, el } = install([review()]);
+        act(() => root.render(el()));
         await flush(); await flush(1300);
         expect(applyBtn().disabled).toBe(false);
         click('Apply');
@@ -137,8 +145,8 @@ describe('the review window', () => {
 
     it('an unfocused window cannot Apply', async () => {
         vi.spyOn(document, 'hasFocus').mockReturnValue(false);
-        install(state(), [review()]);
-        act(() => root.render(h(AiAssistantHost, { userId: 'u1' })));
+        const { el } = install([review()]);
+        act(() => root.render(el()));
         await flush(); await flush(1300);
         expect(applyBtn().disabled).toBe(true);
         expect(text()).toContain('Click this window to continue');
@@ -147,27 +155,96 @@ describe('the review window', () => {
         expect(applyBtn().disabled).toBe(false);
     });
 
-    it('red items each need their own tick before Apply is enabled', async () => {
-        const { api } = install(state(), [review({}, { dangerous: ['A LOCKDOWN would start', 'The filter "Limit mentions" would be switched OFF.'] })]);
-        act(() => root.render(h(AiAssistantHost, { userId: 'u1' })));
+    it('red items the plan carries are approved with "Approve all changes" next to Apply; until then Apply stays off and says why', async () => {
+        const { api, el } = install([review({}, { dangerous: ['A LOCKDOWN would start', 'The filter "Limit mentions" would be switched OFF.'] })]);
+        act(() => root.render(el()));
         await flush(); await flush(1300);
-        expect(text()).toContain('Needs your OK');
         expect(applyBtn().disabled).toBe(true);
-        const boxes = () => [...document.body.querySelectorAll('[data-testid="ai-review-red"] [role="checkbox"]')] as HTMLElement[];
-        expect(boxes()).toHaveLength(2);
-        act(() => boxes()[0].click());
-        expect(applyBtn().disabled).toBe(true);
-        expect(text()).toContain('Tick the 1 red item');
-        act(() => boxes()[1].click());
+        expect(text()).toContain('2 changes need your OK: tick them, or tick “Approve all changes”.');
+        expect(approveAll()).not.toBeNull();
+        act(() => approveAll()!.click());
         expect(applyBtn().disabled).toBe(false);
+        act(() => approveAll()!.click()); // and off again
+        expect(applyBtn().disabled).toBe(true);
+        act(() => approveAll()!.click());
         click('Apply');
         await flush();
         expect(api.decideChangeSet).toHaveBeenCalledTimes(1);
     });
 
+    it('a review with nothing red has no "Approve all changes" box', async () => {
+        const { el } = install([review()]);
+        act(() => root.render(el()));
+        await flush();
+        expect(approveAll()).toBeNull();
+    });
+
+    it('edits, deletes and member actions: rows with real names, long names wrap, each red row needs its tick, leaving the group out drops the ticks', async () => {
+        const long = 'Delete the channel #' + 'very-long-channel-name-'.repeat(8) + ' and all its messages';
+        const direct = [
+            { key: 'edit_channel:c', kind: 'edit', text: 'Change #general', lines: ['Topic: “old” → “new”'], red: false },
+            { key: 'delete:c', kind: 'delete', text: long, lines: [], red: true },
+            { key: 'member:m:ban', kind: 'member', text: 'Ban Alice the Great (@alice) for 1 week. Reason: raid', lines: [], red: true },
+        ];
+        const { api, el } = install([review({}, { plan: null, filters: [], lockdown: null, direct, dangerous: [long, 'Ban Alice the Great (@alice) for 1 week. Reason: raid'], dangerous_groups: ['direct', 'direct'], changes: 3 })]);
+        act(() => root.render(el()));
+        await flush(); await flush(1300);
+        // The delete sits in the "Delete" dropdown with its own tick; the edit and the ban sit in their own dropdowns, the ban with a tick.
+        expect(document.querySelector('[data-testid="ccr-drop-deletes"]')).not.toBeNull();
+        openAll();
+        const del = [...document.body.querySelectorAll('[data-testid="ccr-delete"]')] as HTMLElement[];
+        expect(del).toHaveLength(1);
+        expect(del[0].textContent).toContain('very-long-channel-name-');
+        const items = [...document.body.querySelectorAll('[data-testid="ccr-item"]')] as HTMLElement[];
+        const edit = items.find((r) => (r.textContent ?? '').includes('Topic: “old” → “new”'))!;
+        const ban = items.find((r) => (r.textContent ?? '').includes('Alice the Great'))!;
+        expect(edit).toBeTruthy(); expect(ban).toBeTruthy();
+        expect(edit.classList.contains('ccr-item--red')).toBe(false);
+        expect(ban.classList.contains('ccr-item--red')).toBe(true);
+        const boxes = () => [del[0].querySelector('[role="checkbox"]'), ban.querySelector('[role="checkbox"]')] as HTMLElement[];
+        expect(boxes().every(Boolean)).toBe(true);
+        expect(edit.querySelector('[role="checkbox"]')).toBeNull();
+        expect(applyBtn().disabled).toBe(true);
+        act(() => boxes()[0].click());
+        expect(applyBtn().disabled).toBe(true);
+        expect(text()).toContain('1 change needs your OK');
+        act(() => boxes()[1].click());
+        expect(applyBtn().disabled).toBe(false);
+        // "Approve all changes" shows the two ticks as all ticked; unticking it clears both
+        expect(approveAll()!.getAttribute('aria-checked')).toBe('true');
+        act(() => approveAll()!.click());
+        expect(applyBtn().disabled).toBe(true);
+        expect(boxes()[0].getAttribute('aria-checked')).toBe('false');
+        act(() => approveAll()!.click());
+        click('Apply');
+        await flush();
+        expect(api.decideChangeSet).toHaveBeenCalledTimes(1);
+    });
+
+    it('the 7-day undo line is honest: a plan alone keeps "Nothing is deleted"; a plan with direct edits says those are not undoable; a 24 h set counts hours', async () => {
+        const { el } = install([review()]);
+        act(() => root.render(el()));
+        await flush(); await flush(1300);
+        expect(text()).toContain('Nothing is deleted, and you can undo this for 7 days.');
+        expect(text()).toMatch(/Expires in \d+ min/);
+        act(() => root.unmount());
+        root = createRoot(host);
+
+        const direct = [{ key: 'delete:c', kind: 'delete', text: 'Delete the channel #old and all its messages', lines: [], red: true }];
+        const second = install([review({ expires_at: Date.now() + 24 * 3_600_000 }, { direct, dangerous: ['Delete the channel #old and all its messages'], dangerous_groups: ['direct'], changes: 3 })]);
+        act(() => root.render(second.el()));
+        await flush(); await flush(1300);
+        expect(document.querySelector('[data-testid="tpl-review"]')).not.toBeNull();
+        expect(text()).not.toContain('Nothing is deleted');
+        expect(text()).toContain('Changes from the plan can be undone for 7 days. Edits, deletes and member actions cannot be undone.');
+        // The footer shows the reason Apply is blocked until the red row is ticked; then the expiry.
+        act(() => approveAll()!.click());
+        expect(text()).toContain('Expires in about 24 hours');
+    });
+
     it('a plan that cannot be applied lists why and keeps Apply disabled', async () => {
-        install(state(), [review({}, { can_apply: false, problems: ['You cannot give a role above your own.'] })]);
-        act(() => root.render(h(AiAssistantHost, { userId: 'u1' })));
+        const { el } = install([review({}, { can_apply: false, problems: ['You cannot give a role above your own.'] })]);
+        act(() => root.render(el()));
         await flush(); await flush(1300);
         expect(text()).toContain('Can’t be applied');
         expect(text()).toContain('You cannot give a role above your own.');
@@ -175,16 +252,17 @@ describe('the review window', () => {
     });
 
     it('custom words are shown to the USER with the write-only explanation', async () => {
-        install(state(), [review({}, { plan: null, filters: [{ text: 'Add to the custom blocked-words list: 2 added', kind: 'change', red: false }], words: { added: ['zebrafish', 'another'], removed: [], total_after: 2, mode: 'add' }, changes: 1 })]);
-        act(() => root.render(h(AiAssistantHost, { userId: 'u1' })));
+        const { el } = install([review({}, { plan: null, filters: [{ text: 'Add to the custom blocked-words list: 2 added', kind: 'change', red: false }], words: { added: ['zebrafish', 'another'], removed: [], total_after: 2, mode: 'add' }, changes: 1 })]);
+        act(() => root.render(el()));
         await flush();
+        openDrop('words');
         expect(document.querySelector('[data-testid="ai-review-words"]')?.textContent).toContain('zebrafish, another');
         expect(text()).toContain('can send words but can never read the list back');
     });
 
     it('Reject can carry a reason; it never applies', async () => {
-        const { api } = install(state(), [review()]);
-        act(() => root.render(h(AiAssistantHost, { userId: 'u1' })));
+        const { api, el } = install([review()]);
+        act(() => root.render(el()));
         await flush();
         click('Reject');
         const input = document.querySelector('input[aria-label="Why you are rejecting this"]') as HTMLInputElement;
@@ -197,9 +275,9 @@ describe('the review window', () => {
     });
 
     it('a stale answer from main is explained and the window stays', async () => {
-        const { api } = install(state(), [review()]);
+        const { api, el } = install([review()]);
         api.decideChangeSet.mockResolvedValue({ ok: false, code: 'STALE_REVIEW' } as never);
-        act(() => root.render(h(AiAssistantHost, { userId: 'u1' })));
+        act(() => root.render(el()));
         await flush(); await flush(1300);
         click('Apply');
         await flush();
@@ -207,23 +285,19 @@ describe('the review window', () => {
         expect(text()).toContain('Review changes');
     });
 
-    it('Esc hides the window WITHOUT answering; a pill brings it back; the request is never rejected by hiding', async () => {
-        const { api } = install(state(), [review()]);
-        act(() => root.render(h(AiAssistantHost, { userId: 'u1' })));
+    it('Esc hides the window WITHOUT answering: the request is never rejected by hiding', async () => {
+        const { api, el } = install([review()]);
+        act(() => root.render(el()));
         await flush();
         act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
         await flush(400);
-        expect(text()).not.toContain('Review changes');
-        expect(text()).toContain('AI changes are waiting for your review');
+        expect(api.onHide).toHaveBeenCalled();
         expect(api.decideChangeSet).not.toHaveBeenCalled();
-        click('Review');
-        await flush();
-        expect(text()).toContain('Review changes');
     });
 
     it('a re-planned review after a conflict (a NEW fingerprint) is shown again with the banner, and the gate starts over', async () => {
-        const { pushReviews } = install(state(), [review()]);
-        act(() => root.render(h(AiAssistantHost, { userId: 'u1' })));
+        const { pushReviews, el } = install([review()]);
+        act(() => root.render(el()));
         await flush(); await flush(1300);
         expect(applyBtn().disabled).toBe(false);
         pushReviews([review({ fingerprint: 'b'.repeat(64), replanned: true, seq: 2 })]);
@@ -234,9 +308,54 @@ describe('the review window', () => {
         expect(applyBtn().disabled).toBe(false);
     });
 
+    it('a review that answers the person\'s own "Use the assistant\'s" click keeps the window: ticks, open dropdowns and the gate stay; a re-plan they did not cause starts over', async () => {
+        const direct = [
+            { key: 'delete:c', kind: 'delete', text: 'Delete the channel #old and all its messages', lines: [], red: true },
+            { key: 'member:m:ban', kind: 'member', text: 'Ban Bob', lines: [], red: true },
+        ];
+        const payload = { plan: null, filters: [], lockdown: null, direct, dangerous: ['Delete the channel #old and all its messages', 'Ban Bob'], dangerous_groups: ['direct', 'direct'], changes: 2 };
+        const { pushReviews, el } = install([review({}, payload)]);
+        act(() => root.render(el()));
+        await flush(); await flush(1300);
+        const card = document.querySelector('.dlg-card');
+        openDrop('deletes');
+        act(() => (document.querySelector('[data-testid="ccr-delete"] [role="checkbox"]') as HTMLElement).click());
+        act(() => approveAll()!.click());
+        expect(applyBtn().disabled).toBe(false);
+        // the answer comes back as a new review of the same change set, with answered_from = the review that was clicked
+        pushReviews([review({ fingerprint: 'c'.repeat(64), seq: 2, answered_from: FP }, payload)]);
+        await flush(50);
+        expect(document.querySelector('.dlg-card')).toBe(card); // the same window, not a reload
+        expect(document.querySelector('[data-testid="ccr-drop-deletes"]')?.getAttribute('data-open')).toBe('true');
+        expect(approveAll()!.getAttribute('aria-checked')).toBe('true');
+        expect(applyBtn().disabled).toBe(false);
+        // a re-plan because someone else changed the server: ticks and the gate start over
+        pushReviews([review({ fingerprint: 'd'.repeat(64), seq: 3, replanned: true }, payload)]);
+        await flush(50);
+        expect(approveAll()!.getAttribute('aria-checked')).toBe('false');
+        expect(applyBtn().disabled).toBe(true);
+    });
+
+    it('the channel preview draws the server\'s divider categories, sub-categories and dividers (from the live list the host passes)', async () => {
+        const current_structure = {
+            categories: [{ id: 'k1', ref: 'k:start', name: 'Start Here', kind: 'text', position: 0, parent: null }, { id: 'k2', ref: 'k:games', name: 'Games', kind: 'text', position: 1, parent: null }, { id: 'k3', ref: 'k:mc', name: 'Minecraft', kind: 'text', position: 5, parent: 'k:games' }],
+            channels: [{ id: 'c1', ref: 'c:welcome', name: 'welcome', kind: 'text', category: 'k:start', position: 0 }, { id: 'c2', ref: 'c:mc', name: 'mc-chat', kind: 'text', category: 'k:mc', position: 0 }],
+            roles: [],
+        };
+        const liveLayout = { categories: [{ category_id: 'k1', header_style: 'pill', header_color: '#5fd3a5' }], dividers: [{ divider_id: 'd1', parent_category_id: 'k2', position: 9, style: 'label', label: 'Voice rooms', color: null }] };
+        const r = review({}, { current_structure, plan: { ...plan, ops: [{ op: 'create_channel', ref: 'c:announcements', name: 'announcements', kind: 'text', category: 'k:start' }], matched: { ...plan.matched, categories: { 'k:start': 'k1' } } } });
+        act(() => root.render(h(AiChangeReview, { review: r, onDecide: async () => ({ ok: true }), onHide: () => {}, liveLayout })));
+        await flush();
+        const pv = document.querySelector('[data-testid="ccr-preview"]')!;
+        expect(pv.querySelector('[data-kind="divider-category"]')?.textContent).toContain('Start Here');
+        expect(pv.querySelector('[data-kind="subcategory"]')?.textContent).toContain('Minecraft');
+        expect(pv.querySelector('[data-kind="divider"]')?.textContent).toContain('Voice rooms');
+        expect(pv.textContent).toContain('1 divider');
+    });
+
     it('a new server shows what will be created; the review disappears when main clears it', async () => {
-        const { pushReviews } = install(state(), [review({ new_server: true, server_id: null }, { plan: null, new_server_name: 'Game Night', server_name: null, changes: 1, summary: { chips: [], protection: { label: 'Balanced protection' }, groups: [{ name: 'Start', channels: [{ name: 'welcome', kind: 'text' }, { name: 'Lobby', kind: 'huddle' }] }], roles: [{ name: 'Mods' }], filters: [{ label: 'Scam links' }], steps: [{ label: 'A welcome message' }] } })]);
-        act(() => root.render(h(AiAssistantHost, { userId: 'u1' })));
+        const { pushReviews, el } = install([review({ new_server: true, server_id: null }, { plan: null, new_server_name: 'Game Night', server_name: null, changes: 1, summary: { chips: [], protection: { label: 'Balanced protection' }, groups: [{ name: 'Start', channels: [{ name: 'welcome', kind: 'text' }, { name: 'Lobby', kind: 'huddle' }] }], roles: [{ name: 'Mods' }], filters: [{ label: 'Scam links' }], steps: [{ label: 'A welcome message' }] } })]);
+        act(() => root.render(el()));
         await flush();
         expect(document.querySelector('[data-testid="ai-review-new-server"]')?.textContent).toContain('#welcome, Call channel Lobby');
         expect(text()).toContain('a new server called Game Night');
@@ -246,103 +365,11 @@ describe('the review window', () => {
     });
 
     it('a lockdown shows as a red row', async () => {
-        install(state(), [review({}, { plan: null, lockdown: { action: 'start', text: 'Start a lockdown' }, dangerous: ['A LOCKDOWN would start'], changes: 1 })]);
-        act(() => root.render(h(AiAssistantHost, { userId: 'u1' })));
+        const { el } = install([review({}, { plan: null, lockdown: { action: 'start', text: 'Start a lockdown' }, dangerous: ['A LOCKDOWN would start'], changes: 1 })]);
+        act(() => root.render(el()));
         await flush();
-        expect(document.querySelector('[data-testid="ai-review-lockdown"] .tpl-row--red')).toBeTruthy();
-    });
-});
-
-describe('telling the user how it ended', () => {
-    const out = (over: Record<string, unknown>) => ({ id: 'cs-1', status: 'applied', at: 1, server_id: SID, title: 'T', code: null, needs_attention: false, ...over }) as McpState['last_outcome'];
-
-    it('a toast when an approved change set is applied (once, not on every state push), a warning when part still needs finishing', async () => {
-        const { pushState } = install(state());
-        act(() => root.render(h(AiAssistantHost, { userId: 'u1' })));
-        await flush();
-        expect(toasts).toHaveLength(0); // nothing yet
-        pushState(state({ last_outcome: out({}) }));
-        await flush();
-        expect(toasts).toEqual([expect.objectContaining({ kind: 'success', message: 'The AI assistant’s changes were applied.' })]);
-        pushState(state({ last_outcome: out({}) })); // the same outcome again
-        await flush();
-        expect(toasts).toHaveLength(1);
-        pushState(state({ last_outcome: out({ id: 'cs-2', needs_attention: true }) }));
-        await flush();
-        expect(toasts[1]).toMatchObject({ kind: 'warning' });
-        expect(toasts[1].message).toMatch(/still needs finishing/);
-    });
-
-    it('a failed apply and an expired review are reported plainly; an outcome that already existed when the window opened is not announced', async () => {
-        const { pushState } = install(state({ last_outcome: out({ id: 'old' }) }));
-        act(() => root.render(h(AiAssistantHost, { userId: 'u1' })));
-        await flush();
-        expect(toasts).toHaveLength(0);
-        pushState(state({ last_outcome: out({ id: 'cs-3', status: 'failed', code: 'FORBIDDEN' }) }));
-        await flush();
-        expect(toasts[0]).toMatchObject({ kind: 'error' });
-        expect(toasts[0].message).toContain('(FORBIDDEN)');
-        pushState(state({ last_outcome: out({ id: 'cs-4', status: 'expired' }) }));
-        await flush();
-        expect(toasts[1].message).toMatch(/expired without a review/);
-    });
-});
-
-describe('prompts and settings added in 5c', () => {
-    it('the connection prompt can remember the assistant for 30 days (reads only) and says changes are still reviewed', async () => {
-        const { api } = install(state({ connected: [], pending: [{ id: 7, name: 'Claude Desktop', version: '1', code: 'K7Q2', since: 1, calls: 0 }] }));
-        act(() => root.render(h(AiAssistantHost, { userId: 'u1' })));
-        await flush();
-        expect(text()).toContain('every change is still reviewed');
-        act(() => (document.querySelector('[role="checkbox"]') as HTMLElement).click());
-        click('Allow for 30 days');
-        await flush();
-        expect(api.decide).toHaveBeenCalledWith(7, 'remember');
-    });
-
-    it('"show real usernames" asks the user with the count and the assistant\'s own words; the safe button is Don\'t show', async () => {
-        const consent = { id: 4, kind: 'reveal_names' as const, client: 'Claude Desktop', code: 'K7Q2', server_id: SID, server_name: 'Raid Night', count: 2, reason: 'to tell you who banned whom', since: 1 };
-        const { api } = install(state({ consents: [consent] }));
-        act(() => root.render(h(AiAssistantHost, { userId: 'u1' })));
-        await flush();
-        for (const s of ['Show 2 real usernames to Claude Desktop?', 'in Raid Night', 'to tell you who banned whom', 'not checked by Cipherline', 'this one request only']) expect(text()).toContain(s);
-        click('Don’t show');
-        expect(api.decideConsent).toHaveBeenCalledWith(4, 'deny');
-        click('Show this once');
-        expect(api.decideConsent).toHaveBeenCalledWith(4, 'allow');
-    });
-
-    it('settings: remembered assistants with Forget, and the "No AI changes" explanation says it is enforced', async () => {
-        const { api } = install(state({ remembered: [{ name: 'Claude Desktop', until: Date.UTC(2026, 11, 20) }] }));
-        act(() => root.render(h(AiAssistantSettings)));
-        await flush();
-        expect(document.querySelector('[data-testid="ai-remembered"]')?.textContent).toContain('Claude Desktop');
-        click('Forget');
-        expect(api.forget).toHaveBeenCalledWith('Claude Desktop');
-        expect(text()).toContain('enforced inside the app');
-    });
-
-    it('settings: "Add to Claude Desktop" shows the file and what it does, writes only after the click, and reports the result', async () => {
-        const { api } = install(state({ claude_config_path: '/home/u/.config/Claude/claude_desktop_config.json' }));
-        act(() => root.render(h(AiAssistantSettings)));
-        await flush();
-        click('Add to Claude Desktop');
-        await flush();
-        expect(api.writeClaudeConfig).not.toHaveBeenCalled();
-        for (const s of ['Add Cipherline to Claude Desktop?', '/home/u/.config/Claude/claude_desktop_config.json', 'never contains a password, token or key', 'copied next to it first']) expect(text()).toContain(s);
-        click('Add it');
-        await flush();
-        expect(api.writeClaudeConfig).toHaveBeenCalledTimes(1);
-        expect(text()).toContain('Added to /c/claude_desktop_config.json');
-        expect(text()).toContain('Restart Claude Desktop');
-    });
-
-    it('settings: no Claude Desktop folder means no one-click button, only the copy buttons', async () => {
-        install(state({ claude_config_path: null }));
-        act(() => root.render(h(AiAssistantSettings)));
-        await flush();
-        expect(btn('Add to Claude Desktop')).toBeUndefined();
-        expect(text()).toContain('Claude Desktop (add to claude_desktop_config.json');
+        openAll();
+        expect(document.querySelector('[data-key="dev:lockdown"].ccr-item--red')).toBeTruthy();
     });
 });
 
@@ -354,16 +381,19 @@ describe('"Leave this out"', () => {
     const groupEl = (id: string) => document.querySelector(`[data-testid="ai-review-group"][data-group="${id}"]`) as HTMLElement;
     const toggle = (id: string) => groupEl(id).querySelector('button') as HTMLButtonElement;
     const mount = async (r: McpReview = grouped()) => {
-        const ctx = install(state(), [r]);
-        act(() => root.render(h(AiAssistantHost, { userId: 'u1' })));
+        const ctx = install([r]);
+        const { el } = ctx;
+        act(() => root.render(el()));
         await flush();
+        if (document.querySelector('[data-testid="ccr-drop-groups"]')) openDrop('groups');
         return ctx;
     };
 
     it('lists each group with its count and a toggle that reads "Leave this out"; nothing is left out at first', async () => {
         await mount();
-        expect(text()).toContain('What to apply');
-        expect(text()).toContain('3 of 3');
+        expect(text()).toContain('Apply only part of it');
+        expect(text()).toContain('Leave out a group you do not want');
+        expect(document.querySelector('[data-testid="ai-review-groups"]')?.getAttribute('aria-label')).toBe('What to apply');
         expect([...document.querySelectorAll('[data-testid="ai-review-group"]')].map((e) => e.getAttribute('data-group'))).toEqual(['structure', 'filters', 'lockdown']);
         expect(groupEl('structure').textContent).toContain('2 changes, 1 needs your OK');
         for (const id of ['structure', 'filters', 'lockdown']) {
@@ -381,7 +411,7 @@ describe('"Leave this out"', () => {
 
     it('leaving a group out marks it "Left out" (pressed), updates the headline, the count and the Apply label, and removes its changes from the list', async () => {
         await mount();
-        expect(text()).toContain('Add #announcements');
+        expect(text()).toContain('announcements');
         act(() => toggle('structure').click());
         expect(toggle('structure').getAttribute('aria-pressed')).toBe('true');
         expect(toggle('structure').textContent).toBe('Left out');
@@ -389,10 +419,11 @@ describe('"Leave this out"', () => {
         expect(text()).toContain('2 of 3');
         expect(text()).toContain('wants to make 2 changes to Raid Night');
         expect(applyBtn().textContent).toBe('Apply 2 of 3 groups');
-        expect(text()).not.toContain('Add #announcements');
+        const preview = () => document.querySelector('[data-testid="ccr-preview"]')?.textContent ?? '';
+        expect(preview()).not.toContain('announcements');
         act(() => toggle('structure').click());
         expect(toggle('structure').getAttribute('aria-pressed')).toBe('false');
-        expect(text()).toContain('Add #announcements');
+        expect(preview()).toContain('announcements');
     });
 
     it('the last remaining group cannot be left out: its toggle is disabled and the window says why', async () => {
@@ -417,18 +448,16 @@ describe('"Leave this out"', () => {
         expect(b.getAttribute('aria-pressed')).toBe('true');
     });
 
-    it('the red rows of a left-out group need no tick (and say so); the rest still do', async () => {
+    it('the red rows of a left-out group need no OK; the rest still do', async () => {
         const { api } = await mount();
         await flush(1300);
-        const boxes = () => [...document.body.querySelectorAll('[data-testid="ai-review-red"] [role="checkbox"]')] as HTMLElement[];
-        expect(boxes()).toHaveLength(2);
+        expect(text()).toContain('2 changes need your OK');
         act(() => toggle('lockdown').click());
-        expect(boxes()).toHaveLength(1);
-        expect(document.querySelector('[data-testid="ai-review-red-left-out"]')?.textContent).toContain('Left out, so it will not happen');
+        expect(text()).toContain('1 change needs your OK');
         expect(applyBtn().disabled).toBe(true);
-        act(() => boxes()[0].click());
+        act(() => approveAll()!.click());
         expect(applyBtn().disabled).toBe(false);
-        click('Apply');
+        act(() => applyBtn().click());
         await flush();
         expect(api.decideChangeSet).toHaveBeenCalledWith('22222222-2222-4222-8222-222222222222', 'approve', FP, undefined, ['lockdown']);
     });
@@ -455,18 +484,6 @@ describe('"Leave this out"', () => {
         expect(api.decideChangeSet).toHaveBeenCalledWith('22222222-2222-4222-8222-222222222222', 'reject', FP, undefined);
     });
 
-    it('the choice survives closing the window with Esc and reopening it from the pill', async () => {
-        await mount();
-        act(() => toggle('filters').click());
-        act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
-        await flush(400);
-        expect(text()).not.toContain('Review changes');
-        click('Review');
-        await flush();
-        expect(toggle('filters').getAttribute('aria-pressed')).toBe('true');
-        expect(applyBtn().textContent).toBe('Apply 2 of 3 groups');
-    });
-
     it('a re-planned review (a NEW fingerprint) starts with nothing left out', async () => {
         const { pushReviews } = await mount();
         act(() => toggle('filters').click());
@@ -478,12 +495,13 @@ describe('"Leave this out"', () => {
 
     it('leaving out filters hides the filter rows and the words from the list; leaving out the lockdown hides it', async () => {
         await mount(grouped({ words: { added: ['zebrafish'], removed: [], total_after: 1, mode: 'add' } }));
+        openAll();
         expect(document.querySelector('[data-testid="ai-review-words"]')).not.toBeNull();
-        expect(document.querySelector('[data-testid="ai-review-lockdown"]')).not.toBeNull();
+        expect(document.querySelector('[data-key="dev:lockdown"]')).not.toBeNull();
         act(() => toggle('filters').click());
         act(() => toggle('lockdown').click());
         expect(document.querySelector('[data-testid="ai-review-words"]')).toBeNull();
-        expect(document.querySelector('[data-testid="ai-review-lockdown"]')).toBeNull();
+        expect(document.querySelector('[data-key="dev:lockdown"]')).toBeNull();
         expect(text()).not.toContain('Turn on invite links');
     });
 
@@ -501,5 +519,17 @@ describe('"Leave this out"', () => {
         await mount(grouped({ plan: { ...plan, ops: [...plan.ops, { op: 'set_welcome', channel: null, starting_roles: [], after: 'join' }] } }));
         act(() => toggle('structure').click());
         expect(text()).toContain('If they do, Cipherline will say so and apply nothing.');
+    });
+
+    it('the choice survives closing the window with Esc and reopening it from the pill', async () => {
+        await mount();
+        act(() => toggle('filters').click());
+        act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+        await flush(400);
+        expect(text()).not.toContain('Review changes');
+        click('Review');
+        await flush();
+        expect(toggle('filters').getAttribute('aria-pressed')).toBe('true');
+        expect(applyBtn().textContent).toBe('Apply 2 of 3 groups');
     });
 });

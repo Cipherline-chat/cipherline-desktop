@@ -18,6 +18,7 @@ import {
     GAMING_VIDEO_LABEL, gamingVideoDescription, gamingVideoRestartCopy,
 } from '../../utils/gamingVideoMode';
 import { InfoTip } from './InfoTip';
+import { t, tDynamic } from '../../i18n';
 
 export const GamingVideoSetting: React.FC = () => {
     const mode = useGamingVideoMode();
@@ -37,7 +38,7 @@ export const GamingVideoSetting: React.FC = () => {
             await setGamingVideoMode(on);
         } catch (err) {
             console.warn('[GamingVideoSetting] save failed:', err);
-            setError('Could not save this setting.');
+            setError(t('Could not save this setting.'));
         } finally {
             setSaving(false);
         }
@@ -46,7 +47,7 @@ export const GamingVideoSetting: React.FC = () => {
     const restart = async () => {
         const api = window.electronAPI;
         if (!api?.relaunchApp) {
-            setError('Restart isn’t available in this build — quit and reopen Cipherline.');
+            setError(t('Restart isn’t available in this build — quit and reopen Cipherline.'));
             return;
         }
         setRestarting(true);
@@ -56,7 +57,7 @@ export const GamingVideoSetting: React.FC = () => {
         } catch (err) {
             console.warn('[GamingVideoSetting] relaunch failed:', err);
             setRestarting(false);
-            setError('Could not restart automatically — quit and reopen Cipherline.');
+            setError(t('Could not restart automatically — quit and reopen Cipherline.'));
         }
     };
 
@@ -68,15 +69,15 @@ export const GamingVideoSetting: React.FC = () => {
         <>
             <div className="vv-row vv-row--switch">
                 <div className="vv-lab">
-                    <b>{GAMING_VIDEO_LABEL}</b>
-                    <InfoTip label={GAMING_VIDEO_LABEL}>{gamingVideoDescription()}</InfoTip>
+                    <b>{tDynamic(GAMING_VIDEO_LABEL)}</b>
+                    <InfoTip label={tDynamic(GAMING_VIDEO_LABEL)}>{gamingVideoDescription()}</InfoTip>
                 </div>
                 <div className="vv-ctl">
                     <ClToggle
                         checked={mode.enabled}
                         disabled={saving}
                         onChange={v => { void toggle(v); }}
-                        aria-label={GAMING_VIDEO_LABEL}
+                        aria-label={tDynamic(GAMING_VIDEO_LABEL)}
                     />
                 </div>
             </div>
@@ -84,11 +85,9 @@ export const GamingVideoSetting: React.FC = () => {
                 <div className="mb-2 flex items-center gap-2.5 px-3 py-2.5 rounded-xl" role="status" style={{ background: 'rgb(var(--cl-glow-rgb) / .08)', border: '1px solid rgb(var(--cl-glow-rgb) / .2)' }}>
                     <RefreshCw size={14} className="shrink-0" style={{ color: 'var(--cl-glow-text)' }} aria-hidden />
                     <p className="text-xs leading-relaxed" style={{ color: 'var(--cl-glow-text)', flex: 1, margin: 0 }}>
-                        {restartCopy} Restarting ends any call you’re in.
-                    </p>
+                        {t('{restartCopy} Restarting ends any call you’re in.', { restartCopy })}</p>
                     <ClButton size="sm" variant="primary" loading={restarting} disabled={restarting} onClick={restart}>
-                        Restart now
-                    </ClButton>
+                        {t('Restart now')}</ClButton>
                 </div>
             )}
             {error && (

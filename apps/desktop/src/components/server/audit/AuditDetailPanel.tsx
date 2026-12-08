@@ -11,6 +11,7 @@ import { ActorAvatar, AuditTag, SentenceView } from './AuditRows';
 import { actorName, categoryLabel, isFormerModerator, type Person } from './auditPeople';
 import { categoryIcon } from './auditCategoryIcon';
 import { ClButton } from '../../cl';
+import { t, tx } from '../../../i18n';
 
 interface Props {
     item: AuditItem;
@@ -52,79 +53,77 @@ export const AuditDetailPanel: React.FC<Props> = ({ item, people, token, now, pe
     const details = d.details.filter(x => !x.startsWith('Reason:'));
     const day = (x: Date) => formatDateTime(x, undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' });
     return (
-        <aside className="aud-detail" aria-label="Entry details" data-testid="audit-detail">
+        <aside className="aud-detail" aria-label={t('Entry details')} data-testid="audit-detail">
             <header className="aud-d-head">
                 <AuditTag>{categoryIcon(entry.action)} {categoryLabel(entry.action)}</AuditTag>
                 <span className="aud-d-spacer" />
-                <button type="button" className="mk-iconbtn" aria-label="Copy entry ID" title="Copy entry ID" onClick={() => onCopyId(entry.id)}><Copy size={15} /></button>
-                <button type="button" className="mk-iconbtn" aria-label="Close details" title="Close (Esc)" onClick={onClose}><X size={15} /></button>
+                <button type="button" className="mk-iconbtn" aria-label={t('Copy entry ID')} title={t('Copy entry ID')} onClick={() => onCopyId(entry.id)}><Copy size={15} /></button>
+                <button type="button" className="mk-iconbtn" aria-label={t('Close details')} title={t('Close (Esc)')} onClick={onClose}><X size={15} /></button>
             </header>
             <div className="aud-d-scroll">
                 <div className="aud-d-sentence"><SentenceView sentence={sentence} entities={entitiesOf(entry)} people={people} words={[]} large /></div>
-                {reason && <Row label="Reason"><span className="aud-d-reason">{reason}</span></Row>}
+                {reason && <Row label={t('Reason')}><span className="aud-d-reason">{reason}</span></Row>}
                 {offer && (
                     <div className="aud-undo" data-testid="audit-undo">
                         <Undo2 size={16} aria-hidden="true" />
-                        <div className="aud-undo-text"><strong>This can be undone.</strong> {undoExplanation(offer)}</div>
+                        <div className="aud-undo-text"><strong>{t('This can be undone.')}</strong> {undoExplanation(offer)}</div>
                         <ClButton variant="ghost" size="sm" onClick={() => onUndo(offer, entry)}>{offer.label}</ClButton>
                     </div>
                 )}
-                <Row label="When">
+                <Row label={t('When')}>
                     <span>{day(when)}</span>
                     <span className="aud-faint">{agoPhrase(when, now)}</span>
                 </Row>
-                <Row label="Done by">
+                <Row label={t('Done by')}>
                     <span className="aud-who">
                         <ActorAvatar entry={entry} people={people} token={token} size={22} />
                         <b>{actorName(entry)}</b>
-                        {entry.automated && <span className="aud-faint">Automated</span>}
-                        {isFormerModerator(entry) && <span className="aud-faint">Account deleted</span>}
+                        {entry.automated && <span className="aud-faint">{t('Automated')}</span>}
+                        {isFormerModerator(entry) && <span className="aud-faint">{t('Account deleted')}</span>}
                         {actor?.roleName && <span className="aud-faint">{actor.roleName}</span>}
                     </span>
                 </Row>
-                {aboutName && <Row label="About"><b>{aboutName}</b></Row>}
-                {entry.target_channel_name && <Row label="Channel"><b>#{entry.target_channel_name}</b></Row>}
-                {entry.target_role_name && <Row label="Role"><b>{entry.target_role_name}</b></Row>}
+                {aboutName && <Row label={t('About')}><b>{aboutName}</b></Row>}
+                {entry.target_channel_name && <Row label={t('Channel')}><b>#{entry.target_channel_name}</b></Row>}
+                {entry.target_role_name && <Row label={t('Role')}><b>{entry.target_role_name}</b></Row>}
                 {diff.length > 0 && (
-                    <section aria-label="What changed">
-                        <div className="aud-d-h">What changed</div>
+                    <section aria-label={t('What changed')}>
+                        <div className="aud-d-h">{t('What changed')}</div>
                         <table className="aud-diff">
-                            <thead><tr><th scope="col">Setting</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+                            <thead><tr><th scope="col">{t('Setting')}</th><th scope="col">{t('Before')}</th><th scope="col">{t('After')}</th></tr></thead>
                             <tbody>{diff.map((r, i) => <tr key={i}><th scope="row">{r.label}</th><td className="is-before">{r.before}</td><td className="is-after">{r.after}</td></tr>)}</tbody>
                         </table>
                     </section>
                 )}
                 {details.length > 0 && !burst && (
-                    <section aria-label="Details"><div className="aud-d-h">Details</div><ul className="aud-bullets">{details.map((x, i) => <li key={i}>{x}</li>)}</ul></section>
+                    <section aria-label={t('Details')}><div className="aud-d-h">{t('Details')}</div><ul className="aud-bullets">{details.map((x, i) => <li key={i}>{x}</li>)}</ul></section>
                 )}
                 {burst && (
-                    <section aria-label="All entries">
-                        <div className="aud-d-h">All {burst.length} entries</div>
+                    <section aria-label={t('All entries')}>
+                        <div className="aud-d-h">{t('All {count} entries', { count: burst.length })}</div>
                         <ul className="aud-bullets aud-all">{burst.map(e => (
                             <li key={e.id}><time>{formatDateTime(new Date(e.created_at), undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</time> {describeAuditEntry(e).sentence}</li>
                         ))}</ul>
                     </section>
                 )}
                 {refs.length > 0 && (
-                    <section aria-label="Linked">
-                        <div className="aud-d-h">Linked</div>
+                    <section aria-label={t('Linked')}>
+                        <div className="aud-d-h">{t('Linked')}</div>
                         <div className="aud-pivots">{refs.map(r => <button key={r.label} type="button" className="mk-pill" onClick={() => (r.kind === 'case' && r.n !== undefined && onOpenCase ? onOpenCase(r.n) : onPivot({ q: r.q }))}>{r.label}</button>)}</div>
                     </section>
                 )}
-                <section aria-label="Show more like this">
-                    <div className="aud-d-h">Show more like this</div>
+                <section aria-label={t('Show more like this')}>
+                    <div className="aud-d-h">{t('Show more like this')}</div>
                     <div className="aud-pivots">
-                        {entry.actor_user_id && <button type="button" className="mk-pill" onClick={() => onPivot({ actor: `u:${entry.actor_user_id}` })}>Everything by {actorName(entry)}</button>}
-                        {!entry.actor_user_id && entry.actor_label && <button type="button" className="mk-pill" onClick={() => onPivot({ actor: `l:${entry.actor_label}` })}>Everything by {actorName(entry)}</button>}
-                        {entry.target_user_id && aboutName && <button type="button" className="mk-pill" onClick={() => onPivot({ member: entry.target_user_id! })}>Everything about {aboutName}</button>}
-                        <button type="button" className="mk-pill" onClick={() => onPivot({ categories: [auditCategoryOf(entry.action)] })}>Only {categoryLabel(entry.action)}</button>
+                        {entry.actor_user_id && <button type="button" className="mk-pill" onClick={() => onPivot({ actor: `u:${entry.actor_user_id}` })}>{t('Everything by {actorName}', { actorName: actorName(entry) })}</button>}
+                        {!entry.actor_user_id && entry.actor_label && <button type="button" className="mk-pill" onClick={() => onPivot({ actor: `l:${entry.actor_label}` })}>{t('Everything by {actorName}', { actorName: actorName(entry) })}</button>}
+                        {entry.target_user_id && aboutName && <button type="button" className="mk-pill" onClick={() => onPivot({ member: entry.target_user_id! })}>{t('Everything about {aboutName}', { aboutName })}</button>}
+                        <button type="button" className="mk-pill" onClick={() => onPivot({ categories: [auditCategoryOf(entry.action)] })}>{t('Only {categoryLabel}', { categoryLabel: categoryLabel(entry.action) })}</button>
                     </div>
                 </section>
             </div>
             <footer className="aud-d-foot">
-                Entry <span className="mono">{entry.id.slice(0, 8)}…</span> · deleted automatically on {formatDateTime(deletionDate(when), undefined, { day: 'numeric', month: 'short', year: 'numeric' })}.
-                The log never holds message text or IP addresses.
-            </footer>
+                {tx('Entry <span>{id}…</span> · deleted automatically on {dateTime}. The log never holds message text or IP addresses.', { id: entry.id.slice(0, 8), dateTime: formatDateTime(deletionDate(when), undefined, { day: 'numeric', month: 'short', year: 'numeric' }) }, { span: (chunks) => <span className="mono">{chunks}</span> })}</footer>
         </aside>
     );
 };

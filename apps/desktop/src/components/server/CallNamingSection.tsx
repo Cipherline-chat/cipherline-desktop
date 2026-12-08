@@ -22,6 +22,7 @@ import { CALL_NAME_MAX_LENGTH, DISPLAY_NAME_MAX_UNITS_PER_GRAPHEME } from '@ciph
 /** Paste guard in UTF-16 units; the real limit (grapheme clusters) is validated. */
 const CALL_NAME_INPUT_MAX_UNITS = CALL_NAME_MAX_LENGTH * DISPLAY_NAME_MAX_UNITS_PER_GRAPHEME;
 import { callNamingFormError, previewCallNames } from '../../utils/callNaming';
+import * as i18n from '../../i18n';
 
 interface Props {
     value: CallNamingSettings;
@@ -33,7 +34,7 @@ interface Props {
     disabled?: boolean;
 }
 
-const EXAMPLE_GAME = 'Elden Ring';
+const EXAMPLE_GAME = i18n.msg('Elden Ring');
 const TOKENS = ['{host}', '{channel}', '{n}'] as const;
 
 /** One switch / select row of a Calls channel settings card. Shared with
@@ -59,7 +60,7 @@ export const CallNamingSection: React.FC<Props> = ({ value, onChange, channelNam
     const templateRef = useRef<HTMLInputElement>(null);
     const channel = channelName.trim() || 'General';
     const error = callNamingFormError(value);
-    const preview = previewCallNames(value, { host: exampleHost, channel, game: EXAMPLE_GAME });
+    const preview = previewCallNames(value, { host: exampleHost, channel, game: i18n.tDynamic(EXAMPLE_GAME) });
     const autoNote = value.locked ? 'Off while “Never change call names” is on.' : null;
 
     const insertToken = (tok: string) => {
@@ -77,30 +78,30 @@ export const CallNamingSection: React.FC<Props> = ({ value, onChange, channelNam
     };
 
     const styleOptions: { value: CallNameStyle; label: string }[] = [
-        { value: 'host', label: `Starter’s name — “${exampleHost}’s Call”` },
-        { value: 'numbered', label: `Channel name + number — “${channel} 2”` },
-        { value: 'fixed', label: 'Always the same name' },
-        { value: 'template', label: 'Custom pattern' },
+        { value: 'host', label: i18n.t('Starter’s name — “{exampleHost}’s Call”', { exampleHost }) },
+        { value: 'numbered', label: i18n.t('Channel name + number — “{channel} 2”', { channel }) },
+        { value: 'fixed', label: i18n.t('Always the same name') },
+        { value: 'template', label: i18n.t('Custom pattern') },
     ];
 
     return (
         <div className="rounded-xl border border-solid border-cl-border/50 bg-cl-surface/40 divide-y divide-white/[0.05]" data-testid="call-naming">
             <Row
                 icon={<Lock size={13} />}
-                label="Never change call names"
-                sublabel="Calls keep the name they start with — no game names, no renaming."
-                control={<ClToggle checked={value.locked} onChange={v => set({ locked: v })} disabled={disabled} aria-label="Never change call names" />}
+                label={i18n.t('Never change call names')}
+                sublabel={i18n.t('Calls keep the name they start with — no game names, no renaming.')}
+                control={<ClToggle checked={value.locked} onChange={v => set({ locked: v })} disabled={disabled} aria-label={i18n.t('Never change call names')} />}
             />
             <Row
                 icon={<Tag size={13} />}
-                label="Name new calls"
-                sublabel="What a call is called when someone starts it."
+                label={i18n.t('Name new calls')}
+                sublabel={i18n.t('What a call is called when someone starts it.')}
                 control={
                     <ClSelect<CallNameStyle>
                         options={styleOptions}
                         value={value.style}
                         onChange={v => set({ style: v })}
-                        ariaLabel="Name new calls"
+                        ariaLabel={i18n.t('Name new calls')}
                         disabled={disabled}
                         style={{ width: 250 }}
                     />
@@ -111,9 +112,9 @@ export const CallNamingSection: React.FC<Props> = ({ value, onChange, channelNam
                         <ClInput
                             value={value.fixed_name ?? ''}
                             onChange={e => set({ fixed_name: e.target.value })}
-                            placeholder={`${channel} (leave empty to use the channel name)`}
+                            placeholder={i18n.t('{channel} (leave empty to use the channel name)', { channel })}
                             maxLength={CALL_NAME_INPUT_MAX_UNITS}
-                            aria-label="Call name"
+                            aria-label={i18n.t('Call name')}
                             disabled={disabled}
                             className="w-full"
                         />
@@ -125,14 +126,14 @@ export const CallNamingSection: React.FC<Props> = ({ value, onChange, channelNam
                             ref={templateRef}
                             value={value.template ?? ''}
                             onChange={e => set({ template: e.target.value })}
-                            placeholder="{channel} {n}"
+                            placeholder={i18n.t('\'{\'channel\'}\' \'{\'n\'}\'')}
                             maxLength={CALL_NAME_INPUT_MAX_UNITS}
-                            aria-label="Call name pattern"
+                            aria-label={i18n.t('Call name pattern')}
                             disabled={disabled}
                             className="w-full"
                         />
                         <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] text-cl-faint">
-                            <span>Insert:</span>
+                            <span>{i18n.t('Insert:')}</span>
                             {TOKENS.map(t => (
                                 <button
                                     key={t}
@@ -144,36 +145,36 @@ export const CallNamingSection: React.FC<Props> = ({ value, onChange, channelNam
                                     {t}
                                 </button>
                             ))}
-                            <span className="ml-1">starter · channel · lowest free number</span>
+                            <span className="ml-1">{i18n.t('starter · channel · lowest free number')}</span>
                         </div>
                     </div>
                 )}
             </Row>
             <Row
                 icon={<Gamepad2 size={13} />}
-                label="Show the game being played"
-                sublabel={autoNote ?? 'The call is titled with the game while at least half of it plays the same one.'}
+                label={i18n.t('Show the game being played')}
+                sublabel={autoNote ?? i18n.t('The call is titled with the game while at least half of it plays the same one.')}
                 dim={value.locked}
                 control={
                     <ClToggle
                         checked={value.game === 'replace'}
                         onChange={v => set({ game: v ? 'replace' : 'off' })}
                         disabled={disabled || value.locked}
-                        aria-label="Show the game being played"
+                        aria-label={i18n.t('Show the game being played')}
                     />
                 }
             />
             <Row
                 icon={<Pencil size={13} />}
-                label="Call starters can rename their call"
-                sublabel={autoNote ?? 'Off: only people who can manage this channel rename calls.'}
+                label={i18n.t('Call starters can rename their call')}
+                sublabel={autoNote ?? i18n.t('Off: only people who can manage this channel rename calls.')}
                 dim={value.locked}
                 control={
                     <ClToggle
                         checked={value.starter_can_rename}
                         onChange={v => set({ starter_can_rename: v })}
                         disabled={disabled || value.locked}
-                        aria-label="Call starters can rename their call"
+                        aria-label={i18n.t('Call starters can rename their call')}
                     />
                 }
             />
@@ -182,10 +183,10 @@ export const CallNamingSection: React.FC<Props> = ({ value, onChange, channelNam
                     <span className="text-cl-flash-text" role="alert">{error}</span>
                 ) : (
                     <span className="text-cl-faint" data-testid="call-naming-example">
-                        Example: <span className="text-cl-muted">{preview.start}</span>
+                        {i18n.tx('Example: <span>{start}</span>', { start: preview.start }, { span: (chunks) => <span className="text-cl-muted">{chunks}</span> })}
                         {preview.whilePlaying
-                            ? <> → <span className="text-cl-muted">{preview.whilePlaying}</span> while playing {EXAMPLE_GAME}</>
-                            : value.locked ? ' — never changes' : ' — stays the same while playing'}
+                            ? <> {' '}{i18n.tx('→ <span>{whilePlaying}</span> while playing {EXAMPLE_GAME}', { whilePlaying: preview.whilePlaying, EXAMPLE_GAME }, { span: (chunks) => <span className="text-cl-muted">{chunks}</span> })}</>
+                            : value.locked ? ' ' + i18n.t('— never changes') : ' ' + i18n.t('— stays the same while playing')}
                     </span>
                 )}
             </div>

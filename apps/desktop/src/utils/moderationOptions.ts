@@ -7,10 +7,11 @@
  */
 
 /** Longest reason the dialogs accept (the API takes up to 500; shorter keeps audit rows and the Bans list readable). */
+import * as i18n from '../i18n';
 export const MOD_REASON_MAX = 300;
 
 /** One-click reasons. Tapping one fills the field; the moderator can still edit it. */
-export const CANNED_REASONS = ['Spam', 'Harassment', 'Raid / sock puppet', 'Breaking the rules', 'Scam or phishing'] as const;
+export const CANNED_REASONS = [i18n.msg('Spam'), i18n.msg('Harassment'), i18n.msg('Raid / sock puppet'), i18n.msg('Breaking the rules'), i18n.msg('Scam or phishing')] as const;
 
 /** Shortest and longest temporary ban the API accepts (seconds). */
 export const BAN_MIN_SECONDS = 60;
@@ -18,21 +19,21 @@ export const BAN_MAX_SECONDS = 365 * 24 * 60 * 60;
 
 export interface BanDurationPreset { id: string; label: string; seconds: number | null }
 export const BAN_DURATION_PRESETS: BanDurationPreset[] = [
-    { id: 'perm', label: 'Permanent', seconds: null },
-    { id: '1h', label: '1 hour', seconds: 3600 },
-    { id: '1d', label: '1 day', seconds: 86400 },
-    { id: '7d', label: '7 days', seconds: 7 * 86400 },
-    { id: '30d', label: '30 days', seconds: 30 * 86400 },
+    { id: 'perm', get label() { return i18n.t('Permanent'); }, seconds: null },
+    { id: '1h', get label() { return i18n.t('1 hour'); }, seconds: 3600 },
+    { id: '1d', get label() { return i18n.t('1 day'); }, seconds: 86400 },
+    { id: '7d', get label() { return i18n.t('7 days'); }, seconds: 7 * 86400 },
+    { id: '30d', get label() { return i18n.t('30 days'); }, seconds: 30 * 86400 },
 ];
 export const CUSTOM_DURATION_ID = 'custom';
 
 /** "Delete their messages from the last ..." — exactly the windows the API accepts. */
 export interface CleanupOption { id: string; label: string; seconds: number | null }
 export const CLEANUP_OPTIONS: CleanupOption[] = [
-    { id: 'none', label: "Don't delete any", seconds: null },
-    { id: '1h', label: 'Previous hour', seconds: 3600 },
-    { id: '1d', label: 'Previous 24 hours', seconds: 86400 },
-    { id: '7d', label: 'Previous 7 days', seconds: 604800 },
+    { id: 'none', get label() { return i18n.t('Don\'t delete any'); }, seconds: null },
+    { id: '1h', get label() { return i18n.t('Previous hour'); }, seconds: 3600 },
+    { id: '1d', get label() { return i18n.t('Previous 24 hours'); }, seconds: 86400 },
+    { id: '7d', get label() { return i18n.t('Previous 7 days'); }, seconds: 604800 },
 ];
 
 export type DurationUnit = 'minutes' | 'hours' | 'days';
@@ -43,10 +44,10 @@ export type CustomDuration = { ok: true; seconds: number } | { ok: false; error:
 /** A custom duration typed as "<amount> <unit>" -> seconds, or the reason it is not allowed. */
 export function customDurationSeconds(amountText: string, unit: DurationUnit): CustomDuration {
     const t = amountText.trim();
-    if (!/^\d{1,6}$/.test(t)) return { ok: false, error: 'Enter a whole number.' };
+    if (!/^\d{1,6}$/.test(t)) return { ok: false, error: i18n.t('Enter a whole number.') };
     const seconds = Number(t) * UNIT_SECONDS[unit];
-    if (seconds < BAN_MIN_SECONDS) return { ok: false, error: 'At least 1 minute.' };
-    if (seconds > BAN_MAX_SECONDS) return { ok: false, error: 'At most 365 days. Leave it permanent for longer.' };
+    if (seconds < BAN_MIN_SECONDS) return { ok: false, error: i18n.t('At least 1 minute.') };
+    if (seconds > BAN_MAX_SECONDS) return { ok: false, error: i18n.t('At most 365 days. Leave it permanent for longer.') };
     return { ok: true, seconds };
 }
 
@@ -85,17 +86,17 @@ export function buildBanBody(o: ModOptions): { reason?: string; duration_seconds
 
 /** The Bans list's "how long" cell: "Permanent", "Expires in 3 days", "Expires in 40 minutes". */
 export function formatBanExpiry(bannedUntil: string | null | undefined, now = Date.now()): string {
-    if (!bannedUntil) return 'Permanent';
+    if (!bannedUntil) return i18n.t('Permanent');
     const t = Date.parse(bannedUntil);
-    if (!Number.isFinite(t)) return 'Permanent';
+    if (!Number.isFinite(t)) return i18n.t('Permanent');
     const ms = t - now;
-    if (ms <= 0) return 'Expiring now';
+    if (ms <= 0) return i18n.t('Expiring now');
     const mins = Math.ceil(ms / 60_000);
-    if (mins < 60) return `Expires in ${mins} minute${mins === 1 ? '' : 's'}`;
+    if (mins < 60) return i18n.t('{mins, plural, one {Expires in # minute} other {Expires in # minutes}}', { mins });
     const hours = Math.ceil(mins / 60);
-    if (hours < 48) return `Expires in ${hours} hour${hours === 1 ? '' : 's'}`;
+    if (hours < 48) return i18n.t('{hours, plural, one {Expires in # hour} other {Expires in # hours}}', { hours });
     const days = Math.ceil(hours / 24);
-    return `Expires in ${days} days`;
+    return i18n.t('Expires in {days} days', { days });
 }
 
 // ── Bulk ban: paste user ids ────────────────────────────────────────────────
@@ -131,10 +132,10 @@ export const PURGE_MAX = 500;
 /** Purge count typed by the moderator -> 1..500, or an error. */
 export function parsePurgeCount(text: string): { ok: true; count: number } | { ok: false; error: string } {
     const t = text.trim();
-    if (!/^\d{1,4}$/.test(t)) return { ok: false, error: 'Enter a whole number.' };
+    if (!/^\d{1,4}$/.test(t)) return { ok: false, error: i18n.t('Enter a whole number.') };
     const n = Number(t);
-    if (n < 1) return { ok: false, error: 'At least 1 message.' };
-    if (n > PURGE_MAX) return { ok: false, error: `At most ${PURGE_MAX} messages at a time.` };
+    if (n < 1) return { ok: false, error: i18n.t('At least 1 message.') };
+    if (n > PURGE_MAX) return { ok: false, error: i18n.t('At most {PURGE_MAX} messages at a time.', { PURGE_MAX }) };
     return { ok: true, count: n };
 }
 

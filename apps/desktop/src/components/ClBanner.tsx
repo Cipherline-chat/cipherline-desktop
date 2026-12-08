@@ -9,6 +9,7 @@ import {
     type BannerEntry, type ClBannerTone,
 } from './bannerStack';
 import '../styles/cl-banner.css';
+import { t } from '../i18n';
 
 /**
  * ClBanner: the ONE notice-strip primitive for the desktop app.
@@ -142,7 +143,7 @@ export const ClBannerStack: React.FC<ClBannerStackProps> = ({ children, max = MA
                         aria-expanded={expanded}
                         onClick={() => setExpanded(x => !x)}
                     >
-                        {expanded ? 'Show less' : `+${split.hiddenCount} more`}
+                        {(expanded ? t('Show less') : t('+{hiddenCount} more', { hiddenCount: split.hiddenCount }))}
                         {expanded ? <ChevronUp size={12} aria-hidden /> : <ChevronDown size={12} aria-hidden />}
                     </button>
                 )}
@@ -285,7 +286,7 @@ export const ClBanner: React.FC<ClBannerProps> = ({
                         <span className="cl-banner__chev" aria-hidden>
                             {collapsed ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
                         </span>
-                        <span style={SR_ONLY}>{collapsed ? 'Expand announcement' : 'Collapse announcement'}</span>
+                        <span style={SR_ONLY}>{(collapsed ? t('Expand announcement') : t('Collapse announcement'))}</span>
                     </button>
                 ) : (
                 <p className="cl-banner__text">

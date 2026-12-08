@@ -3,6 +3,7 @@ import { Video, Monitor, MicOff, VideoOff, MonitorOff, HeadphoneOff, Headphones 
 import type { ParticipantMeta } from '../../utils/participantMetadata';
 import { resolveParticipantAudio, resolveParticipantMedia, resolveServerModeration, useCallMedia } from '../../utils/callMediaPresence';
 import { useVoiceModerationTitles } from '../../utils/serverVoiceModeration';
+import { t } from '../../i18n';
 
 /**
  * The status badges at the end of a call-participant row in the server
@@ -79,13 +80,13 @@ export const ParticipantStatusIcons: React.FC<{
     if (hasScreenShare && !pmeta?.serverMutedScreenShare) {
         icons.push(inThisCall && screenHidden
             ? <MonitorOff key="ss" className={ic('text-cl-faint')} />
-            : <Monitor key="ss" className={ic('text-cl-muted')} aria-label="Sharing screen" />);
+            : <Monitor key="ss" className={ic('text-cl-muted')} aria-label={t('Sharing screen')} />);
     }
     // Camera — gray VideoOff when the viewer has hidden it.
     if (hasCamera && !pmeta?.serverMutedVideo) {
         icons.push(inThisCall && videoHidden
             ? <VideoOff key="cam" className={ic('text-cl-faint')} />
-            : <Video key="cam" className={ic('text-cl-muted')} aria-label="Camera on" />);
+            : <Video key="cam" className={ic('text-cl-muted')} aria-label={t('Camera on')} />);
     }
     if (icons.length === 0) return null;
     return <div className="flex items-center gap-1 shrink-0" data-testid="participant-status-icons">{icons}</div>;

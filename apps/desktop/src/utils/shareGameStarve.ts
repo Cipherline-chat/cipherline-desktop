@@ -85,6 +85,7 @@ import {
 } from './shareEncoderOverload';
 import type { ScreenShareCodec } from './screenShare';
 import { GAMING_VIDEO_LABEL } from './gamingVideoMode';
+import * as i18n from '../i18n';
 
 /** No verdict this soon after a (re)start or a setting change (the same wait as the encoder-overload card). */
 export const STARVE_SETTLE_MS = OVERLOAD_SETTLE_MS;
@@ -317,14 +318,14 @@ export function planStarveOffer(i: StarvePlanInput): StarvePlan | null {
         const head = `Only about ${cap} frames a second are getting through while another program is in front.`;
         if (i.boost === 'off') {
             return {
-                action: 'boost', title: 'Your share is stuttering', suggestion: null,
-                body: `${head} “${GAMING_VIDEO_LABEL}” gives Cipherline more of your graphics card.`,
+                action: 'boost', title: i18n.t('Your share is stuttering'), suggestion: null,
+                body: i18n.t('{head} “{GAMING_VIDEO_LABEL}” gives Cipherline more of your graphics card.', { head, GAMING_VIDEO_LABEL }),
                 acceptLabel: 'Turn on', dismissLabel: 'Not now',
             };
         }
         return {
-            action: 'tip', title: 'Your share is stuttering', suggestion: null,
-            body: `${head} ${i.boost === 'on' ? 'Cipherline’s priority boost is already on; your' : 'Your'} graphics card is probably fully used. Capping that program’s frame rate or lowering its graphics usually frees enough.`,
+            action: 'tip', title: i18n.t('Your share is stuttering'), suggestion: null,
+            body: (i.boost === 'on' ? i18n.t('{head} Cipherline’s priority boost is already on; your graphics card is probably fully used. Capping that program’s frame rate or lowering its graphics usually frees enough.', { head }) : i18n.t('{head} Your graphics card is probably fully used. Capping that program’s frame rate or lowering its graphics usually frees enough.', { head })),
             dismissLabel: 'Got it',
         };
     }
@@ -332,8 +333,8 @@ export function planStarveOffer(i: StarvePlanInput): StarvePlan | null {
     const head = `Only about ${sent} of ${cap} frames a second are being sent while another program is busy on your computer.`;
     if (i.boost === 'off') {
         return {
-            action: 'boost', title: 'Your share is dropping frames', suggestion: null,
-            body: `${head} “${GAMING_VIDEO_LABEL}” gives the video encoder more of it.`,
+            action: 'boost', title: i18n.t('Your share is dropping frames'), suggestion: null,
+            body: i18n.t('{head} “{GAMING_VIDEO_LABEL}” gives the video encoder more of it.', { head, GAMING_VIDEO_LABEL }),
             acceptLabel: 'Turn on', dismissLabel: 'Not now',
         };
     }
@@ -345,8 +346,8 @@ export function planStarveOffer(i: StarvePlanInput): StarvePlan | null {
     if (!sug) return null;
     const cur = resolveOption(i.setting, i.codec, i.source, e.captureFps);
     return {
-        action: 'lower', title: 'Your share is dropping frames', suggestion: sug,
-        body: `${head} ${shortOption(sug)} should run smoothly.`,
+        action: 'lower', title: i18n.t('Your share is dropping frames'), suggestion: sug,
+        body: i18n.t('{head} {sug} should run smoothly.', { head, sug: shortOption(sug) }),
         sizeChange: sizeChange(cur, sug),
         acceptLabel: 'Switch', dismissLabel: 'Keep current',
     };

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+    decideLoserRearbitration, runLoserRearbitration, LOSER_REARBITRATE_AFTER_MS, LOSER_REARBITRATE_MAX_ATTEMPTS, EPOCH_CLAIM_SETTLE_MS,
     computeMissingKeyChannels,
     computeUnmintedChannels,
     canMintChannelKey,
@@ -948,5 +949,29 @@ describe('rowAskEpochs — row asks also name the channel\'s newest epoch', () =
 
     it('de-duplicates and sorts', () => {
         expect(rowAskEpochs([66, 10, 10], held(), { newestEpoch: 66 })).toEqual([10, 66]);
+    });
+});
+
+describe('claim-loser re-arbitration (winner never hands the key over)', () => {
+    it('waits past the server settle window before claiming again', () => {
+        expect(LOSER_REARBITRATE_AFTER_MS).toBeGreaterThan(EPOCH_CLAIM_SETTLE_MS);
+    });
+    it('key still missing after the window: claim again, up to the attempt cap, then give up', () => {
+        expect(decideLoserRearbitration({ heldFingerprintB64: null, attempt: 0 })).toBe('rearbitrate');
+        expect(decideLoserRearbitration({ heldFingerprintB64: null, attempt: LOSER_REARBITRATE_MAX_ATTEMPTS - 1 })).toBe('rearbitrate');
+        expect(decideLoserRearbitration({ heldFingerprintB64: null, attempt: LOSER_REARBITRATE_MAX_ATTEMPTS })).toBe('give_up');
+    });
+    it('the winner\'s envelope arrived: nothing to do', () => {
+        expect(decideLoserRearbitration({ heldFingerprintB64: 'winner', attempt: 0 })).toBe('done');
+    });
+    it('runLoserRearbitration re-mints only when the key is still missing', async () => {
+        let mints = 0;
+        const remint = async () => { mints++; };
+        expect(await runLoserRearbitration({ attempt: 0, getHeldFingerprint: async () => null, remint })).toBe('rearbitrate');
+        expect(mints).toBe(1);
+        expect(await runLoserRearbitration({ attempt: 0, getHeldFingerprint: async () => 'fp', remint })).toBe('done');
+        expect(await runLoserRearbitration({ attempt: 9, getHeldFingerprint: async () => null, remint })).toBe('give_up');
+        expect(await runLoserRearbitration({ attempt: 0, getHeldFingerprint: async () => { throw new Error('x'); }, remint })).toBe('rearbitrate');
+        expect(mints).toBe(2);
     });
 });

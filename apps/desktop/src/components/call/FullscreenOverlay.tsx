@@ -41,6 +41,7 @@ import {
     type StageTileRef,
 } from '../../utils/fullscreenCallLayout';
 import { ROSTER_ONLY } from '../../utils/callRosterEvents';
+import * as i18n from '../../i18n';
 
 /**
  * FullscreenOverlay — the cinema view for a call.
@@ -1007,7 +1008,7 @@ export const FullscreenOverlay = ({
                 <div
                     ref={stageRef}
                     tabIndex={-1}
-                    aria-label={filled ? 'Video filling the screen. Press Escape to go back.' : undefined}
+                    aria-label={filled ? i18n.t('Video filling the screen. Press Escape to go back.') : undefined}
                     className={`flex-1 min-h-0 overflow-hidden outline-none ${filled ? 'cl-fs-fill' : 'p-2'}`}
                 >
                     {(layout.mode === 'solo' || layout.mode === 'focus') && renderStage(layout.stage)}
@@ -1099,7 +1100,7 @@ export const FullscreenOverlay = ({
                         <div
                             role="separator"
                             aria-orientation="horizontal"
-                            aria-label="Resize the participant strip"
+                            aria-label={i18n.t('Resize the participant strip')}
                             aria-valuenow={strip.height}
                             aria-valuemin={stripHeightBounds(stripViewport).min}
                             aria-valuemax={stripHeightBounds(stripViewport).max}
@@ -1126,7 +1127,7 @@ export const FullscreenOverlay = ({
                             // announced rather than being a mystery tab stop.
                             tabIndex={0}
                             role="group"
-                            aria-label="Call participants"
+                            aria-label={i18n.t('Call participants')}
                             onKeyDown={onStripKey}
                             onWheel={onStripWheel}
                             className="cl-fs-strip-row h-full flex items-center gap-3 px-4 py-2 overflow-x-auto overflow-y-hidden"
@@ -1213,7 +1214,7 @@ export const FullscreenOverlay = ({
                         {stripHiddenCount > 0 && (
                             <button
                                 type="button"
-                                aria-label={`${stripHiddenCount} more participant${stripHiddenCount === 1 ? '' : 's'} — show`}
+                                aria-label={i18n.t('{stripHiddenCount, plural, one {# more participant — show} other {# more participants — show}}', { stripHiddenCount })}
                                 onClick={() => {
                                     const el = stripRowRef.current;
                                     el?.scrollBy({ left: Math.round(el.clientWidth * 0.8), behavior: 'smooth' });

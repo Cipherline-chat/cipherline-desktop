@@ -5,6 +5,7 @@ import { ClModal } from './cl';
 import { DialogHeader, DialogBody, DialogFooter } from './dialog/DialogFrame';
 import { DialogCopy } from './dialog/DialogExtras';
 import type { BackupShrinkWarning } from '../services/driveBackup';
+import { t } from '../i18n';
 
 /**
  * Asked before a backup replaces one that holds far more conversations
@@ -31,22 +32,21 @@ export const ShrinkBackupModal: React.FC<{
         return () => { cancelAnimationFrame(outer); cancelAnimationFrame(inner); };
     }, [open]);
     return (
-        <ClModal open={open} onClose={() => onDecide(false)} width={520} label={warning?.title ?? 'Replace your backup?'} cardClassName="dlg-card">
+        <ClModal open={open} onClose={() => onDecide(false)} width={520} label={warning?.title ?? t('Replace your backup?')} cardClassName="dlg-card">
             <DialogHeader
                 icon={<AlertTriangle size={19} strokeWidth={2.2} />}
                 title={warning?.title}
-                subtitle="Check before you back up."
+                subtitle={t('Check before you back up.')}
             />
             <DialogBody>
                 <DialogCopy>{warning?.message}</DialogCopy>
                 <DialogCopy>
-                    If your history should be on this device, keep the existing backup and restart Cipherline.
-                </DialogCopy>
+                    {t('If your history should be on this device, keep the existing backup and restart Cipherline.')}</DialogCopy>
             </DialogBody>
-            <DialogFooter hint={<><ShieldCheck size={13} aria-hidden /> Keeping is safe</>}>
-                <ClButton variant="ghost" size="sm" onClick={() => onDecide(true)}>Replace anyway</ClButton>
+            <DialogFooter hint={<><ShieldCheck size={13} aria-hidden /> {' '}{t('Keeping is safe')}</>}>
+                <ClButton variant="ghost" size="sm" onClick={() => onDecide(true)}>{t('Replace anyway')}</ClButton>
                 <span ref={keepWrap} style={{ display: 'contents' }}>
-                    <ClButton size="sm" onClick={() => onDecide(false)}>Keep existing backup</ClButton>
+                    <ClButton size="sm" onClick={() => onDecide(false)}>{t('Keep existing backup')}</ClButton>
                 </span>
             </DialogFooter>
         </ClModal>

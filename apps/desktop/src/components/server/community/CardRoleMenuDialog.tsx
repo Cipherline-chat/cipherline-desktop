@@ -1,10 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Tags } from 'lucide-react';
 import { ClButton, ClModal } from '../../cl';
+import { DialogBody, DialogFooter, DialogHeader, DialogText } from '../../dialog/DialogFrame';
 import { useToast } from '../../../contexts/ToastContext';
 import { RoleMenuView } from './RoleMenuViews';
 import { claimRoleMenuOption, fetchMemberMenus } from './roleMenuClaim';
-import type { MemberMenu } from './roleMenuModel';
+import { viewMenu, type MemberMenu } from './roleMenuModel';
 import '../../../styles/mod-build3b.css';
+import * as i18n from '../../../i18n';
 
 type Phase =
     | { s: 'loading' }
@@ -53,19 +56,29 @@ export const CardRoleMenuDialog: React.FC<{
         void load(() => true);
     };
 
+    const view = phase.s === 'ready' ? viewMenu(phase.menu, null) : null;
     return (
-        <ClModal open onClose={onClose} width={420} label="Role menu">
-            <div className="crmd" data-testid="card-role-menu">
-                {phase.s === 'loading' && <div className="crmd-skel" role="status" aria-label="Loading the role menu" data-testid="crmd-loading" />}
-                {phase.s === 'ready' && <RoleMenuView menu={phase.menu} busy={busy} onPick={rid => void pick(phase.menu, rid)} testId="card-role-menu-view" />}
-                {phase.s === 'gone' && <p className="crmd-note" role="status" data-testid="crmd-gone">This role menu no longer exists. Ask a moderator for the new one.</p>}
-                {phase.s === 'failed' && (
-                    <p className="crmd-note" role="status" data-testid="crmd-failed">
-                        The role menu could not be loaded. Check your connection and{' '}
-                        <button type="button" className="mk-link" onClick={() => setTick(t => t + 1)}>try again</button>.
-                    </p>
-                )}
-                <div className="crmd-actions"><ClButton size="sm" variant="ghost" onClick={onClose}>Close</ClButton></div>
+        <ClModal open onClose={onClose} width={440} label={phase.s === 'ready' ? (phase.menu.menu.name || i18n.t('Role menu')) : i18n.t('Role menu')} cardClassName="dlg-card">
+            <div className="dlg-form" data-testid="card-role-menu">
+                <DialogHeader icon={<Tags size={18} />}
+                    title={phase.s === 'ready' ? (phase.menu.menu.name || i18n.t('Untitled menu')) : i18n.t('Role menu')}
+                    subtitle={phase.s === 'ready' && !view?.locked ? view?.hint : undefined} />
+                <DialogBody>
+                    {phase.s === 'loading' && <div className="crmd-skel" role="status" aria-label={i18n.t('Loading the role menu')} data-testid="crmd-loading" />}
+                    {phase.s === 'ready' && <RoleMenuView bare menu={phase.menu} busy={busy} onPick={rid => void pick(phase.menu, rid)} testId="card-role-menu-view" />}
+                    {phase.s === 'gone' && <DialogText><span role="status" data-testid="crmd-gone">{i18n.t('This role menu no longer exists. Ask a moderator for the new one.')}</span></DialogText>}
+                    {phase.s === 'failed' && (
+                        <DialogText>
+                            <span role="status" data-testid="crmd-failed">
+                                {i18n.t('The role menu could not be loaded. Check your connection and')}{' '}
+                                <button type="button" className="mk-link" onClick={() => setTick(t => t + 1)}>{i18n.t('try again')}</button>.
+                            </span>
+                        </DialogText>
+                    )}
+                </DialogBody>
+                <DialogFooter>
+                    <ClButton size="sm" onClick={onClose}>{i18n.t('Close')}</ClButton>
+                </DialogFooter>
             </div>
         </ClModal>
     );

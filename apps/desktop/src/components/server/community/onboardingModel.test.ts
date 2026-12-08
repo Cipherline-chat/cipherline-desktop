@@ -20,6 +20,24 @@ describe('editor operations', () => {
         expect(b.map(x => x.id)).toEqual(['q1', 'q2']);
         expect(blankQuestion([{ ...q(), id: 'q2' }]).id).toBe('q1');
     });
+    it('answer ids stay unique across ALL questions (the server rejects a repeat anywhere)', () => {
+        const allIds = (qs: DraftQuestion[]) => qs.flatMap(x => x.options.map(o => o.id));
+        let qs = addQuestion(addQuestion([]));
+        expect(new Set(allIds(qs)).size).toBe(4);
+        qs = addAnswer(qs, 'q1');
+        qs = addAnswer(qs, 'q2');
+        qs = addQuestion(qs);
+        expect(new Set(allIds(qs)).size).toBe(allIds(qs).length);
+        // An existing saved set (o1, o2 on q1) plus a new question must not reuse o1/o2.
+        const grown = addQuestion([q()]);
+        expect(grown[1].options.map(o => o.id)).toEqual(['o3', 'o4']);
+    });
+    it('the save body never repeats an answer id, even for a draft that already does', () => {
+        const dup = [q(), q({ id: 'q2', options: [{ id: 'o1', label: 'A', role_ids: [] }, { id: 'o2', label: 'B', role_ids: [] }] })];
+        const ids = onboardingSaveBody(true, dup).value.questions.flatMap(x => x.options.map(o => o.id));
+        expect(new Set(ids).size).toBe(4);
+        expect(ids.slice(0, 2)).toEqual(['o1', 'o2']); // the first question keeps its saved ids (members' answers still map)
+    });
     it('stops at the question cap and the answer cap', () => {
         let qs: DraftQuestion[] = [];
         for (let i = 0; i < MAX_QUESTIONS + 3; i++) qs = addQuestion(qs);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildOpusHead, muxOpusWebm, opusHeadPreSkip, vintSize, DEFAULT_OPUS_PRE_SKIP } from './webm';
+import { createHash } from 'node:crypto';
+import { buildOpusHead, muxOpusWebm, opusHeadPreSkip, vintSize, DEFAULT_OPUS_PRE_SKIP, MAX_CLUSTER_MS } from './webm';
 import { hasEbmlMagic } from './constants';
 
 /** A tiny EBML reader, enough to walk what the muxer wrote. */
@@ -25,6 +26,8 @@ function children(b: Uint8Array): El[] {
     return out;
 }
 const find = (els: El[], id: number) => els.find(e => e.id === id)!;
+/** sha256 of the reference clip below, muxed by webm.ts as it was BEFORE `clusterMs` (commit a2db2ca50). */
+const ENTRANCE_GOLDEN_SHA256 = '5159efa53b74e3f6d5b2d35e9d621937fe7f7126994689b9d8fb726151a9aa00';
 const uintOf = (d: Uint8Array) => d.reduce((n, x) => n * 256 + x, 0);
 const strOf = (d: Uint8Array) => new TextDecoder().decode(d);
 
@@ -97,5 +100,82 @@ describe('muxOpusWebm', () => {
 
     it('refuses an empty packet list', () => {
         expect(() => muxOpusWebm({ packets: [], durationMs: 0 })).toThrow();
+    });
+});
+
+describe('muxOpusWebm — the entrance-sound layout is frozen', () => {
+    it('a 2.5 s clip without clusterMs is byte-identical to the pre-voice-note muxer (content ids hash these bytes)', () => {
+        // 125 packets of 20 ms, deterministic payloads; the hash was taken from the muxer BEFORE clusterMs existed.
+        const pk = Array.from({ length: 125 }, (_, i) => ({ data: new Uint8Array([0xfc, i & 0xff, (i * 7) & 0xff, 3]), timestampUs: i * 20_000 }));
+        const f = muxOpusWebm({ packets: pk, durationMs: 2500, opusHead: buildOpusHead(312) });
+        expect(createHash('sha256').update(f).digest('hex')).toBe(ENTRANCE_GOLDEN_SHA256);
+    });
+
+    it('still refuses a single-cluster clip past 32.767 s', () => {
+        const pk = [{ data: new Uint8Array([1]), timestampUs: 0 }, { data: new Uint8Array([2]), timestampUs: 33_000_000 }];
+        expect(() => muxOpusWebm({ packets: pk, durationMs: 33_020 })).toThrow(/too long/);
+    });
+});
+
+describe('muxOpusWebm — long recordings (clusterMs): several Clusters + Cues', () => {
+    // 41 s of 20 ms packets: crosses the int16 limit of a single Cluster.
+    const N = 2050;
+    const pk = Array.from({ length: N }, (_, i) => ({ data: new Uint8Array([0xfc, i & 0xff, i >> 8]), timestampUs: i * 20_000 }));
+    const file = muxOpusWebm({ packets: pk, durationMs: N * 20, clusterMs: 5000 });
+    const seg = children(file)[1];
+    const segEls = children(seg.data);
+    const clusters = segEls.filter(e => e.id === 0x1f43b675);
+
+    it('splits into Clusters of at most clusterMs, each Timecode its first packet', () => {
+        expect(clusters.length).toBe(Math.ceil((N * 20) / 5000));
+        let seen = 0;
+        clusters.forEach((c, ci) => {
+            const kids = children(c.data);
+            expect(kids[0].id).toBe(0xe7);
+            const tc = uintOf(kids[0].data);
+            expect(tc).toBe(ci * 5000);
+            for (const b of kids.filter(k => k.id === 0xa3)) {
+                const rel = new DataView(b.data.slice().buffer).getInt16(1);
+                expect(rel).toBeGreaterThanOrEqual(0);
+                expect(rel).toBeLessThan(5000);
+                // The payload says which packet it is: absolute time = cluster + offset.
+                const idx = b.data[5] + (b.data[6] << 8);
+                expect(tc + rel).toBe(idx * 20);
+                expect(idx).toBe(seen++);
+            }
+        });
+        expect(seen).toBe(N);
+    });
+
+    it('writes Duration, then Cues BEFORE the first Cluster, each CuePoint pointing at its Cluster', () => {
+        const order = segEls.map(e => e.id);
+        expect(order.slice(0, 3)).toEqual([0x1549a966, 0x1654ae6b, 0x1c53bb6b]);
+        const info = children(find(segEls, 0x1549a966).data);
+        expect(new DataView(find(info, 0x4489).data.slice().buffer).getFloat64(0)).toBe(N * 20);
+        const points = children(find(segEls, 0x1c53bb6b).data);
+        expect(points.length).toBe(clusters.length);
+        // Positions are relative to the Segment's data start.
+        const segDataStart = seg.data.byteOffset - file.byteOffset;
+        points.forEach((p, i) => {
+            const pk2 = children(p.data);
+            expect(uintOf(find(pk2, 0xb3).data)).toBe(i * 5000);
+            const pos = uintOf(find(children(find(pk2, 0xb7).data), 0xf1).data);
+            const at = file.subarray(segDataStart + pos);
+            expect([...at.subarray(0, 4)]).toEqual([0x1f, 0x43, 0xb6, 0x75]);
+            expect(at.subarray(0, clusters[i].data.length + 12).includes(0xe7)).toBe(true);
+        });
+    });
+
+    it('a 10-minute note (the cap) muxes, and stays one Cluster per clusterMs', () => {
+        const n = 30_000;
+        const big = Array.from({ length: n }, (_, i) => ({ data: new Uint8Array(80), timestampUs: i * 20_000 }));
+        const f = muxOpusWebm({ packets: big, durationMs: n * 20, clusterMs: 5000 });
+        const els = children(children(f)[1].data);
+        expect(els.filter(e => e.id === 0x1f43b675).length).toBe(120);
+    });
+
+    it('refuses a clusterMs a SimpleBlock offset cannot hold', () => {
+        expect(() => muxOpusWebm({ packets: pk, durationMs: 1, clusterMs: MAX_CLUSTER_MS + 1 })).toThrow();
+        expect(() => muxOpusWebm({ packets: pk, durationMs: 1, clusterMs: 0 })).toThrow();
     });
 });

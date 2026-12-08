@@ -18,6 +18,7 @@ import React from 'react';
 import { Pencil, X } from 'lucide-react';
 import { annotationStore, useAnnotationStore, PALETTE } from '../../utils/annotationStore';
 import { useEscape } from '../../hooks/useEscape';
+import { t } from '../../i18n';
 
 /**
  * No props: draw mode and colour are call-wide, and nothing left in here acts
@@ -39,7 +40,7 @@ export const AnnotationToolbar: React.FC = () => {
     return (
         <div
             role="toolbar"
-            aria-label="Annotation"
+            aria-label={t('Annotation')}
             className="flex items-center gap-1 bg-pure-black/35 backdrop-blur-sm rounded-lg px-1.5 py-1 pointer-events-auto"
             // Stop the tile from treating clicks here as "focus / fullscreen".
             onClick={e => e.stopPropagation()}
@@ -53,7 +54,7 @@ export const AnnotationToolbar: React.FC = () => {
                             key={c}
                             type="button"
                             title={c}
-                            aria-label={`Colour ${c}`}
+                            aria-label={t('Colour {c}', { c })}
                             aria-pressed={color === c}
                             onClick={() => annotationStore.setColor(c)}
                             className="rounded-full shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-pure-white/80"
@@ -69,8 +70,8 @@ export const AnnotationToolbar: React.FC = () => {
             )}
             <button
                 type="button"
-                title={enabled ? 'Stop drawing' : 'Draw on this video (fades as you go)'}
-                aria-label={enabled ? 'Stop drawing' : 'Draw on this video'}
+                title={enabled ? t('Stop drawing') : t('Draw on this video (fades as you go)')}
+                aria-label={enabled ? t('Stop drawing') : t('Draw on this video')}
                 aria-pressed={enabled}
                 onClick={() => annotationStore.setEnabled(!enabled)}
                 className={`${btn} ${enabled ? 'bg-cl-lume text-cl-on-lume' : 'text-white/85 hover:text-pure-white hover:bg-pure-white/10'}`}

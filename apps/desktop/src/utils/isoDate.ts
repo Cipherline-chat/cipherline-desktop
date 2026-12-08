@@ -1,3 +1,4 @@
+import { msg } from '../i18n';
 /**
  * Pure date-formatting helpers for `DatePicker.tsx`. Kept dependency-free and
  * side-effect-free (no `Date.now()`, no locale APIs) so they're trivially
@@ -16,8 +17,8 @@
  */
 
 export const MONTH_LABELS = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December',
+    msg('January'), msg('February'), msg('March'), msg('April'), msg('May'), msg('June'),
+    msg('July'), msg('August'), msg('September'), msg('October'), msg('November'), msg('December'),
 ] as const;
 
 export interface IsoDateParts {

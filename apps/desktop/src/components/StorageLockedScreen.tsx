@@ -4,6 +4,7 @@ import { ClButton } from './ClButton';
 import secureLocalStore from '../utils/secureLocalStore';
 import { WalletLockedView } from './WalletLockedView';
 import { isWalletRefused, normalizeKeyringStatus, type KeyringStatus } from '../utils/walletPrompt';
+import { t } from '../i18n';
 
 /**
  * Shown at boot when the device's encrypted storage exists but its master key
@@ -44,7 +45,7 @@ const StorageLockedScreen: React.FC = () => {
 
     const unlock = async () => {
         const candidate = key.trim();
-        if (!candidate) { setError('Paste your recovery key.'); return; }
+        if (!candidate) { setError(t('Paste your recovery key.')); return; }
         setBusy(true); setError('');
         try {
             const ok = await window.electronAPI?.recoverWithKey?.(candidate);
@@ -53,9 +54,9 @@ const StorageLockedScreen: React.FC = () => {
                 window.location.reload();
                 return;
             }
-            setError('That recovery key is incorrect. Check for missing characters and try again.');
+            setError(t('That recovery key is incorrect. Check for missing characters and try again.'));
         } catch {
-            setError('Could not unlock. Please try again.');
+            setError(t('Could not unlock. Please try again.'));
         } finally {
             setBusy(false);
         }
@@ -77,7 +78,7 @@ const StorageLockedScreen: React.FC = () => {
             await secureLocalStore.wipeLocalData();
             window.location.reload();
         } catch {
-            setError('Could not reset local data. Please try again.');
+            setError(t('Could not reset local data. Please try again.'));
             setBusy(false);
         }
     };
@@ -105,13 +106,9 @@ const StorageLockedScreen: React.FC = () => {
                         <ShieldAlert style={{ width: 28, height: 28, color: 'var(--cl-glow-text)' }} />
                     </div>
                     <h1 style={{ fontSize: 20, fontWeight: 800, color: 'var(--cl-text)', marginBottom: 8 }}>
-                        Storage couldn’t be unlocked
-                    </h1>
+                        {t('Storage couldn’t be unlocked')}</h1>
                     <p style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--cl-faint)' }}>
-                        Your encrypted data is still on this device, but this computer’s secure storage
-                        couldn’t open it — this happens after an OS reinstall, a keyring reset, or moving
-                        to a new machine. Enter your recovery key to unlock it.
-                    </p>
+                        {t('Your encrypted data is still on this device, but this computer’s secure storage couldn’t open it — this happens after an OS reinstall, a keyring reset, or moving to a new machine. Enter your recovery key to unlock it.')}</p>
                 </div>
 
                 <div
@@ -133,8 +130,7 @@ const StorageLockedScreen: React.FC = () => {
                     )}
 
                     <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--cl-muted)', display: 'block', marginBottom: 8 }}>
-                        Recovery key
-                    </label>
+                        {t('Recovery key')}</label>
                     <div style={{ position: 'relative', marginBottom: 14 }}>
                         <span style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', display: 'flex', color: 'var(--cl-faint)' }}>
                             <KeyRound size={15} />
@@ -142,7 +138,7 @@ const StorageLockedScreen: React.FC = () => {
                         <textarea
                             value={key}
                             onChange={e => setKey(e.target.value)}
-                            placeholder="Paste the recovery key you saved"
+                            placeholder={t('Paste the recovery key you saved')}
                             spellCheck={false}
                             rows={2}
                             disabled={busy}
@@ -158,7 +154,7 @@ const StorageLockedScreen: React.FC = () => {
                     </div>
 
                     <ClButton fullWidth onClick={unlock} disabled={busy || !key.trim()}>
-                        {busy ? <Loader2 className="animate-spin" size={16} /> : 'Unlock'}
+                        {busy ? <Loader2 className="animate-spin" size={16} /> : t('Unlock')}
                     </ClButton>
 
                     <div style={{ height: 1, background: 'var(--cl-border)', margin: '18px 0 16px' }} />
@@ -166,18 +162,14 @@ const StorageLockedScreen: React.FC = () => {
                     {!confirmingFresh ? (
                         <>
                             <p style={{ fontSize: 12, color: 'var(--cl-faint)', marginBottom: 10, lineHeight: 1.5 }}>
-                                No recovery key? You can start fresh — this device’s local data is erased and
-                                you sign in again (restore a backup afterward if you have one).
-                            </p>
+                                {t('No recovery key? You can start fresh — this device’s local data is erased and you sign in again (restore a backup afterward if you have one).')}</p>
                             <ClButton fullWidth variant="ghost" onClick={() => setConfirmingFresh(true)} disabled={busy}>
-                                Start fresh
-                            </ClButton>
+                                {t('Start fresh')}</ClButton>
                         </>
                     ) : (
                         <>
                             <p style={{ fontSize: 12.5, color: 'var(--cl-flash-text)', marginBottom: 10, lineHeight: 1.5, fontWeight: 600 }}>
-                                This permanently erases the encrypted data on this device. This can’t be undone.
-                            </p>
+                                {t('This permanently erases the encrypted data on this device. This can’t be undone.')}</p>
                             {/* Intrinsic width, not fullWidth-both: "Erase & start
                                 fresh" split to half this card's ~194px would sit
                                 within single-digit pixels of its own ellipsis
@@ -186,10 +178,9 @@ const StorageLockedScreen: React.FC = () => {
                                 pattern as the "Leave & Join" call popup. */}
                             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                                 <ClButton variant="ghost" onClick={() => setConfirmingFresh(false)} disabled={busy}>
-                                    Cancel
-                                </ClButton>
+                                    {t('Cancel')}</ClButton>
                                 <ClButton variant="danger" onClick={startFresh} disabled={busy}>
-                                    {busy ? <Loader2 className="animate-spin" size={16} /> : 'Erase & start fresh'}
+                                    {busy ? <Loader2 className="animate-spin" size={16} /> : t('Erase & start fresh')}
                                 </ClButton>
                             </div>
                         </>

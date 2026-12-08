@@ -21,6 +21,7 @@ import { useNightDiveRuntime } from './hooks/useNightDive';
 import { NightDiveSea } from './components/NightDiveSea';
 import Dashboard from './components/Dashboard';
 import UpgradeRequiredOverlay from './components/UpgradeRequiredOverlay';
+import { StorageUnreachableHost } from './components/StorageUnreachableHost';
 import LeavingCipherlineHost from './components/LeavingCipherlineDialog';
 import { ClientControlGate } from './components/ClientControlGate';
 import { UpdateProvider } from './contexts/UpdateContext';
@@ -41,6 +42,7 @@ import {
     clearPendingInvite, getPendingInvite, onPendingInviteChange, setPendingInvite,
 } from './utils/signupAttribution';
 import { installGpuRestartListener } from './utils/gpuRecovery';
+import { useLocale } from './i18n';
 
 function AppInner() {
   const { isAuthenticated, initializing } = useAuth();
@@ -276,6 +278,9 @@ function AppInner() {
 }
 
 function App() {
+  // The router hands this element over unchanged, so a language switch would stop
+  // here: subscribing re-renders everything below (i18n/LocaleRoot.tsx).
+  useLocale();
   return (
     <ToastProvider>
       {/* Message text size + the interface-size shortcut pill (Settings → Accessibility). */}
@@ -296,6 +301,8 @@ function App() {
             usefully do while the app is shut down. */}
         <ClientControlGate />
         <UpgradeRequiredOverlay />
+        {/* The chosen data folder (another drive, a network share) stopped answering. */}
+        <StorageUnreachableHost />
       </UpdateProvider>
     </ToastProvider>
   );

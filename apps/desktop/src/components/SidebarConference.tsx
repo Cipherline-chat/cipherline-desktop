@@ -246,7 +246,10 @@ import { attachFocusedHoldKey, firstTimeThisCall } from '../utils/holdKeyListene
 import { canPublishMicrophone } from '../utils/livekitPublishGrants';
 import { serverMuteGateFor, metadataServerMuted, type ServerMuteContext, type ServerMuteMic } from '../utils/serverMuteGate';
 import { ServerMutedNotice } from './call/ServerMutedNotice';
+import { CallServerLine } from './call/PingReadout';
 import { useScreenShareAudioSubscriptions } from '../hooks/useScreenShareAudioSubscriptions';
+import { unencryptedDisplayNames } from '../utils/remoteE2EEWatch';
+import * as i18n from '../i18n';
 
 interface SidebarConferenceProps {
     token: string;
@@ -804,8 +807,8 @@ export const SidebarConference = ({
         setOutputDeviceFallbackHandler(() => {
             toast.push({
                 kind: 'info',
-                title: 'Output device disconnected',
-                message: 'Your selected speakers or headset are no longer available — playing through your system default until they are back.',
+                title: i18n.t('Output device disconnected'),
+                message: i18n.t('Your selected speakers or headset are no longer available — playing through your system default until they are back.'),
             });
         });
         return () => {
@@ -1041,7 +1044,7 @@ export const SidebarConference = ({
             },
             onUnrecoverable: (err) => {
                 console.error('[Mic] recovery failed — mic will stay silent until rejoin:', err);
-                setMicError('Microphone unavailable — rejoin the call to retry.');
+                setMicError(i18n.t('Microphone unavailable — rejoin the call to retry.'));
             },
         });
         micSyncRef.current = follower;
@@ -1239,7 +1242,7 @@ export const SidebarConference = ({
                 }
             } catch (recoveryErr) {
                 console.error('[Camera] recovery failed:', recoveryErr);
-                setCameraError('Camera unavailable — check that no other app has it open, then try turning your camera off and on.');
+                setCameraError(i18n.t('Camera unavailable — check that no other app has it open, then try turning your camera off and on.'));
             }
         } finally {
             cameraSyncBusyRef.current = false;
@@ -1731,14 +1734,11 @@ export const SidebarConference = ({
     // security warning is worse than a slightly shorter list.
     const unencryptedKey = (unencryptedIdentities ?? []).join(',');
     const unencryptedNames = React.useMemo(() => {
-        const ids = new Set(unencryptedIdentities ?? []);
-        if (ids.size === 0) return [] as string[];
-        return participants
-            .filter(p => ids.has(p.identity))
-            .map(p => p.name || 'Unknown')
-            .sort();
+        if ((unencryptedIdentities ?? []).length === 0) return [] as string[];
+        return unencryptedDisplayNames(unencryptedIdentities ?? [], participants);
         // `unencryptedKey` stands in for the array identity so a new array with
-        // the same contents doesn't churn this; `participants` is the roster.
+        // the same contents doesn't churn this; `participants` is the roster
+        // (helpers are not in it: they are named after their sharer).
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [unencryptedKey, participants]);
 
@@ -2664,8 +2664,8 @@ export const SidebarConference = ({
             setScreenShareNotice({
                 tone: 'warn',
                 text: mode === 'window'
-                    ? 'The app you were sharing audio from has closed.'
-                    : 'The process behind this audio capture has closed.',
+                    ? i18n.t('The app you were sharing audio from has closed.')
+                    : i18n.t('The process behind this audio capture has closed.'),
             });
             void stopNativeWindowAudio('exited');
         });
@@ -2681,13 +2681,13 @@ export const SidebarConference = ({
                 setScreenShareNotice({
                     tone: 'warn',
                     text: reason === 'permission'
-                        ? 'Cipherline needs Screen Recording permission to share audio. Allow it in System Settings → Privacy & Security → Screen & System Audio Recording, then restart Cipherline. Sharing video without audio.'
+                        ? i18n.t('Cipherline needs Screen Recording permission to share audio. Allow it in System Settings → Privacy & Security → Screen & System Audio Recording, then restart Cipherline. Sharing video without audio.')
                         : reason === 'no-target'
-                            ? 'Could not find the shared app for audio capture. Sharing video without audio.'
+                            ? i18n.t('Could not find the shared app for audio capture. Sharing video without audio.')
                             // Linux (PipeWire): the daemon went away or refused the connection mid-share.
                             : reason === 'unavailable' || reason === 'unsupported'
-                                ? 'Sharing audio needs PipeWire, and it stopped responding. Sharing video without audio.'
-                                : 'Audio capture failed. Sharing video without audio.',
+                                ? i18n.t('Sharing audio needs PipeWire, and it stopped responding. Sharing video without audio.')
+                                : i18n.t('Audio capture failed. Sharing video without audio.'),
                 });
             }
             void stopNativeWindowAudio('failed');
@@ -2721,7 +2721,7 @@ export const SidebarConference = ({
             logShareAudio({ step: 'refused', mode: logMode, ms: performance.now() - startedAtMs });
             setScreenShareNotice({
                 tone: 'warn',
-                text: 'Audio capture could not be started. Sharing video without audio.',
+                text: i18n.t('Audio capture could not be started. Sharing video without audio.'),
             });
             return;
         }
@@ -2743,10 +2743,10 @@ export const SidebarConference = ({
                 setScreenShareNotice({
                     tone: 'warn',
                     text: viaApp
-                        ? 'No audio detected from that app yet. It may not be playing anything right now; it is picked up as soon as it does.'
+                        ? i18n.t('No audio detected from that app yet. It may not be playing anything right now; it is picked up as soon as it does.')
                         : mode === 'window'
-                        ? 'No audio detected from this window. The app may not be producing sound.'
-                        : 'No system audio captured. Audio may be routed through a process Cipherline cannot intercept.',
+                        ? i18n.t('No audio detected from this window. The app may not be producing sound.')
+                        : i18n.t('No system audio captured. Audio may be routed through a process Cipherline cannot intercept.'),
                 });
             }
         }, 3000);
@@ -3471,7 +3471,7 @@ export const SidebarConference = ({
         noteUserCameraAction(); // a mute that follows is the press, not a self-stop (utils/mediaSelfStop.ts)
         const willEnable = !localParticipant.isCameraEnabled;
         // P13: VIDEO gate — block enable when denied; allow disable.
-        if (willEnable && !canVideo) { setCameraError("You don't have permission to use video here."); return; }
+        if (willEnable && !canVideo) { setCameraError(i18n.t('You don\'t have permission to use video here.')); return; }
         if (willEnable) { setIsCameraEnabling(true); setCameraError(null); }
         // Your OWN camera cue plays on the press, not when the camera has
         // finished opening (a first publish can take a second or more). Other
@@ -3901,7 +3901,7 @@ export const SidebarConference = ({
                     logShareAudio({ step: 'failed', reason: 'error' });
                     setScreenShareNotice({
                         tone: 'warn',
-                        text: 'Screen share is active but audio capture failed. Video is still being shared.',
+                        text: i18n.t('Screen share is active but audio capture failed. Video is still being shared.'),
                     });
                 }
             }
@@ -4146,7 +4146,7 @@ export const SidebarConference = ({
         if (options && noAudioWhy) {
             options.audio = false;
             logShareAudio({ step: 'skipped', why: 'no_native' });
-            setScreenShareNotice({ tone: 'info', text: `${noAudioWhy} Sharing without audio.` });
+            setScreenShareNotice({ tone: 'info', text: i18n.t('{noAudioWhy} Sharing without audio.', { noAudioWhy }) });
         }
         setIsScreenSharePickerOpen(false);
         if (!options || !localParticipant) {
@@ -4265,7 +4265,7 @@ export const SidebarConference = ({
             const ownEnd = /^(source_ended|stopped)/.test(reason);   // the source going away on its own is the user's stop (window closed), not a failure
             nativeFailedRef.current = !ownEnd;
             stopCropPipeline();
-            setScreenShareNotice({ tone: 'info', text: ownEnd ? 'The shared screen went away, so the share ended.' : 'Hardware screen share stopped, so Cipherline switched to the normal screen share.' });
+            setScreenShareNotice({ tone: 'info', text: ownEnd ? i18n.t('The shared screen went away, so the share ended.') : i18n.t('Hardware screen share stopped, so Cipherline switched to the normal screen share.') });
             void (async () => {
                 try { await localParticipant?.setScreenShareEnabled(false); } catch { /* already unpublished */ }
                 if (!ownEnd) { try { await handleScreenShareSelect(options, { fresh: true }); } catch { /* the user can start it again */ } }
@@ -4408,7 +4408,7 @@ export const SidebarConference = ({
                     logShareAudio({ step: 'failed', reason: 'error' });
                     setScreenShareNotice({
                         tone: 'warn',
-                        text: 'Screen share is active but audio capture failed. Video is still being shared.',
+                        text: i18n.t('Screen share is active but audio capture failed. Video is still being shared.'),
                     });
                 }
             }
@@ -4882,10 +4882,10 @@ export const SidebarConference = ({
         const wantsSlice = options.layout?.kind === 'slice' ? options.layout : null;
         const sliceLayout = wantsSlice && supportsCropPipeline() ? wantsSlice : null;
         if (wantsSlice && !sliceLayout) {
-            setScreenShareNotice({ tone: 'warn', text: 'Sharing a single screen isn’t available in this build. Sharing the whole display, scaled to fit.' });
+            setScreenShareNotice({ tone: 'warn', text: i18n.t('Sharing a single screen isn’t available in this build. Sharing the whole display, scaled to fit.') });
         }
         if (sliceLayout && options.audio && !useNativeAudio) {
-            setScreenShareNotice({ tone: 'warn', text: 'Sharing a single screen sends video only on this system (no system audio).' });
+            setScreenShareNotice({ tone: 'warn', text: i18n.t('Sharing a single screen sends video only on this system (no system audio).') });
         }
         const tProbed = performance.now();
         setScreenShareSession({
@@ -4954,17 +4954,17 @@ export const SidebarConference = ({
         if (options.audio && !nativeReady && onMac) {
             setScreenShareNotice({
                 tone: 'warn',
-                text: 'Sharing audio needs macOS 13 or later. Sharing without audio.',
+                text: i18n.t('Sharing audio needs macOS 13 or later. Sharing without audio.'),
             });
         } else if (fallbackWindowAudioUnsupported) {
             setScreenShareNotice({
                 tone: 'warn',
-                text: 'Per-window audio sharing requires Windows or macOS. Sharing this window without audio.',
+                text: i18n.t('Per-window audio sharing requires Windows or macOS. Sharing this window without audio.'),
             });
         } else if (fallbackFullScreenAudioMuted) {
             setScreenShareNotice({
                 tone: 'info',
-                text: 'Sharing all system audio. Cipherline\'s own output will be muted locally while sharing to prevent echo.',
+                text: i18n.t('Sharing all system audio. Cipherline\'s own output will be muted locally while sharing to prevent echo.'),
             });
         }
 
@@ -5165,7 +5165,7 @@ export const SidebarConference = ({
                 text: windowCaptureFailedText(r.win, !!screenShare),
                 ...(screenShare ? {
                     action: {
-                        label: 'Share the whole screen instead',
+                        label: i18n.t('Share the whole screen instead'),
                         run: () => {
                             logCallEvent('share_window_fallback', { from: 'offer_screen', to: 'screen_accepted' });
                             republishShareRef.current?.(screenShare);
@@ -5233,7 +5233,7 @@ export const SidebarConference = ({
             setShareDisplayAspect(aspectOf(pipe.info.srcWidth, pipe.info.srcHeight));
             pipe.onSourceEnded((reason) => {
                 console.info(`[ScreenShare] the HDR capture ended (${reason}) - ending the share`);
-                if (reason === 'not_hdr') setScreenShareNotice({ tone: 'info', text: 'HDR was turned off on the shared screen. Share it again to continue.' });
+                if (reason === 'not_hdr') setScreenShareNotice({ tone: 'info', text: i18n.t('HDR was turned off on the shared screen. Share it again to continue.') });
                 stopCropPipeline();
                 void localParticipant.setScreenShareEnabled(false).catch(() => { /* already unpublished */ });
             });
@@ -5346,7 +5346,7 @@ export const SidebarConference = ({
         });
         updateScreenShareSession(options.sourceId, { startedAt: performance.now() });
         if (windowVia === 'monitor_crop' && windowCropPlan) {
-            setScreenShareNotice({ tone: 'info', text: MONITOR_CROP_NOTICE });
+            setScreenShareNotice({ tone: 'info', text: i18n.tDynamic(MONITOR_CROP_NOTICE) });
             followWindowCrop(options.sourceId, windowCropPlan);
         }
 
@@ -5377,7 +5377,7 @@ export const SidebarConference = ({
                         lowerLayer: getShareLowLayerEnabled() && shareHwH264Ref.current,
                         ...(viaPortalRef.current ? { box: captureBoxFor(cur.resolution, decision.codec) } : {}),
                         ...(holdBudget ? { pixelRateBudget: holdBudget } : {}),
-                        reason: 'H.265 encoder produced no frames',
+                        reason: i18n.t('H.265 encoder produced no frames'),
                         announce: () => announceShareSwap(localParticipant),
                     });
                     if (swapped) announceShareFallback(cur.sourceId, decision.codec, cur.frameRate, liveShareCaptureSize(localParticipant));
@@ -5404,7 +5404,7 @@ export const SidebarConference = ({
                     console.warn('[ScreenShare] H.264 High hardware encoder produced no frames — republishing without it');
                     setScreenShareNotice({
                         tone: 'warn',
-                        text: 'The GPU’s H.264 encoder did not start. Restarting the share with the software encoder.',
+                        text: i18n.t('The GPU’s H.264 encoder did not start. Restarting the share with the software encoder.'),
                     });
                     // Fresh: a hot swap would keep the High sender that did not start.
                     republishShareRef.current?.({ ...cur }, { fresh: true });
@@ -5545,7 +5545,7 @@ export const SidebarConference = ({
                 logShareAudio({ step: 'failed', reason: 'error' });
                 setScreenShareNotice({
                     tone: 'warn',
-                    text: 'Screen share is active but audio capture failed. Video is still being shared.',
+                    text: i18n.t('Screen share is active but audio capture failed. Video is still being shared.'),
                 });
             }
         }
@@ -5895,7 +5895,7 @@ export const SidebarConference = ({
                 if (published === 'h265') markHevcFailed();
                 else if (high) markH264HighFailed();
                 if (!retry) {
-                    setScreenShareNotice({ tone: 'warn', text: 'Your graphics card’s video encoder keeps failing, so viewers may not see your screen. Try a lower resolution or frame rate, or another codec in Settings → Advanced.' });
+                    setScreenShareNotice({ tone: 'warn', text: i18n.t('Your graphics card’s video encoder keeps failing, so viewers may not see your screen. Try a lower resolution or frame rate, or another codec in Settings → Advanced.') });
                     return;
                 }
                 driftRepublishRef.current = { sourceId: cur.sourceId, at: now, codec: published };
@@ -6053,7 +6053,7 @@ export const SidebarConference = ({
                                         const restart = gamingVideoRestartCopy(true, after.restartPending);
                                         if (restart) setScreenShareNotice({ tone: 'info', text: restart });
                                     })
-                                    .catch(() => setScreenShareNotice({ tone: 'warn', text: 'Couldn’t turn that on. It is in Settings → Voice & Video.' }));
+                                    .catch(() => setScreenShareNotice({ tone: 'warn', text: i18n.t('Couldn’t turn that on. It is in Settings → Voice & Video.') }));
                             }
                         },
                     }),
@@ -6502,7 +6502,7 @@ export const SidebarConference = ({
                 // Say so ONCE per call when the key only works while Cipherline is focused (Settings says why too).
                 const note = holdKeyFocusNote(supportFromSetResult(r));
                 if (note && firstTimeThisCall(room, 'ptt-focused-only')) {
-                    toast.push({ kind: 'info', title: 'Push to talk', message: note, durationMs: 12_000 });
+                    toast.push({ kind: 'info', title: i18n.t('Push to talk'), message: note, durationMs: 12_000 });
                 }
             }).catch(() => { systemWide = false; });
             // Windows: the focused game runs elevated, so the key poll reads nothing in it. Shown once per call,
@@ -6512,7 +6512,7 @@ export const SidebarConference = ({
                 const show = () => {
                     stopFocusWait?.();
                     if (firstTimeThisCall(room, 'ptt-elevated-game')) {
-                        toast.push({ kind: 'warning', title: 'Push to talk', message: ELEVATED_GAME_HINT, durationMs: 20_000 });
+                        toast.push({ kind: 'warning', title: i18n.t('Push to talk'), message: i18n.tDynamic(ELEVATED_GAME_HINT), durationMs: 20_000 });
                     }
                 };
                 if (document.hasFocus()) { show(); return; }
@@ -6815,8 +6815,8 @@ export const SidebarConference = ({
                     <div className="absolute inset-[-10px] z-[0] border border-cl-lume/20 rounded-full animate-[ping_2s_cubic-bezier(0,0,0.2,1)_infinite] pointer-events-none" style={{ animationDelay: '0.5s' }}></div>
                 </div>
                 <span className={`flex items-center gap-1.5 text-[10px] font-semibold text-cl-muted px-2 py-0.5 rounded-full bg-white/5 truncate max-w-[150px]`}>
-                    <span className={`truncate ${nameTrunc}`}>{activeChatTitle || 'User'}</span>
-                    <span className="text-cl-lume-text tracking-widest uppercase animate-pulse" style={{ fontSize: '9px' }}>Calling...</span>
+                    <span className={`truncate ${nameTrunc}`}>{activeChatTitle || i18n.t('User')}</span>
+                    <span className="text-cl-lume-text tracking-widest uppercase animate-pulse" style={{ fontSize: '9px' }}>{i18n.t('Calling...')}</span>
                 </span>
             </div>
         );
@@ -6899,7 +6899,7 @@ export const SidebarConference = ({
                     className="mx-3 mb-1 flex items-center gap-2 px-3 py-2 bg-cl-deep border border-cl-flash/40 rounded-xl text-[11px] text-cl-muted"
                 >
                     <WifiOff className="w-3 h-3 text-cl-flash-text shrink-0" />
-                    <span className="text-cl-text">Reconnecting…</span>
+                    <span className="text-cl-text">{i18n.t('Reconnecting…')}</span>
                 </motion.div>
             )}
 
@@ -6921,9 +6921,7 @@ export const SidebarConference = ({
                 >
                     <Mic className="w-3 h-3 text-cl-flash-text shrink-0" />
                     <span className="text-cl-text">
-                        {silenceCause === 'no_rtp'
-                            ? "Your microphone isn't sending any audio — try toggling your mic off and on."
-                            : 'You appear to be talking, but nothing is being sent — try toggling your mic off and on.'}
+                        {(silenceCause === 'no_rtp' ? i18n.t('Your microphone isn\'t sending any audio — try toggling your mic off and on.') : i18n.t('You appear to be talking, but nothing is being sent — try toggling your mic off and on.'))}
                     </span>
                 </motion.div>
             )}
@@ -7696,6 +7694,8 @@ export const SidebarConference = ({
                         ) : null}
                         {localServerMutedAudio && <ServerMutedNotice selfMuted={selfMutedChoice} />}
                         {listeningOnlyUntil !== null && <ListeningOnlyPill until={listeningOnlyUntil} />}
+                        {/* Server calls show this on your own participant row instead (ParticipantCard showLocalPing). */}
+                        {!noRinging && <CallServerLine stats={callStats} />}
                         <ControlBar
                             localParticipant={localParticipant}
                             isLocalDeafened={isDeafenedForUi}

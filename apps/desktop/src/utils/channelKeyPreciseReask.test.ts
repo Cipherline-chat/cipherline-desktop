@@ -74,7 +74,7 @@ describe('wiring (Dashboard): locked rows ask for their epochs', () => {
         expect(dash).not.toMatch(/maybeFileKeyRequest\(serverId, env\.channel_id\);/);
     });
     it('a held-but-stale channel on entry asks for the epochs above what it holds', () => {
-        expect(dash).toContain('maybeFileKeyRequest(channel.server_id, channel.channel_id, askableEpochRange(existingEpoch, latestEpoch))');
+        expect(dash).toContain('maybeFileKeyRequest(channel.server_id, channel.channel_id, askableEpochRange(existingEpoch, latestEpoch, undistributedSkip(epochRegistryRef.current.get(channel.channel_id))))');
     });
     it('askForRowEpochs: newer-than-held → asked now; older → the gap back-off (decideGapReask)', () => {
         const fn = dash.slice(dash.indexOf('const askForRowEpochs = useCallback('));

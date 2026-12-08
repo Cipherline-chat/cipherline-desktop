@@ -1,5 +1,6 @@
 import React from 'react';
 import { shallowArrayEqual } from '../utils/renderMemo';
+import { t } from '../i18n';
 
 /**
  * Contains a render error to ONE row of a list (a message row, a
@@ -51,8 +52,7 @@ export class RowErrorBoundary extends React.Component<Props, State> {
         if (this.props.fallback !== undefined) return this.props.fallback;
         return (
             <div role="note" data-row-error="" className="px-4 py-1 text-[11px] italic text-cl-faint select-none">
-                This item couldn’t be shown
-            </div>
+                {t('This item couldn’t be shown')}</div>
         );
     }
 }

@@ -42,12 +42,13 @@ export const IMPORT_ROLE_ICON_GAP_MS = 2_100;
  */
 export const IMPORT_STICKER_GAP_MS = 1_050;
 /** Why an emoji / sticker the on-device explicit-image check refused is not in the report's "added" count. */
-export const EXPLICIT_SKIP_REASON = 'Looks explicit, so it was not copied';
+export const EXPLICIT_SKIP_REASON = msg('Looks explicit, so it was not copied');
 import { isEmojiCountLimitError, isStorageQuotaError } from '../serverStorageCopy';
 import { EMOJI_MAX_BYTES } from '../imageUploadValidation';
 import type { GuildImportRequest, GuildImportResponse, GuildSnapshot, MemberGrantsResult } from './types';
 import { planModeration } from './moderationPlan';
 import { applyModeration, type ModerationApplyDeps, type ModerationApplyResult } from './moderationApply';
+import { msg, t, tDynamic } from '../../i18n';
 
 export interface EncryptedUpload { attachmentId: string; keyB64: string; nonceB64: string }
 
@@ -178,10 +179,10 @@ export function peopleNote(r: MemberGrantsResult | undefined, sent: number): str
         if (r.nicknames) parts.push(`${r.nicknames} nickname${r.nicknames === 1 ? '' : 's'}`);
         if (r.bans) parts.push(`${r.bans} ban${r.bans === 1 ? '' : 's'}`);
         if (r.member_since) parts.push(`${r.member_since.toLocaleString()} “member since” date${r.member_since === 1 ? '' : 's'}`);
-        return `Saved for ${r.people.toLocaleString()} ${r.people === 1 ? 'person' : 'people'} (${parts.join(', ')}): each gets theirs when they join and link the same Discord account.`;
+        return t('{people2, plural, one {Saved for {people} person ({parts}): each gets theirs when they join and link the same Discord account.} other {Saved for {people} people ({parts}): each gets theirs when they join and link the same Discord account.}}', { people: r.people.toLocaleString(), parts: parts.join(', '), people2: r.people });
     }
     if (r.status === 'none') return null;
-    return 'Members\' roles, nicknames and bans could not be saved on this Cipherline server right now. The server itself was built.';
+    return t('Members\' roles, nicknames and bans could not be saved on this Cipherline server right now. The server itself was built.');
 }
 
 export async function runStructureImport(
@@ -200,16 +201,16 @@ export async function runStructureImport(
         let i = 0;
         for (const kind of wants) {
             check();
-            onProgress({ step: 'images', done: i++, total: wants.length, label: kind === 'icon' ? 'Copying the server icon' : 'Copying the server banner' });
+            onProgress({ step: 'images', done: i++, total: wants.length, label: kind === 'icon' ? t('Copying the server icon') : t('Copying the server banner') });
             try {
                 const img = await deps.fetchImage({ kind });
-                if (!img.ok) { notes.push(`The ${kind} could not be copied: ${img.message}`); continue; }
+                if (!img.ok) { notes.push(t('The {kind} could not be copied: {message}', { kind, message: img.message })); continue; }
                 const prepared = await deps.prepareImage(b64ToBlob(img.dataB64, img.mime), kind);
-                if (await deps.isExplicitAsset?.(prepared.blob)) { notes.push(`The ${kind} was not copied: it looks explicit, and server images are seen by everyone.`); continue; }
+                if (await deps.isExplicitAsset?.(prepared.blob)) { notes.push(t('The {kind} was not copied: it looks explicit, and server images are seen by everyone.', { kind })); continue; }
                 state[kind] = await deps.upload(prepared.blob, prepared.mime, { signal });
             } catch (err) {
                 if (signal.aborted) throw new ImportAborted();
-                notes.push(`The ${kind} could not be copied (${messageOf(err)}). You can add it in Server Settings.`);
+                notes.push(t('The {kind} could not be copied ({err}). You can add it in Server Settings.', { kind, err: messageOf(err) }));
             }
         }
         state.imagesTried = true;
@@ -218,7 +219,7 @@ export async function runStructureImport(
     // ── 2. The server itself: once ───────────────────────────────────────
     if (!state.serverId) {
         check();
-        onProgress({ step: 'server', done: 0, total: 1, label: 'Building roles, categories and channels' });
+        onProgress({ step: 'server', done: 0, total: 1, label: t('Building roles, categories and channels') });
         const req: GuildImportRequest = { guild: input.snapshot.body, name: input.serverName };
         if (input.snapshot.members?.length) req.members = input.snapshot.members;
         if (input.snapshot.bans?.length) req.bans = input.snapshot.bans;
@@ -244,7 +245,7 @@ export async function runStructureImport(
             if (!(req.members || req.bans) || !isUnknownPeopleFields(err)) throw err;
             delete req.members; delete req.bans;
             created = await deps.importGuild(req);
-            notes.push('Members\' roles, nicknames and bans could not be carried over: this Cipherline server does not support it yet.');
+            notes.push(t('Members\' roles, nicknames and bans could not be carried over: this Cipherline server does not support it yet.'));
         }
         state.serverId = created.server_id;
         state.serverName = created.name;
@@ -252,7 +253,7 @@ export async function runStructureImport(
         state.roleRefs = created.role_refs ?? {};
         state.people = created.member_grants;
         state.channelSettings = created.channel_settings;
-        onProgress({ step: 'server', done: 1, total: 1, label: 'Server created' });
+        onProgress({ step: 'server', done: 1, total: 1, label: t('Server created') });
     }
     const serverId = state.serverId;
 
@@ -275,7 +276,7 @@ export async function runStructureImport(
         const roleName = (n: number) => {
             const r = (Array.isArray(input.snapshot.body.roles) ? input.snapshot.body.roles : [])
                 .find((x: unknown) => (x as { id?: unknown })?.id === n) as { name?: unknown } | undefined;
-            return typeof r?.name === 'string' ? r.name : `role ${n}`;
+            return typeof r?.name === 'string' ? r.name : t('role {n}', { n });
         };
         const setIcon = deps.setRoleIcon;
         if (!setIcon) {
@@ -287,13 +288,13 @@ export async function runStructureImport(
                 i++;
                 if (done.has(n)) { report.roleIconsAdded = (report.roleIconsAdded ?? 0) + 1; continue; }
                 const roleId = state.roleRefs?.[`r:${n}`];
-                if (!roleId) { notes.push(`The icon of “${roleName(n)}” was not copied: the role was not created.`); continue; }
-                onProgress({ step: 'roleIcons', done: i - 1, total: iconRoles.length, label: `Copying role icon ${i} of ${iconRoles.length}` });
+                if (!roleId) { notes.push(t('The icon of “{roleName}” was not copied: the role was not created.', { roleName: roleName(n) })); continue; }
+                onProgress({ step: 'roleIcons', done: i - 1, total: iconRoles.length, label: t('Copying role icon {i} of {count}', { i, count: iconRoles.length }) });
                 try {
                     const img = await deps.fetchImage({ kind: 'role_icon', role: n });
-                    if (!img.ok) { notes.push(`The icon of “${roleName(n)}” could not be copied: ${img.message}`); continue; }
+                    if (!img.ok) { notes.push(t('The icon of “{roleName}” could not be copied: {message}', { roleName: roleName(n), message: img.message })); continue; }
                     const blob = b64ToBlob(img.dataB64, img.mime);
-                    if (await deps.isExplicitAsset?.(blob)) { notes.push(`The icon of “${roleName(n)}” was not copied: it looks explicit.`); continue; }
+                    if (await deps.isExplicitAsset?.(blob)) { notes.push(t('The icon of “{roleName}” was not copied: it looks explicit.', { roleName: roleName(n) })); continue; }
                     let attempts = 0;
                     for (;;) {
                         try { await setIcon(serverId, roleId, blob, img.mime, signal); break; }
@@ -307,7 +308,7 @@ export async function runStructureImport(
                     report.roleIconsAdded = (report.roleIconsAdded ?? 0) + 1;
                 } catch (err) {
                     if (signal.aborted) { report.cancelled = true; break; }
-                    notes.push(`The icon of “${roleName(n)}” could not be copied (${messageOf(err)}). You can add it in Server Settings, Roles.`);
+                    notes.push(t('The icon of “{roleName}” could not be copied ({err}). You can add it in Server Settings, Roles.', { roleName: roleName(n), err: messageOf(err) }));
                 }
                 if (i < iconRoles.length) await sleep(IMPORT_ROLE_ICON_GAP_MS);
             }
@@ -320,9 +321,9 @@ export async function runStructureImport(
         const hasWork = plan.rules.length > 0 || !!plan.media || !!plan.safetySettings || !!plan.modLogChannelRef || !!plan.defaultTimeoutSecs;
         if (hasWork && !report.cancelled && !signal.aborted) {
             if (!deps.moderationDeps) {
-                notes.push('Your Discord moderation settings could not be copied by this version of Cipherline. Set them up under Server settings, Rules, Safety and Moderation.');
+                notes.push(t('Your Discord moderation settings could not be copied by this version of Cipherline. Set them up under Server settings, Rules, Safety and Moderation.'));
             } else if (!state.moderation || state.moderation.rules === 'failed' || state.moderation.safety === 'failed') {
-                onProgress({ step: 'moderation', done: 0, total: 1, label: 'Copying moderation settings' });
+                onProgress({ step: 'moderation', done: 0, total: 1, label: t('Copying moderation settings') });
                 state.moderation = await applyModeration({
                     serverId, plan, refs: { roleRefs: state.roleRefs, channelRefs: state.channelRefs }, deps: deps.moderationDeps(serverId),
                 });
@@ -363,7 +364,7 @@ export async function runStructureImport(
         for (const e of list) {
             if (signal.aborted) { report.cancelled = true; break; }
             n++;
-            onProgress({ step: 'emojis', done: n - 1, total: list.length, label: `Adding emoji ${n} of ${list.length}` });
+            onProgress({ step: 'emojis', done: n - 1, total: list.length, label: t('Adding emoji {n} of {count}', { n, count: list.length }) });
             const name = uniqueEmojiName(deriveEmojiName(e.name), claimed);
             claimed.add(name);
             if (state.emojiDone.has(e.id)) { report.emojisAdded++; continue; }
@@ -374,8 +375,8 @@ export async function runStructureImport(
                 const img = await deps.fetchImage({ kind: 'emoji', emojiId: e.id });
                 if (!img.ok) { report.emojisSkipped.push({ name: e.name, reason: img.message }); continue; }
                 const blob = b64ToBlob(img.dataB64, img.mime);
-                if (blob.size > EMOJI_MAX_BYTES) { report.emojisSkipped.push({ name: e.name, reason: 'Image is over the size limit' }); continue; }
-                if (await deps.isExplicitAsset?.(blob)) { report.emojisSkipped.push({ name: e.name, reason: EXPLICIT_SKIP_REASON }); continue; }
+                if (blob.size > EMOJI_MAX_BYTES) { report.emojisSkipped.push({ name: e.name, reason: t('Image is over the size limit') }); continue; }
+                if (await deps.isExplicitAsset?.(blob)) { report.emojisSkipped.push({ name: e.name, reason: tDynamic(EXPLICIT_SKIP_REASON) }); continue; }
                 let attempts = 0;
                 for (;;) {
                     try {
@@ -419,14 +420,14 @@ export async function runStructureImport(
                 n++;
                 if (refs[st.id]) { report.stickersAdded++; continue; }
                 if (stopAll) { report.stickersSkipped.push({ name: st.name, reason: stopAll }); continue; }
-                onProgress({ step: 'stickers', done: n - 1, total: stickerList.length, label: `Adding sticker ${n} of ${stickerList.length}` });
+                onProgress({ step: 'stickers', done: n - 1, total: stickerList.length, label: t('Adding sticker {n} of {count}', { n, count: stickerList.length }) });
                 try {
                     const img = await deps.fetchImage({ kind: 'sticker', stickerId: st.id });
                     if (!img.ok) { report.stickersSkipped.push({ name: st.name, reason: img.message }); continue; }
                     const bin = atob(img.dataB64);
                     const bytes = new Uint8Array(bin.length);
                     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-                    if (await deps.isExplicitAsset?.(new Blob([bytes as BlobPart], { type: img.mime }))) { report.stickersSkipped.push({ name: st.name, reason: EXPLICIT_SKIP_REASON }); continue; }
+                    if (await deps.isExplicitAsset?.(new Blob([bytes as BlobPart], { type: img.mime }))) { report.stickersSkipped.push({ name: st.name, reason: tDynamic(EXPLICIT_SKIP_REASON) }); continue; }
                     let attempts = 0;
                     for (;;) {
                         try {
@@ -453,7 +454,7 @@ export async function runStructureImport(
         }
     }
 
-    onProgress({ step: 'done', done: 1, total: 1, label: report.cancelled ? 'Stopped' : 'Done' });
+    onProgress({ step: 'done', done: 1, total: 1, label: report.cancelled ? t('Stopped') : t('Done') });
     return report;
 }
 
@@ -463,5 +464,5 @@ export function channelSettingsNote(status: GuildImportResponse['channel_setting
     const chans = Array.isArray(snapshot.body.channels) ? snapshot.body.channels as Array<{ nsfw?: unknown; rate_limit_per_user?: unknown }> : [];
     const n = chans.filter(c => c?.nsfw === true || (typeof c?.rate_limit_per_user === 'number' && c.rate_limit_per_user > 0)).length;
     if (n === 0) return null;
-    return `Slowmode and age-restricted settings of ${n} channel${n === 1 ? '' : 's'} could not be set on this Cipherline server yet. You can set them in each channel's settings.`;
+    return t('{n, plural, one {Slowmode and age-restricted settings of # channel could not be set on this Cipherline server yet. You can set them in each channel\'s settings.} other {Slowmode and age-restricted settings of # channels could not be set on this Cipherline server yet. You can set them in each channel\'s settings.}}', { n });
 }

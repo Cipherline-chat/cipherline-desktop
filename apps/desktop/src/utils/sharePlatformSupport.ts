@@ -51,6 +51,7 @@
 import type { ScreenShareOptions } from '../components/ScreenSharePickerModal';
 import { sameShareLayout } from './shareLiveRetune';
 import { captureBoxFor, portalCaptureFps, type ScreenShareCodec } from './screenShare';
+import { t } from '../i18n';
 
 /** How long a capture handshake that needs only main's cooperation may take. */
 export const SHARE_HANDSHAKE_MS = 10_000;
@@ -263,7 +264,7 @@ export function shareAudioUnavailableReason(platform: string | undefined, native
     if (platform !== 'linux') return null;
     return nativeAudioSupported
         ? null
-        : 'Sharing audio on Linux needs PipeWire, which isn’t running on this computer.';
+        : t('Sharing audio on Linux needs PipeWire, which isn’t running on this computer.');
 }
 
 /**
@@ -273,8 +274,8 @@ export function shareAudioUnavailableReason(platform: string | undefined, native
  */
 export function windowAudioUnresolvedNotice(platform: string | undefined): string {
     return platform === 'linux'
-        ? 'This desktop doesn’t say which app a window belongs to, so no app was chosen for its audio. Use Change source to pick the app, or share the whole screen to include audio. Sharing without audio.'
-        : 'Could not identify the window\'s process for audio capture. Sharing without audio.';
+        ? t('This desktop doesn’t say which app a window belongs to, so no app was chosen for its audio. Use Change source to pick the app, or share the whole screen to include audio. Sharing without audio.')
+        : t('Could not identify the window\'s process for audio capture. Sharing without audio.');
 }
 
 /**
@@ -301,7 +302,7 @@ export function windowAudioBlockedReason(
     platform: string | undefined, viaPortal: boolean | null, isWindowSource: boolean, canPickApp = false,
 ): string | null {
     if (!windowAudioPicksApp(platform, viaPortal, isWindowSource) || canPickApp) return null;
-    return 'This desktop doesn’t say which app a window belongs to, so a window’s audio can’t be shared. Share the whole screen to include audio.';
+    return t('This desktop doesn’t say which app a window belongs to, so a window’s audio can’t be shared. Share the whole screen to include audio.');
 }
 
 interface CapturePathApi { platform?: string; getShareCapturePath?: () => Promise<{ viaPortal: boolean; restoreListed?: boolean }> }

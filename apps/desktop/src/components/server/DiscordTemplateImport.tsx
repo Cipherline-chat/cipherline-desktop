@@ -21,6 +21,7 @@ import {
     type PreviewGroup,
 } from '../../utils/discordTemplate';
 import '../../styles/dialog-server.css';
+import { t } from '../../i18n';
 
 export interface DiscordTemplateImportProps {
     /** POST /v1/server-templates/discord/preview (the API fetches from Discord). */
@@ -70,7 +71,7 @@ export const DiscordTemplateImport: React.FC<DiscordTemplateImportProps> = ({
     const submitLink = async () => {
         if (phase === 'loading' || !link.trim()) return;
         if (!linkOk) {
-            setError('Paste a Discord template link, like discord.new/abc123.');
+            setError(t('Paste a Discord template link, like discord.new/abc123.'));
             return;
         }
         setPhase('loading');
@@ -89,7 +90,7 @@ export const DiscordTemplateImport: React.FC<DiscordTemplateImportProps> = ({
     const submitCreate = async () => {
         if (!preview || phase === 'creating') return;
         const trimmed = name.trim();
-        if (trimmed.length < 2) { setError('Server name must be at least 2 characters'); return; }
+        if (trimmed.length < 2) { setError(t('Server name must be at least 2 characters')); return; }
         setPhase('creating');
         setError(null);
         try {
@@ -121,8 +122,8 @@ export const DiscordTemplateImport: React.FC<DiscordTemplateImportProps> = ({
             <>
                 <DialogHeader
                     icon={<Download size={18} strokeWidth={2.2} />}
-                    title="Import a Discord template"
-                    subtitle="Channels, roles and permissions, ready to go"
+                    title={t('Import a Discord template')}
+                    subtitle={t('Channels, roles and permissions, ready to go')}
                 />
                 <DialogForm onSubmit={() => { void submitLink(); }}>
                     {/* The body scrolls between the fixed header and footer:
@@ -130,7 +131,7 @@ export const DiscordTemplateImport: React.FC<DiscordTemplateImportProps> = ({
                     <DialogBody className="dlg-body--scroll">
                         <DialogStack>
                             <DialogField
-                                label="Discord template link"
+                                label={t('Discord template link')}
                                 htmlFor={ids.link}
                                 error={error}
                                 errorId={ids.err}
@@ -150,9 +151,7 @@ export const DiscordTemplateImport: React.FC<DiscordTemplateImportProps> = ({
                                 />
                             </DialogField>
                             <DialogNote tone="info" icon={<ShieldCheck size={15} aria-hidden="true" />}>
-                                We build the channels, categories, roles and permissions for you. Cipherline fetches the
-                                template itself, so your device never connects to Discord. Messages are never part of a template.
-                            </DialogNote>
+                                {t('We build the channels, categories, roles and permissions for you. Cipherline fetches the template itself, so your device never connects to Discord. Messages are never part of a template.')}</DialogNote>
                             <TemplateImportGuide />
                             {fetching && (
                                 <div className="flex flex-col gap-2" aria-hidden="true">
@@ -163,10 +162,10 @@ export const DiscordTemplateImport: React.FC<DiscordTemplateImportProps> = ({
                             )}
                         </DialogStack>
                     </DialogBody>
-                    <DialogFooter hint={fetching ? 'Fetching the template…' : <DialogSteps index={0} count={2} />}>
-                        <ClButton type="button" variant="ghost" size="sm" onClick={onBack} disabled={fetching}>Back</ClButton>
+                    <DialogFooter hint={fetching ? t('Fetching the template…') : <DialogSteps index={0} count={2} />}>
+                        <ClButton type="button" variant="ghost" size="sm" onClick={onBack} disabled={fetching}>{t('Back')}</ClButton>
                         <ClButton type="submit" size="sm" disabled={!link.trim()} className={fetching ? 'dlg-busy' : undefined}>
-                            <BusyLabel busy={fetching}>Preview template</BusyLabel>
+                            <BusyLabel busy={fetching}>{t('Preview template')}</BusyLabel>
                         </ClButton>
                     </DialogFooter>
                 </DialogForm>
@@ -181,8 +180,8 @@ export const DiscordTemplateImport: React.FC<DiscordTemplateImportProps> = ({
         <>
             <DialogHeader
                 icon={<Download size={18} strokeWidth={2.2} />}
-                title="Import a Discord template"
-                subtitle="Review it, then create your server"
+                title={t('Import a Discord template')}
+                subtitle={t('Review it, then create your server')}
             />
             <DialogForm onSubmit={() => { void submitCreate(); }}>
                 <DialogBody>
@@ -194,8 +193,8 @@ export const DiscordTemplateImport: React.FC<DiscordTemplateImportProps> = ({
                                     onClick={() => fileRef.current?.click()}
                                     disabled={!onUploadIcon || creating}
                                     className="w-14 h-14 rounded-2xl bg-cl-surface border border-cl-border flex items-center justify-center text-cl-faint hover:text-cl-text hover:border-cl-lume/40 transition-colors overflow-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-cl-lume"
-                                    aria-label={icon ? 'Change server icon' : 'Add a server icon (optional)'}
-                                    title={icon ? 'Change icon' : 'Add an icon (optional)'}
+                                    aria-label={icon ? t('Change server icon') : t('Add a server icon (optional)')}
+                                    title={icon ? t('Change icon') : t('Add an icon (optional)')}
                                 >
                                     {icon ? <img src={icon.url} alt="" className="w-full h-full object-cover" /> : <ImagePlus size={20} />}
                                 </button>
@@ -204,7 +203,7 @@ export const DiscordTemplateImport: React.FC<DiscordTemplateImportProps> = ({
                                         type="button"
                                         onClick={() => setIcon(null)}
                                         className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-cl-deep border border-cl-border text-cl-muted hover:text-cl-text flex items-center justify-center"
-                                        aria-label="Remove icon"
+                                        aria-label={t('Remove icon')}
                                     >
                                         <X size={11} />
                                     </button>
@@ -212,7 +211,7 @@ export const DiscordTemplateImport: React.FC<DiscordTemplateImportProps> = ({
                                 <input ref={fileRef} type="file" accept={IMAGE_ACCEPT_ATTR} className="hidden" onChange={pickIcon} tabIndex={-1} />
                             </div>
                             <div className="flex-1 min-w-0">
-                                <DialogField label="Server name" htmlFor={ids.name} aside={`${name.length}/50`}>
+                                <DialogField label={t('Server name')} htmlFor={ids.name} aside={`${name.length}/50`}>
                                     <ClInput
                                         id={ids.name}
                                         ref={nameRef}
@@ -227,20 +226,19 @@ export const DiscordTemplateImport: React.FC<DiscordTemplateImportProps> = ({
                         </div>
 
                         <div className="dlg-help flex items-baseline gap-1 min-w-0">
-                            <span className="shrink-0">From Discord template</span>
+                            <span className="shrink-0">{t('From Discord template')}</span>
                             <span className="truncate text-cl-muted font-semibold min-w-0" title={preview.template.name}>{preview.template.name}</span>
                             <span className="shrink-0">
-                                · {bp.channels.length} channel{bp.channels.length === 1 ? '' : 's'}
-                                {' · '}{bp.roles.length} role{bp.roles.length === 1 ? '' : 's'}
+                                {(bp.roles.length === 1 ? t('{count2, plural, one {· # channel · {count} role} other {· # channels · {count} role}}', { count: bp.roles.length, count2: bp.channels.length }) : t('{count2, plural, one {· # channel · {count} roles} other {· # channels · {count} roles}}', { count: bp.roles.length, count2: bp.channels.length }))}
                             </span>
                         </div>
 
                         <div className="grid gap-3 sm:grid-cols-[1.4fr_1fr]">
-                            <section aria-label="Channels" className="rounded-xl bg-cl-sink/60 border border-cl-border p-3 max-h-[240px] overflow-y-auto">
+                            <section aria-label={t('Channels')} className="rounded-xl bg-cl-sink/60 border border-cl-border p-3 max-h-[240px] overflow-y-auto">
                                 <ChannelTree preview={preview} />
                             </section>
-                            <section aria-label="Roles" className="rounded-xl bg-cl-sink/60 border border-cl-border p-3 max-h-[240px] overflow-y-auto">
-                                <h3 className="text-[11px] uppercase tracking-wide text-cl-faint font-semibold m-0 mb-2">Roles</h3>
+                            <section aria-label={t('Roles')} className="rounded-xl bg-cl-sink/60 border border-cl-border p-3 max-h-[240px] overflow-y-auto">
+                                <h3 className="text-[11px] uppercase tracking-wide text-cl-faint font-semibold m-0 mb-2">{t('Roles')}</h3>
                                 <ul className="m-0 p-0 list-none space-y-1.5">
                                     {rolesForDisplay(bp).map(r => (
                                         <li key={r.ref} className="flex items-center gap-2 text-[13px] text-cl-text min-w-0">
@@ -254,15 +252,14 @@ export const DiscordTemplateImport: React.FC<DiscordTemplateImportProps> = ({
                                     ))}
                                     <li className="flex items-center gap-2 text-[13px] text-cl-muted">
                                         <span className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/10" aria-hidden="true" />
-                                        @everyone
-                                    </li>
+                                        {t('@everyone')}</li>
                                 </ul>
-                                <p className="text-[11px] text-cl-faint mt-2 mb-0 leading-snug">You’re the owner, above every role.</p>
+                                <p className="text-[11px] text-cl-faint mt-2 mb-0 leading-snug">{t('You’re the owner, above every role.')}</p>
                             </section>
                         </div>
 
                         {bp.warnings.length > 0 && (
-                            <ul className="m-0 p-0 list-none flex flex-col gap-2" aria-label="Before you create">
+                            <ul className="m-0 p-0 list-none flex flex-col gap-2" aria-label={t('Before you create')}>
                                 {bp.warnings.map(w => (
                                     <li key={w}>
                                         <DialogNote tone="warn" icon={<AlertTriangle size={15} aria-hidden="true" />}>{w}</DialogNote>
@@ -281,8 +278,7 @@ export const DiscordTemplateImport: React.FC<DiscordTemplateImportProps> = ({
                                     className="dlg-linkbtn"
                                 >
                                     {showSkipped ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                                    What won’t be imported ({bp.skipped.length})
-                                </button>
+                                    {t('What won’t be imported ({count})', { count: bp.skipped.length })}</button>
                                 {showSkipped && (
                                     <ul id={ids.skipped} className="m-0 mt-2 p-0 list-none space-y-1.5 max-h-[160px] overflow-y-auto">
                                         {bp.skipped.map((s, i) => (
@@ -298,16 +294,15 @@ export const DiscordTemplateImport: React.FC<DiscordTemplateImportProps> = ({
                     </DialogStack>
                 </DialogBody>
                 {error && <DialogError>{error}</DialogError>}
-                <DialogFooter hint={creating ? 'Creating your server…' : <DialogSteps index={1} count={2} />}>
+                <DialogFooter hint={creating ? t('Creating your server…') : <DialogSteps index={1} count={2} />}>
                     <ClButton
                         type="button" variant="ghost" size="sm"
                         onClick={() => { setPreview(null); setPhase('link'); setError(null); }}
                         disabled={creating}
                     >
-                        Use a different link
-                    </ClButton>
+                        {t('Use a different link')}</ClButton>
                     <ClButton type="submit" size="sm" disabled={name.trim().length < 2} className={creating ? 'dlg-busy' : undefined}>
-                        <BusyLabel busy={creating}>Create server</BusyLabel>
+                        <BusyLabel busy={creating}>{t('Create server')}</BusyLabel>
                     </ClButton>
                 </DialogFooter>
             </DialogForm>
@@ -319,7 +314,7 @@ export const DiscordTemplateImport: React.FC<DiscordTemplateImportProps> = ({
                 outputHeight={AVATAR_OUTPUT.height}
                 shape="rect"
                 keepTransparency
-                title="Position the server icon"
+                title={t('Position the server icon')}
                 onCancel={() => setCropFile(null)}
                 onConfirm={(blob: Blob) => {
                     setCropFile(null);
@@ -341,7 +336,7 @@ export const ChannelTree: React.FC<{ preview: { blueprint: DiscordTemplatePrevie
                     {g.category && (
                         <div className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-cl-muted mb-0.5">
                             <span className="truncate">{g.category.name}</span>
-                            {g.category.private && <Lock size={10} aria-label="Private" />}
+                            {g.category.private && <Lock size={10} aria-label={t('Private')} />}
                         </div>
                     )}
                     <ul className="m-0 p-0 list-none">
@@ -353,19 +348,19 @@ export const ChannelTree: React.FC<{ preview: { blueprint: DiscordTemplatePrevie
                                         ? <Hash size={13} className="text-cl-faint shrink-0" aria-hidden="true" />
                                         : <Volume2 size={13} className="text-cl-faint shrink-0" aria-hidden="true" />}
                                 <span className="truncate">{c.name}</span>
-                                {c.private && <Lock size={11} className="text-cl-faint shrink-0" aria-label="Private" />}
+                                {c.private && <Lock size={11} className="text-cl-faint shrink-0" aria-label={t('Private')} />}
                                 {!!c.slowmode_seconds && (
-                                    <span className="text-[10px] text-cl-faint shrink-0" title={`Slowmode: ${slowmodeLabel(c.slowmode_seconds)}`}>· slowmode {slowmodeShort(c.slowmode_seconds)}</span>
+                                    <span className="text-[10px] text-cl-faint shrink-0" title={t('Slowmode: {slowmodeLabel}', { slowmodeLabel: slowmodeLabel(c.slowmode_seconds) })}>{t('· slowmode {slowmode_seconds}', { slowmode_seconds: slowmodeShort(c.slowmode_seconds) })}</span>
                                 )}
                                 {c.age_restricted && (
-                                    <span className="text-[10px] text-cl-faint shrink-0" title="Age-restricted">· 18+</span>
+                                    <span className="text-[10px] text-cl-faint shrink-0" title={t('Age-restricted')}>· 18+</span>
                                 )}
                                 {preview.blueprint.server.system_channel_ref === c.ref && (
-                                    <span className="text-[10px] text-cl-faint shrink-0">· system</span>
+                                    <span className="text-[10px] text-cl-faint shrink-0">{t('· system')}</span>
                                 )}
                             </li>
                         ))}
-                        {g.channels.length === 0 && <li className="text-[12px] text-cl-faint pl-1">(empty)</li>}
+                        {g.channels.length === 0 && <li className="text-[12px] text-cl-faint pl-1">{t('(empty)')}</li>}
                     </ul>
                 </div>
             ))}

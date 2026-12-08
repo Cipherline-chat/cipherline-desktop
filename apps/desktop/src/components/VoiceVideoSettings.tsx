@@ -44,9 +44,9 @@ import { openCameraPreview, describeCameraPreviewError, shouldReopenPreview } fr
 
 const CAMERA_TIER_OPTIONS: ClSelectOption<CameraQualityTier>[] = CAMERA_QUALITY_TIERS.map(t => ({ value: t, label: tierLabel(t) }));
 const INCOMING_MODE_OPTIONS: ClSelectOption<IncomingVideoMode>[] = [
-    { value: 'auto', label: 'Auto' },
-    { value: 'reduced', label: 'Reduced' },
-    { value: 'datasaver', label: 'Data saver' },
+    { value: 'auto', get label() { return i18n.t('Auto'); } },
+    { value: 'reduced', get label() { return i18n.t('Reduced'); } },
+    { value: 'datasaver', get label() { return i18n.t('Data saver'); } },
 ];
 const INCOMING_MODE_HELP: Record<IncomingVideoMode, string> = {
     auto: 'Other people’s cameras sharpen with the size you show them at, and drop in quality when lots of cameras are on.',
@@ -58,6 +58,7 @@ import { SettingsDisclosure } from './settings/SettingsDisclosure';
 import { VvRow as Row } from './settings/VvRow';
 import { AudioDeviceList } from './settings/AudioDeviceList';
 import { requestAudioDeviceResync, type ActiveAudioDevice } from '../hooks/useAudioDeviceProfiles';
+import * as i18n from '../i18n';
 
 /**
  * Twilight · Voice & Video. The two device cards first (Input, Output — where
@@ -74,7 +75,7 @@ interface VoiceVideoSettingsProps {
 }
 
 /** Shown under Echo cancellation, not only behind its "i". */
-const ECHO_NOTE = 'Only recommended when using speakers — leave it off with headphones.';
+const ECHO_NOTE = i18n.msg('Only recommended when using speakers — leave it off with headphones.');
 type EchoMode = 'auto' | 'on' | 'off';
 
 // ── Volume Slider (0-200%) ────────────────────────────────────────────────────
@@ -107,7 +108,7 @@ const VolumeSlider: React.FC<{
 const VuMeter: React.FC<{ level: number }> = ({ level }) => {
     const pct = isFinite(level) ? Math.min(Math.max((level + 60) / 60 * 100, 0), 100) : 0;
     return (
-        <div className={`sd-vu${level > -16 ? ' sd-hot' : ''}`} role="meter" aria-label="Microphone level" aria-valuenow={Math.round(pct)}>
+        <div className={`sd-vu${level > -16 ? ' sd-hot' : ''}`} role="meter" aria-label={i18n.t('Microphone level')} aria-valuenow={Math.round(pct)}>
             <i style={{ width: `${pct}%` }} />
         </div>
     );
@@ -213,7 +214,7 @@ const GateSlider: React.FC<{
                     aria-valuemin={min}
                     aria-valuemax={max}
                     aria-valuenow={threshold}
-                    aria-valuetext={`${threshold} dBFS${disabled ? '' : open ? ', transmitting' : ', gated'}`}
+                    aria-valuetext={i18n.t('{threshold} dBFS{value}', { threshold, value: disabled ? '' : open ? ', transmitting' : ', gated' })}
                     aria-disabled={disabled || undefined}
                     onPointerDown={onPointerDown}
                     onPointerMove={onPointerMove}
@@ -232,7 +233,7 @@ const GateSlider: React.FC<{
                             <span className="ssh" />
                             <span className="sth" />
                         </span>
-                        <span className="sbub" style={{ left: `${thumbPct}%` }}>{threshold} dBFS</span>
+                        <span className="sbub" style={{ left: `${thumbPct}%` }}>{i18n.t('{threshold} dBFS', { threshold })}</span>
                     </span>
                 </div>
                 {hint.tip}
@@ -240,11 +241,10 @@ const GateSlider: React.FC<{
             {/* the dot is the gate's live state: green while you are transmitting */}
             {show !== 'track' && <span
                 className={`vv-val vv-gateval${!disabled && open ? ' vv-live' : ''}`}
-                title={disabled ? undefined : open ? 'Transmitting' : 'Gated'}
+                title={disabled ? undefined : open ? i18n.t('Transmitting') : i18n.t('Gated')}
             >
                 {!disabled && <i className="vv-dot" aria-hidden="true" />}
-                {threshold} dB
-            </span>}
+                {i18n.t('{threshold} dB', { threshold })}</span>}
         </>
     );
 };
@@ -344,8 +344,7 @@ const CameraPreview: React.FC<CameraPreviewProps> = ({ deviceId, brightness, con
             <div className="vv-cam vv-cam--off">
                 <VideoOff className="w-5 h-5" aria-hidden="true" />
                 <ClButton size="sm" onClick={() => setActive(true)}>
-                    <Video className="w-3.5 h-3.5" /> Preview
-                </ClButton>
+                    <Video className="w-3.5 h-3.5" /> {' '}{i18n.t('Preview')}</ClButton>
             </div>
         );
     }
@@ -354,7 +353,7 @@ const CameraPreview: React.FC<CameraPreviewProps> = ({ deviceId, brightness, con
         return (
             <div className="vv-cam vv-cam--off">
                 <span className="vv-cam-err" role="status">{err}</span>
-                <ClButton variant="ghost" size="sm" onClick={() => { setErr(null); setActive(false); }}>Try again</ClButton>
+                <ClButton variant="ghost" size="sm" onClick={() => { setErr(null); setActive(false); }}>{i18n.t('Try again')}</ClButton>
             </div>
         );
     }
@@ -372,8 +371,7 @@ const CameraPreview: React.FC<CameraPreviewProps> = ({ deviceId, brightness, con
             />
             {fellBack && (
                 <span role="status" className="vv-cam-note">
-                    Selected camera isn’t connected — showing the default
-                </span>
+                    {i18n.t('Selected camera isn’t connected — showing the default')}</span>
             )}
             {/* Plain <button>, not ClButton — ClButton's `style` prop lands on
                 the outer wrapper span, not the inner .cap that actually
@@ -383,8 +381,8 @@ const CameraPreview: React.FC<CameraPreviewProps> = ({ deviceId, brightness, con
             <button
                 type="button"
                 onClick={() => setActive(false)}
-                title="Turn off preview"
-                aria-label="Turn off preview"
+                title={i18n.t('Turn off preview')}
+                aria-label={i18n.t('Turn off preview')}
                 className="cl-video-preview-close-btn"
             >
                 <VideoOff className="w-3.5 h-3.5" />
@@ -472,7 +470,7 @@ const EqBand: React.FC<{
                 aria-describedby={hint.describedBy}
                 className={`sd-eq-track${grabbing ? ' sd-grab' : ''}`}
                 role="slider"
-                aria-label={`${def.label} Hz band`}
+                aria-label={i18n.t('{defLabel} Hz band', { defLabel: def.label })}
                 aria-valuemin={EQ_MIN}
                 aria-valuemax={EQ_MAX}
                 aria-valuenow={gain}
@@ -510,7 +508,7 @@ const EqBands: React.FC<{
                 <EqBand key={def.freq} def={def} gain={bands[i] ?? 0} onChange={v => onChange(i, v)} />
             ))}
         </div>
-        <ClButton variant="ghost" size="sm" onClick={onReset}>Reset</ClButton>
+        <ClButton variant="ghost" size="sm" onClick={onReset}>{i18n.t('Reset')}</ClButton>
     </div>
 );
 
@@ -527,20 +525,18 @@ const AudioHealthPanel: React.FC = () => {
     const health = useSyncExternalStore(subscribeAudioHealth, getAudioHealthSnapshot);
 
     return (
-        <Row label="Audio health" info="Live diagnostics for the last call's noise suppression and auto gain, for when someone says you sound off.">
+        <Row label={i18n.t('Audio health')} info={i18n.t('Live diagnostics for the last call\'s noise suppression and auto gain, for when someone says you sound off.')}>
             <div className="vv-health sd-mono">
                 {health.lastUpdatedAt === null ? (
-                    <div>No data yet — join a call to see live numbers.</div>
+                    <div>{i18n.t('No data yet — join a call to see live numbers.')}</div>
                 ) : (
                     <>
-                        <div>Noise suppression: {health.nsState}{health.nsAutoBypassActive ? ' (paused — high CPU)' : ''}</div>
-                        <div>Underruns this call: {health.nsUnderruns}</div>
-                        <div>Auto-bypass trips: {health.nsAutoBypassCount}</div>
-                        {health.nsUnavailable && <div>NS pipeline unavailable this call</div>}
+                        <div>{(health.nsAutoBypassActive ? i18n.t('Noise suppression: {nsState} (paused — high CPU)', { nsState: health.nsState }) : i18n.t('Noise suppression: {nsState}', { nsState: health.nsState }))}</div>
+                        <div>{i18n.t('Underruns this call: {nsUnderruns}', { nsUnderruns: health.nsUnderruns })}</div>
+                        <div>{i18n.t('Auto-bypass trips: {nsAutoBypassCount}', { nsAutoBypassCount: health.nsAutoBypassCount })}</div>
+                        {health.nsUnavailable && <div>{i18n.t('NS pipeline unavailable this call')}</div>}
                         <div>
-                            AGC gain: {health.agcGainDb === null ? 'n/a' : `${health.agcGainDb >= 0 ? '+' : ''}${health.agcGainDb.toFixed(1)} dB`}
-                            {' '}({health.agcVoiceActive ? 'speech detected' : 'idle'})
-                        </div>
+                            {i18n.t('AGC gain: {value} ({value2})', { value: health.agcGainDb === null ? 'n/a' : `${health.agcGainDb >= 0 ? '+' : ''}${health.agcGainDb.toFixed(1)} dB`, value2: health.agcVoiceActive ? 'speech detected' : 'idle' })}</div>
                     </>
                 )}
             </div>
@@ -557,11 +553,11 @@ const SavingFor: React.FC<{ device: ActiveAudioDevice | null | undefined; kind: 
         <span
             className="vv-for"
             data-testid={`saving-for-${kind}`}
-            title={`Changes here are remembered for this ${what}${device.viaDefault ? ' (your system default right now)' : ''}.`}
+            title={(device.viaDefault ? i18n.t('Changes here are remembered for this {what} (your system default right now).', { what }) : i18n.t('Changes here are remembered for this {what}.', { what }))}
         >
-            <span className="vv-for-k">Saving for</span>
+            <span className="vv-for-k">{i18n.t('Saving for')}</span>
             <b>{device.label}</b>
-            {device.viaDefault && <span className="vv-for-d">default</span>}
+            {device.viaDefault && <span className="vv-for-d">{i18n.t('default')}</span>}
         </span>
     );
 };
@@ -821,14 +817,14 @@ export const VoiceVideoSettings: React.FC<VoiceVideoSettingsProps> = ({ voice })
     // routing calls use (notificationSounds.testSpeakers), then says what
     // actually happened - so a pick can be verified without joining a call.
     const runSpeakerTest = useCallback(async () => {
-        setSpeakerTest({ running: true, tone: 'ok', text: 'Playing\u2026' });
+        setSpeakerTest({ running: true, tone: 'ok', text: i18n.t('Playing…') });
         const volume = Math.max(0.25, Math.min(1, settingsRef.current.speakerVolume / 100)) * 0.8;
         try {
             const result = await testSpeakers(DEFAULT_SOUNDS.message, volume);
             const verdict = describeSpeakerTest(result, settingsRef.current.speakerDeviceId === '');
             setSpeakerTest({ running: false, tone: verdict.ok ? 'ok' : 'bad', text: verdict.text });
         } catch {
-            setSpeakerTest({ running: false, tone: 'bad', text: "Couldn't play the test sound." });
+            setSpeakerTest({ running: false, tone: 'bad', text: i18n.t('Couldn\'t play the test sound.') });
         }
     }, []);
 
@@ -864,11 +860,11 @@ export const VoiceVideoSettings: React.FC<VoiceVideoSettingsProps> = ({ voice })
         missingLabel: string | undefined,
     ): ClSelectOption<string>[] => {
         const options: ClSelectOption<string>[] = [
-            { value: '', label: devices.length === 0 ? 'No devices found' : placeholder },
+            { value: '', label: devices.length === 0 ? i18n.t('No devices found') : placeholder },
             ...devices.map(d => ({ value: d.deviceId, label: deviceLabel(d) })),
         ];
         if (storedId && hasRealDeviceInfo(devices) && !devices.some(d => d.deviceId === storedId)) {
-            options.push({ value: storedId, label: `${missingLabel || 'Selected device'} (not connected — using default)` });
+            options.push({ value: storedId, label: i18n.t('{value} (not connected — using default)', { value: missingLabel || 'Selected device' }) });
         }
         return options;
     };
@@ -890,34 +886,38 @@ export const VoiceVideoSettings: React.FC<VoiceVideoSettingsProps> = ({ voice })
             {/* ── Input ────────────────────────────────────────────────── */}
             <div className="sd-card vv-card">
                 <div className="vv-head">
-                    <h3>Input</h3>
+                    <h3>{i18n.t('Input')}</h3>
                     <SavingFor device={inDev} kind="mic" />
                 </div>
-                <Row label="Microphone">
+                <Row label={i18n.t('Microphone')}>
                     <ClSelect<string>
                         value={settings.micDeviceId}
                         onChange={pickFrom(inputDevices, settings.micDeviceId, voice.setMicDeviceId)}
                         options={makeDeviceOptions(inputDevices, 'Default Microphone', settings.micDeviceId, settings.micDeviceLabel)}
-                        ariaLabel="Microphone"
+                        ariaLabel={i18n.t('Microphone')}
                         style={{ flex: 1, minWidth: 0 }}
                     />
                 </Row>
                 <Row
-                    label="Input volume"
+                    label={i18n.t('Input volume')}
                     labels={['Microphone level']}
-                    note={settings.volumeNormalization ? 'With Auto gain control on, raise this only if your mic is still too quiet.' : undefined}
-                    info="How loud your mic is sent. Remembered per microphone."
+                    note={settings.volumeNormalization ? i18n.t('With Auto gain control on, raise this only if your mic is still too quiet.') : undefined}
+                    info={i18n.t('How loud your mic is sent. Remembered per microphone.')}
                 >
                     <VolumeSlider value={settings.micVolume} onChange={voice.setMicVolume} resetValue={DEFAULT_VOICE_SETTINGS.micVolume} max={MIC_VOLUME_MAX} />
                 </Row>
                 <Row
-                    label="Mic test"
+                    label={i18n.t('Mic test')}
                     labels={['Listen to mic']}
-                    info="Talk and watch the bar. Listen plays your mic back to you with the same processing a call uses, so you hear what others hear."
+                    info={i18n.t('Talk and watch the bar. Listen plays your mic back to you with the same processing a call uses, so you hear what others hear.')}
                 >
                     {/* live level — say something and watch it glow */}
                     <div className="vv-meter"><VuMeter level={localLevel} /></div>
-                    <span className="vv-val vv-val--wide">{isFinite(localLevel) ? `${Math.round(localLevel)} dB` : 'quiet'}</span>
+                    {/* Sized to fit both the dB reading and the (translated) "quiet", so the meter keeps still when you stop talking. */}
+                    <span className="vv-val vv-val--wide">
+                        <span className="vv-val-sizer" aria-hidden="true">{i18n.t('quiet')}</span>
+                        <span>{(isFinite(localLevel) ? i18n.t('{localLevel} dB', { localLevel: Math.round(localLevel) }) : i18n.t('quiet'))}</span>
+                    </span>
                     <ClButton
                         size="sm"
                         variant={monitorOn ? 'ok' : 'ghost'}
@@ -925,7 +925,7 @@ export const VoiceVideoSettings: React.FC<VoiceVideoSettingsProps> = ({ voice })
                         onClick={toggleMonitor}
                     >
                         <Headphones className="w-3 h-3" />
-                        <span>{monitorOn ? 'Listening…' : 'Listen to mic'}</span>
+                        <span>{(monitorOn ? i18n.t('Listening…') : i18n.t('Listen to mic'))}</span>
                     </ClButton>
                 </Row>
             </div>
@@ -933,23 +933,22 @@ export const VoiceVideoSettings: React.FC<VoiceVideoSettingsProps> = ({ voice })
             {/* ── Output (beside Input, where it always was) ───────────── */}
             <div className="sd-card vv-card">
                 <div className="vv-head">
-                    <h3>Output</h3>
+                    <h3>{i18n.t('Output')}</h3>
                     <SavingFor device={outDev} kind="output" />
                 </div>
-                <Row label="Speakers">
+                <Row label={i18n.t('Speakers')}>
                     <ClSelect<string>
                         value={settings.speakerDeviceId}
                         onChange={pickFrom(outputDevices, settings.speakerDeviceId, voice.setSpeakerDeviceId)}
                         options={makeDeviceOptions(outputDevices, 'Default Speakers', settings.speakerDeviceId, settings.speakerDeviceLabel)}
-                        ariaLabel="Speakers"
+                        ariaLabel={i18n.t('Speakers')}
                         style={{ flex: 1, minWidth: 0 }}
                     />
                 </Row>
-                <Row label="Output volume" labels={['Test speakers']} info="How loud calls play. Remembered per speaker or headset. Test speakers plays a sound on the device picked above.">
+                <Row label={i18n.t('Output volume')} labels={['Test speakers']} info={i18n.t('How loud calls play. Remembered per speaker or headset. Test speakers plays a sound on the device picked above.')}>
                     <VolumeSlider value={settings.speakerVolume} onChange={voice.setSpeakerVolume} resetValue={DEFAULT_VOICE_SETTINGS.speakerVolume} max={SPEAKER_VOLUME_MAX} />
                     <ClButton variant="ghost" size="sm" onClick={runSpeakerTest} disabled={speakerTest?.running}>
-                        <Volume2 className="w-3.5 h-3.5" /> Test speakers
-                    </ClButton>
+                        <Volume2 className="w-3.5 h-3.5" /> {' '}{i18n.t('Test speakers')}</ClButton>
                 </Row>
                 {speakerTest && (
                     <p
@@ -962,21 +961,21 @@ export const VoiceVideoSettings: React.FC<VoiceVideoSettingsProps> = ({ voice })
                     </p>
                 )}
                 <Row
-                    label="Normalize voice volume"
+                    label={i18n.t('Normalize voice volume')}
                     kind="switch"
-                    info="Evens out how loud each person sounds to you, so the loud ones stop blasting and the quiet ones stop disappearing. Your per-person sliders still work, and screen-share audio is left alone. Remembered per speaker or headset."
+                    info={i18n.t('Evens out how loud each person sounds to you, so the loud ones stop blasting and the quiet ones stop disappearing. Your per-person sliders still work, and screen-share audio is left alone. Remembered per speaker or headset.')}
                 >
-                    <ClToggle checked={settings.normalizeIncomingVolume !== false} onChange={voice.setNormalizeIncomingVolume} aria-label="Normalize voice volume" />
+                    <ClToggle checked={settings.normalizeIncomingVolume !== false} onChange={voice.setNormalizeIncomingVolume} aria-label={i18n.t('Normalize voice volume')} />
                 </Row>
             </div>
 
             {/* ── Voice processing (input → what is sent) ──────────────── */}
             <div className="sd-card vv-card">
                 <div className="vv-head">
-                    <h3>Voice processing</h3>
+                    <h3>{i18n.t('Voice processing')}</h3>
                     <SavingFor device={inDev} kind="mic" />
                 </div>
-                <Row label="Noise suppression" kind="block" labels={['Noise suppression engine']} info={<NoiseSuppressionInfo />}>
+                <Row label={i18n.t('Noise suppression')} kind="block" labels={['Noise suppression engine']} info={<NoiseSuppressionInfo />}>
                     <NoiseSuppressionEngine
                         enabled={settings.noiseSuppression}
                         mode={settings.noiseSuppressionMode}
@@ -986,9 +985,9 @@ export const VoiceVideoSettings: React.FC<VoiceVideoSettingsProps> = ({ voice })
                     />
                 </Row>
                 <Row
-                    label="Noise gate"
+                    label={i18n.t('Noise gate')}
                     labels={['Noise gate threshold']}
-                    info="Off by default, and rarely needed: with noise suppression on, silence is already sent whenever you are not talking. When on, whenever your microphone is quieter than the line you set, nothing is sent, so room noise and breathing disappear. Anything under the line is cut, including soft speech. Drag the marker so your room sits to its left and your voice to its right; the bar shows your microphone level as the gate sees it (before any processing). The dot lights up green while you are transmitting. Double-click the track to reset it."
+                    info={i18n.t('Off by default, and rarely needed: with noise suppression on, silence is already sent whenever you are not talking. When on, whenever your microphone is quieter than the line you set, nothing is sent, so room noise and breathing disappear. Anything under the line is cut, including soft speech. Drag the marker so your room sits to its left and your voice to its right; the bar shows your microphone level as the gate sees it (before any processing). The dot lights up green while you are transmitting. Double-click the track to reset it.')}
                 >
                     {settings.voiceGateManual === true && (
                         <GateSlider
@@ -1000,10 +999,10 @@ export const VoiceVideoSettings: React.FC<VoiceVideoSettingsProps> = ({ voice })
                             min={CL_GATE_MIN_DB}
                             max={CL_GATE_MAX_DB}
                             resetTo={CL_GATE_DEFAULT_DB}
-                            ariaLabel="Noise gate threshold"
+                            ariaLabel={i18n.t('Noise gate threshold')}
                         />
                     )}
-                    <ClToggle checked={settings.voiceGateManual === true} onChange={voice.setVoiceGateManual} aria-label="Noise gate" />
+                    <ClToggle checked={settings.voiceGateManual === true} onChange={voice.setVoiceGateManual} aria-label={i18n.t('Noise gate')} />
                 </Row>
                 {settings.voiceGateManual === true && (
                     <div className="vv-gate-drop" data-labels="Noise gate threshold">
@@ -1016,16 +1015,16 @@ export const VoiceVideoSettings: React.FC<VoiceVideoSettingsProps> = ({ voice })
                             min={CL_GATE_MIN_DB}
                             max={CL_GATE_MAX_DB}
                             resetTo={CL_GATE_DEFAULT_DB}
-                            ariaLabel="Noise gate threshold"
+                            ariaLabel={i18n.t('Noise gate threshold')}
                         />
                     </div>
                 )}
                 <Row
-                    label="Push to talk"
+                    label={i18n.t('Push to talk')}
                     note={settings.pushToTalk && !settings.pushToTalkKey
-                        ? PTT_NO_KEY_HINT
+                        ? i18n.tDynamic(PTT_NO_KEY_HINT)
                         : pttFocusNote ? <span role="status" data-testid="ptt-background-hint">{pttFocusNote}</span> : undefined}
-                    info={`Hold a key to transmit; you are silent otherwise. Any key works, including a modifier such as Alt, a numpad key, Right Alt, or a mouse button (middle, 4 or 5). Works while another program has focus (Windows, Linux X11, and Wayland desktops with the shortcuts portal; on Wayland the key needs a non-modifier key and cannot be a mouse button). ${isWindowsPlatform() ? `${ELEVATED_GAME_HELP} ` : ''}Click the key to change it; it is the same key as in Keybinds, and the same on every microphone.`}
+                    info={(isWindowsPlatform() ? i18n.t('Hold a key to transmit; you are silent otherwise. Any key works, including a modifier such as Alt, a numpad key, Right Alt, or a mouse button (middle, 4 or 5). Works while another program has focus (Windows, Linux X11, and Wayland desktops with the shortcuts portal; on Wayland the key needs a non-modifier key and cannot be a mouse button). {ELEVATED_GAME_HELP} Click the key to change it; it is the same key as in Keybinds, and the same on every microphone.', { ELEVATED_GAME_HELP }) : i18n.t('Hold a key to transmit; you are silent otherwise. Any key works, including a modifier such as Alt, a numpad key, Right Alt, or a mouse button (middle, 4 or 5). Works while another program has focus (Windows, Linux X11, and Wayland desktops with the shortcuts portal; on Wayland the key needs a non-modifier key and cannot be a mouse button). Click the key to change it; it is the same key as in Keybinds, and the same on every microphone.'))}
                 >
                     {settings.pushToTalk && (
                         <PttKeybind
@@ -1034,39 +1033,39 @@ export const VoiceVideoSettings: React.FC<VoiceVideoSettingsProps> = ({ voice })
                             captureSignal={pttCapture}
                         />
                     )}
-                    <ClToggle checked={settings.pushToTalk} onChange={(v) => { if (v && !settings.pushToTalkKey) setPttCapture(n => n + 1); voice.setPushToTalk(v); }} aria-label="Push to talk" />
+                    <ClToggle checked={settings.pushToTalk} onChange={(v) => { if (v && !settings.pushToTalkKey) setPttCapture(n => n + 1); voice.setPushToTalk(v); }} aria-label={i18n.t('Push to talk')} />
                 </Row>
                 <Row
-                    label="Echo cancellation"
-                    info={`Stops people hearing themselves when your mic picks up your speakers. ${ECHO_NOTE} Auto (the default until you choose) turns it on for speakers, and when the output type is unknown, and off for headphones or a headset; it follows you when you switch outputs, even during a call. Choose On or Off to decide yourself: that choice then always wins. Remembered per microphone, so it can be on for a laptop mic and off for your headset.`}
+                    label={i18n.t('Echo cancellation')}
+                    info={i18n.t('Stops people hearing themselves when your mic picks up your speakers. {ECHO_NOTE} Auto (the default until you choose) turns it on for speakers, and when the output type is unknown, and off for headphones or a headset; it follows you when you switch outputs, even during a call. Choose On or Off to decide yourself: that choice then always wins. Remembered per microphone, so it can be on for a laptop mic and off for your headset.', { ECHO_NOTE })}
                 >
                     <ClSegment<EchoMode>
-                        options={[{ value: 'auto', label: 'Auto' }, { value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]}
+                        options={[{ value: 'auto', label: i18n.t('Auto') }, { value: 'on', label: i18n.t('On') }, { value: 'off', label: i18n.t('Off') }]}
                         value={echoMode}
                         onChange={onEchoMode}
                     />
                 </Row>
                 <Row
-                    label="Auto gain control"
+                    label={i18n.t('Auto gain control')}
                     kind="switch"
                     labels={['Volume normalization']}
-                    info="Keeps your voice at a steady level for the people listening: it brings you back up within a few seconds when you turn away from the microphone or speak softly, and holds a shout instead of letting it clip. It never turns a normal voice down."
+                    info={i18n.t('Keeps your voice at a steady level for the people listening: it brings you back up within a few seconds when you turn away from the microphone or speak softly, and holds a shout instead of letting it clip. It never turns a normal voice down.')}
                 >
-                    <ClToggle checked={settings.volumeNormalization} onChange={voice.setVolumeNormalization} aria-label="Auto gain control" />
+                    <ClToggle checked={settings.volumeNormalization} onChange={voice.setVolumeNormalization} aria-label={i18n.t('Auto gain control')} />
                 </Row>
 
                 <SettingsDisclosure
                     id="voice.mic-eq"
-                    title="Mic EQ & audio health"
-                    summary="Five-band equalizer and live call diagnostics."
+                    title={i18n.t('Mic EQ & audio health')}
+                    summary={i18n.t('Five-band equalizer and live call diagnostics.')}
                     icon={<AudioLines size={15} />}
                 >
                     <Row
-                        label="Mic EQ"
+                        label={i18n.t('Mic EQ')}
                         kind="switch"
-                        info="Five bands to shape your voice. Drag a band up or down; double-click it to zero it. Remembered per microphone."
+                        info={i18n.t('Five bands to shape your voice. Drag a band up or down; double-click it to zero it. Remembered per microphone.')}
                     >
-                        <ClToggle checked={settings.eqEnabled} onChange={voice.setEqEnabled} aria-label="Mic EQ" />
+                        <ClToggle checked={settings.eqEnabled} onChange={voice.setEqEnabled} aria-label={i18n.t('Mic EQ')} />
                     </Row>
                     <EqBands
                         bands={settings.eqBands}
@@ -1083,7 +1082,7 @@ export const VoiceVideoSettings: React.FC<VoiceVideoSettingsProps> = ({ voice })
 
             {/* ── Video ────────────────────────────────────────────────── */}
             <div className="sd-card vv-card">
-                <h3>Video</h3>
+                <h3>{i18n.t('Video')}</h3>
                 <div className="vv-video">
                     <CameraPreview
                         deviceId={settings.cameraDeviceId}
@@ -1092,32 +1091,32 @@ export const VoiceVideoSettings: React.FC<VoiceVideoSettingsProps> = ({ voice })
                         saturation={settings.cameraSaturation}
                     />
                     <div className="vv-stack">
-                        <Row label="Camera" info="The preview never starts on its own. Your camera is only on while the preview is showing.">
+                        <Row label={i18n.t('Camera')} info={i18n.t('The preview never starts on its own. Your camera is only on while the preview is showing.')}>
                             <ClSelect<string>
                                 value={settings.cameraDeviceId}
                                 onChange={voice.setCameraDeviceId}
                                 options={makeDeviceOptions(videoDevices, 'Default Camera', settings.cameraDeviceId, undefined)}
-                                ariaLabel="Camera"
+                                ariaLabel={i18n.t('Camera')}
                                 style={{ flex: 1, minWidth: 0 }}
                             />
                         </Row>
                         <Row
-                            label="Camera quality"
-                            info="Auto sends the best your camera does at 30 fps — up to 1440p when your GPU can encode it, 1080p otherwise. Pick a lower one if your PC struggles in calls."
+                            label={i18n.t('Camera quality')}
+                            info={i18n.t('Auto sends the best your camera does at 30 fps — up to 1440p when your GPU can encode it, 1080p otherwise. Pick a lower one if your PC struggles in calls.')}
                         >
                             <ClSelect<CameraQualityTier>
                                 value={cameraTier}
                                 onChange={setCameraQualityTier}
                                 options={CAMERA_TIER_OPTIONS}
-                                ariaLabel="Camera quality"
+                                ariaLabel={i18n.t('Camera quality')}
                                 style={{ flex: 1, minWidth: 0 }}
                             />
                         </Row>
                         <Row
-                            label="Incoming video quality"
+                            label={i18n.t('Incoming video quality')}
                             info={
                                 <>
-                                    <p>How other people’s cameras are shown to you.</p>
+                                    <p>{i18n.t('How other people’s cameras are shown to you.')}</p>
                                     {INCOMING_MODE_OPTIONS.map(o => (
                                         <p key={o.value}><b>{o.label}</b>: {INCOMING_MODE_HELP[o.value]}</p>
                                     ))}
@@ -1128,7 +1127,7 @@ export const VoiceVideoSettings: React.FC<VoiceVideoSettingsProps> = ({ voice })
                                 value={incomingMode}
                                 onChange={setIncomingVideoMode}
                                 options={INCOMING_MODE_OPTIONS}
-                                ariaLabel="Incoming video quality"
+                                ariaLabel={i18n.t('Incoming video quality')}
                                 style={{ flex: 1, minWidth: 0 }}
                             />
                         </Row>
@@ -1140,16 +1139,16 @@ export const VoiceVideoSettings: React.FC<VoiceVideoSettingsProps> = ({ voice })
 
                 <SettingsDisclosure
                     id="voice.picture"
-                    title="Picture adjustments"
-                    summary="Brightness, contrast and saturation of the video you send."
+                    title={i18n.t('Picture adjustments')}
+                    summary={i18n.t('Brightness, contrast and saturation of the video you send.')}
                     icon={<SlidersHorizontal size={15} />}
                     labels={['Camera adjustments']}
                 >
-                    <PictureSlider label="Brightness" value={settings.cameraBrightness} onChange={voice.setCameraBrightness} min={0} max={200} resetValue={DEFAULT_VOICE_SETTINGS.cameraBrightness} />
-                    <PictureSlider label="Contrast"   value={settings.cameraContrast}   onChange={voice.setCameraContrast}   min={0} max={200} resetValue={DEFAULT_VOICE_SETTINGS.cameraContrast} />
-                    <PictureSlider label="Saturation" value={settings.cameraSaturation} onChange={voice.setCameraSaturation} min={0} max={200} resetValue={DEFAULT_VOICE_SETTINGS.cameraSaturation} />
+                    <PictureSlider label={i18n.t('Brightness')} value={settings.cameraBrightness} onChange={voice.setCameraBrightness} min={0} max={200} resetValue={DEFAULT_VOICE_SETTINGS.cameraBrightness} />
+                    <PictureSlider label={i18n.t('Contrast')}   value={settings.cameraContrast}   onChange={voice.setCameraContrast}   min={0} max={200} resetValue={DEFAULT_VOICE_SETTINGS.cameraContrast} />
+                    <PictureSlider label={i18n.t('Saturation')} value={settings.cameraSaturation} onChange={voice.setCameraSaturation} min={0} max={200} resetValue={DEFAULT_VOICE_SETTINGS.cameraSaturation} />
                     <div className="vv-actions">
-                        <ClButton variant="ghost" size="sm" onClick={voice.resetCameraPicture}>Reset picture</ClButton>
+                        <ClButton variant="ghost" size="sm" onClick={voice.resetCameraPicture}>{i18n.t('Reset picture')}</ClButton>
                     </div>
                 </SettingsDisclosure>
             </div>

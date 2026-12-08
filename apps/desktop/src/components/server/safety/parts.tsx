@@ -7,6 +7,7 @@ import type { ToastInput } from '../../../contexts/ToastContext';
 import type { PutResult } from './useSafety';
 import type { SafetyView } from '../../../utils/safety';
 import '../../../styles/mod-safety.css';
+import * as i18n from '../../../i18n';
 
 /** Small pieces shared by the Safety home, its sub-pages and the wizard. Presentational; tokens only. */
 
@@ -97,7 +98,7 @@ export function HelpButton({ title, lines }: { title: string; lines: string[] })
     const ref = useRef<HTMLButtonElement>(null);
     return (
         <>
-            <button ref={ref} type="button" className="mk-iconbtn" aria-label={`Help: ${title}`} title="Help" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(o => !o)} data-testid="safety-help">
+            <button ref={ref} type="button" className="mk-iconbtn" aria-label={i18n.t('Help: {title}', { title })} title={i18n.t('Help')} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(o => !o)} data-testid="safety-help">
                 <BookOpen size={16} />
             </button>
             <ClMenu open={open} onClose={() => setOpen(false)} anchorRef={ref} align="end" role="dialog" label={title} contentWidth={340}>
@@ -119,7 +120,7 @@ export const Skeleton: React.FC<{ rows?: number; label?: string }> = ({ rows = 3
 );
 
 export const InlineError: React.FC<{ message: string; onRetry?: () => void }> = ({ message, onRetry }) => (
-    <KitNote tone="blocked" action={onRetry ? <button type="button" className="mk-link is-strong" onClick={onRetry}>Retry</button> : undefined}><span role="alert">{message}</span></KitNote>
+    <KitNote tone="blocked" action={onRetry ? <button type="button" className="mk-link is-strong" onClick={onRetry}>{i18n.t('Retry')}</button> : undefined}><span role="alert">{message}</span></KitNote>
 );
 
 /** A page-sized group of SettingRows in a card, with an optional heading. */

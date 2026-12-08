@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { ClButton } from './ClButton';
 import type { HistoryGap } from '../utils/channelHistoryCoverage';
+import { t } from '../i18n';
 
 /**
  * One hole in a server channel's loaded history, rendered inside the message
@@ -52,7 +53,7 @@ export const HistoryGapRow: React.FC<HistoryGapRowProps> = ({ gap, variant, load
         return () => io.disconnect();
     }, [rootRef]);
 
-    const label = variant === 'missing' ? 'Some messages here aren’t loaded' : 'Load older messages';
+    const label = variant === 'missing' ? t('Some messages here aren’t loaded') : t('Load older messages');
 
     // ONE element for the life of the row (the observer watches it), whatever
     // it currently shows.
@@ -70,7 +71,7 @@ export const HistoryGapRow: React.FC<HistoryGapRowProps> = ({ gap, variant, load
             {idleSeam ? null : loading ? (
                 <>
                     <span className="w-3.5 h-3.5 border-2 border-white/20 border-t-primary rounded-full animate-spin" aria-hidden />
-                    <span className="text-[11px]" style={{ color: 'var(--cl-faint)' }}>Loading messages…</span>
+                    <span className="text-[11px]" style={{ color: 'var(--cl-faint)' }}>{t('Loading messages…')}</span>
                 </>
             ) : (
                 <>
@@ -83,7 +84,7 @@ export const HistoryGapRow: React.FC<HistoryGapRowProps> = ({ gap, variant, load
                         onClick={() => onFill(gap, 'click')}
                         style={{ fontSize: 11, borderRadius: 999, padding: '6px 12px' }}
                     >
-                        {stalled ? 'Couldn’t load — retry' : (variant === 'missing' ? 'Load' : label)}
+                        {stalled ? t('Couldn’t load — retry') : (variant === 'missing' ? t('Load') : label)}
                     </ClButton>
                 </>
             )}

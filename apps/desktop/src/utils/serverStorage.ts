@@ -23,6 +23,7 @@
 import { calcConversationStorage } from './storageCalc';
 import { retentionRuleFor, msgTimestamp } from './retentionSweeper';
 import { attachmentToDeleteWithMessage } from './attachmentOnDelete';
+import { msg, t } from '../i18n';
 
 /** The slice of a ServerInfo the storage list needs. */
 export interface StorageServer {
@@ -124,7 +125,7 @@ export function aggregateServerStorage(input: ServerStorageInput): ServerStorage
 
     for (const s of servers) {
         const chs = serverChannels[s.server_id];
-        const row = emptyRow({ rowKey: s.server_id, serverId: s.server_id, name: s.name || 'Unnamed server', kind: 'joined' });
+        const row = emptyRow({ rowKey: s.server_id, serverId: s.server_id, name: s.name || t('Unnamed server'), kind: 'joined' });
         if (!chs) {
             row.channelsKnown = false;
             someChannelListPending = true;
@@ -159,7 +160,7 @@ export function aggregateServerStorage(input: ServerStorageInput): ServerStorage
             if (sid) {
                 let row = leftBy.get(sid);
                 if (!row) {
-                    row = emptyRow({ rowKey: sid, serverId: sid, name: 'Left server', kind: 'left' });
+                    row = emptyRow({ rowKey: sid, serverId: sid, name: t('Left server'), kind: 'left' });
                     leftBy.set(sid, row);
                 }
                 row.channelIds.push(channelId);
@@ -167,7 +168,7 @@ export function aggregateServerStorage(input: ServerStorageInput): ServerStorage
                 if (name) row.channelNames.push(name);
                 addChannel(row, channelId, msgs);
             } else {
-                unknownRow ??= emptyRow({ rowKey: UNKNOWN_ROW_KEY, name: 'Other channels', kind: 'unknown' });
+                unknownRow ??= emptyRow({ rowKey: UNKNOWN_ROW_KEY, name: t('Other channels'), kind: 'unknown' });
                 unknownRow.channelIds.push(channelId);
                 addChannel(unknownRow, channelId, msgs);
             }
@@ -294,7 +295,7 @@ export interface ServerPurgeResult {
 /** Confirm-dialog warning for a server purge. Accurate for server history,
  *  which (unlike a DM) still exists on the server for everyone else. */
 export const SERVER_PURGE_WARNING =
-    'This cannot be undone. It clears every channel of this server on this device only: other members and your other devices keep their copies. Pinned and saved messages are kept, and purged messages are not downloaded again.';
+    msg('This cannot be undone. It clears every channel of this server on this device only: other members and your other devices keep their copies. Pinned and saved messages are kept, and purged messages are not downloaded again.');
 
 /**
  * Confirm-dialog warning for a server this account has LEFT (or threads that map
@@ -304,14 +305,14 @@ export const SERVER_PURGE_WARNING =
  * session already learned) are kept.
  */
 export const LEFT_SERVER_PURGE_WARNING =
-    'This cannot be undone. You are no longer in this server, so its saved messages can’t be checked: everything matching is cleared from this device except messages you pinned for yourself. Other members keep their copies.';
+    msg('This cannot be undone. You are no longer in this server, so its saved messages can’t be checked: everything matching is cleared from this device except messages you pinned for yourself. Other members keep their copies.');
 
 export function describePurgeResult(r: ServerPurgeResult): { tone: 'ok' | 'warn'; text: string } {
-    const noun = r.purged === 1 ? 'message' : 'messages';
+    const noun = r.purged === 1 ? t('message') : t('messages');
     const base = r.purged > 0 ? `Removed ${r.purged.toLocaleString()} ${noun} from this device.` : 'Nothing was removed.';
     if (r.skippedChannels > 0) {
         const ch = r.skippedChannels === 1 ? 'channel' : 'channels';
-        return { tone: 'warn', text: `${base} ${r.skippedChannels} ${ch} skipped: couldn't confirm which messages are saved. Check your connection and try again.` };
+        return { tone: 'warn', text: t('{base} {skippedChannels} {ch} skipped: couldn\'t confirm which messages are saved. Check your connection and try again.', { base, skippedChannels: r.skippedChannels, ch }) };
     }
     return { tone: 'ok', text: base };
 }

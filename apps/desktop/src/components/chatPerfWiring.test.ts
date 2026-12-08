@@ -118,7 +118,9 @@ describe('emoji picker', () => {
         // @emoji-mart/react forwards every wrapper render as picker.update(props),
         // which emoji-mart treats as a full grid reset whenever `custom` is passed.
         expect(src).toMatch(/const pickerEl = useMemo\(\(\) => \(\s*<Picker/);
-        expect(src).toMatch(/\), \[customCategories, stableOnSelect, themeScheme\]\);/);
+        expect(src).toMatch(/\), \[customCategories, categoryOrder, stableOnSelect, themeScheme\]\);/);
+        // categoryOrder (emoji-picker-order) is itself memoized on customCategories, so it adds no churn.
+        expect(src).toMatch(/const categoryOrder = useMemo\(\s*\(\) => pickerCategoryOrder\([^;]*\[customCategories\],?\s*\);/);
         expect(src).toContain('{pickerEl}');
         expect(src).toMatch(/onEmojiSelect=\{stableOnSelect\}/);
     });

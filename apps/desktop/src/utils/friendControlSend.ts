@@ -37,7 +37,7 @@ export async function sendFriendControl(
             .filter(d => d.user_id === target.userId);
         if (theirs.length === 0) return 'skipped';
         const { ciphertext_b64, recipient_device_ids } = await encryptAndAddress(
-            JSON.stringify(content), me.userId, theirs, me.deviceId,
+            JSON.stringify(content), me.userId, theirs, me.deviceId, target.conversationId,
         );
         if (recipient_device_ids.length === 0) return 'skipped';
         await axios.post(

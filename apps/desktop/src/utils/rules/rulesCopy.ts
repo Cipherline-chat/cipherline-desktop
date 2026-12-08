@@ -6,9 +6,10 @@
  */
 import type { RuleDef, RuleSetDocument, RuleSetMedia, RuleVerdict } from '@cipherline/shared';
 import { explicitActionFor } from '@cipherline/shared';
+import { msg, t, tDynamic } from '../../i18n';
 
-export const UPDATE_TO_CHAT = 'This channel uses a newer server rule. Update Cipherline to chat here.';
-export const GETTING_RULES = "Getting this server's rules…";
+export const UPDATE_TO_CHAT = msg('This channel uses a newer server rule. Update Cipherline to chat here.');
+export const GETTING_RULES = msg("Getting this server's rules…");
 
 export type ComposerNoteKind = 'blocked' | 'update' | 'lists';
 
@@ -26,7 +27,7 @@ export interface ComposerNote {
 /** The sentence for a blocking verdict: the engine's default text, then the author's own note in quotes. */
 export function blockText(verdict: RuleVerdict): string {
     const r = verdict.reason;
-    if (!r) return 'This message can’t be sent here.';
+    if (!r) return t('This message can’t be sent here.');
     return r.explanation ? `${r.default_text} “${r.explanation}”` : r.default_text;
 }
 
@@ -36,8 +37,8 @@ export function composerNote(verdict: RuleVerdict | null): ComposerNote | null {
     if (verdict.outcome === 'fail_closed') {
         const reasons = verdict.fail_closed.map(f => f.reason);
         // A rule this engine cannot run outranks a list that is still arriving: only the first needs the user to act.
-        if (reasons.some(r => r.startsWith('unsupported'))) return { kind: 'update', text: UPDATE_TO_CHAT, spans: [] };
-        return { kind: 'lists', text: GETTING_RULES, spans: [] };
+        if (reasons.some(r => r.startsWith('unsupported'))) return { kind: 'update', text: tDynamic(UPDATE_TO_CHAT), spans: [] };
+        return { kind: 'lists', text: tDynamic(GETTING_RULES), spans: [] };
     }
     if (verdict.outcome !== 'block') return null;
     const id = verdict.reason?.rule_id;
@@ -65,7 +66,7 @@ const KIND_PHRASE: Record<string, (r: RuleDef) => string> = {
         if (p.block_invites && !(p.lists?.length)) return 'Blocks invite links to other servers';
         return p.lists?.length ? 'Blocks known scam and phishing links' : 'Blocks some links';
     },
-    keywords: () => 'Blocks some words',
+    keywords: () => t('Blocks some words'),
     regex: () => 'Blocks some patterns',
     mentions: r => `At most ${(r.params as { max?: number } | undefined)?.max ?? 5} mentions in a message`,
     caps: () => 'Blocks messages that are mostly capital letters',
@@ -97,21 +98,21 @@ export function coversChannel(r: RuleDef, channelId: string): boolean {
  * Every device-run BLOCK rule is always listed (members are entitled to know what blocks them); alert-only and other
  * automation rules are not. A custom list is described by its name only, never its contents.
  */
-export const EXPLICIT_BLUR_SUMMARY = 'Images that look explicit are blurred on your device. You can tap Show.';
-export const EXPLICIT_BLOCK_SUMMARY = 'Images that look explicit can’t be sent here, and are hidden on your device if one gets through. There is no Show button.';
+export const EXPLICIT_BLUR_SUMMARY = msg('Images that look explicit are blurred on your device. You can tap Show.');
+export const EXPLICIT_BLOCK_SUMMARY = msg('Images that look explicit can’t be sent here, and are hidden on your device if one gets through. There is no Show button.');
 
 export function summariseRules(doc: RuleSetDocument | null, channelId: string, media?: RuleSetMedia | null): RuleSummaryLine[] {
     if (!doc) return [];
     const out: RuleSummaryLine[] = [];
     // Members are entitled to know the server asks their app to blur (`media` is the verified, signer-checked value from the runtime).
     const explicitAction = explicitActionFor(media, channelId);
-    if (explicitAction) out.push({ id: 'media.explicit_blur', text: explicitAction === 'block' ? EXPLICIT_BLOCK_SUMMARY : EXPLICIT_BLUR_SUMMARY, testOnly: false, blocks: explicitAction === 'block' });
+    if (explicitAction) out.push({ id: 'media.explicit_blur', text: explicitAction === 'block' ? tDynamic(EXPLICIT_BLOCK_SUMMARY) : tDynamic(EXPLICIT_BLUR_SUMMARY), testOnly: false, blocks: explicitAction === 'block' });
     for (const r of doc.rules) {
         if (r.mode === 'test' || !coversChannel(r, channelId) || !blocksSender(r)) continue;
         const phrase = KIND_PHRASE[r.kind]?.(r) ?? 'A server rule applies';
         const listNames = ((r.params as { lists?: string[] } | undefined)?.lists ?? [])
             .map(id => doc.lists.find(l => l.id === id)?.name).filter((n): n is string => !!n);
-        const text = r.kind === 'keywords' && listNames.length ? `Blocks words on the list “${listNames.join('”, “')}”` : (r.name && r.name.length <= 60 && !KIND_PHRASE[r.kind] ? r.name : phrase);
+        const text = r.kind === 'keywords' && listNames.length ? t('Blocks words on the list “{listNames}”', { listNames: listNames.join('”, “') }) : (r.name && r.name.length <= 60 && !KIND_PHRASE[r.kind] ? r.name : phrase);
         out.push({ id: r.id, text, testOnly: false, blocks: true });
     }
     return out;

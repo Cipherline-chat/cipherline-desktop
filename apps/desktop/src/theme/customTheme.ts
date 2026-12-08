@@ -47,6 +47,7 @@ import { AA_TEXT, AA_UI, contrastRatio } from './contrast';
 import {
     DARK_THEME, LIGHT_THEME, THEME_SCHEMA_VERSION, type PaletteToken, type Theme,
 } from './themes';
+import * as i18n from '../i18n';
 
 export const CUSTOM_THEME_VERSION = 1 as const;
 export const CUSTOM_THEME_BASES = ['dark', 'light'] as const;
@@ -77,19 +78,19 @@ export const CUSTOM_THEME_JSON_MAX = 2048;
 export const CUSTOM_THEME_SHARE_PREFIX = 'clth1.';
 export const CUSTOM_THEME_SHARE_MAX = 4096;
 export const CUSTOM_THEME_FILE_KIND = 'cipherline-theme';
-export const DEFAULT_CUSTOM_THEME_NAME = 'My theme';
+export const DEFAULT_CUSTOM_THEME_NAME = i18n.msg('My theme');
 
 /** Editor copy for each knob. */
 export const KNOB_LABELS: Readonly<Record<CustomThemeKnob, { label: string; hint: string }>> = {
-    bg: { label: 'Background', hint: 'The ground behind the panels' },
-    panel: { label: 'Panels', hint: 'Channel list, chat, member list' },
-    surface: { label: 'Inputs & cards', hint: 'Message box, fields, insets' },
-    text: { label: 'Text', hint: 'Messages and names' },
-    muted: { label: 'Secondary text', hint: 'Hints, timestamps, labels' },
-    accent: { label: 'Accent', hint: 'Buttons, selection, links' },
-    onAccent: { label: 'Text on accent', hint: 'Labels on accent buttons' },
-    danger: { label: 'Danger', hint: 'Delete and leave actions' },
-    border: { label: 'Lines', hint: 'Dividers and outlines' },
+    bg: { get label() { return i18n.t('Background'); }, get hint() { return i18n.t('The ground behind the panels'); } },
+    panel: { get label() { return i18n.t('Panels'); }, get hint() { return i18n.t('Channel list, chat, member list'); } },
+    surface: { get label() { return i18n.t('Inputs & cards'); }, get hint() { return i18n.t('Message box, fields, insets'); } },
+    text: { get label() { return i18n.t('Text'); }, get hint() { return i18n.t('Messages and names'); } },
+    muted: { get label() { return i18n.t('Secondary text'); }, get hint() { return i18n.t('Hints, timestamps, labels'); } },
+    accent: { get label() { return i18n.t('Accent'); }, get hint() { return i18n.t('Buttons, selection, links'); } },
+    onAccent: { get label() { return i18n.t('Text on accent'); }, get hint() { return i18n.t('Labels on accent buttons'); } },
+    danger: { get label() { return i18n.t('Danger'); }, get hint() { return i18n.t('Delete and leave actions'); } },
+    border: { get label() { return i18n.t('Lines'); }, get hint() { return i18n.t('Dividers and outlines'); } },
 };
 
 // ── Colour helpers ──────────────────────────────────────────────────────────
@@ -187,13 +188,13 @@ export type CustomThemeError =
     | 'not-an-object' | 'too-large' | 'bad-version' | 'bad-base' | 'bad-colour' | 'bad-name' | 'bad-code';
 
 export const CUSTOM_THEME_ERROR_TEXT: Readonly<Record<CustomThemeError, string>> = {
-    'not-an-object': 'That is not a Cipherline theme.',
-    'too-large': 'That theme is too large.',
-    'bad-version': 'That theme was made by a newer Cipherline. Update to use it.',
-    'bad-base': 'That theme has no valid base (dark or light).',
-    'bad-colour': 'That theme contains something that is not a colour.',
-    'bad-name': 'That theme has an invalid name.',
-    'bad-code': 'That is not a theme code. Codes start with clth1.',
+    get 'not-an-object'() { return i18n.t('That is not a Cipherline theme.'); },
+    get 'too-large'() { return i18n.t('That theme is too large.'); },
+    get 'bad-version'() { return i18n.t('That theme was made by a newer Cipherline. Update to use it.'); },
+    get 'bad-base'() { return i18n.t('That theme has no valid base (dark or light).'); },
+    get 'bad-colour'() { return i18n.t('That theme contains something that is not a colour.'); },
+    get 'bad-name'() { return i18n.t('That theme has an invalid name.'); },
+    get 'bad-code'() { return i18n.t('That is not a theme code. Codes start with clth1.'); },
 };
 
 export type NormalizeResult =
@@ -238,11 +239,11 @@ export function normalizeCustomTheme(input: unknown): NormalizeResult {
     if (o.v !== CUSTOM_THEME_VERSION) return { ok: false, error: 'bad-version' };
     if (o.base !== 'dark' && o.base !== 'light') return { ok: false, error: 'bad-base' };
     const base = o.base;
-    let name = DEFAULT_CUSTOM_THEME_NAME;
+    let name = i18n.tDynamic(DEFAULT_CUSTOM_THEME_NAME);
     if (o.name !== undefined) {
         const n = cleanThemeName(o.name);
         if (n === null && typeof o.name !== 'string') return { ok: false, error: 'bad-name' };
-        name = n ?? DEFAULT_CUSTOM_THEME_NAME;
+        name = n ?? i18n.tDynamic(DEFAULT_CUSTOM_THEME_NAME);
     }
     if (o.colors !== undefined && (!o.colors || typeof o.colors !== 'object' || Array.isArray(o.colors))) {
         return { ok: false, error: 'bad-colour' };

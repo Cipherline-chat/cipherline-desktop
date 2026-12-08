@@ -10,6 +10,7 @@ import { ChannelIconRenderer } from './ChannelIconPicker';
 import { ClModal, ClButton } from '../cl';
 import { useModalExit } from '../../hooks/useModalExit';
 import { DialogHeader, DialogBody, DialogFooter, DialogText } from '../dialog/DialogFrame';
+import { t } from '../../i18n';
 
 interface Props {
     channelName: string;
@@ -23,7 +24,7 @@ export const ChannelTopicDialog: React.FC<Props> = ({ channelName, topic, iconEm
     const { closing, handleClose } = useModalExit(onClose, 260);
 
     return (
-        <ClModal open={!closing} onClose={handleClose} width={460} label={`${channelName} topic`} cardClassName="dlg-card">
+        <ClModal open={!closing} onClose={handleClose} width={460} label={t('{channelName} topic', { channelName })} cardClassName="dlg-card">
             <DialogHeader
                 icon={iconName
                     ? <ChannelIconRenderer name={iconName} size={17} />
@@ -31,7 +32,7 @@ export const ChannelTopicDialog: React.FC<Props> = ({ channelName, topic, iconEm
                         ? <span className="text-base leading-none">{iconEmoji}</span>
                         : <Hash size={18} strokeWidth={2.2} />}
                 title={channelName}
-                subtitle="Channel topic"
+                subtitle={t('Channel topic')}
             />
             <DialogBody className="dlg-body--scroll">
                 <DialogText>
@@ -39,7 +40,7 @@ export const ChannelTopicDialog: React.FC<Props> = ({ channelName, topic, iconEm
                 </DialogText>
             </DialogBody>
             <DialogFooter>
-                <ClButton variant="ghost" size="sm" onClick={handleClose}>Close</ClButton>
+                <ClButton variant="ghost" size="sm" onClick={handleClose}>{t('Close')}</ClButton>
             </DialogFooter>
         </ClModal>
     );

@@ -7,7 +7,7 @@
  * micDeviceSync.test.ts; the constraint builder is in audioInput.test.ts.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -31,10 +31,11 @@ import { classifyKvKey } from '../services/backupRegistry';
 import { buildSettingsSnapshot } from './diagnostics/settingsSnapshot';
 import { CALL_EVENT_KINDS } from './callEventLog';
 import { voiceChainNeedsProcessor } from './voiceChain';
+import { readEn } from '../test-support/enSource';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const srcRoot = join(here, '..');
-const read = (...p: string[]) => readFileSync(join(srcRoot, ...p), 'utf8');
+const read = (...p: string[]) => readEn(join(srcRoot, ...p));
 
 /** Source with comments removed, so prose that mentions a value cannot trip a scan. */
 function stripComments(text: string): string {
@@ -113,7 +114,7 @@ describe('backup classification', () => {
 });
 
 describe('every capture path carries the setting (no hard-coded echoCancellation)', () => {
-    const files = walk(srcRoot).map(f => ({ rel: relative(srcRoot, f).split('\\').join('/'), text: stripComments(readFileSync(f, 'utf8')) }));
+    const files = walk(srcRoot).map(f => ({ rel: relative(srcRoot, f).split('\\').join('/'), text: stripComments(readEn(f)) }));
     const CONSTANTS_MODULE = 'utils/audioInput.ts';
 
     it('POSITIVE CONTROL: the scan sees the one literal that is allowed to exist, in the constants module', () => {
@@ -134,8 +135,8 @@ describe('every capture path carries the setting (no hard-coded echoCancellation
 
     it('every mic getUserMedia({audio}) goes through micCaptureConstraints', () => {
         const sites = files.filter(f => /getUserMedia\(\s*\{\s*audio/.test(f.text));
-        // micPrewarm, the Settings mic test…
-        expect(sites.map(f => f.rel).sort()).toEqual(['components/VoiceVideoSettings.tsx', 'utils/micPrewarm.ts']);
+        // micPrewarm, the Settings mic test, the voice-note recorder…
+        expect(sites.map(f => f.rel).sort()).toEqual(['components/VoiceVideoSettings.tsx', 'utils/micPrewarm.ts', 'utils/voiceNote/recorder.ts']);
         for (const f of sites) expect(f.text, f.rel).toMatch(/micCaptureConstraints\(/);
     });
 
@@ -195,7 +196,7 @@ describe('the Settings row', () => {
         expect(t).toContain("const ECHO_NOTE = 'Only recommended when using speakers — leave it off with headphones.';");
         expect(t).not.toContain('echoAutoNote');
         expect(t).not.toMatch(/label="Echo cancellation"\s+kind="block"/);
-        expect(t).toMatch(/info=\{`Stops people hearing themselves when your mic picks up your speakers\. \$\{ECHO_NOTE\} Auto \(the default/);
+        expect(t).toMatch(/info="Stops people hearing themselves when your mic picks up your speakers\. \{ECHO_NOTE\} Auto \(the default/);
         // Auto / On / Off: Auto -> the Auto flag, On / Off -> an explicit choice through the setter
         expect(t).toContain("if (m === 'auto') voice.setEchoCancellationAuto();");
         expect(t).toContain("else voice.setEchoCancellation(m === 'on');");

@@ -111,11 +111,6 @@ export function sameDetail(a: GameDetail | null | undefined, b: GameDetail | nul
         && a.partyMax === b.partyMax && a.start === b.start && a.end === b.end;
 }
 
-/** "Party 2 of 5", or null. */
-export function partyLine(d: GameDetail | null | undefined): string | null {
-    return d && d.partyMax !== null && d.partySize !== null ? `Party ${d.partySize} of ${d.partyMax}` : null;
-}
-
 export function clock(ms: number): string {
     const s = Math.max(0, Math.floor(ms / 1000));
     const h = Math.floor(s / 3600);
@@ -124,38 +119,8 @@ export function clock(ms: number): string {
     return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
 }
 
-/** "12:34 elapsed" / "3:05 left", or null. A countdown wins while it is running. */
-export function timeLine(d: GameDetail | null | undefined, now: number): string | null {
-    if (!d) return null;
-    if (d.end !== null && d.end > now) return `${clock(d.end - now)} left`;
-    if (d.start !== null && d.start <= now) return `${clock(now - d.start)} elapsed`;
-    return null;
-}
-
-/** The lines under the game's name, in display order. */
-export function detailLines(d: GameDetail | null | undefined, now: number): string[] {
-    if (!d) return [];
-    return [d.details, d.state, partyLine(d), timeLine(d, now)].filter((x): x is string => !!x);
-}
-
-/** One line for a tooltip / compact row: "Ranked • Round 3 · Score 2 – 1". */
-export function detailSummary(d: GameDetail | null | undefined): string | null {
-    if (!d) return null;
-    const parts = [d.details, d.state].filter((x): x is string => !!x);
-    return parts.length ? parts.join(' · ') : partyLine(d);
-}
-
 /** Does this detail need a once-a-second tick to stay right? */
 export const needsTick = (d: GameDetail | null | undefined): boolean => !!d && (d.start !== null || d.end !== null);
 
-/**
- * "What friends see" (Settings > Game Activity): exactly the lines that leave
- * this device right now - nothing (sharing off), the name only (details off),
- * or the name plus these lines. The same values useUserStatus sends: the name
- * over presence:game, the detail over presence:game_detail only while
- * shareGameDetails is on.
- */
-export function sharedPreviewLines(game: string | null, detail: GameDetail | null, share: boolean, shareDetails: boolean, now: number): string[] | null {
-    if (!game || !share) return null;
-    return [`Playing ${game}`, ...(shareDetails ? detailLines(detail, now) : [])];
-}
+// The DISPLAY lines ("Party 2 of 5", "3:05 left", "Playing X") are in richPresenceText.ts: this module is
+// referenced from env.d.ts and must stay free of runtime imports (the website type-checks it standalone).

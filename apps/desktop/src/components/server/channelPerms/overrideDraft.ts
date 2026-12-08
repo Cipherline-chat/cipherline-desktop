@@ -16,6 +16,7 @@
  * dropped anything else.
  */
 
+import * as i18n from '../../../i18n';
 export type Tri = 'allow' | 'deny' | 'inherit';
 
 export interface OverrideBits {
@@ -248,9 +249,7 @@ export const initialEditorState = (draft: DraftMap = {}): EditorState => ({
 });
 
 const refusedNotice = (n: number) =>
-    n === 1
-        ? '1 change was skipped — you can only change permissions you have here, for roles and members below yours.'
-        : `${n} changes were skipped — you can only change permissions you have here, for roles and members below yours.`;
+    i18n.t('{n, plural, one {1 change was skipped — you can only change permissions you have here, for roles and members below yours.} other {# changes were skipped — you can only change permissions you have here, for roles and members below yours.}}', { n });
 
 export function editorReducer(state: EditorState, action: EditorAction, guard: EditGuard = OPEN_GUARD): EditorState {
     const commit = (proposed: DraftMap, label: string): EditorState => {

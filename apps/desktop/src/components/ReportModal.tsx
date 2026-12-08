@@ -1,9 +1,10 @@
+import { voicePreviewText } from '../utils/voiceNote/surfaces';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
-import { Flag, CheckCircle2, ShieldCheck, BadgeCheck, ImagePlus, X } from 'lucide-react';
+import { Flag, CheckCircle2, ShieldCheck, BadgeCheck, ImagePlus, X, MessageSquareWarning } from 'lucide-react';
 import { API_BASE } from '../constants';
 import { apiUrl } from '../utils/apiPath';
-import { ClButton, ClCheckbox, ClModal, ClSelect, ClTextarea } from './cl';
+import { ClButton, ClCheckbox, ClModal, ClRadioGroup, ClSelect, ClTextarea } from './cl';
 import { DialogHeader, DialogBody, DialogFooter, DialogText, DialogError } from './dialog/DialogFrame';
 import { DialogForm, DialogField, DialogStack, DialogNote } from './dialog/DialogExtras';
 import type { ClSelectOption } from './cl';
@@ -22,6 +23,7 @@ import {
     REPORT_IMAGE_MAX_BYTES, REPORT_IMAGE_MAX_COUNT, REPORT_IMAGE_TYPES, pickReportImages, reportedFileProblem, uploadReportEvidence,
     type PickedImage, type ReportImageType,
 } from '../utils/reportEvidenceFiles';
+import * as i18n from '../i18n';
 
 interface Props {
     targetUserId: string;
@@ -54,8 +56,16 @@ interface Props {
 }
 
 const REPORT_OPTIONS: ClSelectOption<string>[] = [
-    { value: '', label: 'Select a reason…' },
+    { value: '', get label() { return i18n.t('Select a reason…'); } },
     ...REPORT_CATEGORIES.map(t => ({ value: t.value, label: t.label })),
+];
+
+/** What an account report (no message attached) is about. */
+type ReportSubject = 'message' | 'profile' | 'other';
+const REPORT_SUBJECTS: { value: ReportSubject; label: React.ReactNode }[] = [
+    { value: 'message', label: <span style={{ fontSize: 13 }}>{i18n.t('Something they sent in a chat')}</span> },
+    { value: 'profile', label: <span style={{ fontSize: 13 }}>{i18n.t('Their profile (name, picture, bio, status)')}</span> },
+    { value: 'other', label: <span style={{ fontSize: 13 }}>{i18n.t('Something else (a call, a server, or the message is gone)')}</span> },
 ];
 
 type Proof = { state: 'none' } | { state: 'checking' } | { state: 'ready'; result: FrankedReportResult };
@@ -190,9 +200,27 @@ export const ReportModal: React.FC<Props> = ({ targetUserId, targetUsername, tok
     const platformLocked = mustReachPlatform(reportType);
     const sendPlatform = platformLocked || toPlatform || !serverCtx;
     const sendMods = !!serverCtx && toMods;
+    // Opened from a profile, member list, DM header or call: no message rides along.
+    // Messages are end-to-end encrypted, so the team can only ever see one the
+    // reporter picks with "Report Message". Most such reports arrived as a bare
+    // category with nothing to act on (owner, 2026-12-05), so this path points at
+    // the message menu and asks for at least a description of what happened.
+    //
+    // Owner, 2026-12-05: a report about something a person SENT must be made on
+    // the message. So this path first asks what the report is about; "a message"
+    // sends the reporter to the message menu and files nothing. The other two
+    // answers (their profile; a call, a server, or a message that is gone) keep
+    // every reason, child safety included, and need a description.
+    const aboutAccount = !message && !evidence;
+    const [subject, setSubject] = useState<'' | ReportSubject>('');
+    const steerToMessage = aboutAccount && subject === 'message';
+    const formOpen = !aboutAccount || subject === 'profile' || subject === 'other';
+    const needsDetail = aboutAccount && !description.trim() && !snippet.trim() && shots.length === 0;
 
     const submit = async () => {
-        if (!reportType) { setError('Please select a reason for the report.'); return; }
+        if (!formOpen) return;
+        if (!reportType) { setError(i18n.t('Please select a reason for the report.')); return; }
+        if (needsDetail) { setError(i18n.t('Please describe what happened, paste what you saw, or add a screenshot.')); return; }
         setSubmitting(true);
         setError(null);
         try {
@@ -279,7 +307,7 @@ export const ReportModal: React.FC<Props> = ({ targetUserId, targetUsername, tok
                 }
             }
             const notes: string[] = [];
-            if (franked && verdict === 'unverified') notes.push('The message could not be verified by the server, so it was filed as unverified text.');
+            if (franked && verdict === 'unverified') notes.push(i18n.t('The message could not be verified by the server, so it was filed as unverified text.'));
             if (failed > 0) notes.push(`${failed} of ${total} image${total === 1 ? '' : 's'} could not be attached.`);
             if (emojiNote) notes.push(emojiNote);
             if (modsNote) notes.push(modsNote);
@@ -287,7 +315,7 @@ export const ReportModal: React.FC<Props> = ({ targetUserId, targetUsername, tok
             setSubmitted(true);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (e: any) {
-            setError(e?.response?.data?.message || 'Failed to submit report. Please try again.');
+            setError(e?.response?.data?.message || i18n.t('Failed to submit report. Please try again.'));
         } finally {
             setSubmitting(false);
         }
@@ -295,7 +323,7 @@ export const ReportModal: React.FC<Props> = ({ targetUserId, targetUsername, tok
 
     const preview = franked
         ? franked.kind === 'text' ? franked.text ?? ''
-        : franked.kind === 'attachment' ? `[Attachment: ${franked.attachment?.filename ?? 'file'}]`
+        : franked.kind === 'attachment' ? (voicePreviewText(message?.content) ? `[${voicePreviewText(message?.content)}]` : `[Attachment: ${franked.attachment?.filename ?? 'file'}]`)
         : '[GIF]'
         : '';
 
@@ -305,7 +333,7 @@ export const ReportModal: React.FC<Props> = ({ targetUserId, targetUsername, tok
             onClose={handleClose}
             width={460}
             overlayStyle={{ zIndex: 10000 }}
-            label={`Report ${targetUsername}`}
+            label={i18n.t('Report {targetUsername}', { targetUsername })}
             cardClassName="dlg-card"
         >
             {submitted ? (
@@ -313,26 +341,26 @@ export const ReportModal: React.FC<Props> = ({ targetUserId, targetUsername, tok
                     <DialogHeader
                         tone="ok"
                         icon={<CheckCircle2 size={18} strokeWidth={2.2} />}
-                        title="Report sent"
-                        subtitle="Thank you for helping keep Cipherline safe."
+                        title={i18n.t('Report sent')}
+                        subtitle={i18n.t('Thank you for helping keep Cipherline safe.')}
                     />
                     <DialogBody>
                         <DialogText>
                             {sendPlatform
-                                ? 'Your report has been received. Our team will review it and take appropriate action.'
+                                ? i18n.t('Your report has been received. Our team will review it and take appropriate action.')
                                 : modsOutcome === 'already'
-                                    ? `You already reported this to ${serverCtx?.serverName ?? 'the server'}'s moderators, and they still have it.`
-                                    : `Your report was sent to ${serverCtx?.serverName ?? 'the server'}'s moderators${modsOutcome === 'again' ? ' again' : ''}.`}
+                                    ? i18n.t('You already reported this to {count}\'s moderators, and they still have it.', { count: serverCtx?.serverName ?? 'the server' })
+                                    : (modsOutcome === 'again' ? i18n.t('Your report was sent to {count}\'s moderators again.', { count: serverCtx?.serverName ?? 'the server' }) : i18n.t('Your report was sent to {count}\'s moderators.', { count: serverCtx?.serverName ?? 'the server' }))}
                             {sendPlatform && sendMods && serverCtx && modsOutcome !== 'failed'
                                 ? modsOutcome === 'already'
-                                    ? ` You had already reported this to ${serverCtx.serverName}'s moderators, and they still have it.`
-                                    : ` ${serverCtx.serverName}'s moderators were told${modsOutcome === 'again' ? ' again' : ' too'}, without your name.`
+                                    ? ' ' + i18n.t('You had already reported this to {serverName}\'s moderators, and they still have it.', { serverName: serverCtx.serverName })
+                                    : ' ' + (modsOutcome === 'again' ? i18n.t('{serverName}\'s moderators were told again, without your name.', { serverName: serverCtx.serverName }) : i18n.t('{serverName}\'s moderators were told too, without your name.', { serverName: serverCtx.serverName }))
                                 : ''}
                         </DialogText>
                         {sentNote && <DialogText>{sentNote}</DialogText>}
                     </DialogBody>
                     <DialogFooter>
-                        <ClButton size="sm" onClick={handleClose}>Done</ClButton>
+                        <ClButton size="sm" onClick={handleClose}>{i18n.t('Done')}</ClButton>
                     </DialogFooter>
                 </>
             ) : (
@@ -340,34 +368,53 @@ export const ReportModal: React.FC<Props> = ({ targetUserId, targetUsername, tok
                     <DialogHeader
                         tone="danger"
                         icon={<Flag size={18} strokeWidth={2.2} />}
-                        title={`Report ${targetUsername}`}
-                        subtitle="Tell our team what happened."
+                        title={i18n.t('Report {targetUsername}', { targetUsername })}
+                        subtitle={i18n.t('Tell our team what happened.')}
                     />
                     <DialogBody className="dlg-body--scroll">
                         <DialogStack>
                             <DialogNote icon={<ShieldCheck size={15} />} data-testid="report-privacy-line">
-                                {serverCtx ? 'Moderators never see who reported. False reports can lead to action on your account.' : 'False reports can lead to action on your account.'}
+                                {(serverCtx ? i18n.t('Moderators never see who reported. False reports can lead to action on your account.') : i18n.t('False reports can lead to action on your account.'))}
                             </DialogNote>
 
-                            <DialogField label="Reason" aside="Required">
+                            {aboutAccount && (
+                                <DialogField label={i18n.t('What are you reporting?')} aside="Required">
+                                    <div data-testid="report-subject">
+                                        <ClRadioGroup<ReportSubject>
+                                            value={subject as ReportSubject}
+                                            onChange={v => { setSubject(v); setError(null); }}
+                                            gap={8}
+                                            options={REPORT_SUBJECTS}
+                                        />
+                                    </div>
+                                </DialogField>
+                            )}
+
+                            {steerToMessage && (
+                                <DialogNote icon={<MessageSquareWarning size={15} />} data-testid="report-message-tip">
+                                    {i18n.tx('Please report the message itself. Close this, right-click the message (or use its <strong>⋯</strong> menu) and choose <strong2>Report Message</strong2>. Each message you report reaches our team with proof that {targetUsername} really sent it. Only the messages you pick are shared; the rest of your chats stay private.', { targetUsername }, { strong: (chunks) => <strong>{chunks}</strong>, strong2: (chunks) => <strong>{chunks}</strong> })}</DialogNote>
+                            )}
+
+                            {formOpen && (<>
+                            <DialogField label={i18n.t('Reason')} aside="Required">
                                 <ClSelect<string>
                                     value={reportType}
                                     onChange={(v) => { setReportType(v); setError(null); }}
                                     options={REPORT_OPTIONS}
-                                    ariaLabel="Reason"
+                                    ariaLabel={i18n.t('Reason')}
                                     style={{ width: '100%' }}
                                 />
                             </DialogField>
 
                             {serverCtx && (
-                                <DialogField label="Send to" aside={platformLocked ? (isChildSafetyCategory(reportType) ? 'Child-safety reports always go to Cipherline' : 'Reports of this kind always go to Cipherline') : undefined}>
+                                <DialogField label={i18n.t('Send to')} aside={platformLocked ? (isChildSafetyCategory(reportType) ? 'Child-safety reports always go to Cipherline' : 'Reports of this kind always go to Cipherline') : undefined}>
                                     <div data-testid="report-destinations" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                                         <span data-testid="report-to-platform" style={{ display: 'contents' }}>
                                             <ClCheckbox
                                                 checked={platformLocked || toPlatform}
                                                 disabled={platformLocked || submitting}
                                                 onChange={v => { setToPlatform(v); if (!v && !toMods) setToMods(true); }}
-                                                label={<span style={{ fontSize: 13 }}>Cipherline&apos;s team{platformLocked ? ' (always)' : ''}</span>}
+                                                label={<span style={{ fontSize: 13 }}>{(platformLocked ? i18n.t('Cipherline\'s team (always)') : i18n.t('Cipherline\'s team'))}</span>}
                                             />
                                         </span>
                                         <span data-testid="report-to-mods" style={{ display: 'contents' }}>
@@ -375,17 +422,17 @@ export const ReportModal: React.FC<Props> = ({ targetUserId, targetUsername, tok
                                                 checked={toMods}
                                                 disabled={submitting}
                                                 onChange={v => { setToMods(v); if (!v && !(platformLocked || toPlatform)) setToPlatform(true); }}
-                                                label={<span style={{ fontSize: 13 }}>{serverCtx.serverName}&apos;s moderators</span>}
+                                                label={<span style={{ fontSize: 13 }}>{i18n.t('{serverName}\'s moderators', { serverName: serverCtx.serverName })}</span>}
                                             />
                                         </span>
                                     </div>
                                 </DialogField>
                             )}
 
-                            <DialogField label="Description" aside="Optional" htmlFor="report-description">
+                            <DialogField label={i18n.t('Description')} aside={aboutAccount ? 'Required' : 'Optional'} htmlFor="report-description">
                                 <ClTextarea
                                     id="report-description"
-                                    placeholder="Briefly describe the violation…"
+                                    placeholder={aboutAccount ? i18n.t('What happened? Where and when?') : i18n.t('Briefly describe the violation…')}
                                     value={description}
                                     maxLength={2000}
                                     onChange={e => setDescription(e.target.value)}
@@ -394,48 +441,47 @@ export const ReportModal: React.FC<Props> = ({ targetUserId, targetUsername, tok
                             </DialogField>
 
                             {franked && (
-                                <DialogField label="The message" aside="Verified">
+                                <DialogField label={i18n.t('The message')} aside="Verified">
                                     <div data-testid="report-verified" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                                         <DialogNote tone="ok" icon={<BadgeCheck size={15} />}>
-                                            This message is sent with a cryptographic proof that {targetUsername} sent exactly
-                                            this, so it cannot be changed or faked. Our team sees it as verified.
-                                        </DialogNote>
+                                            {i18n.t('This message is sent with a cryptographic proof that {targetUsername} sent exactly this, so it cannot be changed or faked. Our team sees it as verified.', { targetUsername })}</DialogNote>
                                         <div
                                             data-testid="report-verified-text"
                                             style={{ fontFamily: 'var(--cl-font-mono)', whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 120, overflowY: 'auto', padding: '8px 10px', borderRadius: 8, background: 'rgb(var(--cl-bright-rgb) / 0.04)' }}
                                         >
                                             {franked.kind === 'text'
                                                 ? <ReportEmojiText text={preview} personalUrls={personalUrls} token={token} />
-                                                : preview}
+                                                : franked.kind === 'klipy_gif' && safeImageSrc(franked.klipy?.url)
+                                                    // The GIF the reporter already saw in the chat (KLIPY's own media hosts only).
+                                                    ? <img data-testid="report-gif" src={safeImageSrc(franked.klipy?.url)} alt={i18n.t('GIF: {count}', { count: franked.klipy?.slug ?? '' })}
+                                                        referrerPolicy="no-referrer" draggable={false}
+                                                        style={{ display: 'block', maxWidth: 220, maxHeight: 160, borderRadius: 6 }} />
+                                                    : preview}
                                         </div>
                                         {attachmentUrl && !isCsam && (
                                             <span data-testid="report-include-file" style={{ display: 'contents' }}>
                                                 <ClCheckbox checked={includeFile} onChange={setIncludeFile}
-                                                    label={<span style={{ fontSize: 13 }}>Also send the image from this message (checked against what was sent)</span>} />
+                                                    label={<span style={{ fontSize: 13 }}>{i18n.t('Also send the image from this message (checked against what was sent)')}</span>} />
                                             </span>
                                         )}
                                         {fileProblem && !isCsam && (
                                             <div data-testid="report-file-not-sendable">
                                                 <DialogNote role="note">
-                                                    {fileProblem === 'size'
-                                                        ? 'This image is too large to send with a report (over 8 MB), so our team will see only its name, type and size.'
-                                                        : 'This file can’t be sent with a report, so our team will see only its name, type and size.'}
-                                                    {' '}Add a screenshot below if it helps show what’s in it.
-                                                </DialogNote>
+                                                    {(fileProblem === 'size' ? i18n.t('This image is too large to send with a report (over 8 MB), so our team will see only its name, type and size. Add a screenshot below if it helps show what’s in it.') : i18n.t('This file can’t be sent with a report, so our team will see only its name, type and size. Add a screenshot below if it helps show what’s in it.'))}</DialogNote>
                                             </div>
                                         )}
                                     </div>
                                 </DialogField>
                             )}
                             {proof.state === 'checking' && (
-                                <DialogNote role="status">Checking the message…</DialogNote>
+                                <DialogNote role="status">{i18n.t('Checking the message…')}</DialogNote>
                             )}
                             {unverifiedWhy && (
                                 <DialogNote tone="warn" role="note">{unverifiedWhy}</DialogNote>
                             )}
 
                             {evidence && (
-                                <DialogField label="Attached" aside={attached ? 'Sent with your report' : 'Not attached'}>
+                                <DialogField label={i18n.t('Attached')} aside={attached ? 'Sent with your report' : 'Not attached'}>
                                     <div className="report-evidence" data-testid="report-evidence" data-attached={attached ? 'true' : 'false'}
                                         style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                                         {evidenceImg && attached && (
@@ -444,7 +490,7 @@ export const ReportModal: React.FC<Props> = ({ targetUserId, targetUsername, tok
                                         )}
                                         <span style={{ flex: 1, minWidth: 0 }}>{evidence.label}</span>
                                         <ClButton type="button" variant="ghost" size="sm" onClick={() => setAttach(a => !a)}>
-                                            {attached ? 'Remove' : 'Attach'}
+                                            {(attached ? i18n.t('Remove') : i18n.t('Attach'))}
                                         </ClButton>
                                     </div>
                                 </DialogField>
@@ -452,13 +498,13 @@ export const ReportModal: React.FC<Props> = ({ targetUserId, targetUsername, tok
 
                             {!franked && (
                                 <DialogField
-                                    label="Content excerpt"
+                                    label={i18n.t('Content excerpt')}
                                     aside={proof.state === 'none' && !message ? 'Optional — paste what you saw' : 'Unverified'}
                                     htmlFor="report-snippet"
                                 >
                                     <ClTextarea
                                         id="report-snippet"
-                                        placeholder="Paste a message or describe content you received…"
+                                        placeholder={i18n.t('Paste a message or describe content you received…')}
                                         value={snippet}
                                         maxLength={snippetMax}
                                         onChange={e => setSnippet(e.target.value)}
@@ -469,7 +515,7 @@ export const ReportModal: React.FC<Props> = ({ targetUserId, targetUsername, tok
 
                             {emojiTokens.length > 0 && (
                                 <DialogField
-                                    label="Emoji in this message"
+                                    label={i18n.t('Emoji in this message')}
                                     aside={isCsam || !(emojiCollection?.included.length) ? 'Names only' : `${emojiCollection.included.length} image${emojiCollection.included.length === 1 ? '' : 's'} included`}
                                 >
                                     <div data-testid="report-emoji" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -486,11 +532,9 @@ export const ReportModal: React.FC<Props> = ({ targetUserId, targetUsername, tok
 
                             {isCsam ? (
                                 <DialogNote tone="warn" role="note" icon={<ShieldCheck size={15} />}>
-                                    Do not capture or upload images for a child-safety report. Our team gets what it needs
-                                    from the report itself.
-                                </DialogNote>
+                                    {i18n.t('Do not capture or upload images for a child-safety report. Our team gets what it needs from the report itself.')}</DialogNote>
                             ) : (
-                                <DialogField label="Screenshots" aside={`Optional — up to ${REPORT_IMAGE_MAX_COUNT}`}>
+                                <DialogField label={i18n.t('Screenshots')} aside={`Optional — up to ${REPORT_IMAGE_MAX_COUNT}`}>
                                     <div data-testid="report-shots" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                                         {shots.length > 0 && (
                                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -500,7 +544,7 @@ export const ReportModal: React.FC<Props> = ({ targetUserId, targetUsername, tok
                                                             style={{ borderRadius: 8, objectFit: 'cover', width: 72, height: 72 }} />
                                                         <button
                                                             type="button"
-                                                            aria-label={`Remove ${s.picked.file.name}`}
+                                                            aria-label={i18n.t('Remove {fileName}', { fileName: s.picked.file.name })}
                                                             onClick={() => removeShot(s.id)}
                                                             style={{ position: 'absolute', top: -6, right: -6, width: 20, height: 20, borderRadius: 10, border: 'none', cursor: 'pointer', display: 'grid', placeItems: 'center' }}
                                                         >
@@ -528,8 +572,7 @@ export const ReportModal: React.FC<Props> = ({ targetUserId, targetUsername, tok
                                                 onClick={() => fileInput.current?.click()}
                                             >
                                                 <ImagePlus size={14} style={{ marginRight: 6 }} />
-                                                Add a screenshot
-                                            </ClButton>
+                                                {i18n.t('Add a screenshot')}</ClButton>
                                         </div>
                                         {shotProblems.map((p, i) => (
                                             <div key={i} className="dlg-field-error" role="alert">{p}</div>
@@ -537,20 +580,25 @@ export const ReportModal: React.FC<Props> = ({ targetUserId, targetUsername, tok
                                     </div>
                                 </DialogField>
                             )}
+                            </>)}
                         </DialogStack>
                     </DialogBody>
                     {error && <DialogError>{error}</DialogError>}
-                    <DialogFooter hint={submitting ? 'Sending…' : 'Only what you include is sent'}>
-                        <ClButton type="button" variant="ghost" size="sm" onClick={handleClose} disabled={submitting}>Cancel</ClButton>
+                    <DialogFooter hint={submitting ? i18n.t('Sending…') : steerToMessage ? i18n.t('Nothing has been sent') : i18n.t('Only what you include is sent')}>
+                        {steerToMessage ? (
+                            <ClButton type="button" size="sm" onClick={handleClose}>{i18n.t('Got it')}</ClButton>
+                        ) : (<>
+                        <ClButton type="button" variant="ghost" size="sm" onClick={handleClose} disabled={submitting}>{i18n.t('Cancel')}</ClButton>
                         <ClButton
                             type="submit"
                             variant="danger"
                             size="sm"
-                            disabled={!reportType || submitting || proof.state === 'checking' || emojiChecking}
+                            disabled={!formOpen || !reportType || needsDetail || submitting || proof.state === 'checking' || emojiChecking}
                             loading={submitting}
                         >
-                            {submitting ? 'Submitting…' : 'Submit report'}
+                            {(submitting ? i18n.t('Submitting…') : i18n.t('Submit report'))}
                         </ClButton>
+                        </>)}
                     </DialogFooter>
                 </DialogForm>
             )}

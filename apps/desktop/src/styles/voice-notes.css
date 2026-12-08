@@ -1,0 +1,199 @@
+/* Voice notes (2026-12-06): the composer's mic, the recording bar, and the player.
+   "Glow in the deep": Lume = you / primary (the play button, the played part,
+   your live waveform); Flash = others / careful (the "not played yet" dot, an
+   error); the red recording dot is --cl-danger. Mono for every time. */
+
+/* ── Composer mic (sits just left of Send; cmp-ico gives the base craft) ── */
+.cmp-mic { position: relative; }
+.cmp-mic:hover:not(:disabled) { color: var(--cl-lume-text); }
+.cmp-mic[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
+.cmp-mic[aria-disabled="true"]:hover { color: var(--cl-faint); background: none; }
+
+/* ── Recording bar: covers the composer pill, the draft stays mounted under it ── */
+.vn-bar {
+  position: absolute; inset: -1.5px; z-index: 3;
+  display: flex; align-items: center; gap: 6px;
+  padding: 0 6px 0 6px;
+  border-radius: 26px;
+  border: 1.5px solid var(--cl-lume-ui);
+  background: var(--cl-composer-bg, var(--cl-surface));
+  box-shadow: var(--cl-shadow-composer), 0 0 0 3px var(--cl-lume-tint);
+  outline: none;
+  isolation: isolate;
+  animation: vn-bar-in .22s var(--cl-ease-enter) both;
+  min-width: 0;
+}
+.vn-bar[data-phase="error"] { border-color: var(--cl-flash); box-shadow: var(--cl-shadow-composer), 0 0 0 3px var(--cl-flash-tint); }
+@keyframes vn-bar-in { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: none; } }
+
+.vn-rec {
+  display: flex; align-items: center; gap: 8px; flex: none;
+  padding: 0 4px 0 2px;
+}
+.vn-dot {
+  position: relative; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--cl-danger); flex: none;
+}
+.vn-dot::after {
+  content: ''; position: absolute; inset: -4px; border-radius: 50%;
+  border: 2px solid var(--cl-danger); opacity: 0;
+  animation: vn-ping 1.4s cubic-bezier(.2,.7,.3,1) infinite;
+}
+.vn-dot { animation: vn-breathe 1.4s ease-in-out infinite; }
+.vn-dot[data-idle="true"] { background: var(--cl-faint); animation: none; }
+.vn-dot[data-idle="true"]::after { animation: none; }
+@keyframes vn-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(.78); } }
+@keyframes vn-ping { 0% { opacity: .55; transform: scale(.6); } 80%, 100% { opacity: 0; transform: scale(1.5); } }
+
+.vn-time {
+  font-family: var(--cl-font-mono); font-size: 13px; font-weight: 600;
+  font-variant-numeric: tabular-nums; letter-spacing: -.01em;
+  color: var(--cl-text); min-width: 4ch;
+}
+.vn-time[data-warn="true"] { color: var(--cl-glow-text); }
+
+/* The live waveform: newest bar at the right edge, older ones scroll away left and fade. */
+.vn-live {
+  flex: 1 1 auto; min-width: 40px; height: 32px; position: relative;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, black 56px, black 100%);
+          mask-image: linear-gradient(90deg, transparent 0, black 56px, black 100%);
+}
+.vn-live canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* Round controls in the bar */
+.vn-btn {
+  display: flex; align-items: center; justify-content: center; flex: none;
+  width: 34px; height: 34px; border-radius: 50%; border: none; cursor: pointer;
+  background: transparent; color: var(--cl-faint);
+  transition: color .18s, background .18s, transform .18s var(--cl-spring);
+}
+.vn-btn:hover:not(:disabled) { color: var(--cl-text); background: rgb(var(--cl-bright-rgb) / .07); }
+.vn-btn:active:not(:disabled) { transform: scale(.9); }
+.vn-btn:disabled { opacity: .4; cursor: default; }
+.vn-btn:focus-visible { outline: 2px solid var(--cl-lume-ui); outline-offset: 2px; }
+.vn-btn--del:hover:not(:disabled) { color: var(--cl-flash-text); background: var(--cl-flash-tint); }
+/* Stop: a ring with a rounded square, so it reads as "end recording", not "pause". */
+.vn-btn--stop { color: var(--cl-text); box-shadow: inset 0 0 0 1.5px rgb(var(--cl-bright-rgb) / .22); }
+.vn-btn--stop:hover:not(:disabled) { box-shadow: inset 0 0 0 1.5px var(--cl-danger); color: var(--cl-danger-text); background: transparent; }
+.vn-stop-sq { width: 11px; height: 11px; border-radius: 3px; background: currentColor; }
+.vn-bar .cl-send-btn .vn-spin { width: 15px; height: 15px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: vn-spin .8s linear infinite; }
+@keyframes vn-spin { to { transform: rotate(360deg); } }
+
+.vn-review { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; }
+
+/* A note above the pill (an error with Retry, the time-limit warning, a silent take). */
+.vn-strip {
+  position: absolute; left: 10px; right: 10px; bottom: calc(100% + 8px); z-index: 4;
+  display: flex; align-items: flex-start; gap: 8px;
+  padding: 8px 10px; border-radius: 12px;
+  background: var(--cl-deep); border: 1.5px solid var(--cl-border);
+  box-shadow: var(--cl-shadow-menu);
+  font-size: 12.5px; line-height: 1.4; color: var(--cl-muted);
+  animation: vn-strip-in .2s var(--cl-ease-enter) both;
+}
+.vn-strip[data-tone="error"] { border-color: color-mix(in srgb, var(--cl-flash) 55%, var(--cl-border)); }
+.vn-strip[data-tone="warn"] { border-color: color-mix(in srgb, var(--cl-glow) 55%, var(--cl-border)); }
+.vn-strip-ico { flex: none; margin-top: 1px; }
+.vn-strip[data-tone="error"] .vn-strip-ico { color: var(--cl-flash-text); }
+.vn-strip[data-tone="warn"] .vn-strip-ico { color: var(--cl-glow-text); }
+.vn-strip[data-tone="info"] .vn-strip-ico { color: var(--cl-lume-text); }
+.vn-strip-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.vn-strip-text b { color: var(--cl-text); font-weight: 700; }
+.vn-strip-act {
+  flex: none; border: none; background: none; cursor: pointer; padding: 0 2px;
+  font: inherit; font-weight: 800; color: var(--cl-lume-text);
+}
+.vn-strip-act:hover { text-decoration: underline; }
+@keyframes vn-strip-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* ── The player (sent / received bubble, review, pins) ───────────────────── */
+.vn-player {
+  --vn-h: 52px;
+  display: flex; align-items: center; gap: 10px;
+  width: 320px; max-width: 100%; min-width: 0; height: var(--vn-h);
+  padding: 0 12px 0 8px; border-radius: 26px;
+  background: var(--cl-surface);
+  border: 1.5px solid var(--cl-border);
+  position: relative; isolation: isolate;
+  transition: border-color .2s, box-shadow .25s;
+}
+/* Yours: a breath of Lume in the fill and the rim. */
+.vn-player[data-own="true"] {
+  background: color-mix(in srgb, var(--cl-lume) 7%, var(--cl-surface));
+  border-color: color-mix(in srgb, var(--cl-lume) 28%, var(--cl-border));
+}
+.vn-player[data-playing="true"] { border-color: color-mix(in srgb, var(--cl-lume) 55%, var(--cl-border)); box-shadow: var(--cl-glow-lume); }
+.vn-player[data-variant="review"] { width: 100%; height: 40px; background: transparent; border: none; box-shadow: none; padding: 0 4px 0 0; gap: 8px; }
+.vn-player[data-variant="compact"] { width: 100%; max-width: 280px; height: 44px; gap: 8px; padding: 0 10px 0 6px; }
+
+.vn-play {
+  position: relative; flex: none; width: 36px; height: 36px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  border: none; cursor: pointer;
+  background: var(--cl-lume); color: var(--cl-on-lume);
+  transition: transform .18s var(--cl-spring), background .2s, box-shadow .25s;
+}
+.vn-player[data-variant="review"] .vn-play, .vn-player[data-variant="compact"] .vn-play { width: 30px; height: 30px; }
+.vn-play:hover:not(:disabled) { background: var(--cl-lume-hi); transform: scale(1.06); }
+.vn-play:active:not(:disabled) { transform: scale(.92); }
+.vn-play:disabled { cursor: default; background: var(--cl-raise); color: var(--cl-faint); }
+.vn-play:focus-visible { outline: 2px solid var(--cl-lume-ui); outline-offset: 2px; }
+.vn-player[data-playing="true"] .vn-play { animation: vn-glow 2.2s ease-in-out infinite; }
+@keyframes vn-glow { 0%, 100% { box-shadow: 0 0 0 0 rgb(var(--cl-lume-rgb) / 0); } 50% { box-shadow: 0 0 14px 2px rgb(var(--cl-lume-rgb) / .38); } }
+.vn-play svg { display: block; }
+/* Loading: a ring of progress around the (disabled) button. */
+.vn-ring { position: absolute; inset: -3px; pointer-events: none; }
+.vn-ring circle { fill: none; stroke-width: 2.5; }
+.vn-ring .vn-ring-track { stroke: rgb(var(--cl-bright-rgb) / .08); }
+.vn-ring .vn-ring-fill { stroke: var(--cl-lume); stroke-linecap: round; transition: stroke-dashoffset .2s; }
+.vn-ring[data-indeterminate="true"] { animation: vn-spin 1.1s linear infinite; }
+
+/* The coral "not played yet" dot (received notes, this device only). */
+.vn-unplayed {
+  position: absolute; top: 0; right: -1px; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--cl-flash); box-shadow: 0 0 0 2px var(--cl-surface);
+}
+
+.vn-wave {
+  flex: 1 1 auto; min-width: 48px; height: 30px; position: relative;
+  cursor: pointer; touch-action: none; border-radius: 6px;
+}
+.vn-wave canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.vn-wave:focus-visible { outline: 2px solid var(--cl-lume-ui); outline-offset: 3px; }
+.vn-wave[aria-disabled="true"] { cursor: default; }
+
+.vn-meta { display: flex; align-items: center; gap: 6px; flex: none; }
+.vn-clock {
+  font-family: var(--cl-font-mono); font-size: 11.5px; font-weight: 600;
+  font-variant-numeric: tabular-nums; color: var(--cl-muted); white-space: nowrap;
+}
+.vn-clock .vn-clock-total { color: var(--cl-faint); }
+.vn-speed {
+  font-family: var(--cl-font-mono); font-size: 10.5px; font-weight: 700;
+  height: 20px; min-width: 34px; padding: 0 6px; border-radius: 99px; cursor: pointer;
+  border: 1.5px solid rgb(var(--cl-bright-rgb) / .12); background: transparent; color: var(--cl-muted);
+  transition: color .18s, border-color .18s, background .18s;
+}
+.vn-speed:hover { color: var(--cl-text); border-color: rgb(var(--cl-bright-rgb) / .25); }
+.vn-speed[data-fast="true"] { color: var(--cl-lume-text); border-color: color-mix(in srgb, var(--cl-lume) 50%, transparent); background: var(--cl-lume-tint); }
+.vn-speed:focus-visible { outline: 2px solid var(--cl-lume-ui); outline-offset: 2px; }
+
+.vn-player-err { font-size: 11.5px; color: var(--cl-flash-text); }
+
+/* ── One-line label (previews, pins, files list) ── */
+/* Inside a `truncate` row the label must shrink with it: an inline-flex box is
+   atomic, so the row's own ellipsis never reaches the text. Cap the box at the
+   row and let the text span carry the ellipsis. */
+.vn-label { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; vertical-align: bottom; }
+.vn-label svg, .vn-label-prefix { flex: none; }
+.vn-label-prefix { white-space: pre; }
+.vn-label-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .vn-bar, .vn-strip { animation: none; }
+  .vn-dot, .vn-dot::after { animation: none; }
+  .vn-player[data-playing="true"] .vn-play { animation: none; }
+  .vn-player[data-playing="true"] { box-shadow: none; }
+  .vn-ring[data-indeterminate="true"] { animation: none; }
+  .vn-play, .vn-btn { transition: none; }
+}

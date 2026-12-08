@@ -10,6 +10,7 @@ import { blankCard, cardColor, type CardDraft, type DraftButton } from '../../..
 import { cleanPicture } from '../../../messageCard/cardPicture';
 import { base64ToBytes, sniffImageMime } from '../../../../utils/linkEmbeds/thumb';
 import { mapAutomationError, type AutoError, type ChannelLite } from '../automationsModel';
+import { msg, t } from '../../../../i18n';
 
 export const DRAFTS_KEY_PREFIX = 'cipherline_card_drafts_';
 export const draftsKey = (userId: string): string => `${DRAFTS_KEY_PREFIX}${userId}`;
@@ -53,7 +54,7 @@ export function parseSaved(raw: string | null | undefined): SavedCard[] {
         const id = str(r.id, 64);
         if (!draft || !id || seen.has(id)) continue;
         seen.add(id);
-        out.push({ id, name: str(r.name, SAVED_NAME_MAX).trim() || draft.title.trim().slice(0, SAVED_NAME_MAX) || 'Untitled card', draft, updated_at: Number.isFinite(r.updated_at) ? Number(r.updated_at) : 0 });
+        out.push({ id, name: str(r.name, SAVED_NAME_MAX).trim() || draft.title.trim().slice(0, SAVED_NAME_MAX) || t('Untitled card'), draft, updated_at: Number.isFinite(r.updated_at) ? Number(r.updated_at) : 0 });
     }
     return out.sort((a, b) => b.updated_at - a.updated_at).slice(0, MAX_SAVED_CARDS);
 }
@@ -110,17 +111,17 @@ export const textButtonOverflow = (text: string): number => Math.max(0, text.spl
 
 export interface CardStarter { id: 'rules' | 'welcome' | 'announce'; title: string; blurb: string; draft: () => CardDraft }
 export const CARD_STARTERS: readonly CardStarter[] = [
-    { id: 'rules', title: 'Server rules', blurb: 'A short list people can pin in a rules channel.', draft: () => ({ ...blankCard(), title: 'Server rules', body: '1. Be kind.\n2. No spam or ads.\n3. Keep things in the right channel.\n4. Listen to the moderators.', color: cardColor('Amber') }) },
-    { id: 'welcome', title: 'Welcome', blurb: 'A friendly hello for new members.', draft: () => ({ ...blankCard(), title: 'Welcome!', body: 'Glad you are here. Say hi in the chat and check the rules before you post.', color: cardColor('Green') }) },
-    { id: 'announce', title: 'Announcement', blurb: 'Something the whole server should see.', draft: () => ({ ...blankCard(), title: 'Announcement', body: '', color: cardColor('Blue') }) },
+    { id: 'rules', get title() { return t('Server rules'); }, get blurb() { return t('A short list people can pin in a rules channel.'); }, draft: () => ({ ...blankCard(), title: t('Server rules'), body: t('1. Be kind.\n2. No spam or ads.\n3. Keep things in the right channel.\n4. Listen to the moderators.'), color: cardColor('Amber') }) },
+    { id: 'welcome', get title() { return t('Welcome'); }, get blurb() { return t('A friendly hello for new members.'); }, draft: () => ({ ...blankCard(), title: t('Welcome!'), body: t('Glad you are here. Say hi in the chat and check the rules before you post.'), color: cardColor('Green') }) },
+    { id: 'announce', get title() { return t('Announcement'); }, get blurb() { return t('Something the whole server should see.'); }, draft: () => ({ ...blankCard(), title: t('Announcement'), body: '', color: cardColor('Blue') }) },
 ];
 
 // ── Where it can go ─────────────────────────────────────────────────────────────────────────────────
 
 export const postableChannels = (channels: readonly ChannelLite[]): ChannelLite[] => channels.filter(c => c.kind === 'text');
-export const POSITIONS: ReadonlyArray<{ value: 'top' | 'bottom'; label: string }> = [{ value: 'top', label: 'Top of the channel' }, { value: 'bottom', label: 'Bottom of the channel' }];
+export const POSITIONS: ReadonlyArray<{ value: 'top' | 'bottom'; label: string }> = [{ value: 'top', get label() { return t('Top of the channel'); } }, { value: 'bottom', get label() { return t('Bottom of the channel'); } }];
 
-export const POSTS_AS_YOU = 'Posts as you, encrypted on your device. The server only sees the encrypted message.';
+export const POSTS_AS_YOU = msg('Posts as you, encrypted on your device. The server only sees the encrypted message.');
 
 // ── Errors ──────────────────────────────────────────────────────────────────────────────────────────
 
@@ -129,12 +130,12 @@ const httpOf = (e: unknown): { status?: number; code?: string } => { const r = (
 /** Words for a failed Post now / Pin. A thrown Error with no HTTP answer is a local sealing problem (no key, not the desktop app), said as it is. */
 export function mapPostError(e: unknown): AutoError {
     const { status, code } = httpOf(e);
-    if (status === undefined && e instanceof Error && e.message) return { kind: 'other', code: 'SEAL', message: `Could not encrypt the message on this device. ${e.message}` };
-    if (status === 403) return { kind: 'forbidden', code: code ?? 'FORBIDDEN', message: 'You cannot post in that channel.' };
-    if (status === 404) return { kind: 'not_found', code: 'NOT_FOUND', message: 'That channel is gone. Pick another one.' };
-    if (status === 429) return { kind: 'rate', code: 'RATE', message: 'You are posting too fast. Wait a few seconds and try again.' };
-    if (status === 503 && code === 'MIGRATION_PENDING') return { kind: 'pending', code, message: "Pinned cards aren't switched on for this server yet. Nothing was saved." };
-    return mapAutomationError(e, 'That did not work. Check your connection and try again.');
+    if (status === undefined && e instanceof Error && e.message) return { kind: 'other', code: 'SEAL', message: t('Could not encrypt the message on this device. {message}', { message: e.message }) };
+    if (status === 403) return { kind: 'forbidden', code: code ?? 'FORBIDDEN', message: t('You cannot post in that channel.') };
+    if (status === 404) return { kind: 'not_found', code: 'NOT_FOUND', message: t('That channel is gone. Pick another one.') };
+    if (status === 429) return { kind: 'rate', code: 'RATE', message: t('You are posting too fast. Wait a few seconds and try again.') };
+    if (status === 503 && code === 'MIGRATION_PENDING') return { kind: 'pending', code, message: t('Pinned cards aren\'t switched on for this server yet. Nothing was saved.') };
+    return mapAutomationError(e, t('That did not work. Check your connection and try again.'));
 }
 
-export const PIN_PARTIAL = 'The card was posted, but pinning it failed. It is in the channel; pin it from the message menu or try again.';
+export const PIN_PARTIAL = msg('The card was posted, but pinning it failed. It is in the channel; pin it from the message menu or try again.');

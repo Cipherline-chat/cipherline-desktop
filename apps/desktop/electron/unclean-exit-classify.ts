@@ -29,7 +29,9 @@
  * real candidate.
  *
  * Order (first match wins):
- *   1. hung-exit freeze evidence                      -> real_candidate (hung)
+ *   1. hung-exit freeze evidence                      -> real_candidate (hung), unless main
+ *      stalled only AFTER a quit was asked for with nothing live (a slow shutdown, e.g. the
+ *      updater quitting at launch; report 0941d9a7) -> slow_quit
  *   2. installer_replaced: exe changed after the dead session was last seen,
  *      or the dead session ran another version/build
  *   3. os_restart:        boot time after the dead session was last seen
@@ -43,10 +45,10 @@
  */
 import type { PrevSessionRow, PrevSessionState, PreviousSession } from './previous-session';
 
-export type UncleanExitClass = 'real_candidate' | 'installer_replaced' | 'os_restart' | 'external_kill_suspected';
+export type UncleanExitClass = 'real_candidate' | 'installer_replaced' | 'os_restart' | 'external_kill_suspected' | 'slow_quit';
 
 /** Classes that are never prompted for nor sent automatically. */
-export const SUPPRESSED_CLASSES = ['installer_replaced', 'os_restart', 'external_kill_suspected'] as const;
+export const SUPPRESSED_CLASSES = ['installer_replaced', 'os_restart', 'external_kill_suspected', 'slow_quit'] as const;
 export type SuppressedClass = typeof SUPPRESSED_CLASSES[number];
 
 export interface DeadSession {
@@ -60,6 +62,11 @@ export interface DeadSession {
     buildCommit?: string | null;
     /** The record came from the freeze watchdog: the app was hung when it died. */
     hung: boolean;
+    /**
+     * With `hung`: the only thing stalled was main, AFTER a quit had been asked for, with the renderer responsive and
+     * no call / share / camera live. A slow shutdown, not a freeze the user sat in (see rule 1).
+     */
+    slowQuit?: boolean;
     /** Previous-session state flags; absent without a previous-session file. */
     state?: PrevSessionState;
     /** Previous-session perf rows; `t_s` relative to lastSeenAt. */
@@ -79,7 +86,7 @@ export interface ClassifyEnv {
 }
 
 export type UncleanReason =
-    | 'hung_exit' | 'bad_dead_session_time'
+    | 'hung_exit' | 'hung_during_quit' | 'bad_dead_session_time'
     | 'exe_newer_than_session' | 'version_changed' | 'build_changed'
     | 'boot_after_last_seen'
     | 'call_active' | 'share_active' | 'camera_active' | 'stall_before_death' | 'renderer_or_gpu_trouble'
@@ -139,7 +146,7 @@ export function realEvidence(d: DeadSession): UncleanReason | null {
 
 export function classifyUncleanExit(d: DeadSession, env: ClassifyEnv): Classification {
     const { now } = env;
-    if (d.hung) return real('hung_exit');
+    if (d.hung) return d.slowQuit ? { cls: 'slow_quit', reason: 'hung_during_quit' } : real('hung_exit');
     // The dead session's own start must make sense, or we know nothing about it.
     if (!sane(d.startedAt, now)) return real('bad_dead_session_time');
     // last-seen is the better reference; one that is nonsense or before the start is dropped.
@@ -228,6 +235,7 @@ export function deadSessionFrom(
     prev: PreviousSession | null,
     startedAt: number | null,
     hung: boolean,
+    slowQuit = false,
 ): DeadSession {
     const seen = prev ? Date.parse(prev.last_written_at) : NaN;
     return {
@@ -235,6 +243,7 @@ export function deadSessionFrom(
         lastSeenAt: Number.isFinite(seen) ? seen : null,
         appVersion: crash.app_version_at_crash ?? prev?.app_version ?? null,
         hung,
+        ...(hung && slowQuit ? { slowQuit: true } : {}),
         ...(prev ? { state: prev.state, rows: prev.rows } : {}),
     };
 }

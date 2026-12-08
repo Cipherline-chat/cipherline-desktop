@@ -6,6 +6,7 @@ import {
     RULES_SEND_REFUSED_EVENT, bindRulesSession, installRulesAxiosInterceptor, noteServerChannels, onRulesetChanged, openRulesRuntime, peekRuntime, requestPolicyKey,
 } from '../../utils/rules/rulesRegistry';
 import { startAutomodVerifier } from '../../utils/rules/automodVerifierHost';
+import { t } from '../../i18n';
 
 /** How often a rule set that is waiting for its custom lists (channel keys still syncing) tries again. */
 const LISTS_RETRY_MS = 15_000;
@@ -73,10 +74,10 @@ export function RulesHost({ token, userId, deviceId, serverId, channelIds, owner
                 mergeLockdownEvent(d.serverId, { staff_only: true });
                 if (!isLockdownActive(d.serverId)) setLockdownActive(d.serverId, null);
             }
-            if (d.code === 'RULESET_STALE') toast.push({ kind: 'info', title: 'Server rules changed', message: 'Press send again to check your message against the new rules.' });
-            else if (d.code === 'RULESET_ENGINE_TOO_OLD') toast.push({ kind: 'warning', title: 'Update Cipherline to chat here', message: d.message || 'This channel uses a newer server rule.' });
-            else if (d.code === 'LOCKDOWN_STAFF_ONLY') toast.push({ kind: 'info', title: 'Only staff can chat right now', message: d.message || 'This server is in lockdown. You can still read everything.' });
-            else if (d.code === 'RULES_NOT_ACCEPTED') toast.push({ kind: 'info', title: 'Accept the rules to chat', message: d.message || 'Read and accept this server’s rules first.' });
+            if (d.code === 'RULESET_STALE') toast.push({ kind: 'info', title: t('Server rules changed'), message: t('Press send again to check your message against the new rules.') });
+            else if (d.code === 'RULESET_ENGINE_TOO_OLD') toast.push({ kind: 'warning', title: t('Update Cipherline to chat here'), message: d.message || t('This channel uses a newer server rule.') });
+            else if (d.code === 'LOCKDOWN_STAFF_ONLY') toast.push({ kind: 'info', title: t('Only staff can chat right now'), message: d.message || t('This server is in lockdown. You can still read everything.') });
+            else if (d.code === 'RULES_NOT_ACCEPTED') toast.push({ kind: 'info', title: t('Accept the rules to chat'), message: d.message || t('Read and accept this server’s rules first.') });
         };
         window.addEventListener(RULES_SEND_REFUSED_EVENT, onRefused);
         return () => window.removeEventListener(RULES_SEND_REFUSED_EVENT, onRefused);

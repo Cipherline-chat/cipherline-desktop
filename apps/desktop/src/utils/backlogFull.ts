@@ -14,13 +14,14 @@
  * is not one it special-cases) and ignores the extra response field.
  */
 
+import { msg, t } from '../i18n';
 export function isBacklogFullError(err: unknown): boolean {
     const r = (err as { response?: { status?: number; data?: { code?: unknown } } } | null)?.response;
     return r?.status === 409 && r.data?.code === 'RECIPIENT_BACKLOG_FULL';
 }
 
 /** Short reason shown beside a failed message. */
-export const BACKLOG_FULL_REASON = 'Their inbox is full - they need to open Cipherline';
+export const BACKLOG_FULL_REASON = msg('Their inbox is full - they need to open Cipherline');
 
 /**
  * Toast copy for a send that went through but skipped some full devices, or
@@ -31,10 +32,8 @@ export function backlogPartialNotice(resp: unknown): { title: string; message: s
     if (!Array.isArray(ids) || ids.length === 0) return null;
     const n = ids.length;
     return {
-        title: 'Sent, but not to every device',
+        title: t('Sent, but not to every device'),
         message:
-            n === 1
-                ? "Delivered, except to one device that has too many unread messages waiting. It won't receive this one; their other devices did."
-                : `Delivered, except to ${n} devices that have too many unread messages waiting. They won't receive this one; the others did.`,
+            t('{n, plural, one {Delivered, except to one device that has too many unread messages waiting. It won\'t receive this one; their other devices did.} other {Delivered, except to # devices that have too many unread messages waiting. They won\'t receive this one; the others did.}}', { n }),
     };
 }

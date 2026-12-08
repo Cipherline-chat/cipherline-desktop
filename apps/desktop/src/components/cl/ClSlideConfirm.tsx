@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import * as i18n from '../../i18n';
 
 /**
  * Slide-to-confirm — a deliberate, hard-to-trigger-by-accident confirmation for
@@ -191,7 +192,7 @@ export const ClSlideConfirm: React.FC<ClSlideConfirmProps> = ({
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={pct}
-                aria-valuetext={busy ? busyLabel : pct >= 100 ? 'Confirmed' : `${pct}%. Slide to the end, hold Enter, or use the arrow keys to confirm.`}
+                aria-valuetext={busy ? busyLabel : pct >= 100 ? i18n.t('Confirmed') : i18n.t('{pct}%. Slide to the end, hold Enter, or use the arrow keys to confirm.', { pct })}
                 aria-disabled={inert || undefined}
                 onPointerDown={onPointerDown}
                 onPointerMove={onPointerMove}

@@ -33,6 +33,7 @@ import {
     resolveReferral,
     type ParsedAttribution, type ReferrerTag,
 } from '../utils/signupAttribution';
+import * as i18n from '../i18n';
 
 /* ─────────────────────────────────────────────
    Sub-components
@@ -165,7 +166,7 @@ const ReferralCodeField: React.FC<{
                     className="flex items-center gap-1.5 text-[12px] text-cl-muted hover:text-cl-lume-text transition-colors"
                 >
                     <Gift size={12} />
-                    Have a referral code? <span className="text-cl-lume-text">+7 free days</span>
+                    {i18n.tx('Have a referral code? <span>+7 free days</span>', undefined, { span: (chunks) => <span className="text-cl-lume-text">{chunks}</span> })}
                 </button>
             ) : status === 'valid' && referrer ? (
                 <ReferralAppliedCard
@@ -178,7 +179,7 @@ const ReferralCodeField: React.FC<{
                 <div>
                     <Field
                         icon={<Gift size={15} />}
-                        placeholder="Referral code or link"
+                        placeholder={i18n.t('Referral code or link')}
                         value={value}
                         onChange={handleChange}
                         disabled={disabled}
@@ -187,18 +188,15 @@ const ReferralCodeField: React.FC<{
                     />
                     {status === 'valid' && (
                         <p className="text-xs mt-1.5 pl-1 transition-all" style={{ color: 'var(--cl-lume-text)' }}>
-                            +7 free days applied!
-                        </p>
+                            {i18n.t('+7 free days applied!')}</p>
                     )}
                     {status === 'invalid' && (
                         <p className="text-xs mt-1.5 pl-1" style={{ color: 'var(--cl-flash-text)' }}>
-                            That referral code isn't valid.
-                        </p>
+                            {i18n.t('That referral code isn\'t valid.')}</p>
                     )}
                     {status === 'error' && (
                         <p className="text-xs mt-1.5 pl-1" style={{ color: 'var(--cl-flash-text)' }}>
-                            Couldn't check that code right now. Check your connection and try again.
-                        </p>
+                            {i18n.t('Couldn\'t check that code right now. Check your connection and try again.')}</p>
                     )}
                 </div>
             )}
@@ -214,12 +212,12 @@ const ReferralCodeField: React.FC<{
 ───────────────────────────────────────────── */
 /** The mascot, poked — dry one-liners in the tagline slot it already owns. */
 const MASCOT_QUIPS = [
-    "shhh — your messages are encrypted.",
-    "i can't read your messages. nobody can.",
-    "your keys never leave this device.",
-    "no, i won't tell. i literally can't.",
-    "boop. still encrypted.",
-    "i'm a vault, not a snitch.",
+    i18n.msg("shhh — your messages are encrypted."),
+    i18n.msg("i can't read your messages. nobody can."),
+    i18n.msg("your keys never leave this device."),
+    i18n.msg("no, i won't tell. i literally can't."),
+    i18n.msg("boop. still encrypted."),
+    i18n.msg("i'm a vault, not a snitch."),
 ];
 
 /**
@@ -311,7 +309,7 @@ const AuthBrand: React.FC = () => {
                 { transform: 'rotate(0) scale(1)' },
             ], { duration: 640, easing: 'cubic-bezier(.34,1.56,.64,1)' });
         }
-        setQuip(MASCOT_QUIPS[idx.current % MASCOT_QUIPS.length]);
+        setQuip(i18n.tDynamic(MASCOT_QUIPS[idx.current % MASCOT_QUIPS.length]));
         idx.current += 1;
         if (timer.current) clearTimeout(timer.current);
         timer.current = setTimeout(() => setQuip(null), 2600);
@@ -322,7 +320,7 @@ const AuthBrand: React.FC = () => {
             <button
                 type="button"
                 onClick={poke}
-                title="poke me"
+                title={i18n.t('poke me')}
                 aria-label="cipherline"
                 className="inline-flex items-center justify-center mx-auto mb-4"
                 style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 0, transition: 'transform .35s var(--cl-spring)' }}
@@ -336,11 +334,11 @@ const AuthBrand: React.FC = () => {
                     <img ref={markRef} src={cipherlineMark} alt="cipherline" width={84} height={68} className="auth-mascot-img" />
                 </span>
             </button>
-            <h1 className="font-display text-[2rem] text-cl-text leading-none tracking-tight" style={{ fontWeight: 600 }}>cipherline</h1>
+            <h1 className="font-display text-[2rem] text-cl-text leading-none tracking-tight" style={{ fontWeight: 600 }}>{i18n.t('cipherline')}</h1>
             <div className="h-5 mt-2 flex items-center justify-center">
                 {quip
                     ? <p key={quip} className="cl-egg text-[13px] font-semibold" style={{ color: 'var(--cl-lume-text)' }}>{quip}</p>
-                    : <p className="text-cl-faint text-sm">encrypted chat for your community</p>}
+                    : <p className="text-cl-faint text-sm">{i18n.t('encrypted chat for your community')}</p>}
             </div>
         </div>
     );
@@ -455,14 +453,12 @@ const ReturningShell: React.FC<{
                     <CheckCircle2 style={{ width: 32, height: 32, color: 'var(--cl-lume-text)' }} />
                 </div>
                 <h2 style={{ fontSize: 22, fontWeight: 800, color: 'var(--cl-text)', marginBottom: 6 }}>
-                    Welcome back!
-                </h2>
+                    {i18n.t('Welcome back!')}</h2>
                 {email && (
                     <p style={{ fontSize: 13, color: 'var(--cl-faint)', marginBottom: 0 }}>{email}</p>
                 )}
                 <p style={{ fontSize: 12, color: 'var(--cl-faint)', opacity: 0.55, marginTop: 20 }}>
-                    Taking you in…
-                </p>
+                    {i18n.t('Taking you in…')}</p>
             </div>
         </Shell>
     );
@@ -753,7 +749,7 @@ const AuthScreen: React.FC = () => {
             setView(probe === 'has' ? 'login-returning'
                 : probe === 'none' ? 'history-options'
                 : 'history-unreadable');
-            if (probe === 'unreadable') setError('Still unable to read local data on this device.');
+            if (probe === 'unreadable') setError(i18n.t('Still unable to read local data on this device.'));
         } finally {
             setLoading(false);
         }
@@ -765,7 +761,7 @@ const AuthScreen: React.FC = () => {
     const handleLoginSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError(''); setInfo('');
-        if (!email || !password) return setError('Please fill in all fields.');
+        if (!email || !password) return setError(i18n.t('Please fill in all fields.'));
         setLoading(true);
         try {
             const deviceName = (await window.electronAPI?.getDeviceName?.())?.trim() || undefined;
@@ -774,7 +770,7 @@ const AuthScreen: React.FC = () => {
             // Unverified email path — the API has already re-sent a verification code
             if (data.status === 'verification_required') {
                 setVerifyEmail(email.trim().toLowerCase());
-                setInfo('Please verify your email — we sent a fresh code.');
+                setInfo(i18n.t('Please verify your email — we sent a fresh code.'));
                 switchView('verify-email');
                 return;
             }
@@ -797,13 +793,13 @@ const AuthScreen: React.FC = () => {
                 await finishExistingAccountLogin(access_token, user_id, deviceId, refresh_token);
                 return;
             }
-            setError('Unexpected response from server.');
+            setError(i18n.t('Unexpected response from server.'));
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (err: any) {
             setError(
                 axios.isAxiosError(err) && !err.response
-                    ? "Can't reach Cipherline — check your connection and try again."
-                    : err?.response?.data?.message || 'Sign in failed.',
+                    ? i18n.t('Can\'t reach Cipherline — check your connection and try again.')
+                    : err?.response?.data?.message || i18n.t('Sign in failed.'),
             );
         } finally {
             setLoading(false);
@@ -816,7 +812,7 @@ const AuthScreen: React.FC = () => {
     /** Core verify logic — called from the form handler and from clipboard auto-submit. */
     const submitVerify2faCode = async (autoCode: string) => {
         setError(''); setInfo('');
-        if (!pending2faToken) return setError('Session expired. Please sign in again.');
+        if (!pending2faToken) return setError(i18n.t('Session expired. Please sign in again.'));
         setLoading(true);
         try {
             const deviceName = (await window.electronAPI?.getDeviceName?.())?.trim() || undefined;
@@ -844,7 +840,7 @@ const AuthScreen: React.FC = () => {
 
     const handleVerify2fa = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!code || code.length < 6) return setError('Enter your code.');
+        if (!code || code.length < 6) return setError(i18n.t('Enter your code.'));
         await submitVerify2faCode(code);
     };
 
@@ -853,11 +849,11 @@ const AuthScreen: React.FC = () => {
         setError(''); setInfo('');
         try {
             await axios.post(`${API_BASE}/auth/2fa/send-email-code`, { pending_2fa_token: pending2faToken });
-            setInfo('Code re-sent. Check your inbox.');
+            setInfo(i18n.t('Code re-sent. Check your inbox.'));
             setResendCountdown(60);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (err: any) {
-            setError(err?.response?.data?.message || 'Could not resend code.');
+            setError(err?.response?.data?.message || i18n.t('Could not resend code.'));
         }
     };
 
@@ -870,20 +866,20 @@ const AuthScreen: React.FC = () => {
         // No username here any more: it is picked on the onboarding profile
         // step, after the account exists (PATCH /auth/profile).
         if (!email || !password || !confirmPassword || !dob) {
-            return setError('Please fill in all fields.');
+            return setError(i18n.t('Please fill in all fields.'));
         }
-        if (!tosAccepted) return setError('Please accept the Terms of Service to continue.');
-        if (password !== confirmPassword) return setError('Passwords do not match.');
+        if (!tosAccepted) return setError(i18n.t('Please accept the Terms of Service to continue.'));
+        if (password !== confirmPassword) return setError(i18n.t('Passwords do not match.'));
         if (referralCode.trim() && referralValidity !== true) {
             return setError(referralValidity === false
-                ? 'That referral code isn\'t valid — remove it or fix it to continue.'
-                : 'Still checking your referral code — wait a moment and try again.');
+                ? i18n.t('That referral code isn\'t valid — remove it or fix it to continue.')
+                : i18n.t('Still checking your referral code — wait a moment and try again.'));
         }
         let pwCheck: ReturnType<Awaited<ReturnType<typeof loadZxcvbn>>>;
-        try { pwCheck = (await loadZxcvbn())(password); } catch { return setError('Could not check password strength — try again.'); }
+        try { pwCheck = (await loadZxcvbn())(password); } catch { return setError(i18n.t('Could not check password strength — try again.')); }
         if (pwCheck.score < 3) {
             const fb = pwCheck.feedback.warning;
-            return setError(`Password too weak. ${fb || 'Use a stronger password.'}`);
+            return setError(i18n.t('Password too weak. {value}', { value: fb || 'Use a stronger password.' }));
         }
         setLoading(true);
         try {
@@ -912,7 +908,7 @@ const AuthScreen: React.FC = () => {
             // Account created — celebrate from roughly where the button sits.
             authConfetti(window.innerWidth / 2, window.innerHeight * 0.6);
             setVerifyEmail(email.trim().toLowerCase());
-            setInfo('Check your email for a 6-digit code.');
+            setInfo(i18n.t('Check your email for a 6-digit code.'));
             switchView('verify-email');
             setResendCountdown(60);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
@@ -921,8 +917,8 @@ const AuthScreen: React.FC = () => {
             setRegTurnstileToken('');
             setError(
                 axios.isAxiosError(err) && !err.response
-                    ? "Can't reach Cipherline — check your connection and try again."
-                    : err?.response?.data?.message || 'Registration failed.',
+                    ? i18n.t('Can\'t reach Cipherline — check your connection and try again.')
+                    : err?.response?.data?.message || i18n.t('Registration failed.'),
             );
         } finally {
             setLoading(false);
@@ -989,7 +985,7 @@ const AuthScreen: React.FC = () => {
 
     const handleVerifyEmail = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (code.length < 6) return setError('Enter the 6-digit code from your email.');
+        if (code.length < 6) return setError(i18n.t('Enter the 6-digit code from your email.'));
         await submitVerifyEmailCode(code);
     };
 
@@ -998,11 +994,11 @@ const AuthScreen: React.FC = () => {
         setError(''); setInfo('');
         try {
             await axios.post(`${API_BASE}/auth/resend-verification-email`, { email: verifyEmail });
-            setInfo('Code re-sent. Check your inbox.');
+            setInfo(i18n.t('Code re-sent. Check your inbox.'));
             setResendCountdown(60);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (err: any) {
-            setError(err?.response?.data?.message || 'Could not resend code.');
+            setError(err?.response?.data?.message || i18n.t('Could not resend code.'));
         }
     };
 
@@ -1012,14 +1008,14 @@ const AuthScreen: React.FC = () => {
     const handleForgotSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError(''); setInfo('');
-        if (!email) return setError('Enter your email.');
+        if (!email) return setError(i18n.t('Enter your email.'));
         setLoading(true);
         try {
             await axios.post(`${API_BASE}/auth/forgot-password`, {
                 email: email.trim().toLowerCase(),
                 ...(TURNSTILE_KEY && forgotTurnstileToken ? { turnstile_token: forgotTurnstileToken } : {}),
             });
-            setInfo('If that email is on file, a reset code has been sent.');
+            setInfo(i18n.t('If that email is on file, a reset code has been sent.'));
             switchView('reset-password');
             setResendCountdown(60);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
@@ -1028,8 +1024,8 @@ const AuthScreen: React.FC = () => {
             setForgotTurnstileToken('');
             setError(
                 axios.isAxiosError(err) && !err.response
-                    ? "Can't reach Cipherline — check your connection and try again."
-                    : err?.response?.data?.message || 'Could not send reset email.',
+                    ? i18n.t('Can\'t reach Cipherline — check your connection and try again.')
+                    : err?.response?.data?.message || i18n.t('Could not send reset email.'),
             );
         } finally {
             setLoading(false);
@@ -1060,7 +1056,7 @@ const AuthScreen: React.FC = () => {
 
     const handleResetCodeSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (code.length < 6) return setError('Enter the 6-digit code from your email.');
+        if (code.length < 6) return setError(i18n.t('Enter the 6-digit code from your email.'));
         await submitResetEmailCode(code);
     };
 
@@ -1070,8 +1066,8 @@ const AuthScreen: React.FC = () => {
         e.preventDefault();
         setError('');
         const ready = reset2faMode === 'backup' ? reset2faCode.trim().length >= 6 : reset2faCode.length === 6;
-        if (!ready) return setError(reset2faMode === 'backup' ? 'Enter your backup code.' : 'Enter the 6-digit code from your authenticator app.');
-        if (!resetToken) return setError('Session expired — start over.');
+        if (!ready) return setError(reset2faMode === 'backup' ? i18n.t('Enter your backup code.') : i18n.t('Enter the 6-digit code from your authenticator app.'));
+        if (!resetToken) return setError(i18n.t('Session expired — start over.'));
         setLoading(true);
         try {
             const body: Record<string, string> = { reset_token: resetToken };
@@ -1082,7 +1078,7 @@ const AuthScreen: React.FC = () => {
             setResetStep('password');
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (err: any) {
-            setError(err?.response?.data?.message || 'Invalid code. Please try again.');
+            setError(err?.response?.data?.message || i18n.t('Invalid code. Please try again.'));
         } finally {
             setLoading(false);
         }
@@ -1092,12 +1088,12 @@ const AuthScreen: React.FC = () => {
     const handleResetPasswordSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
-        if (newPassword.length < 8) return setError('New password is too short.');
+        if (newPassword.length < 8) return setError(i18n.t('New password is too short.'));
         let resetScore: number;
-        try { resetScore = (await loadZxcvbn())(newPassword).score; } catch { return setError('Could not check password strength — try again.'); }
-        if (resetScore < 3) return setError('New password is too weak.');
-        if (newPassword !== confirmPassword) return setError('Passwords do not match.');
-        if (!resetToken) return setError('Session expired — start over.');
+        try { resetScore = (await loadZxcvbn())(newPassword).score; } catch { return setError(i18n.t('Could not check password strength — try again.')); }
+        if (resetScore < 3) return setError(i18n.t('New password is too weak.'));
+        if (newPassword !== confirmPassword) return setError(i18n.t('Passwords do not match.'));
+        if (!resetToken) return setError(i18n.t('Session expired — start over.'));
         setLoading(true);
         try {
             const body: Record<string, string | boolean> = {
@@ -1110,12 +1106,12 @@ const AuthScreen: React.FC = () => {
                 else body.backup_code = reset2faCode.trim();
             }
             await axios.post(`${API_BASE}/auth/reset-password`, body);
-            setInfo('Password reset. Please sign in with your new password.');
+            setInfo(i18n.t('Password reset. Please sign in with your new password.'));
             setPassword(''); setNewPassword('');
             switchView('login');
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (err: any) {
-            const msg = err?.response?.data?.message || 'Reset failed.';
+            const msg = err?.response?.data?.message || i18n.t('Reset failed.');
             // If the 2FA code was wrong, go back and re-enter it
             if (/two-factor|invalid two|backup/i.test(msg) && resetRequires2fa) {
                 setReset2faCode(''); setResetStep('2fa');
@@ -1154,17 +1150,17 @@ const AuthScreen: React.FC = () => {
                 const msg = errText(err);
                 setError(msg && !/decrypt|cipher|auth|tag|operation failed/i.test(msg)
                     ? msg
-                    : 'Decryption failed. Incorrect password or corrupted file.');
+                    : i18n.t('Decryption failed. Incorrect password or corrupted file.'));
                 return;
             }
             if (!backup.userId) {
-                setError('This backup is missing account information — it can’t be restored.');
+                setError(i18n.t('This backup is missing account information — it can’t be restored.'));
                 return;
             }
             // Account binding: this restore is unlocking THIS account on this
             // device — the backup must belong to it, not some other account.
             if (backup.userId !== pendingRegPayload.userId) {
-                setError('This backup belongs to a different account — sign in to that account to restore it.');
+                setError(i18n.t('This backup belongs to a different account — sign in to that account to restore it.'));
                 return;
             }
             await axios.post(apiUrl`/devices/${pendingRegPayload.deviceId}/bypass-approval`, {},
@@ -1197,7 +1193,7 @@ const AuthScreen: React.FC = () => {
             login(pendingRegPayload.token, pendingRegPayload.userId, pendingRegPayload.deviceId, false, pendingRegPayload.refresh_token);
         } catch (err: unknown) {
             recordBackupDiag('restore', { ok: false, step: 'apply', err, dest: 'local' });
-            setError(errText(err) || 'Restore failed.');
+            setError(errText(err) || i18n.t('Restore failed.'));
         } finally {
             setRestoring(false);
         }
@@ -1233,14 +1229,13 @@ const AuthScreen: React.FC = () => {
                     <div className="w-14 h-14 rounded-2xl bg-cl-lume/10 border border-cl-lume/20 flex items-center justify-center mx-auto mb-4">
                         <ShieldCheck className="w-7 h-7 text-cl-lume-text" />
                     </div>
-                    <h2 className="text-xl font-bold text-cl-text mb-1">Device Not Approved</h2>
+                    <h2 className="text-xl font-bold text-cl-text mb-1">{i18n.t('Device Not Approved')}</h2>
                     <p className="text-cl-faint text-sm leading-relaxed">
-                        Another active device must approve this login to sync your history.
-                    </p>
+                        {i18n.t('Another active device must approve this login to sync your history.')}</p>
                 </div>
                 {error && <div className="mb-4"><ErrorBanner msg={error} /></div>}
                 <div className="flex flex-col gap-3">
-                    <ClButton fullWidth onClick={() => switchView('restore-backup')}>Restore Local Backup</ClButton>
+                    <ClButton fullWidth onClick={() => switchView('restore-backup')}>{i18n.t('Restore Local Backup')}</ClButton>
                     <ClButton
                         fullWidth
                         variant="ghost"
@@ -1252,15 +1247,13 @@ const AuthScreen: React.FC = () => {
                                 login(pendingRegPayload.token, pendingRegPayload.userId, pendingRegPayload.deviceId, false, pendingRegPayload.refresh_token);
                             // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
                             } catch (err: any) {
-                                setError(err?.response?.data?.message || 'Failed to bypass approval');
+                                setError(err?.response?.data?.message || i18n.t('Failed to bypass approval'));
                             }
                         }}
                     >
-                        Start Fresh (No History)
-                    </ClButton>
+                        {i18n.t('Start Fresh (No History)')}</ClButton>
                     <ClButton variant="ghost" fullWidth onClick={() => { setView('login'); setPendingRegPayload(null); reset(); }}>
-                        ← Back to Sign In
-                    </ClButton>
+                        {i18n.t('← Back to Sign In')}</ClButton>
                 </div>
             </Shell>
         );
@@ -1273,10 +1266,9 @@ const AuthScreen: React.FC = () => {
                     <div className="w-14 h-14 rounded-2xl bg-cl-lume/10 border border-cl-lume/20 flex items-center justify-center mx-auto mb-4">
                         <Upload className="w-7 h-7 text-cl-lume-text" />
                     </div>
-                    <h2 className="text-xl font-bold text-cl-text mb-1">Restore Local Backup</h2>
+                    <h2 className="text-xl font-bold text-cl-text mb-1">{i18n.t('Restore Local Backup')}</h2>
                     <p className="text-cl-faint text-sm leading-relaxed">
-                        Select your <code className="bg-black/40 px-1.5 py-0.5 rounded text-xs">.enc</code> backup file and enter its password.
-                    </p>
+                        {i18n.t('Select your')}{' '}<code className="bg-black/40 px-1.5 py-0.5 rounded text-xs">.enc</code> {' '}{i18n.t('backup file and enter its password.')}</p>
                 </div>
                 {error && <div className="mb-4"><ErrorBanner msg={error} /></div>}
                 <form onSubmit={handleRestoreBackup} className="flex flex-col gap-3">
@@ -1286,11 +1278,11 @@ const AuthScreen: React.FC = () => {
                         className="text-sm rounded-xl px-4 py-2.5 cursor-pointer file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-medium"
                         style={{ background: 'var(--cl-surface)', border: '1.5px solid var(--cl-border)', color: 'var(--cl-faint)', '--file-bg': 'rgba(37,224,200,.15)', '--file-color': 'var(--cl-lume)' } as React.CSSProperties}
                     />
-                    <Field icon={<Lock size={15} />} type="password" placeholder="Backup Password" value={restorePassword} onChange={setRestorePassword} disabled={restoring} />
+                    <Field icon={<Lock size={15} />} type="password" placeholder={i18n.t('Backup Password')} value={restorePassword} onChange={setRestorePassword} disabled={restoring} />
                     <ClButton type="submit" fullWidth disabled={restoring || !restoreFile || !restorePassword} loading={restoring}>
-                        {restoring ? 'Decrypting…' : 'Restore Account'}
+                        {(restoring ? i18n.t('Decrypting…') : i18n.t('Restore Account'))}
                     </ClButton>
-                    <ClButton type="button" fullWidth variant="ghost" onClick={() => switchView(restoreBackupOrigin)} disabled={restoring}>Cancel</ClButton>
+                    <ClButton type="button" fullWidth variant="ghost" onClick={() => switchView(restoreBackupOrigin)} disabled={restoring}>{i18n.t('Cancel')}</ClButton>
                 </form>
             </Shell>
         );
@@ -1331,22 +1323,18 @@ const AuthScreen: React.FC = () => {
                     <div className="w-14 h-14 rounded-2xl bg-cl-lume/10 border border-cl-lume/20 flex items-center justify-center mx-auto mb-4">
                         <HardDrive className="w-7 h-7 text-cl-lume-text" />
                     </div>
-                    <h2 className="text-xl font-bold text-cl-text mb-1">Couldn’t read local data</h2>
+                    <h2 className="text-xl font-bold text-cl-text mb-1">{i18n.t('Couldn’t read local data')}</h2>
                     <p className="text-cl-faint text-sm leading-relaxed">
-                        We couldn’t check what’s stored on this device, so we don’t know whether your
-                        history is here. Nothing has been changed or deleted.
-                    </p>
+                        {i18n.t('We couldn’t check what’s stored on this device, so we don’t know whether your history is here. Nothing has been changed or deleted.')}</p>
                 </div>
                 {error && <div className="mb-4"><ErrorBanner msg={error} /></div>}
                 <div className="flex flex-col gap-2">
                     <ClButton onClick={retryHistoryProbe} disabled={loading} className="w-full">
-                        {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Try again'}
+                        {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : i18n.t('Try again')}
                     </ClButton>
                     {secureLocalStore.hasLoadFailure() && (
                         <p className="text-cl-faint text-xs text-center leading-relaxed mb-1">
-                            Trying again restarts Cipherline so it can read your data afresh.
-                            You may need to sign in again.
-                        </p>
+                            {i18n.t('Trying again restarts Cipherline so it can read your data afresh. You may need to sign in again.')}</p>
                     )}
                     <button
                         onClick={() => {
@@ -1361,8 +1349,8 @@ const AuthScreen: React.FC = () => {
                         <div className="flex items-center gap-3">
                             <Monitor className="w-5 h-5 text-cl-lume-text flex-shrink-0" />
                             <div className="flex-1 min-w-0">
-                                <div className="text-sm font-semibold text-cl-text">Continue to Cipherline</div>
-                                <div className="text-xs text-cl-faint mt-0.5">Sign in and leave everything on this device as it is</div>
+                                <div className="text-sm font-semibold text-cl-text">{i18n.t('Continue to Cipherline')}</div>
+                                <div className="text-xs text-cl-faint mt-0.5">{i18n.t('Sign in and leave everything on this device as it is')}</div>
                             </div>
                             <ChevronRight className="w-4 h-4 text-cl-faint flex-shrink-0" />
                         </div>
@@ -1380,10 +1368,9 @@ const AuthScreen: React.FC = () => {
                     <div className="w-14 h-14 rounded-2xl bg-cl-lume/10 border border-cl-lume/20 flex items-center justify-center mx-auto mb-4">
                         <HardDrive className="w-7 h-7 text-cl-lume-text" />
                     </div>
-                    <h2 className="text-xl font-bold text-cl-text mb-1">No history on this device</h2>
+                    <h2 className="text-xl font-bold text-cl-text mb-1">{i18n.t('No history on this device')}</h2>
                     <p className="text-cl-faint text-sm leading-relaxed">
-                        How would you like to continue?
-                    </p>
+                        {i18n.t('How would you like to continue?')}</p>
                 </div>
                 {info && <div className="mb-4"><InfoBanner msg={info} /></div>}
                 {error && <div className="mb-4"><ErrorBanner msg={error} /></div>}
@@ -1409,8 +1396,8 @@ const AuthScreen: React.FC = () => {
                         <div className="flex items-center gap-3">
                             <Monitor className="w-5 h-5 text-cl-lume-text flex-shrink-0" />
                             <div className="flex-1 min-w-0">
-                                <div className="text-sm font-semibold text-cl-text">Sync from existing device</div>
-                                <div className="text-xs text-cl-faint mt-0.5">Continue, then choose a device to sync from once you're in</div>
+                                <div className="text-sm font-semibold text-cl-text">{i18n.t('Sync from existing device')}</div>
+                                <div className="text-xs text-cl-faint mt-0.5">{i18n.t('Continue, then choose a device to sync from once you\'re in')}</div>
                             </div>
                             <ChevronRight className="w-4 h-4 text-cl-faint flex-shrink-0" />
                         </div>
@@ -1422,8 +1409,8 @@ const AuthScreen: React.FC = () => {
                         <div className="flex items-center gap-3">
                             <Upload className="w-5 h-5 text-cl-lume-text flex-shrink-0" />
                             <div className="flex-1 min-w-0">
-                                <div className="text-sm font-semibold text-cl-text">Restore from backup file</div>
-                                <div className="text-xs text-cl-faint mt-0.5">Decrypt a .enc backup you exported previously</div>
+                                <div className="text-sm font-semibold text-cl-text">{i18n.t('Restore from backup file')}</div>
+                                <div className="text-xs text-cl-faint mt-0.5">{i18n.t('Decrypt a .enc backup you exported previously')}</div>
                             </div>
                             <ChevronRight className="w-4 h-4 text-cl-faint flex-shrink-0" />
                         </div>
@@ -1438,8 +1425,8 @@ const AuthScreen: React.FC = () => {
                         <div className="flex items-center gap-3">
                             <Sparkles className="w-5 h-5 text-cl-lume-text flex-shrink-0" />
                             <div className="flex-1 min-w-0">
-                                <div className="text-sm font-semibold text-cl-text">Start fresh</div>
-                                <div className="text-xs text-cl-faint mt-0.5">Jump straight in — no history restored</div>
+                                <div className="text-sm font-semibold text-cl-text">{i18n.t('Start fresh')}</div>
+                                <div className="text-xs text-cl-faint mt-0.5">{i18n.t('Jump straight in — no history restored')}</div>
                             </div>
                             <ChevronRight className="w-4 h-4 text-cl-faint flex-shrink-0" />
                         </div>
@@ -1473,22 +1460,21 @@ const AuthScreen: React.FC = () => {
                         <div className="w-14 h-14 rounded-2xl bg-cl-lume/10 border border-cl-lume/20 flex items-center justify-center mx-auto mb-4">
                             <Mail className="w-7 h-7 text-cl-lume-text" />
                         </div>
-                        <h2 className="text-xl font-bold text-cl-text mb-1">Verify your email</h2>
+                        <h2 className="text-xl font-bold text-cl-text mb-1">{i18n.t('Verify your email')}</h2>
                         <p className="text-cl-faint text-sm leading-relaxed">
-                            We sent a 6-digit code to <span className="text-cl-muted">{verifyEmail}</span>.
-                        </p>
+                            {i18n.tx('We sent a 6-digit code to <span>{verifyEmail}</span>.', { verifyEmail }, { span: (chunks) => <span className="text-cl-muted">{chunks}</span> })}</p>
                     </div>
                     {info && <div className="mb-4"><InfoBanner msg={info} /></div>}
                     {error && <div className="mb-4"><ErrorBanner msg={error} /></div>}
                     <form onSubmit={handleVerifyEmail} className="flex flex-col gap-3">
                         <SlottedCodeInput value={code} onChange={setCode} disabled={loading || verifyExiting} onAutoSubmit={submitVerifyEmailCode} error={codeError} />
                         <ClButton type="submit" fullWidth disabled={loading || verifyExiting || code.length < 6} loading={loading || verifyExiting}>
-                            {loading || verifyExiting ? 'Verifying…' : 'Verify and continue'}
+                            {(loading || verifyExiting ? i18n.t('Verifying…') : i18n.t('Verify and continue'))}
                         </ClButton>
                         <ClButton variant="ghost" fullWidth onClick={handleResendVerifyEmail} disabled={resendCountdown > 0 || verifyExiting}>
-                            {resendCountdown > 0 ? `Resend in ${resendCountdown}s` : 'Resend code'}
+                            {(resendCountdown > 0 ? i18n.t('Resend in {resendCountdown}s', { resendCountdown }) : i18n.t('Resend code'))}
                         </ClButton>
-                        <ClButton variant="ghost" fullWidth onClick={() => switchView('register')} disabled={verifyExiting}>← Wrong email? Start over</ClButton>
+                        <ClButton variant="ghost" fullWidth onClick={() => switchView('register')} disabled={verifyExiting}>{i18n.t('← Wrong email? Start over')}</ClButton>
                     </form>
                 </div>
             </Shell>
@@ -1507,14 +1493,14 @@ const AuthScreen: React.FC = () => {
                     <div className="w-14 h-14 rounded-2xl bg-cl-lume/10 border border-cl-lume/20 flex items-center justify-center mx-auto mb-4">
                         {totpMode ? <Smartphone className="w-7 h-7 text-cl-lume-text" /> : <Mail className="w-7 h-7 text-cl-lume-text" />}
                     </div>
-                    <h2 className="text-xl font-bold text-cl-text mb-1">Two-step verification</h2>
+                    <h2 className="text-xl font-bold text-cl-text mb-1">{i18n.t('Two-step verification')}</h2>
                     <p className="text-cl-faint text-sm leading-relaxed">
                         {usingBackupCode ? (
-                            'Enter one of your saved backup codes.'
+                            i18n.t('Enter one of your saved backup codes.')
                         ) : totpMode ? (
-                            'Open your authenticator app and enter the 6-digit code.'
+                            i18n.t('Open your authenticator app and enter the 6-digit code.')
                         ) : (
-                            'We sent a 6-digit code to your email.'
+                            i18n.t('We sent a 6-digit code to your email.')
                         )}
                     </p>
                 </div>
@@ -1534,22 +1520,22 @@ const AuthScreen: React.FC = () => {
                         <SlottedCodeInput value={code} onChange={setCode} disabled={loading} onAutoSubmit={submitVerify2faCode} error={codeError} noAutoPaste={totpMode} />
                     )}
                     <ClButton type="submit" fullWidth disabled={loading || code.length < 6} loading={loading}>
-                        {loading ? 'Verifying…' : 'Verify and sign in'}
+                        {(loading ? i18n.t('Verifying…') : i18n.t('Verify and sign in'))}
                     </ClButton>
 
                     {twoFactorMethod === 'email' && !usingBackupCode && (
                         <ClButton variant="ghost" fullWidth onClick={handleResend2faEmail} disabled={resendCountdown > 0}>
-                            {resendCountdown > 0 ? `Resend in ${resendCountdown}s` : 'Resend code'}
+                            {(resendCountdown > 0 ? i18n.t('Resend in {resendCountdown}s', { resendCountdown }) : i18n.t('Resend code'))}
                         </ClButton>
                     )}
 
                     {twoFactorMethod === 'totp' && (
                         <ClButton variant="ghost" fullWidth onClick={() => { setUsingBackupCode(b => !b); setCode(''); setError(''); }}>
-                            {usingBackupCode ? '← Use authenticator instead' : 'Use backup code'}
+                            {(usingBackupCode ? i18n.t('← Use authenticator instead') : i18n.t('Use backup code'))}
                         </ClButton>
                     )}
 
-                    <ClButton variant="ghost" fullWidth onClick={() => { setPending2faToken(null); switchView('login'); }}>← Cancel</ClButton>
+                    <ClButton variant="ghost" fullWidth onClick={() => { setPending2faToken(null); switchView('login'); }}>{i18n.t('← Cancel')}</ClButton>
                 </form>
             </Shell>
         );
@@ -1565,28 +1551,27 @@ const AuthScreen: React.FC = () => {
                     <div className="w-14 h-14 rounded-2xl bg-cl-lume/10 border border-cl-lume/20 flex items-center justify-center mx-auto mb-4">
                         <KeyRound className="w-7 h-7 text-cl-lume-text" />
                     </div>
-                    <h2 className="text-xl font-bold text-cl-text mb-1">Reset password</h2>
+                    <h2 className="text-xl font-bold text-cl-text mb-1">{i18n.t('Reset password')}</h2>
                     <p className="text-cl-faint text-sm leading-relaxed">
-                        Enter your account email — we'll send you a reset code.
-                    </p>
+                        {i18n.t('Enter your account email — we\'ll send you a reset code.')}</p>
                 </div>
                 {info && <div className="mb-4"><InfoBanner msg={info} /></div>}
                 {error && <div className="mb-4"><ErrorBanner msg={error} /></div>}
                 <form onSubmit={handleForgotSubmit} className="flex flex-col gap-3">
-                    <Field icon={<Mail size={15} />} placeholder="Email" value={email} onChange={setEmail} disabled={loading} autoFocus />
+                    <Field icon={<Mail size={15} />} placeholder={i18n.t('Email')} value={email} onChange={setEmail} disabled={loading} autoFocus />
                     {TURNSTILE_KEY && (
                         <div className="flex flex-col items-center gap-1.5">
                             <TurnstileFrame
                                 ref={forgotTurnstileRef}
                                 siteKey={TURNSTILE_KEY}
                                 onSuccess={(t) => { setForgotTurnstileToken(t); setTurnstileError(''); }}
-                                onError={() => { setForgotTurnstileToken(''); setTurnstileError("The human-check couldn't load. Check your connection (or an ad-blocker) and retry."); }}
+                                onError={() => { setForgotTurnstileToken(''); setTurnstileError(i18n.t('The human-check couldn\'t load. Check your connection (or an ad-blocker) and retry.')); }}
                                 onExpire={() => setForgotTurnstileToken('')}
                             />
                             {turnstileError && (
                                 <div className="text-xs text-amber-400 text-center">
                                     {turnstileError}{' '}
-                                    <button type="button" className="underline" onClick={() => { setTurnstileError(''); forgotTurnstileRef.current?.reset(); }}>Retry</button>
+                                    <button type="button" className="underline" onClick={() => { setTurnstileError(''); forgotTurnstileRef.current?.reset(); }}>{i18n.t('Retry')}</button>
                                 </div>
                             )}
                         </div>
@@ -1597,9 +1582,9 @@ const AuthScreen: React.FC = () => {
                         disabled={loading || !email || (TURNSTILE_KEY !== '' && !forgotTurnstileToken)}
                         loading={loading}
                     >
-                        {loading ? 'Sending…' : 'Send reset code'}
+                        {(loading ? i18n.t('Sending…') : i18n.t('Send reset code'))}
                     </ClButton>
-                    <ClButton variant="ghost" fullWidth onClick={() => switchView('login')}>← Back to sign in</ClButton>
+                    <ClButton variant="ghost" fullWidth onClick={() => switchView('login')}>{i18n.t('← Back to sign in')}</ClButton>
                 </form>
             </Shell>
         );
@@ -1613,18 +1598,18 @@ const AuthScreen: React.FC = () => {
                     <div className="w-14 h-14 rounded-2xl bg-cl-lume/10 border border-cl-lume/20 flex items-center justify-center mx-auto mb-4">
                         <Mail className="w-7 h-7 text-cl-lume-text" />
                     </div>
-                    <h2 className="text-xl font-bold text-cl-text mb-1">Check your email</h2>
+                    <h2 className="text-xl font-bold text-cl-text mb-1">{i18n.t('Check your email')}</h2>
                     <p className="text-cl-faint text-sm leading-relaxed">
-                        Enter the 6-digit code we sent to <strong className="text-cl-text">{email || 'your email'}</strong>.
+                        {i18n.t('Enter the 6-digit code we sent to')}{' '}<strong className="text-cl-text">{email || i18n.t('your email')}</strong>.
                     </p>
                 </div>
                 {error && <div className="mb-4"><ErrorBanner msg={error} /></div>}
                 <form onSubmit={handleResetCodeSubmit} className="flex flex-col gap-3">
                     <SlottedCodeInput value={code} onChange={setCode} disabled={loading} error={codeError} onAutoSubmit={submitResetEmailCode} />
                     <ClButton type="submit" fullWidth disabled={loading || code.length < 6} loading={loading}>
-                        {loading ? 'Verifying…' : 'Verify'}
+                        {(loading ? i18n.t('Verifying…') : i18n.t('Verify'))}
                     </ClButton>
-                    <ClButton variant="ghost" fullWidth onClick={() => switchView('forgot-password')}>← Resend code</ClButton>
+                    <ClButton variant="ghost" fullWidth onClick={() => switchView('forgot-password')}>{i18n.t('← Resend code')}</ClButton>
                 </form>
             </Shell>
         );
@@ -1636,11 +1621,9 @@ const AuthScreen: React.FC = () => {
                     <div className="w-14 h-14 rounded-2xl bg-cl-lume/10 border border-cl-lume/20 flex items-center justify-center mx-auto mb-4">
                         <ShieldCheck className="w-7 h-7 text-cl-lume-text" />
                     </div>
-                    <h2 className="text-xl font-bold text-cl-text mb-1">Two-factor verification</h2>
+                    <h2 className="text-xl font-bold text-cl-text mb-1">{i18n.t('Two-factor verification')}</h2>
                     <p className="text-cl-faint text-sm leading-relaxed">
-                        {reset2faMode === 'totp'
-                            ? 'Enter the 6-digit code from your authenticator app.'
-                            : 'Enter one of your backup codes.'}
+                        {(reset2faMode === 'totp' ? i18n.t('Enter the 6-digit code from your authenticator app.') : i18n.t('Enter one of your backup codes.'))}
                     </p>
                 </div>
                 {error && <div className="mb-4"><ErrorBanner msg={error} /></div>}
@@ -1648,7 +1631,7 @@ const AuthScreen: React.FC = () => {
                     {reset2faMode === 'backup' ? (
                         <Field
                             icon={<KeyRound size={15} />}
-                            placeholder="Backup code"
+                            placeholder={i18n.t('Backup code')}
                             value={reset2faCode}
                             onChange={setReset2faCode}
                             autoFocus
@@ -1660,21 +1643,19 @@ const AuthScreen: React.FC = () => {
                         {reset2faMode === 'totp' && (
                             <button type="button" onClick={() => { setReset2faMode('backup'); setReset2faCode(''); }}
                                 className="text-cl-lume-text hover:underline" style={{ background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600 }}>
-                                Use a backup code
-                            </button>
+                                {i18n.t('Use a backup code')}</button>
                         )}
                         {reset2faMode === 'backup' && (
                             <button type="button" onClick={() => { setReset2faMode('totp'); setReset2faCode(''); }}
                                 className="text-cl-lume-text hover:underline" style={{ background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600 }}>
-                                Use authenticator app
-                            </button>
+                                {i18n.t('Use authenticator app')}</button>
                         )}
                     </div>
                     <ClButton type="submit" fullWidth loading={loading}
                         disabled={loading || (reset2faMode === 'backup' ? reset2faCode.trim().length < 6 : reset2faCode.length !== 6)}>
-                        {loading ? 'Verifying…' : 'Continue'}
+                        {(loading ? i18n.t('Verifying…') : i18n.t('Continue'))}
                     </ClButton>
-                    <ClButton variant="ghost" fullWidth onClick={() => { setResetStep('code'); setReset2faCode(''); }}>← Back</ClButton>
+                    <ClButton variant="ghost" fullWidth onClick={() => { setResetStep('code'); setReset2faCode(''); }}>{i18n.t('← Back')}</ClButton>
                 </form>
             </Shell>
         );
@@ -1686,17 +1667,16 @@ const AuthScreen: React.FC = () => {
                     <div className="w-14 h-14 rounded-2xl bg-cl-lume/10 border border-cl-lume/20 flex items-center justify-center mx-auto mb-4">
                         <Lock className="w-7 h-7 text-cl-lume-text" />
                     </div>
-                    <h2 className="text-xl font-bold text-cl-text mb-1">New password</h2>
+                    <h2 className="text-xl font-bold text-cl-text mb-1">{i18n.t('New password')}</h2>
                     <p className="text-cl-faint text-sm leading-relaxed">
-                        Choose a strong password for your account.
-                    </p>
+                        {i18n.t('Choose a strong password for your account.')}</p>
                 </div>
                 {error && <div className="mb-4"><ErrorBanner msg={error} /></div>}
                 <form onSubmit={handleResetPasswordSubmit} className="flex flex-col gap-3">
                     <Field
                         icon={<Lock size={15} />}
                         type={showPassword ? 'text' : 'password'}
-                        placeholder="New password"
+                        placeholder={i18n.t('New password')}
                         value={newPassword}
                         onChange={setNewPassword}
                         disabled={loading}
@@ -1710,23 +1690,23 @@ const AuthScreen: React.FC = () => {
                     <Field
                         icon={<Lock size={15} />}
                         type={showPassword ? 'text' : 'password'}
-                        placeholder="Confirm new password"
+                        placeholder={i18n.t('Confirm new password')}
                         value={confirmPassword}
                         onChange={setConfirmPassword}
                         disabled={loading}
                     />
                     {confirmPassword && newPassword !== confirmPassword && (
-                        <p className="text-xs -mt-1" style={{ color: 'var(--cl-flash-text)' }}>Passwords do not match</p>
+                        <p className="text-xs -mt-1" style={{ color: 'var(--cl-flash-text)' }}>{i18n.t('Passwords do not match')}</p>
                     )}
                     <ClCheckbox
                         checked={resetLogoutOthers}
                         onChange={setResetLogoutOthers}
-                        label={<span className="text-[13px] text-cl-muted">Sign out all other devices</span>}
+                        label={<span className="text-[13px] text-cl-muted">{i18n.t('Sign out all other devices')}</span>}
                     />
                     <ClButton type="submit" fullWidth disabled={loading || !newPassword || newPassword !== confirmPassword} loading={loading}>
-                        {loading ? 'Resetting…' : 'Reset password'}
+                        {(loading ? i18n.t('Resetting…') : i18n.t('Reset password'))}
                     </ClButton>
-                    <ClButton variant="ghost" fullWidth onClick={() => setResetStep(resetRequires2fa ? '2fa' : 'code')}>← Back</ClButton>
+                    <ClButton variant="ghost" fullWidth onClick={() => setResetStep(resetRequires2fa ? '2fa' : 'code')}>{i18n.t('← Back')}</ClButton>
                 </form>
             </Shell>
         );
@@ -1741,20 +1721,20 @@ const AuthScreen: React.FC = () => {
                 {clipboardOffer && (
                     <div className="mb-4"><AttributionClipboardOffer found={clipboardOffer} onUse={acceptClipboardOffer} onDismiss={() => setClipboardOffer(null)} /></div>
                 )}
-                <h2 className="text-lg font-bold text-cl-text text-center mb-1">Create your account</h2>
-                <p className="text-cl-faint text-sm text-center mb-6">7-day free trial. No card required.</p>
+                <h2 className="text-lg font-bold text-cl-text text-center mb-1">{i18n.t('Create your account')}</h2>
+                <p className="text-cl-faint text-sm text-center mb-6">{i18n.t('7-day free trial. No card required.')}</p>
                 {error && <div className="mb-4"><ErrorBanner msg={error} /></div>}
                 {carriedInvite && (
                     <div className="mb-4"><InfoBanner msg="You were invited to a server. Once your account is ready, we'll ask if you'd like to join." /></div>
                 )}
                 <form onSubmit={handleRegisterSubmit} className="flex flex-col gap-3">
-                    <Field icon={<Mail size={15} />} placeholder="Email" value={email} onChange={setEmail} disabled={loading} />
-                    <DatePicker icon={<Calendar size={15} />} placeholder="Date of birth (MM/DD/YYYY)" ariaLabel="Date of birth" value={dob} onChange={setDob} disabled={loading} />
+                    <Field icon={<Mail size={15} />} placeholder={i18n.t('Email')} value={email} onChange={setEmail} disabled={loading} />
+                    <DatePicker icon={<Calendar size={15} />} placeholder={i18n.t('Date of birth (MM/DD/YYYY)')} ariaLabel={i18n.t('Date of birth')} value={dob} onChange={setDob} disabled={loading} />
                     <div>
                         <Field
                             icon={<Lock size={15} />}
                             type={showPassword ? 'text' : 'password'}
-                            placeholder="Password"
+                            placeholder={i18n.t('Password')}
                             value={password}
                             onChange={setPassword}
                             disabled={loading}
@@ -1769,7 +1749,7 @@ const AuthScreen: React.FC = () => {
                     <Field
                         icon={<Lock size={15} />}
                         type={showPassword ? 'text' : 'password'}
-                        placeholder="Confirm password"
+                        placeholder={i18n.t('Confirm password')}
                         value={confirmPassword}
                         onChange={setConfirmPassword}
                         disabled={loading}
@@ -1787,10 +1767,7 @@ const AuthScreen: React.FC = () => {
                     <div className="flex items-center gap-[11px]">
                         <ClCheckbox checked={tosAccepted} onChange={setTosAccepted} />
                         <span className="text-[13px] text-cl-muted leading-snug whitespace-nowrap">
-                            <span className="cursor-pointer select-none" onClick={() => setTosAccepted(!tosAccepted)}>I agree to the</span>{' '}
-                            <LegalLink href={LEGAL_TERMS_URL}>Terms</LegalLink> &amp;{' '}
-                            <LegalLink href={LEGAL_PRIVACY_URL}>Privacy Policy</LegalLink>.
-                        </span>
+                            {i18n.tx('<span>I agree to the</span> <legallink>Terms</legallink> & <legallink2>Privacy Policy</legallink2>.', undefined, { span: (chunks) => <span className="cursor-pointer select-none" onClick={() => setTosAccepted(!tosAccepted)}>{chunks}</span>, legallink: (chunks) => <LegalLink href={LEGAL_TERMS_URL}>{chunks}</LegalLink>, legallink2: (chunks) => <LegalLink href={LEGAL_PRIVACY_URL}>{chunks}</LegalLink> })}</span>
                     </div>
                     {TURNSTILE_KEY && (
                         <div className="flex flex-col items-center gap-1.5">
@@ -1798,13 +1775,13 @@ const AuthScreen: React.FC = () => {
                                 ref={regTurnstileRef}
                                 siteKey={TURNSTILE_KEY}
                                 onSuccess={(t) => { setRegTurnstileToken(t); setTurnstileError(''); }}
-                                onError={() => { setRegTurnstileToken(''); setTurnstileError("The human-check couldn't load. Check your connection (or an ad-blocker) and retry."); }}
+                                onError={() => { setRegTurnstileToken(''); setTurnstileError(i18n.t('The human-check couldn\'t load. Check your connection (or an ad-blocker) and retry.')); }}
                                 onExpire={() => setRegTurnstileToken('')}
                             />
                             {turnstileError && (
                                 <div className="text-xs text-amber-400 text-center">
                                     {turnstileError}{' '}
-                                    <button type="button" className="underline" onClick={() => { setTurnstileError(''); regTurnstileRef.current?.reset(); }}>Retry</button>
+                                    <button type="button" className="underline" onClick={() => { setTurnstileError(''); regTurnstileRef.current?.reset(); }}>{i18n.t('Retry')}</button>
                                 </div>
                             )}
                         </div>
@@ -1815,11 +1792,11 @@ const AuthScreen: React.FC = () => {
                         loading={loading}
                         disabled={loading || (TURNSTILE_KEY !== '' && !regTurnstileToken)}
                     >
-                        {loading ? 'Creating account…' : 'Create account'}
+                        {(loading ? i18n.t('Creating account…') : i18n.t('Create account'))}
                     </ClButton>
                     <div className="flex justify-center mt-2">
                         <button type="button" onClick={() => switchView('login')} className="text-[13px] text-cl-muted hover:text-cl-text transition-colors">
-                            Already have an account? <span className="text-cl-lume-text font-semibold">Sign in</span>
+                            {i18n.tx('Already have an account? <span>Sign in</span>', undefined, { span: (chunks) => <span className="text-cl-lume-text font-semibold">{chunks}</span> })}
                         </button>
                     </div>
                 </form>
@@ -1835,13 +1812,13 @@ const AuthScreen: React.FC = () => {
             {clipboardOffer && (
                 <div className="mb-4"><AttributionClipboardOffer found={clipboardOffer} onUse={acceptClipboardOffer} onDismiss={() => setClipboardOffer(null)} /></div>
             )}
-            <h2 className="text-lg font-bold text-cl-text text-center mb-1">Welcome back</h2>
-            <p className="text-cl-faint text-sm text-center mb-4">Sign in to your Cipherline account.</p>
+            <h2 className="text-lg font-bold text-cl-text text-center mb-1">{i18n.t('Welcome back')}</h2>
+            <p className="text-cl-faint text-sm text-center mb-4">{i18n.t('Sign in to your Cipherline account.')}</p>
             <ClSegment
                 className="mb-5"
                 options={[
-                    { value: 'password', label: 'Password' },
-                    { value: 'qr', label: 'Sign in with your phone' },
+                    { value: 'password', label: i18n.t('Password') },
+                    { value: 'qr', label: i18n.t('Sign in with your phone') },
                 ]}
                 value={loginMode}
                 onChange={setLoginMode}
@@ -1852,11 +1829,11 @@ const AuthScreen: React.FC = () => {
                 <QrSignInPanel />
             ) : (
                 <form onSubmit={handleLoginSubmit} className="flex flex-col gap-3">
-                    <Field icon={<Mail size={15} />} placeholder="Email" value={email} onChange={setEmail} disabled={loading} />
+                    <Field icon={<Mail size={15} />} placeholder={i18n.t('Email')} value={email} onChange={setEmail} disabled={loading} />
                     <Field
                         icon={<Lock size={15} />}
                         type={showPassword ? 'text' : 'password'}
-                        placeholder="Password"
+                        placeholder={i18n.t('Password')}
                         value={password}
                         onChange={setPassword}
                         disabled={loading}
@@ -1867,15 +1844,14 @@ const AuthScreen: React.FC = () => {
                         }
                     />
                     <ClButton type="submit" fullWidth loading={loading}>
-                        {loading ? 'Signing in…' : 'Sign in'}
+                        {(loading ? i18n.t('Signing in…') : i18n.t('Sign in'))}
                     </ClButton>
                     {/* Secondary actions as light text links — not heavy full-width buttons. */}
                     <div className="flex flex-col items-center gap-2.5 mt-2">
                         <button type="button" onClick={() => switchView('forgot-password')} className="text-[13px] text-cl-faint hover:text-cl-lume-text transition-colors">
-                            Forgot your password?
-                        </button>
+                            {i18n.t('Forgot your password?')}</button>
                         <button type="button" onClick={() => switchView('register')} className="text-[13px] text-cl-muted hover:text-cl-text transition-colors">
-                            Don't have an account? <span className="text-cl-lume-text font-semibold">Sign up</span>
+                            {i18n.tx('Don\'t have an account? <span>Sign up</span>', undefined, { span: (chunks) => <span className="text-cl-lume-text font-semibold">{chunks}</span> })}
                         </button>
                     </div>
                 </form>
@@ -1883,7 +1859,7 @@ const AuthScreen: React.FC = () => {
             {loginMode === 'qr' && (
                 <div className="flex flex-col items-center gap-2.5 mt-4">
                     <button type="button" onClick={() => switchView('register')} className="text-[13px] text-cl-muted hover:text-cl-text transition-colors">
-                        Don't have an account? <span className="text-cl-lume-text font-semibold">Sign up</span>
+                        {i18n.tx('Don\'t have an account? <span>Sign up</span>', undefined, { span: (chunks) => <span className="text-cl-lume-text font-semibold">{chunks}</span> })}
                     </button>
                 </div>
             )}

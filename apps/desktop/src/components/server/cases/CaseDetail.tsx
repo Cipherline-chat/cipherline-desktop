@@ -14,6 +14,7 @@ import {
     type CaseDetailData, type ModCase,
 } from './casesModel';
 import '../../../styles/mod-cases.css';
+import * as i18n from '../../../i18n';
 
 export interface CaseDetailProps {
     serverId: string;
@@ -68,7 +69,7 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({ serverId, token, caseNum
         setBusy(true);
         try {
             await axios.patch(apiUrl`/servers/${serverId}/cases/${caseNumber}`, { status }, { headers });
-            toast.push({ kind: 'success', message: status === 'revoked' ? `Case #${caseNumber} pardoned. It no longer counts.` : `Case #${caseNumber} closed.` });
+            toast.push({ kind: 'success', message: status === 'revoked' ? i18n.t('Case #{caseNumber} pardoned. It no longer counts.', { caseNumber }) : i18n.t('Case #{caseNumber} closed.', { caseNumber }) });
             onChanged();
             setNonce(n => n + 1);
         } catch (e) {
@@ -86,56 +87,56 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({ serverId, token, caseNum
     const cause = c ? causeLine(c) : null;
 
     return (
-        <ClModal open={!closing} onClose={handleClose} width={540} label={`Case #${caseNumber}`} cardClassName="dlg-card mc-detail-card">
+        <ClModal open={!closing} onClose={handleClose} width={540} label={i18n.t('Case #{caseNumber}', { caseNumber })} cardClassName="dlg-card mc-detail-card">
             <div className="mc-detail-head">
-                <h2 className="mc-detail-title">Case #{caseNumber}</h2>
+                <h2 className="mc-detail-title">{i18n.t('Case #{caseNumber}', { caseNumber })}</h2>
                 {c && <span className={`mc-tag is-${actionTone(c.action)}`}>{actionLabel(c)}</span>}
                 {c && <span className={`mc-st is-${status}`} data-testid="mc-detail-status">{STATUS_WORD[status]}</span>}
             </div>
             <DialogBody className="mc-detail-body">
-                {phase === 'loading' && <div className="mc-detail-note" role="status">Loading…</div>}
-                {phase === 'missing' && <div className="mc-detail-note" role="alert">That case no longer exists. Cases are removed a year after they end.</div>}
-                {phase === 'error' && <div className="mc-detail-note" role="alert">The case did not load. <button type="button" className="mk-link" onClick={() => setNonce(n => n + 1)}>Try again</button></div>}
+                {phase === 'loading' && <div className="mc-detail-note" role="status">{i18n.t('Loading…')}</div>}
+                {phase === 'missing' && <div className="mc-detail-note" role="alert">{i18n.t('That case no longer exists. Cases are removed a year after they end.')}</div>}
+                {phase === 'error' && <div className="mc-detail-note" role="alert">{i18n.t('The case did not load.')}{' '}<button type="button" className="mk-link" onClick={() => setNonce(n => n + 1)}>{i18n.t('Try again')}</button></div>}
                 {phase === 'ready' && c && (
                     <>
                         <dl className="mc-dl">
-                            <div><dt>Member</dt><dd>{memberName(c)}{c.target_discriminator != null && c.target_username ? <span className="mc-disc">#{c.target_discriminator}</span> : null}</dd></div>
-                            <div><dt>Done by</dt><dd>{caseActor(c)}</dd></div>
-                            <div className="is-wide"><dt>Reason</dt><dd className={c.reason ? undefined : 'is-none'} data-testid="mc-detail-reason">{reasonLine(c)}</dd></div>
-                            {c.duration_s ? <div><dt>Length</dt><dd>{durationLabel(c.duration_s)}</dd></div> : null}
-                            {c.expires_at ? <div><dt>{status === 'expired' ? 'Expired' : 'Ends'}</dt><dd>{when(c.expires_at)}</dd></div> : null}
-                            <div><dt>Opened</dt><dd>{when(c.created_at)}</dd></div>
-                            {c.ended_at ? <div><dt>Ended</dt><dd>{when(c.ended_at)}</dd></div> : null}
-                            {cause && <div className="is-wide"><dt>How it happened</dt><dd>{cause}{c.parent_case_number ? <> <button type="button" className="mk-link mc-link" onClick={() => onOpenCase(c.parent_case_number!)}>Open case #{c.parent_case_number}</button></> : null}</dd></div>}
+                            <div><dt>{i18n.t('Member')}</dt><dd>{memberName(c)}{c.target_discriminator != null && c.target_username ? <span className="mc-disc">#{c.target_discriminator}</span> : null}</dd></div>
+                            <div><dt>{i18n.t('Done by')}</dt><dd>{caseActor(c)}</dd></div>
+                            <div className="is-wide"><dt>{i18n.t('Reason')}</dt><dd className={c.reason ? undefined : 'is-none'} data-testid="mc-detail-reason">{reasonLine(c)}</dd></div>
+                            {c.duration_s ? <div><dt>{i18n.t('Length')}</dt><dd>{durationLabel(c.duration_s)}</dd></div> : null}
+                            {c.expires_at ? <div><dt>{(status === 'expired' ? i18n.t('Expired') : i18n.t('Ends'))}</dt><dd>{when(c.expires_at)}</dd></div> : null}
+                            <div><dt>{i18n.t('Opened')}</dt><dd>{when(c.created_at)}</dd></div>
+                            {c.ended_at ? <div><dt>{i18n.t('Ended')}</dt><dd>{when(c.ended_at)}</dd></div> : null}
+                            {cause && <div className="is-wide"><dt>{i18n.t('How it happened')}</dt><dd>{cause}{c.parent_case_number ? <> <button type="button" className="mk-link mc-link" onClick={() => onOpenCase(c.parent_case_number!)}>{i18n.t('Open case #{parent_case_number}', { parent_case_number: c.parent_case_number })}</button></> : null}</dd></div>}
                             {c.report && (
-                                <div className="is-wide"><dt>Report</dt><dd data-testid="mc-detail-report">{categoryLabel(c.report.category)} · {c.report.status}{when(c.report.created_at) ? ` · ${when(c.report.created_at)}` : ''}</dd></div>
+                                <div className="is-wide"><dt>{i18n.t('Report')}</dt><dd data-testid="mc-detail-report">{categoryLabel(c.report.category)} · {c.report.status}{when(c.report.created_at) ? ` · ${when(c.report.created_at)}` : ''}</dd></div>
                             )}
                         </dl>
                         {c.triggered_cases.length > 0 && (
-                            <section className="mc-sec" aria-label="Caused by this case">
-                                <h3 className="mc-sec-h">Led to</h3>
+                            <section className="mc-sec" aria-label={i18n.t('Caused by this case')}>
+                                <h3 className="mc-sec-h">{i18n.t('Led to')}</h3>
                                 <ul className="mc-links" data-testid="mc-triggered">{c.triggered_cases.map(t => <li key={t.case_number}><CaseLink c={t} onOpen={onOpenCase} /></li>)}</ul>
                             </section>
                         )}
-                        <p className="mc-public">The reason is public: {memberName(c)} can see it. Cases keep no private notes and no evidence.</p>
-                        {c.action === 'warn' && c.status === 'open' && !pardon && <p className="mc-public">Pardoning a warning needs the Time out members permission.</p>}
+                        <p className="mc-public">{i18n.t('The reason is public: {memberName} can see it. Cases keep no private notes and no evidence.', { memberName: memberName(c) })}</p>
+                        {c.action === 'warn' && c.status === 'open' && !pardon && <p className="mc-public">{i18n.t('Pardoning a warning needs the Time out members permission.')}</p>}
                     </>
                 )}
             </DialogBody>
-            <DialogFooter hint={close ? "Closing doesn't lift a timeout or ban." : pardon ? 'A pardoned warning stops counting.' : undefined}>
-                <ClButton variant="ghost" size="sm" onClick={handleClose}>Close window</ClButton>
-                {pardon && <ClButton variant="primary" size="sm" loading={busy} onClick={() => setConfirmPardon(true)}>Pardon warning</ClButton>}
-                {close && <ClButton variant="primary" size="sm" loading={busy} onClick={() => void patch('closed')}>Close case</ClButton>}
+            <DialogFooter hint={close ? i18n.t('Closing doesn\'t lift a timeout or ban.') : pardon ? i18n.t('A pardoned warning stops counting.') : undefined}>
+                <ClButton variant="ghost" size="sm" onClick={handleClose}>{i18n.t('Close window')}</ClButton>
+                {pardon && <ClButton variant="primary" size="sm" loading={busy} onClick={() => setConfirmPardon(true)}>{i18n.t('Pardon warning')}</ClButton>}
+                {close && <ClButton variant="primary" size="sm" loading={busy} onClick={() => void patch('closed')}>{i18n.t('Close case')}</ClButton>}
             </DialogFooter>
-            <button type="button" className="mk-iconbtn mc-x" aria-label="Close" onClick={handleClose}><X size={16} /></button>
+            <button type="button" className="mk-iconbtn mc-x" aria-label={i18n.t('Close')} onClick={handleClose}><X size={16} /></button>
             <ClConfirm
                 open={confirmPardon}
                 onClose={() => setConfirmPardon(false)}
                 onConfirm={() => void patch('revoked')}
                 loading={busy}
-                title={`Pardon case #${caseNumber}?`}
-                message="It stops counting toward the warn ladder right away. An automatic timeout or ban it already caused stays until you lift it."
-                confirmLabel="Pardon"
+                title={i18n.t('Pardon case #{caseNumber}?', { caseNumber })}
+                message={i18n.t('It stops counting toward the warn ladder right away. An automatic timeout or ban it already caused stays until you lift it.')}
+                confirmLabel={i18n.t('Pardon')}
             />
         </ClModal>
     );

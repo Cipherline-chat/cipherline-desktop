@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import axios from 'axios';
 import { Zap, ShieldAlert, Plus } from 'lucide-react';
 import { fromApiDoc, isAutomationV2, storedForm, type AnyAutomationDoc, type AutomationDoc, type AutomationDocV2 } from '@cipherline/shared';
-import { ClButton, ClConfirm, ClModal, ClSegment } from '../../cl';
+import { ClButton, ClConfirm, ClSegment } from '../../cl';
 import { useToast } from '../../../contexts/ToastContext';
 import { apiUrl } from '../../../utils/apiPath';
 import { AUTOMATION_PAUSED_EVENT, MOD_INBOX_EVENT } from '../../../utils/modEvents';
@@ -23,16 +23,14 @@ import type { BuilderCtx, SaveResult } from './automationBuilder/types';
 import { MessagesPanel } from './messages/MessagesPanel';
 import { hasCardDraft } from './messages/cardHandoff';
 import { useUnsavedGuardAction } from '../../../hooks/useUnsavedChangesGuard';
-import { CardBuilder } from './messages/CardBuilder';
-import { draftsKey, parseSaved, serializeSaved, upsertSaved } from './messages/messagesModel';
+import { NewScheduledDialog } from './messages/NewScheduledDialog';
 import { formatInZone, deviceZone, scheduledChoiceLabel, toItems } from './scheduleModel';
 import { defaultSourceStore, listScheduled, parseSource, sourceKey, type SourceStore } from '../../../utils/scheduledMessages';
 import { loadServerTemplate, saveServerTemplate } from '../../../utils/serverTemplatesIo';
-import { secureLocalStore } from '../../../utils/secureLocalStore';
-import { blankCard } from '../../messageCard/infoCardModel';
 import '../../../styles/mod-kit.css';
 import '../../../styles/mod-community.css';
 import '../../../styles/mod-automations-builder.css';
+import * as i18n from '../../../i18n';
 
 export interface AutomationsTabProps {
     server: ServerRef;
@@ -46,12 +44,12 @@ export interface AutomationsTabProps {
 }
 
 type Tab = 'recipes' | 'yours' | 'messages' | 'activity';
-const TABS: Array<{ value: Tab; label: string }> = [{ value: 'recipes', label: 'Recipes' }, { value: 'yours', label: 'Yours' }, { value: 'messages', label: 'Messages' }, { value: 'activity', label: 'Run log' }];
+const TABS: Array<{ value: Tab; label: string }> = [{ value: 'recipes', get label() { return i18n.t('Recipes'); } }, { value: 'yours', get label() { return i18n.t('Yours'); } }, { value: 'messages', get label() { return i18n.t('Messages'); } }, { value: 'activity', get label() { return i18n.t('Run log'); } }];
 type Phase = 'loading' | 'ready' | 'error' | 'forbidden' | 'pending';
 interface Editing { row: AutomationRowView | null; doc: AnyAutomationDoc }
 
 const HELP = {
-    title: 'How automations work',
+    get title() { return i18n.t('How automations work'); },
     lines: [
         "Automations run on Cipherline's servers and only look at facts like joins, roles, warnings and reports. They never read messages.",
         'A recipe is ready to turn on. Anything you build yourself starts as Test only for 24 hours: it records what it would do and changes nothing. Look at the Run log, then turn it on.',
@@ -89,7 +87,7 @@ export const AutomationsTab: React.FC<AutomationsTabProps> = ({ server, token, u
     const [newSched, setNewSched] = useState<{ resolve: (id: string | null) => void } | null>(null);
     const ctx: BuilderCtx = useMemo(() => {
         const all = roles ?? [];
-        const chName = (id: string) => { const c = (channels ?? []).find(x => x.channel_id === id); return c ? `#${c.name}` : 'a deleted channel'; };
+        const chName = (id: string) => { const c = (channels ?? []).find(x => x.channel_id === id); return c ? `#${c.name}` : i18n.t('a deleted channel'); };
         return {
             serverName: server.name, names, grantable: grantableRoles(all), anyRole: all.filter(r => !r.is_everyone).sort((a, b) => b.position - a.position), allRoles: all, channels: channels ?? [],
             templates: { save: (kind, text) => saveServerTemplate(serverId, kind, text), load: (id, kind) => loadServerTemplate(serverId, id, kind) },
@@ -111,7 +109,7 @@ export const AutomationsTab: React.FC<AutomationsTabProps> = ({ server, token, u
             members: token ? {
                 list: async () => {
                     const r = await axios.get<Array<{ user_id: string; username?: string | null; nickname?: string | null }>>(apiUrl`/servers/${serverId}/members`, { headers: { Authorization: `Bearer ${token}` } });
-                    return (Array.isArray(r.data) ? r.data : []).map(m => ({ user_id: m.user_id, label: m.nickname || m.username || 'A member' }));
+                    return (Array.isArray(r.data) ? r.data : []).map(m => ({ user_id: m.user_id, label: m.nickname || m.username || i18n.t('A member') }));
                 },
             } : undefined,
         };
@@ -201,7 +199,7 @@ export const AutomationsTab: React.FC<AutomationsTabProps> = ({ server, token, u
         try {
             if (row) await axios.put(apiUrl`/servers/${serverId}/automations/${row.id}`, { automation: body, expected_version: row.version }, { headers });
             else await axios.post(apiUrl`/servers/${serverId}/automations`, createBody(body), { headers });
-            toast.push({ kind: 'success', message: row ? `Saved ${doc.name}.` : `Added ${doc.name}.${doc.mode === 'test' ? ' It is in Test only, so it changes nothing yet.' : ''}` });
+            toast.push({ kind: 'success', message: row ? i18n.t('Saved {docName}.', { docName: doc.name }) : (doc.mode === 'test' ? i18n.t('Added {docName}. It is in Test only, so it changes nothing yet.', { docName: doc.name }) : i18n.t('Added {docName}.', { docName: doc.name })) });
             await loadList(true);
             setEditing(null); setTab('yours');
             return { ok: true };
@@ -210,8 +208,8 @@ export const AutomationsTab: React.FC<AutomationsTabProps> = ({ server, token, u
             if (err.kind === 'stale' || err.kind === 'not_found') {
                 const fresh = await loadList(true);
                 const again = row ? fresh?.find(r => r.id === row.id) ?? null : null;
-                if (row && again) { setEditing(cur => (cur ? { ...cur, row: again } : cur)); return { ok: false, message: 'Another moderator changed this first. The list has been refreshed and your changes are still here. Check them, then save again.', problems: [] }; }
-                if (row) { setEditing(null); toast.push({ kind: 'error', message: 'That automation no longer exists. The list has been refreshed.' }); return { ok: false, message: err.message, problems: [] }; }
+                if (row && again) { setEditing(cur => (cur ? { ...cur, row: again } : cur)); return { ok: false, message: i18n.t('Another moderator changed this first. The list has been refreshed and your changes are still here. Check them, then save again.'), problems: [] }; }
+                if (row) { setEditing(null); toast.push({ kind: 'error', message: i18n.t('That automation no longer exists. The list has been refreshed.') }); return { ok: false, message: err.message, problems: [] }; }
             }
             return { ok: false, message: err.message, problems: problemsFromError(e, doc) };
         }
@@ -220,7 +218,7 @@ export const AutomationsTab: React.FC<AutomationsTabProps> = ({ server, token, u
     const addRecipe = useCallback(async (doc: AutomationDoc, recipe: Recipe, mode: 'on' | 'test'): Promise<SaveResult> => {
         try {
             await axios.post(apiUrl`/servers/${serverId}/automations`, createBody(doc), { headers });
-            toast.push({ kind: 'success', message: mode === 'on' ? `${recipe.title} is on.` : `Added ${recipe.title.toLowerCase()} as Test only. It changes nothing until you turn it on.` });
+            toast.push({ kind: 'success', message: mode === 'on' ? i18n.t('{recipeTitle} is on.', { recipeTitle: recipe.title }) : i18n.t('Added {recipeTitle} as Test only. It changes nothing until you turn it on.', { recipeTitle: recipe.title.toLowerCase() }) });
             await loadList(true);
             return { ok: true };
         } catch (e) {
@@ -254,7 +252,7 @@ export const AutomationsTab: React.FC<AutomationsTabProps> = ({ server, token, u
         onTurnOn: row => void run(row, () => axios.put(url(row), setModeBody(row, 'on'), { headers }), `${row.name} is on. It now makes real changes.`),
         onBackToTest: row => void run(row, () => axios.put(url(row), setModeBody(row, 'test'), { headers }), `${row.name} is back to Test only. It changes nothing.`),
         onEdit: row => { setEditing({ row, doc: row.automation }); setTab('yours'); },
-        onDuplicate: row => void run(row, () => axios.post(apiUrl`/servers/${serverId}/automations`, createBody(duplicateDoc(row.automation)), { headers }), `Copied ${row.name}. The copy starts as Test only.`),
+        onDuplicate: row => void run(row, () => axios.post(apiUrl`/servers/${serverId}/automations`, createBody(duplicateDoc(row.automation)), { headers }), i18n.t('Copied {rowName}. The copy starts as Test only.', { rowName: row.name })),
         onDelete: row => setConfirmDel(row),
         onSeeActivity: row => { setPresetAutomation(row.id); setTab('activity'); },
     };
@@ -265,7 +263,7 @@ export const AutomationsTab: React.FC<AutomationsTabProps> = ({ server, token, u
         setDeleting(true);
         try {
             await axios.delete(url(row), { headers });
-            toast.push({ kind: 'success', message: `Deleted ${row.name}.` });
+            toast.push({ kind: 'success', message: i18n.t('Deleted {rowName}.', { rowName: row.name }) });
             setConfirmDel(null);
             await loadList(true);
         } catch (e) { fail(row.id, e); setConfirmDel(null); }
@@ -281,16 +279,16 @@ export const AutomationsTab: React.FC<AutomationsTabProps> = ({ server, token, u
 
     return (
         <div className="mcm" data-testid="mcm-automations">
-            <PageHeader title="Automations" subtitle={readOnly && canView ? 'What runs this server for you, and what it did.' : 'Recipes that run your server for you. Pick one, answer a question or two, done.'} actions={<HelpButton title={HELP.title} lines={HELP.lines} />} />
+            <PageHeader title={i18n.t('Automations')} subtitle={readOnly && canView ? i18n.t('What runs this server for you, and what it did.') : i18n.t('Recipes that run your server for you. Pick one, answer a question or two, done.')} actions={<HelpButton title={HELP.title} lines={HELP.lines} />} />
             <ClSegment<Tab> options={tabs} value={view} onChange={go} />
 
-            {phase === 'forbidden' && <StateBox role="alert" testId="mcm-forbidden" icon={<ShieldAlert size={20} aria-hidden="true" />} title="Automations are for people who manage or moderate this server." body="Ask an owner or an administrator if you need to see them." />}
-            {ready && readOnly && !showBuilder && <KitNote tone="info"><span data-testid="mcm-viewonly">{VIEW_ONLY_NOTE}</span></KitNote>}
-            {phase === 'pending' && view !== 'messages' && <StateBox testId="mcm-pending" icon={<Zap size={20} aria-hidden="true" />} title="Automations aren't switched on for this server yet." body="Nothing here can be saved until the server is updated. Everything else keeps working." />}
-            {phase === 'error' && view !== 'messages' && <StateBox role="alert" testId="mcm-error" icon={<ShieldAlert size={20} aria-hidden="true" />} title="Automations did not load." action={<ClButton size="sm" variant="ghost" onClick={() => void loadList(false)}>Try again</ClButton>} />}
+            {phase === 'forbidden' && <StateBox role="alert" testId="mcm-forbidden" icon={<ShieldAlert size={20} aria-hidden="true" />} title={i18n.t('Automations are for people who manage or moderate this server.')} body={i18n.t('Ask an owner or an administrator if you need to see them.')} />}
+            {ready && readOnly && !showBuilder && <KitNote tone="info"><span data-testid="mcm-viewonly">{i18n.tDynamic(VIEW_ONLY_NOTE)}</span></KitNote>}
+            {phase === 'pending' && view !== 'messages' && <StateBox testId="mcm-pending" icon={<Zap size={20} aria-hidden="true" />} title={i18n.t('Automations aren\'t switched on for this server yet.')} body={i18n.t('Nothing here can be saved until the server is updated. Everything else keeps working.')} />}
+            {phase === 'error' && view !== 'messages' && <StateBox role="alert" testId="mcm-error" icon={<ShieldAlert size={20} aria-hidden="true" />} title={i18n.t('Automations did not load.')} action={<ClButton size="sm" variant="ghost" onClick={() => void loadList(false)}>{i18n.t('Try again')}</ClButton>} />}
             {phase === 'loading' && view !== 'messages' && <Skel />}
 
-            {ready && lookupError && <KitNote tone="caution" action={<button type="button" className="mk-link is-strong" onClick={() => void reloadLookup()}>Retry</button>}>Roles and channels did not load, so names may show as "a deleted role".</KitNote>}
+            {ready && lookupError && <KitNote tone="caution" action={<button type="button" className="mk-link is-strong" onClick={() => void reloadLookup()}>{i18n.t('Retry')}</button>}>{i18n.t('Roles and channels did not load, so names may show as "a deleted role".')}</KitNote>}
 
             {showBuilder && editing && (
                 readOnly
@@ -300,16 +298,16 @@ export const AutomationsTab: React.FC<AutomationsTabProps> = ({ server, token, u
 
             {ready && view === 'recipes' && !showBuilder && (
                 <>
-                    <KitNote tone="info">Pick a recipe and turn it on. Want to see it first? Choose <strong>Check first</strong>, or add it as <strong>Test only</strong> and look at the Run log.</KitNote>
+                    <KitNote tone="info">{i18n.tx('Pick a recipe and turn it on. Want to see it first? Choose <strong>Check first</strong>, or add it as <strong2>Test only</strong2> and look at the Run log.', undefined, { strong: (chunks) => <strong>{chunks}</strong>, strong2: (chunks) => <strong>{chunks}</strong> })}</KitNote>
                     <RecipeGallery rows={rows} ctx={ctx} atCap={atCap} onAdd={addRecipe} onSimulate={doc => simulate(doc)} onSeeYours={() => go('yours')} onBuild={startBuilder} />
-                    {atCap && <p className="mcm-count">This server has the most automations it can have. Delete one to add another.</p>}
+                    {atCap && <p className="mcm-count">{i18n.t('This server has the most automations it can have. Delete one to add another.')}</p>}
                 </>
             )}
 
             {ready && view === 'yours' && !showBuilder && readOnly && (
                 <>
-                    {rows.length === 0 && <StateBox testId="mcm-yours-empty" icon={<Zap size={20} aria-hidden="true" />} title="No automations yet." body="When someone who manages the server adds one, it shows up here." />}
-                    {rows.length > 0 && testing > 0 && <KitNote tone="info">{testing === 1 ? 'One is in Test only, so it changes nothing yet.' : `${testing} are in Test only, so they change nothing yet.`}</KitNote>}
+                    {rows.length === 0 && <StateBox testId="mcm-yours-empty" icon={<Zap size={20} aria-hidden="true" />} title={i18n.t('No automations yet.')} body={i18n.t('When someone who manages the server adds one, it shows up here.')} />}
+                    {rows.length > 0 && testing > 0 && <KitNote tone="info">{i18n.t('{testing, plural, one {One is in Test only, so it changes nothing yet.} other {# are in Test only, so they change nothing yet.}}', { testing })}</KitNote>}
                     {rows.length > 0 && <YoursList readOnly rows={rows} names={names} busy={busy} rowErr={rowErr} a={actions} />}
                 </>
             )}
@@ -317,11 +315,11 @@ export const AutomationsTab: React.FC<AutomationsTabProps> = ({ server, token, u
             {ready && view === 'yours' && !showBuilder && !readOnly && (
                 <>
                     {rows.length === 0 && (
-                        <StateBox testId="mcm-yours-empty" icon={<Zap size={20} aria-hidden="true" />} title="No automations yet." body="Turn on a recipe and it shows up here."
-                            action={<span className="mab-empty-actions"><ClButton size="sm" variant="ghost" onClick={() => go('recipes')}>See the recipes</ClButton><ClButton size="sm" variant="ghost" onClick={startBuilder}>Build your own</ClButton></span>} />
+                        <StateBox testId="mcm-yours-empty" icon={<Zap size={20} aria-hidden="true" />} title={i18n.t('No automations yet.')} body={i18n.t('Turn on a recipe and it shows up here.')}
+                            action={<span className="mab-empty-actions"><ClButton size="sm" variant="ghost" onClick={() => go('recipes')}>{i18n.t('See the recipes')}</ClButton><ClButton size="sm" variant="ghost" onClick={startBuilder}>{i18n.t('Build your own')}</ClButton></span>} />
                     )}
-                    {rows.length > 0 && testing > 0 && <KitNote tone="caution">{testing} {testing === 1 ? 'is' : 'are'} in Test only. Check the Run log, then choose Turn on.</KitNote>}
-                    {rows.length > 0 && <div className="mab-listhead"><span className="mcm-count">{used ? `${used.total} of ${used.limit} automations used.` : ''}</span><ClButton size="sm" variant="ghost" disabled={atCap} onClick={startBuilder}><Plus size={13} aria-hidden="true" /> Build your own</ClButton></div>}
+                    {rows.length > 0 && testing > 0 && <KitNote tone="caution">{i18n.t('{testing, plural, one {# is in Test only. Check the Run log, then choose Turn on.} other {# are in Test only. Check the Run log, then choose Turn on.}}', { testing })}</KitNote>}
+                    {rows.length > 0 && <div className="mab-listhead"><span className="mcm-count">{(used ? i18n.t('{total} of {limit} automations used.', { total: used.total, limit: used.limit }) : '')}</span><ClButton size="sm" variant="ghost" disabled={atCap} onClick={startBuilder}><Plus size={13} aria-hidden="true" /> {' '}{i18n.t('Build your own')}</ClButton></div>}
                     {rows.length > 0 && <YoursList rows={rows} names={names} busy={busy} rowErr={rowErr} a={actions} />}
                 </>
             )}
@@ -334,27 +332,11 @@ export const AutomationsTab: React.FC<AutomationsTabProps> = ({ server, token, u
                 <RunLog key={presetAutomation ?? 'all'} serverId={serverId} token={token} rows={rows} presetAutomation={presetAutomation} refreshKey={runsKey} onOpenAudit={onOpenAudit} />
             )}
 
-            {newSched && (
-                <ClModal open onClose={() => closeNewSched(null)} width={980} label="Write a message to schedule">
-                    <div className="mab-newsched" data-testid="mab-new-scheduled">
-                        <CardBuilder server={server} token={token} userId={userId} channels={channels ?? []} initial={null} startDraft={blankCard()}
-                            onSave={card => {
-                                if (!userId) return false;
-                                try {
-                                    const r = upsertSaved(parseSaved(secureLocalStore.getItem(draftsKey(userId))), card);
-                                    if (r.full) return false;
-                                    secureLocalStore.setItem(draftsKey(userId), serializeSaved(r.list));
-                                    return true;
-                                } catch { return false; }
-                            }}
-                            onClose={() => closeNewSched(null)} onScheduled={id => closeNewSched(id ?? null)} />
-                    </div>
-                </ClModal>
-            )}
+            {newSched && <NewScheduledDialog server={server} token={token} userId={userId} channels={channels ?? []} onClose={closeNewSched} />}
 
             <ClConfirm
                 open={confirmDel !== null} danger loading={deleting} onClose={() => setConfirmDel(null)} onConfirm={() => void remove()}
-                title={`Delete ${confirmDel?.name ?? 'this automation'}?`} message="It stops running right away. Past runs stay in the run log until they expire." confirmLabel="Delete automation"
+                title={i18n.t('Delete {count}?', { count: confirmDel?.name ?? 'this automation' })} message={i18n.t('It stops running right away. Past runs stay in the run log until they expire.')} confirmLabel={i18n.t('Delete automation')}
             />
         </div>
     );

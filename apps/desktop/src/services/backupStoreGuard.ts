@@ -15,15 +15,16 @@
  */
 import secureLocalStore from '../utils/secureLocalStore';
 import { recordBackupDiag } from '../utils/backupDiagnostics';
+import { msg, tDynamic } from '../i18n';
 
 export type BackupStoreBlock = 'locked' | 'unread' | 'not-ready';
 
 export const BACKUP_STORE_UNREADABLE_MESSAGE =
-    'Your data on this device couldn’t be read, so backing up now could overwrite a good backup with an empty one. Restart Cipherline and try again.';
+    msg('Your data on this device couldn’t be read, so backing up now could overwrite a good backup with an empty one. Restart Cipherline and try again.');
 
 /** What to tell the user about a block (one message for every kind: restart and try again). */
 export function backupStoreBlockMessage(_block?: BackupStoreBlock): string {
-    return BACKUP_STORE_UNREADABLE_MESSAGE;
+    return tDynamic(BACKUP_STORE_UNREADABLE_MESSAGE);
 }
 
 export class BackupStoreUnreadableError extends Error {

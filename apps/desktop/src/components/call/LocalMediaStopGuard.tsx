@@ -35,6 +35,7 @@ import {
     classifyCameraStop, classifyShareEnd, cameraStopNotice, userCameraActionRecent, deliberateShareChangeRecent,
     UNPUBLISH_SETTLE_MS,
 } from '../../utils/mediaSelfStop';
+import * as i18n from '../../i18n';
 
 type Kind = 'camera' | 'share';
 
@@ -101,7 +102,7 @@ export const LocalMediaStopGuard: React.FC = () => {
             });
             // The same cue a press plays (SidebarConference.toggleCamera), for the stop nobody pressed.
             playSound(cameraStopCue(), prefsRef.current.prefs);
-            toastRef.current.push({ kind: 'warning', title: 'Camera off', message: cameraStopNotice(reason), durationMs: 8000 });
+            toastRef.current.push({ kind: 'warning', title: i18n.t('Camera off'), message: cameraStopNotice(reason), durationMs: 8000 });
         };
 
         const isLocal = (p?: Participant) => !p || p === lp || p.identity === lp.identity;

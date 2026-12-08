@@ -9,6 +9,7 @@
  */
 import type { RuleDef } from '@cipherline/shared';
 import { presetOfRule, suggestedPresetsForLevel } from './rulePresets';
+import { t } from '../../i18n';
 
 /** Where "turn it off for good" is remembered, per account and server. Classified in services/backupRegistry.ts (a per-device nuisance flag). */
 export const slurPromptDismissKey = (userId: string, serverId: string): string => `cipherline_slur_prompt_dismissed_${userId}_${serverId}`;
@@ -28,7 +29,7 @@ export function slurFilterRecommended(level: string | null | undefined, doc: { r
 
 export const SLUR_PROMPT = {
     id: 'slur-filter',
-    title: 'Recommended: turn on the slur filter',
+    get title() { return t('Recommended: turn on the slur filter'); },
     cause: 'Your protection level suggests it, but no rule turns it on yet. One click opens Rules & filters with it selected; you press Save.',
     fix: 'Turn on',
     dismiss: 'Not now',

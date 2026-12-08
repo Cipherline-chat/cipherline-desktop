@@ -12,6 +12,7 @@ import {
     type AttachmentRetention, type MessageRetention, type StoragePolicy,
 } from '../../../hooks/useRetentionPolicy';
 import { RECOMMENDED_RETENTION, type DeviceRetentionChoice } from '../../../utils/deviceStorageSetup';
+import * as i18n from '../../../i18n';
 
 export type Lane = 'dm' | 'group' | 'server';
 export const LANES: readonly Lane[] = ['dm', 'group', 'server'];
@@ -28,7 +29,7 @@ export const FILE_WINDOWS: readonly AttachmentRetention[] = ['24h', '1wk', '1mo'
 
 /** Ruler stops: 0 = Today, then 24h, 1 wk, 1 mo, 3 mo, 6 mo, 1 yr, 7 = forever. */
 export const RULER_STOPS = 7;
-export const RULER_LABELS: readonly string[] = ['Today', '24h', '1 wk', '1 mo', '3 mo', '6 mo', '1 yr', '∞'];
+export const RULER_LABELS: readonly string[] = [i18n.msg('Today'), i18n.msg('24h'), i18n.msg('1 wk'), i18n.msg('1 mo'), i18n.msg('3 mo'), i18n.msg('6 mo'), i18n.msg('1 yr'), i18n.msg('∞')];
 
 const POS: Record<AttachmentRetention, number> = { '24h': 1, '1wk': 2, '1mo': 3, '3mo': 4, '6mo': 5, '1y': 6, never: 7 };
 
@@ -121,7 +122,7 @@ export type PresetId = 'rec' | 'all' | 'less';
 export type PresetState = PresetId | 'custom';
 export const PRESET_IDS: readonly PresetId[] = ['rec', 'all', 'less'];
 export const PRESET_LABELS: Record<PresetState, string> = {
-    rec: 'Recommended', all: 'Keep everything', less: 'Keep less', custom: 'Custom',
+    get rec() { return i18n.t('Recommended'); }, get all() { return i18n.t('Keep everything'); }, get less() { return i18n.t('Keep less'); }, get custom() { return i18n.t('Custom'); },
 };
 
 export function choiceToRetention(c: DeviceRetentionChoice): Retention {

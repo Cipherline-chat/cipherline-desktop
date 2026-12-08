@@ -29,6 +29,7 @@ import {
     approvePendingDevice, codeForRequest, denyPendingDevice, describeApprovalError, formatCountdown,
     networkHint, platformLabel, secondsUntil, type ApprovalOutcome, type PendingDeviceRequest,
 } from '../utils/deviceApproval';
+import * as i18n from '../i18n';
 
 interface Props {
     request: PendingDeviceRequest;
@@ -88,17 +89,17 @@ export const DeviceApprovalModal: React.FC<Props> = ({ request, onClose, onResol
                 const n = mismatches + 1;
                 setMismatches(n);
                 setError(n >= 3
-                    ? "That still doesn't match. If you're reading the code correctly off the new device, deny this request."
-                    : "That doesn't match the code on the new device. Check the digits and try again.");
+                    ? i18n.t('That still doesn\'t match. If you\'re reading the code correctly off the new device, deny this request.')
+                    : i18n.t('That doesn\'t match the code on the new device. Check the digits and try again.'));
                 flashCodeError();
                 return;
             }
             await approvePendingDevice(ctx, request, derived);
-            toast.push({ kind: 'success', title: 'Device approved', message: `${request.device_name} can now use your account.` });
+            toast.push({ kind: 'success', title: i18n.t('Device approved'), message: i18n.t('{device_name} can now use your account.', { device_name: request.device_name }) });
             onResolved(request.device_id, 'approved');
         } catch (e) {
             const d = describeApprovalError(e);
-            setError(d.attemptsLeft != null ? `${d.message} ${d.attemptsLeft} ${d.attemptsLeft === 1 ? 'try' : 'tries'} left.` : d.message);
+            setError(d.attemptsLeft != null ? i18n.t('{attemptsLeft, plural, one {{message} # try left.} other {{message} # tries left.}}', { message: d.message, attemptsLeft: d.attemptsLeft }) : d.message);
             if (d.kind === 'locked') onResolved(request.device_id, 'denied');
             else if (d.kind === 'expired') onResolved(request.device_id, 'expired');
             else if (d.kind === 'code_mismatch') flashCodeError();
@@ -115,7 +116,7 @@ export const DeviceApprovalModal: React.FC<Props> = ({ request, onClose, onResol
             if (notMe) {
                 onNotMe(request);
             } else {
-                toast.push({ kind: 'info', title: 'Request denied', message: `${request.device_name} was signed out.` });
+                toast.push({ kind: 'info', title: i18n.t('Request denied'), message: i18n.t('{device_name} was signed out.', { device_name: request.device_name }) });
                 onResolved(request.device_id, 'denied');
             }
         } catch (e) {
@@ -128,41 +129,39 @@ export const DeviceApprovalModal: React.FC<Props> = ({ request, onClose, onResol
     };
 
     return (
-        <ClModal open onClose={busy ? () => undefined : onClose} width={520} label="Approve new device" closeOnOverlay={false} cardClassName="dlg-card">
+        <ClModal open onClose={busy ? () => undefined : onClose} width={520} label={i18n.t('Approve new device')} closeOnOverlay={false} cardClassName="dlg-card">
             <DialogHeader
                 icon={<PlatformIcon platform={request.platform} />}
-                title="A new device wants to join"
-                subtitle="Only approve it if you started this sign-in just now."
+                title={i18n.t('A new device wants to join')}
+                subtitle={i18n.t('Only approve it if you started this sign-in just now.')}
             />
             <DialogForm onSubmit={() => { void handleApprove(); }}>
                 <DialogBody className="dlg-body--scroll">
                     <DialogStack>
                         <dl className="dlg-kv">
-                            <dt>Device</dt>
+                            <dt>{i18n.t('Device')}</dt>
                             <dd>{request.device_name}</dd>
-                            <dt>Platform</dt>
+                            <dt>{i18n.t('Platform')}</dt>
                             <dd>{platformLabel(request.platform)}</dd>
                             {net && (<>
-                                <dt>Network</dt>
+                                <dt>{i18n.t('Network')}</dt>
                                 <dd>{net}</dd>
                             </>)}
-                            <dt>Expires</dt>
+                            <dt>{i18n.t('Expires')}</dt>
                             <dd style={expired ? { color: 'var(--cl-flash-text)' } : undefined}>
                                 <Clock size={12} style={{ display: 'inline', marginRight: 4, verticalAlign: '-1px' }} />
-                                {resetScheduled ? 'in about a day (reset requested)' : expired ? 'expired' : formatCountdown(remaining ?? 0)}
+                                {resetScheduled ? i18n.t('in about a day (reset requested)') : expired ? 'expired' : formatCountdown(remaining ?? 0)}
                             </dd>
                         </dl>
 
                         {resetScheduled && (
                             <DialogNote tone="warn" icon={<AlertTriangle size={15} aria-hidden />}>
-                                This device asked to <b>reset your devices</b> — it says it can't reach any of them. If you can read this, you can
-                                simply deny it, or approve it below. Doing nothing and leaving every device unused for a day would sign them all out.
-                            </DialogNote>
+                                {i18n.tx('This device asked to <b>reset your devices</b> — it says it can\'t reach any of them. If you can read this, you can simply deny it, or approve it below. Doing nothing and leaving every device unused for a day would sign them all out.', undefined, { b: (chunks) => <b>{chunks}</b> })}</DialogNote>
                         )}
 
                         {!expired && (
                             <DialogStack tight>
-                                <DialogCopy>Enter the 6-digit code shown on the new device:</DialogCopy>
+                                <DialogCopy>{i18n.t('Enter the 6-digit code shown on the new device:')}</DialogCopy>
                                 <div style={{ display: 'flex', justifyContent: 'center' }}>
                                     <SlottedCodeInput
                                         value={typed} onChange={setTyped} disabled={!!busy} error={codeError} noAutoPaste
@@ -175,17 +174,15 @@ export const DeviceApprovalModal: React.FC<Props> = ({ request, onClose, onResol
                 {error && <DialogError>{error}</DialogError>}
                 <DialogFooter hint={
                     <ClButton variant="danger" size="sm" disabled={!!busy || !ctx} loading={busy === 'notme'} onClick={() => handleDeny(true)}>
-                        <ShieldAlert size={14} /> This wasn't me
-                    </ClButton>
+                        <ShieldAlert size={14} /> {' '}{i18n.t('This wasn\'t me')}</ClButton>
                 }>
-                    <ClButton variant="ghost" size="sm" disabled={!!busy} onClick={onClose}>Not now</ClButton>
-                    <ClButton variant="ghost" size="sm" disabled={!!busy || !ctx} loading={busy === 'deny'} onClick={() => handleDeny(false)}>Deny</ClButton>
+                    <ClButton variant="ghost" size="sm" disabled={!!busy} onClick={onClose}>{i18n.t('Not now')}</ClButton>
+                    <ClButton variant="ghost" size="sm" disabled={!!busy || !ctx} loading={busy === 'deny'} onClick={() => handleDeny(false)}>{i18n.t('Deny')}</ClButton>
                     <ClButton
                         type="submit" variant="primary" size="sm" loading={busy === 'approve'}
                         disabled={!!busy || !ctx || expired || typed.length !== 6}
                     >
-                        <ShieldCheck size={14} /> Approve
-                    </ClButton>
+                        <ShieldCheck size={14} /> {' '}{i18n.t('Approve')}</ClButton>
                 </DialogFooter>
             </DialogForm>
         </ClModal>
@@ -201,21 +198,19 @@ export const DeviceApprovalModal: React.FC<Props> = ({ request, onClose, onResol
 export const DeviceRemovedNotice: React.FC<{
     deviceName: string; onChangePassword: () => void; onLater: () => void;
 }> = ({ deviceName, onChangePassword, onLater }) => (
-    <ClModal open onClose={onLater} width={460} label="Device removed" closeOnOverlay={false} cardClassName="dlg-card dlg-tone-danger">
+    <ClModal open onClose={onLater} width={460} label={i18n.t('Device removed')} closeOnOverlay={false} cardClassName="dlg-card dlg-tone-danger">
         <DialogHeader
             icon={<ShieldAlert size={19} strokeWidth={2.2} />}
-            title="We removed that device"
-            subtitle="It was signed out and never saw your messages."
+            title={i18n.t('We removed that device')}
+            subtitle={i18n.t('It was signed out and never saw your messages.')}
         />
         <DialogBody>
             <DialogCopy>
-                <b>{deviceName}</b> was signed out and never saw any of your messages. Because it got as far as asking,
-                someone may know your password — change it now. That also removes any other device still waiting for approval.
-            </DialogCopy>
+                {i18n.tx('<b>{deviceName}</b> was signed out and never saw any of your messages. Because it got as far as asking, someone may know your password — change it now. That also removes any other device still waiting for approval.', { deviceName }, { b: (chunks) => <b>{chunks}</b> })}</DialogCopy>
         </DialogBody>
-        <DialogFooter hint={<>Recommended: change your password now</>}>
-            <ClButton variant="ghost" size="sm" onClick={onLater}>Later</ClButton>
-            <ClButton variant="primary" size="sm" onClick={onChangePassword}>Change password</ClButton>
+        <DialogFooter hint={<>{i18n.t('Recommended: change your password now')}</>}>
+            <ClButton variant="ghost" size="sm" onClick={onLater}>{i18n.t('Later')}</ClButton>
+            <ClButton variant="primary" size="sm" onClick={onChangePassword}>{i18n.t('Change password')}</ClButton>
         </DialogFooter>
     </ClModal>
 );

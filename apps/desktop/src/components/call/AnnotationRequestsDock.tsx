@@ -36,6 +36,7 @@ import {
     allowAnnotationRequest, declineAnnotationRequest, useAnnotationKeyHints,
     type AnnotationKeybindContext,
 } from '../../utils/annotationRequestKeybind';
+import { t, tx } from '../../i18n';
 
 export interface AnnotationRequestsDockProps {
     /** The local participant's identity: only requests on OUR tracks show. */
@@ -88,7 +89,7 @@ export const AnnotationRequestsDock: React.FC<AnnotationRequestsDockProps> = ({ 
     return ReactDOM.createPortal(
         <div
             role="region"
-            aria-label="Requests to draw on your video"
+            aria-label={t('Requests to draw on your video')}
             // Announced as it arrives: the whole point is that the owner is
             // looking at what they are presenting, not at this dock.
             aria-live="polite"
@@ -107,8 +108,7 @@ export const AnnotationRequestsDock: React.FC<AnnotationRequestsDockProps> = ({ 
         >
             {mine.length > 1 && (
                 <div className="rounded-full bg-cl-lume/20 border border-cl-lume/40 px-3 py-1 text-[11.5px] font-semibold text-cl-lume-text">
-                    {mine.length} people want to draw
-                </div>
+                    {t('{count} people want to draw', { count: mine.length })}</div>
             )}
             {mine.map(({ track, id }, i) => (
                 <div
@@ -117,7 +117,7 @@ export const AnnotationRequestsDock: React.FC<AnnotationRequestsDockProps> = ({ 
                 >
                     <PenLine size={16} className="text-cl-lume-text shrink-0" aria-hidden />
                     <span className="max-w-[260px] truncate">
-                        <b className="font-semibold">{label(id)}</b> wants to draw on {what(track)}
+                        {tx('<b>{label}</b> wants to draw on {track}', { label: label(id), track: what(track) }, { b: (chunks) => <b className="font-semibold">{chunks}</b> })}
                     </span>
                     <button
                         type="button"
@@ -126,15 +126,14 @@ export const AnnotationRequestsDock: React.FC<AnnotationRequestsDockProps> = ({ 
                         // first row - so only this row carries the hint.
                         className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[12px] font-semibold bg-cl-lume/15 text-cl-lume-text hover:bg-cl-lume/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-lume/70"
                     >
-                        <Check size={13} aria-hidden /> Allow
-                        {i === 0 && hints.approve && (
+                        <Check size={13} aria-hidden /> {' '}{t('Allow')}{i === 0 && hints.approve && (
                             <span className="ml-0.5 font-normal text-cl-lume-text/70">({hints.approve})</span>
                         )}
                     </button>
                     <button
                         type="button"
-                        title={`Decline — ${label(id)} cannot ask again for a minute${i === 0 && hints.decline ? ` (${hints.decline})` : ''}`}
-                        aria-label={`Decline ${label(id)}`}
+                        title={(i === 0 && hints.decline ? t('Decline — {label} cannot ask again for a minute ({decline})', { label: label(id), decline: hints.decline }) : t('Decline — {label} cannot ask again for a minute', { label: label(id) }))}
+                        aria-label={t('Decline {label}', { label: label(id) })}
                         onClick={() => declineAnnotationRequest(track, id)}
                         className="inline-flex items-center justify-center rounded-lg w-7 h-7 text-white/70 hover:text-white hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-lume/70"
                     >

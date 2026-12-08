@@ -22,10 +22,11 @@ import {
     OPEN_SHORTCUTS_EVENT, buildShortcutGroups, comboCaps, shouldOpenShortcutsSheet,
 } from '../utils/shortcutsSheet';
 import '../styles/shortcuts-sheet.css';
+import { t } from '../i18n';
 
 const Caps: React.FC<{ keys: string[] }> = ({ keys }) => (
     keys.length === 0
-        ? <span className="ss-unbound">Not bound</span>
+        ? <span className="ss-unbound">{t('Not bound')}</span>
         : <span className="ss-caps">{keys.map((k, i) => <kbd key={i} className="ss-cap">{k}</kbd>)}</span>
 );
 
@@ -49,26 +50,26 @@ export const ShortcutsSheet: React.FC<SheetProps> = ({ binds, pushToTalkKey, onC
             open={!closing}
             onClose={handleClose}
             width={660}
-            label="Keyboard shortcuts"
+            label={t('Keyboard shortcuts')}
             cardClassName="dlg-card shortcuts-card"
             overlayStyle={{ zIndex: 10001 }}
         >
             <DialogHeader
                 icon={<Keyboard size={18} strokeWidth={2.2} />}
-                title="Keyboard shortcuts"
-                subtitle="Press ? any time you are not typing. Esc closes this."
+                title={t('Keyboard shortcuts')}
+                subtitle={t('Press ? any time you are not typing. Esc closes this.')}
             />
             <DialogBody>
-                <div className="ss-scroll" tabIndex={0} role="region" aria-label="Shortcut list">
+                <div className="ss-scroll" tabIndex={0} role="region" aria-label={t('Shortcut list')}>
                     {muteCaps.length > 0 && (
                         <div className="ss-keys">
                             <span className="ss-keys-art">
-                                <Keys size={60} interactive={false} waveOnMount={false} ariaLabel="Keys, pointing at a shortcut" />
+                                <Keys size={60} interactive={false} waveOnMount={false} ariaLabel={t('Keys, pointing at a shortcut')} />
                             </span>
                             <span className="ss-keys-arrow" aria-hidden="true">←</span>
                             <span className="ss-keys-note">
                                 <Caps keys={muteCaps} />
-                                <span>mutes you, even from another window.</span>
+                                <span>{t('mutes you, even from another window.')}</span>
                             </span>
                         </div>
                     )}
@@ -91,14 +92,13 @@ export const ShortcutsSheet: React.FC<SheetProps> = ({ binds, pushToTalkKey, onC
                     ))}
                 </div>
             </DialogBody>
-            <DialogFooter hint="Call controls work in the background.">
+            <DialogFooter hint={t('Call controls work in the background.')}>
                 {onOpenSettings && (
                     <ClButton variant="ghost" size="sm" onClick={() => { handleClose(); onOpenSettings(); }}>
-                        <SettingsIcon size={13} /> Change shortcuts
-                    </ClButton>
+                        <SettingsIcon size={13} /> {' '}{t('Change shortcuts')}</ClButton>
                 )}
                 <div className="dlg-focus-slot" ref={doneSlot}>
-                    <ClButton size="sm" onClick={handleClose}>Done</ClButton>
+                    <ClButton size="sm" onClick={handleClose}>{t('Done')}</ClButton>
                 </div>
             </DialogFooter>
         </ClModal>

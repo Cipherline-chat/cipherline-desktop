@@ -21,6 +21,7 @@ import { readableRoleColorHex, roleColorHexFromInt } from '../../../utils/roleCo
 import { useEscape } from '../../../hooks/useEscape';
 import { filterRolesByQuery, shouldShowRoleSearch, type PickerRole } from './rolePickerModel';
 import '../../../styles/role-picker.css';
+import { t } from '../../../i18n';
 
 export interface RolePickerListProps {
     /** Roles the viewer may toggle, in display order (highest first). */
@@ -104,23 +105,22 @@ export const RolePickerList: React.FC<RolePickerListProps> = ({
     if (loading) {
         return (
             <div className="rpk-state" role="status" aria-live="polite">
-                <Loader2 size={14} className="animate-spin" aria-hidden="true" /> Loading roles…
-            </div>
+                <Loader2 size={14} className="animate-spin" aria-hidden="true" /> {' '}{t('Loading roles…')}</div>
         );
     }
     if (error) {
         return (
             <div className="rpk-state rpk-state--error" role="alert">
                 <span>{error}</span>
-                {onRetry && <button type="button" className="rpk-retry" onClick={onRetry}>Try again</button>}
+                {onRetry && <button type="button" className="rpk-retry" onClick={onRetry}>{t('Try again')}</button>}
             </div>
         );
     }
     if (roles.length === 0) {
         return (
             <div className="rpk-state" role="status" data-testid="role-picker-none">
-                <span>No roles you can assign.</span>
-                {hiddenAbove > 0 && <span className="rpk-hint">You can only change roles below your highest role.</span>}
+                <span>{t('No roles you can assign.')}</span>
+                {hiddenAbove > 0 && <span className="rpk-hint">{t('You can only change roles below your highest role.')}</span>}
             </div>
         );
     }
@@ -136,8 +136,8 @@ export const RolePickerList: React.FC<RolePickerListProps> = ({
                         value={query}
                         onChange={e => setQuery(e.target.value)}
                         onKeyDown={onSearchKey}
-                        placeholder={`Search ${roles.length} roles`}
-                        aria-label="Search roles"
+                        placeholder={t('Search {count} roles', { count: roles.length })}
+                        aria-label={t('Search roles')}
                         aria-controls={rowsId}
                         spellCheck={false}
                         autoComplete="off"
@@ -154,8 +154,7 @@ export const RolePickerList: React.FC<RolePickerListProps> = ({
             >
                 {shown.length === 0 ? (
                     <div className="rpk-empty" role="status" data-testid="role-picker-empty">
-                        No roles match “{query.trim()}”
-                    </div>
+                        {t('No roles match “{query}”', { query: query.trim() })}</div>
                 ) : shown.map((r, i) => {
                     const on = assigned.has(r.role_id);
                     const busy = !!pendingIds?.has(r.role_id);
@@ -190,8 +189,7 @@ export const RolePickerList: React.FC<RolePickerListProps> = ({
             </div>
             {hiddenAbove > 0 && (
                 <p className="rpk-foot">
-                    {hiddenAbove === 1 ? '1 role' : `${hiddenAbove} roles`} at or above your highest role not shown
-                </p>
+                    {t('{hiddenAbove, plural, one {1 role at or above your highest role not shown} other {# roles at or above your highest role not shown}}', { hiddenAbove })}</p>
             )}
         </div>
     );

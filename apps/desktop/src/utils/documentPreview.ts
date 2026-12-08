@@ -18,6 +18,7 @@
  *   - CSV and text previews read only the head of the file.
  */
 
+import * as i18n from '../i18n';
 export const AUTO_PREVIEW_MAX_BYTES = 5 * 1024 * 1024;
 export const MANUAL_PREVIEW_MAX_BYTES = 25 * 1024 * 1024;
 export const MAX_ZIP_ENTRIES = 5000;
@@ -306,6 +307,6 @@ export function csvPreview(text: string, delimiter: string, truncated: boolean):
 
 /** "1.2 MB" for the gate's message. */
 export function formatPreviewBytes(bytes: number): string {
-    if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    if (bytes < 1024 * 1024) return i18n.t('{max} KB', { max: Math.max(1, Math.round(bytes / 1024)) });
+    return i18n.t('{value} MB', { value: (bytes / (1024 * 1024)).toFixed(1) });
 }

@@ -15,6 +15,7 @@
  */
 
 /** Wider than this (width / height) is "ultra-wide". 21:9 is 2.33 and 2.37 (cinema), so it is not. */
+import { t } from '../i18n';
 export const ULTRAWIDE_ASPECT = 2.4;
 /** Aspect from which the default is a single-screen crop rather than the whole display. */
 export const MULTI_SCREEN_DEFAULT_ASPECT = 4.5;
@@ -93,13 +94,13 @@ export function defaultLayoutFor(aspect: number | null | undefined): ShareLayout
 
 /** "Left" / "Center" / "Right" for 3; "Left" / "Right" for 2; "Screen N" otherwise. */
 export function sliceLabel(count: number, index: number): string {
-    if (count === 2) return index === 0 ? 'Left screen' : 'Right screen';
-    if (count === 3) return ['Left screen', 'Center screen', 'Right screen'][index] ?? `Screen ${index + 1}`;
-    return `Screen ${index + 1}`;
+    if (count === 2) return index === 0 ? t('Left screen') : t('Right screen');
+    if (count === 3) return ['Left screen', 'Center screen', 'Right screen'][index] ?? t('Screen {value}', { value: index + 1 });
+    return t('Screen {value}', { value: index + 1 });
 }
 
 export function layoutLabel(layout: ShareLayout): string {
-    return layout.kind === 'whole' ? 'Whole display (scaled)' : sliceLabel(layout.count, layout.index);
+    return layout.kind === 'whole' ? t('Whole display (scaled)') : sliceLabel(layout.count, layout.index);
 }
 
 /** Every choice the picker offers for a display of this aspect (empty = not ultra-wide: no choice to make). */

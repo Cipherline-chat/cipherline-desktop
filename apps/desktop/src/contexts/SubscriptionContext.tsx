@@ -26,6 +26,7 @@ import { observeProStatus, recordProPurchase } from '../utils/proCelebration';
 import { cancellationOutcome } from '../components/billing/cancellationOutcome';
 import { apiErrorMessage, yearlyOffered, type PaymentMethodView, type InvoiceView, type FounderStatus, type PlanIntervalStatus, type BillingInterval, type IntervalChangePreview, type IntervalChangeResult } from '@cipherline/shared';
 import { useVisibleInterval } from '../hooks/useVisibleInterval';
+import { t } from '../i18n';
 
 /** How long the in-app checkout stays mounted under the Pro celebration's veil
  *  (the veil fades in over 420 ms; see styles/pro-celebration.css). */
@@ -190,7 +191,7 @@ export const SubscriptionProvider: React.FC<{ children: ReactNode }> = ({ childr
             // forever — which renders the whole Subscription pane as skeletons
             // with no error, no retry, and (because the refresh control lives
             // inside that pane) no way for the user to recover.
-            setStatusError('Could not load your subscription status.');
+            setStatusError(t('Could not load your subscription status.'));
             throw err;
         }
     }, [isAuthenticated, token]);
@@ -264,7 +265,7 @@ export const SubscriptionProvider: React.FC<{ children: ReactNode }> = ({ childr
     }, [isAuthenticated, refreshQuietly]);
 
     const extendTrial = useCallback(async (): Promise<{ ok: boolean; message?: string }> => {
-        if (!token) return { ok: false, message: 'not authenticated' };
+        if (!token) return { ok: false, message: t('not authenticated') };
         try {
             await axios.post(`${API_BASE}/billing/extend-trial`, {}, {
                 headers: { Authorization: `Bearer ${token}` },
@@ -273,7 +274,7 @@ export const SubscriptionProvider: React.FC<{ children: ReactNode }> = ({ childr
             return { ok: true };
         } catch (err: unknown) {
             const message = axios.isAxiosError(err) ? err.response?.data?.message : undefined;
-            return { ok: false, message: message || 'Could not extend trial.' };
+            return { ok: false, message: message || t('Could not extend trial.') };
         }
     }, [token, refresh]);
 
@@ -296,7 +297,7 @@ export const SubscriptionProvider: React.FC<{ children: ReactNode }> = ({ childr
         (axios.isAxiosError(err) ? err.response?.data?.message : undefined) || fallback;
 
     const setCancellation = useCallback(async (cancel: boolean): Promise<{ ok: boolean; message?: string; settled?: boolean }> => {
-        if (!token) return { ok: false, message: 'You need to be signed in.' };
+        if (!token) return { ok: false, message: t('You need to be signed in.') };
         try {
             const res = await axios.post(`${API_BASE}/billing/cancellation`, { cancel }, {
                 headers: { Authorization: `Bearer ${token}` },
@@ -317,19 +318,19 @@ export const SubscriptionProvider: React.FC<{ children: ReactNode }> = ({ childr
     }, [token, refresh]);
 
     const previewIntervalChange = useCallback(async (interval: BillingInterval) => {
-        if (!token) return { ok: false, message: 'You need to be signed in.' };
+        if (!token) return { ok: false, message: t('You need to be signed in.') };
         try {
             const res = await axios.post<IntervalChangePreview>(`${API_BASE}/billing/interval-preview`, { interval }, {
                 headers: { Authorization: `Bearer ${token}` },
             });
             return { ok: true, preview: res.data };
         } catch (err: unknown) {
-            return { ok: false, message: apiErrorMessage(err, 'Could not work out that change. Please try again.') };
+            return { ok: false, message: apiErrorMessage(err, t('Could not work out that change. Please try again.')) };
         }
     }, [token]);
 
     const changeInterval = useCallback(async (interval: BillingInterval) => {
-        if (!token) return { ok: false, message: 'You need to be signed in.' };
+        if (!token) return { ok: false, message: t('You need to be signed in.') };
         try {
             const res = await axios.post<IntervalChangeResult>(`${API_BASE}/billing/interval`, { interval }, {
                 headers: { Authorization: `Bearer ${token}` },
@@ -339,31 +340,31 @@ export const SubscriptionProvider: React.FC<{ children: ReactNode }> = ({ childr
             return { ok: true, result: res.data };
         } catch (err: unknown) {
             console.warn('[SubscriptionContext] interval change failed', err);
-            return { ok: false, message: apiErrorMessage(err, 'Could not change your billing interval. Please try again.') };
+            return { ok: false, message: apiErrorMessage(err, t('Could not change your billing interval. Please try again.')) };
         }
     }, [token, refresh]);
 
     const fetchPaymentMethod = useCallback(async () => {
-        if (!token) return { ok: false, message: 'You need to be signed in.' };
+        if (!token) return { ok: false, message: t('You need to be signed in.') };
         try {
             const res = await axios.get(`${API_BASE}/billing/payment-method`, {
                 headers: { Authorization: `Bearer ${token}` },
             });
             return { ok: true, paymentMethod: (res.data?.payment_method ?? null) as PaymentMethodView | null };
         } catch (err: unknown) {
-            return { ok: false, message: apiMessage(err, 'Could not load your payment method.') };
+            return { ok: false, message: apiMessage(err, t('Could not load your payment method.')) };
         }
     }, [token]);
 
     const fetchInvoices = useCallback(async () => {
-        if (!token) return { ok: false, message: 'You need to be signed in.' };
+        if (!token) return { ok: false, message: t('You need to be signed in.') };
         try {
             const res = await axios.get(`${API_BASE}/billing/invoices`, {
                 headers: { Authorization: `Bearer ${token}` },
             });
             return { ok: true, invoices: (res.data?.invoices ?? []) as InvoiceView[] };
         } catch (err: unknown) {
-            return { ok: false, message: apiMessage(err, 'Could not load your payment history.') };
+            return { ok: false, message: apiMessage(err, t('Could not load your payment history.')) };
         }
     }, [token]);
 

@@ -14,6 +14,7 @@ import {
 } from '../automationTree';
 import { ProblemLine, StepBlock } from './StepBlock';
 import type { BuilderCtx } from './types';
+import { t } from '../../../../i18n';
 
 /** What every part of the v2 builder shares: the draft, what can reach each point, where each problem is shown, and how to change things. */
 export interface Kit {
@@ -75,10 +76,10 @@ const OddCondition: React.FC<{ k: Kit; slot: string; label: string; removeLabel:
         <div className="mab-step" role="group" aria-label={label} data-fk={slot}>
             <div className="mab-step-top">
                 <span className="mab-odd">{capFirst(nodePhrase(node, k.ctx.names, x => x))}</span>
-                <button type="button" className="mk-iconbtn" aria-label={removeLabel} title="Remove"
+                <button type="button" className="mk-iconbtn" aria-label={removeLabel} title={t('Remove')}
                     onClick={() => { const next = removeCondition(k.doc, slot); k.change(next, { structural: true, focus: addAfterRemove(next, groupPath) }); }}><X size={16} /></button>
             </div>
-            <p className="mcm-hint">This condition was built somewhere else, so it can only be read and removed here.</p>
+            <p className="mcm-hint">{t('This condition was built somewhere else, so it can only be read and removed here.')}</p>
             {problemsUnder(k, slot).map(p => <ProblemLine key={`${p.path}:${p.code}`} p={p} onFix={k.onFix} />)}
         </div>
     );
@@ -115,10 +116,10 @@ export const ConditionGroup: React.FC<{
             {(!top || kids.length >= 2) && (
                 <div className="mab-group-head">
                     {!top && <span className="mab-group-name">{name}</span>}
-                    <div className="mab-mode" role="group" aria-label={`${name}: how they combine`}>
-                        <ClSegment<'all' | 'any'> options={[{ value: 'all', label: 'All of these' }, { value: 'any', label: 'Any of these' }]} value={mode} onChange={m => k.change(d => setGroupMode(d, path, m))} />
+                    <div className="mab-mode" role="group" aria-label={t('{name}: how they combine', { name })}>
+                        <ClSegment<'all' | 'any'> options={[{ value: 'all', label: t('All of these') }, { value: 'any', label: t('Any of these') }]} value={mode} onChange={m => k.change(d => setGroupMode(d, path, m))} />
                     </div>
-                    {onRemoveGroup && <button type="button" className="mk-iconbtn" aria-label={`Remove ${name}`} title="Remove" onClick={onRemoveGroup}><X size={16} /></button>}
+                    {onRemoveGroup && <button type="button" className="mk-iconbtn" aria-label={t('Remove {name}', { name })} title={t('Remove')} onClick={onRemoveGroup}><X size={16} /></button>}
                 </div>
             )}
             {kids.map((c, i) => {
@@ -128,7 +129,7 @@ export const ConditionGroup: React.FC<{
                     gi++;
                     const gName = `${groupPrefix} ${gi}`;
                     return (
-                        <ConditionGroup key={key} k={k} path={slot} ariaLabel={gName} name={gName} prefix={`${gName}, condition`} groupPrefix={`${gName}, group`}
+                        <ConditionGroup key={key} k={k} path={slot} ariaLabel={gName} name={gName} prefix={t('{gName}, condition', { gName })} groupPrefix={`${gName}, group`}
                             addLabel={`Add a condition to ${gName}`} removeItemLabel={n => `Remove ${gName}, condition ${n}`}
                             onRemoveGroup={() => { const next = removeCondition(doc, slot); k.change(next, { structural: true, focus: addAfterRemove(next, path) }); }} />
                     );
@@ -141,11 +142,11 @@ export const ConditionGroup: React.FC<{
             })}
             {problemsAt(k, path).map(p => <ProblemLine key={`${p.path}:${p.code}`} p={p} onFix={k.onFix} />)}
             <div className="mab-addrow" data-fk={`${path}:add`}>
-                <ClSelect<string> ariaLabel={addLabel} className="mab-add" placeholder="+ Add a condition" value="" disabled={!canCond.ok}
+                <ClSelect<string> ariaLabel={addLabel} className="mab-add" placeholder={t('+ Add a condition')} value="" disabled={!canCond.ok}
                     options={addOptions.map(o => ({ value: o.id, label: optionLabel(o, k.several), triggerLabel: '+ Add a condition' }))} onChange={add} />
                 {top && (
-                    <button type="button" className="mk-link" disabled={!canCond.ok} aria-label={path === 'when' ? 'Add a group' : `Add a group to ${name}`}
-                        onClick={() => { const r = addGroup(doc, path); k.change(r.doc, { focus: `${r.path}:add` }); }}>+ Add a group</button>
+                    <button type="button" className="mk-link" disabled={!canCond.ok} aria-label={path === 'when' ? t('Add a group') : t('Add a group to {name}', { name })}
+                        onClick={() => { const r = addGroup(doc, path); k.change(r.doc, { focus: `${r.path}:add` }); }}>{t('+ Add a group')}</button>
                 )}
                 <LimitNote gates={[canCond]} />
             </div>
@@ -165,12 +166,12 @@ const IfBlock: React.FC<{ k: Kit; path: string; move: Move }> = ({ k, path, move
     const has = (list?: AutomationStep[]) => (list?.length ?? 0) > 0;
     const removeIf = () => {
         const run = () => k.change(d => removeStep(d, path), { structural: true, focus: `${listOfPath(path)}:add` });
-        if (has(s.then) || has(s.else)) k.confirm({ title: `Remove ${label}?`, message: 'Its conditions and every step inside it go too.', confirmLabel: `Remove ${label}`, run });
+        if (has(s.then) || has(s.else)) k.confirm({ title: t('Remove {label}?', { label }), message: t('Its conditions and every step inside it go too.'), confirmLabel: t('Remove {label}', { label }), run });
         else run();
     };
     const dropElse = () => {
         const run = () => k.change(d => removeOtherwise(d, path), { structural: true, focus: `${path}:else` });
-        if (has(s.else)) k.confirm({ title: `Remove “Otherwise” from ${label}?`, message: 'The steps under “Otherwise” go too.', confirmLabel: 'Remove “Otherwise”', run });
+        if (has(s.else)) k.confirm({ title: t('Remove “Otherwise” from {label}?', { label }), message: t('The steps under “Otherwise” go too.'), confirmLabel: t('Remove “Otherwise”'), run });
         else run();
     };
     return (
@@ -179,30 +180,30 @@ const IfBlock: React.FC<{ k: Kit; path: string; move: Move }> = ({ k, path, move
                 <span className="mab-if-name">{label}</span>
                 {move && (
                     <span className="mab-move">
-                        <button type="button" className="mk-iconbtn" aria-label={`Move ${label} up`} title="Move up" disabled={!move.up} onClick={move.up}><ChevronUp size={16} /></button>
-                        <button type="button" className="mk-iconbtn" aria-label={`Move ${label} down`} title="Move down" disabled={!move.down} onClick={move.down}><ChevronDown size={16} /></button>
+                        <button type="button" className="mk-iconbtn" aria-label={t('Move {label} up', { label })} title={t('Move up')} disabled={!move.up} onClick={move.up}><ChevronUp size={16} /></button>
+                        <button type="button" className="mk-iconbtn" aria-label={t('Move {label} down', { label })} title={t('Move down')} disabled={!move.down} onClick={move.down}><ChevronDown size={16} /></button>
                     </span>
                 )}
-                <button type="button" className="mk-iconbtn" aria-label={`Remove ${label}`} title="Remove" onClick={removeIf}><X size={16} /></button>
+                <button type="button" className="mk-iconbtn" aria-label={t('Remove {label}', { label })} title={t('Remove')} onClick={removeIf}><X size={16} /></button>
             </div>
             {problemsAt(k, path).map(p => <ProblemLine key={`${p.path}:${p.code}`} p={p} onFix={k.onFix} />)}
-            <ConditionGroup k={k} path={`${path}.if`} ariaLabel={`${label}: conditions`} name={label} prefix={`${label}, condition`} groupPrefix={`${label}, group`}
+            <ConditionGroup k={k} path={`${path}.if`} ariaLabel={t('{label}: conditions', { label })} name={label} prefix={t('{label}, condition', { label })} groupPrefix={`${label}, group`}
                 addLabel={`Add a condition to ${label}`} removeItemLabel={n => `Remove ${label}, condition ${n}`} />
-            <div className="mab-branch" role="group" aria-label={`${label}: then`}>
-                <span className="mab-branch-h">Then</span>
+            <div className="mab-branch" role="group" aria-label={t('{label}: then', { label })}>
+                <span className="mab-branch-h">{t('Then')}</span>
                 <StepList k={k} path={`${path}.then`} labelFor={j => `${label}, then ${j + 1}`} addLabel={`Add a step to ${label}, then`} scope={`${label}, then`} />
             </div>
             {Array.isArray(s.else) ? (
-                <div className="mab-branch is-else" role="group" aria-label={`${label}: otherwise`}>
+                <div className="mab-branch is-else" role="group" aria-label={t('{label}: otherwise', { label })}>
                     <div className="mab-branch-head">
-                        <span className="mab-branch-h">Otherwise</span>
-                        <button type="button" className="mk-link" aria-label={`Remove “Otherwise” from ${label}`} onClick={dropElse}>Remove “Otherwise”</button>
+                        <span className="mab-branch-h">{t('Otherwise')}</span>
+                        <button type="button" className="mk-link" aria-label={t('Remove “Otherwise” from {label}', { label })} onClick={dropElse}>{t('Remove “Otherwise”')}</button>
                     </div>
                     <StepList k={k} path={`${path}.else`} labelFor={j => `${label}, otherwise ${j + 1}`} addLabel={`Add a step to ${label}, otherwise`} scope={`${label}, otherwise`} />
                 </div>
             ) : (
                 <div className="mab-addrow" data-fk={`${path}:else`}>
-                    <button type="button" className="mk-link" aria-label={`Add “Otherwise” to ${label}`} onClick={() => k.change(d => addOtherwise(d, path), { focus: `${path}.else:add` })}>+ Add “Otherwise”</button>
+                    <button type="button" className="mk-link" aria-label={t('Add “Otherwise” to {label}', { label })} onClick={() => k.change(d => addOtherwise(d, path), { focus: `${path}.else:add` })}>{t('+ Add “Otherwise”')}</button>
                 </div>
             )}
         </div>
@@ -237,7 +238,7 @@ export const StepList: React.FC<{ k: Kit; path: string; labelFor: (i: number) =>
     };
     return (
         <div className="mab-steps" data-fk={path}>
-            {steps.length === 0 && <p className="mcm-hint mab-empty">Nothing here yet.</p>}
+            {steps.length === 0 && <p className="mcm-hint mab-empty">{t('Nothing here yet.')}</p>}
             {steps.map((s, i) => {
                 const sp = `${path}[${i}]`;
                 const key = `${i}:${k.rev}`;
@@ -256,10 +257,10 @@ export const StepList: React.FC<{ k: Kit; path: string; labelFor: (i: number) =>
             })}
             {problemsAt(k, path).map(p => <ProblemLine key={`${p.path}:${p.code}`} p={p} onFix={k.onFix} />)}
             <div className="mab-addrow" data-fk={`${path}:add`}>
-                <ClSelect<string> ariaLabel={addLabel} className="mab-add" placeholder="+ Add a step" value="" disabled={!canAct.ok}
+                <ClSelect<string> ariaLabel={addLabel} className="mab-add" placeholder={t('+ Add a step')} value="" disabled={!canAct.ok}
                     options={addOptions.map(o => ({ value: o.id, label: optionLabel(o, k.several), triggerLabel: '+ Add a step' }))} onChange={add} />
-                <ClButton size="sm" variant="ghost" disabled={!canIf.ok} ariaLabel={scope ? `Add an If to ${scope}` : 'Add an If'}
-                    onClick={() => { const r = addStep(doc, path, newIfStep(doc)); k.change(r.doc, { focus: r.path }); }}><Plus size={13} aria-hidden="true" /> Add If…</ClButton>
+                <ClButton size="sm" variant="ghost" disabled={!canIf.ok} ariaLabel={scope ? t('Add an If to {scope}', { scope }) : t('Add an If')}
+                    onClick={() => { const r = addStep(doc, path, newIfStep(doc)); k.change(r.doc, { focus: r.path }); }}><Plus size={13} aria-hidden="true" /> {' '}{t('Add If…')}</ClButton>
                 <LimitNote gates={[canAct, canIf]} />
             </div>
             {blocked && <p className="mcm-hint mab-blocked" role="status">{blocked}</p>}

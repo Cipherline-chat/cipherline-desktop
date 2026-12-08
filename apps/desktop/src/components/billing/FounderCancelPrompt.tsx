@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { AlertTriangle, Award } from 'lucide-react';
 import { ClButton, ClModal, ClSlideConfirm } from '../cl';
 import type { FounderCancelPrompt as FounderCancelCopy } from '@cipherline/shared';
+import { t } from '../../i18n';
 
 /**
  * The big cancel confirmation for a founding member whose price lock is still
@@ -60,11 +61,11 @@ export const FounderCancelPrompt: React.FC<{
             {/* Now vs. coming back later */}
             <div className="flex gap-2.5" style={{ marginBottom: 14 }}>
                 <div data-testid="founder-cancel-now" style={{ flex: 1, minWidth: 0, borderRadius: 14, padding: '11px 13px', background: 'var(--cl-lume-tint)', border: '1px solid rgb(var(--cl-lume-rgb) / .30)' }}>
-                    <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--cl-lume-text)' }}>Your founding price</div>
+                    <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--cl-lume-text)' }}>{t('Your founding price')}</div>
                     <div style={{ marginTop: 3, fontWeight: 800, fontSize: 15.5, color: 'var(--cl-text)' }}>{copy.nowPrice}</div>
                 </div>
                 <div data-testid="founder-cancel-later" style={{ flex: 1, minWidth: 0, borderRadius: 14, padding: '11px 13px', background: 'var(--cl-surface)', border: '1px solid var(--cl-border)' }}>
-                    <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--cl-muted)' }}>If you come back later</div>
+                    <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--cl-muted)' }}>{t('If you come back later')}</div>
                     <div style={{ marginTop: 3, fontWeight: 800, fontSize: 15.5, color: 'var(--cl-muted)' }}>{copy.laterPrice}</div>
                 </div>
             </div>
@@ -90,7 +91,7 @@ export const FounderCancelPrompt: React.FC<{
                     label={copy.slideLabel}
                     ariaLabel={copy.slideAriaLabel}
                     busy={busy}
-                    busyLabel="Cancelling…"
+                    busyLabel={t('Cancelling…')}
                     onConfirm={onCancel}
                 />
             </div>

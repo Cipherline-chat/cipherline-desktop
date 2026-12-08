@@ -23,6 +23,7 @@ import { levelFill } from '../../../utils/profileCardLayout';
 import { sanitizeLinks, type ProfileLink } from '../../../utils/profileLinks';
 import type { ProfilePreviewData } from './ProfilePreviewCard';
 import '../../../styles/profile-settings.css';
+import { t } from '../../../i18n';
 
 /**
  * Settings > Profile > Showcase: what your card shows.
@@ -55,15 +56,15 @@ const BLOCK_ICONS: Record<ShowcaseBlock, LucideIcon> = {
     links: Link2, games: Gamepad2, steam: BadgeCheck, achievements: Trophy, most_played: BarChart3, interests: Heart,
 };
 /** The card calls the achievements section just "Achievements" (it shows the count too). */
-const sectionLabel = (b: ShowcaseBlock): string => (b === 'achievements' ? 'Achievements' : BLOCK_LABELS[b]);
+const sectionLabel = (b: ShowcaseBlock): string => (b === 'achievements' ? t('Achievements') : BLOCK_LABELS[b]);
 /** What each section is, for the "Add a section" list. */
 const BLOCK_HINTS: Record<ShowcaseBlock, string> = {
-    links: 'Steam and socials',
-    games: 'Up to five favorites',
-    steam: 'Your verified Steam account',
-    achievements: 'Your three best',
-    most_played: 'This week, friends only',
-    interests: 'Shared ones light up',
+    get links() { return t('Steam and socials'); },
+    get games() { return t('Up to five favorites'); },
+    get steam() { return t('Your verified Steam account'); },
+    get achievements() { return t('Your three best'); },
+    get most_played() { return t('This week, friends only'); },
+    get interests() { return t('Shared ones light up'); },
 };
 
 export const ProfileExtrasSection: React.FC<{
@@ -121,7 +122,7 @@ export const ProfileExtrasSection: React.FC<{
         } catch (err) {
             console.error('Failed to save profile showcase', err);
             revert();
-            toast.push({ kind: 'error', title: 'Not saved', message: patchErrorMessage(err, 'Could not save that. Please try again.') });
+            toast.push({ kind: 'error', title: t('Not saved'), message: patchErrorMessage(err, t('Could not save that. Please try again.')) });
         } finally {
             setBusy(false);
         }
@@ -194,12 +195,12 @@ export const ProfileExtrasSection: React.FC<{
             // card under this one (ProfileSteamSection) - no second Connect button here.
             case 'steam': return (
                 <p className="ps-note" style={{ marginTop: 0 }} data-testid="showcase-steam-pointer">
-                    {saved.steam ? 'Shows your verified Steam account.' : 'Shows your Steam account once you connect it.'}{' '}
+                    {(saved.steam ? t('Shows your verified Steam account.') : t('Shows your Steam account once you connect it.'))}{' '}
                     <button
                         type="button" className="pcd-link-btn"
                         onClick={(e) => { const root = e.currentTarget.closest<HTMLElement>('.pp-main') ?? document.body; revealSetting(root, 'Steam account'); }}
                     >
-                        {saved.steam ? 'Manage Steam' : 'Connect Steam'}
+                        {(saved.steam ? t('Manage Steam') : t('Connect Steam'))}
                     </button>
                 </p>
             );
@@ -210,27 +211,27 @@ export const ProfileExtrasSection: React.FC<{
                 />
             );
             case 'interests': return (
-                <div role="group" aria-label="Interests">
+                <div role="group" aria-label={t('Interests')}>
                     {interests.length > 0 && (
-                        <ul className="ps-chips" aria-label="Picked interests">
+                        <ul className="ps-chips" aria-label={t('Picked interests')}>
                             {interests.map((id) => <li key={id} className="ps-chip"><span>{interestLabel(id)}</span></li>)}
                         </ul>
                     )}
                     <div className="ps-inline">
-                        <ClButton variant="ghost" size="sm" onClick={() => setEditInterests(true)}><Pencil size={13} /> {interests.length ? 'Edit interests' : 'Pick interests'}</ClButton>
+                        <ClButton variant="ghost" size="sm" onClick={() => setEditInterests(true)}><Pencil size={13} /> {(interests.length ? t('Edit interests') : t('Pick interests'))}</ClButton>
                     </div>
-                    <p className="ps-note">Up to {INTERESTS_MAX}. Same visibility as your favorite games.</p>
+                    <p className="ps-note">{t('Up to {INTERESTS_MAX}. Same visibility as your favorite games.', { INTERESTS_MAX })}</p>
                 </div>
             );
             case 'achievements': return (
-                <div role="group" aria-label="Featured achievements">
+                <div role="group" aria-label={t('Featured achievements')}>
                     {unlockedDefs.length === 0 ? (
-                        <p className="ps-note" style={{ marginTop: 0 }}>Your card shows your achievements as you unlock them.</p>
+                        <p className="ps-note" style={{ marginTop: 0 }}>{t('Your card shows your achievements as you unlock them.')}</p>
                     ) : (
                         <>
                             <div className="ps-chips">
                                 <button type="button" className="ps-chip" aria-pressed={top.length === 0} disabled={busy || top.length === 0} onClick={() => saveShowcase(blocks, [])}>
-                                    <span>Automatic</span>
+                                    <span>{t('Automatic')}</span>
                                 </button>
                                 {unlockedDefs.map((a) => {
                                     const on = top.includes(a.id);
@@ -242,15 +243,14 @@ export const ProfileExtrasSection: React.FC<{
                                     );
                                 })}
                             </div>
-                            <p className="ps-note">Automatic shows your rarest. Or pick up to {TOP_ACHIEVEMENTS_MAX} ({top.length} picked).</p>
+                            <p className="ps-note">{t('Automatic shows your rarest. Or pick up to {TOP_ACHIEVEMENTS_MAX} ({count} picked).', { TOP_ACHIEVEMENTS_MAX, count: top.length })}</p>
                         </>
                     )}
                 </div>
             );
             case 'most_played': return (
                 <p className="ps-note" style={{ marginTop: 0 }}>
-                    Your top three games this week. Only friends see it, and only while sharing is on in Activity &amp; Style.
-                </p>
+                    {t('Your top three games this week. Only friends see it, and only while sharing is on in Activity & Style.')}</p>
             );
             default: return null;
         }
@@ -261,13 +261,13 @@ export const ProfileExtrasSection: React.FC<{
     return (
         <>
             <SettingsDisclosure
-                id="profile.showcase" variant="card" title="Showcase"
-                summary={`Level ${level}${level >= MAX_LEVEL ? ' (max)' : ''}, ${blocks.length} of ${slots} sections`}
+                id="profile.showcase" variant="card" title={t('Showcase')}
+                summary={(level >= MAX_LEVEL ? t('Level {level} (max), {count} of {slots} sections', { level, count: blocks.length, slots }) : t('Level {level}, {count} of {slots} sections', { level, count: blocks.length, slots }))}
                 labels={['Showcase', 'Level', 'Top achievements', 'Games & links', 'Favorite games', 'Links', 'Interests']}
             >
                 <div data-testid="extras-section" aria-busy={busy}>
                     <div className="ps-level" data-testid="level-card">
-                        <span className="ps-level-ring" role="img" aria-label={`Level ${level} of ${MAX_LEVEL}`}>
+                        <span className="ps-level-ring" role="img" aria-label={t('Level {level} of {MAX_LEVEL}', { level, MAX_LEVEL })}>
                             <svg viewBox="0 0 48 48" aria-hidden="true">
                                 <circle cx="24" cy="24" r={ringR} fill="none" stroke="rgba(255,255,255,.1)" strokeWidth="3.5" />
                                 <circle
@@ -278,18 +278,17 @@ export const ProfileExtrasSection: React.FC<{
                             <b>{level}</b>
                         </span>
                         <span className="ps-level-txt">
-                            <b>Level {level}{level >= MAX_LEVEL ? ', the top' : ''}</b>
+                            <b>{(level >= MAX_LEVEL ? t('Level {level}, the top', { level }) : t('Level {level}', { level }))}</b>
                             <span>
-                                {nextPts ? `${pts} of ${nextPts} points to level ${level + 1}. ` : `${pts} points. `}
-                                {nextSlot ? `Level ${nextSlot} adds a section.` : 'Every section slot is yours.'}
+                                {(nextPts ? (nextSlot ? t('{pts} of {nextPts} points to level {value}. Level {nextSlot} adds a section.', { pts, nextPts, value: level + 1, nextSlot }) : t('{pts} of {nextPts} points to level {value}. Every section slot is yours.', { pts, nextPts, value: level + 1 })) : (nextSlot ? t('{pts} points. Level {nextSlot} adds a section.', { pts, nextSlot }) : t('{pts} points. Every section slot is yours.', { pts })))}
                             </span>
-                            <span>Achievements and easter eggs earn points.</span>
+                            <span>{t('Achievements and easter eggs earn points.')}</span>
                         </span>
                     </div>
 
                     <div className="ps-secs-head">
-                        <h4 id="px-showcase-h">Sections on your card</h4>
-                        <span className="ps-count">{blocks.length} of {slots}</span>
+                        <h4 id="px-showcase-h">{t('Sections on your card')}</h4>
+                        <span className="ps-count">{t('{count} of {slots}', { count: blocks.length, slots })}</span>
                     </div>
                     <ol className="ps-secs" aria-labelledby="px-showcase-h" data-testid="showcase-slots">
                         {blocks.map((b, i) => {
@@ -310,9 +309,9 @@ export const ProfileExtrasSection: React.FC<{
                                             </span>
                                             <ChevronDown size={15} className="su-pick-chev" aria-hidden="true" />
                                         </button>
-                                        <button type="button" className="su-iconbtn" disabled={busy || i === 0} onClick={() => move(i, -1)} aria-label={`Move ${BLOCK_LABELS[b]} up`}><ArrowUp size={14} /></button>
-                                        <button type="button" className="su-iconbtn" disabled={busy || i === blocks.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${BLOCK_LABELS[b]} down`}><ArrowDown size={14} /></button>
-                                        <button type="button" className="su-iconbtn" disabled={busy} onClick={() => remove(b)} aria-label={`Remove ${BLOCK_LABELS[b]} from your card`}><X size={14} /></button>
+                                        <button type="button" className="su-iconbtn" disabled={busy || i === 0} onClick={() => move(i, -1)} aria-label={t('Move {BLOCK_LABELS} up', { BLOCK_LABELS: BLOCK_LABELS[b] })}><ArrowUp size={14} /></button>
+                                        <button type="button" className="su-iconbtn" disabled={busy || i === blocks.length - 1} onClick={() => move(i, 1)} aria-label={t('Move {BLOCK_LABELS} down', { BLOCK_LABELS: BLOCK_LABELS[b] })}><ArrowDown size={14} /></button>
+                                        <button type="button" className="su-iconbtn" disabled={busy} onClick={() => remove(b)} aria-label={t('Remove {BLOCK_LABELS} from your card', { BLOCK_LABELS: BLOCK_LABELS[b] })}><X size={14} /></button>
                                     </div>
                                     {isOpen && <div className="ps-sec-body" id={`ps-sec-${b}`}>{editor(b)}</div>}
                                 </li>
@@ -327,10 +326,10 @@ export const ProfileExtrasSection: React.FC<{
                                 onClick={() => setAdding((v) => !v)} data-testid="showcase-add"
                             >
                                 {full ? <Lock size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
-                                {full ? (nextSlot ? `All ${slots} slots in use. Level ${nextSlot} adds one.` : `All ${slots} slots in use.`) : 'Add a section'}
+                                {full ? (nextSlot ? t('All {slots} slots in use. Level {nextSlot} adds one.', { slots, nextSlot }) : t('All {slots} slots in use.', { slots })) : t('Add a section')}
                             </button>
                             {adding && !full && (
-                                <div className="ps-add-list" role="group" aria-label="Add to your card">
+                                <div className="ps-add-list" role="group" aria-label={t('Add to your card')}>
                                     {unused.map((b) => (
                                         <button key={b} type="button" className="ps-add-opt" disabled={busy} onClick={() => add(b)}>
                                             <span className="ps-sec-ico">{React.createElement(BLOCK_ICONS[b], { size: 16, 'aria-hidden': true })}</span>
@@ -342,17 +341,17 @@ export const ProfileExtrasSection: React.FC<{
                         </div>
                     )}
                     {!full && nextSlot && SLOT_LEVELS.includes(nextSlot as (typeof SLOT_LEVELS)[number]) && (
-                        <p className="ps-locked"><Lock size={11} aria-hidden="true" /> Level {nextSlot} adds another slot.</p>
+                        <p className="ps-locked"><Lock size={11} aria-hidden="true" /> {' '}{t('Level {nextSlot} adds another slot.', { nextSlot })}</p>
                     )}
-                    <p className="ps-note">Your card opens the first four; the rest fold under &ldquo;Show more&rdquo;. Achievements and most played still appear after these when you leave them out.</p>
+                    <p className="ps-note">{t('Your card opens the first four; the rest fold under “Show more”. Achievements and most played still appear after these when you leave them out.')}</p>
                 </div>
             </SettingsDisclosure>
 
-            <ClModal open={editInterests} onClose={() => setEditInterests(false)} width={520} label="Edit interests">
+            <ClModal open={editInterests} onClose={() => setEditInterests(false)} width={520} label={t('Edit interests')}>
                 <div className="p-5" data-testid="interests-dialog">
                     <div className="flex items-baseline justify-between gap-3 mb-3">
-                        <h3 className="m-0 text-[16px]" style={{ fontFamily: 'var(--cl-font-display)' }}>Interests</h3>
-                        <span className="ps-count">{interests.length} of {INTERESTS_MAX}</span>
+                        <h3 className="m-0 text-[16px]" style={{ fontFamily: 'var(--cl-font-display)' }}>{t('Interests')}</h3>
+                        <span className="ps-count">{t('{count} of {INTERESTS_MAX}', { count: interests.length, INTERESTS_MAX })}</span>
                     </div>
                     <div className="custom-scrollbar" style={{ maxHeight: '55vh', overflowY: 'auto' }}>
                         {groups.map((g) => (
@@ -365,7 +364,7 @@ export const ProfileExtrasSection: React.FC<{
                                         return (
                                             <button
                                                 key={i.id} type="button" className="ps-chip" aria-pressed={on} disabled={busy || isFull}
-                                                title={isFull ? `You can pick up to ${INTERESTS_MAX}` : undefined}
+                                                title={isFull ? t('You can pick up to {INTERESTS_MAX}', { INTERESTS_MAX }) : undefined}
                                                 onClick={() => toggleInterest(i.id)}
                                             ><span>{i.label}</span></button>
                                         );
@@ -375,7 +374,7 @@ export const ProfileExtrasSection: React.FC<{
                         ))}
                     </div>
                     <div className="flex justify-end mt-4">
-                        <ClButton variant="primary" onClick={() => setEditInterests(false)}>Done</ClButton>
+                        <ClButton variant="primary" onClick={() => setEditInterests(false)}>{t('Done')}</ClButton>
                     </div>
                 </div>
             </ClModal>

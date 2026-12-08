@@ -24,6 +24,13 @@ describe('classifyUncleanExit — classes', () => {
         expect(cls(dead({ hung: true }), env({ exeChangedAt: NOW - MIN, bootTime: NOW - MIN }))).toEqual({ cls: 'real_candidate', reason: 'hung_exit' });
     });
 
+    it('slow_quit: main stalled only after a quit was asked for, nothing live (report 0941d9a7) is suppressed; a plain hang is not', () => {
+        expect(cls(dead({ hung: true, slowQuit: true }))).toEqual({ cls: 'slow_quit', reason: 'hung_during_quit' });
+        expect(cls(dead({ hung: true }))).toEqual({ cls: 'real_candidate', reason: 'hung_exit' });
+        // slowQuit means nothing without hung (an ordinary unclean exit is judged by the other rules).
+        expect(cls(dead({ slowQuit: true })).reason).not.toBe('hung_during_quit');
+    });
+
     it('installer_replaced: exe changed after the session was last seen', () => {
         expect(cls(dead(), env({ exeChangedAt: SEEN + 5 * MIN }))).toEqual({ cls: 'installer_replaced', reason: 'exe_newer_than_session' });
     });

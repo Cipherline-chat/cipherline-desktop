@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ShieldAlert } from 'lucide-react';
 import { ClBanner } from './ClBanner';
 import { secureLocalStore } from '../utils/secureLocalStore';
+import { t } from '../i18n';
 
 /**
  * Warns when this device has no OS keyring, so Cipherline's local data
@@ -26,8 +27,8 @@ export const EncryptionAtRestNotice: React.FC = () => {
             priority={62}
             testId="encryption-at-rest-notice"
             icon={<ShieldAlert size={15} />}
-            title="No system keyring"
-            description="Local data on this computer is stored unencrypted. Install a keyring (libsecret / GNOME Keyring) to enable encryption."
+            title={t('No system keyring')}
+            description={t('Local data on this computer is stored unencrypted. Install a keyring (libsecret / GNOME Keyring) to enable encryption.')}
             dismissLabel="Dismiss until next launch"
             onDismiss={() => setDismissed(true)}
         />

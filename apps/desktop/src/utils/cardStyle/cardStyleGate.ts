@@ -15,6 +15,7 @@
  *    modified client's unflagged style renders plain for everyone.
  */
 import { Permissions, type ServerMessageStyles } from '@cipherline/shared';
+import { t } from '../../i18n';
 
 export interface CardStyleGateInput {
     /** A server channel (false in DMs / groups). */
@@ -34,11 +35,11 @@ export interface CardStyleGate {
 /** May the current user attach a card style to a message here? */
 export function cardStylePostingGate(input: CardStyleGateInput): CardStyleGate {
     if (!input.isServerChannel) return { allowed: true };
-    if (input.serverMessageStyles === 'off') return { allowed: false, reason: 'Message styles are turned off in this server' };
+    if (input.serverMessageStyles === 'off') return { allowed: false, reason: t('Message styles are turned off in this server') };
     // Strict while unknown, like MENTION_EVERYONE: a privileged action.
-    if (input.channelPermissions === undefined) return { allowed: false, reason: 'Checking your permissions…' };
+    if (input.channelPermissions === undefined) return { allowed: false, reason: t('Checking your permissions…') };
     if ((input.channelPermissions & Permissions.STYLE_MESSAGES) !== Permissions.STYLE_MESSAGES) {
-        return { allowed: false, reason: 'You need the Style Messages permission in this channel' };
+        return { allowed: false, reason: t('You need the Style Messages permission in this channel') };
     }
     return { allowed: true };
 }

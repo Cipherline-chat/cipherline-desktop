@@ -8,6 +8,7 @@
  * the open-the-app toast to once per friend per year.
  */
 import { anniversaryYears } from './profileExtras';
+import { t } from '../i18n';
 
 /** Window event fired by useRealtime on `user:high_five`. detail: HighFiveEventDetail */
 export const HIGH_FIVE_EVENT = 'cipherline:high-five';
@@ -64,7 +65,5 @@ export function anniversaryToastText(due: readonly DueAnniversary[]): string | n
     if (due.length === 0) return null;
     const first = due[0];
     const yrs = first.years === 1 ? 'one year' : `${first.years} years`;
-    return due.length === 1
-        ? `You and ${first.username} have been friends for ${yrs} today.`
-        : `${first.username} (${yrs}) and ${due.length - 1} more friend ${due.length === 2 ? 'anniversary' : 'anniversaries'} today.`;
+    return (due.length === 2 ? t('{count, plural, one {You and {username} have been friends for {yrs} today.} other {{username} ({yrs}) and {value} more friend anniversary today.}}', { username: first.username, yrs, value: due.length - 1, count: due.length }) : t('{count, plural, one {You and {username} have been friends for {yrs} today.} other {{username} ({yrs}) and {value} more friend anniversaries today.}}', { username: first.username, yrs, value: due.length - 1, count: due.length }));
 }

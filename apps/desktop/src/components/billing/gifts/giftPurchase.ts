@@ -17,6 +17,7 @@ import {
     type GiftPurchaseResult,
     type GiftView,
 } from '@cipherline/shared';
+import { t } from '../../../i18n';
 
 export type GiftPrepareOutcome =
     | { kind: 'error'; message: string; code: string | null }
@@ -40,28 +41,28 @@ export async function prepareGiftPurchase(
     try {
         submitted = await deps.submit();
     } catch (err) {
-        return { kind: 'error', message: apiErrorMessage(err, 'Check your payment details.'), code: null };
+        return { kind: 'error', message: apiErrorMessage(err, t('Check your payment details.')), code: null };
     }
     if (submitted?.error) {
-        return { kind: 'error', message: submitted.error.message || 'Check your payment details.', code: null };
+        return { kind: 'error', message: submitted.error.message || t('Check your payment details.'), code: null };
     }
     let made: Awaited<ReturnType<GiftPrepareDeps['createToken']>>;
     try {
         made = await deps.createToken();
     } catch (err) {
-        return { kind: 'error', message: apiErrorMessage(err, 'Could not read your payment details. Please try again.'), code: null };
+        return { kind: 'error', message: apiErrorMessage(err, t('Could not read your payment details. Please try again.')), code: null };
     }
     if (made?.error || !made?.confirmationToken?.id) {
-        return { kind: 'error', message: made?.error?.message || 'Could not read your payment details. Please try again.', code: null };
+        return { kind: 'error', message: made?.error?.message || t('Could not read your payment details. Please try again.'), code: null };
     }
     let result: GiftPurchaseResult;
     try {
         result = await deps.purchase(made.confirmationToken.id);
     } catch (err) {
-        return { kind: 'error', message: apiErrorMessage(err, 'Could not start the payment. Please try again.'), code: apiErrorCode(err) };
+        return { kind: 'error', message: apiErrorMessage(err, t('Could not start the payment. Please try again.')), code: apiErrorCode(err) };
     }
     if (!result?.client_secret || !result.gift_id || typeof result.amount_total !== 'number' || !result.currency) {
-        return { kind: 'error', message: 'Billing returned an unexpected response. Please try again.', code: null };
+        return { kind: 'error', message: t('Billing returned an unexpected response. Please try again.'), code: null };
     }
     return { kind: 'ready', result, needsConfirm: totalDiffersFromQuote(result, quote.amount, quote.currency) };
 }

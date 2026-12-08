@@ -63,8 +63,11 @@ export interface ComposerRules {
     note: ComposerNote | null;
     /** True when sending must be disabled: a Block rule matched, a rule needs a newer app, or the lists are still syncing. */
     blocked: boolean;
-    /** Synchronous re-check at the moment of sending (never trusts the debounced value). Returns the note when the send must NOT go. */
-    check: (text: string) => ComposerNote | null;
+    /**
+     * Synchronous re-check at the moment of sending (never trusts the debounced value). Returns the note when the send must NOT go.
+     * `only`: judge exactly these attachments and no mentions instead of the draft's (a voice note is sent on its own, without the text).
+     */
+    check: (text: string, only?: { attachments: RuleEvalMessage['attachments'] }) => ComposerNote | null;
     /** Resolves once the server's rules have loaded (call before `check` at send time). */
     ready: () => Promise<void>;
     /** The rule-set version `check` used; read right after it. `undefined` = no rules running for this composer. */
@@ -91,11 +94,12 @@ export function useComposerRules(args: {
     const latest = useRef({ channelId, userId, roleIds, attachments, mentions, runtime });
     useEffect(() => { latest.current = { channelId, userId, roleIds, attachments, mentions, runtime }; });
 
-    const evaluate = useCallback((t: string): ComposerNote | null => {
+    const evaluate = useCallback((t: string, only?: { attachments: RuleEvalMessage['attachments'] }): ComposerNote | null => {
         const l = latest.current;
         if (!l.runtime || !l.channelId) return null;
         const author: RuleEvalAuthor = { user_id: l.userId ?? undefined, ...(l.roleIds ? { roles: [...l.roleIds] } : {}) };
-        const verdict = l.runtime.evaluate(l.channelId, { text: t, attachments: l.attachments, mentions: l.mentions }, 'pre_send', author);
+        const msg = only ? { text: t, attachments: only.attachments } : { text: t, attachments: l.attachments, mentions: l.mentions };
+        const verdict = l.runtime.evaluate(l.channelId, msg, 'pre_send', author);
         return composerNote(verdict);
     }, []);
 
@@ -106,7 +110,7 @@ export function useComposerRules(args: {
         // A new verified version, lists arriving, or the channel changing re-checks the draft too.
     }, [enabled, runtime, text, channelId, attachments, mentions, state.version, state.listsPending, evaluate]);
 
-    const check = useCallback((t: string) => (enabled ? evaluate(t) : null), [enabled, evaluate]);
+    const check = useCallback((t: string, only?: { attachments: RuleEvalMessage['attachments'] }) => (enabled ? evaluate(t, only) : null), [enabled, evaluate]);
     // A send must never be judged against "not loaded yet": wait for the set first (a no-op once it has loaded, i.e. almost always).
     const ready = useCallback(async () => {
         const rt = latest.current.runtime;

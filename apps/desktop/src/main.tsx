@@ -47,6 +47,8 @@ import './styles/theme-midnight.css';
 import './styles/role-style.css';
 // High contrast themes (:root[data-contrast="high"]) and Windows High Contrast (forced-colors).
 import './styles/theme-contrast.css';
+// Per-language fonts (CJK, Devanagari, Cyrillic display) and the language picker: src/i18n.
+import './styles/i18n.css';
 import App from './App.tsx';
 import { AuthProvider } from './contexts/AuthContext.tsx';
 import { SubscriptionProvider } from './contexts/SubscriptionContext.tsx';
@@ -60,11 +62,14 @@ import StorageReadFailedScreen from './components/StorageReadFailedScreen';
 import { storeFailureCode } from './utils/storeHealthReport';
 import StorageOpeningScreen from './components/StorageOpeningScreen';
 import RootErrorBoundary from './components/RootErrorBoundary';
+import { RouteErrorRethrow } from './components/RouteErrorRethrow';
 import StagingLockScreen from './components/StagingLockScreen';
 import { readStagingLockStatus, shouldShowStagingLockScreen } from './utils/stagingLock';
 import { APP_VERSION } from './constants';
 import { installRecentErrorCapture } from './utils/diagnostics/recentErrors';
 import { bootTheme } from './theme/engine';
+import { bootLanguage, bootLanguageEarly } from './i18n/load';
+import { LocaleRoot } from './i18n/LocaleRoot';
 import { bootMotion } from './utils/a11y/motionPrefs';
 
 // Theme: applied synchronously right here (data-theme + the engine's variables
@@ -72,6 +77,9 @@ import { bootMotion } from './utils/a11y/motionPrefs';
 // read from the main process in parallel with the store hydration below and
 // applied before the first React render (src/theme/engine.ts).
 const themeBoot = bootTheme();
+// App language: the system language is known now; the saved choice (device-global,
+// encrypted like every setting) once the store is hydrated — see renderApp.
+const languageEarly = bootLanguageEarly().catch(() => {});
 
 const endBootActivity = startFreezeLog();
 // Issue reporter: remember the last few renderer errors (scrubbed at capture).
@@ -82,6 +90,8 @@ const router = createHashRouter([
   {
     path: "*",
     element: <App />,
+    // Or react-router shows its own dead-end page instead of RootErrorBoundary.
+    errorElement: <RouteErrorRethrow />,
   },
 ]);
 
@@ -98,7 +108,9 @@ const getRoot = (): Root => (bootRoot ??= createRoot(document.getElementById('ro
 // flash the read-failed screen for a refusal that a retry fixes. A normal launch
 // never fires this. Unsubscribed once hydrate settles.
 const offLoadRetry = secureLocalStore.onLoadRetry(() => {
-  getRoot().render(<StrictMode><RootErrorBoundary><StorageOpeningScreen /></RootErrorBoundary></StrictMode>);
+  getRoot().render(<LocaleRoot render={() => (
+<StrictMode><RootErrorBoundary><StorageOpeningScreen /></RootErrorBoundary></StrictMode>
+    )} />);
 });
 
 async function renderApp() {
@@ -109,6 +121,9 @@ async function renderApp() {
   // caller and the <html data-reduced-motion> CSS hook follow the in-app choice.
   bootMotion();
   installOpusBundleConsistency();
+  // The saved language, before the first real screen renders (a local chunk: fast).
+  await languageEarly;
+  await bootLanguage().catch((e) => console.error('[main] language load failed — English', e));
 
   // Night dive: the store is hydrated by now, so a client launched after
   // midnight paints its very first frame already deep instead of fading in.
@@ -130,14 +145,16 @@ async function renderApp() {
   const lock = await readStagingLockStatus();
   if (shouldShowStagingLockScreen(lock, APP_VERSION)) {
     root.render(
-      <StrictMode>
+      <LocaleRoot render={() => (
+<StrictMode>
         <RootErrorBoundary>
           <StagingLockScreen
             initialRetryAfterMs={typeof lock === 'object' ? lock.retryAfterMs : 0}
             onUnlocked={() => { void renderUnlockedApp(root); }}
           />
         </RootErrorBoundary>
-      </StrictMode>,
+      </StrictMode>
+    )} />,
     );
     return;
   }
@@ -149,7 +166,9 @@ async function renderUnlockedApp(root: Root, continuedPastReadFailure = false) {
   // normal app (which would read an empty store and silently look "logged out").
   // Show the recovery screen instead — it performs zero writes to the store.
   if (secureLocalStore.isLocked()) {
-    root.render(<StrictMode><RootErrorBoundary><StorageLockedScreen /></RootErrorBoundary></StrictMode>);
+    root.render(<LocaleRoot render={() => (
+<StrictMode><RootErrorBoundary><StorageLockedScreen /></RootErrorBoundary></StrictMode>
+    )} />);
     return;
   }
 
@@ -158,14 +177,16 @@ async function renderUnlockedApp(root: Root, continuedPastReadFailure = false) {
   // the device were signed out, and a sign-in would register a new device.
   if (secureLocalStore.isStoreUnread() && !continuedPastReadFailure) {
     root.render(
-      <StrictMode>
+      <LocaleRoot render={() => (
+<StrictMode>
         <RootErrorBoundary>
           <StorageReadFailedScreen
             code={storeFailureCode(secureLocalStore.loadHealth())}
             onContinue={() => { void renderUnlockedApp(root, true); }}
           />
         </RootErrorBoundary>
-      </StrictMode>,
+      </StrictMode>
+    )} />,
     );
     return;
   }
@@ -179,7 +200,9 @@ async function renderUnlockedApp(root: Root, continuedPastReadFailure = false) {
     const corruption = await window.electronAPI?.getSecureStoreCorruption?.();
     if (corruption) {
       root.render(
-        <StrictMode><RootErrorBoundary><StorageCorruptedScreen backupFileName={corruption.backupFileName} /></RootErrorBoundary></StrictMode>,
+        <LocaleRoot render={() => (
+<StrictMode><RootErrorBoundary><StorageCorruptedScreen backupFileName={corruption.backupFileName} /></RootErrorBoundary></StrictMode>
+    )} />,
       );
       return;
     }
@@ -190,7 +213,8 @@ async function renderUnlockedApp(root: Root, continuedPastReadFailure = false) {
   }
 
   root.render(
-    <StrictMode>
+    <LocaleRoot render={() => (
+<StrictMode>
       <RootErrorBoundary>
         <AuthProvider>
           <NotificationProvider>
@@ -200,7 +224,8 @@ async function renderUnlockedApp(root: Root, continuedPastReadFailure = false) {
           </NotificationProvider>
         </AuthProvider>
       </RootErrorBoundary>
-    </StrictMode>,
+    </StrictMode>
+    )} />,
   );
   // Code split out of the startup bundle (emoji picker, RNNoise) is warmed
   // once the first render has settled — see bootPrefetch.ts.

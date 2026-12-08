@@ -9,6 +9,7 @@
  */
 
 /** Sample rate the numbers are expressed at (the voice chain is pinned to 48 kHz). */
+import { t } from '../i18n';
 export const NS_SAMPLE_RATE = 48000;
 
 /** Speex frame size in samples. One 128-sample render quantum, so a frame is
@@ -41,7 +42,7 @@ export function nsLatencyMs(mode: NoiseSuppressionMode): number {
 
 /** "2.7 ms" / "39 ms" - one decimal below 10 ms, whole numbers above. */
 export function formatLatencyMs(ms: number): string {
-    return ms < 10 ? `${ms.toFixed(1)} ms` : `${Math.round(ms)} ms`;
+    return ms < 10 ? t('{ms} ms', { ms: ms.toFixed(1) }) : t('{ms} ms', { ms: Math.round(ms) });
 }
 
 export function isNoiseSuppressionMode(v: unknown): v is NoiseSuppressionMode {
@@ -50,7 +51,7 @@ export function isNoiseSuppressionMode(v: unknown): v is NoiseSuppressionMode {
 
 /** The one line under the Settings → Noise suppression cards: how Light and Strong differ. */
 export function nsDifferenceLine(): string {
-    return `Light only removes steady noise and adds almost no delay. Strong is an AI model that also catches sudden noise, but adds ${formatLatencyMs(nsLatencyMs('strong'))}.`;
+    return t('Light only removes steady noise and adds almost no delay. Strong is an AI model that also catches sudden noise, but adds {latencyMs}.', { latencyMs: formatLatencyMs(nsLatencyMs('strong')) });
 }
 
 /** The head-to-head the Settings picker shows. */

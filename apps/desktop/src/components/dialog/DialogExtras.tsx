@@ -1,5 +1,6 @@
 import React from 'react';
 import '../../styles/dialog-extras.css';
+import { t } from '../../i18n';
 
 /**
  * Form-dialog pieces that sit alongside DialogFrame (header / body / footer).
@@ -99,6 +100,6 @@ export const DialogSteps: React.FC<{ index: number; count: number; label?: strin
         <span className="dlg-steps" aria-hidden="true">
             {Array.from({ length: count }, (_, i) => <i key={i} className={i <= index ? 'on' : ''} />)}
         </span>
-        <span>{label ?? `Step ${index + 1} of ${count}`}</span>
+        <span>{label ?? t('Step {value} of {count}', { value: index + 1, count })}</span>
     </>
 );

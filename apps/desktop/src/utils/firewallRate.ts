@@ -5,6 +5,7 @@
  * This counts the frames themselves. Plain numbers, no allocation per frame
  * (the worker's frame loop must make no garbage).
  */
+import { t } from '../i18n';
 export interface RunRate { frames: number; ms: number; fps: number; busyAvgMs: number; maxGapMs: number }
 
 export class RunRateCounter {
@@ -45,7 +46,7 @@ export function resolvePower(p: unknown): PowerPreference {
 
 /** One report line: the game's own draw rate against the display's. */
 export function rateLine(r: RunRate | null, displayHz: number, gl: string): string {
-    if (!r) return 'Game draw rate: no run measured';
+    if (!r) return t('Game draw rate: no run measured');
     const share = displayHz > 0 ? r.fps / displayHz : 1;
     const verdict = share < 0.8 ? ` -> the game draws at ${(share * 100).toFixed(0)}% of the display's rate` : ' -> matches the display';
     return `Game draw rate: ${r.fps.toFixed(0)} fps over ${(r.ms / 1000).toFixed(1)} s (${r.frames} frames) vs display ~${displayHz.toFixed(0)} Hz${verdict}`

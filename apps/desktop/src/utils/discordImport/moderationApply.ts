@@ -11,6 +11,7 @@
 import type { RuleDef, RuleListDecl, RuleSetMedia } from '@cipherline/shared';
 import type { NotMappedItem } from './types';
 import { bindModerationPlan, type ModerationPlan } from './moderationPlan';
+import { t } from '../../i18n';
 
 export interface PreflightIssue { rule_id: string; reason: string }
 
@@ -42,7 +43,7 @@ export function preflightIssues(info: { unsupported?: Array<{ rule_id: string; r
     const out: PreflightIssue[] = (info.unsupported ?? []).map(u => ({ rule_id: u.rule_id, reason: u.reason }));
     for (const w of info.warnings ?? []) {
         const m = /^rule '([^']+)' is (invalid|unsupported)/.exec(w);
-        if (m && !out.some(o => o.rule_id === m[1])) out.push({ rule_id: m[1], reason: 'a word or pattern it uses is not valid here' });
+        if (m && !out.some(o => o.rule_id === m[1])) out.push({ rule_id: m[1], reason: t('a word or pattern it uses is not valid here') });
     }
     return out;
 }
@@ -73,7 +74,7 @@ export async function applyModeration(a: {
                 const bad = await deps.preflight(rules, bound.lists, bound.listEntries);
                 if (bad.length > 0) {
                     const byId = new Map(rules.map(r => [r.id, r]));
-                    for (const b of bad) out.notMapped.push({ item: `Filter “${byId.get(b.rule_id)?.name ?? b.rule_id}”`, reason: `Cipherline’s filter engine cannot use it (${b.reason}), so it was not copied` });
+                    for (const b of bad) out.notMapped.push({ item: `Filter “${byId.get(b.rule_id)?.name ?? b.rule_id}”`, reason: t('Cipherline’s filter engine cannot use it ({reason}), so it was not copied', { reason: b.reason }) });
                     const drop = new Set(bad.map(b => b.rule_id));
                     rules = rules.filter(r => !drop.has(r.id));
                 }
@@ -86,16 +87,16 @@ export async function applyModeration(a: {
         if (rules.length > 0 || bound.media) {
             let res: Awaited<ReturnType<ModerationApplyDeps['publishRules']>>;
             try { res = await deps.publishRules({ rules, lists, listEntries, ...(bound.media ? { media: bound.media } : {}) }); }
-            catch { res = { ok: false, message: 'Couldn’t save the filters.' }; }
+            catch { res = { ok: false, message: t('Couldn’t save the filters.') }; }
             if (res.ok) {
                 out.rules = 'done';
                 out.filtersPublished = rules.length;
                 if (rules.length > 0) out.notes.push(`${plural(rules.length, 'message filter')} signed on this device and published. They run on each member’s device, and your word lists are encrypted: not even Cipherline’s servers can read them. Review them under Server settings, Rules.`);
-                if (bound.media) out.notes.push('Explicit images are blurred for every member (they can tap Show).');
+                if (bound.media) out.notes.push(t('Explicit images are blurred for every member (they can tap Show).'));
                 for (const c of plan.carriedFilters) out.notes.push(c);
             } else {
                 out.rules = 'failed';
-                out.notes.push(`The ${rules.length > 0 ? `${plural(rules.length, 'message filter')}` : 'image blur setting'} from Discord could not be saved: ${res.message} Add ${rules.length > 0 ? 'them' : 'it'} under Server settings, Rules.`);
+                out.notes.push((rules.length > 0 ? t('The {count} from Discord could not be saved: {message} Add them under Server settings, Rules.', { count: plural(rules.length, 'message filter'), message: res.message }) : t('The image blur setting from Discord could not be saved: {message} Add it under Server settings, Rules.', { message: res.message })));
             }
         }
     }
@@ -111,9 +112,9 @@ export async function applyModeration(a: {
     }
     if (body.settings || body.mod) {
         let res: Awaited<ReturnType<ModerationApplyDeps['putSafety']>>;
-        try { res = await deps.putSafety(body); } catch { res = { ok: false, message: 'Couldn’t reach Cipherline.' }; }
+        try { res = await deps.putSafety(body); } catch { res = { ok: false, message: t('Couldn’t reach Cipherline.') }; }
         out.safety = res.ok ? 'done' : 'failed';
-        if (!res.ok) out.notes.push(`Safety settings from Discord could not be saved: ${res.message} Check Server settings, Safety and Moderation.`);
+        if (!res.ok) out.notes.push(t('Safety settings from Discord could not be saved: {message} Check Server settings, Safety and Moderation.', { message: res.message }));
     }
 
     for (const c of plan.carried) out.notes.push(c);

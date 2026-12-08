@@ -14,6 +14,7 @@ import { patchErrorMessage } from '../../../utils/patchErrorMessage';
 import '../../../styles/settings-ui.css';
 import '../../../styles/profile-settings.css';
 import '../../../styles/integrations.css';
+import { t } from '../../../i18n';
 
 /**
  * Settings > Profile > Showcase > Steam: your verified Steam account, the one
@@ -45,17 +46,17 @@ export const ProfileSteamSection: React.FC<{
     return (
         <SettingsDisclosure
             id="profile.steam" variant="card" title="Steam" defaultOpen
-            summary={linked ? `Verified${steamCard?.persona_name ? `: ${steamCard.persona_name}` : ''}` : 'Not connected'}
+            summary={linked ? (steamCard?.persona_name ? t('Verified: {persona_name}', { persona_name: steamCard.persona_name }) : t('Verified')) : t('Not connected')}
             labels={['Steam account', 'Steam', 'Connect Steam', 'Steam level', 'Recently played', 'Show Steam stats on my profile', 'Steam achievements']}
         >
             <div data-testid="profile-steam">
                 <div className="ps-secs-head" style={{ marginTop: 0 }}>
-                    <h4 id="ps-steam-h">Steam account</h4>
-                    <span className="ps-count">{linked ? 'Verified' : 'Not connected'}</span>
+                    <h4 id="ps-steam-h">{t('Steam account')}</h4>
+                    <span className="ps-count">{(linked ? t('Verified') : t('Not connected'))}</span>
                 </div>
                 <SteamConnect token={token} userId={userId} linked={linked} card={steamCard} onChanged={onChanged} />
                 {linked && available && !available.steamData && (
-                    <p className="su-hint" data-testid="steam-stats-unavailable">Steam stats (level, games, hours) are not switched on for this Cipherline server yet. Your verified Steam account still shows.</p>
+                    <p className="su-hint" data-testid="steam-stats-unavailable">{t('Steam stats (level, games, hours) are not switched on for this Cipherline server yet. Your verified Steam account still shows.')}</p>
                 )}
                 {linked && steamCard?.activity && steamNeedsOwnerNotice(steamCard.activity) && (
                     <SteamPrivateNotice activity={steamCard.activity} onCheckAgain={token && userId ? () => refreshSteamCard(userId, token) : undefined} />
@@ -83,7 +84,7 @@ const SteamStatsSection: React.FC<{ token: string | null; userId: string; card: 
             forgetSteamCard(userId);
         } catch (err) {
             setShown(!v);
-            toast.push({ kind: 'error', title: 'Could not save', message: patchErrorMessage(err, 'Try again in a moment.') });
+            toast.push({ kind: 'error', title: t('Could not save'), message: patchErrorMessage(err, t('Try again in a moment.')) });
         } finally {
             setBusy(false);
         }
@@ -92,20 +93,20 @@ const SteamStatsSection: React.FC<{ token: string | null; userId: string; card: 
         <div className="ig-preview">
             <div className="su-row">
                 <div className="su-row-text">
-                    <span className="su-row-label">Show Steam stats on my profile</span>
-                    <span className="su-row-hint">Level, games, hours, most played and recent achievements, to whoever can see your links.</span>
+                    <span className="su-row-label">{t('Show Steam stats on my profile')}</span>
+                    <span className="su-row-hint">{t('Level, games, hours, most played and recent achievements, to whoever can see your links.')}</span>
                 </div>
                 <div className="su-row-ctl">
-                    <ClToggle checked={on} disabled={busy || !token} onChange={(v) => void set(v)} aria-label="Show Steam stats on my profile" />
+                    <ClToggle checked={on} disabled={busy || !token} onChange={(v) => void set(v)} aria-label={t('Show Steam stats on my profile')} />
                 </div>
             </div>
             {card?.activity ? (
                 <div data-state={on ? 'shown' : 'hidden'} className="ig-steam-preview">
-                    {!on && <p className="su-hint" style={{ margin: 0 }}>Hidden. Only you can see this preview.</p>}
+                    {!on && <p className="su-hint" style={{ margin: 0 }}>{t('Hidden. Only you can see this preview.')}</p>}
                     {!steamNeedsOwnerNotice(card.activity) && <SteamShowcase activity={card.activity} token={token} isSelf personaName={card.persona_name} avatar={card.avatar} />}
                 </div>
             ) : (
-                <p className="su-hint" style={{ margin: 0 }}>{card ? 'Steam did not answer just now. Your stats show again once it does.' : 'Loading your Steam stats…'}</p>
+                <p className="su-hint" style={{ margin: 0 }}>{(card ? t('Steam did not answer just now. Your stats show again once it does.') : t('Loading your Steam stats…'))}</p>
             )}
         </div>
     );

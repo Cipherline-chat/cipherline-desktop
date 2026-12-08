@@ -17,18 +17,19 @@ import { availableActions } from '../server/moderate/moderateModel';
 import { categoryLabel } from '../../utils/modReports';
 import type { JoinRequestRow } from '../../utils/safety';
 import type { AppealRow } from '../../utils/modAppeals/appealApi';
+import * as i18n from '../../i18n';
 
 export type InboxKind = 'report' | 'automod' | 'join' | 'safety' | 'appeal';
 export type InboxFilter = 'all' | 'report' | 'automod' | 'join' | 'safety' | 'appeal' | 'done';
 
 export const FILTERS: ReadonlyArray<{ id: InboxFilter; label: string }> = [
-    { id: 'all', label: 'Everything' },
-    { id: 'report', label: 'Reports' },
-    { id: 'automod', label: 'Filter alerts' },
-    { id: 'join', label: 'Join requests' },
-    { id: 'safety', label: 'Safety alerts' },
-    { id: 'appeal', label: 'Appeals' },
-    { id: 'done', label: 'Done' },
+    { id: 'all', get label() { return i18n.t('Everything'); } },
+    { id: 'report', get label() { return i18n.t('Reports'); } },
+    { id: 'automod', get label() { return i18n.t('Filter alerts'); } },
+    { id: 'join', get label() { return i18n.t('Join requests'); } },
+    { id: 'safety', get label() { return i18n.t('Safety alerts'); } },
+    { id: 'appeal', get label() { return i18n.t('Appeals'); } },
+    { id: 'done', get label() { return i18n.t('Done'); } },
 ];
 
 export interface ReportRow {
@@ -130,9 +131,9 @@ export function reportItem(r: ReportRow, names: Names): InboxItem {
     const done = r.status !== 'open';
     return {
         key: `report:${r.id}`, kind: 'report', at: ms(done ? (r.resolved_at ?? r.created_at) : r.created_at),
-        title: member ?? 'A member',
+        title: member ?? i18n.t('A member'),
         sub: `${categoryLabel(r.category)}${channel ? ` · #${channel}` : ''}`,
-        tag: { label: r.other_reports > 0 ? `Report x${r.other_reports + 1}` : 'Report', tone: 'report' },
+        tag: { label: r.other_reports > 0 ? i18n.t('Report x{count}', { count: r.other_reports + 1 }) : i18n.t('Report'), tone: 'report' },
         count: r.other_reports + 1,
         memberId: r.target_user_id, memberName: member, channelId: r.channel_id, channelName: channel, messageId: r.message_id,
         claimedBy: r.status === 'open' ? r.claimed_by_username : null, done, src: { kind: 'report', report: r },
@@ -143,9 +144,9 @@ export function automodItem(a: ModAlertRow, names: Names): InboxItem {
     const channel = names.channel(a.channel_id);
     return {
         key: `automod:${a.id}`, kind: 'automod', at: ms(a.last_at),
-        title: 'A rule hid a message',
-        sub: `${channel ? `#${channel}` : 'A channel'}${a.flags > 1 ? ` · flagged on ${a.flags} devices` : ''}${automodStateOf(a) ? ` · ${automodStateCopy(automodStateOf(a)!).short}` : ''}`,
-        tag: { label: 'Filter', tone: 'filter' }, count: a.flags,
+        title: i18n.t('A rule hid a message'),
+        sub: (channel ? (automodStateOf(a) ? i18n.t('{flags, plural, one {\'#\'{channel} · {short}} other {\'#\'{channel} · flagged on # devices · {short}}}', { channel, short: automodStateCopy(automodStateOf(a)!).short, flags: a.flags }) : i18n.t('{flags, plural, one {\'#\'{channel}} other {\'#\'{channel} · flagged on # devices}}', { channel, flags: a.flags })) : (automodStateOf(a) ? i18n.t('{flags, plural, one {A channel · {short}} other {A channel · flagged on # devices · {short}}}', { short: automodStateCopy(automodStateOf(a)!).short, flags: a.flags }) : i18n.t('{flags, plural, one {A channel} other {A channel · flagged on # devices}}', { flags: a.flags }))),
+        tag: { label: i18n.t('Filter'), tone: 'filter' }, count: a.flags,
         memberId: null, memberName: null, channelId: a.channel_id, channelName: channel, messageId: a.message_id,
         claimedBy: null, done: false, src: { kind: 'automod', alert: a },
     };
@@ -159,8 +160,8 @@ export function joinItem(requests: readonly JoinRequestRow[]): InboxItem | null 
     const shown = names.slice(0, 3).join(', ') + (names.length > 3 ? `, +${names.length - 3}` : '');
     return {
         key: 'join:all', kind: 'join', at: Math.max(...rows.map(r => ms(r.created_at))),
-        title: rows.length === 1 ? '1 person waiting to join' : `${rows.length} people waiting to join`,
-        sub: shown, tag: { label: 'Join', tone: 'join' }, count: rows.length,
+        title: i18n.t('{count, plural, one {1 person waiting to join} other {# people waiting to join}}', { count: rows.length }),
+        sub: shown, tag: { label: i18n.t('Join'), tone: 'join' }, count: rows.length,
         memberId: null, memberName: null, channelId: null, channelName: null, messageId: null,
         claimedBy: null, done: false, src: { kind: 'join', requests: rows },
     };
@@ -174,22 +175,22 @@ export function appealItem(a: AppealRow, names: Names): InboxItem {
     const done = a.status !== 'pending';
     return {
         key: `appeal:${a.id}`, kind: 'appeal', at: done ? (a.decidedAt ?? a.createdAt) : a.createdAt,
-        title: `${member ?? 'A member'} appealed`,
-        sub: `${APPEAL_ABOUT[a.caseAction] ?? 'An action'} · Case #${a.caseNumber}`,
-        tag: { label: 'Appeal', tone: 'appeal' }, count: 1,
+        title: i18n.t('{count} appealed', { count: member ?? 'A member' }),
+        sub: i18n.t('{count} · Case #{caseNumber}', { count: APPEAL_ABOUT[a.caseAction] ?? 'An action', caseNumber: a.caseNumber }),
+        tag: { label: i18n.t('Appeal'), tone: 'appeal' }, count: 1,
         memberId: a.targetUserId, memberName: member, channelId: null, channelName: null, messageId: null,
         claimedBy: null, done, src: { kind: 'appeal', appeal: a },
     };
 }
 
 const CHECK_LABEL: Record<string, string> = {
-    account_age: 'a new account', default_avatar: 'a default avatar', no_avatar: 'no avatar', username: 'the username', email: 'an unverified email',
+    get account_age() { return i18n.t('a new account'); }, get default_avatar() { return i18n.t('a default avatar'); }, get no_avatar() { return i18n.t('no avatar'); }, get username() { return i18n.t('the username'); }, get email() { return i18n.t('an unverified email'); },
 };
 
 /** Which automation sent an alert: its name when this device knows it (a manager loaded the list), else a plain fallback. */
 export function automationLabel(a: Pick<SessionAlert, 'automationId'>, names: Names): string {
     const n = a.automationId ? names.automation?.(a.automationId) : null;
-    return n ? `"${n}"` : 'An automation';
+    return n ? `"${n}"` : i18n.t('An automation');
 }
 
 export function safetyItem(a: SessionAlert, names: Names): InboxItem {
@@ -235,7 +236,7 @@ export function safetyItem(a: SessionAlert, names: Names): InboxItem {
             }
     }
     return {
-        key: `safety:${a.id}`, kind: 'safety', at: a.at, title, sub, tag: { label: 'Safety', tone: 'safety' }, count: 1,
+        key: `safety:${a.id}`, kind: 'safety', at: a.at, title, sub, tag: { label: i18n.t('Safety'), tone: 'safety' }, count: 1,
         memberId: a.userId, memberName: member, channelId: a.channelId, channelName: channel, messageId: null,
         claimedBy: null, done: false, src: { kind: 'safety', alert: a },
     };
@@ -341,9 +342,9 @@ export function actionsFor(item: InboxItem, v: Viewer): DetailAction[] {
 
 export const SHORTCUTS: ReadonlyArray<{ key: string; label: string; action: DetailAction | 'next' | 'prev' }> = [
     { key: 'j', label: 'next', action: 'next' }, { key: 'k', label: 'previous', action: 'prev' },
-    { key: 'e', label: 'done', action: 'dismiss' }, { key: 'd', label: 'delete message', action: 'delete' },
-    { key: 'w', label: 'warn', action: 'warn' }, { key: 't', label: 'time out', action: 'timeout' },
-    { key: 'b', label: 'ban', action: 'ban' }, { key: 'c', label: 'open case', action: 'case' },
+    { key: 'e', label: 'done', action: 'dismiss' }, { key: 'd', get label() { return i18n.t('delete message'); }, action: 'delete' },
+    { key: 'w', label: 'warn', action: 'warn' }, { key: 't', get label() { return i18n.t('time out'); }, action: 'timeout' },
+    { key: 'b', label: 'ban', action: 'ban' }, { key: 'c', get label() { return i18n.t('open case'); }, action: 'case' },
 ];
 
 /** A key press -> the action it asks for, or null. Plain letters only: any modifier (or a held key) is not ours. */
@@ -394,7 +395,9 @@ export function initials(name: string | null): string {
     const n = (name ?? '').trim();
     if (!n) return '?';
     const parts = n.split(/[\s_\-.]+/).filter(Boolean);
-    return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[1][0] : parts[0]?.[1] ?? '')).toUpperCase() || '?';
+    // By code point, so an emoji in a name is never cut in half.
+    const [a, b] = [Array.from(parts[0] ?? ''), Array.from(parts[1] ?? '')];
+    return ((a[0] ?? '') + (b[0] ?? a[1] ?? '')).toUpperCase() || '?';
 }
 
 // ── Session alerts from gateway pokes ──────────────────────────────────────────────────────────

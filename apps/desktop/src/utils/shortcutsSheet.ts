@@ -12,6 +12,7 @@
  *     are not configurable (Enter, Esc...).
  */
 import { ACTIONS, ACTION_CATEGORIES, type BindableAction, type KeybindMap } from '../hooks/useKeybinds';
+import * as i18n from '../i18n';
 
 /** Fired to open the sheet from anywhere (Settings -> Keybinds uses it). */
 export const OPEN_SHORTCUTS_EVENT = 'cipherline:open-shortcuts';
@@ -93,28 +94,28 @@ export function buildShortcutGroups(
             .filter(a => a.category === cat.id && !SKIP.has(a.id))
             .map(a => ({ id: a.id, label: a.label, keys: comboCaps(binds[a.id], format), note: a.description }));
         if (cat.id === 'controls' && pushToTalkKey) {
-            rows.push({ id: 'push-to-talk', label: 'Push to talk', keys: comboCaps(pushToTalkKey, format), note: 'Hold to speak' });
+            rows.push({ id: 'push-to-talk', label: i18n.t('Push to talk'), keys: comboCaps(pushToTalkKey, format), note: i18n.t('Hold to speak') });
         }
         if (rows.length) groups.push({ id: cat.id, title: cat.label, hint: cat.hint, rows });
     }
     groups.push({
         id: 'writing',
-        title: 'Writing',
-        hint: 'In the message box',
+        title: i18n.t('Writing'),
+        hint: i18n.t('In the message box'),
         rows: [
-            { id: 'send', label: 'Send message', keys: ['Enter'] },
-            { id: 'newline', label: 'New line', keys: ['Shift', 'Enter'] },
-            { id: 'edit-last', label: 'Edit your last message', keys: ['↑'], note: 'When the box is empty' },
-            { id: 'pick', label: 'Choose a suggestion', keys: ['Tab'], note: 'For @mentions, #channels and :emoji:' },
+            { id: 'send', label: i18n.t('Send message'), keys: ['Enter'] },
+            { id: 'newline', label: i18n.t('New line'), keys: ['Shift', 'Enter'] },
+            { id: 'edit-last', label: i18n.t('Edit your last message'), keys: ['↑'], note: i18n.t('When the box is empty') },
+            { id: 'pick', label: i18n.t('Choose a suggestion'), keys: ['Tab'], note: i18n.t('For @mentions, #channels and :emoji:') },
         ],
     });
     groups.push({
         id: 'anywhere',
-        title: 'Anywhere',
-        hint: 'These cannot be changed',
+        title: i18n.t('Anywhere'),
+        hint: i18n.t('These cannot be changed'),
         rows: [
-            { id: 'esc', label: 'Close what is on top', keys: ['Esc'] },
-            { id: 'sheet', label: 'Show this sheet', keys: ['?'], note: 'When you are not typing' },
+            { id: 'esc', label: i18n.t('Close what is on top'), keys: ['Esc'] },
+            { id: 'sheet', label: i18n.t('Show this sheet'), keys: ['?'], note: i18n.t('When you are not typing') },
         ],
     });
     return groups;

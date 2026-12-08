@@ -2,9 +2,10 @@
  * Pure model behind Audit log -> "Removed messages" (moderator copy of removed messages, decision D4 option 2). The server holds the
  * switch in `automation-settings/mod_log_copy`; this file reads it defensively, builds the PUT body and words the summary. No React, no I/O.
  */
+import { t } from '../../../i18n';
 export type RetentionDays = 7 | 30 | 90;
 export const RETENTION_OPTIONS: ReadonlyArray<{ value: RetentionDays; label: string }> = [
-    { value: 7, label: '7 days' }, { value: 30, label: '30 days' }, { value: 90, label: '90 days' },
+    { value: 7, get label() { return t('7 days'); } }, { value: 30, get label() { return t('30 days'); } }, { value: 90, get label() { return t('90 days'); } },
 ];
 
 export interface ModCopySettings {
@@ -47,20 +48,20 @@ export function coverageSummary(s: ModCopySettings, name: (id: string) => string
     const parts: string[] = [];
     if (s.include_public) parts.push('every public channel');
     if (named.length) parts.push(named.length <= 2 ? named.join(' and ') : `${named[0]} and ${named.length - 1} more`);
-    return parts.length ? `Covers ${parts.join(' and ')}. Never direct messages.` : 'Covers no channel yet. Pick which ones above.';
+    return parts.length ? t('Covers {parts}. Never direct messages.', { parts: parts.join(' and ') }) : t('Covers no channel yet. Pick which ones above.');
 }
 
 /** The pill text for the "private channels" picker. */
 export function namedSummary(ids: string[], name: (id: string) => string): string {
-    if (ids.length === 0) return 'None';
-    return ids.length <= 2 ? ids.map(name).join(' and ') : `${name(ids[0])} and ${ids.length - 1} more`;
+    if (ids.length === 0) return t('None');
+    return ids.length <= 2 ? ids.map(name).join(' and ') : t('{name} and {value} more', { name: name(ids[0]), value: ids.length - 1 });
 }
 
 export const REMOVED_MESSAGES_COPY = {
-    lead: 'Keep a copy of the messages your moderators remove.',
-    how: 'When a moderator deletes someone else’s message in a covered channel, their own app saves an encrypted copy (who wrote it, where, what it said, when, and who removed it) into your log channel. Their app already has the text on screen, so nothing new is stored anywhere in plain form, and Cipherline’s servers only ever see scrambled data.',
-    members: 'Members of a covered channel see “Moderators keep a copy of messages they remove” at the top of it, so nobody is surprised. In those channels, deleting no longer means gone.',
-    never: 'Never copied: what members do to their own messages (their own edits and deletes), direct messages, and anything in a channel you haven’t covered.',
+    get lead() { return t('Keep a copy of the messages your moderators remove.'); },
+    get how() { return t('When a moderator deletes someone else’s message in a covered channel, their own app saves an encrypted copy (who wrote it, where, what it said, when, and who removed it) into your log channel. Their app already has the text on screen, so nothing new is stored anywhere in plain form, and Cipherline’s servers only ever see scrambled data.'); },
+    get members() { return t('Members of a covered channel see “Moderators keep a copy of messages they remove” at the top of it, so nobody is surprised. In those channels, deleting no longer means gone.'); },
+    get never() { return t('Never copied: what members do to their own messages (their own edits and deletes), direct messages, and anything in a channel you haven’t covered.'); },
     limits: [
         'Only messages a moderator removes, from the app, while they are looking at them. It is a record for honest use, not proof of everything said.',
         'A member who deletes their own message, or leaves it, is not recorded.',

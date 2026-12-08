@@ -8,11 +8,12 @@
  * suite can both use it.
  */
 
+import { msg, t, tDynamic } from '../i18n';
 const PRO_SINCE_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
 
 const MONTH_NAMES = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December',
+    msg('January'), msg('February'), msg('March'), msg('April'), msg('May'), msg('June'),
+    msg('July'), msg('August'), msg('September'), msg('October'), msg('November'), msg('December'),
 ] as const;
 
 /** Parse the wire value. Anything that is not exactly "YYYY-MM" is null. */
@@ -38,7 +39,7 @@ const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 /** "less than a month" / "1 month" / "11 months" / "1 year" / "1 year, 2 months" / "2 years". */
 export function formatProDuration(months: number): string {
     const m = Math.max(0, Math.floor(months));
-    if (m < 1) return 'less than a month';
+    if (m < 1) return t('less than a month');
     if (m < 12) return plural(m, 'month');
     const years = Math.floor(m / 12);
     const rest = m % 12;
@@ -53,6 +54,6 @@ export function formatProDuration(months: number): string {
 export function formatProSinceTooltip(proSince: unknown, now: Date = new Date()): string | null {
     const since = parseProSince(proSince);
     if (!since) return null;
-    const label = `${MONTH_NAMES[since.month - 1]} ${since.year}`;
-    return `Pro member since ${label} · ${formatProDuration(proMonthsElapsed(since, now))}`;
+    const label = `${tDynamic(MONTH_NAMES[since.month - 1])} ${since.year}`;
+    return t('Pro member since {label} · {proDuration}', { label, proDuration: formatProDuration(proMonthsElapsed(since, now)) });
 }

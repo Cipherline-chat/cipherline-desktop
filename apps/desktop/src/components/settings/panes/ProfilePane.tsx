@@ -37,7 +37,6 @@ import { ProfileVisibilitySection, type PreviewVisibility } from './ProfileVisib
 import { ProfileCosmeticsSection } from './ProfileCosmeticsSection';
 import { ProfileExtrasSection } from './ProfileExtrasSection';
 import { ProfileSteamSection } from './ProfileSteamSection';
-import { ProfileDiscordSection } from './ProfileDiscordSection';
 import { sanitizeLinks } from '../../../utils/profileLinks';
 import { AnimatedImageDialog } from './AnimatedImageDialog';
 import { isAnimatedFile, animatedPickError } from '../../../utils/animatedImage';
@@ -50,6 +49,7 @@ import { usernameFieldState, usernameBlocksSave, usernameSaveError } from '../..
 import { requestOpenSettings } from '../../../utils/openSettingsRequest';
 import { useSteamCard } from '../../../hooks/useProfileRelations';
 import { readItemOptions } from '../../../utils/profileCosmetics';
+import * as i18n from '../../../i18n';
 
 /**
  * Surface · Profile — a live card and five tabs.
@@ -83,18 +83,18 @@ import { readItemOptions } from '../../../utils/profileCosmetics';
 
 /** Bio placeholder pool — rotates per focus (personality doctrine: owned slot, ≥3 lines). */
 const BIO_PLACEHOLDERS = [
-    'Tell us a little about yourself…',
-    '160 characters of plausible deniability.',
-    'Keep it cryptic.',
-    'The bio is optional. The mystery is free.',
+    i18n.msg('Tell us a little about yourself…'),
+    i18n.msg('160 characters of plausible deniability.'),
+    i18n.msg('Keep it cryptic.'),
+    i18n.msg('The bio is optional. The mystery is free.'),
 ];
 
 type PaneTab = 'basics' | 'style' | 'showcase' | 'privacy';
 const PANE_TABS: ReadonlyArray<{ id: PaneTab; label: string }> = [
-    { id: 'basics', label: 'Basics' },
-    { id: 'style', label: 'Style' },
-    { id: 'showcase', label: 'Showcase' },
-    { id: 'privacy', label: 'Privacy' },
+    { id: 'basics', get label() { return i18n.t('Basics'); } },
+    { id: 'style', get label() { return i18n.t('Style'); } },
+    { id: 'showcase', get label() { return i18n.t('Showcase'); } },
+    { id: 'privacy', get label() { return i18n.t('Privacy'); } },
 ];
 
 /** A tab's body. Stays mounted while hidden; a settings-search hit inside it brings it forward. */
@@ -152,7 +152,7 @@ export const ProfilePane: React.FC<{ onDirtyChange?: (dirty: boolean) => void }>
     const [avatarUrl, setAvatarUrl] = useState<string | null>(user?.avatar_url ?? null);
     const [bannerUrl, setBannerUrl] = useState<string | null>(user?.banner_url ?? null);
     const [saveState, setSaveState] = useState<SaveState>({ kind: 'idle' });
-    const [bioPlaceholder, setBioPlaceholder] = useState(BIO_PLACEHOLDERS[0]);
+    const [bioPlaceholder, setBioPlaceholder] = useState(i18n.tDynamic(BIO_PLACEHOLDERS[0]));
     /** A username rejection from the last save (filter / cooldown / clash),
      *  for the value it was rejected on. */
     const [usernameServerError, setUsernameServerError] = useState<{ value: string; message: string } | null>(null);
@@ -268,8 +268,8 @@ export const ProfilePane: React.FC<{ onDirtyChange?: (dirty: boolean) => void }>
                 }
             } else {
                 toast.push({
-                    kind: 'error', title: 'Profile not saved', message: detail,
-                    action: { label: 'Open profile', onClick: () => requestOpenSettings('profile') },
+                    kind: 'error', title: i18n.t('Profile not saved'), message: detail,
+                    action: { label: i18n.t('Open profile'), onClick: () => requestOpenSettings('profile') },
                 });
             }
             return false;
@@ -305,7 +305,7 @@ export const ProfilePane: React.FC<{ onDirtyChange?: (dirty: boolean) => void }>
         if (!result.ok) {
             toast.push({
                 kind: 'error',
-                title: kind === 'avatar' ? 'Invalid avatar' : 'Invalid banner',
+                title: kind === 'avatar' ? i18n.t('Invalid avatar') : i18n.t('Invalid banner'),
                 message: result.reason,
             });
             return;
@@ -316,7 +316,7 @@ export const ProfilePane: React.FC<{ onDirtyChange?: (dirty: boolean) => void }>
         if (!supportsAnimatedCrop() && await isAnimatedFile(result.file)) {
             const tooBig = animatedPickError(result.file);
             if (tooBig) {
-                toast.push({ kind: 'error', title: kind === 'avatar' ? 'Invalid avatar' : 'Invalid banner', message: tooBig });
+                toast.push({ kind: 'error', title: kind === 'avatar' ? i18n.t('Invalid avatar') : i18n.t('Invalid banner'), message: tooBig });
                 return;
             }
             setAnimatedTarget({ kind, file: result.file });
@@ -373,7 +373,7 @@ export const ProfilePane: React.FC<{ onDirtyChange?: (dirty: boolean) => void }>
             if (kind === 'avatar') { if (!id) setAvatarUrl(null); } else if (!id) setBannerUrl(null);
         } catch (err) {
             console.error('Failed to upload profile image', err);
-            if (mounted.current) setSaveState({ kind: 'error', message: kind === 'avatar' ? 'Your avatar could not be uploaded. Try again.' : 'Your banner could not be uploaded. Try again.' });
+            if (mounted.current) setSaveState({ kind: 'error', message: kind === 'avatar' ? i18n.t('Your avatar could not be uploaded. Try again.') : i18n.t('Your banner could not be uploaded. Try again.') });
         }
     };
 
@@ -466,19 +466,19 @@ export const ProfilePane: React.FC<{ onDirtyChange?: (dirty: boolean) => void }>
 
     // Settings asks before closing while a typed username is not saved yet (about me / time zone save themselves, and on leaving).
     const usernamePending = !usernameLocked && usernameDraft.trim() !== '' && usernameDraft.trim() !== (user?.username || '');
-    useUnsavedReport(usernamePending, { label: 'Your username', save: () => patchProfile({ username: usernameDraft.trim() }) });
+    useUnsavedReport(usernamePending, { label: i18n.t('Your username'), save: () => patchProfile({ username: usernameDraft.trim() }) });
 
     return (
         <div className="pp-wrap">
             <div className="pp-layout">
                 {/* ── Sticky live preview: your card exactly as the chosen audience sees it ── */}
-                <aside className="pp-aside" aria-label="Profile preview">
+                <aside className="pp-aside" aria-label={i18n.t('Profile preview')}>
                     <div className="pp-aside-card">
                         <div className="pp-aside-head">
-                            <h3 className="pp-aside-title">Preview as</h3>
+                            <h3 className="pp-aside-title">{i18n.t('Preview as')}</h3>
                             <SaveStatus state={saveState} />
                             <ClSegment
-                                options={[{ value: 'everyone', label: 'Everyone' }, { value: 'friend', label: 'A friend' }]}
+                                options={[{ value: 'everyone', label: i18n.t('Everyone') }, { value: 'friend', label: i18n.t('A friend') }]}
                                 value={viewAs}
                                 onChange={setViewAs}
                             />
@@ -489,23 +489,21 @@ export const ProfilePane: React.FC<{ onDirtyChange?: (dirty: boolean) => void }>
                                 seen={view.seen}
                                 showLocks={viewAs === 'friend'}
                                 friendsOnly={view.friendsOnly}
-                                label={`Preview of your profile as seen by ${viewAs === 'friend' ? 'a friend' : 'everyone'}`}
+                                label={(viewAs === 'friend' ? i18n.t('Preview of your profile as seen by a friend') : i18n.t('Preview of your profile as seen by everyone'))}
                                 onOpenFull={() => setFullOpen(true)}
                             />
                         </div>
                         <div className="pp-aside-actions">
                             <button type="button" className="ps-ghost" onClick={() => setFullOpen(true)} data-testid="pp-open-full">
-                                <Maximize2 size={13} aria-hidden="true" /> Full profile
-                            </button>
+                                <Maximize2 size={13} aria-hidden="true" /> {' '}{i18n.t('Full profile')}</button>
                             <button type="button" className="ps-ghost" onClick={() => setShareOpen(true)} data-testid="pp-share">
-                                <Share2 size={13} aria-hidden="true" /> Share
-                            </button>
+                                <Share2 size={13} aria-hidden="true" /> {' '}{i18n.t('Share')}</button>
                         </div>
                     </div>
                 </aside>
 
                 <div className="pp-main">
-                    <div ref={tabsRef} className="pp-tabs" role="tablist" aria-label="Profile settings" onKeyDown={onTabKey}>
+                    <div ref={tabsRef} className="pp-tabs" role="tablist" aria-label={i18n.t('Profile settings')} onKeyDown={onTabKey}>
                         {PANE_TABS.map((t) => (
                             <button key={t.id} type="button" role="tab" id={`${tabsId}-tab-${t.id}`} aria-selected={tab === t.id}
                                 aria-controls={`${tabsId}-${t.id}`} tabIndex={tab === t.id ? 0 : -1} className="pp-tab"
@@ -518,7 +516,7 @@ export const ProfilePane: React.FC<{ onDirtyChange?: (dirty: boolean) => void }>
                     <PaneTabPanel id="basics" idBase={tabsId} active={tab === 'basics'} onReveal={() => setTab('basics')}>
                     {/* ── Basics ─────────────────────────────────────────────── */}
                     <SettingsDisclosure
-                        id="profile.basics" variant="card" defaultOpen title="Basics" summary={basicsSummary}
+                        id="profile.basics" variant="card" defaultOpen title={i18n.t('Basics')} summary={basicsSummary}
                         labels={['Display name', 'Username', 'Time zone', 'Local time', 'About me', 'Avatar', 'Banner']}
                     >
                         {/* The header, as it sits on your card: the banner (the card's own shape) with your
@@ -543,10 +541,10 @@ export const ProfilePane: React.FC<{ onDirtyChange?: (dirty: boolean) => void }>
                                 )}
                                 <div className="ps-head-banner-btn">
                                     <button type="button" className="ps-ghost ps-ghost--on-image" onClick={() => bannerFileInputRef.current?.click()}>
-                                        <ImageIcon size={13} aria-hidden="true" /> {bannerUrl ? 'Change banner' : 'Add a banner'}
+                                        <ImageIcon size={13} aria-hidden="true" /> {(bannerUrl ? i18n.t('Change banner') : i18n.t('Add a banner'))}
                                     </button>
                                     {bannerUrl && (
-                                        <button type="button" className="ps-ghost ps-ghost--on-image ps-ghost--icon" aria-label="Remove banner" title="Remove banner"
+                                        <button type="button" className="ps-ghost ps-ghost--on-image ps-ghost--icon" aria-label={i18n.t('Remove banner')} title={i18n.t('Remove banner')}
                                             onClick={() => { setBannerUrl(''); void saveImage('banner', null); }}>
                                             <Trash2 size={13} aria-hidden="true" />
                                         </button>
@@ -554,7 +552,7 @@ export const ProfilePane: React.FC<{ onDirtyChange?: (dirty: boolean) => void }>
                                 </div>
                             </div>
                             <div className="ps-head-row">
-                                <button type="button" className="ps-head-av" aria-label="Change avatar" onClick={() => fileInputRef.current?.click()}>
+                                <button type="button" className="ps-head-av" aria-label={i18n.t('Change avatar')} onClick={() => fileInputRef.current?.click()}>
                                     <EncryptedAvatar
                                         attachmentId={avatarUrl || null}
                                         userId={user?.user_id}
@@ -568,10 +566,10 @@ export const ProfilePane: React.FC<{ onDirtyChange?: (dirty: boolean) => void }>
                                 </button>
                                 <div className="ps-head-btns">
                                     <button type="button" className="ps-ghost" onClick={() => fileInputRef.current?.click()}>
-                                        <Camera size={13} aria-hidden="true" /> {avatarUrl ? 'Change avatar' : 'Add an avatar'}
+                                        <Camera size={13} aria-hidden="true" /> {(avatarUrl ? i18n.t('Change avatar') : i18n.t('Add an avatar'))}
                                     </button>
                                     {avatarUrl && (
-                                        <button type="button" className="ps-ghost ps-ghost--icon" aria-label="Remove avatar" title="Remove avatar"
+                                        <button type="button" className="ps-ghost ps-ghost--icon" aria-label={i18n.t('Remove avatar')} title={i18n.t('Remove avatar')}
                                             onClick={() => { setAvatarUrl(''); void saveImage('avatar', null); }}>
                                             <Trash2 size={13} aria-hidden="true" />
                                         </button>
@@ -583,13 +581,13 @@ export const ProfilePane: React.FC<{ onDirtyChange?: (dirty: boolean) => void }>
                         </div>
                         {/* Truthful copy (2026-10-06): the avatar is the one profile image with a
                             public, unencrypted copy (the referral page shows it). utils/publicAvatar.ts. */}
-                        <p className="ps-note">Your avatar is public: it shows on your invite link. Chats, files and calls stay encrypted.</p>
+                        <p className="ps-note">{i18n.t('Your avatar is public: it shows on your invite link. Chats, files and calls stay encrypted.')}</p>
 
                         <div className="ps-fields">
                             {/* Username and its #number: one field, the number an attached segment
                                 (UsernameTagField: edits / saves the number; this pane owns the name). */}
                             <UsernameTagField
-                                label="Username"
+                                label={i18n.t('Username')}
                                 usernameInvalid={usernameInvalid || !!usernameErrorFor}
                                 usernameDirty={!usernameLocked && usernameDraft.trim() !== '' && usernameDraft.trim() !== (user?.username || '')}
                                 usernameInput={
@@ -599,7 +597,7 @@ export const ProfilePane: React.FC<{ onDirtyChange?: (dirty: boolean) => void }>
                                         type="text"
                                         value={effectiveUsernameDraft}
                                         onChange={(e) => setUsernameDraft(e.target.value)}
-                                        placeholder="Username"
+                                        placeholder={i18n.t('Username')}
                                         maxLength={32}
                                         minLength={3}
                                         autoComplete="off"
@@ -623,20 +621,19 @@ export const ProfilePane: React.FC<{ onDirtyChange?: (dirty: boolean) => void }>
                                     )}
                                     {usernameField.kind === 'ok' && !usernameErrorFor && (
                                         <p className="ps-note" style={{ marginTop: 6, color: 'var(--cl-glow-text)' }}>
-                                            Saves when you leave this page, with a new #tag under this name. You can change it once every 24 hours.
-                                        </p>
+                                            {i18n.t('Saves when you leave this page, with a new #tag under this name. You can change it once every 24 hours.')}</p>
                                     )}
                                 </>}
                             />
 
                             <div className="cl-fld ps-rel" style={{ margin: 0 }}>
-                                <label htmlFor="pf-bio">About me</label>
+                                <label htmlFor="pf-bio">{i18n.t('About me')}</label>
                                 <span className="ps-count ps-count--corner" aria-live="polite" data-warm={bioLen >= 140 && bioLen < 160 ? '' : undefined} data-full={bioLen >= 160 ? '' : undefined}>{bioLen} / 160</span>
                                 <ClTextarea
                                     id="pf-bio"
                                     value={bio}
                                     onChange={(e) => setBio(e.target.value)}
-                                    onFocus={() => setBioPlaceholder(BIO_PLACEHOLDERS[(bioFocusCount.current++) % BIO_PLACEHOLDERS.length])}
+                                    onFocus={() => setBioPlaceholder(i18n.tDynamic(BIO_PLACEHOLDERS[(bioFocusCount.current++) % BIO_PLACEHOLDERS.length]))}
                                     placeholder={bioPlaceholder}
                                     maxLength={160}
                                     style={{ width: '100%', height: 84, resize: 'none' }}
@@ -646,18 +643,18 @@ export const ProfilePane: React.FC<{ onDirtyChange?: (dirty: boolean) => void }>
                             <div>
                                 <div className="ps-toggle-row">
                                     <div>
-                                        <b id="pf-time-label">Show my local time</b>
-                                        <span>People see the time where you are, never the zone name.</span>
+                                        <b id="pf-time-label">{i18n.t('Show my local time')}</b>
+                                        <span>{i18n.t('People see the time where you are, never the zone name.')}</span>
                                     </div>
                                     <ClToggle
                                         checked={showsTime}
-                                        aria-label="Show my local time"
+                                        aria-label={i18n.t('Show my local time')}
                                         onChange={(on) => setTimeZone(on ? (suggestedZone || 'UTC') : '')}
                                     />
                                 </div>
                                 {showsTime && (
                                     <div className="cl-fld" style={{ margin: '10px 0 0' }}>
-                                        <label htmlFor="pf-time-zone">Time zone</label>
+                                        <label htmlFor="pf-time-zone">{i18n.t('Time zone')}</label>
                                         <TimeZonePicker
                                             id="pf-time-zone"
                                             value={timeZone}
@@ -665,9 +662,9 @@ export const ProfilePane: React.FC<{ onDirtyChange?: (dirty: boolean) => void }>
                                         />
                                         <div id="pf-time-zone-msg" aria-live="polite">
                                             {timeZoneInvalid
-                                                ? <p className="cl-fmsg">Pick a zone from the list, like Europe/Paris.</p>
+                                                ? <p className="cl-fmsg">{i18n.t('Pick a zone from the list, like Europe/Paris.')}</p>
                                                 : suggestedZone && timeZone !== suggestedZone
-                                                    ? <p className="ps-note" style={{ marginTop: 6 }}>This device says {suggestedZone}. <button type="button" className="pcd-link-btn" onClick={() => setTimeZone(suggestedZone)}>Use it</button></p>
+                                                    ? <p className="ps-note" style={{ marginTop: 6 }}>{i18n.t('This device says {suggestedZone}.', { suggestedZone })}{' '}<button type="button" className="pcd-link-btn" onClick={() => setTimeZone(suggestedZone)}>{i18n.t('Use it')}</button></p>
                                                     : null}
                                         </div>
                                     </div>
@@ -709,8 +706,7 @@ export const ProfilePane: React.FC<{ onDirtyChange?: (dirty: boolean) => void }>
                     />
                     {/* Steam lives ONLY here (owner, 2026-10-28): connect / unlink, and the stats switch. */}
                     <ProfileSteamSection token={token ?? null} userId={user?.user_id} linked={!!user?.steam} onChanged={refreshProfile} />
-                    {/* Discord import phase 3: link Discord to claim imported messages. */}
-                    <ProfileDiscordSection token={token ?? null} />
+                    {/* Imported Discord messages moved to Activity & Style > Activity (owner, 2026-12-07). */}
                     </PaneTabPanel>
 
                     {/* ── Who can see this ───────────────────────────────────── */}
@@ -733,10 +729,10 @@ export const ProfilePane: React.FC<{ onDirtyChange?: (dirty: boolean) => void }>
                     <ProfileFullView
                         userId={user.user_id} token={token ?? ''} isSelf data={ownCard} profile={ownPublic}
                         avatarId={previewData.avatarAttachmentId} bannerId={view.seen.banner ? previewData.bannerAttachmentId : null}
-                        presence={<span className="pcd-status-line"><span className="pcd-status-dot" style={{ backgroundColor: 'var(--cl-ok)' }} aria-hidden="true" /><b style={{ color: 'var(--cl-ok-text)' }}>Online</b></span>}
-                        avatarBadge={<span className="pcd-dot" style={{ backgroundColor: 'var(--cl-ok)' }} title="Online" />}
+                        presence={<span className="pcd-status-line"><span className="pcd-status-dot" style={{ backgroundColor: 'var(--cl-ok)' }} aria-hidden="true" /><b style={{ color: 'var(--cl-ok-text)' }}>{i18n.t('Online')}</b></span>}
+                        avatarBadge={<span className="pcd-dot" style={{ backgroundColor: 'var(--cl-ok)' }} title={i18n.t('Online')} />}
                         connections={ownConnections}
-                        actions={<button type="button" className="ps-ghost" onClick={() => { setFullOpen(false); setShareOpen(true); }}><Share2 size={13} aria-hidden="true" /> Share</button>}
+                        actions={<button type="button" className="ps-ghost" onClick={() => { setFullOpen(false); setShareOpen(true); }}><Share2 size={13} aria-hidden="true" /> {' '}{i18n.t('Share')}</button>}
                         onClose={() => setFullOpen(false)}
                     />
                 </div>,
@@ -754,7 +750,7 @@ export const ProfilePane: React.FC<{ onDirtyChange?: (dirty: boolean) => void }>
                 outputWidth={cropTarget?.kind === 'banner' ? BANNER_OUTPUT.width : AVATAR_OUTPUT.width}
                 outputHeight={cropTarget?.kind === 'banner' ? BANNER_OUTPUT.height : AVATAR_OUTPUT.height}
                 shape={cropTarget?.kind === 'banner' ? 'rect' : 'circle'}
-                title={cropTarget?.kind === 'banner' ? 'Position your banner' : 'Position your avatar'}
+                title={cropTarget?.kind === 'banner' ? i18n.t('Position your banner') : i18n.t('Position your avatar')}
                 allowAnimated
                 keepTransparency={cropTarget?.kind !== 'banner'}
                 onCancel={() => setCropTarget(null)}
@@ -774,8 +770,8 @@ export const ProfilePane: React.FC<{ onDirtyChange?: (dirty: boolean) => void }>
 /** "Saving", "Saved" or the error, beside "Preview as": the only save UI the pane has. */
 const SaveStatus: React.FC<{ state: SaveState }> = ({ state }) => (
     <span className="ps-save" data-kind={state.kind} role="status" aria-live="polite">
-        {state.kind === 'saving' && <><Loader2 size={12} className="ps-spin" aria-hidden="true" /> Saving</>}
-        {state.kind === 'saved' && <><Check size={12} strokeWidth={3} aria-hidden="true" /> Saved</>}
-        {state.kind === 'error' && <span title={state.message}><AlertCircle size={12} aria-hidden="true" /> Not saved: {state.message}</span>}
+        {state.kind === 'saving' && <><Loader2 size={12} className="ps-spin" aria-hidden="true" /> {' '}{i18n.t('Saving')}</>}
+        {state.kind === 'saved' && <><Check size={12} strokeWidth={3} aria-hidden="true" /> {' '}{i18n.t('Saved')}</>}
+        {state.kind === 'error' && <span title={state.message}><AlertCircle size={12} aria-hidden="true" /> {' '}{i18n.t('Not saved: {message}', { message: state.message })}</span>}
     </span>
 );

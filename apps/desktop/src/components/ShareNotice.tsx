@@ -1,6 +1,7 @@
 import React from 'react';
 import { ClNote } from './cl/ClNote';
 import { ClButton } from './ClButton';
+import { t } from '../i18n';
 
 /**
  * A transient in-call screen-share notice (platform limit, capture stall,
@@ -25,7 +26,7 @@ export const ShareNotice: React.FC<{
                 {action ? (
                     <ClButton variant="primary" size="sm" onClick={action.onClick}>{action.label}</ClButton>
                 ) : null}
-                <ClButton icon variant="ghost" size="sm" onClick={onDismiss} className="clb--icon-xs" tooltip="Dismiss">✕</ClButton>
+                <ClButton icon variant="ghost" size="sm" onClick={onDismiss} className="clb--icon-xs" tooltip={t('Dismiss')}>✕</ClButton>
             </div>
         }
     >

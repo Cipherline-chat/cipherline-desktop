@@ -11,6 +11,7 @@ import { clearRosterCache } from '../utils/serverRosterCache';
 import { clearCallEvents } from '../utils/callEventLog';
 import { clearDesktopSourceCache } from '../utils/desktopSourceCache';
 import { settleBootRefresh, BOOT_REFRESH_WAIT_MS, isRefreshRejection, REFRESH_REQUEST_TIMEOUT_MS } from '../utils/bootRefresh';
+import { t } from '../i18n';
 
 interface AuthState {
     isAuthenticated: boolean;
@@ -381,8 +382,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         clearRosterCache(); // other people's member lists never outlive the session
         clearCallEvents(); // the in-memory call event log never outlives a session
         clearDesktopSourceCache(); // share-picker previews are pictures of the user's screen
-        // "Connect an AI assistant" turns itself off on sign-out (closes the endpoint, deletes the key file, drops sessions).
-        try { void window.aiAssistant?.signedOut().catch(() => undefined); } catch { /* no bridge on this build */ }
         secureLocalStore.removeItem('cipherline_token');
         secureLocalStore.removeItem('cipherline_refresh_token');
         secureLocalStore.removeItem('cipherline_user_id');
@@ -403,7 +402,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     useEffect(() => {
         const onRevoked = (e: Event) => {
             const message = (e as CustomEvent<{ message: string }>).detail?.message
-                ?? 'Your session was ended. Please sign in again.';
+                ?? t('Your session was ended. Please sign in again.');
             logout(message);
         };
         window.addEventListener('cipherline:session-revoked', onRevoked);

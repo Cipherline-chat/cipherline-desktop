@@ -1,6 +1,7 @@
 import React from 'react';
 import { Keys } from '../../mascot/Keys';
 import '../../../styles/moment-self-fan.css';
+import { t, tx } from '../../../i18n';
 
 /**
  * "Ten reactions. All yours." — reacting to your own messages, ten times.
@@ -28,7 +29,7 @@ const Pennant: React.FC = () => (
         <path d="M15 16 L166 52 L15 88 Z" fill="#FF6B5E" />
         <path d="M15 16 L33 20.3 L33 83.7 L15 88 Z" fill="#FFC94D" />
         <path d="M15 16 L166 52 L15 88" fill="none" stroke="#C94A3F" strokeWidth="2" strokeLinejoin="round" />
-        <text x="84" y="59" textAnchor="middle" fontFamily="var(--cl-font-display, Fredoka)" fontWeight="700" fontSize="19" letterSpacing=".5" fill="#F4F7FF">#1 FAN</text>
+        <text x="84" y="59" textAnchor="middle" fontFamily="var(--cl-font-display, Fredoka)" fontWeight="700" fontSize="19" letterSpacing=".5" fill="#F4F7FF">{t('#1 FAN')}</text>
         <circle cx="11.5" cy="9" r="7" fill="#FFC94D" />
     </svg>
 );
@@ -53,7 +54,7 @@ export const SelfFanMoment: React.FC = () => (
                 </div>
                 <Keys size={140} interactive={false} waveOnMount={false} face="happy" />
             </div>
-            <div className="mo-pill mo-fan-pill" data-read>Your biggest fan. <b>(It’s you.)</b></div>
+            <div className="mo-pill mo-fan-pill" data-read>{tx('Your biggest fan. <b>(It’s you.)</b>', undefined, { b: (chunks) => <b>{chunks}</b> })}</div>
         </div>
     </div>
 );

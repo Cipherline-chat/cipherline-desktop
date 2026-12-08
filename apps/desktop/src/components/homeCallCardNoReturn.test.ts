@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readEn } from '../test-support/enSource';
 
 /** The Home row for the call you're in offers no button; others offer Join (owner 2026-10-31).
  *  Since 2026-11-16 the rows live in HomeCallsTile (one tile, a line per call);
  *  HomeCallsTile.render.test.ts proves the behaviour, this pins the source. */
-const src = readFileSync(join(__dirname, 'HomeCallsTile.tsx'), 'utf8');
+const src = readEn(join(__dirname, 'HomeCallsTile.tsx'));
 
 describe('Home "Happening now" card', () => {
     it('Join only on a call you are not in (and may CONNECT to)', () => {

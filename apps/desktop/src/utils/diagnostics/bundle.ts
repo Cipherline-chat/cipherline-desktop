@@ -32,6 +32,7 @@ import type { CallEventInput } from './callEventsSource';
 import type { NetTimingSnapshot } from '../netTiming';
 import { REPORT_CONTEXT_KINDS } from '../callEventLog';
 import type { ScreenShareOptions } from '../../components/ScreenSharePickerModal';
+import * as i18n from '../../i18n';
 
 // ── Category matrix ──────────────────────────────────────────────────────────
 
@@ -73,17 +74,17 @@ export function describeCollection(category: DiagnosticCategory): string[] {
         notifications: 'notification settings and OS permission (on/off values only — never your keywords)',
     };
     lines.push(groups.length ? `Your ${groups.map(g => label[g]).join('; ')}` : 'Hardware acceleration on or off');
-    lines.push('Whether this device’s stored data loaded (a status word and, if it failed, the step and error type — never file paths or contents)');
-    lines.push('Whether your last backup and restore worked and, if not, which step stopped and the error type (never folder or file names, or contents)');
-    lines.push('How push to talk is set up: on or off, which key or mouse button (e.g. “numpad1”, “mouse4”) and whether it works while another app is focused');
-    if (spec.entitlement) lines.push('Your plan’s limits (e.g. the highest screen-share frame rate you can pick)');
-    if (spec.webrtc) lines.push('Call quality numbers from the last ~2 minutes of your current or most recent call: frame rates, resolution, codec and encoder, bitrate, packet loss, round-trip time — tracks are labelled “screen-1”, “remote-video-1”, never with who they belong to');
-    if (spec.crash) lines.push('The crash: which process, Electron’s reason code and exit code, and the error name, message and stack with personal details removed');
-    if (spec.recentErrors) lines.push(`Up to ${DIAGNOSTIC_LIMITS.maxRecentErrors} recent app errors, with personal details removed`);
-    if (spec.callEvents) lines.push(`The last ${DIAGNOSTIC_LIMITS.maxCallEvents} call events: what the call engine decided (connection type and whether a relay was used, codec choices and fallbacks, quality-limit changes, freezes) — with tracks labelled “self-camera”, “remote-video-1” or “remote-share-1” (a shared screen), never who they belong to`);
-    lines.push('How long this session’s requests to our servers took, grouped by kind of request (for example “GET servers/:id/channels: 12 requests, median 180 ms”), the 10 slowest, and how long the live connection took to open — never who, which server or channel, or any content');
-    lines.push(`The last ${spec.perfRows} Performance log rows (freezes, window and power events, CPU and memory use)`);
-    if (spec.crash) lines.push('If the app closed unexpectedly: the last ~50 Performance log rows of the session that ended, whether a call, screen share or camera was live, and when that session started and was last seen running');
+    lines.push(i18n.t('Whether this device’s stored data loaded (a status word and, if it failed, the step and error type — never file paths or contents)'));
+    lines.push(i18n.t('Whether your last backup and restore worked and, if not, which step stopped and the error type (never folder or file names, or contents)'));
+    lines.push(i18n.t('How push to talk is set up: on or off, which key or mouse button (e.g. “numpad1”, “mouse4”) and whether it works while another app is focused'));
+    if (spec.entitlement) lines.push(i18n.t('Your plan’s limits (e.g. the highest screen-share frame rate you can pick)'));
+    if (spec.webrtc) lines.push(i18n.t('Call quality numbers from the last ~2 minutes of your current or most recent call: frame rates, resolution, codec and encoder, bitrate, packet loss, round-trip time — tracks are labelled “screen-1”, “remote-video-1”, never with who they belong to'));
+    if (spec.crash) lines.push(i18n.t('The crash: which process, Electron’s reason code and exit code, and the error name, message and stack with personal details removed'));
+    if (spec.recentErrors) lines.push(i18n.t('Up to {maxRecentErrors} recent app errors, with personal details removed', { maxRecentErrors: DIAGNOSTIC_LIMITS.maxRecentErrors }));
+    if (spec.callEvents) lines.push(i18n.t('The last {maxCallEvents} call events: what the call engine decided (connection type and whether a relay was used, codec choices and fallbacks, quality-limit changes, freezes) — with tracks labelled “self-camera”, “remote-video-1” or “remote-share-1” (a shared screen), never who they belong to', { maxCallEvents: DIAGNOSTIC_LIMITS.maxCallEvents }));
+    lines.push(i18n.t('How long this session’s requests to our servers took, grouped by kind of request (for example “GET servers/:id/channels: 12 requests, median 180 ms”), the 10 slowest, and how long the live connection took to open — never who, which server or channel, or any content'));
+    lines.push(i18n.t('The last {perfRows} Performance log rows (freezes, window and power events, CPU and memory use)', { perfRows: spec.perfRows }));
+    if (spec.crash) lines.push(i18n.t('If the app closed unexpectedly: the last ~50 Performance log rows of the session that ended, whether a call, screen share or camera was live, and when that session started and was last seen running'));
     return lines;
 }
 

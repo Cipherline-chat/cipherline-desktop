@@ -4,6 +4,7 @@ import { ClButton } from '../../cl';
 import { ProfileLinkIcon } from '../../ProfileLinkIcon';
 import type { SteamCard } from '../../../hooks/useProfileRelations';
 import { useSteamConnect } from '../../../hooks/useSteamConnect';
+import { t } from '../../../i18n';
 
 export interface SteamLinkRowProps {
     token: string | null;
@@ -27,7 +28,7 @@ export const SteamLinkRow: React.FC<SteamLinkRowProps> = ({ token, userId, linke
     const { waiting, busy, error, connect, cancel, unlink: doUnlink } = useSteamConnect({ token, userId, linked, onChanged });
     const [confirmUnlink, setConfirmUnlink] = useState(false);
     const unlink = async () => { if (await doUnlink()) setConfirmUnlink(false); };
-    const name = card?.persona_name ?? 'Steam account';
+    const name = card?.persona_name ?? t('Steam account');
 
     if (linked) {
         return (
@@ -37,17 +38,17 @@ export const SteamLinkRow: React.FC<SteamLinkRowProps> = ({ token, userId, linke
                 </span>
                 <span className="ps-steam-txt">
                     <b>{name}</b>
-                    <span className="ps-steam-ok"><BadgeCheck size={12} strokeWidth={2.5} aria-hidden="true" /> Steam, verified</span>
+                    <span className="ps-steam-ok"><BadgeCheck size={12} strokeWidth={2.5} aria-hidden="true" /> {' '}{t('Steam, verified')}</span>
                 </span>
                 {confirmUnlink ? (
-                    <span className="ps-steam-actions" role="group" aria-label="Unlink Steam?">
-                        <span className="ps-steam-q">Unlink?</span>
-                        <ClButton size="sm" variant="ghost" onClick={() => setConfirmUnlink(false)} disabled={busy}>Keep</ClButton>
-                        <ClButton size="sm" variant="danger" onClick={() => void unlink()} loading={busy}>Unlink</ClButton>
+                    <span className="ps-steam-actions" role="group" aria-label={t('Unlink Steam?')}>
+                        <span className="ps-steam-q">{t('Unlink?')}</span>
+                        <ClButton size="sm" variant="ghost" onClick={() => setConfirmUnlink(false)} disabled={busy}>{t('Keep')}</ClButton>
+                        <ClButton size="sm" variant="danger" onClick={() => void unlink()} loading={busy}>{t('Unlink')}</ClButton>
                     </span>
                 ) : (
                     <span className="ps-steam-actions">
-                        <ClButton size="sm" variant="ghost" onClick={() => setConfirmUnlink(true)} disabled={disabled}>Unlink</ClButton>
+                        <ClButton size="sm" variant="ghost" onClick={() => setConfirmUnlink(true)} disabled={disabled}>{t('Unlink')}</ClButton>
                     </span>
                 )}
                 {error && <p className="ps-inline-err ps-steam-err" role="alert">{error}</p>}
@@ -61,24 +62,24 @@ export const SteamLinkRow: React.FC<SteamLinkRowProps> = ({ token, userId, linke
             <span className="ps-steam-txt">
                 {waiting ? (
                     <>
-                        <b>Finish in your browser</b>
-                        <span>Sign in on Steam&rsquo;s page, then come back. This updates by itself.</span>
+                        <b>{t('Finish in your browser')}</b>
+                        <span>{t('Sign in on Steam’s page, then come back. This updates by itself.')}</span>
                     </>
                 ) : (
                     <>
                         <b>Steam</b>
-                        <span>Sign in with Steam to show your verified account.</span>
+                        <span>{t('Sign in with Steam to show your verified account.')}</span>
                     </>
                 )}
             </span>
             <span className="ps-steam-actions">
                 {waiting ? (
                     <>
-                        <Loader2 size={16} className="ps-spin" aria-label="Waiting for Steam" />
-                        <ClButton size="sm" variant="ghost" onClick={cancel}>Cancel</ClButton>
+                        <Loader2 size={16} className="ps-spin" aria-label={t('Waiting for Steam')} />
+                        <ClButton size="sm" variant="ghost" onClick={cancel}>{t('Cancel')}</ClButton>
                     </>
                 ) : (
-                    <ClButton size="sm" onClick={() => void connect()} loading={busy} disabled={disabled || !token}>Connect Steam</ClButton>
+                    <ClButton size="sm" onClick={() => void connect()} loading={busy} disabled={disabled || !token}>{t('Connect Steam')}</ClButton>
                 )}
             </span>
             {error && !waiting && <p className="ps-inline-err ps-steam-err" role="alert">{error}</p>}

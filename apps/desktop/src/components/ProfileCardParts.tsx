@@ -18,6 +18,7 @@ import { interestLabel, youBothLikeLine } from '../utils/profileExtras';
 import { splitFold } from '../utils/profileCardLayout';
 import '../styles/profile-extras.css';
 import '../styles/profile-card.css';
+import * as i18n from '../i18n';
 
 /**
  * The profile card's presentational pieces.
@@ -167,7 +168,7 @@ export const ProfileCardNameRow: React.FC<{
         )}
         {isPro && <ProPill proSince={proSince} />}
         {!!level && level > 0 && (
-            <span className="pe-level" title={`Profile level ${level}`} aria-label={`Profile level ${level}`} data-testid="profile-level">Lv {level}</span>
+            <span className="pe-level" title={i18n.t('Profile level {level}', { level })} aria-label={i18n.t('Profile level {level}', { level })} data-testid="profile-level">{i18n.t('Lv {level}', { level })}</span>
         )}
         <ProfileBadgeRow badges={badges} />
     </div>
@@ -199,8 +200,8 @@ export const ProfileCardHairline: React.FC = () => (
 export const FriendsOnlyLock: React.FC<{ className?: string }> = ({ className }) => (
     <span
         className={cx('inline-flex items-center text-cl-faint', className)}
-        title="Friends only"
-        aria-label="Friends only"
+        title={i18n.t('Friends only')}
+        aria-label={i18n.t('Friends only')}
         role="img"
         tabIndex={0}
         data-friends-only="true"
@@ -244,7 +245,7 @@ export const ProfileCardFacts: React.FC<{
 export const ProfileCardAbout: React.FC<{ bio: string; className?: string; friendsOnly?: boolean }> = ({ bio, className, friendsOnly }) => (
     <div className={className}>
         <ProfileCardEyebrow>
-            About{friendsOnly && <FriendsOnlyLock className="ml-1.5 align-[-1px]" />}
+            {i18n.t('About')}{friendsOnly && <FriendsOnlyLock className="ml-1.5 align-[-1px]" />}
         </ProfileCardEyebrow>
         <p className="text-[13px] text-cl-muted leading-relaxed whitespace-pre-wrap break-words m-0">
             {bio}
@@ -312,7 +313,7 @@ export const ProfileCardWidgets: React.FC<{
 }> = ({ widgets, friendsOnly, className }) => {
     if (!widgets || widgets.games.length === 0) return null;
     return (
-        <ProfileCardSection title="Favorite games" friendsOnly={friendsOnly} className={className} testId="profile-widgets">
+        <ProfileCardSection title={i18n.t('Favorite games')} friendsOnly={friendsOnly} className={className} testId="profile-widgets">
             <ul className="pcd-chips">
                 {widgets.games.map((g) => <li key={g} className="pcd-chip"><span>{g}</span></li>)}
             </ul>
@@ -325,8 +326,8 @@ const ProfileLinkChip: React.FC<{ link: ProfileLink; onOpen: (l: ProfileLink) =>
     const label = platformLabel(link.platform);
     const openable = profileLinkUrl(link) !== null;
     const tip = openable
-        ? `${label}: opens in your browser. Unverified: Cipherline does not check that this account is theirs.`
-        : `${label} username. Unverified: Cipherline does not check that this account is theirs.`;
+        ? i18n.t('{label}: opens in your browser. Unverified: Cipherline does not check that this account is theirs.', { label })
+        : i18n.t('{label} username. Unverified: Cipherline does not check that this account is theirs.', { label });
     const { anchorProps, tooltip, describedBy } = useClTooltip(tip, { wide: true });
     const { ref: tipRef, ...tipHandlers } = anchorProps;
     const inner = (<><ProfileLinkIcon platform={link.platform} size={14} /><span>{displayHandle(link)}</span></>);
@@ -335,14 +336,14 @@ const ProfileLinkChip: React.FC<{ link: ProfileLink; onOpen: (l: ProfileLink) =>
             {openable ? (
                 <button
                     type="button" ref={tipRef as React.Ref<HTMLButtonElement>} {...tipHandlers}
-                    className="pcd-chip pcd-chip--icon" aria-label={`${label}: ${displayHandle(link)}. Unverified. Opens in your browser.`}
+                    className="pcd-chip pcd-chip--icon" aria-label={i18n.t('{label}: {link}. Unverified. Opens in your browser.', { label, link: displayHandle(link) })}
                     aria-describedby={describedBy} data-platform={link.platform}
                     onClick={(e) => { e.stopPropagation(); onOpen(link); }}
                 >{inner}</button>
             ) : (
                 <span
                     ref={tipRef as React.Ref<HTMLSpanElement>} {...tipHandlers} tabIndex={0}
-                    className="pcd-chip pcd-chip--icon" aria-label={`${label}: ${displayHandle(link)}. Unverified.`}
+                    className="pcd-chip pcd-chip--icon" aria-label={i18n.t('{label}: {link}. Unverified.', { label, link: displayHandle(link) })}
                     aria-describedby={describedBy} data-platform={link.platform}
                 >{inner}</span>
             )}
@@ -353,14 +354,14 @@ const ProfileLinkChip: React.FC<{ link: ProfileLink; onOpen: (l: ProfileLink) =>
 
 /** The verified Steam chip: Steam proved this account is theirs (Steam OpenID). */
 const VerifiedSteamChip: React.FC<{ steam: VerifiedSteam; onOpen: (steamId: string) => void }> = ({ steam, onOpen }) => {
-    const name = steam.personaName ?? 'Steam account';
-    const { anchorProps, tooltip, describedBy } = useClTooltip(`Steam, verified: Steam confirmed this account is theirs. Opens in your browser.`, { wide: true });
+    const name = steam.personaName ?? i18n.t('Steam account');
+    const { anchorProps, tooltip, describedBy } = useClTooltip(i18n.t('Steam, verified: Steam confirmed this account is theirs. Opens in your browser.'), { wide: true });
     const { ref: tipRef, ...tipHandlers } = anchorProps;
     return (
         <li className="m-0 p-0 max-w-full">
             <button
                 type="button" ref={tipRef as React.Ref<HTMLButtonElement>} {...tipHandlers}
-                className="pcd-chip pcd-chip--icon pcd-chip--verified" aria-label={`Steam: ${name}. Verified. Opens in your browser.`}
+                className="pcd-chip pcd-chip--icon pcd-chip--verified" aria-label={i18n.t('Steam: {name}. Verified. Opens in your browser.', { name })}
                 aria-describedby={describedBy} data-platform="steam" data-verified="true"
                 onClick={(e) => { e.stopPropagation(); onOpen(steam.steamId); }}
             >
@@ -391,7 +392,7 @@ export const ProfileCardLinks: React.FC<{
     const safe = sanitizeLinks(links);
     if (safe.length === 0 && !steam) return null;
     return (
-        <ProfileCardSection title="Links" friendsOnly={friendsOnly} className={className} testId="profile-links">
+        <ProfileCardSection title={i18n.t('Links')} friendsOnly={friendsOnly} className={className} testId="profile-links">
             <ul className="pcd-chips">
                 {steam && <VerifiedSteamChip steam={steam} onOpen={onOpenSteam ?? ((id) => { openExternalLink(steamProfileUrl(id)); })} />}
                 {safe.map((l) => <ProfileLinkChip key={`${l.platform}:${l.handle}`} link={l} onOpen={onOpen} />)}
@@ -411,17 +412,17 @@ export const ProfileCardSteam: React.FC<{
 }> = ({ steam, friendsOnly, onOpen, className, children }) => (
     <ProfileCardSection title="Steam" friendsOnly={friendsOnly} className={className} testId="profile-steam">
         <button
-            type="button" className="pcd-steam" aria-label={`${steam.personaName ?? 'Steam account'}, verified on Steam. Opens in your browser.`}
+            type="button" className="pcd-steam" aria-label={i18n.t('{value}, verified on Steam. Opens in your browser.', { value: steam.personaName ?? i18n.t('Steam account') })}
             onClick={(e) => { e.stopPropagation(); onOpen(steam.steamId); }}
         >
             <span className="pcd-steam-av">
                 {steam.avatar ? <img src={steam.avatar} alt="" draggable={false} /> : <ProfileLinkIcon platform="steam" size={20} />}
             </span>
             <span className="pcd-steam-txt">
-                <b>{steam.personaName ?? 'Steam account'}</b>
-                <span><BadgeCheck size={12} strokeWidth={2.5} aria-hidden="true" /> Verified on Steam</span>
+                <b>{steam.personaName ?? i18n.t('Steam account')}</b>
+                <span><BadgeCheck size={12} strokeWidth={2.5} aria-hidden="true" /> {' '}{i18n.t('Verified on Steam')}</span>
             </span>
-            <span className="pcd-steam-go" aria-hidden="true">Open</span>
+            <span className="pcd-steam-go" aria-hidden="true">{i18n.t('Open')}</span>
         </button>
         {children}
     </ProfileCardSection>
@@ -431,8 +432,7 @@ export const ProfileCardSteam: React.FC<{
 export const ProfileCardVerified: React.FC<{ className?: string }> = ({ className }) => (
     <p className={cx('pcd-verified', className)} data-testid="verified-mark">
         <ShieldCheck size={14} aria-hidden="true" />
-        You verified their safety number
-    </p>
+        {i18n.t('You verified their safety number')}</p>
 );
 
 /**
@@ -451,14 +451,14 @@ export const ProfileCardInterests: React.FC<{
     const shared = interests.filter((id) => mineSet.has(id));
     // The shared ones are highlighted; the heading says how many, the tooltip names them.
     const line = mine ? youBothLikeLine(shared) : null;
-    const aside = line ? <span className="pcd-shared-note" title={line} data-testid="you-both-like">{shared.length} in common</span> : undefined;
+    const aside = line ? <span className="pcd-shared-note" title={line} data-testid="you-both-like">{i18n.t('{count} in common', { count: shared.length })}</span> : undefined;
     return (
-        <ProfileCardSection title="Interests" friendsOnly={friendsOnly} className={className} testId="profile-interests" aside={aside}>
+        <ProfileCardSection title={i18n.t('Interests')} friendsOnly={friendsOnly} className={className} testId="profile-interests" aside={aside}>
             <ul className="pcd-chips">
                 {interests.map((id) => {
                     const on = mineSet.has(id);
                     return (
-                        <li key={id} className="pcd-chip" data-shared={on ? 'true' : undefined} title={on ? 'You like this too' : undefined}>
+                        <li key={id} className="pcd-chip" data-shared={on ? 'true' : undefined} title={on ? i18n.t('You like this too') : undefined}>
                             <span>{interestLabel(id)}</span>
                         </li>
                     );
@@ -489,7 +489,7 @@ export const ProfileCardBlocks: React.FC<{ blocks: React.ReactNode[]; startIndex
                 <button
                     type="button" aria-expanded={false} onClick={(e) => { e.stopPropagation(); setMore(true); }} data-testid="profile-blocks-more"
                     className="pcd-more"
-                >Show {folded.length} more</button>
+                >{i18n.t('Show {count} more', { count: folded.length })}</button>
             )}
             {more && folded.map((n, i) => wrap(n, open.length + i))}
         </>

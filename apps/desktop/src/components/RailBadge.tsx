@@ -1,6 +1,7 @@
 import React from 'react';
 import { formatRailBadgeCount, type BadgeState } from '../utils/unreadBadges';
 import '../styles/rail-badge.css';
+import { t } from '../i18n';
 
 /**
  * The rail's one numeric-badge presentation — a small pill anchored to a
@@ -49,7 +50,7 @@ export const RailBadge: React.FC<{
             <span
                 key="dot"
                 role="img"
-                aria-label="Unread"
+                aria-label={t('Unread')}
                 className={`cl-rail-badge${className ? ' ' + className : ''}`}
                 style={{
                     position: 'absolute', top: 4, right: 4, width: 12, height: 12,
@@ -64,7 +65,7 @@ export const RailBadge: React.FC<{
         <span
             key="pill"
             role="img"
-            aria-label={`${text} unread`}
+            aria-label={t('{text} unread', { text })}
             className={`cl-rail-badge${className ? ' ' + className : ''}`}
             style={{
                 position: 'absolute', top: 2, right: 2, minWidth: 17, height: 17,

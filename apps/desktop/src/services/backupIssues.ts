@@ -35,6 +35,7 @@
 
 import secureLocalStore from '../utils/secureLocalStore';
 import { backupFailureReason, type BackupFailureReason } from '../utils/backupFailureReason';
+import { t } from '../i18n';
 
 export type BackupDestKey = 'local' | 'drive';
 
@@ -131,18 +132,18 @@ export async function checkLocalFolderGrant(userId: string, dir: string): Promis
 /** User-facing copy, shared by Settings and Home so the two never disagree. */
 export const BACKUP_ISSUE_COPY: Record<BackupIssueKind, { title: string; body: string; action: string }> = {
     reconnect: {
-        title: 'Google Drive needs to be reconnected',
-        body: 'Google stopped accepting this device’s sign-in, so Drive backups are paused. Reconnect to resume — your existing backup in Drive is untouched.',
+        get title() { return t('Google Drive needs to be reconnected'); },
+        get body() { return t('Google stopped accepting this device’s sign-in, so Drive backups are paused. Reconnect to resume — your existing backup in Drive is untouched.'); },
         action: 'Reconnect Google Drive',
     },
     'folder-denied': {
-        title: 'Cipherline can’t use this backup folder yet',
-        body: 'For your safety, Cipherline only writes to folders you pick on this computer. This one was saved from another install or backup — choose it again to allow it.',
+        get title() { return t('Cipherline can’t use this backup folder yet'); },
+        get body() { return t('For your safety, Cipherline only writes to folders you pick on this computer. This one was saved from another install or backup — choose it again to allow it.'); },
         action: 'Choose folder',
     },
     'folder-missing': {
-        title: 'This backup folder no longer exists',
-        body: 'The folder was moved, renamed, or is on a drive that isn’t connected. Reconnect the drive, or choose a folder again.',
+        get title() { return t('This backup folder no longer exists'); },
+        get body() { return t('The folder was moved, renamed, or is on a drive that isn’t connected. Reconnect the drive, or choose a folder again.'); },
         action: 'Choose folder',
     },
 };

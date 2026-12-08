@@ -23,10 +23,27 @@ export interface OverrideBp { subject: Ref; allow: PermName[]; deny: PermName[] 
 
 export interface RoleBp {
     ref: Ref; name: string; color: string | null; hoisted: boolean; mentionable: boolean; permissions: PermName[]; position: number; icon_emoji?: string | null;
+    /** Second colour of a gradient name. Used when the role is CREATED (edit_role changes an existing one). */
+    secondary_color?: string | null;
     /** Described form only. */
     id?: string;
 }
-export interface CategoryBp { ref: Ref; name: string; kind: 'text' | 'huddle'; position: number; overrides: OverrideBp[]; parent?: Ref | null; id?: string }
+export interface CategoryBp {
+    ref: Ref; name: string; kind: 'text' | 'huddle'; position: number; overrides: OverrideBp[]; parent?: Ref | null; id?: string;
+    /** Used when the category is CREATED (an existing one is restyled with edit_category). `header_style` draws a top-level category as a labelled divider. */
+    icon_name?: string | null; header_style?: string | null; header_color?: string | null;
+}
+/**
+ * A decorative divider inside the channel list (`channel_dividers`). `category` = the category or sub-category it sits in (null = the top level).
+ * `before` places it above that channel / category of the same container; without it the divider goes at the end of the container.
+ */
+export interface DividerBp {
+    ref: Ref; category: Ref | null; style: string; label?: string | null; color?: string | null;
+    /** Only at the top level: the text list (default) or the Calls panel. Inside a category it follows the category. */
+    list?: 'text' | 'calls'; before?: Ref | null; id?: string;
+    /** Described form only: where it sits now. */
+    position?: number;
+}
 export interface ChannelBp {
     ref: Ref; name: string; kind: string; category: Ref | null; position: number; topic?: string | null; icon_name?: string | null;
     slowmode_seconds?: number; age_restricted?: boolean; member_limit?: number | null; overrides: OverrideBp[]; id?: string;
@@ -58,7 +75,7 @@ export interface BlueprintV1 {
         features: string[];
     };
     server?: { name: string; description?: string | null; default_notification_level?: 'all' | 'mentions'; system_channel?: Ref | null };
-    structure?: { everyone_permissions?: PermName[]; roles: RoleBp[]; categories: CategoryBp[]; channels: ChannelBp[]; dividers?: unknown[]; layout?: unknown };
+    structure?: { everyone_permissions?: PermName[]; roles: RoleBp[]; categories: CategoryBp[]; channels: ChannelBp[]; dividers?: DividerBp[]; layout?: unknown };
     safety?: {
         level: 'off' | 'relaxed' | 'balanced' | 'strict';
         overrides?: Record<string, unknown>;

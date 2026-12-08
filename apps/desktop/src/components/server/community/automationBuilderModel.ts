@@ -22,6 +22,7 @@ import {
 } from './automationTree';
 import { conditionWords, type RunNames } from './automationBuilder/runLogText';
 import { REPORT_CATEGORIES } from '../../../utils/reportCategories';
+import * as i18n from '../../../i18n';
 
 // ── Option lists ────────────────────────────────────────────────────────────────────────────────────
 
@@ -63,33 +64,33 @@ const f = (key: string, label: string, kind: FieldKind, required: boolean, hint 
 const opt = (id: string, label: string, hint: string, fields: FieldSpec[] = []): BuilderOption => ({ id, label, hint, fields, available: true, blockedReason: '', careful: false });
 const DAY = 86_400;
 
-export const CONTENT_TRIGGER_NOTE = 'Rules that read messages (words, links, caps, auto-replies) run on members\' devices, so they live in Rules & filters, not here. Cipherline\'s servers never read messages.';
-export const NO_MEMBER_NOTE = 'This trigger is not about one person.';
+export const CONTENT_TRIGGER_NOTE = i18n.msg('Rules that read messages (words, links, caps, auto-replies) run on members\' devices, so they live in Rules & filters, not here. Cipherline\'s servers never read messages.');
+export const NO_MEMBER_NOTE = i18n.msg('This trigger is not about one person.');
 
 /** How an option reads in a list: a blocked one says so, one that only works for some of the triggers says that. */
 export function optionLabel(o: BuilderOption, several = false): string {
     if (o.suffix) return `${o.label} (${o.suffix})`;
-    if (!o.available) return `${o.label} (${several ? 'not with these triggers' : 'not with this trigger'})`;
-    if (o.partial) return `${o.label} (not for every trigger)`;
+    if (!o.available) return (several ? i18n.t('{oLabel} (not with these triggers)', { oLabel: o.label }) : i18n.t('{oLabel} (not with this trigger)', { oLabel: o.label }));
+    if (o.partial) return i18n.t('{oLabel} (not for every trigger)', { oLabel: o.label });
     return o.label;
 }
 
 export function triggerOptions(): BuilderOption[] {
-    const channel = f('channel_id', 'In this channel', 'channel', false, 'Leave empty for any channel.', { channelKind: 'voice' });
-    const returning = f('include_returning', 'Also when someone rejoins', 'toggle', false, 'Off: only people new to the server, like the starting roles in Welcome & roles.');
+    const channel = f('channel_id', i18n.t('In this channel'), 'channel', false, i18n.t('Leave empty for any channel.'), { channelKind: 'voice' });
+    const returning = f('include_returning', i18n.t('Also when someone rejoins'), 'toggle', false, i18n.t('Off: only people new to the server, like the starting roles in Welcome & roles.'));
     return [
-        opt('member_joined', 'Someone joins', 'As soon as they join the server.', [returning]),
-        opt('member_verified', 'Someone passes the join checks', 'After the join checks let them in.', [returning]),
-        opt('rules_accepted', 'Someone accepts the rules', 'When they accept the server rules.'),
-        opt('role_added', 'Someone gets a role', 'When a member is given the role you pick.', [f('role_id', 'The role', 'role', true, '', { anyRole: true })]),
-        opt('role_removed', 'Someone loses a role', 'When a member loses the role you pick.', [f('role_id', 'The role', 'role', true, '', { anyRole: true })]),
-        opt('warn_count_reached', 'Someone reaches a number of warnings', 'Counts the warnings that are still open.', [f('count', 'Warnings', 'number', true, '1 to 50', { min: 1, max: 50 })]),
-        opt('voice_joined', 'Someone joins voice', 'Each time a member joins a voice channel.', [channel]),
-        opt('call_started', 'A call starts', 'When the first person starts a call.', [channel]),
-        opt('schedule', 'On a schedule', 'At most once an hour. Runs in the time zone you pick.', [f('cron', 'When', 'cron', true), f('tz', 'Time zone', 'zone', true)]),
-        opt('report_filed', 'A report is filed', 'When a member reports something.', [f('category', 'About', 'choice', false, '', { choices: [{ value: '', label: 'Any kind of report' }, ...REPORT_CATEGORIES.map(c => ({ value: c.value, label: c.label }))] })]),
-        opt('activity_threshold', 'Someone reaches an activity level', 'Needs activity counting to be on.', [
-            f('metric', 'Counted by', 'choice', true, 'Counts only: no times, no channels.', { choices: [{ value: 'messages', label: 'Messages' }, { value: 'voice_hours', label: 'Hours in voice' }, { value: 'active_days', label: 'Active days' }] }),
+        opt('member_joined', 'Someone joins', i18n.t('As soon as they join the server.'), [returning]),
+        opt('member_verified', i18n.t('Someone passes the join checks'), i18n.t('After the join checks let them in.'), [returning]),
+        opt('rules_accepted', i18n.t('Someone accepts the rules'), i18n.t('When they accept the server rules.')),
+        opt('role_added', i18n.t('Someone gets a role'), i18n.t('When a member is given the role you pick.'), [f('role_id', 'The role', 'role', true, '', { anyRole: true })]),
+        opt('role_removed', i18n.t('Someone loses a role'), i18n.t('When a member loses the role you pick.'), [f('role_id', 'The role', 'role', true, '', { anyRole: true })]),
+        opt('warn_count_reached', i18n.t('Someone reaches a number of warnings'), i18n.t('Counts the warnings that are still open.'), [f('count', 'Warnings', 'number', true, '1 to 50', { min: 1, max: 50 })]),
+        opt('voice_joined', i18n.t('Someone joins voice'), i18n.t('Each time a member joins a voice channel.'), [channel]),
+        opt('call_started', i18n.t('A call starts'), i18n.t('When the first person starts a call.'), [channel]),
+        opt('schedule', i18n.t('On a schedule'), i18n.t('At most once an hour. Runs in the time zone you pick.'), [f('cron', 'When', 'cron', true), f('tz', 'Time zone', 'zone', true)]),
+        opt('report_filed', i18n.t('A report is filed'), i18n.t('When a member reports something.'), [f('category', 'About', 'choice', false, '', { choices: [{ value: '', label: i18n.t('Any kind of report') }, ...REPORT_CATEGORIES.map(c => ({ value: c.value, label: c.label }))] })]),
+        opt('activity_threshold', i18n.t('Someone reaches an activity level'), i18n.t('Needs activity counting to be on.'), [
+            f('metric', 'Counted by', 'choice', true, i18n.t('Counts only: no times, no channels.'), { choices: [{ value: 'messages', label: i18n.t('Messages') }, { value: 'voice_hours', label: i18n.t('Hours in voice') }, { value: 'active_days', label: i18n.t('Active days') }] }),
             f('at', 'Level', 'number', true, '1 to 1,000,000', { min: 1, max: 1_000_000 }),
         ]),
     ];
@@ -104,7 +105,7 @@ export function conditionOptions(triggerKind: string): BuilderOption[] {
 const markFor = (o: BuilderOption, some: boolean, all: boolean, reason: string) => {
     if (!some) { o.available = false; o.blockedReason = reason; } else if (!all) o.partial = true;
 };
-const METRIC_CHOICES = [{ value: 'messages', label: 'Messages' }, { value: 'voice_hours', label: 'Hours in voice' }, { value: 'active_days', label: 'Active days' }];
+const METRIC_CHOICES = [{ value: 'messages', get label() { return i18n.t('Messages'); } }, { value: 'voice_hours', get label() { return i18n.t('Hours in voice'); } }, { value: 'active_days', get label() { return i18n.t('Active days'); } }];
 /**
  * Every condition the builder offers at one point of a v2 automation: what can still have started it there (`info`) decides what is usable;
  * `kindChoices` are this automation's own triggers, for "Which trigger started it" (only usable with two or more different ones).
@@ -113,24 +114,24 @@ export function conditionOptionsAt(info: LiveInfo, kindChoices: Array<{ value: s
     const days = () => f('days', 'Days', 'number', true, '0 to 36,500', { min: 0, max: 36_500, unit: 'days' });
     const role = () => f('role_id', 'The role', 'role', true, '', { anyRole: true });
     const member = [
-        opt('has_role', 'They have a role', '', [role()]),
-        opt('lacks_role', 'They do not have a role', '', [role()]),
-        opt('account_age_min_days', 'Their account is at least this old', '', [days()]),
-        opt('member_age_min_days', 'They have been in the server at least', '', [days()]),
-        opt('member_age_max_days', 'They joined within the last', '', [days()]),
+        opt('has_role', i18n.t('They have a role'), '', [role()]),
+        opt('lacks_role', i18n.t('They do not have a role'), '', [role()]),
+        opt('account_age_min_days', i18n.t('Their account is at least this old'), '', [days()]),
+        opt('member_age_min_days', i18n.t('They have been in the server at least'), '', [days()]),
+        opt('member_age_max_days', i18n.t('They joined within the last'), '', [days()]),
     ];
-    const activity = opt('activity_at_least', 'They are active enough', 'Needs activity counting to be on. Counts only: no times, no channels.', [
+    const activity = opt('activity_at_least', i18n.t('They are active enough'), i18n.t('Needs activity counting to be on. Counts only: no times, no channels.'), [
         f('metric', 'Counted by', 'choice', true, '', { choices: METRIC_CHOICES }), f('at', 'At least', 'number', true, '1 to 1,000,000', { min: 1, max: 1_000_000 }),
     ]);
-    for (const o of [...member, activity]) markFor(o, info.someMember, info.allMember, codeWords('NO_MEMBER') ?? NO_MEMBER_NOTE);
-    const ch = opt('channel_is', 'It happens in these channels', 'Voice and call triggers only.', [f('channel_ids', 'Channels', 'channels', true, 'Up to 25.', { channelKind: 'voice' })]);
+    for (const o of [...member, activity]) markFor(o, info.someMember, info.allMember, codeWords('NO_MEMBER') ?? i18n.tDynamic(NO_MEMBER_NOTE));
+    const ch = opt('channel_is', i18n.t('It happens in these channels'), i18n.t('Voice and call triggers only.'), [f('channel_ids', 'Channels', 'channels', true, i18n.t('Up to 25.'), { channelKind: 'voice' })]);
     markFor(ch, info.someVoiceCall, info.allVoiceCall, codeWords('CHANNEL_COND') ?? '');
-    const time = opt('time_between', 'The time of day is in a window', 'Uses the clock in the time zone you pick. The end time is not included.', [
+    const time = opt('time_between', i18n.t('The time of day is in a window'), i18n.t('Uses the clock in the time zone you pick. The end time is not included.'), [
         f('from', 'From', 'time', true), f('to', 'Until', 'time', true), f('tz', 'Time zone', 'zone', true),
     ]);
     time.note = step => windowNote(String(valueOf(step, 'from') ?? ''), String(valueOf(step, 'to') ?? ''));
-    const dow = opt('day_of_week', 'It is one of these days', 'Uses the calendar in the time zone you pick.', [f('days', 'Days', 'days', true), f('tz', 'Time zone', 'zone', true)]);
-    const which = opt('trigger_is', 'Which trigger started it', 'Do different things for different triggers.', [f('kinds', 'Started by', 'kinds', true, '', { choices: kindChoices })]);
+    const dow = opt('day_of_week', i18n.t('It is one of these days'), i18n.t('Uses the calendar in the time zone you pick.'), [f('days', 'Days', 'days', true), f('tz', 'Time zone', 'zone', true)]);
+    const which = opt('trigger_is', i18n.t('Which trigger started it'), i18n.t('Do different things for different triggers.'), [f('kinds', 'Started by', 'kinds', true, '', { choices: kindChoices })]);
     if (kindChoices.length < 2) { which.available = false; which.blockedReason = 'This needs two or more different triggers in the When list.'; }
     return [...member, ch, activity, time, dow, which];
 }
@@ -141,32 +142,32 @@ export function actionOptions(triggerKind: string): BuilderOption[] { return act
 /** Every action at one point of a v2 automation, usable or not by what can still have started it there. */
 export function actionOptionsAt(info: LiveInfo): BuilderOption[] {
     const member = info.allMember;
-    const delay = () => f('delay_s', 'Wait first', 'duration', false, 'From 1 second to 28 days.', { min: 1, max: AUTOMATION_LIMITS.delayMaxDays * DAY });
-    const reason = () => f('reason', 'Reason', 'text', false, 'Up to 500 characters. Members can see it.');
+    const delay = () => f('delay_s', 'Wait first', 'duration', false, i18n.t('From 1 second to 28 days.'), { min: 1, max: AUTOMATION_LIMITS.delayMaxDays * DAY });
+    const reason = () => f('reason', 'Reason', 'text', false, i18n.t('Up to 500 characters. Members can see it.'));
     const voiceBlocked = info.allVoiceJoined ? null
         : info.someVoiceJoined ? 'Something other than “someone joins voice” can start this step too. Put it inside “If it was someone joins voice” to use it.' : codeWords('VOICE_LINKED_TRIGGER') ?? '';
-    const voiceToggle = f('while_in_voice', 'Only while they are in voice', 'toggle', false, 'Taken back when they leave that channel.', voiceBlocked === null ? { hintWhenOn: true } : { blocked: voiceBlocked, hintWhenOn: true });
+    const voiceToggle = f('while_in_voice', i18n.t('Only while they are in voice'), 'toggle', false, i18n.t('Taken back when they leave that channel.'), voiceBlocked === null ? { hintWhenOn: true } : { blocked: voiceBlocked, hintWhenOn: true });
     const v = [
-        opt('add_role', 'Give a role', 'Never a role with powerful permissions.', [f('role_id', 'The role', 'role', true), f('expires_in_days', 'Takes it back after', 'number', false, '1 to 365 days. Leave empty to keep it. Not with a voice-linked role.', { min: 1, max: AUTOMATION_LIMITS.tempRoleMaxDays, unit: 'days' }), voiceToggle, delay()]),
-        opt('remove_role', 'Take a role away', '', [f('role_id', 'The role', 'role', true, '', { anyRole: true }), delay()]),
-        opt('send_notice', 'Send a notice', 'A card each person\'s app writes from its own encrypted template.', [
-            f('kind', 'Kind', 'choice', true, '', { choices: [{ value: 'welcome', label: 'Welcome' }, { value: 'role_added', label: 'Got a role' }, { value: 'level_up', label: 'Level up' }, { value: 'call_ping', label: 'A call started' }, { value: 'custom', label: 'Custom' }] }),
-            f('template_id', 'What it says', 'wording', false, 'Leave it as is for the standard wording. Your own words are encrypted on this device; Cipherline never sees them.'),
-            f('to_role_id', 'Tell everyone with this role', 'role', !member, member ? 'Leave empty to tell the member.' : 'Needed here, because there is no single member to tell.', { anyRole: true }),
+        opt('add_role', i18n.t('Give a role'), i18n.t('Never a role with powerful permissions.'), [f('role_id', 'The role', 'role', true), f('expires_in_days', i18n.t('Takes it back after'), 'number', false, '1 to 365 days. Leave empty to keep it. Not with a voice-linked role.', { min: 1, max: AUTOMATION_LIMITS.tempRoleMaxDays, unit: 'days' }), voiceToggle, delay()]),
+        opt('remove_role', i18n.t('Take a role away'), '', [f('role_id', 'The role', 'role', true, '', { anyRole: true }), delay()]),
+        opt('send_notice', i18n.t('Send a notice'), i18n.t('A card each person\'s app writes from its own encrypted template.'), [
+            f('kind', 'Kind', 'choice', true, '', { choices: [{ value: 'welcome', label: i18n.t('Welcome') }, { value: 'role_added', label: i18n.t('Got a role') }, { value: 'level_up', label: i18n.t('Level up') }, { value: 'call_ping', label: i18n.t('A call started') }, { value: 'custom', label: i18n.t('Custom') }] }),
+            f('template_id', i18n.t('What it says'), 'wording', false, i18n.t('Leave it as is for the standard wording. Your own words are encrypted on this device; Cipherline never sees them.')),
+            f('to_role_id', i18n.t('Tell everyone with this role'), 'role', !member, member ? 'Leave empty to tell the member.' : 'Needed here, because there is no single member to tell.', { anyRole: true }),
             delay(),
         ]),
-        opt('post_scheduled_message', 'Post a scheduled message', 'Sends one of your scheduled cards now, instead of at its time.', [f('scheduled_message_id', 'The message', 'scheduled', true, 'Pick one you scheduled, or write a new one. Give a new one a time far ahead if it should only go out when this runs.'), delay()]),
-        opt('timeout', 'Time them out', 'Real people: try Test only first.', [f('seconds', 'For', 'duration', true, '1 minute to 28 days.', { min: 60, max: 28 * DAY }), reason(), delay()]),
-        opt('kick', 'Kick them', 'Real people: try Test only first.', [reason(), delay()]),
-        opt('ban', 'Ban them', 'Real people: try Test only first.', [f('duration_s', 'For', 'duration', false, '1 minute to a year. Leave empty for no end.', { min: 60, max: 365 * DAY }), reason(), delay()]),
-        opt('alert_mods', 'Alert the moderators', 'Shows up in the moderator inbox.', [f('code', 'Label on the alert', 'slug', false, 'A few words so mods know what it is about, like “spam wave”.'), delay()]),
-        opt('lock_channel', 'Pause a channel', 'Members can read but not post.', [f('channel_id', 'The channel', 'channel', true), f('duration_s', 'For', 'duration', false, '1 minute to 7 days. Leave empty until a moderator reopens it.', { min: 60, max: 7 * DAY }), reason(), delay()]),
-        opt('unlock_channel', 'Reopen a channel', '', [f('channel_id', 'The channel', 'channel', true), delay()]),
-        opt('slowmode', 'Set slowmode', '0 turns it off.', [f('channel_id', 'The channel', 'channel', true), f('seconds', 'Each member waits', 'number', true, '0 to 21,600 seconds (6 hours) between messages.', { min: 0, max: 21_600, unit: 'seconds' }), delay()]),
+        opt('post_scheduled_message', i18n.t('Post a scheduled message'), i18n.t('Sends one of your scheduled cards now, instead of at its time.'), [f('scheduled_message_id', 'The message', 'scheduled', true, i18n.t('Pick one you scheduled, or write a new one. Give a new one a time far ahead if it should only go out when this runs.')), delay()]),
+        opt('timeout', i18n.t('Time them out'), i18n.t('Real people: try Test only first.'), [f('seconds', 'For', 'duration', true, '1 minute to 28 days.', { min: 60, max: 28 * DAY }), reason(), delay()]),
+        opt('kick', 'Kick them', i18n.t('Real people: try Test only first.'), [reason(), delay()]),
+        opt('ban', 'Ban them', i18n.t('Real people: try Test only first.'), [f('duration_s', 'For', 'duration', false, '1 minute to a year. Leave empty for no end.', { min: 60, max: 365 * DAY }), reason(), delay()]),
+        opt('alert_mods', i18n.t('Alert the moderators'), i18n.t('Shows up in the moderator inbox.'), [f('code', i18n.t('Label on the alert'), 'slug', false, i18n.t('A few words so mods know what it is about, like “spam wave”.')), delay()]),
+        opt('lock_channel', i18n.t('Pause a channel'), i18n.t('Members can read but not post.'), [f('channel_id', 'The channel', 'channel', true), f('duration_s', 'For', 'duration', false, '1 minute to 7 days. Leave empty until a moderator reopens it.', { min: 60, max: 7 * DAY }), reason(), delay()]),
+        opt('unlock_channel', i18n.t('Reopen a channel'), '', [f('channel_id', 'The channel', 'channel', true), delay()]),
+        opt('slowmode', 'Set slowmode', '0 turns it off.', [f('channel_id', 'The channel', 'channel', true), f('seconds', i18n.t('Each member waits'), 'number', true, '0 to 21,600 seconds (6 hours) between messages.', { min: 0, max: 21_600, unit: 'seconds' }), delay()]),
     ];
     for (const o of v) {
         o.careful = ['timeout', 'kick', 'ban'].includes(o.id);
-        if (MEMBER_ACTIONS.includes(o.id)) markFor(o, info.someMember, info.allMember, codeWords('NO_MEMBER') ?? NO_MEMBER_NOTE);
+        if (MEMBER_ACTIONS.includes(o.id)) markFor(o, info.someMember, info.allMember, codeWords('NO_MEMBER') ?? i18n.tDynamic(NO_MEMBER_NOTE));
     }
     return v;
 }
@@ -180,8 +181,8 @@ export function triggerOptionsFor(doc: AutomationDocV2, index: number): BuilderO
 }
 
 export const CATEGORY_OPTIONS: Array<{ value: AutomationCategory; label: string }> = [
-    { value: 'protect', label: 'Protect' }, { value: 'welcome', label: 'Welcome' }, { value: 'roles', label: 'Roles' }, { value: 'activity', label: 'Activity and levels' },
-    { value: 'schedule', label: 'Schedule' }, { value: 'notify', label: 'Notify' },
+    { value: 'protect', get label() { return i18n.t('Protect'); } }, { value: 'welcome', get label() { return i18n.t('Welcome'); } }, { value: 'roles', get label() { return i18n.t('Roles'); } }, { value: 'activity', get label() { return i18n.t('Activity and levels'); } },
+    { value: 'schedule', get label() { return i18n.t('Schedule'); } }, { value: 'notify', get label() { return i18n.t('Notify'); } },
 ];
 export const categoryFor = (kind: string): AutomationCategory => (
     kind === 'schedule' ? 'schedule' : kind === 'activity_threshold' ? 'activity' : kind === 'role_added' || kind === 'role_removed' || kind === 'voice_joined' || kind === 'call_started' ? 'roles'
@@ -288,7 +289,7 @@ export function splitDuration(s: number): { n: number; unit: DurationUnit } {
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 /** "1 hour 30 minutes", "7 days", "45 seconds". */
 export function durationLabel(s: number): string {
-    if (!Number.isFinite(s) || s <= 0) return '0 seconds';
+    if (!Number.isFinite(s) || s <= 0) return i18n.t('0 seconds');
     const d = Math.floor(s / DAY), h = Math.floor((s % DAY) / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
     const parts = [d && plural(d, 'day', 'days'), h && plural(h, 'hour', 'hours'), m && plural(m, 'minute', 'minutes'), sec && plural(sec, 'second', 'seconds')].filter(Boolean) as string[];
     return parts.slice(0, 2).join(' ');
@@ -317,7 +318,7 @@ export const clockLabel = (s: string): string => { const m = toMinute(s); return
 export function windowNote(from: string, to: string): string | null {
     const a = toMinute(from), b = toMinute(to);
     if (a === null || b === null || a === b) return null;
-    return a > b ? `Overnight: from ${clockLabel(from)} until ${clockLabel(to)} the next day.` : `From ${clockLabel(from)} until ${clockLabel(to)}.`;
+    return a > b ? i18n.t('Overnight: from {clockLabel} until {clockLabel2} the next day.', { clockLabel: clockLabel(from), clockLabel2: clockLabel(to) }) : i18n.t('From {clockLabel} until {clockLabel2}.', { clockLabel: clockLabel(from), clockLabel2: clockLabel(to) });
 }
 /** The next runs worked out here (the shared function), shown in the schedule's own zone. Empty when the schedule is not valid. */
 export function localNextRuns(cron: string, tz: string, n = 5, after: Date = new Date()): string[] {
@@ -340,7 +341,7 @@ export function knownZones(current: string): string[] {
 // ── Sentences ───────────────────────────────────────────────────────────────────────────────────────
 
 const nm = (id: string | undefined, fn: (id: string) => string, fallback: string): string => (id ? fn(id) : fallback);
-const metricPhrase = (metric: string, at: number): string => (metric === 'voice_hours' ? `${plural(at, 'hour', 'hours')} in voice` : metric === 'active_days' ? `${plural(at, 'active day', 'active days')}` : plural(at, 'message', 'messages'));
+const metricPhrase = (metric: string, at: number): string => (metric === 'voice_hours' ? i18n.t('{at} in voice', { at: plural(at, 'hour', 'hours') }) : metric === 'active_days' ? `${plural(at, 'active day', 'active days')}` : plural(at, 'message', 'messages'));
 /** "a, b or c". */
 const orList = (xs: readonly string[]): string => (xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}`);
 const quoteList = (xs: readonly string[]): string => xs.map(x => `“${x}”`).join(' or ');
@@ -358,19 +359,19 @@ export function triggerPhrase(t: AutomationTrigger, n: Names): string {
         case 'schedule': return cronPhrase(t.cron ?? '', t.tz ?? 'UTC');
         case 'report_filed': return t.category ? `a report about ${t.category} is filed` : 'a report is filed';
         case 'activity_threshold': return `someone reaches ${metricPhrase(t.metric ?? 'messages', t.at ?? 100)}`;
-        default: return 'something happens';
+        default: return i18n.t('something happens');
     }
 }
 const KIND_WORD: Record<string, string> = {
-    member_joined: 'someone joins', member_verified: 'someone passes the join checks', rules_accepted: 'someone accepts the rules', role_added: 'someone gets a role',
-    role_removed: 'someone loses a role', warn_count_reached: 'someone reaches a number of warnings', voice_joined: 'someone joins voice', call_started: 'a call starts',
-    schedule: 'the schedule', report_filed: 'a report is filed', activity_threshold: 'someone reaches an activity level',
+    get member_joined() { return i18n.t('someone joins'); }, get member_verified() { return i18n.t('someone passes the join checks'); }, get rules_accepted() { return i18n.t('someone accepts the rules'); }, get role_added() { return i18n.t('someone gets a role'); },
+    get role_removed() { return i18n.t('someone loses a role'); }, get warn_count_reached() { return i18n.t('someone reaches a number of warnings'); }, get voice_joined() { return i18n.t('someone joins voice'); }, get call_started() { return i18n.t('a call starts'); },
+    get schedule() { return i18n.t('the schedule'); }, get report_filed() { return i18n.t('a report is filed'); }, get activity_threshold() { return i18n.t('someone reaches an activity level'); },
 };
 /** One of this automation's trigger kinds in words: its own trigger's phrase when only one trigger has that kind ("someone gets Member"), else the kind's. */
 export function kindPhrase(doc: AnyAutomationDoc, kind: string, n: Names): string {
     const same = automationTriggers(doc).filter(t => t.kind === kind);
     if (same.length === 1 && kind !== 'schedule') return triggerPhrase(same[0], n);
-    return KIND_WORD[kind] ?? 'something else';
+    return KIND_WORD[kind] ?? i18n.t('something else');
 }
 /** The choices for "Which trigger started it": this automation's own trigger kinds, each once. */
 export const triggerKindChoices = (doc: AutomationDocV2, n: Names): Array<{ value: string; label: string }> =>
@@ -379,11 +380,11 @@ export const triggerKindChoices = (doc: AutomationDocV2, n: Names): Array<{ valu
 const daysPhrase = (days: readonly number[]): string => {
     const s = [...new Set(days)].sort((a, b) => a - b);
     const key = s.join(',');
-    if (key === '1,2,3,4,5') return 'a weekday';
-    if (key === '0,6') return 'a weekend day';
-    if (s.length === 7) return 'any day';
-    if (!s.length) return 'one of the chosen days';
-    return `a ${orList(s.map(d => WEEKDAYS[d] ?? '?'))}`;
+    if (key === '1,2,3,4,5') return i18n.t('a weekday');
+    if (key === '0,6') return i18n.t('a weekend day');
+    if (s.length === 7) return i18n.t('any day');
+    if (!s.length) return i18n.t('one of the chosen days');
+    return `a ${orList(s.map(d => i18n.tDynamic(WEEKDAYS[d]) ?? '?'))}`;
 };
 
 /** One condition in words. `negated` reads it the other way ("they do not have Member"); a v1 condition reads exactly as before. */
@@ -404,7 +405,7 @@ export function conditionPhrase(c: AutomationConditionLeaf, n: Names, opts: { ne
         case 'day_of_week': return `it is ${neg ? 'not ' : ''}${daysPhrase(Array.isArray(c.days) ? c.days : [])} (${c.tz || 'UTC'})`;
         case 'activity_at_least': return `they have ${neg ? 'fewer than' : 'at least'} ${metricPhrase(c.metric ?? 'messages', c.at ?? 0)}`;
         case 'trigger_is': return `it was ${neg ? 'not ' : ''}${c.kinds?.length ? quoteList(c.kinds.map(kind)) : 'a trigger you still need to pick'}`;
-        default: return 'a condition holds';
+        default: return i18n.t('a condition holds');
     }
 }
 /** A condition tree in words: "and" / "or" inside a group, brackets around a group inside another. */
@@ -413,19 +414,19 @@ export function nodePhrase(node: ConditionNode, n: Names, kind: (k: string) => s
     if (k === 'leaf') return conditionPhrase(node as AutomationConditionLeaf, n, { kind });
     if (k === 'not') {
         const inner = (node as { not: ConditionNode }).not;
-        return nodeKindOf(inner) === 'leaf' ? conditionPhrase(inner as AutomationConditionLeaf, n, { negated: true, kind }) : `not (${nodePhrase(inner, n, kind, true)})`;
+        return nodeKindOf(inner) === 'leaf' ? conditionPhrase(inner as AutomationConditionLeaf, n, { negated: true, kind }) : i18n.t('not ({nodePhrase})', { nodePhrase: nodePhrase(inner, n, kind, true) });
     }
     if (k === 'all' || k === 'any') {
         const kids = groupKids(node);
-        if (!kids.length) return 'a condition you still need to pick';
+        if (!kids.length) return i18n.t('a condition you still need to pick');
         const j = kids.map(c => nodePhrase(c, n, kind, false)).join(k === 'all' ? ' and ' : ' or ');
         return top || kids.length === 1 ? j : `(${j})`;
     }
-    return 'a condition holds';
+    return i18n.t('a condition holds');
 }
 /** Said where a step needs a member the trigger does not have: no "them" with nobody for it to mean. */
 const MEMBER_ACTION_TYPES: ReadonlySet<string> = new Set(['add_role', 'remove_role', 'send_notice', 'timeout', 'kick', 'ban']);
-const NEEDS_MEMBER = ' (this needs a member, which this trigger does not have)';
+const NEEDS_MEMBER = i18n.msg(' (this needs a member, which this trigger does not have)');
 /** `memberless`: no trigger of the automation is about one member. Then a member action is worded without "them". */
 export function actionPhrase(a: AutomationAction, n: Names, memberless = false): string {
     let core: string;
@@ -436,8 +437,8 @@ export function actionPhrase(a: AutomationAction, n: Names, memberless = false):
             add_role: `give ${nm(m.role_id, n.role, 'a role')}`, remove_role: `take ${nm(m.role_id, n.role, 'a role')} away`, send_notice: tell,
             timeout: `time someone out for ${durationLabel(m.seconds ?? 0)}`, kick: 'remove someone from the server', ban: m.duration_s ? `ban someone for ${durationLabel(m.duration_s)}` : 'ban someone',
         };
-        const w = (bare[a.type] ?? '') + (a.type === 'send_notice' ? '' : NEEDS_MEMBER);
-        return a.delay_s ? `wait ${durationLabel(a.delay_s)}, then ${w}` : w;
+        const w = (bare[a.type] ?? '') + (a.type === 'send_notice' ? '' : i18n.tDynamic(NEEDS_MEMBER));
+        return a.delay_s ? i18n.t('wait {durationLabel}, then {w}', { durationLabel: durationLabel(a.delay_s), w }) : w;
     }
     switch (a.type) {
         case 'add_role': core = `give them ${nm(a.role_id, n.role, 'a role')}${a.while_in_voice ? ' while they are in voice' : a.expires_in_days ? ` for ${plural(a.expires_in_days, 'day', 'days')}` : ''}`; break;
@@ -453,7 +454,7 @@ export function actionPhrase(a: AutomationAction, n: Names, memberless = false):
         case 'slowmode': core = a.seconds ? `set slowmode in ${nm(a.channel_id, n.channel, 'a channel')} to ${durationLabel(a.seconds)}` : `turn slowmode off in ${nm(a.channel_id, n.channel, 'a channel')}`; break;
         default: core = 'do something';
     }
-    return a.delay_s ? `wait ${durationLabel(a.delay_s)}, then ${core}` : core;
+    return a.delay_s ? i18n.t('wait {durationLabel}, then {core}', { durationLabel: durationLabel(a.delay_s), core }) : core;
 }
 /**
  * Steps in words: one after another with "then"; an If reads "if …, … (otherwise …)". An If that more words follow (a later step, or the
@@ -461,11 +462,11 @@ export function actionPhrase(a: AutomationAction, n: Names, memberless = false):
  * then (if it was “the schedule”, post a saved message) (otherwise send them a notice)". `tail`: nothing follows this list in the sentence.
  */
 export function stepsPhrase(steps: readonly AutomationStep[], n: Names, kind: (k: string) => string, tail = true, memberless = false): string {
-    if (!steps.length) return 'do nothing yet';
+    if (!steps.length) return i18n.t('do nothing yet');
     return steps.map((s, i) => {
         if (!isIfStep(s)) return actionPhrase(s, n, memberless);
         const last = tail && i === steps.length - 1;
-        const words = `if ${nodePhrase(s.if, n, kind)}, ${stepsPhrase(s.then ?? [], n, kind, last && !s.else, memberless)}${s.else ? ` (otherwise ${stepsPhrase(s.else, n, kind, last, memberless)})` : ''}`;
+        const words = (s.else ? i18n.t('if {nodePhrase}, {stepsPhrase} (otherwise {stepsPhrase2})', { nodePhrase: nodePhrase(s.if, n, kind), stepsPhrase: stepsPhrase(s.then ?? [], n, kind, last && !s.else, memberless), stepsPhrase2: stepsPhrase(s.else, n, kind, last, memberless) }) : i18n.t('if {nodePhrase}, {stepsPhrase}', { nodePhrase: nodePhrase(s.if, n, kind), stepsPhrase: stepsPhrase(s.then ?? [], n, kind, last && !s.else, memberless) }));
         return last ? words : `(${words})`;
     }).join(', then ');
 }
@@ -578,20 +579,20 @@ export function guidanceFor(doc: AutomationDocV2, p: Problem, n: Names, live: Re
     const goodList = good.map(phrase).join(' or ');
     const badList = quoteList(bad.map(phrase));
     const many = bad.length > 1;
-    const ifWords = `“If it was ${goodList}”`;
+    const ifWords = i18n.t('“If it was {goodList}”', { goodList });
     const reason = p.code === 'NO_MEMBER'
-        ? `${badList} ${many ? 'are' : 'is'} not about one member, so ${cond ? 'there is nobody to check' : 'this has nobody to act on'} then.`
+        ? (many ? (cond ? i18n.t('{badList} are not about one member, so there is nobody to check then.', { badList }) : i18n.t('{badList} are not about one member, so this has nobody to act on then.', { badList })) : (cond ? i18n.t('{badList} is not about one member, so there is nobody to check then.', { badList }) : i18n.t('{badList} is not about one member, so this has nobody to act on then.', { badList })))
         : p.code === 'CHANNEL_COND'
-            ? `${badList} ${many ? 'do' : 'does'} not happen in a channel, so this cannot be checked then.`
-            : `A voice-linked role needs “someone joins voice”, and ${badList} can start this too.`;
+            ? (many ? i18n.t('{badList} do not happen in a channel, so this cannot be checked then.', { badList }) : i18n.t('{badList} does not happen in a channel, so this cannot be checked then.', { badList }))
+            : i18n.t('A voice-linked role needs “someone joins voice”, and {badList} can start this too.', { badList });
     if (!cond) {
         const sp = stepPathOf(p.path);
-        if (sp && canWrapInIf(doc, sp)) return { ...p, sentence: reason, fix: { kind: 'wrap_if', label: `Put this inside ${ifWords}`, kinds: good, at: sp } };
+        if (sp && canWrapInIf(doc, sp)) return { ...p, sentence: reason, fix: { kind: 'wrap_if', label: i18n.t('Put this inside {ifWords}', { ifWords }), kinds: good, at: sp } };
         return { ...p, sentence: `${reason} Put it inside ${ifWords}.` };
     }
     const slot = p.path.replace(/\.not$/, '');
     if (p.path.startsWith('when')) return { ...p, sentence: `${reason} “Only if” applies to every trigger, so put this in an If under Then instead: ${ifWords}.` };
-    if (/\.all\[\d+\]$/.test(slot) && canAddCondition(doc).ok) return { ...p, sentence: reason, fix: { kind: 'check_first', label: `Check “it was ${goodList}” first`, kinds: good, at: slot } };
+    if (/\.all\[\d+\]$/.test(slot) && canAddCondition(doc).ok) return { ...p, sentence: reason, fix: { kind: 'check_first', label: i18n.t('Check “it was {goodList}” first', { goodList }), kinds: good, at: slot } };
     return { ...p, sentence: `${reason} Check “it was ${goodList}” before it, in an “All of these” group.` };
 }
 
@@ -606,10 +607,10 @@ const LIVE_CODES: ReadonlySet<string> = new Set([
 ]);
 export const isLiveCode = (code: string): boolean => LIVE_CODES.has(code);
 
-export const TEST_ONLY_NOTE = 'Test only: it records what it would do and changes nothing. Turn it on when you are happy with it.';
+export const TEST_ONLY_NOTE = i18n.msg('Test only: it records what it would do and changes nothing. Turn it on when you are happy with it.');
 /** The same note on a moderator's view-only page, which cannot turn it on. */
-export const TEST_ONLY_NOTE_VIEW_ONLY = 'Test only: it records what it would do and changes nothing.';
-export const CAREFUL_NOTE = 'This acts on real people. Staff, the owner and anyone with a protected role are skipped. You can switch to Test only to watch it first.';
+export const TEST_ONLY_NOTE_VIEW_ONLY = i18n.msg('Test only: it records what it would do and changes nothing.');
+export const CAREFUL_NOTE = i18n.msg('This acts on real people. Staff, the owner and anyone with a protected role are skipped. You can switch to Test only to watch it first.');
 export const TEST_ONLY_HOURS = 24;
 /** After the Test only day the row offers to turn it on. */
 export const testPeriodOver = (updatedAt: string, now = Date.now()): boolean => { const t = Date.parse(updatedAt); return Number.isFinite(t) && now - t >= TEST_ONLY_HOURS * 3_600_000; };
@@ -629,7 +630,7 @@ export function checkDoc(doc: AnyAutomationDoc, names: Names, roles: readonly Ro
     const careful = flattenActions(doc).some(x => CAREFUL_TYPES.includes(x.action.type));
     return {
         problems, summary: sentence(doc, names), canSave: problems.length === 0,
-        testNote: doc.mode === 'test' ? TEST_ONLY_NOTE : '', carefulNote: careful && doc.mode === 'on' ? CAREFUL_NOTE : '',
+        testNote: doc.mode === 'test' ? i18n.tDynamic(TEST_ONLY_NOTE) : '', carefulNote: careful && doc.mode === 'on' ? i18n.tDynamic(CAREFUL_NOTE) : '',
     };
 }
 /**
@@ -712,24 +713,24 @@ export function planWords(doc: AutomationDocV2, plan: TryPlan, n: Names, ifLabel
     const failed = (d: TryPlan['stopped_by']): string | null => conditionWords(d, runNames(n));
     if (plan.gate === false) {
         const part = failed(plan.stopped_by);
-        lines.push({ kind: 'gate', ok: false, text: `“Only if” did not pass (${part ?? (doc.when ? nodePhrase(doc.when, n, kind) : 'its conditions')}), so nothing runs.` });
-        return { headline: 'Nothing would run.', lines };
+        lines.push({ kind: 'gate', ok: false, text: i18n.t('“Only if” did not pass ({count}), so nothing runs.', { count: part ?? (doc.when ? nodePhrase(doc.when, n, kind) : 'its conditions') }) });
+        return { headline: i18n.t('Nothing would run.'), lines };
     }
-    if (doc.when !== undefined) lines.push({ kind: 'gate', ok: true, text: '“Only if” passed.' });
+    if (doc.when !== undefined) lines.push({ kind: 'gate', ok: true, text: i18n.t('“Only if” passed.') });
     for (const b of Array.isArray(plan.branches) ? plan.branches : []) {
         const path = v1PathToV2(b.path);
         const step = getAt(doc, path) as AutomationStep | undefined;
         const part = b.took === 'then' ? null : failed(b.stopped_by);
         const what = part ? ` (${part})` : step && isIfStep(step) ? ` (${nodePhrase(step.if, n, kind)})` : '';
-        const text = b.took === 'then' ? `${ifLabel(path)}${what}: yes, so it takes Then.` : b.took === 'else' ? `${ifLabel(path)}${what}: no, so it takes Otherwise.` : `${ifLabel(path)}${what}: no, so it skips it.`;
+        const text = b.took === 'then' ? i18n.t('{ifLabel}{what}: yes, so it takes Then.', { ifLabel: ifLabel(path), what }) : b.took === 'else' ? i18n.t('{ifLabel}{what}: no, so it takes Otherwise.', { ifLabel: ifLabel(path), what }) : i18n.t('{ifLabel}{what}: no, so it skips it.', { ifLabel: ifLabel(path), what });
         lines.push({ kind: 'branch', ok: b.took === 'then', text });
     }
     const acts = Array.isArray(plan.actions) ? plan.actions : [];
     for (const a of acts) {
         const at = getAt(doc, v1PathToV2(a.path)) as AutomationAction | undefined;
-        const words = at && typeof at === 'object' && at.type === a.type ? actionPhrase(at, n) : `${a.delay_s ? `wait ${durationLabel(a.delay_s)}, then ` : ''}${runActionWord(a.type)}`;
+        const words = at && typeof at === 'object' && at.type === a.type ? actionPhrase(at, n) : (a.delay_s ? i18n.t('wait {durationLabel}, then {runActionWord}', { durationLabel: durationLabel(a.delay_s), runActionWord: runActionWord(a.type) }) : i18n.t('{runActionWord}', { runActionWord: runActionWord(a.type) }));
         lines.push({ kind: 'action', ok: true, text: capFirst(words) });
     }
-    if (!acts.length) lines.push({ kind: 'none', ok: false, text: 'No action would run.' });
-    return { headline: acts.length ? `${acts.length === 1 ? 'One action' : `${acts.length} actions`} would run.` : 'Nothing would run.', lines };
+    if (!acts.length) lines.push({ kind: 'none', ok: false, text: i18n.t('No action would run.') });
+    return { headline: acts.length ? i18n.t('{count, plural, one {One action would run.} other {# actions would run.}}', { count: acts.length }) : i18n.t('Nothing would run.'), lines };
 }

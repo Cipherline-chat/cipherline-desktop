@@ -8,6 +8,7 @@ import {
 } from '../automationBuilderModel';
 import { channelsOfKind, isVoiceRoom, unitWord } from '../automationsModel';
 import type { BuilderCtx, ScheduledChoice } from './types';
+import * as i18n from '../../../../i18n';
 
 /** The inputs a When / If / Then step is made of. Plain controls, tokens only; each one has an accessible name. */
 
@@ -29,8 +30,8 @@ export const DurationField: React.FC<{ label: string; seconds: number | undefine
     const units: DurationUnit[] = unit === 'seconds' ? ['seconds', ...DURATION_UNITS] : DURATION_UNITS;
     return (
         <span className="mab-dur">
-            <ClInput type="number" inputMode="numeric" min={0} className="mab-num" aria-label={label} error={invalid} value={text} placeholder="None" onChange={e => { setText(e.target.value); emit(e.target.value, unit); }} />
-            <ClSelect<DurationUnit> ariaLabel={`${label}: unit`} className="mab-unit" value={unit} options={units.map(u => ({ value: u, label: u }))} onChange={u => { setUnit(u); emit(text, u); }} />
+            <ClInput type="number" inputMode="numeric" min={0} className="mab-num" aria-label={label} error={invalid} value={text} placeholder={i18n.t('None')} onChange={e => { setText(e.target.value); emit(e.target.value, unit); }} />
+            <ClSelect<DurationUnit> ariaLabel={i18n.t('{label}: unit', { label })} className="mab-unit" value={unit} options={units.map(u => ({ value: u, label: u }))} onChange={u => { setUnit(u); emit(text, u); }} />
         </span>
     );
 };
@@ -39,7 +40,7 @@ export const DurationField: React.FC<{ label: string; seconds: number | undefine
 export const ChannelsPicker: React.FC<{ label: string; channels: BuilderCtx['channels']; value: string[]; onChange: (ids: string[]) => void; names: BuilderCtx['names'] }> = ({ label, channels, value, onChange, names }) => {
     const [open, setOpen] = useState(false);
     const trigger = useRef<HTMLButtonElement>(null);
-    const text = value.length === 0 ? 'No channels' : value.length <= 2 ? value.map(names.channel).join(', ') : `${value.length} channels`;
+    const text = value.length === 0 ? i18n.t('No channels') : value.length <= 2 ? value.map(names.channel).join(', ') : i18n.t('{count} channels', { count: value.length });
     return (
         <>
             <button ref={trigger} type="button" className={`mk-pill${value.length ? ' is-active' : ''}${open ? ' is-open' : ''}`} aria-haspopup="dialog" aria-expanded={open} aria-label={`${label}: ${text}`} onClick={() => setOpen(o => !o)}>
@@ -48,7 +49,7 @@ export const ChannelsPicker: React.FC<{ label: string; channels: BuilderCtx['cha
             <ClMenu open={open} onClose={() => setOpen(false)} anchorRef={trigger} role="dialog" label={label} contentWidth={280}>
                 <div className="mk-scroll">
                     <ClMenuLabel>{label}</ClMenuLabel>
-                    {channels.length === 0 && <div className="mk-empty" role="status">No channels to pick yet.</div>}
+                    {channels.length === 0 && <div className="mk-empty" role="status">{i18n.t('No channels to pick yet.')}</div>}
                     {channels.map(c => {
                         const on = value.includes(c.channel_id);
                         return <ClMenuItem key={c.channel_id} role="menuitemcheckbox" check="box" checked={on} onSelect={() => onChange(on ? value.filter(x => x !== c.channel_id) : value.length < 25 ? [...value, c.channel_id] : value)}>{c.name}</ClMenuItem>;
@@ -60,7 +61,7 @@ export const ChannelsPicker: React.FC<{ label: string; channels: BuilderCtx['cha
 };
 
 const CRON_MODES: Array<{ value: CronMode; label: string }> = [
-    { value: 'daily', label: 'Every day' }, { value: 'weekly', label: 'Every week' }, { value: 'hourly', label: 'Every hour' }, { value: 'custom', label: 'Custom schedule' },
+    { value: 'daily', get label() { return i18n.t('Every day'); } }, { value: 'weekly', get label() { return i18n.t('Every week'); } }, { value: 'hourly', get label() { return i18n.t('Every hour'); } }, { value: 'custom', get label() { return i18n.t('Custom schedule'); } },
 ];
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -71,14 +72,14 @@ export const ScheduleField: React.FC<{ cron: string; tz: string; onChange: (patc
     const setParts = (p: Partial<typeof parts>) => onChange({ cron: cronFromParts({ ...parts, ...p, mode: mode === 'custom' ? 'daily' : mode }) });
     return (
         <div className="mab-sched">
-            <ClSelect<CronMode> ariaLabel="How often" value={mode} options={CRON_MODES} onChange={m => { setMode(m); if (m !== 'custom') onChange({ cron: cronFromParts({ ...parts, mode: m }) }); }} />
-            {mode === 'weekly' && <ClSelect<string> ariaLabel="Day of the week" value={String(parts.dow)} options={WEEKDAYS.map((d, i) => ({ value: String(i), label: d }))} onChange={v => setParts({ dow: Number(v) })} />}
+            <ClSelect<CronMode> ariaLabel={i18n.t('How often')} value={mode} options={CRON_MODES} onChange={m => { setMode(m); if (m !== 'custom') onChange({ cron: cronFromParts({ ...parts, mode: m }) }); }} />
+            {mode === 'weekly' && <ClSelect<string> ariaLabel={i18n.t('Day of the week')} value={String(parts.dow)} options={WEEKDAYS.map((d, i) => ({ value: String(i), label: d }))} onChange={v => setParts({ dow: Number(v) })} />}
             {(mode === 'daily' || mode === 'weekly') && (
-                <ClInput type="time" aria-label="Time of day" className="mab-time" value={`${pad(parts.hour)}:${pad(parts.minute)}`}
+                <ClInput type="time" aria-label={i18n.t('Time of day')} className="mab-time" value={`${pad(parts.hour)}:${pad(parts.minute)}`}
                     onChange={e => { const m = /^(\d{2}):(\d{2})$/.exec(e.target.value); if (m) setParts({ hour: Number(m[1]), minute: Number(m[2]) }); }} />
             )}
-            {mode === 'hourly' && <ClInput type="number" min={0} max={59} aria-label="Minute past the hour" className="mab-num" value={parts.minute} onChange={e => setParts({ minute: Math.min(59, Math.max(0, Number(e.target.value) || 0)) })} />}
-            {mode === 'custom' && <ClInput aria-label="Cron schedule: minute hour day-of-month month day-of-week" className="mab-cron" error={invalid} value={cron} spellCheck={false} placeholder="0 9 * * *" onChange={e => onChange({ cron: e.target.value })} />}
+            {mode === 'hourly' && <ClInput type="number" min={0} max={59} aria-label={i18n.t('Minute past the hour')} className="mab-num" value={parts.minute} onChange={e => setParts({ minute: Math.min(59, Math.max(0, Number(e.target.value) || 0)) })} />}
+            {mode === 'custom' && <ClInput aria-label={i18n.t('Cron schedule: minute hour day-of-month month day-of-week')} className="mab-cron" error={invalid} value={cron} spellCheck={false} placeholder="0 9 * * *" onChange={e => onChange({ cron: e.target.value })} />}
             <ZoneField value={tz} onChange={z => onChange({ tz: z })} invalid={invalid} />
         </div>
     );
@@ -94,13 +95,13 @@ export const FieldInput: React.FC<{ spec: FieldSpec; step: object; ctx: BuilderC
             const cur = typeof raw === 'string' ? raw : '';
             const list = (spec.anyRole ? ctx.anyRole : ctx.grantable).map(r => ({ value: r.role_id, label: r.name }));
             const options = [...(spec.required ? [] : [{ value: NONE, label: 'No one' }]), ...optionsWithCurrent(list, cur, ctx.names.role)];
-            return <ClSelect<string> ariaLabel={label} className="mab-sel" placeholder="Pick a role" value={cur || (spec.required ? '' : NONE)} options={options} onChange={v => onChange(spec.key, v === NONE ? undefined : v)} />;
+            return <ClSelect<string> ariaLabel={label} className="mab-sel" placeholder={i18n.t('Pick a role')} value={cur || (spec.required ? '' : NONE)} options={options} onChange={v => onChange(spec.key, v === NONE ? undefined : v)} />;
         }
         case 'channel': {
             const cur = typeof raw === 'string' ? raw : '';
             const list = channelsOfKind(ctx.channels, spec.channelKind).map(c => ({ value: c.channel_id, label: c.name }));
             const options = [...(spec.required ? [] : [{ value: NONE, label: spec.channelKind === 'voice' ? 'Any voice channel' : 'Any channel' }]), ...optionsWithCurrent(list, cur, ctx.names.channel)];
-            return <ClSelect<string> ariaLabel={label} className="mab-sel" placeholder="Pick a channel" value={cur || (spec.required ? '' : NONE)} options={options} onChange={v => onChange(spec.key, v === NONE ? undefined : v)} />;
+            return <ClSelect<string> ariaLabel={label} className="mab-sel" placeholder={i18n.t('Pick a channel')} value={cur || (spec.required ? '' : NONE)} options={options} onChange={v => onChange(spec.key, v === NONE ? undefined : v)} />;
         }
         case 'channels': {
             const picked = Array.isArray(raw) ? (raw as string[]) : [];
@@ -145,7 +146,7 @@ export const DaysField: React.FC<{ label: string; value: number[]; onChange: (da
 
 /** "Which trigger started it": a tick per trigger of this automation. One that left the When list stays listed, so it can be unticked. */
 export const KindsField: React.FC<{ label: string; choices: Array<{ value: string; label: string }>; value: string[]; onChange: (kinds: string[]) => void }> = ({ label, choices, value, onChange }) => {
-    const gone = value.filter(v => !choices.some(c => c.value === v)).map(v => ({ value: v, label: 'A trigger no longer in the When list' }));
+    const gone = value.filter(v => !choices.some(c => c.value === v)).map(v => ({ value: v, label: i18n.t('A trigger no longer in the When list') }));
     return (
         <div className="mab-kinds" role="group" aria-label={label}>
             {[...choices, ...gone].map(c => {
@@ -162,8 +163,8 @@ export const KindsField: React.FC<{ label: string; choices: Array<{ value: strin
 export const ZoneField: React.FC<{ value: string; onChange: (tz: string) => void; invalid?: boolean; label?: string }> = ({ value, onChange, label = 'Time zone' }) => {
     const zones = useMemo(() => knownZones(value), [value]);
     return (
-        <ClSelect<string> ariaLabel={label} className="mab-tz" value={value} placeholder="Pick a time zone" options={zones.map(z => ({ value: z, label: z.replace(/_/g, ' ') }))}
-            search={{ filter: (opts, q) => opts.filter(o => String(o.label).toLowerCase().includes(q.trim().toLowerCase().replace(/_/g, ' '))), placeholder: 'Find a city or region' }}
+        <ClSelect<string> ariaLabel={label} className="mab-tz" value={value} placeholder={i18n.t('Pick a time zone')} options={zones.map(z => ({ value: z, label: z.replace(/_/g, ' ') }))}
+            search={{ filter: (opts, q) => opts.filter(o => String(o.label).toLowerCase().includes(q.trim().toLowerCase().replace(/_/g, ' '))), placeholder: i18n.t('Find a city or region') }}
             onChange={onChange} />
     );
 };
@@ -203,32 +204,32 @@ export const WordingField: React.FC<{ step: object; value: string; ctx: BuilderC
         try {
             const r = await ctx.templates.save(tk, text);
             if (r.ok) { setSavedText(text); loadedFor.current = r.id; onChange(r.id); setState('idle'); } else { setErr(r.message); setState('error'); }
-        } catch { setErr('Could not save the wording. Try again.'); setState('error'); }
+        } catch { setErr(i18n.t('Could not save the wording. Try again.')); setState('error'); }
     };
     return (
         <div className="mab-wording" data-testid="mab-wording">
-            <ClSegment<'standard' | 'own'> value={mode} options={[{ value: 'standard', label: 'Standard wording' }, { value: 'own', label: 'My own words' }]}
+            <ClSegment<'standard' | 'own'> value={mode} options={[{ value: 'standard', label: i18n.t('Standard wording') }, { value: 'own', label: i18n.t('My own words') }]}
                 onChange={m => { setMode(m); setErr(null); if (m === 'standard') onChange(undefined); else if (!text && DEFAULT_TEMPLATE_TEXT[tk]) setText(DEFAULT_TEMPLATE_TEXT[tk]); }} />
             {mode === 'own' && (
                 <>
-                    {state === 'loading' && <p className="mcm-hint" role="status">Opening the saved wording…</p>}
-                    {state === 'unreadable' && <p className="mcm-hint" role="status">This device cannot read the saved wording yet (its keys may still be arriving). Writing new words replaces it.</p>}
-                    <ClTextarea aria-label="What the notice says" rows={3} maxLength={TEMPLATE_MAX_CHARS} value={text} placeholder={DEFAULT_TEMPLATE_TEXT[tk] || 'Write the notice'}
+                    {state === 'loading' && <p className="mcm-hint" role="status">{i18n.t('Opening the saved wording…')}</p>}
+                    {state === 'unreadable' && <p className="mcm-hint" role="status">{i18n.t('This device cannot read the saved wording yet (its keys may still be arriving). Writing new words replaces it.')}</p>}
+                    <ClTextarea aria-label={i18n.t('What the notice says')} rows={3} maxLength={TEMPLATE_MAX_CHARS} value={text} placeholder={DEFAULT_TEMPLATE_TEXT[tk] || i18n.t('Write the notice')}
                         onChange={e => { setText(e.target.value); setErr(null); }} />
-                    <div className="mab-wording-vars" role="group" aria-label="Insert a name">
+                    <div className="mab-wording-vars" role="group" aria-label={i18n.t('Insert a name')}>
                         {TEMPLATE_VARIABLES.map(v => <button key={v.name} type="button" className="mk-chip is-add" onClick={() => setText(t => `${t}{${v.name}}`)}>+ {v.label}</button>)}
                     </div>
                     <div className="mab-wording-foot">
-                        <span className="mcm-hint">Members see: <em>{sample || 'your words, with names filled in'}</em></span>
+                        <span className="mcm-hint">{i18n.t('Members see:')}{' '}<em>{sample || i18n.t('your words, with names filled in')}</em></span>
                         <ClButton size="sm" variant={dirty ? 'primary' : 'ghost'} loading={state === 'saving'} disabled={!ctx.templates || !dirty || !text.trim()} onClick={() => void save()}>
-                            {savedText !== null && !dirty ? 'Saved' : 'Save these words'}
+                            {(savedText !== null && !dirty ? i18n.t('Saved') : i18n.t('Save these words'))}
                         </ClButton>
                     </div>
-                    {dirty && <p className="mcm-hint">Save the words before saving the automation, or it keeps the {value ? 'previous' : 'standard'} wording.</p>}
+                    {dirty && <p className="mcm-hint">{(value ? i18n.t('Save the words before saving the automation, or it keeps the previous wording.') : i18n.t('Save the words before saving the automation, or it keeps the standard wording.'))}</p>}
                     {err && <p className="mcm-err" role="alert">{err}</p>}
                 </>
             )}
-            {mode === 'standard' && <p className="mcm-hint">Members see: <em>{previewTemplate(DEFAULT_TEMPLATE_TEXT[tk] || 'A short notice from the server.', ctx.serverName)}</em></p>}
+            {mode === 'standard' && <p className="mcm-hint">{i18n.tx('Members see: <em>{previewTemplate}</em>', { previewTemplate: previewTemplate(DEFAULT_TEMPLATE_TEXT[tk] || 'A short notice from the server.', ctx.serverName) }, { em: (chunks) => <em>{chunks}</em> })}</p>}
         </div>
     );
 };
@@ -256,15 +257,15 @@ export const ScheduledField: React.FC<{ value: string; ctx: BuilderCtx; onChange
             if (id) onChange(id);
         } finally { setCreating(false); }
     };
-    if (!ctx.scheduled) return <p className="mcm-hint">Scheduled messages are not available here.</p>;
-    const options = [...(list ?? []).map(c => ({ value: c.id, label: c.label })), ...(value && list && !list.some(c => c.id === value) ? [{ value, label: 'A message that was sent or cancelled' }] : [])];
+    if (!ctx.scheduled) return <p className="mcm-hint">{i18n.t('Scheduled messages are not available here.')}</p>;
+    const options = [...(list ?? []).map(c => ({ value: c.id, label: c.label })), ...(value && list && !list.some(c => c.id === value) ? [{ value, label: i18n.t('A message that was sent or cancelled') }] : [])];
     return (
         <div className="mab-sched-pick">
-            {failed ? <p className="mcm-err" role="alert">Scheduled messages did not load. <button type="button" className="mk-link is-strong" onClick={() => void load()}>Retry</button></p>
-                : list === null ? <p className="mcm-hint" role="status">Loading scheduled messages…</p>
-                    : options.length === 0 ? <p className="mcm-hint">No scheduled messages yet.</p>
-                        : <ClSelect<string> ariaLabel="The scheduled message" className={`mab-sel${invalid ? " is-invalid" : ""}`} placeholder="Pick a message" value={value} options={options} onChange={onChange} />}
-            {ctx.scheduled.create && <ClButton size="sm" variant="ghost" loading={creating} onClick={() => void create()}><Plus size={13} aria-hidden="true" /> Write a new one…</ClButton>}
+            {failed ? <p className="mcm-err" role="alert">{i18n.t('Scheduled messages did not load.')}{' '}<button type="button" className="mk-link is-strong" onClick={() => void load()}>{i18n.t('Retry')}</button></p>
+                : list === null ? <p className="mcm-hint" role="status">{i18n.t('Loading scheduled messages…')}</p>
+                    : options.length === 0 ? <p className="mcm-hint">{i18n.t('No scheduled messages yet.')}</p>
+                        : <ClSelect<string> ariaLabel={i18n.t('The scheduled message')} className={`mab-sel${invalid ? " is-invalid" : ""}`} placeholder={i18n.t('Pick a message')} value={value} options={options} onChange={onChange} />}
+            {ctx.scheduled.create && <ClButton size="sm" variant="ghost" loading={creating} onClick={() => void create()}><Plus size={13} aria-hidden="true" /> {' '}{i18n.t('Write a new one…')}</ClButton>}
         </div>
     );
 };
@@ -275,9 +276,9 @@ export const SlugField: React.FC<{ value: string; label: string; onChange: (code
     const code = slugCode(text);
     return (
         <span className="mab-slug">
-            <ClInput className="mab-text" aria-label={label} error={invalid} value={text} maxLength={60} placeholder={placeholder ?? 'spam wave'}
+            <ClInput className="mab-text" aria-label={label} error={invalid} value={text} maxLength={60} placeholder={placeholder ?? i18n.t('spam wave')}
                 onChange={e => { setText(e.target.value); const c = slugCode(e.target.value); onChange(c || undefined); }} />
-            {code && code !== text && <span className="mcm-hint">Shown as “{codeWordsOf(code)}”</span>}
+            {code && code !== text && <span className="mcm-hint">{i18n.t('Shown as “{code}”', { code: codeWordsOf(code) })}</span>}
         </span>
     );
 };

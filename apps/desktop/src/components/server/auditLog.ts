@@ -17,6 +17,7 @@ import { PERMISSION_GROUPS } from './roles/permissions';
 import { slowmodeLabel } from '@cipherline/shared';
 import { formatDateTime } from '../../utils/a11y/timeFormat';
 import { PRESET_COPY, type PresetId } from '../../utils/rules/rulePresets';
+import * as i18n from '../../i18n';
 /** A count with the locale's thousands separators (not a time, so not the clock formatter). */
 const fmtCount = (n: number): string => new Intl.NumberFormat().format(n);
 
@@ -63,83 +64,83 @@ export interface AuditFilterOption { value: string; label: string }
 
 /** Groups for the action filter. A value is an exact action; '' = everything. */
 export const AUDIT_FILTER_OPTIONS: AuditFilterOption[] = [
-    { value: '', label: 'All actions' },
-    { value: 'member.role_added', label: 'Role given to a member' },
-    { value: 'member.role_removed', label: 'Role removed from a member' },
-    { value: 'role.create', label: 'Role created' },
-    { value: 'role.update', label: 'Role edited' },
-    { value: 'role.delete', label: 'Role deleted' },
-    { value: 'channel.create', label: 'Channel created' },
-    { value: 'channel.update', label: 'Channel edited' },
-    { value: 'channel.delete', label: 'Channel deleted' },
-    { value: 'channel.reorder', label: 'Channels reordered or moved' },
-    { value: 'channel.override.update', label: 'Channel permissions changed' },
-    { value: 'channel.override.delete', label: 'Channel permissions removed' },
-    { value: 'category.create', label: 'Category created' },
-    { value: 'category.update', label: 'Category edited' },
-    { value: 'category.delete', label: 'Category deleted' },
-    { value: 'category.reorder', label: 'Categories reordered' },
-    { value: 'category.override.update', label: 'Category permissions changed' },
-    { value: 'category.override.delete', label: 'Category permissions removed' },
-    { value: 'subcategory.create', label: 'Sub-category created' },
-    { value: 'subcategory.update', label: 'Sub-category edited' },
-    { value: 'subcategory.move', label: 'Sub-category moved' },
-    { value: 'subcategory.delete', label: 'Sub-category deleted' },
-    { value: 'divider.create', label: 'Divider created' },
-    { value: 'divider.update', label: 'Divider edited' },
-    { value: 'divider.delete', label: 'Divider deleted' },
-    { value: 'layout.update', label: 'Channel list rearranged' },
-    { value: 'server.update', label: 'Server settings changed' },
-    { value: 'server.transfer_ownership', label: 'Ownership transferred' },
-    { value: 'member.kick', label: 'Member kicked' },
-    { value: 'member.ban', label: 'Member banned' },
-    { value: 'member.temp_ban', label: 'Member temporarily banned' },
-    { value: 'member.bulk_ban', label: 'Bulk ban' },
-    { value: 'member.unban', label: 'Member unbanned' },
-    { value: 'message.delete', label: 'Message deleted by a moderator' },
-    { value: 'message.purge', label: 'Messages purged' },
-    { value: 'automod.verify', label: 'Automod acted on a flagged message' },
-    { value: 'automod.verifier', label: 'Automod switched on or off on a device' },
-    { value: 'report.resolve', label: 'Member report handled' },
-    { value: 'invite.revoke', label: 'Invites revoked (member removed)' },
-    { value: 'safety.update', label: 'Safety settings changed' },
-    { value: 'lockdown.start', label: 'Lockdown started' },
-    { value: 'lockdown.end', label: 'Lockdown ended' },
-    { value: 'raid.detected', label: 'Raid detected' },
-    { value: 'antinuke.trip', label: 'Moderator stopped by anti-nuke' },
-    { value: 'antinuke.restore', label: 'Moderator unfrozen' },
-    { value: 'snapshot.create', label: 'Server snapshot saved' },
-    { value: 'snapshot.restore', label: 'Server snapshot restored' },
-    { value: 'blueprint.apply', label: 'Template applied' },
-    { value: 'blueprint.undo', label: 'Template undone' },
-    { value: 'channel.restore', label: 'Deleted channel restored' },
-    { value: 'join.approve', label: 'Join request approved' },
-    { value: 'join.deny', label: 'Join request declined' },
-    { value: 'member.release', label: 'Member released from lockdown' },
-    { value: 'member.mute', label: 'Member timed out' },
-    { value: 'member.unmute', label: 'Timeout ended' },
-    { value: 'member.nickname_set', label: 'Nickname changed' },
-    { value: 'member.call_mute', label: 'Call mute / deafen' },
-    { value: 'member.join', label: 'Member joined' },
-    { value: 'member.leave', label: 'Member left' },
-    { value: 'invite.create', label: 'Invite created' },
-    { value: 'invite.delete', label: 'Invite deleted' },
-    { value: 'emoji.create', label: 'Emoji added' },
-    { value: 'emoji.update', label: 'Emoji renamed' },
-    { value: 'emoji.delete', label: 'Emoji deleted' },
-    { value: 'channel.pin.create', label: 'Message pinned' },
-    { value: 'channel.pin.delete', label: 'Message unpinned' },
-    { value: 'channel.save.create', label: 'Message saved to server' },
-    { value: 'channel.save.delete', label: 'Message un-saved' },
-    { value: 'import.start', label: 'Message import started' },
-    { value: 'import.complete', label: 'Message import finished' },
-    { value: 'import.cancel', label: 'Message import stopped' },
-    { value: 'import.save', label: 'Imported messages saved' },
-    { value: 'huddle.call.spawn', label: 'Call started' },
-    { value: 'huddle.call.rename', label: 'Call renamed' },
-    { value: 'huddle.call.destroy', label: 'Call ended' },
-    { value: 'huddle.member.move', label: 'Member moved between calls' },
-    { value: 'huddle.member.disconnect', label: 'Member disconnected from a call' },
+    { value: '', get label() { return i18n.t('All actions'); } },
+    { value: 'member.role_added', get label() { return i18n.t('Role given to a member'); } },
+    { value: 'member.role_removed', get label() { return i18n.t('Role removed from a member'); } },
+    { value: 'role.create', get label() { return i18n.t('Role created'); } },
+    { value: 'role.update', get label() { return i18n.t('Role edited'); } },
+    { value: 'role.delete', get label() { return i18n.t('Role deleted'); } },
+    { value: 'channel.create', get label() { return i18n.t('Channel created'); } },
+    { value: 'channel.update', get label() { return i18n.t('Channel edited'); } },
+    { value: 'channel.delete', get label() { return i18n.t('Channel deleted'); } },
+    { value: 'channel.reorder', get label() { return i18n.t('Channels reordered or moved'); } },
+    { value: 'channel.override.update', get label() { return i18n.t('Channel permissions changed'); } },
+    { value: 'channel.override.delete', get label() { return i18n.t('Channel permissions removed'); } },
+    { value: 'category.create', get label() { return i18n.t('Category created'); } },
+    { value: 'category.update', get label() { return i18n.t('Category edited'); } },
+    { value: 'category.delete', get label() { return i18n.t('Category deleted'); } },
+    { value: 'category.reorder', get label() { return i18n.t('Categories reordered'); } },
+    { value: 'category.override.update', get label() { return i18n.t('Category permissions changed'); } },
+    { value: 'category.override.delete', get label() { return i18n.t('Category permissions removed'); } },
+    { value: 'subcategory.create', get label() { return i18n.t('Sub-category created'); } },
+    { value: 'subcategory.update', get label() { return i18n.t('Sub-category edited'); } },
+    { value: 'subcategory.move', get label() { return i18n.t('Sub-category moved'); } },
+    { value: 'subcategory.delete', get label() { return i18n.t('Sub-category deleted'); } },
+    { value: 'divider.create', get label() { return i18n.t('Divider created'); } },
+    { value: 'divider.update', get label() { return i18n.t('Divider edited'); } },
+    { value: 'divider.delete', get label() { return i18n.t('Divider deleted'); } },
+    { value: 'layout.update', get label() { return i18n.t('Channel list rearranged'); } },
+    { value: 'server.update', get label() { return i18n.t('Server settings changed'); } },
+    { value: 'server.transfer_ownership', get label() { return i18n.t('Ownership transferred'); } },
+    { value: 'member.kick', get label() { return i18n.t('Member kicked'); } },
+    { value: 'member.ban', get label() { return i18n.t('Member banned'); } },
+    { value: 'member.temp_ban', get label() { return i18n.t('Member temporarily banned'); } },
+    { value: 'member.bulk_ban', get label() { return i18n.t('Bulk ban'); } },
+    { value: 'member.unban', get label() { return i18n.t('Member unbanned'); } },
+    { value: 'message.delete', get label() { return i18n.t('Message deleted by a moderator'); } },
+    { value: 'message.purge', get label() { return i18n.t('Messages purged'); } },
+    { value: 'automod.verify', get label() { return i18n.t('Automod acted on a flagged message'); } },
+    { value: 'automod.verifier', get label() { return i18n.t('Automod switched on or off on a device'); } },
+    { value: 'report.resolve', get label() { return i18n.t('Member report handled'); } },
+    { value: 'invite.revoke', get label() { return i18n.t('Invites revoked (member removed)'); } },
+    { value: 'safety.update', get label() { return i18n.t('Safety settings changed'); } },
+    { value: 'lockdown.start', get label() { return i18n.t('Lockdown started'); } },
+    { value: 'lockdown.end', get label() { return i18n.t('Lockdown ended'); } },
+    { value: 'raid.detected', get label() { return i18n.t('Raid detected'); } },
+    { value: 'antinuke.trip', get label() { return i18n.t('Moderator stopped by anti-nuke'); } },
+    { value: 'antinuke.restore', get label() { return i18n.t('Moderator unfrozen'); } },
+    { value: 'snapshot.create', get label() { return i18n.t('Server snapshot saved'); } },
+    { value: 'snapshot.restore', get label() { return i18n.t('Server snapshot restored'); } },
+    { value: 'blueprint.apply', get label() { return i18n.t('Template applied'); } },
+    { value: 'blueprint.undo', get label() { return i18n.t('Template undone'); } },
+    { value: 'channel.restore', get label() { return i18n.t('Deleted channel restored'); } },
+    { value: 'join.approve', get label() { return i18n.t('Join request approved'); } },
+    { value: 'join.deny', get label() { return i18n.t('Join request declined'); } },
+    { value: 'member.release', get label() { return i18n.t('Member released from lockdown'); } },
+    { value: 'member.mute', get label() { return i18n.t('Member timed out'); } },
+    { value: 'member.unmute', get label() { return i18n.t('Timeout ended'); } },
+    { value: 'member.nickname_set', get label() { return i18n.t('Nickname changed'); } },
+    { value: 'member.call_mute', get label() { return i18n.t('Call mute / deafen'); } },
+    { value: 'member.join', get label() { return i18n.t('Member joined'); } },
+    { value: 'member.leave', get label() { return i18n.t('Member left'); } },
+    { value: 'invite.create', get label() { return i18n.t('Invite created'); } },
+    { value: 'invite.delete', get label() { return i18n.t('Invite deleted'); } },
+    { value: 'emoji.create', get label() { return i18n.t('Emoji added'); } },
+    { value: 'emoji.update', get label() { return i18n.t('Emoji renamed'); } },
+    { value: 'emoji.delete', get label() { return i18n.t('Emoji deleted'); } },
+    { value: 'channel.pin.create', get label() { return i18n.t('Message pinned'); } },
+    { value: 'channel.pin.delete', get label() { return i18n.t('Message unpinned'); } },
+    { value: 'channel.save.create', get label() { return i18n.t('Message saved to server'); } },
+    { value: 'channel.save.delete', get label() { return i18n.t('Message un-saved'); } },
+    { value: 'import.start', get label() { return i18n.t('Message import started'); } },
+    { value: 'import.complete', get label() { return i18n.t('Message import finished'); } },
+    { value: 'import.cancel', get label() { return i18n.t('Message import stopped'); } },
+    { value: 'import.save', get label() { return i18n.t('Imported messages saved'); } },
+    { value: 'huddle.call.spawn', get label() { return i18n.t('Call started'); } },
+    { value: 'huddle.call.rename', get label() { return i18n.t('Call renamed'); } },
+    { value: 'huddle.call.destroy', get label() { return i18n.t('Call ended'); } },
+    { value: 'huddle.member.move', get label() { return i18n.t('Member moved between calls'); } },
+    { value: 'huddle.member.disconnect', get label() { return i18n.t('Member disconnected from a call'); } },
 ];
 
 // ── Small, throw-proof readers ────────────────────────────────────────────
@@ -151,7 +152,7 @@ const str = (v: unknown): string | null => (typeof v === 'string' && v.length > 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 /** Server setting "Message styles" (card styles in channels), as the settings UI names it. */
 function messageStylesLabel(v: unknown): string {
-    return v === 'off' ? 'Off' : v === 'no_animation' ? 'No animation' : 'On';
+    return v === 'off' ? i18n.t('Off') : v === 'no_animation' ? i18n.t('No animation') : i18n.t('On');
 }
 const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 
@@ -187,38 +188,38 @@ const list = (xs: string[]): string => xs.map(permissionLabel).join(', ');
 
 /** The safety settings an owner can change, in the words the Safety tab uses (never the raw "join.min_account_age_hours"). */
 const SAFETY_KNOB_LABELS: Record<string, string> = {
-    'join.min_account_age_hours': 'Minimum account age',
-    'join.require_verified_email': 'Verified email required',
-    'join.pow_difficulty': 'Join puzzle',
-    'join.approval': 'Who needs approval',
-    'raid.mode': 'Raid response',
-    'raid.joins_per_minute': 'Joins per minute that count as a raid',
-    'raid.lockdown_minutes': 'Automatic lockdown length',
-    'lockdown.join_mode': 'Joins during a lockdown',
-    'lockdown.quarantine_recent': 'Recent joiners read-only in a lockdown',
-    'lockdown.slowmode_seconds': 'Lockdown slowmode',
-    'antinuke.mode': 'Rogue-moderator response',
-    'dm.friend_request_min_days': 'Days before friend requests',
-    'dm.pause_in_lockdown': 'Pause friend requests in a lockdown',
-    invites: 'Who can create invites',
-    rules: 'Server rules',
+    get 'join.min_account_age_hours'() { return i18n.t('Minimum account age'); },
+    get 'join.require_verified_email'() { return i18n.t('Verified email required'); },
+    get 'join.pow_difficulty'() { return i18n.t('Join puzzle'); },
+    get 'join.approval'() { return i18n.t('Who needs approval'); },
+    get 'raid.mode'() { return i18n.t('Raid response'); },
+    get 'raid.joins_per_minute'() { return i18n.t('Joins per minute that count as a raid'); },
+    get 'raid.lockdown_minutes'() { return i18n.t('Automatic lockdown length'); },
+    get 'lockdown.join_mode'() { return i18n.t('Joins during a lockdown'); },
+    get 'lockdown.quarantine_recent'() { return i18n.t('Recent joiners read-only in a lockdown'); },
+    get 'lockdown.slowmode_seconds'() { return i18n.t('Lockdown slowmode'); },
+    get 'antinuke.mode'() { return i18n.t('Rogue-moderator response'); },
+    get 'dm.friend_request_min_days'() { return i18n.t('Days before friend requests'); },
+    get 'dm.pause_in_lockdown'() { return i18n.t('Pause friend requests in a lockdown'); },
+    get invites() { return i18n.t('Who can create invites'); },
+    get rules() { return i18n.t('Server rules'); },
 };
 const BUDGET_WORDS: Record<string, string> = {
-    channel_delete: 'deleting channels', role_delete: 'deleting roles', kick: 'kicking members', ban: 'banning members',
-    purge: 'deleting messages in bulk', permission_grant: 'handing out powerful permissions',
+    get channel_delete() { return i18n.t('deleting channels'); }, get role_delete() { return i18n.t('deleting roles'); }, get kick() { return i18n.t('kicking members'); }, get ban() { return i18n.t('banning members'); },
+    get purge() { return i18n.t('deleting messages in bulk'); }, get permission_grant() { return i18n.t('handing out powerful permissions'); },
 };
 export function safetyKnobLabel(path: string): string {
     if (SAFETY_KNOB_LABELS[path]) return SAFETY_KNOB_LABELS[path];
     const m = /^antinuke\.budgets\.(\w+)$/.exec(path);
-    if (m) return `Limit for ${BUDGET_WORDS[m[1]] ?? humanize(m[1]).toLowerCase()}`;
+    if (m) return i18n.t('Limit for {count}', { count: BUDGET_WORDS[m[1]] ?? humanize(m[1]).toLowerCase() });
     return humanize(path.split('.').pop() ?? path);
 }
 
 function fmtDuration(seconds: number): string {
-    if (seconds % 86400 === 0) { const d = seconds / 86400; return `${d} day${d === 1 ? '' : 's'}`; }
-    if (seconds % 3600 === 0) { const h = seconds / 3600; return `${h} hour${h === 1 ? '' : 's'}`; }
-    if (seconds % 60 === 0) { const m = seconds / 60; return `${m} minute${m === 1 ? '' : 's'}`; }
-    return `${seconds} seconds`;
+    if (seconds % 86400 === 0) { const d = seconds / 86400; return i18n.t('{d, plural, one {# day} other {# days}}', { d }); }
+    if (seconds % 3600 === 0) { const h = seconds / 3600; return i18n.t('{h, plural, one {# hour} other {# hours}}', { h }); }
+    if (seconds % 60 === 0) { const m = seconds / 60; return i18n.t('{m, plural, one {# minute} other {# minutes}}', { m }); }
+    return i18n.t('{seconds} seconds', { seconds });
 }
 
 // ── The describer ─────────────────────────────────────────────────────────
@@ -251,9 +252,9 @@ export function viaAutomod(e: Pick<AuditEntryLike, 'data_jsonb'>): boolean {
 function automodRuleLabel(ruleId: string): string {
     const m = /^preset\.(\w+)$/.exec(ruleId);
     const preset = m ? (PRESET_COPY as Record<string, { label: string } | undefined>)[m[1] as PresetId] : undefined;
-    return preset ? preset.label : 'one of your custom rules';
+    return preset ? preset.label : i18n.t('one of your custom rules');
 }
-const AUTOMOD_ACT_WORDS: Record<string, string> = { timeout: 'Timed out', warn: 'Warned', kick: 'Kicked', ban: 'Banned' };
+const AUTOMOD_ACT_WORDS: Record<string, string> = { get timeout() { return i18n.t('Timed out'); }, get warn() { return i18n.t('Warned'); }, get kick() { return i18n.t('Kicked'); }, get ban() { return i18n.t('Banned'); } };
 
 /**
  * True for a row written while the app applied a change an AI assistant proposed and the user approved (the API stamps `via: 'mcp'` from
@@ -288,7 +289,7 @@ function describe(e: AuditEntryLike): AuditDescription {
     const chanName = e.target_channel_name || nameOf(e.target_channel_id, str(d.name) ?? 'a channel');
     const channelLabel = (n: string) => `#${n}`;
     const catName = (id: unknown, alt = 'a category') => nameOf(id, alt);
-    const containerName = (id: unknown) => (id === null || id === undefined || id === '' ? 'the top level' : `"${catName(id)}"`);
+    const containerName = (id: unknown) => (id === null || id === undefined || id === '' ? i18n.t('the top level') : `"${catName(id)}"`);
 
     switch (e.action) {
         // ── Members ──
@@ -631,6 +632,7 @@ function describe(e: AuditEntryLike): AuditDescription {
                 else if (k === 'icon_attachment') details.push(after[k] ? 'Icon changed' : 'Icon removed');
                 else if (k === 'banner_attachment') details.push(after[k] ? 'Banner changed' : 'Banner removed');
                 else if (k === 'default_notification_level') details.push(`Default notifications: ${String(before[k])} to ${String(after[k])}`);
+                else if (k === 'guide_enabled') details.push(after[k] === false ? 'Server guide turned off' : 'Server guide turned on');
                 else if (k === 'message_styles') details.push(`Message styles: ${messageStylesLabel(before[k])} to ${messageStylesLabel(after[k])}`);
                 else if (k === 'system_channel_id') details.push(after[k] ? `System messages now go to ${channelLabel(nameOf(after[k], 'a channel'))}` : 'System messages turned off');
             }
@@ -699,11 +701,11 @@ function describe(e: AuditEntryLike): AuditDescription {
 
 function dividerName(d: Obj): string {
     const label = str(d.label);
-    return label ? `the divider "${label}"` : 'a divider';
+    return label ? i18n.t('the divider "{label}"', { label }) : i18n.t('a divider');
 }
 
 function panelNote(d: Obj): string {
-    return d.list_kind === 'calls' ? ' in the Calls panel' : '';
+    return d.list_kind === 'calls' ? ' ' + i18n.t('in the Calls panel') : '';
 }
 
 function overrideTarget(d: Obj, names: Record<string, string>): string {
@@ -740,7 +742,7 @@ function pushMoves(
         const kind = m.kind === 'subcategory' ? 'sub-category' : m.kind === 'divider' ? 'divider' : 'channel';
         const nm = str(m.name) ?? nameOf(m.id, `a ${kind}`);
         const shown = kind === 'channel' ? `#${nm}` : `"${nm}"`;
-        details.push(`Moved ${kind} ${shown} from ${containerName(m.from)} to ${containerName(m.to)}`);
+        details.push(i18n.t('Moved {kind} {shown} from {containerName} to {containerName2}', { kind, shown, containerName: containerName(m.from), containerName2: containerName(m.to) }));
     }
     const total = num(d.moved);
     if (total && total > moves.length) details.push(`...and ${total - moves.length} more`);
@@ -780,9 +782,9 @@ function categoryEdit(
     // Divider categories: the header look.
     const styleBefore = str(before.header_style);
     const styleAfter = str(after.header_style);
-    if (!styleBefore && styleAfter) details.push(`Now a divider category (${styleAfter} style)`);
-    else if (styleBefore && !styleAfter) details.push('Now an ordinary category');
-    else if (styleBefore && styleAfter && styleBefore !== styleAfter) details.push(`Divider style changed from ${styleBefore} to ${styleAfter}`);
-    if (styleBefore && styleAfter && JSON.stringify(before.header_color ?? null) !== JSON.stringify(after.header_color ?? null)) details.push('Divider colour changed');
+    if (!styleBefore && styleAfter) details.push(i18n.t('Now a divider category ({styleAfter} style)', { styleAfter }));
+    else if (styleBefore && !styleAfter) details.push(i18n.t('Now an ordinary category'));
+    else if (styleBefore && styleAfter && styleBefore !== styleAfter) details.push(i18n.t('Divider style changed from {styleBefore} to {styleAfter}', { styleBefore, styleAfter }));
+    if (styleBefore && styleAfter && JSON.stringify(before.header_color ?? null) !== JSON.stringify(after.header_color ?? null)) details.push(i18n.t('Divider colour changed'));
     return out('folder', 'accent', `${actor} edited the ${kind} "${now}"`);
 }

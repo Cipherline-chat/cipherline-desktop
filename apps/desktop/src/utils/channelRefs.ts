@@ -22,6 +22,7 @@
  */
 import { Permissions, hasPermission, isAdministrator, type ChannelRef } from '@cipherline/shared';
 import { foldForMatch } from './mentionSuggestions';
+import { t } from '../i18n';
 
 export type { ChannelRef };
 
@@ -389,19 +390,19 @@ export function channelPillView(ref: ChannelRef, resolution: ChannelRefResolutio
         return {
             label: ch.name,
             clickable: true,
-            ariaLabel: `Channel ${ch.name}`,
-            title: topic ? topic : (isCall ? `Calls channel ${ch.name}` : `Channel ${ch.name}`),
+            ariaLabel: t('Channel {chName}', { chName: ch.name }),
+            title: topic ? topic : (isCall ? t('Calls channel {chName}', { chName: ch.name }) : t('Channel {chName}', { chName: ch.name })),
             kind: isCall ? 'call' : 'text',
         };
     }
     if (resolution.state === 'pending') {
-        return { label: ref.name, clickable: false, ariaLabel: `Channel ${ref.name}`, title: ref.name, kind: 'neutral' };
+        return { label: ref.name, clickable: false, ariaLabel: t('Channel {refName}', { refName: ref.name }), title: ref.name, kind: 'neutral' };
     }
     return {
         label: UNAVAILABLE_CHANNEL_LABEL,
         clickable: false,
-        ariaLabel: 'Unknown channel',
-        title: "You can't view this channel, or it no longer exists",
+        ariaLabel: t('Unknown channel'),
+        title: t('You can\'t view this channel, or it no longer exists'),
         kind: 'neutral',
     };
 }

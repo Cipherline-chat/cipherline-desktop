@@ -6,9 +6,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readEn } from '../test-support/enSource';
 
 const store = vi.hoisted(() => new Map<string, string>());
 vi.mock('../utils/secureLocalStore', () => {
@@ -99,7 +99,7 @@ describe('late-night composer placeholder', () => {
 
     it('ChatPane uses it only for the plain composer hint (self-chat and every functional hint win)', () => {
         const here = dirname(fileURLToPath(import.meta.url));
-        const src = readFileSync(join(here, '..', 'components', 'ChatPane.tsx'), 'utf8');
+        const src = readEn(join(here, '..', 'components', 'ChatPane.tsx'));
         expect(src).toMatch(/const lateNightPlaceholder = useLateNightPlaceholder\(\);/);
         expect(src).toMatch(/isSelfChat \? 'Message yourself…' : \(lateNightPlaceholder \?\? 'Message…'\)/);
         // The functional states precede it in the same ternary chain.

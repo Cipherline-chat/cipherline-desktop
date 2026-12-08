@@ -5,19 +5,20 @@ import { RULES_MAX, RULE_DETAIL_MAX, RULE_TITLE_MAX } from '../../../utils/safet
 import type { RulesTextItem } from '../../../hooks/useRulesEditor';
 import { KitNote, SettingRow } from '../kit/ModKit';
 import { moveItem } from './moveItem';
+import { t } from '../../../i18n';
 
 function RowMenu({ index, count, onMove, onRemove }: { index: number; count: number; onMove: (to: number) => void; onRemove: () => void }) {
     const [open, setOpen] = useState(false);
     const btn = useRef<HTMLButtonElement>(null);
     return (
         <>
-            <button ref={btn} type="button" className="mk-iconbtn" aria-haspopup="menu" aria-expanded={open} aria-label={`Rule ${index + 1} options`} title="Options" onClick={() => setOpen(o => !o)}>
+            <button ref={btn} type="button" className="mk-iconbtn" aria-haspopup="menu" aria-expanded={open} aria-label={t('Rule {value} options', { value: index + 1 })} title={t('Options')} onClick={() => setOpen(o => !o)}>
                 <MoreHorizontal size={16} aria-hidden="true" />
             </button>
-            <ClMenu open={open} onClose={() => setOpen(false)} anchorRef={btn} align="end" label={`Rule ${index + 1} options`} focusFirst contentWidth={200}>
-                <ClMenuItem icon={<ArrowUp size={14} />} disabled={index === 0} onSelect={() => { onMove(index - 1); setOpen(false); }}>Move up</ClMenuItem>
-                <ClMenuItem icon={<ArrowDown size={14} />} disabled={index === count - 1} onSelect={() => { onMove(index + 1); setOpen(false); }}>Move down</ClMenuItem>
-                <ClMenuItem icon={<Trash2 size={14} />} danger onSelect={() => { onRemove(); setOpen(false); }}>Remove rule</ClMenuItem>
+            <ClMenu open={open} onClose={() => setOpen(false)} anchorRef={btn} align="end" label={t('Rule {value} options', { value: index + 1 })} focusFirst contentWidth={200}>
+                <ClMenuItem icon={<ArrowUp size={14} />} disabled={index === 0} onSelect={() => { onMove(index - 1); setOpen(false); }}>{t('Move up')}</ClMenuItem>
+                <ClMenuItem icon={<ArrowDown size={14} />} disabled={index === count - 1} onSelect={() => { onMove(index + 1); setOpen(false); }}>{t('Move down')}</ClMenuItem>
+                <ClMenuItem icon={<Trash2 size={14} />} danger onSelect={() => { onRemove(); setOpen(false); }}>{t('Remove rule')}</ClMenuItem>
             </ClMenu>
         </>
     );
@@ -47,12 +48,12 @@ export function RulesTextPanel({ items, onChange, gate, onGate, reaccept, onReac
     const filled = items.filter(r => r.title.trim());
     return (
         <div className="mr-split" data-testid="rules-text-panel">
-            <section aria-label="Server rules" className="mr-col">
-                <KitNote>Your server’s rules are shown to people before they join, so Cipherline’s servers can read them (like the server name).</KitNote>
+            <section aria-label={t('Server rules')} className="mr-col">
+                <KitNote>{t('Your server’s rules are shown to people before they join, so Cipherline’s servers can read them (like the server name).')}</KitNote>
                 {items.length === 0 && (
                     <div className="mr-empty" role="status">
-                        <strong>No rules yet</strong>
-                        <span>Write a few short rules. Members read them before they join, and can be asked to accept them before chatting.</span>
+                        <strong>{t('No rules yet')}</strong>
+                        <span>{t('Write a few short rules. Members read them before they join, and can be asked to accept them before chatting.')}</span>
                     </div>
                 )}
                 <ol className="mr-rules">
@@ -61,12 +62,12 @@ export function RulesTextPanel({ items, onChange, gate, onGate, reaccept, onReac
                             onDragOver={e => { if (dragFrom !== null) { e.preventDefault(); setDragOver(i); } }}
                             onDrop={e => { e.preventDefault(); if (dragFrom !== null) onChange(moveItem(items, dragFrom, i)); setDragFrom(null); setDragOver(null); }}
                             onDragEnd={() => { setDragFrom(null); setDragOver(null); }}>
-                            <span className="mr-rule-grip" aria-hidden="true" title="Drag to reorder" onMouseDown={() => setDragFrom(i)} onMouseUp={() => setDragFrom(null)}><GripVertical size={16} /></span>
+                            <span className="mr-rule-grip" aria-hidden="true" title={t('Drag to reorder')} onMouseDown={() => setDragFrom(i)} onMouseUp={() => setDragFrom(null)}><GripVertical size={16} /></span>
                             <span className="mr-rule-n" aria-hidden="true">{i + 1}</span>
                             <div className="mr-rule-fields">
-                                <ClInput aria-label={`Rule ${i + 1} title`} placeholder="Short rule, like “Be kind”" value={r.title} maxLength={RULE_TITLE_MAX}
+                                <ClInput aria-label={t('Rule {value} title', { value: i + 1 })} placeholder={t('Short rule, like “Be kind”')} value={r.title} maxLength={RULE_TITLE_MAX}
                                     onChange={e => onChange(items.map((x, k) => (k === i ? { ...x, title: e.target.value } : x)))} />
-                                <ClInput aria-label={`Rule ${i + 1} detail`} placeholder="Optional detail" value={r.detail ?? ''} maxLength={RULE_DETAIL_MAX}
+                                <ClInput aria-label={t('Rule {value} detail', { value: i + 1 })} placeholder={t('Optional detail')} value={r.detail ?? ''} maxLength={RULE_DETAIL_MAX}
                                     onChange={e => onChange(items.map((x, k) => (k === i ? { ...x, detail: e.target.value } : x)))} />
                             </div>
                             <RowMenu index={i} count={items.length} onMove={to => onChange(moveItem(items, i, to))} onRemove={() => onChange(items.filter((_, k) => k !== i))} />
@@ -75,45 +76,44 @@ export function RulesTextPanel({ items, onChange, gate, onGate, reaccept, onReac
                 </ol>
                 <div className="mr-addrow">
                     <button type="button" className="ms-btn is-sm" disabled={items.length >= RULES_MAX} onClick={() => onChange([...items, { title: '' }])}>
-                        <Plus size={14} aria-hidden="true" /> Add a rule
-                    </button>
-                    <span className="mr-count" aria-live="polite">{items.length} of {RULES_MAX}</span>
+                        <Plus size={14} aria-hidden="true" /> {' '}{t('Add a rule')}</button>
+                    <span className="mr-count" aria-live="polite">{t('{count} of {RULES_MAX}', { count: items.length, RULES_MAX })}</span>
                 </div>
 
                 <div className="mr-rows">
-                    <SettingRow label="Members accept the rules before chatting" hint="Until they press “I agree” they can read, but not send. The server enforces this.">
-                        <ClToggle checked={gate} onChange={onGate} aria-label="Members must accept the rules before they can chat" />
+                    <SettingRow label={t('Members accept the rules before chatting')} hint={t('Until they press “I agree” they can read, but not send. The server enforces this.')}>
+                        <ClToggle checked={gate} onChange={onGate} aria-label={t('Members must accept the rules before they can chat')} />
                     </SettingRow>
                     {gate && (
-                        <SettingRow label="Rules changed: ask everyone again" hint="Everyone who already agreed sees the card once more.">
-                            <ClToggle checked={reaccept} onChange={onReaccept} aria-label="Rules changed: ask everyone to accept again" />
+                        <SettingRow label={t('Rules changed: ask everyone again')} hint={t('Everyone who already agreed sees the card once more.')}>
+                            <ClToggle checked={reaccept} onChange={onReaccept} aria-label={t('Rules changed: ask everyone to accept again')} />
                         </SettingRow>
                     )}
                 </div>
                 <div className="mr-savebar">
-                    <button type="button" className="ms-btn is-primary" disabled={!dirty || saving} onClick={onSave}>{saving ? 'Saving…' : 'Save rules'}</button>
+                    <button type="button" className="ms-btn is-primary" disabled={!dirty || saving} onClick={onSave}>{(saving ? t('Saving…') : t('Save rules'))}</button>
                     <span role="status" aria-live="polite" className={`mr-status${status === 'failed' ? ' is-warn' : ''}`}>
-                        {status === 'saved' ? 'Saved.' : status === 'failed' ? 'Couldn’t save. Nothing changed. Try again.' : ''}
+                        {status === 'saved' ? t('Saved.') : status === 'failed' ? t('Couldn’t save. Nothing changed. Try again.') : ''}
                     </span>
                 </div>
             </section>
 
-            <aside className="mr-col mr-preview" aria-label="What a member sees">
-                <div className="mr-eyebrow">What a member sees</div>
+            <aside className="mr-col mr-preview" aria-label={t('What a member sees')}>
+                <div className="mr-eyebrow">{t('What a member sees')}</div>
                 <div className="mr-sheet" data-testid="rules-preview">
-                    <div className="mr-sheet-title">{gate ? 'Read and accept the rules to chat' : 'Server rules'}</div>
+                    <div className="mr-sheet-title">{(gate ? t('Read and accept the rules to chat') : t('Server rules'))}</div>
                     {filled.length === 0
-                        ? <p className="mr-muted">The moderators haven’t written any rules yet.</p>
+                        ? <p className="mr-muted">{t('The moderators haven’t written any rules yet.')}</p>
                         : <ol className="mr-sheet-list">{filled.map((r, i) => <li key={i}><strong>{r.title}</strong>{r.detail?.trim() ? <div className="mr-muted">{r.detail}</div> : null}</li>)}</ol>}
-                    {gate && <span className="mr-sheet-btn" aria-hidden="true">I agree</span>}
+                    {gate && <span className="mr-sheet-btn" aria-hidden="true">{t('I agree')}</span>}
                 </div>
                 {onPostAsCard && (
                     <div className="mr-card-cta" data-testid="rules-post-as-card">
                         <div className="mr-card-cta-text">
-                            <strong>Want them in a channel, with your own look?</strong>
-                            <span>Post the rules as a card: pick colours, a border and a background, or write CSS. Pin it at the top of #rules.</span>
+                            <strong>{t('Want them in a channel, with your own look?')}</strong>
+                            <span>{t('Post the rules as a card: pick colours, a border and a background, or write CSS. Pin it at the top of #rules.')}</span>
                         </div>
-                        <button type="button" className="ms-btn is-sm" disabled={filled.length === 0} onClick={onPostAsCard}><LayoutTemplate size={14} aria-hidden="true" /> Post the rules as a card…</button>
+                        <button type="button" className="ms-btn is-sm" disabled={filled.length === 0} onClick={onPostAsCard}><LayoutTemplate size={14} aria-hidden="true" /> {' '}{t('Post the rules as a card…')}</button>
                     </div>
                 )}
             </aside>

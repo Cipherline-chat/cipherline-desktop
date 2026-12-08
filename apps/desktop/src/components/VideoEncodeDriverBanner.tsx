@@ -6,6 +6,7 @@ import {
     dismissVideoEncodeDriverCard, fetchVideoEncodeDriverStatus, isVideoEncodeDriverCardDismissed, requestVideoEncodeDriverInstall,
     shouldShowVideoEncodeDriverCard, videoEncodeDriverOutcomeText, videoEncodeDriverTitle, type VideoEncodeDriverOutcome, type VideoEncodeDriverStatus,
 } from '../utils/videoEncodeDriver';
+import { t } from '../i18n';
 
 /**
  * Linux + Intel/AMD whose VA-API driver can decode but not encode (Ubuntu/Debian Intel free build, Fedora without RPM Fusion): a one-time,
@@ -55,9 +56,9 @@ export const VideoEncodeDriverBanner: React.FC = () => {
                 {showCommand && <> <code className="sd-mono">{status.command}</code></>}
             </>}
             actions={[
-                ...(status.state === 'install' && status.canInstall ? [{ key: 'install', label: 'Install', onClick: install, loading: busy }] : []),
-                ...(showCommand ? [{ key: 'copy', label: copied ? 'Copied' : 'Copy command', onClick: copy, variant: 'ghost' as const }] : []),
-                ...(status.state === 'restart' ? [{ key: 'restart', label: 'Restart', onClick: () => { void window.electronAPI?.relaunchApp?.(); } }] : []),
+                ...(status.state === 'install' && status.canInstall ? [{ key: 'install', label: t('Install'), onClick: install, loading: busy }] : []),
+                ...(showCommand ? [{ key: 'copy', label: copied ? t('Copied') : t('Copy command'), onClick: copy, variant: 'ghost' as const }] : []),
+                ...(status.state === 'restart' ? [{ key: 'restart', label: t('Restart'), onClick: () => { void window.electronAPI?.relaunchApp?.(); } }] : []),
             ]}
             dismissLabel="Not now"
             onDismiss={close}

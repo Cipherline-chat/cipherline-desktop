@@ -15,6 +15,7 @@
 
 /** A server must have MORE than this many members before @everyone / @here
  *  asks first, and before the send lands with an impact. */
+import * as i18n from '../i18n';
 export const EVERYONE_CONFIRM_THRESHOLD = 100;
 
 export type MentionKind = 'everyone' | 'here' | 'user' | 'role';
@@ -90,11 +91,11 @@ export function formatCount(n: number): string {
 export function everyoneConfirmCopy(kind: 'everyone' | 'here', memberCount: number): { title: string; message: string; confirmLabel: string } {
     const n = formatCount(memberCount);
     return {
-        title: 'Mention everyone?',
+        title: i18n.t('Mention everyone?'),
         message: kind === 'everyone'
-            ? `This will notify ${n} members.`
-            : `@here notifies every member who is online right now — up to ${n} people.`,
-        confirmLabel: 'Send to everyone',
+            ? i18n.t('This will notify {n} members.', { n })
+            : i18n.t('@here notifies every member who is online right now — up to {n} people.', { n }),
+        confirmLabel: i18n.t('Send to everyone'),
     };
 }
 
@@ -195,9 +196,9 @@ export const SEND_SPAM_LINES: Record<SpamStage, readonly string[]> = {
 // ── ↑ with nothing to edit ──────────────────────────────────────────────────
 
 export const ARROW_UP_NOTHING_LINES: readonly string[] = [
-    'nothing of yours to edit yet',
-    '↑ edits your last message, once there is one',
-    'no recent message of yours here',
+    i18n.msg('nothing of yours to edit yet'),
+    i18n.msg('↑ edits your last message, once there is one'),
+    i18n.msg('no recent message of yours here'),
 ];
 
 // ── Big paste ───────────────────────────────────────────────────────────────
@@ -206,9 +207,9 @@ export const ARROW_UP_NOTHING_LINES: readonly string[] = [
 export const BIG_PASTE_CHARS = 2000;
 
 export const BIG_PASTE_LINES: readonly string[] = [
-    'That’s a lot of text.',
-    'Big paste. Still encrypted, all of it.',
-    'Hope they like reading.',
+    i18n.msg('That’s a lot of text.'),
+    i18n.msg('Big paste. Still encrypted, all of it.'),
+    i18n.msg('Hope they like reading.'),
 ];
 
 export function isBigPaste(pastedLength: number): boolean {
@@ -247,9 +248,9 @@ export function isOnTheHour(d: Date): boolean {
 }
 
 export const ON_THE_HOUR_LINES: readonly string[] = [
-    'Right on the hour.',
-    'Sent at exactly :00.',
-    'Top of the hour. Nice timing.',
+    i18n.msg('Right on the hour.'),
+    i18n.msg('Sent at exactly :00.'),
+    i18n.msg('Top of the hour. Nice timing.'),
 ];
 
 /** Local calendar day stamp (y*10000 + m*100 + d). */
@@ -267,15 +268,15 @@ export function isFirstSendOfDay(lastMs: number | null | undefined, now: Date): 
 }
 
 export const FIRST_TODAY_MORNING_LINES: readonly string[] = [
-    'Good morning.',
-    'Morning. First one’s out.',
-    'And the day begins.',
+    i18n.msg('Good morning.'),
+    i18n.msg('Morning. First one’s out.'),
+    i18n.msg('And the day begins.'),
 ];
 
 export const FIRST_TODAY_LINES: readonly string[] = [
-    'First message today.',
-    'That’s today’s first.',
-    'Day’s first message, out.',
+    i18n.msg('First message today.'),
+    i18n.msg('That’s today’s first.'),
+    i18n.msg('Day’s first message, out.'),
 ];
 
 /** The pool for a first send at `d`: "Good morning" only before noon. */
@@ -296,12 +297,12 @@ export const RARE_SEND_LINE_CHANCE = 1 / 400;
 export const RARE_SEND_CHIME_CHANCE = 1 / 900;
 
 export const RARE_SEND_LINES: readonly string[] = [
-    'Off it goes.',
-    'And just like that.',
-    'Another one.',
-    'Sent. Carry on.',
-    'One more for the pile.',
-    'Gone. Edit still works.',
+    i18n.msg('Off it goes.'),
+    i18n.msg('And just like that.'),
+    i18n.msg('Another one.'),
+    i18n.msg('Sent. Carry on.'),
+    i18n.msg('One more for the pile.'),
+    i18n.msg('Gone. Edit still works.'),
 ];
 
 /** A roll against `chance`. `rand` is injected so tests are not random. */
@@ -311,7 +312,8 @@ export function rollRare(chance: number, rand: () => number = Math.random): bool
 
 /** A line from `pool`, by `rand`. */
 export function pickLine(pool: readonly string[], rand: () => number = Math.random): string {
-    return pool[Math.min(pool.length - 1, Math.floor(rand() * pool.length))];
+    // Pool lines are msg()-marked English: show the picked one in the app language.
+    return i18n.tDynamic(pool[Math.min(pool.length - 1, Math.floor(rand() * pool.length))]);
 }
 
 /** Every line this module can show, for the doctrine checks in the test. */

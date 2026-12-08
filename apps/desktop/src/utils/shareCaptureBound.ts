@@ -36,6 +36,7 @@
  * (the numbers are already in share_fps).
  */
 
+import { t } from '../i18n';
 export const CAPTURE_BOUND_SAMPLES = 3;
 export const CAPTURE_BOUND_MIN_FPS = 24;
 export const CAPTURE_BOUND_SPREAD_FPS = 12;
@@ -139,7 +140,7 @@ export function shareKindOf(sourceId: string | undefined | null): ShareKind {
  */
 export function captureBoundNotice(fps: number, targetFps: number, kind: ShareKind = 'unknown', wide = false, platform: string | undefined = 'windows', cause: 'game' | 'content' = 'game'): string {
     if (cause === 'content') {
-        return `Sharing at ~${fps} fps — your ${kind === 'window' ? 'window' : 'screen'} isn’t changing faster than that, so there are no more frames to send. Motion on screen (video, scrolling, a game) sets the pace; it isn’t your connection.`;
+        return (kind === 'window' ? t('Sharing at ~{fps} fps — your window isn’t changing faster than that, so there are no more frames to send. Motion on screen (video, scrolling, a game) sets the pace; it isn’t your connection.', { fps }) : t('Sharing at ~{fps} fps — your screen isn’t changing faster than that, so there are no more frames to send. Motion on screen (video, scrolling, a game) sets the pace; it isn’t your connection.', { fps }));
     }
     const onWindows = platform === 'windows' || platform === undefined;
     const what = kind === 'window' ? 'window' : 'screen';

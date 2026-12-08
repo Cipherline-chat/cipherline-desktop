@@ -36,6 +36,22 @@ describe('joinView: every refusal the invite flow can meet', () => {
         expect(v.actions).toEqual(['close']);
         expect(v.body).not.toMatch(/qualify on/);
     });
+    it('JOIN_RECENTLY_DECLINED: the calm "didn’t accept" (never red), the API’s retry time, a reminder for exactly then', () => {
+        const retry = NOW + 21 * 3_600_000;
+        const v = joinView({ code: 'JOIN_RECENTLY_DECLINED', data: { retry_at: iso(retry), server_name: 'Game night' } }, 'Game night', NOW)!;
+        expect(v.tone).toBe('closed');
+        expect(v.icon).toBe('door');
+        expect(v.title).toBe('Game night didn’t accept your request this time');
+        expect(v.body).toMatch(/^Servers decide who joins, and they don’t share why\. .+ You can ask again with an invite after .+\.$/);
+        expect(v.actions).toEqual(['close', 'remind']);
+        expect(v.remindAt).toBe(retry);
+    });
+    it('JOIN_RECENTLY_DECLINED without retry_at: the 24-hour rule, no reminder, never an invented time', () => {
+        const v = joinView({ code: 'JOIN_RECENTLY_DECLINED', data: {} }, 'g', NOW)!;
+        expect(v.body).toMatch(/24 hours after it was turned down\.$/);
+        expect(v.actions).toEqual(['close']);
+        expect(v.remindAt).toBeUndefined();
+    });
     it('JOIN_EMAIL_UNVERIFIED: Info tone and a retry after verifying', () => {
         const v = joinView({ code: 'JOIN_EMAIL_UNVERIFIED' }, 'Game night', NOW)!;
         expect(v.tone).toBe('info');

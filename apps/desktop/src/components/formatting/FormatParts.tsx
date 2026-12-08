@@ -10,6 +10,7 @@ import { useClTooltip } from '../cl';
 import { highlight } from '../../utils/formatting/highlight';
 import { openExternalLink } from '../../utils/openExternalLink';
 import { writeToClipboard } from '../../utils/clipboard';
+import { t } from '../../i18n';
 
 export function Spoiler({ children }: { children: React.ReactNode }) {
     const [shown, setShown] = useState(false);
@@ -20,8 +21,8 @@ export function Spoiler({ children }: { children: React.ReactNode }) {
             className="cl-fmt-spoiler"
             role="button"
             tabIndex={0}
-            aria-label="Spoiler, hidden. Activate to reveal."
-            title="Spoiler: click to reveal"
+            aria-label={t('Spoiler, hidden. Activate to reveal.')}
+            title={t('Spoiler: click to reveal')}
             onClick={reveal}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') reveal(e); }}
         >
@@ -45,7 +46,7 @@ export function CodeBlock({ lang, code, clipped }: { lang: string | null; code: 
             <div className="cl-fmt-pre-head">
                 <span className="cl-fmt-pre-lang">{lang ?? 'code'}</span>
                 {/* A collapsed preview holds only the first lines: copy from the full view. */}
-                {!clipped && <button type="button" className="cl-fmt-pre-copy" onClick={copy} aria-label={copied ? 'Copied' : 'Copy code'} title={copied ? 'Copied' : 'Copy code'}>
+                {!clipped && <button type="button" className="cl-fmt-pre-copy" onClick={copy} aria-label={copied ? t('Copied') : t('Copy code')} title={copied ? t('Copied') : t('Copy code')}>
                     {copied ? <Check size={13} strokeWidth={2.4} /> : <Copy size={13} strokeWidth={2.2} />}
                 </button>}
             </div>

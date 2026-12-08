@@ -3,6 +3,7 @@ import { apiUrl } from '../../../utils/apiPath';
 import { buildKickBody, type ModOptions } from '../../../utils/moderationOptions';
 import { banMany, createPacer, PACE, type Progress, type Sleep } from '../../modmode/raidActions';
 import { batches } from '../../modmode/raidSignals';
+import { t } from '../../../i18n';
 
 /**
  * Server Settings → Members bulk actions. Every one is an EXISTING route, called as-is, so the server applies the same
@@ -47,8 +48,8 @@ export const isRefusal = (e: unknown): boolean => { const s = status(e); return 
 /** A whole-call refusal worth showing verbatim (e.g. REASON_REQUIRED). */
 export function bulkErrorMessage(e: unknown): string | null {
     const d = (e as { response?: { data?: { code?: string; message?: string } } })?.response?.data;
-    if (d?.code === 'REASON_REQUIRED') return 'This server requires a reason for moderation actions.';
-    if (d?.code === 'MIGRATION_PENDING') return 'Warnings are not available on this server yet.';
+    if (d?.code === 'REASON_REQUIRED') return t('This server requires a reason for moderation actions.');
+    if (d?.code === 'MIGRATION_PENDING') return t('Warnings are not available on this server yet.');
     return typeof d?.message === 'string' ? d.message : null;
 }
 

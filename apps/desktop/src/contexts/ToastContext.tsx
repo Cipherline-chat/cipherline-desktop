@@ -3,6 +3,7 @@ import { AlertCircle, AlertTriangle, CheckCircle, Info, X } from 'lucide-react';
 import { ClButton } from '../components/cl';
 import { readToastPref, toastDurationMs } from '../utils/a11y/toastDuration';
 import { TOAST_RESUME_MIN_MS, onToastHold, toastsHeld } from '../utils/toastHold';
+import * as i18n from '../i18n';
 
 export type ToastKind = 'error' | 'warning' | 'info' | 'success';
 
@@ -192,7 +193,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                                 size="sm"
                                 variant="ghost"
                                 onClick={() => dismiss(t.id)}
-                                tooltip="Dismiss"
+                                tooltip={i18n.t('Dismiss')}
                             >
                                 <X size={14} />
                             </ClButton>

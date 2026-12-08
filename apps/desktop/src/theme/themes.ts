@@ -29,6 +29,7 @@
  *     Colours with alpha go in `alpha`, composite values in `effects`.
  */
 
+import * as i18n from '../i18n';
 export const THEME_SCHEMA_VERSION = 1 as const;
 
 /** Every built-in theme id. */
@@ -56,8 +57,8 @@ export const DEFAULT_THEME_PREFERENCE: ThemePreference = 'dark';
 
 /** The picker's label for each preference (also the backup-restore toast: "Theme restored: <label>"). */
 export const THEME_PREFERENCE_LABELS: Readonly<Record<ThemePreference, string>> = {
-    dark: 'Dark', light: 'Light', midnight: 'Midnight',
-    'hc-dark': 'High contrast dark', 'hc-light': 'High contrast light', system: 'Sync with system',
+    get dark() { return i18n.t('Dark'); }, get light() { return i18n.t('Light'); }, get midnight() { return i18n.t('Midnight'); },
+    get 'hc-dark'() { return i18n.t('High contrast dark'); }, get 'hc-light'() { return i18n.t('High contrast light'); }, get system() { return i18n.t('Sync with system'); },
 };
 
 export function isThemePreference(v: unknown): v is ThemePreference {
@@ -240,7 +241,7 @@ export interface Theme {
 export const DARK_THEME: Theme = {
     v: THEME_SCHEMA_VERSION,
     id: 'dark',
-    name: 'Dark',
+    get name() { return i18n.t('Dark'); },
     scheme: 'dark',
     palette: {
         abyss: '#0B0F1E',
@@ -361,7 +362,7 @@ export const DARK_THEME: Theme = {
 export const LIGHT_THEME: Theme = {
     v: THEME_SCHEMA_VERSION,
     id: 'light',
-    name: 'Light',
+    get name() { return i18n.t('Light'); },
     scheme: 'light',
     palette: {
         abyss: '#FFF8EE',     // website cream (.lt --cl-abyss)
@@ -455,7 +456,7 @@ export const LIGHT_THEME: Theme = {
     nameMinContrast: 4.5,
 };
 
-const NO_SHADOW = '0 0 0 0 transparent';
+const NO_SHADOW = i18n.msg('0 0 0 0 transparent');
 
 /**
  * Midnight (owner, 2026-11-20: "do we have a full dark one?"): a true black
@@ -471,7 +472,7 @@ const NO_SHADOW = '0 0 0 0 transparent';
 export const MIDNIGHT_THEME: Theme = {
     v: THEME_SCHEMA_VERSION,
     id: 'midnight',
-    name: 'Midnight',
+    get name() { return i18n.t('Midnight'); },
     scheme: 'dark',
     palette: {
         ...DARK_THEME.palette,
@@ -498,10 +499,10 @@ export const MIDNIGHT_THEME: Theme = {
         'glow-lume-hot': '0 0 10px rgba(37,224,200,.3)',
         'shadow-card': '0 10px 30px rgba(0,0,0,.6)',
         'shadow-pop': '0 18px 40px rgba(0,0,0,.75)',
-        'elev-1': NO_SHADOW,
-        'elev-2': NO_SHADOW,
-        'elev-3': NO_SHADOW,
-        'shadow-panel': NO_SHADOW,
+        'elev-1': i18n.tDynamic(NO_SHADOW),
+        'elev-2': i18n.tDynamic(NO_SHADOW),
+        'elev-3': i18n.tDynamic(NO_SHADOW),
+        'shadow-panel': i18n.tDynamic(NO_SHADOW),
         'shadow-composer': '0 2px 12px rgba(0,0,0,.5)',
     },
     semantic: DARK_THEME.semantic,
@@ -526,7 +527,7 @@ export const MIDNIGHT_THEME: Theme = {
 export const HC_DARK_THEME: Theme = {
     v: THEME_SCHEMA_VERSION,
     id: 'hc-dark',
-    name: 'High contrast dark',
+    get name() { return i18n.t('High contrast dark'); },
     scheme: 'dark',
     contrast: 'high',
     palette: {
@@ -592,15 +593,15 @@ export const HC_DARK_THEME: Theme = {
     effects: {
         'shadow-menu': '0 14px 34px rgba(0,0,0,.7)',
         'shadow-press': 'inset 0 3px 7px rgba(0,0,0,.6)',
-        'glow-lume': NO_SHADOW,
-        'glow-lume-hot': NO_SHADOW,
-        'shadow-card': NO_SHADOW,
+        'glow-lume': i18n.tDynamic(NO_SHADOW),
+        'glow-lume-hot': i18n.tDynamic(NO_SHADOW),
+        'shadow-card': i18n.tDynamic(NO_SHADOW),
         'shadow-pop': '0 18px 40px rgba(0,0,0,.7)',
-        'elev-1': NO_SHADOW,
-        'elev-2': NO_SHADOW,
-        'elev-3': NO_SHADOW,
-        'shadow-panel': NO_SHADOW,
-        'shadow-composer': NO_SHADOW,
+        'elev-1': i18n.tDynamic(NO_SHADOW),
+        'elev-2': i18n.tDynamic(NO_SHADOW),
+        'elev-3': i18n.tDynamic(NO_SHADOW),
+        'shadow-panel': i18n.tDynamic(NO_SHADOW),
+        'shadow-composer': i18n.tDynamic(NO_SHADOW),
     },
     semantic: DARK_THEME.semantic,
     kit: DARK_THEME.kit,
@@ -625,7 +626,7 @@ export const HC_DARK_THEME: Theme = {
 export const HC_LIGHT_THEME: Theme = {
     v: THEME_SCHEMA_VERSION,
     id: 'hc-light',
-    name: 'High contrast light',
+    get name() { return i18n.t('High contrast light'); },
     scheme: 'light',
     contrast: 'high',
     palette: {
@@ -691,15 +692,15 @@ export const HC_LIGHT_THEME: Theme = {
     effects: {
         'shadow-menu': '0 8px 24px rgba(0,0,0,.22)',
         'shadow-press': 'inset 0 2px 5px rgba(0,0,0,.2)',
-        'glow-lume': NO_SHADOW,
-        'glow-lume-hot': NO_SHADOW,
-        'shadow-card': NO_SHADOW,
+        'glow-lume': i18n.tDynamic(NO_SHADOW),
+        'glow-lume-hot': i18n.tDynamic(NO_SHADOW),
+        'shadow-card': i18n.tDynamic(NO_SHADOW),
         'shadow-pop': '0 12px 28px rgba(0,0,0,.22)',
-        'elev-1': NO_SHADOW,
-        'elev-2': NO_SHADOW,
-        'elev-3': NO_SHADOW,
-        'shadow-panel': NO_SHADOW,
-        'shadow-composer': NO_SHADOW,
+        'elev-1': i18n.tDynamic(NO_SHADOW),
+        'elev-2': i18n.tDynamic(NO_SHADOW),
+        'elev-3': i18n.tDynamic(NO_SHADOW),
+        'shadow-panel': i18n.tDynamic(NO_SHADOW),
+        'shadow-composer': i18n.tDynamic(NO_SHADOW),
     },
     semantic: DARK_THEME.semantic,
     kit: {

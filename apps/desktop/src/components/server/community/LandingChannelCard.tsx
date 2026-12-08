@@ -5,6 +5,7 @@ import { apiUrl } from '../../../utils/apiPath';
 import { RowCard } from '../safety/parts';
 import { SettingRow } from '../kit/ModKit';
 import { LANDING_NONE, landingBody, landingErrorWords, landingFromSafety, landingOptions, type LandingChannelOption } from './landingChannelModel';
+import { t } from '../../../i18n';
 
 /**
  * Server settings > Welcome & roles > "Where new members land" (UX round 2026-12-02, mark 10). One choice: the text channel members open after
@@ -45,18 +46,18 @@ export const LandingChannelCard: React.FC<{ serverId: string; token: string | nu
     if (!canEdit) return null;
     const current = saved ?? null;
     return (
-        <RowCard title="Where new members land" testId="mcm-landing">
+        <RowCard title={t('Where new members land')} testId="mcm-landing">
             {loadFailed ? (
-                <p className="mcm-err" role="alert">This didn’t load. <button type="button" className="mk-link is-strong" onClick={() => void load()}>Retry</button></p>
+                <p className="mcm-err" role="alert">{t('This didn’t load.')}{' '}<button type="button" className="mk-link is-strong" onClick={() => void load()}>{t('Retry')}</button></p>
             ) : (
-                <SettingRow label="Channel after joining" hint="New members open this channel when they join, and again when they finish the join questions. Members who can’t see it open where they normally would.">
+                <SettingRow label={t('Channel after joining')} hint={t('New members open this channel when they join, and again when they finish the join questions. Members who can’t see it open where they normally would.')}>
                     <ClSelect<string>
                         options={landingOptions(channels, current)}
                         value={current ?? LANDING_NONE}
                         onChange={(v) => void change(v)}
                         disabled={busy || saved === undefined}
-                        ariaLabel="Channel new members land in"
-                        placeholder={saved === undefined ? 'Loading…' : undefined}
+                        ariaLabel={t('Channel new members land in')}
+                        placeholder={saved === undefined ? t('Loading…') : undefined}
                     />
                 </SettingRow>
             )}

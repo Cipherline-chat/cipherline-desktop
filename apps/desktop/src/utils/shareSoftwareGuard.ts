@@ -21,6 +21,7 @@
  * The guard also feeds the Linux hardware-encode failure ledger (a sender that was hardware and became software).
  */
 import { noteShareEncoderSample, noteLinuxHwEncodeFailure } from './linuxHwEncode';
+import { t } from '../i18n';
 
 export const SOFTWARE_SAMPLES_TO_ACT = 2;
 
@@ -100,5 +101,5 @@ export function decideSoftwareShareAction(ctx: ShareSoftwareContext): ShareSoftw
 
 /** What the share notice says for an action (user-facing copy). */
 export function softwareShareNotice(_action: ShareSoftwareAction): string {
-    return 'Your screen share was being encoded by the CPU instead of the graphics card. Switching it to the graphics card’s encoder.';
+    return t('Your screen share was being encoded by the CPU instead of the graphics card. Switching it to the graphics card’s encoder.');
 }

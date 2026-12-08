@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { getHasActiveCall } from '../../../utils/activeCallRegistry';
 import '../../../styles/moment-volume-ceiling.css';
+import { tx } from '../../../i18n';
 
 /**
  * "200% is the ceiling." — pushing a volume slider past its max, three times.
@@ -53,7 +54,7 @@ export const VolumeCeilingMoment: React.FC = () => {
                         </svg>
                     </div>
                 </div>
-                <div className="mo-pill mo-vc-pill" data-read><b>200%</b> is the ceiling.</div>
+                <div className="mo-pill mo-vc-pill" data-read>{tx('<b>200%</b> is the ceiling.', undefined, { b: (chunks) => <b>{chunks}</b> })}</div>
             </div>
         </div>
     );

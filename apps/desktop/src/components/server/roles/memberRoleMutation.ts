@@ -22,6 +22,7 @@ import { apiUrl } from '../../../utils/apiPath';
 import { getRoster, refreshRoster } from '../../../utils/serverRosterCache';
 import { useServerRoster } from '../../../hooks/useServerRoster';
 import { withRole } from './rolePickerModel';
+import { t } from '../../../i18n';
 
 const overrides = new Map<string, readonly string[]>();
 const inflight = new Map<string, number>();
@@ -110,9 +111,9 @@ export function roleToggleErrorMessage(err: unknown): string {
     const msg = data?.data?.message;
     if (typeof msg === 'string' && msg.trim()) return msg;
     if (Array.isArray(msg) && typeof msg[0] === 'string') return msg[0];
-    if (data?.status === 403) return 'You can only change roles below your highest role.';
-    if (data?.status === 429) return 'Too many role changes at once. Try again in a few seconds.';
-    return 'Could not update roles. Check your connection and try again.';
+    if (data?.status === 403) return t('You can only change roles below your highest role.');
+    if (data?.status === 429) return t('Too many role changes at once. Try again in a few seconds.');
+    return t('Could not update roles. Check your connection and try again.');
 }
 
 /**

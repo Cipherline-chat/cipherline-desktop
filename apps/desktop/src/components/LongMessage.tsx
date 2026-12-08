@@ -12,6 +12,7 @@ import {
     type LongMessageStats, type TextSpan,
 } from '../utils/longMessage';
 import '../styles/long-message.css';
+import * as i18n from '../i18n';
 
 /**
  * A text message past LONG_MESSAGE_THRESHOLD (3 000) characters, collapsed
@@ -95,10 +96,9 @@ export const LongMessageBody: React.FC<LongMessageBodyProps> = ({
             <div id={bodyId} className={open ? 'lm-text' : 'lm-text lm-text--clipped'}>
                 {open ? fullNodes : previewNodes}
             </div>
-            <div className="lm-foot" role="group" aria-label="Long message">
+            <div className="lm-foot" role="group" aria-label={i18n.t('Long message')}>
                 <span className="lm-meta">
-                    {longMessageLabel(stats)}
-                    {edited ? ' · edited' : ''}
+                    {(edited ? i18n.t('{longMessageLabel} · edited', { longMessageLabel: longMessageLabel(stats) }) : i18n.t('{longMessageLabel}', { longMessageLabel: longMessageLabel(stats) }))}
                 </span>
                 <button
                     type="button"
@@ -108,7 +108,7 @@ export const LongMessageBody: React.FC<LongMessageBodyProps> = ({
                     onClick={(e) => { e.stopPropagation(); toggle(); }}
                 >
                     <ChevronDown className="lm-chev" size={13} aria-hidden="true" />
-                    {open ? 'Collapse' : 'Expand'}
+                    {(open ? i18n.t('Collapse') : i18n.t('Expand'))}
                 </button>
                 <button
                     type="button"
@@ -117,8 +117,7 @@ export const LongMessageBody: React.FC<LongMessageBodyProps> = ({
                     onClick={(e) => { e.stopPropagation(); setReader(true); }}
                 >
                     <Maximize2 size={12} aria-hidden="true" />
-                    Open full screen
-                </button>
+                    {i18n.t('Open full screen')}</button>
             </div>
             <LongMessageReader
                 open={reader}
@@ -164,7 +163,7 @@ export const LongMessageReader: React.FC<LongMessageReaderProps> = ({
             open={open}
             onClose={onClose}
             width="none"
-            label={`Message from ${senderName}`}
+            label={i18n.t('Message from {senderName}', { senderName })}
             cardClassName="dlg-card lm-reader"
         >
             <ReaderContents
@@ -210,7 +209,7 @@ const ReaderContents: React.FC<Omit<LongMessageReaderProps, 'open'>> = ({
     const copy = () => {
         writeToClipboard(mentionsToDisplayText(text)).then(
             () => setCopied(true),
-            () => toast.push({ kind: 'error', message: 'Could not copy. Try selecting the text and copying it manually.' }),
+            () => toast.push({ kind: 'error', message: i18n.t('Could not copy. Try selecting the text and copying it manually.') }),
         );
     };
 
@@ -221,7 +220,7 @@ const ReaderContents: React.FC<Omit<LongMessageReaderProps, 'open'>> = ({
                 title={senderName}
                 subtitle={`${timestamp} · ${longMessageLabel(stats).replace('Long message · ', '')}`}
                 trailing={
-                    <button type="button" className="lm-close" aria-label="Close full message" onClick={onClose}>
+                    <button type="button" className="lm-close" aria-label={i18n.t('Close full message')} onClick={onClose}>
                         <X size={16} aria-hidden="true" />
                     </button>
                 }
@@ -231,19 +230,19 @@ const ReaderContents: React.FC<Omit<LongMessageReaderProps, 'open'>> = ({
                 className="lm-reader-scroll"
                 tabIndex={0}
                 role="region"
-                aria-label="Full message text"
+                aria-label={i18n.t('Full message text')}
                 aria-busy={!ready}
             >
                 <div className="lm-reader-text">
-                    {ready ? nodes : <span className="lm-reader-wait">Preparing the full message…</span>}
+                    {ready ? nodes : <span className="lm-reader-wait">{i18n.t('Preparing the full message…')}</span>}
                 </div>
             </div>
-            <DialogFooter hint={<span aria-live="polite">{copied ? 'Copied to clipboard' : 'Press Esc to close'}</span>}>
+            <DialogFooter hint={<span aria-live="polite">{(copied ? i18n.t('Copied to clipboard') : i18n.t('Press Esc to close'))}</span>}>
                 <ClButton variant="ghost" size="sm" onClick={copy}>
                     {copied ? <Check size={14} /> : <Copy size={14} />}
-                    {copied ? 'Copied' : 'Copy text'}
+                    {(copied ? i18n.t('Copied') : i18n.t('Copy text'))}
                 </ClButton>
-                <ClButton size="sm" onClick={onClose}>Close</ClButton>
+                <ClButton size="sm" onClick={onClose}>{i18n.t('Close')}</ClButton>
             </DialogFooter>
         </>
     );

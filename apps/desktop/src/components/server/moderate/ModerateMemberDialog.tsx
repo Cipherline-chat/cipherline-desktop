@@ -21,6 +21,7 @@ import {
 import { useModHistory } from './useModHistory';
 import { useModSettings } from './useModSettings';
 import '../../../styles/dialog-moderate.css';
+import { t, tDynamic } from '../../../i18n';
 
 export interface ModerateDone { action: ModAction; caseNumber?: number | null; /** The member's timeout was ended early (action is 'timeout'). */ ended?: boolean }
 
@@ -70,8 +71,8 @@ const HistoryList: React.FC<{ items: HistoryItem[] }> = ({ items }) => (
             <li key={i.id}>
                 {i.caseNumber !== null && <span className="modd-case">#{i.caseNumber}</span>}
                 <span className="modd-hist-main">
-                    <strong>{i.label}{i.status === 'revoked' ? ' (pardoned)' : ''}</strong>
-                    <span className="modd-hist-sub">{i.by ?? 'Someone'} · {ageShort(i.at)}</span>
+                    <strong>{(i.status === 'revoked' ? t('{iLabel} (pardoned)', { iLabel: i.label }) : t('{iLabel}', { iLabel: i.label }))}</strong>
+                    <span className="modd-hist-sub">{i.by ?? t('Someone')} · {ageShort(i.at)}</span>
                     {i.reason && <span className="modd-hist-reason">{i.reason}</span>}
                 </span>
             </li>
@@ -109,6 +110,10 @@ export const ModerateMemberDialog: React.FC<ModerateMemberDialogProps> = ({
     const [form, setForm] = useState<ModForm>(() => initialForm(action, settings));
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    // The refusal is drawn under the form; on a short window that is below the fold, so pressing Warn looked like nothing
+    // happened (moderation audit 2026-12-07). Bring it into view when it appears.
+    const errorRef = useRef<HTMLDivElement>(null);
+    useEffect(() => { if (error) errorRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); }, [error]);
     const [flags, setFlags] = useState<ConfirmFlags>({});
     const [prompt, setPrompt] = useState<string | null>(null);
     // End timeout: shown only to a viewer who can time out, and only while one is in force. `ending` is the confirmation step.
@@ -157,8 +162,8 @@ export const ModerateMemberDialog: React.FC<ModerateMemberDialogProps> = ({
                 const run = () => {
                     const url = undo === 'unban' ? `${base}/unban` : `${base}/mute`;
                     axios.post(url, undo === 'unban' ? {} : { duration_seconds: 0 }, { headers })
-                        .then(() => { toast.push({ kind: 'success', message: undo === 'unban' ? `${memberName} is unbanned.` : `${memberName}'s timeout ended.` }); onDone?.({ action: f.action, caseNumber }); })
-                        .catch(e => toast.push({ kind: 'error', message: classifyModError(e, 'That could not be undone.').message }));
+                        .then(() => { toast.push({ kind: 'success', message: undo === 'unban' ? t('{memberName} is unbanned.', { memberName }) : t('{memberName}\'s timeout ended.', { memberName }) }); onDone?.({ action: f.action, caseNumber }); })
+                        .catch(e => toast.push({ kind: 'error', message: classifyModError(e, t('That could not be undone.')).message }));
                 };
                 toast.push(undoToast({ message, onUndo: run }));
             } else {
@@ -196,7 +201,7 @@ export const ModerateMemberDialog: React.FC<ModerateMemberDialogProps> = ({
         } catch (e) {
             firedRef.current = false;
             setBusy(false);
-            setError(classifyModError(e, 'The timeout could not be ended. Check your connection and try again.').message);
+            setError(classifyModError(e, t('The timeout could not be ended. Check your connection and try again.')).message);
         }
     };
 
@@ -205,67 +210,67 @@ export const ModerateMemberDialog: React.FC<ModerateMemberDialogProps> = ({
     const primary = asking ? 'Do it anyway' : primaryLabel(f, memberName);
 
     return (
-        <ClModal open={!closing} onClose={handleClose} width={760} label={`Moderate ${memberName} in ${serverName}`} cardClassName="dlg-card modd-card">
+        <ClModal open={!closing} onClose={handleClose} width={760} label={t('Moderate {memberName} in {serverName}', { memberName, serverName })} cardClassName="dlg-card modd-card">
             <div className="modd-head">
                 <EncryptedAvatar attachmentId={avatarUrl || undefined} userId={memberId} token={token} className="w-11 h-11 shrink-0" fallbackSize={22} disableClickProfile />
                 <div className="modd-head-text">
-                    <h2 className="modd-title" id={titleId}>Moderate {memberName}</h2>
-                    <div className="modd-sub">{subtitle ?? `In ${serverName}. Moderators can see this in the audit log.`}</div>
+                    <h2 className="modd-title" id={titleId}>{t('Moderate {memberName}', { memberName })}</h2>
+                    <div className="modd-sub">{subtitle ?? t('In {serverName}. Moderators can see this in the audit log.', { serverName })}</div>
                 </div>
             </div>
             <DialogBody className="modd-body">
                 {actions.length === 0 ? (
-                    <KitNote tone="caution">You do not have permission to moderate members here.</KitNote>
+                    <KitNote tone="caution">{t('You do not have permission to moderate members here.')}</KitNote>
                 ) : ending ? null : (
                     <div className="modd-seg"><ClSegment options={segOptions} value={effective} onChange={a => { setForm(switchAction(f, a, settings)); setFlags({}); setPrompt(null); setError(null); }} /></div>
                 )}
                 <div className="modd-cols">
                     <div className="modd-main">
                         {action === 'warn' && warnPending && (
-                            <KitNote tone="caution">Warnings are not available on this server yet. You can time out, kick or ban instead.</KitNote>
+                            <KitNote tone="caution">{t('Warnings are not available on this server yet. You can time out, kick or ban instead.')}</KitNote>
                         )}
                         {canEnd && until && (
-                            <KitNote tone="info" action={!ending ? <ClButton variant="primary" size="sm" onClick={() => { setEndingWanted(true); setError(null); }}>{END_TIMEOUT_LABEL}</ClButton> : undefined}>
+                            <KitNote tone="info" action={!ending ? <ClButton variant="primary" size="sm" onClick={() => { setEndingWanted(true); setError(null); }}>{tDynamic(END_TIMEOUT_LABEL)}</ClButton> : undefined}>
                                 <span data-testid="modd-timed-out">{endTimeoutBanner(memberName, until)}</span>
                             </KitNote>
                         )}
                         {ending && <KitNote tone="caution"><span data-testid="modd-end-confirm">{endTimeoutPrompt(memberName)}</span></KitNote>}
                         {!ending && (<>
                         {prompt && <KitNote tone="caution"><span data-testid="modd-confirm">{prompt}</span></KitNote>}
-                        {preRecent && <KitNote tone="caution"><span data-testid="modd-recent">{recentText(preRecent)} Check that you are not repeating it.</span></KitNote>}
+                        {preRecent && <KitNote tone="caution"><span data-testid="modd-recent">{t('{recentText} Check that you are not repeating it.', { recentText: recentText(preRecent) })}</span></KitNote>}
                         {showDuration && (
-                            <section className="modd-field" aria-label="How long">
-                                <div className="modd-label">How long</div>
-                                <div className="modd-chips" role="group" aria-label="How long">
+                            <section className="modd-field" aria-label={t('How long')}>
+                                <div className="modd-label">{t('How long')}</div>
+                                <div className="modd-chips" role="group" aria-label={t('How long')}>
                                     {presets.map(p => (
                                         <button key={p.id} type="button" className="mk-pill modd-chip" aria-pressed={f.durationId === p.id} data-on={f.durationId === p.id || undefined} onClick={() => set({ durationId: p.id })}>{p.label}</button>
                                     ))}
-                                    <button type="button" className="mk-pill modd-chip" aria-pressed={f.durationId === CUSTOM_ID} data-on={f.durationId === CUSTOM_ID || undefined} onClick={() => set({ durationId: CUSTOM_ID })}>Custom…</button>
+                                    <button type="button" className="mk-pill modd-chip" aria-pressed={f.durationId === CUSTOM_ID} data-on={f.durationId === CUSTOM_ID || undefined} onClick={() => set({ durationId: CUSTOM_ID })}>{t('Custom…')}</button>
                                 </div>
                                 {f.durationId === CUSTOM_ID && (
                                     <div className="modd-custom">
-                                        <ClInput type="text" inputMode="numeric" value={f.customAmount} aria-label="Custom length" onChange={e => set({ customAmount: e.target.value })} style={{ width: 84 }} data-testid="modd-custom-amount" />
-                                        <ClSelect options={UNIT_OPTIONS} value={f.customUnit} onChange={u => set({ customUnit: u })} ariaLabel="Unit" />
+                                        <ClInput type="text" inputMode="numeric" value={f.customAmount} aria-label={t('Custom length')} onChange={e => set({ customAmount: e.target.value })} style={{ width: 84 }} data-testid="modd-custom-amount" />
+                                        <ClSelect options={UNIT_OPTIONS} value={f.customUnit} onChange={u => set({ customUnit: u })} ariaLabel={t('Unit')} />
                                     </div>
                                 )}
                             </section>
                         )}
-                        <section className="modd-field" aria-label="Reason">
+                        <section className="modd-field" aria-label={t('Reason')}>
                             <div className="modd-label">
-                                <label htmlFor={reasonId}>Reason{requireReason && <span className="modd-star" aria-hidden="true"> *</span>}</label>
-                                <span className={`modd-req${requireReason ? ' is-required' : ''}`}>{requireReason ? 'Required' : 'Optional'} · {memberName} will see this</span>
+                                <label htmlFor={reasonId}>{t('Reason')}{requireReason && <span className="modd-star" aria-hidden="true"> *</span>}</label>
+                                <span className={`modd-req${requireReason ? ' is-required' : ''}`}>{(requireReason ? t('Required · {memberName} will see this', { memberName }) : t('Optional · {memberName} will see this', { memberName }))}</span>
                             </div>
                             <div className="modd-chips">
                                 {reasons.map(r => (
                                     <button key={r.label + r.text} type="button" className="mk-pill modd-chip" aria-pressed={f.reason === r.text} data-on={f.reason === r.text || undefined} title={r.text} onClick={() => set({ reason: r.text })}>{r.label}</button>
                                 ))}
                             </div>
-                            <ClTextarea id={reasonId} value={f.reason} maxLength={MOD_REASON_MAX} rows={3} placeholder={f.action === 'warn' ? 'What should they do differently?' : 'Why? They will see this, and so will other moderators.'} onChange={e => set({ reason: e.target.value })} aria-required={requireReason} />
+                            <ClTextarea id={reasonId} value={f.reason} maxLength={MOD_REASON_MAX} rows={3} placeholder={f.action === 'warn' ? t('What should they do differently?') : t('Why? They will see this, and so will other moderators.')} onChange={e => set({ reason: e.target.value })} aria-required={requireReason} />
                         </section>
                         {f.action === 'warn' && (
-                            <section className="modd-field" aria-label="Expires after">
-                                <div className="modd-label">Expires after</div>
-                                <div className="modd-chips" role="group" aria-label="Expires after">
+                            <section className="modd-field" aria-label={t('Expires after')}>
+                                <div className="modd-label">{t('Expires after')}</div>
+                                <div className="modd-chips" role="group" aria-label={t('Expires after')}>
                                     {expiryChoices(settings).map(c => (
                                         <button key={c.id} type="button" className="mk-pill modd-chip" aria-pressed={f.expiryId === c.id} data-on={f.expiryId === c.id || undefined} onClick={() => set({ expiryId: c.id })}>{c.label}</button>
                                     ))}
@@ -274,8 +279,8 @@ export const ModerateMemberDialog: React.FC<ModerateMemberDialogProps> = ({
                             </section>
                         )}
                         {showCleanup && (
-                            <section className="modd-field" aria-label="Clean-up">
-                                <div className="modd-label">{f.action === 'kick' ? 'Also delete their messages and let them rejoin' : 'Also delete their messages from'}</div>
+                            <section className="modd-field" aria-label={t('Clean-up')}>
+                                <div className="modd-label">{(f.action === 'kick' ? t('Also delete their messages and let them rejoin') : t('Also delete their messages from'))}</div>
                                 <ClSegment options={CLEANUP_IDS.map(id => ({ value: id, label: CLEANUP_LABEL[id] }))} value={f.cleanupId} onChange={v => set({ cleanupId: v })} />
                             </section>
                         )}
@@ -283,32 +288,32 @@ export const ModerateMemberDialog: React.FC<ModerateMemberDialogProps> = ({
                             {consequences(f, memberName, settings).map((c, i) => <li key={i}><span className="modd-cons-dot" aria-hidden="true" />{c}</li>)}
                         </ul>
                         </>)}
-                        {error && <div className="modd-error" role="alert" data-testid="modd-error">{error}</div>}
+                        {error && <div ref={errorRef} className="modd-error" role="alert" data-testid="modd-error">{error}</div>}
                     </div>
-                    <aside className="modd-hist" aria-label="History">
-                        <div className="modd-label"><span className="modd-label-l"><History size={13} aria-hidden="true" /> History</span>{hist.phase === 'ready' && hist.openWarns > 0 && <span className="modd-warncount" data-testid="modd-open-warns">{hist.openWarns} open warning{hist.openWarns === 1 ? '' : 's'}</span>}</div>
-                        {hist.phase === 'loading' && <div className="modd-hist-empty" role="status">Loading…</div>}
-                        {hist.phase === 'error' && <div className="modd-hist-empty" role="status">History did not load. <button type="button" className="mk-link" onClick={hist.retry}>Try again</button></div>}
-                        {hist.phase === 'unavailable' && <div className="modd-hist-empty" data-testid="modd-hist-unavailable">{hist.unavailable === 'pending' ? "History isn't available on this server yet." : "You can't see this member's history."}</div>}
-                        {hist.phase === 'ready' && hist.items.length === 0 && <div className="modd-hist-empty">Nothing yet. This is their first time.</div>}
+                    <aside className="modd-hist" aria-label={t('History')}>
+                        <div className="modd-label"><span className="modd-label-l"><History size={13} aria-hidden="true" /> {' '}{t('History')}</span>{hist.phase === 'ready' && hist.openWarns > 0 && <span className="modd-warncount" data-testid="modd-open-warns">{t('{openWarns, plural, one {# open warning} other {# open warnings}}', { openWarns: hist.openWarns })}</span>}</div>
+                        {hist.phase === 'loading' && <div className="modd-hist-empty" role="status">{t('Loading…')}</div>}
+                        {hist.phase === 'error' && <div className="modd-hist-empty" role="status">{t('History did not load.')}{' '}<button type="button" className="mk-link" onClick={hist.retry}>{t('Try again')}</button></div>}
+                        {hist.phase === 'unavailable' && <div className="modd-hist-empty" data-testid="modd-hist-unavailable">{(hist.unavailable === 'pending' ? t('History isn\'t available on this server yet.') : t('You can\'t see this member\'s history.'))}</div>}
+                        {hist.phase === 'ready' && hist.items.length === 0 && <div className="modd-hist-empty">{t('Nothing yet. This is their first time.')}</div>}
                         {hist.phase === 'ready' && hist.items.length > 0 && <HistoryList items={hist.items.slice(0, 5)} />}
-                        {onOpenHistory && canViewAudit && <button type="button" className="mk-link modd-full" onClick={() => { handleClose(); onOpenHistory(memberId); }}>Full history</button>}
+                        {onOpenHistory && canViewAudit && <button type="button" className="mk-link modd-full" onClick={() => { handleClose(); onOpenHistory(memberId); }}>{t('Full history')}</button>}
                     </aside>
                 </div>
             </DialogBody>
             {ending ? (
-                <DialogFooter hint="The member sees “You can chat again” and the audit log records who ended it.">
-                    <ClButton variant="ghost" size="sm" onClick={() => { setEndingWanted(false); setError(null); }} disabled={busy}>Keep timeout</ClButton>
-                    <ClButton variant="primary" size="sm" loading={busy} onClick={() => void endIt()}>{END_TIMEOUT_LABEL}</ClButton>
+                <DialogFooter hint={t('The member sees “You can chat again” and the audit log records who ended it.')}>
+                    <ClButton variant="ghost" size="sm" onClick={() => { setEndingWanted(false); setError(null); }} disabled={busy}>{t('Keep timeout')}</ClButton>
+                    <ClButton variant="primary" size="sm" loading={busy} onClick={() => void endIt()}>{tDynamic(END_TIMEOUT_LABEL)}</ClButton>
                 </DialogFooter>
             ) : (
             <DialogFooter hint={blocked ?? footerHint(f)}>
-                <ClButton variant="ghost" size="sm" onClick={handleClose}>Cancel</ClButton>
+                <ClButton variant="ghost" size="sm" onClick={handleClose}>{t('Cancel')}</ClButton>
                 <ClButton variant={danger ? 'danger' : 'primary'} size="sm" disabled={!!blocked || actions.length === 0} loading={busy} onClick={() => void act()}>{primary}</ClButton>
             </DialogFooter>
             )}
             {/* Last in DOM order so the first control (the action switch) gets initial focus; placed top-right by CSS. */}
-            <button type="button" className="mk-iconbtn modd-close" aria-label="Close" onClick={handleClose}><X size={16} /></button>
+            <button type="button" className="mk-iconbtn modd-close" aria-label={t('Close')} onClick={handleClose}><X size={16} /></button>
         </ClModal>
     );
 };

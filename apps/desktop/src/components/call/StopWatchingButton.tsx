@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { stopWatchingAriaLabel } from '../../utils/stopWatchingScreenshare';
+import { t } from '../../i18n';
 
 export interface StopWatchingButtonProps {
     /** The sharer's display name — only used for the accessible label. */
@@ -25,7 +26,7 @@ export const StopWatchingButton = ({ name, onStop, size = 12 }: StopWatchingButt
     <button
         type="button"
         aria-label={stopWatchingAriaLabel(name)}
-        title="Stop watching"
+        title={t('Stop watching')}
         data-testid="stop-watching"
         onClick={e => { e.stopPropagation(); onStop(); }}
         onDoubleClick={e => e.stopPropagation()}

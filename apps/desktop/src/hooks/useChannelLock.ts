@@ -8,8 +8,8 @@
 import { useEffect, useState } from 'react';
 import { fetchChannelLock } from '../utils/modState/api';
 
-export function useChannelLock(token: string | null, serverId: string | null, channelId: string | null, enabled: boolean): { until: number | null; note: string | null } | null {
-    const [lock, setLock] = useState<{ key: string; value: { until: number | null; note: string | null; by?: 'moderator' | 'automation' } | null } | null>(null);
+export function useChannelLock(token: string | null, serverId: string | null, channelId: string | null, enabled: boolean): { until: number | null; note: string | null; by?: 'moderator' | 'automation'; lockdown?: true } | null {
+    const [lock, setLock] = useState<{ key: string; value: { until: number | null; note: string | null; by?: 'moderator' | 'automation'; lockdown?: true } | null } | null>(null);
     const key = `${serverId}:${channelId}`;
     useEffect(() => {
         if (!enabled || !token || !serverId || !channelId) return undefined;

@@ -14,6 +14,7 @@
  */
 import type { ExplicitLabel } from '@cipherline/shared';
 import { LABEL_EXPLICIT_THRESHOLD, LABEL_SUGGESTIVE_THRESHOLD, SHARED_ASSET_THRESHOLD, explicitMass, NSFW_CLASS_NAMES, type ExplicitScores } from './classifier';
+import { msg } from '../../i18n';
 
 /** Exactly three frames are scored per file (D3a): the 5th, the middle, and the 5th from the end. */
 export const SHARED_ASSET_MAX_FRAMES = 3;
@@ -71,7 +72,7 @@ export type AssetNoun = 'emoji' | 'sticker' | 'emoji or sticker';
 
 /** Profile pictures / banners / server icons / server banners / group and role pictures: refused, with no "Use anyway". */
 export const EXPLICIT_IDENTITY_IMAGE_REFUSAL =
-    "This picture can't be used. Profile pictures and server images are seen by everyone, so explicit images aren't allowed.";
+    msg("This picture can't be used. Profile pictures and server images are seen by everyone, so explicit images aren't allowed.");
 
 /** One calm sentence naming the file(s) that were not added. */
 export function explicitAssetRefusal(names: readonly string[], noun: AssetNoun = 'emoji or sticker'): string {

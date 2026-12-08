@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useToast } from '../../contexts/ToastContext';
 import { assertIdentityImageAllowed, isExplicitImageError } from '../../utils/explicitBlur/sharedAssetGate';
+import { t } from '../../i18n';
 
 export function useIdentityImageGate(): (blob: Blob) => Promise<boolean> {
     const toast = useToast();
@@ -16,7 +17,7 @@ export function useIdentityImageGate(): (blob: Blob) => Promise<boolean> {
     return useCallback(async (blob: Blob) => {
         try { await assertIdentityImageAllowed(blob); return true; }
         catch (e) {
-            if (isExplicitImageError(e)) { toastRef.current.push({ kind: 'error', title: 'Picture not used', message: e.message }); return false; }
+            if (isExplicitImageError(e)) { toastRef.current.push({ kind: 'error', title: t('Picture not used'), message: e.message }); return false; }
             return true;
         }
     }, []);

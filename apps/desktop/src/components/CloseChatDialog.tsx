@@ -3,6 +3,7 @@ import { EyeOff, LogOut } from 'lucide-react';
 import { useModalExit } from '../hooks/useModalExit';
 import { ClButton, ClCheckbox, ClModal } from './cl';
 import { DialogHeader, DialogBody, DialogFooter, DialogText, useInitialFocus } from './dialog/DialogFrame';
+import { t, tx } from '../i18n';
 
 interface CloseChatDialogProps {
     state: { id: string; title: string; isGroup?: boolean };
@@ -36,7 +37,7 @@ export const CloseChatDialog: React.FC<CloseChatDialogProps> = ({
 
     const confirmDisabled = !!(state.isGroup && !deleteDataChecked);
     const confirmVariant = (deleteDataChecked || state.isGroup) ? 'danger' : 'primary';
-    const title = state.isGroup ? 'Leave group?' : 'Close chat?';
+    const title = state.isGroup ? t('Leave group?') : t('Close chat?');
 
     return (
         <ClModal
@@ -54,9 +55,9 @@ export const CloseChatDialog: React.FC<CloseChatDialogProps> = ({
             <DialogBody>
                 <DialogText>
                     {state.isGroup ? (
-                        <>Leaving <strong>{state.title}</strong> will permanently delete your local chat history. You won't be able to rejoin unless added again.</>
+                        <>{tx('Leaving <strong>{stateTitle}</strong> will permanently delete your local chat history. You won\'t be able to rejoin unless added again.', { stateTitle: state.title }, { strong: (chunks) => <strong>{chunks}</strong> })}</>
                     ) : (
-                        <>Close your chat with <strong>{state.title}</strong>? It stays hidden until a new message is exchanged.</>
+                        <>{tx('Close your chat with <strong>{stateTitle}</strong>? It stays hidden until a new message is exchanged.', { stateTitle: state.title }, { strong: (chunks) => <strong>{chunks}</strong> })}</>
                     )}
                 </DialogText>
 
@@ -66,16 +67,15 @@ export const CloseChatDialog: React.FC<CloseChatDialogProps> = ({
                         checked={deleteDataChecked}
                         onChange={setDeleteDataChecked}
                         label={state.isGroup
-                            ? 'I understand my chat history will be deleted'
-                            : 'Also delete all local chat history forever'}
+                            ? t('I understand my chat history will be deleted')
+                            : t('Also delete all local chat history forever')}
                     />
                 </div>
             </DialogBody>
-            <DialogFooter hint={confirmDisabled ? <span>Tick the box to continue</span> : undefined}>
+            <DialogFooter hint={confirmDisabled ? <span>{t('Tick the box to continue')}</span> : undefined}>
                 <span ref={cancelSlot} className="dlg-focus-slot">
                     <ClButton type="button" variant="ghost" size="sm" onClick={handleClose}>
-                        Cancel
-                    </ClButton>
+                        {t('Cancel')}</ClButton>
                 </span>
                 <ClButton
                     type="button"
@@ -87,7 +87,7 @@ export const CloseChatDialog: React.FC<CloseChatDialogProps> = ({
                         handleClose();
                     }}
                 >
-                    {state.isGroup ? 'Leave group' : (deleteDataChecked ? 'Delete & close' : 'Close chat')}
+                    {state.isGroup ? t('Leave group') : (deleteDataChecked ? t('Delete & close') : t('Close chat'))}
                 </ClButton>
             </DialogFooter>
         </ClModal>

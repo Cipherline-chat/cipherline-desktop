@@ -41,6 +41,7 @@ import { useCallOfferAnchor } from '../../hooks/useCallOfferAnchor';
 import { useCallPromptCue } from '../../hooks/useCallPromptCue';
 import { setCameraQualityTier, setIncomingVideoMode, getIncomingVideoMode } from '../../utils/cameraQualityPrefs';
 import { logCallEvent } from '../../utils/callEventLog';
+import * as i18n from '../../i18n';
 
 const SLOT_ID = 'performance';
 
@@ -211,10 +212,10 @@ export const CallPerformanceGuard: React.FC = () => {
         toast.push({
             kind: 'success',
             message: kind === 'camera'
-                ? 'Camera set to 720p. You can change it in Settings → Voice & Video.'
+                ? i18n.t('Camera set to 720p. You can change it in Settings → Voice & Video.')
                 : kind === 'incoming'
-                    ? 'Other people’s cameras now show in lower quality. You can change it in Settings → Voice & Video.'
-                    : 'Camera set to 720p and other people’s cameras to lower quality. You can change both in Settings → Voice & Video.',
+                    ? i18n.t('Other people’s cameras now show in lower quality. You can change it in Settings → Voice & Video.')
+                    : i18n.t('Camera set to 720p and other people’s cameras to lower quality. You can change both in Settings → Voice & Video.'),
             durationMs: 6000,
         });
     }, [toast, kind]);
@@ -250,7 +251,7 @@ export const CallPerformanceGuard: React.FC = () => {
                         {copy.never}
                     </button>
                 </div>
-                <ClButton icon size="sm" variant="ghost" onClick={() => answer('not-now')} tooltip="Dismiss">
+                <ClButton icon size="sm" variant="ghost" onClick={() => answer('not-now')} tooltip={i18n.t('Dismiss')}>
                     <X size={14} />
                 </ClButton>
             </div>

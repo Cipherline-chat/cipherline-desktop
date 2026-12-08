@@ -10,6 +10,7 @@ import { sanitizeEmojiNameInput } from '../../utils/emojiNames';
 import { PERSONAL_STICKER_LIBRARY_MAX, STICKER_DISPLAY_PX } from '@cipherline/shared';
 import type { EmojiEntry } from '../../utils/personalEmoji/library';
 import { explicitAssetRefusal } from '../../utils/explicitBlur/sharedAssets';
+import { t } from '../../i18n';
 
 /**
  * Add a picture to My stickers. Same on-device pipeline as AddEmojiDialog
@@ -60,7 +61,7 @@ export const AddStickerDialog: React.FC<Props> = ({ file, onClose, onAdded, over
             setOutcome({ mode, job: { status: 'ready', result, url } });
         }, (err: unknown) => {
             if (!live || (err instanceof EmojiProcessError && err.code === 'CANCELLED')) return;
-            setOutcome({ mode, job: { status: 'error', message: err instanceof Error ? err.message : 'Something went wrong processing that picture.' } });
+            setOutcome({ mode, job: { status: 'error', message: err instanceof Error ? err.message : t('Something went wrong processing that picture.') } });
         });
         return () => { live = false; handle.cancel(); };
     }, [file, mode]);
@@ -82,23 +83,23 @@ export const AddStickerDialog: React.FC<Props> = ({ file, onClose, onAdded, over
         const res = await personalStickers().add(job.result.bytes, name);
         setSaving(false);
         if (res.ok) {
-            if (res.alreadyHad) { setAddError(`That picture is already in My stickers as "${res.entry.name}".`); return; }
+            if (res.alreadyHad) { setAddError(t('That picture is already in My stickers as "{entryName}".', { entryName: res.entry.name })); return; }
             onAdded?.(res.entry);
             onClose();
         } else {
-            setAddError(res.error === 'full' ? `You can have ${PERSONAL_STICKER_LIBRARY_MAX} stickers. Remove one first.`
-                : res.error === 'duplicate_name' ? 'You already have a sticker with that name.'
-                : res.error === 'too_large' ? 'That sticker came out too large. Try a shorter or simpler animation.'
+            setAddError(res.error === 'full' ? t('You can have {PERSONAL_STICKER_LIBRARY_MAX} stickers. Remove one first.', { PERSONAL_STICKER_LIBRARY_MAX })
+                : res.error === 'duplicate_name' ? t('You already have a sticker with that name.')
+                : res.error === 'too_large' ? t('That sticker came out too large. Try a shorter or simpler animation.')
                 : res.error === 'explicit' ? explicitAssetRefusal([file.name], 'sticker')
-                : 'That sticker could not be saved. Try again.');
+                : t('That sticker could not be saved. Try again.'));
         }
     };
 
     const ready = job.status === 'ready' ? job : null;
 
     return (
-        <ClModal open onClose={saving ? () => {} : onClose} width={480} label="Add a sticker" cardClassName="dlg-card" overlayStyle={overlayStyle}>
-            <DialogHeader icon={<StickerIcon size={18} />} title="Add a sticker" subtitle="Shrunk to 320 px on this computer. Metadata is removed. Only you and the people you send it to ever see it." />
+        <ClModal open onClose={saving ? () => {} : onClose} width={480} label={t('Add a sticker')} cardClassName="dlg-card" overlayStyle={overlayStyle}>
+            <DialogHeader icon={<StickerIcon size={18} />} title={t('Add a sticker')} subtitle={t('Shrunk to 320 px on this computer. Metadata is removed. Only you and the people you send it to ever see it.')} />
             <DialogBody>
                 <div className="flex flex-col gap-4">
                     <div className="flex items-center gap-4">
@@ -110,20 +111,17 @@ export const AddStickerDialog: React.FC<Props> = ({ file, onClose, onAdded, over
                             {job.status === 'processing' && (
                                 <div className="flex flex-col items-center gap-2 text-cl-faint text-xs">
                                     <Loader2 size={22} className="animate-spin" aria-hidden="true" />
-                                    <span>Processing{job.progress > 0 ? ` ${Math.round(job.progress * 100)}%` : '...'}</span>
+                                    <span>{(job.progress > 0 ? t('Processing {round}%', { round: Math.round(job.progress * 100) }) : t('Processing...'))}</span>
                                 </div>
                             )}
-                            {ready && <img src={ready.url} alt="Sticker preview" style={{ width: STICKER_DISPLAY_PX, height: STICKER_DISPLAY_PX, objectFit: 'contain' }} draggable={false} />}
+                            {ready && <img src={ready.url} alt={t('Sticker preview')} style={{ width: STICKER_DISPLAY_PX, height: STICKER_DISPLAY_PX, objectFit: 'contain' }} draggable={false} />}
                             {job.status === 'error' && <AlertTriangle size={24} className="text-cl-flash-text" aria-hidden="true" />}
                         </div>
                         <div className="flex flex-col gap-2 min-w-0 text-[13px]">
-                            <div className="text-cl-faint text-xs">Shown at this size in chat.</div>
+                            <div className="text-cl-faint text-xs">{t('Shown at this size in chat.')}</div>
                             {ready && (
                                 <div className="text-cl-faint text-xs">
-                                    {ready.result.animated
-                                        ? `Animated, ${ready.result.frames} frames, ${(ready.result.durationMs / 1000).toFixed(1)} s`
-                                        : 'Still image'}
-                                    {` - ${kb(ready.result.bytes.length)}`}
+                                    {(ready.result.animated ? t('Animated, {frames} frames, {value} s - {count}', { frames: ready.result.frames, value: (ready.result.durationMs / 1000).toFixed(1), count: kb(ready.result.bytes.length) }) : t('Still image - {count}', { count: kb(ready.result.bytes.length) }))}
                                 </div>
                             )}
                         </div>
@@ -132,22 +130,22 @@ export const AddStickerDialog: React.FC<Props> = ({ file, onClose, onAdded, over
                     {ready?.result.animationLost && (
                         <div className="text-xs text-cl-glow-text flex gap-2" role="status">
                             <AlertTriangle size={14} className="shrink-0 mt-0.5" aria-hidden="true" />
-                            <span>This picture is animated, but this computer could not read its frames, so only the first one was kept.</span>
+                            <span>{t('This picture is animated, but this computer could not read its frames, so only the first one was kept.')}</span>
                         </div>
                     )}
                     {job.status === 'error' && <DialogError>{job.message}</DialogError>}
 
                     <div>
-                        <div className="text-xs text-cl-faint mb-1.5">Shape</div>
+                        <div className="text-xs text-cl-faint mb-1.5">{t('Shape')}</div>
                         <ClSegment<FrameMode>
-                            options={[{ value: 'fit', label: 'Whole picture' }, { value: 'crop', label: 'Crop to square' }]}
+                            options={[{ value: 'fit', label: t('Whole picture') }, { value: 'crop', label: t('Crop to square') }]}
                             value={mode}
                             onChange={setMode}
                         />
                     </div>
 
                     <div>
-                        <label htmlFor="my-sticker-name" className="text-xs text-cl-faint block mb-1.5">Name</label>
+                        <label htmlFor="my-sticker-name" className="text-xs text-cl-faint block mb-1.5">{t('Name')}</label>
                         <ClInput
                             id="my-sticker-name"
                             value={name}
@@ -162,12 +160,12 @@ export const AddStickerDialog: React.FC<Props> = ({ file, onClose, onAdded, over
                         />
                         {nameError && <div id="my-sticker-name-err" className="text-xs text-cl-flash-text mt-1.5">{nameError}</div>}
                     </div>
-                    {(addError || full) && <DialogError>{addError || `You have ${PERSONAL_STICKER_LIBRARY_MAX} stickers, the most allowed. Remove one first.`}</DialogError>}
+                    {(addError || full) && <DialogError>{addError || t('You have {PERSONAL_STICKER_LIBRARY_MAX} stickers, the most allowed. Remove one first.', { PERSONAL_STICKER_LIBRARY_MAX })}</DialogError>}
                 </div>
             </DialogBody>
-            <DialogFooter hint={job.status === 'processing' ? 'Working on it...' : ready ? 'Looks right? Add it.' : undefined}>
-                <ClButton variant="ghost" size="sm" onClick={onClose} disabled={saving}>Cancel</ClButton>
-                <ClButton size="sm" onClick={() => void add()} disabled={!canAdd} loading={saving}>Add sticker</ClButton>
+            <DialogFooter hint={job.status === 'processing' ? t('Working on it...') : ready ? t('Looks right? Add it.') : undefined}>
+                <ClButton variant="ghost" size="sm" onClick={onClose} disabled={saving}>{t('Cancel')}</ClButton>
+                <ClButton size="sm" onClick={() => void add()} disabled={!canAdd} loading={saving}>{t('Add sticker')}</ClButton>
             </DialogFooter>
         </ClModal>
     );

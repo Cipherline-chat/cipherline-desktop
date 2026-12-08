@@ -8,6 +8,7 @@ import LockScreenField from './LockScreenField';
 import { isolateFromLock, trapTabWithin } from '../utils/lockIsolation';
 import { useTheme } from '../theme/engine';
 import '../styles/screen-lock.css';
+import { t } from '../i18n';
 
 /**
  * The padlock. Drawn here (not an icon-font glyph) so the shackle can move and
@@ -182,11 +183,9 @@ const ScreenLockOverlay: React.FC<{ screenLock: ScreenLockHook }> = ({ screenLoc
     const triesLeft = Math.max(0, SCREEN_LOCK_MAX_ATTEMPTS - screenLock.attempts);
     const lockoutSecs = Math.round(SCREEN_LOCK_LOCKOUT_MS / 1000);
     const statusText = cooldownSecs > 0
-        ? `Too many attempts. Try again in ${cooldownSecs}s.`
+        ? t('Too many attempts. Try again in {cooldownSecs}s.', { cooldownSecs })
         : wrongShown
-            ? triesLeft === 1
-                ? `Wrong PIN. 1 try left, then a ${lockoutSecs}-second wait.`
-                : `Wrong PIN. ${triesLeft} tries left.`
+            ? t('{triesLeft, plural, one {Wrong PIN. 1 try left, then a {lockoutSecs}-second wait.} other {Wrong PIN. # tries left.}}', { lockoutSecs, triesLeft })
             : '';
 
     const handleForgotPin = () => {
@@ -228,11 +227,9 @@ const ScreenLockOverlay: React.FC<{ screenLock: ScreenLockHook }> = ({ screenLoc
                         letterSpacing: '-.005em', color: 'var(--cl-text)',
                     }}
                 >
-                    Cipherline is locked
-                </h1>
+                    {t('Cipherline is locked')}</h1>
                 <p style={{ margin: '0 0 18px', textAlign: 'center', fontSize: 14, color: 'var(--cl-faint)' }}>
-                    Enter your PIN to unlock.
-                </p>
+                    {t('Enter your PIN to unlock.')}</p>
 
                 <div className="sl-panel">
                     <SlottedCodeInput
@@ -255,22 +252,17 @@ const ScreenLockOverlay: React.FC<{ screenLock: ScreenLockHook }> = ({ screenLoc
 
                     {!confirmingSignOut ? (
                         <button type="button" className="sl-forgot" onClick={() => setConfirmingSignOut(true)}>
-                            Forgot your PIN?
-                        </button>
+                            {t('Forgot your PIN?')}</button>
                     ) : (
                         <>
                             <p style={{ fontSize: 12, color: 'var(--cl-muted)', margin: '0 0 10px', lineHeight: 1.5, textAlign: 'center' }}>
-                                This turns Screen Lock off and signs you out on this device. Nothing else is
-                                lost. Sign back in with your account password to pick up where you left off.
-                            </p>
+                                {t('This turns Screen Lock off and signs you out on this device. Nothing else is lost. Sign back in with your account password to pick up where you left off.')}</p>
                             <div style={{ display: 'flex', gap: 8 }}>
                                 <ClButton fullWidth variant="ghost" onClick={() => setConfirmingSignOut(false)}>
-                                    Cancel
-                                </ClButton>
+                                    {t('Cancel')}</ClButton>
                                 <ClButton fullWidth variant="danger" onClick={handleForgotPin}>
                                     <LogOut size={14} style={{ marginRight: 6 }} />
-                                    Sign out
-                                </ClButton>
+                                    {t('Sign out')}</ClButton>
                             </div>
                         </>
                     )}

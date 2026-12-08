@@ -7,6 +7,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { EncryptedAvatar } from './EncryptedAvatar';
 import { ClButton, ClCheckbox, ClSearch } from './cl';
 import { GROUP_MAX_MEMBERS, remainingGroupSlots } from '../utils/groupAddMembers';
+import { t } from '../i18n';
 
 export interface AddedMember {
     user_id: string;
@@ -119,7 +120,7 @@ export function useGroupMemberInvites({ conversationId, memberIds, membersLoadin
         const failed = results.filter(r => r.status === 'rejected').length;
         const added = ids.length - failed;
         if (added > 0) setSuccess(`${added} ${added === 1 ? 'member' : 'members'} added to the group`);
-        if (failed > 0) setError(`Failed to add ${failed} ${failed === 1 ? 'member' : 'members'}.`);
+        if (failed > 0) setError(t('{failed, plural, one {Failed to add # member.} other {Failed to add # members.}}', { failed }));
         setSelectedToAdd(new Set());
         setIsAddingMembers(false);
         onResult?.({
@@ -164,11 +165,10 @@ export const AddGroupMembersPicker: React.FC<AddGroupMembersPickerProps> = ({
         <div className="flex flex-col gap-2">
             {showLabel ? (
                 <label className="flex items-center justify-between text-[13px] font-semibold text-cl-faint m-0 uppercase tracking-wide">
-                    <span>Add Members</span>
+                    <span>{t('Add Members')}</span>
                     {selectedToAdd.size > 0 && (
                         <span className="text-cl-lume-text normal-case font-normal tracking-normal">
-                            {selectedToAdd.size} selected
-                        </span>
+                            {t('{count} selected', { count: selectedToAdd.size })}</span>
                     )}
                 </label>
             ) : null}
@@ -178,7 +178,7 @@ export const AddGroupMembersPicker: React.FC<AddGroupMembersPickerProps> = ({
                 type="text"
                 value={friendSearch}
                 onChange={e => setFriendSearch(e.target.value)}
-                placeholder="Search friends"
+                placeholder={t('Search friends')}
                 autoFocus={autoFocusSearch}
             />
 
@@ -193,11 +193,11 @@ export const AddGroupMembersPicker: React.FC<AddGroupMembersPickerProps> = ({
                 ) : friends.length === 0 ? (
                     <div className="flex flex-col items-center justify-center py-6 text-center">
                         <Users className="w-7 h-7 mb-2 text-cl-faint opacity-50" />
-                        <span className="text-sm text-cl-faint">Your circle is empty — add friends first.</span>
+                        <span className="text-sm text-cl-faint">{t('Your circle is empty — add friends first.')}</span>
                     </div>
                 ) : filteredFriends.length === 0 ? (
                     <div className="text-center text-cl-faint py-6 text-sm">
-                        {friendSearch ? `No friends match "${friendSearch}"` : 'All your friends are already in this group'}
+                        {(friendSearch ? t('No friends match "{friendSearch}"', { friendSearch }) : t('All your friends are already in this group'))}
                     </div>
                 ) : (
                     filteredFriends.map(f => {
@@ -251,15 +251,15 @@ export const AddGroupMembersPicker: React.FC<AddGroupMembersPickerProps> = ({
                         className={remaining === 0 || (atCap && selectedToAdd.size > 0) ? 'text-cl-flash-text' : 'text-cl-faint'}
                     >
                         {remaining === 0
-                            ? `This group is full (${GROUP_MAX_MEMBERS} members).`
+                            ? t('This group is full ({GROUP_MAX_MEMBERS} members).', { GROUP_MAX_MEMBERS })
                             : atCap && selectedToAdd.size > 0
-                                ? `Group limit reached — ${GROUP_MAX_MEMBERS} members max.`
-                                : `${memberIds.size} / ${GROUP_MAX_MEMBERS} members`}
+                                ? t('Group limit reached — {GROUP_MAX_MEMBERS} members max.', { GROUP_MAX_MEMBERS })
+                                : t('{count} / {GROUP_MAX_MEMBERS} members', { count: memberIds.size, GROUP_MAX_MEMBERS })}
                     </span>
                     {/* With no label row above the search, the running count lives here
                         (same line as the size note, so selecting never shifts the layout). */}
                     {!showLabel && selectedToAdd.size > 0 && (
-                        <span className="text-cl-lume-text shrink-0">{selectedToAdd.size} selected</span>
+                        <span className="text-cl-lume-text shrink-0">{t('{count} selected', { count: selectedToAdd.size })}</span>
                     )}
                 </div>
             )}
@@ -283,7 +283,7 @@ export const AddGroupMembersPicker: React.FC<AddGroupMembersPickerProps> = ({
                     disabled={isAddingMembers || selectedToAdd.size > remaining}
                 >
                     <UserPlus size={16} />
-                    Add {selectedToAdd.size} {selectedToAdd.size === 1 ? 'Member' : 'Members'}
+                    {t('{count, plural, one {Add # Member} other {Add # Members}}', { count: selectedToAdd.size })}
                 </ClButton>
             )}
         </div>

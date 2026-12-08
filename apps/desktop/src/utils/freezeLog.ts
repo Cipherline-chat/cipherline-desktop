@@ -25,6 +25,7 @@
  */
 import { attributeFrame, frameLabels, type LoafEntryLike } from './longFrameAttribution';
 import { logCallEvent } from './callEventLog';
+import * as i18n from '../i18n';
 
 export const LONG_TASK_MS = 200;
 export const LABEL_RE = /^[a-z][a-z0-9_.:-]{0,63}$/i;
@@ -346,13 +347,13 @@ export function formatFreezeReport(entries: FreezeEntry[], meta: { version: stri
         + (meta.memory ? `${meta.memory}\n` : '')
         + `Freezes of ${LONG_TASK_MS} ms or more this session, newest first. ${stalls.length} entr${stalls.length === 1 ? 'y' : 'ies'}.`
         + (entries.length > stalls.length ? ` Plus ${entries.length - stalls.length} window/power/process event and resource rows.` : '');
-    if (entries.length === 0) return `${head}\n\nNo freezes recorded.`;
+    if (entries.length === 0) return i18n.t('{head}\n\nNo freezes recorded.', { head });
     const lines = entries.map(e => {
         // Events without a duration and resource rows print no "ms" column value.
         const ms = isStall(e) || e.ms > 0 ? `${String(e.ms).padStart(6)} ms` : '         ';
         return `${new Date(e.at).toISOString()}  ${e.source.padEnd(8)}  ${ms}  ${e.activity}`;
     });
-    return `${head}\n\n${stalls.length === 0 ? 'No freezes recorded.\n\n' : ''}${lines.join('\n')}`;
+    return (stalls.length === 0 ? i18n.t('{head}\n\nNo freezes recorded.\n\n{lines}', { head, lines: lines.join('\n') }) : i18n.t('{head}\n\n{lines}', { head, lines: lines.join('\n') }));
 }
 
 /** Test hook. */

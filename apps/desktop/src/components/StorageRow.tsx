@@ -1,4 +1,5 @@
 import React from 'react';
+import { t } from '../i18n';
 
 export interface StorageRowProps {
     title: string;
@@ -57,7 +58,7 @@ export const StorageRow: React.FC<StorageRowProps> = ({
         <div className="flex items-center gap-2 pt-0.5">
             {purge}
             {attachmentCount > 0 && (
-                <span className="text-[11px] shrink-0" style={{ color: 'var(--cl-faint)' }}>{attachmentCount} attachments</span>
+                <span className="text-[11px] shrink-0" style={{ color: 'var(--cl-faint)' }}>{t('{attachmentCount} attachments', { attachmentCount })}</span>
             )}
         </div>
         {status && (

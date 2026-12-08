@@ -5,6 +5,7 @@
  * 30 days, at most 25,000 per channel.
  */
 import { IMPORT_CAPS } from '@cipherline/shared';
+import { t } from '../../i18n';
 
 const n = (x: number) => x.toLocaleString('en-US');
 
@@ -17,6 +18,6 @@ export const HISTORY_WINDOW_SUMMARY =
 export function historyTruncatedNote(r: { truncated: boolean; ceilingHit?: boolean }): string {
     if (!r.truncated) return '';
     return r.ceilingHit
-        ? ` (the channel had more than ${n(IMPORT_CAPS.messagesPerChannelCeiling)} recent messages; the newest ${n(IMPORT_CAPS.messagesPerChannelCeiling)} came over)`
-        : ` (older messages beyond ${IMPORT_CAPS.windowDays} days and the last ${n(IMPORT_CAPS.messagesPerChannelWindow)} were left on Discord)`;
+        ? ' ' + t('(the channel had more than {messagesPerChannelCeiling} recent messages; the newest {messagesPerChannelCeiling} came over)', { messagesPerChannelCeiling: n(IMPORT_CAPS.messagesPerChannelCeiling) })
+        : ' ' + t('(older messages beyond {windowDays} days and the last {messagesPerChannelWindow} were left on Discord)', { windowDays: IMPORT_CAPS.windowDays, messagesPerChannelWindow: n(IMPORT_CAPS.messagesPerChannelWindow) });
 }

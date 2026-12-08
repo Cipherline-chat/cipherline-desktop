@@ -1,6 +1,7 @@
 import { Component } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
 import { copyText } from '../utils/clipboard';
+import { t } from '../i18n';
 
 /**
  * Last-resort error boundary wrapped around the ENTIRE renderer tree in
@@ -93,13 +94,9 @@ export class RootErrorBoundary extends Component<Props, State> {
                 <div style={{ maxWidth: 520, width: '100%' }}>
                     <div style={{ fontSize: 40, marginBottom: 12 }}>🔑</div>
                     <h1 style={{ fontSize: 22, fontWeight: 800, margin: '0 0 8px' }}>
-                        Cipherline hit a snag
-                    </h1>
+                        {t('Cipherline hit a snag')}</h1>
                     <p style={{ color: MUTED, fontSize: 14, lineHeight: 1.5, margin: '0 0 24px' }}>
-                        Something in the app crashed while rendering. Your messages and keys are
-                        safe on disk — a reload usually fixes it. If it keeps happening, copy the
-                        details below and send them to support.
-                    </p>
+                        {t('Something in the app crashed while rendering. Your messages and keys are safe on disk — a reload usually fixes it. If it keeps happening, copy the details below and send them to support.')}</p>
 
                     <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginBottom: 22 }}>
                         <button
@@ -109,8 +106,7 @@ export class RootErrorBoundary extends Component<Props, State> {
                                 padding: '11px 22px', fontSize: 14, fontWeight: 800, cursor: 'pointer',
                             }}
                         >
-                            Reload Cipherline
-                        </button>
+                            {t('Reload Cipherline')}</button>
                         <button
                             onClick={this.copyDetails}
                             style={{
@@ -119,7 +115,7 @@ export class RootErrorBoundary extends Component<Props, State> {
                                 cursor: 'pointer',
                             }}
                         >
-                            {this.state.copied ? 'Copied ✓' : 'Copy details'}
+                            {(this.state.copied ? t('Copied ✓') : t('Copy details'))}
                         </button>
                     </div>
 

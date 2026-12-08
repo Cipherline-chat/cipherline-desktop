@@ -22,6 +22,7 @@
  */
 
 /** Where the load failed: opening the database, reading its records, or main decrypting them. */
+import { t } from '../i18n';
 export type StoreLoadStage = 'open' | 'read' | 'ipc';
 
 /** Delays before attempts 2, 3 and 4 — four attempts over about seven seconds. */
@@ -54,7 +55,7 @@ const NAME_RE = /^[A-Za-z]{1,40}$/;
 /** A label-safe name for an error: never a message, a path or an id. */
 export function storeErrorName(e: unknown): string {
     const n = (e as { name?: unknown } | null)?.name;
-    return typeof n === 'string' && NAME_RE.test(n) ? n : 'Error';
+    return typeof n === 'string' && NAME_RE.test(n) ? n : t('Error');
 }
 
 function messageOf(e: unknown): string {

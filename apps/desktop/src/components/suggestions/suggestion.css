@@ -1,0 +1,30 @@
+/* Make a suggestion — reuses the Report-a-problem modal skeleton (rp-*) and
+   adds only what differs: compact idea cards, the contact row, the
+   "sent with" line. Kit tokens only. */
+
+.sg-card { max-width: 580px; }
+
+.sg-cats { margin-top: 2px; }
+.sg-cats .rp-cat { padding: 12px 14px; align-items: center; }
+.sg-cats .rp-cat .rp-hint { margin-top: 2px; }
+
+.sg-card .rp-textarea { min-height: 88px; }
+
+.sg-opt { margin-left: 6px; font-weight: 600; color: var(--cl-faint); font-size: 12px; }
+
+.sg-contact { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 13px;
+  background: var(--cl-sink); border: 1px solid rgb(var(--cl-border-rgb) / .6); transition: border-color .2s, background .2s; }
+.sg-contact[data-on="true"] { border-color: rgb(var(--cl-lume-rgb) / .35); background: rgb(var(--cl-lume-rgb) / .05); }
+.sg-contact .clc { font-size: 13.5px; font-weight: 800; color: var(--cl-text); gap: 10px; text-align: left; }
+.sg-contact-help { padding-left: 30px; overflow-wrap: anywhere; }
+.sg-contact-help b { color: var(--cl-text); font-weight: 800; }
+
+.sg-sentwith { margin-top: 14px; align-items: flex-start; font-weight: 600; line-height: 1.45; }
+.sg-sentwith svg { margin-top: 1px; }
+
+.sg-foot-done { border-top: none !important; background: none !important; justify-content: center; padding-bottom: 26px !important; }
+
+@media (max-width: 640px) {
+  .sg-cats { grid-template-columns: 1fr; }
+  .sg-hint { display: none !important; }
+}

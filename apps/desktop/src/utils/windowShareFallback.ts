@@ -46,6 +46,7 @@
  * fixed words, booleans and integers.
  */
 import type { RegionLayout } from './shareLayout';
+import { msg, tDynamic } from '../i18n';
 
 export interface Rect { x: number; y: number; width: number; height: number }
 
@@ -111,8 +112,8 @@ export function captureEndedError(): Error {
 }
 
 // Chromium's fixed messages (user_media_processor.cc ErrorCodeToString). Matched, never logged.
-const MSG_TIMEOUT = 'Timeout starting video source';
-const MSG_START_FAILED = 'Could not start video source';
+const MSG_TIMEOUT = msg('Timeout starting video source');
+const MSG_START_FAILED = msg('Could not start video source');
 
 /**
  * Classify a capture failure. `resolveOutcome` is what main's
@@ -133,8 +134,8 @@ export function classifyCaptureFailure(err: unknown, resolveOutcome?: string | n
         case 'NotFoundError': return { name, cls: 'not_found' };
         case 'OverconstrainedError':
         case 'TypeError': return { name, cls: 'constraints' };
-        case 'AbortError': return { name, cls: message.includes(MSG_TIMEOUT) ? 'timeout' : 'aborted' };
-        case 'NotReadableError': return { name, cls: message.includes(MSG_START_FAILED) ? 'start_failed' : 'unreadable' };
+        case 'AbortError': return { name, cls: message.includes(tDynamic(MSG_TIMEOUT)) ? 'timeout' : 'aborted' };
+        case 'NotReadableError': return { name, cls: message.includes(tDynamic(MSG_START_FAILED)) ? 'start_failed' : 'unreadable' };
         case CAPTURE_ENDED_ERROR: return { name, cls: 'ended' };
         default: return { name, cls: 'other' };
     }
@@ -293,7 +294,7 @@ export function windowCaptureFailedText(win: WindowState | null, canOfferScreen:
 
 /** Shown while a monitor-cropped share runs: what it is, and what else may show. */
 export const MONITOR_CROP_NOTICE =
-    'Windows wouldn’t capture that window directly, so Cipherline is sharing its part of the screen instead. Anything you move on top of it will be visible.';
+    msg('Windows wouldn’t capture that window directly, so Cipherline is sharing its part of the screen instead. Anything you move on top of it will be visible.');
 
 /**
  * The `share_window_fallback` call-event details. Keys <= 31 chars, lowercase

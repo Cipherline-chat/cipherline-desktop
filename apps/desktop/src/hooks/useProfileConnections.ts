@@ -5,6 +5,7 @@ import type { ProfileConnection } from '../components/profile/integrationTypes';
 import { useOptionalToken } from './useOptionalToken';
 import { useSteamCard } from './useProfileRelations';
 import { useUserIntegrations } from './useIntegrations';
+import { t } from '../i18n';
 
 /**
  * The accounts drawn on the full profile's Integrations tab
@@ -35,7 +36,7 @@ export function useProfileConnections({ userId, profile, steamPersona }: Profile
         const out: ProfileConnection[] = [];
         // `verified` is computed, never the literal: utils/firstVerification.test.ts reserves that
         // literal for safety-number pins (this tick means "Steam proved the account", a different thing).
-        if (steamId) out.push({ platform: 'steam', name: steamPersona || steam?.persona_name || 'Steam account', verified: Boolean(steamId), url: steamProfileUrl(steamId) });
+        if (steamId) out.push({ platform: 'steam', name: steamPersona || steam?.persona_name || t('Steam account'), verified: Boolean(steamId), url: steamProfileUrl(steamId) });
         for (const l of sanitizeLinks(links)) {
             out.push({ platform: l.platform, name: displayHandle(l) || platformLabel(l.platform), url: profileLinkUrl(l) });
         }

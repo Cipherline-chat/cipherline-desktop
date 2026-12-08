@@ -6,6 +6,7 @@ import { formatUserTag } from '@cipherline/shared';
 import { useAuth } from '../../contexts/AuthContext';
 import { API_BASE } from '../../constants';
 import { clearReferrer, peekReferrer, type ReferrerTag } from '../../utils/signupAttribution';
+import * as i18n from '../../i18n';
 
 /**
  * "Send a friend request to Sam#1234?" — offered once, right after signing up
@@ -113,18 +114,17 @@ export const ReferrerFriendOffer: React.FC<{
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                         {phase === 'sent' ? (
-                            <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: 'var(--cl-text)' }}>Request sent to {tag}</p>
+                            <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: 'var(--cl-text)' }}>{i18n.t('Request sent to {tag}', { tag })}</p>
                         ) : phase === 'failed' ? (
                             <>
-                                <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: 'var(--cl-text)' }}>Couldn't send that one</p>
-                                <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--cl-muted)' }}>You can still add {tag} from Friends.</p>
+                                <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: 'var(--cl-text)' }}>{i18n.t('Couldn\'t send that one')}</p>
+                                <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--cl-muted)' }}>{i18n.t('You can still add {tag} from Friends.', { tag })}</p>
                             </>
                         ) : (
                             <>
                                 <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: 'var(--cl-text)' }}>
-                                    {tag} invited you
-                                </p>
-                                <p style={{ margin: '2px 0 8px', fontSize: 12, color: 'var(--cl-muted)' }}>Send them a friend request?</p>
+                                    {i18n.t('{tag} invited you', { tag })}</p>
+                                <p style={{ margin: '2px 0 8px', fontSize: 12, color: 'var(--cl-muted)' }}>{i18n.t('Send them a friend request?')}</p>
                                 <div style={{ display: 'flex', gap: 8 }}>
                                     <button
                                         type="button"
@@ -138,7 +138,7 @@ export const ReferrerFriendOffer: React.FC<{
                                             opacity: phase === 'sending' ? 0.7 : 1,
                                         }}
                                     >
-                                        {phase === 'sending' ? 'Sending…' : 'Send friend request'}
+                                        {(phase === 'sending' ? i18n.t('Sending…') : i18n.t('Send friend request'))}
                                     </button>
                                     <button
                                         type="button"
@@ -146,8 +146,7 @@ export const ReferrerFriendOffer: React.FC<{
                                         className="text-[12px] text-cl-faint hover:text-cl-text transition-colors"
                                         style={{ border: 'none', background: 'none', cursor: 'pointer', padding: '5px 8px' }}
                                     >
-                                        Not now
-                                    </button>
+                                        {i18n.t('Not now')}</button>
                                 </div>
                             </>
                         )}

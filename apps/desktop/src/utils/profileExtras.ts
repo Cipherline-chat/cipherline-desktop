@@ -12,6 +12,7 @@
 
 // ── level + showcase ─────────────────────────────────────────────────────────
 
+import * as i18n from '../i18n';
 export const MAX_LEVEL = 10;
 export const BASE_SHOWCASE_SLOTS = 3;
 export const SLOT_LEVELS = [3, 6, 10] as const;
@@ -28,8 +29,8 @@ export const TOP_ACHIEVEMENTS_MAX = 3;
 /** How many About blocks a card shows open; the rest fold under "Show more". */
 export const ABOUT_BLOCKS_EXPANDED_MAX = 4;
 export const BLOCK_LABELS: Readonly<Record<ShowcaseBlock, string>> = {
-    links: 'Links', games: 'Favorite games', steam: 'Steam', achievements: 'Top achievements',
-    most_played: 'Most played this week', interests: 'Interests',
+    get links() { return i18n.t('Links'); }, get games() { return i18n.t('Favorite games'); }, steam: 'Steam', get achievements() { return i18n.t('Top achievements'); },
+    get most_played() { return i18n.t('Most played this week'); }, get interests() { return i18n.t('Interests'); },
 };
 
 export interface ProfileShowcase { blocks: ShowcaseBlock[]; top_achievements: string[] }
@@ -100,18 +101,18 @@ export function youBothLikeLine(shared: readonly string[]): string | null {
     if (shared.length === 0) return null;
     const names = shared.map(interestLabel);
     const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-    return `You both like: ${list}`;
+    return i18n.t('You both like: {list}', { list });
 }
 
 // ── friends since + anniversary ──────────────────────────────────────────────
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTHS = [i18n.msg('January'), i18n.msg('February'), i18n.msg('March'), i18n.msg('April'), i18n.msg('May'), i18n.msg('June'), i18n.msg('July'), i18n.msg('August'), i18n.msg('September'), i18n.msg('October'), i18n.msg('November'), i18n.msg('December')];
 
 /** 'YYYY-MM' -> 'July 2025'. Anything else (including a full date) -> null: month precision only. */
 export function formatFriendsSince(month: unknown): string | null {
     if (typeof month !== 'string') return null;
     const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(month);
-    return m ? `${MONTHS[Number(m[2]) - 1]} ${m[1]}` : null;
+    return m ? `${i18n.tDynamic(MONTHS[Number(m[2]) - 1])} ${m[1]}` : null;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');

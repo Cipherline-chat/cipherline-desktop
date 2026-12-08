@@ -456,6 +456,33 @@ describe('diffBlueprint: pure, never deletes, ordered', () => {
         expect(use.matched.roles['r:mods']).toBe(mods.id);
     });
 
+    it('a moderation section that differs is a decision: "Use the template’s" replaces it, but only when chosen for THAT section', () => {
+        const cur = asDescribed(gaming());
+        const want = gaming();
+        want.moderation = { ...(want.moderation ?? {}), mod_settings: { require_reason: true, appeals: true } };
+        cur.moderation = { ...(cur.moderation ?? {}), mod_settings: { require_reason: false, appeals: false } };
+        const keep = diffBlueprint(cur, want, { parts: ['moderation'] });
+        const c = keep.ops.find((o) => o.op === 'conflict' && o.kind === 'moderation');
+        expect(c).toMatchObject({ ref: 'moderation.mod_settings', resolution: 'keep_mine' });
+        // the copy bug: "Your mod settings settings are already set up differently."
+        expect((c as { message: string }).message).toBe('Your moderator settings are already set up differently.');
+        // `merge.objects` alone (an assistant's batch) never overwrites it
+        expect(diffBlueprint(cur, want, { parts: ['moderation'], merge: { objects: 'use_template' } }).ops.some((o) => o.op === 'conflict' && o.kind === 'moderation')).toBe(true);
+        const use = diffBlueprint(cur, want, { parts: ['moderation'], choices: { 'moderation.mod_settings': 'use_template' } });
+        expect(use.ops.some((o) => o.op === 'conflict' && o.kind === 'moderation')).toBe(false);
+        expect(use.ops.find((o) => o.op === 'set_moderation')).toMatchObject({ sections: expect.arrayContaining(['mod_settings']) });
+    });
+
+    it('an existing welcome is kept unless "Use the template’s" is chosen for it', () => {
+        const cur = asDescribed(gaming());
+        cur.welcome = { ...(cur.welcome ?? {}), channel: undefined, starting_roles: [], after: 'join', notice: false };
+        const keep = diffBlueprint(cur, gaming(), { parts: ['welcome'] });
+        expect(keep.ops.find((o) => o.op === 'conflict' && o.kind === 'welcome')).toMatchObject({ ref: 'welcome', resolution: 'keep_mine' });
+        const use = diffBlueprint(cur, gaming(), { parts: ['welcome'], choices: { welcome: 'use_template' } });
+        expect(use.ops.some((o) => o.op === 'conflict')).toBe(false);
+        expect(use.ops.some((o) => o.op === 'set_welcome')).toBe(true);
+    });
+
     it('two objects with the same name are an ambiguity to resolve, never a guess', () => {
         const cur = asDescribed(gaming());
         const dup = clone(cur.structure!.channels.find((c) => c.name === 'general')!); dup.ref = 'c:general-2'; dup.id = 'dddddddd-0000-4000-8000-000000000001';

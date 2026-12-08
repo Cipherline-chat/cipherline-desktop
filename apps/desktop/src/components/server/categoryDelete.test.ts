@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Permissions as P, DEFAULT_EVERYONE_PERMISSIONS } from '@cipherline/shared';
 import {
@@ -7,6 +6,7 @@ import {
     categoryContents, contentsSummary, deleteEverythingLabel, expectedCounts, isEmptyContents,
 } from './categoryDelete';
 import type { PermOverride, PermRole } from './channelPerms/effectivePermissions';
+import { readEn } from '../../test-support/enSource';
 
 describe('delete with contents: counts and copy (2026-11-17)', () => {
     const cats = [
@@ -54,14 +54,14 @@ describe('delete with contents: counts and copy (2026-11-17)', () => {
     it('"category only" in the Calls panel says where the channels go (the old copy wrongly said they were deleted)', () => {
         const c = categoryDeleteConfirm({ name: 'Lounges', isSub: false, hasSubcategories: false, isPrivate: null, panel: 'calls' });
         expect(c.message).toBe('Its Calls channels and dividers move to the top of the Calls panel, outside any category.');
-        const panel = readFileSync(resolve(__dirname, 'ServerContextPanel.tsx'), 'utf8');
+        const panel = readEn(resolve(__dirname, 'ServerContextPanel.tsx'));
         expect(panel).not.toContain('All Calls channels inside will also be deleted');
     });
 
     it('wiring: both panels delete the subtree in ONE request, never channel by channel', () => {
-        const list = readFileSync(resolve(__dirname, 'ServerChannelList.tsx'), 'utf8');
-        const panel = readFileSync(resolve(__dirname, 'ServerContextPanel.tsx'), 'utf8');
-        const dash = readFileSync(resolve(__dirname, '../Dashboard.tsx'), 'utf8');
+        const list = readEn(resolve(__dirname, 'ServerChannelList.tsx'));
+        const panel = readEn(resolve(__dirname, 'ServerContextPanel.tsx'));
+        const dash = readEn(resolve(__dirname, '../Dashboard.tsx'));
         expect(dash).toContain('/categories/${cat.category_id}/delete-with-contents');
         expect(panel).toContain('/categories/${cat.category_id}/delete-with-contents');
         const withContents = list.slice(list.indexOf('const deleteCategoryWithContentsNow'), list.indexOf('const requestDeleteCategory'));
@@ -125,8 +125,8 @@ describe('categoryDeleteConfirm', () => {
 });
 
 describe('wiring', () => {
-    const list = readFileSync(resolve(__dirname, 'ServerChannelList.tsx'), 'utf8');
-    const confirm = readFileSync(resolve(__dirname, '../primitives/ConfirmDialog.tsx'), 'utf8');
+    const list = readEn(resolve(__dirname, 'ServerChannelList.tsx'));
+    const confirm = readEn(resolve(__dirname, '../primitives/ConfirmDialog.tsx'));
 
     it('every category delete (menu and the edit dialog) goes through the pre-check', () => {
         expect(list).toContain("onSelect: () => { void requestDeleteCategory(cat); },");
@@ -145,13 +145,13 @@ describe('wiring', () => {
         expect(list).not.toContain("label: 'Move to top level'");
         expect(list).not.toContain('const moveToTopLevel');
         expect(menu).not.toContain("label: 'Edit Permissions'");
-        expect(menu).toContain('label: `Edit ${noun}`');
+        expect(menu).toContain("label: 'Edit {noun}'");
     });
 
     it('categories and sub-categories share ONE menu; only the by-design items differ', () => {
         const menu = list.slice(list.indexOf('const buildCategoryMenu'), list.indexOf('const buildDividerMenu'));
-        for (const label of ["label: 'Mark as Read'", "label: 'Create Channel Here'", "label: 'Add Divider Here'", 'label: `Edit ${noun}`',
-            'label: `Copy ${noun} ID`', 'label: `Delete ${noun}`']) {
+        for (const label of ["label: 'Mark as Read'", "label: 'Create Channel Here'", "label: 'Add Divider Here'", "label: 'Edit {noun}'",
+            "label: 'Copy {noun} ID'", "label: 'Delete {noun}'"]) {
             expect(menu).toContain(label);
         }
         // One level of nesting: no "Create Sub-category Here" on a sub-category.

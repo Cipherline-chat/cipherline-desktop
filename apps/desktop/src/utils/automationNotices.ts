@@ -6,12 +6,13 @@
  */
 import { DEFAULT_TEMPLATE_TEXT, pickVariant, renderTemplate, type LoadTemplateResult, type TemplateKind, type TemplateVars } from './serverTemplates';
 import type { AutomationNoticeDetail } from './modEvents';
+import { t } from '../i18n';
 
 /** Template ids the server itself uses (no policy message behind them). */
 export const BUILTIN_NOTICE_TEXT: Record<string, string> = {
-    activity_counting_on: 'Activity counting is on in {server}. It keeps only totals, and you can opt out under Leaderboard & my activity in the server menu.',
+    get activity_counting_on() { return t('Activity counting is on in \'{\'server\'}\'. It keeps only totals, and you can opt out from the Leaderboard page in the server menu.'); },
     // The "Check in on new members after a day" recipe: a custom notice has no default wording, so the recipe names this one.
-    check_in: 'Hi {user}, just checking in. You have not picked up a role in {server} yet. Have a look at the rules and the welcome channel to get started.',
+    get check_in() { return t('Hi \'{\'user\'}\', just checking in. You have not picked up a role in \'{\'server\'}\' yet. Have a look at the rules and the welcome channel to get started.'); },
 };
 
 /** What the device knows about the people, places and roles a notice names. Anything unknown stays undefined (a neutral word is shown, never a wrong name). */
@@ -46,11 +47,11 @@ export function buildNoticeVars(d: AutomationNoticeDetail, look: NoticeLookups):
 }
 
 export const NOTICE_TITLE: Record<string, string> = {
-    welcome: 'Welcome', level_up: 'Level up', role_added: 'New role', call_ping: 'A call started', custom: 'From the server',
+    get welcome() { return t('Welcome'); }, get level_up() { return t('Level up'); }, get role_added() { return t('New role'); }, get call_ping() { return t('A call started'); }, get custom() { return t('From the server'); },
 };
 export const noticeTitle = (kind: string, serverName?: string): string => {
     // The server's level is the SERVER's: the app's own profile level-up keeps the word "Level". The card names the server instead.
-    if (kind === 'level_up') return serverName?.trim() ? `New level in ${serverName.trim()}` : 'New level in this server';
+    if (kind === 'level_up') return serverName?.trim() ? t('New level in {serverName}', { serverName: serverName.trim() }) : t('New level in this server');
     return NOTICE_TITLE[kind] ?? NOTICE_TITLE.custom;
 };
 

@@ -22,7 +22,10 @@ const DIST = path.join(WORK, 'dist'); const PUB = path.join(WORK, 'public');
 const N = process.env.N ?? '50';
 mkdirSync(PUB, { recursive: true });
 cpSync(path.join(app, 'public', 'nsfw'), path.join(PUB, 'nsfw'), { recursive: true });
-cpSync(path.join(app, 'public', 'tfjs-wasm'), path.join(PUB, 'tfjs-wasm'), { recursive: true }); // the bundled WebAssembly binaries (same-origin, never a CDN)
+// the WebAssembly binaries, from the installed package as the app build takes them (vite-plugin-tfjs-wasm.ts); same-origin, never a CDN
+{ const tfjs = path.join(path.dirname(createRequire(path.join(app, 'package.json')).resolve('@tensorflow/tfjs-backend-wasm/package.json')), 'dist');
+  mkdirSync(path.join(PUB, 'tfjs-wasm'), { recursive: true });
+  for (const f of ['tfjs-backend-wasm.wasm', 'tfjs-backend-wasm-simd.wasm', 'tfjs-backend-wasm-threaded-simd.wasm']) cpSync(path.join(tfjs, f), path.join(PUB, 'tfjs-wasm', f)); }
 
 if (!process.env.SKIP_BUILD) {
   const b = spawnSync('npx', ['vite', 'build', '--config', 'harness/explicit-bench.vite.config.ts'], { cwd: app, env: { ...process.env, OUT_DIR: DIST, PUBLIC_DIR: PUB }, encoding: 'utf8' });

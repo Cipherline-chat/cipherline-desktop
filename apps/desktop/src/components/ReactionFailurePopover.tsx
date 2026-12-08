@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom';
 import { ClButton } from './cl';
 import { useEscape } from '../hooks/useEscape';
 import { reactionFailureTitle, type ReactionIntent } from '../utils/pendingReactions';
+import { t } from '../i18n';
 
 interface Props {
     anchorRef: React.RefObject<HTMLElement | null>;
@@ -81,9 +82,9 @@ export const ReactionFailurePopover: React.FC<Props> = ({
             <div className="text-[13px] font-semibold text-cl-text">{title}</div>
             {reason && <div className="mt-0.5 text-[12px] text-cl-muted">{reason}</div>}
             <div className="mt-2.5 flex items-center gap-2">
-                <ClButton size="sm" onClick={() => { onClose(); onRetry(); }}>Retry</ClButton>
+                <ClButton size="sm" onClick={() => { onClose(); onRetry(); }}>{t('Retry')}</ClButton>
                 <ClButton size="sm" variant="ghost" onClick={() => { onClose(); onDiscard(); }}>
-                    {kind === 'add' ? 'Remove' : 'Keep'}
+                    {(kind === 'add' ? t('Remove') : t('Keep'))}
                 </ClButton>
             </div>
         </div>,

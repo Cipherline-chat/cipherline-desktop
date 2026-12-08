@@ -13,8 +13,9 @@ import {
     discriminatorWireValue,
 } from '../../../utils/discriminatorField';
 import { useProTagPopover } from './ProTagPopover';
+import * as i18n from '../../../i18n';
 
-export const DISCRIMINATOR_HELD_MESSAGE = 'Your new username gets its own #number when it saves. Change the number after that.';
+export const DISCRIMINATOR_HELD_MESSAGE = i18n.msg('Your new username gets its own #number when it saves. Change the number after that.');
 
 export interface UsernameTagFieldProps {
     /** The label's content ("Username"; no Pro pill since 2026-11-16). */
@@ -123,7 +124,7 @@ export const UsernameTagField: React.FC<UsernameTagFieldProps> = ({
         try {
             await axios.post(`${API_BASE}/auth/discriminator`, { discriminator: discriminatorWireValue(field.value) }, { headers: { Authorization: `Bearer ${token}` } });
             await refreshProfile();
-            toast.push({ kind: 'success', message: `You are now ${discriminatorPreview(username, field.value)}.` });
+            toast.push({ kind: 'success', message: i18n.t('You are now {username}.', { username: discriminatorPreview(username, field.value) }) });
             setDraft(null);
             setSaved(true);
             if (savedTimer.current) window.clearTimeout(savedTimer.current);
@@ -138,7 +139,7 @@ export const UsernameTagField: React.FC<UsernameTagFieldProps> = ({
                 setDraft(null);
                 void refreshProfile();
             } else {
-                setServerError({ value: attempted, message: known?.message ?? 'Could not change your #number. Please try again.' });
+                setServerError({ value: attempted, message: known?.message ?? i18n.t('Could not change your #number. Please try again.') });
             }
         } finally {
             inFlight.current = false;
@@ -177,7 +178,7 @@ export const UsernameTagField: React.FC<UsernameTagFieldProps> = ({
                         data-state={segmentState}
                         data-testid="pf-discriminator-segment"
                         ref={tip.setAnchor}
-                        title={held ? DISCRIMINATOR_HELD_MESSAGE : undefined}
+                        title={held ? i18n.tDynamic(DISCRIMINATOR_HELD_MESSAGE) : undefined}
                         onMouseDown={onSegmentMouseDown}
                         onPointerEnter={tip.onPointerEnter}
                         onPointerLeave={tip.onPointerLeave}
@@ -195,7 +196,7 @@ export const UsernameTagField: React.FC<UsernameTagFieldProps> = ({
                             maxLength={4}
                             size={4}
                             placeholder="0001"
-                            aria-label="Number after your username"
+                            aria-label={i18n.t('Number after your username')}
                             aria-describedby={['sd-discriminator-msg', tipId].filter(Boolean).join(' ')}
                             aria-invalid={digitsInvalid || undefined}
                             aria-busy={busy || undefined}
@@ -225,15 +226,14 @@ export const UsernameTagField: React.FC<UsernameTagFieldProps> = ({
                         <Clock size={11} aria-hidden /> {field.message}
                     </p>
                 )}
-                {held && explain && <p className="ps-note" style={{ marginTop: 6 }}>{DISCRIMINATOR_HELD_MESSAGE}</p>}
+                {held && explain && <p className="ps-note" style={{ marginTop: 6 }}>{i18n.tDynamic(DISCRIMINATOR_HELD_MESSAGE)}</p>}
                 {fieldInvalid && !held && <p className="cl-fmsg">{field.message}</p>}
                 {!fieldInvalid && errorFor && <p className="cl-fmsg">{errorFor}</p>}
                 {field.kind === 'ok' && !errorFor && !held && (
                     <p className="ps-note" style={{ marginTop: 6, color: 'var(--cl-glow-text)' }}>
-                        You will be {discriminatorPreview(username, field.value)}. Press Enter to save, Esc to undo.
-                    </p>
+                        {i18n.t('You will be {username}. Press Enter to save, Esc to undo.', { username: discriminatorPreview(username, field.value) })}</p>
                 )}
-                {saved && <span className="sr-only">Number saved.</span>}
+                {saved && <span className="sr-only">{i18n.t('Number saved.')}</span>}
             </div>
             {tipPopover}
         </div>

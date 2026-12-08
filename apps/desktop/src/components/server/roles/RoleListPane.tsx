@@ -11,6 +11,7 @@ import { sortRolesForDisplay } from './roleOrder';
 import { useEscape } from '../../../hooks/useEscape';
 import type { Role } from './types';
 import { filterRolesByQuery, shouldShowRoleSearch } from './rolePickerModel';
+import { t, tx } from '../../../i18n';
 
 interface Props {
     roles: Role[];
@@ -53,7 +54,7 @@ function roleOptionLabel(role: Role, serverId: string | null, token: string | nu
                 {role.name}
             </span>
             {role.is_everyone && (
-                <span className="text-[9px] uppercase tracking-widest text-cl-faint font-bold shrink-0">all</span>
+                <span className="text-[9px] uppercase tracking-widest text-cl-faint font-bold shrink-0">{t('all')}</span>
             )}
         </span>
     );
@@ -164,7 +165,7 @@ export const RoleListPane: React.FC<Props> = ({
         <div className="shrink-0 border-b border-cl-border/40 flex items-center gap-3 px-5 py-3" style={{ background: 'var(--cl-abyss)' }}>
             {/* Left: count label */}
             <p className="text-[10px] font-mono font-semibold uppercase tracking-widest shrink-0" style={{ color: 'var(--cl-faint)' }}>
-                Roles<span className="text-cl-lume-text ml-1.5">{roles.length}</span>
+                {tx('Roles<span>{count}</span>', { count: roles.length }, { span: (chunks) => <span className="text-cl-lume-text ml-1.5">{chunks}</span> })}
             </p>
 
             {/* Middle: the role picker — a dropdown instead of a horizontal rail
@@ -191,8 +192,8 @@ export const RoleListPane: React.FC<Props> = ({
                                 // Enter jumps straight to the first match.
                                 if (e.key === 'Enter' && filtering && matches[0]) { e.preventDefault(); onSelect(matches[0].role_id); setQuery(''); }
                             }}
-                            placeholder={`Search ${draggableRoles.length} roles`}
-                            aria-label="Search roles"
+                            placeholder={t('Search {count} roles', { count: draggableRoles.length })}
+                            aria-label={t('Search roles')}
                             spellCheck={false}
                             autoComplete="off"
                             className="bg-transparent border-0 p-0 focus:ring-0 outline-none text-[12.5px] text-cl-text placeholder:text-cl-faint w-full"
@@ -201,19 +202,18 @@ export const RoleListPane: React.FC<Props> = ({
                     </label>
                 )}
                 {roles.length === 0 ? (
-                    <span className="text-[12px] text-cl-faint px-1">No roles yet.</span>
+                    <span className="text-[12px] text-cl-faint px-1">{t('No roles yet.')}</span>
                 ) : filtering && matches.length === 0 ? (
                     <span className="text-[12px] text-cl-faint px-1" role="status" data-testid="role-list-no-match">
-                        No roles match “{query.trim()}”
-                    </span>
+                        {t('No roles match “{query}”', { query: query.trim() })}</span>
                 ) : (
                     <ClSelect
                         options={options}
                         value={selectedRoleId ?? options[0]?.value ?? ''}
                         onChange={(id) => { onSelect(id); setQuery(''); }}
-                        placeholder={filtering ? `${matches.length} matching role${matches.length === 1 ? '' : 's'}…` : undefined}
+                        placeholder={filtering ? t('{count, plural, one {# matching role…} other {# matching roles…}}', { count: matches.length }) : undefined}
                         style={{ width: '100%', maxWidth: 320, minWidth: 0 }}
-                        ariaLabel={filtering ? `Select role to edit (${matches.length} matching)` : 'Select role to edit'}
+                        ariaLabel={filtering ? t('Select role to edit ({count} matching)', { count: matches.length }) : t('Select role to edit')}
                         reorder={reorderConfig}
                     />
                 )}
@@ -230,7 +230,7 @@ export const RoleListPane: React.FC<Props> = ({
                                 type="text"
                                 value={draftName}
                                 onChange={e => setDraftName(e.target.value)}
-                                placeholder="Role name…"
+                                placeholder={t('Role name…')}
                                 maxLength={ROLE_NAME_INPUT_MAX_UNITS}
                                 aria-invalid={roleNameDraftError(draftName) !== null}
                                 title={roleNameDraftError(draftName) ?? undefined}
@@ -240,16 +240,14 @@ export const RoleListPane: React.FC<Props> = ({
                                 style={{ width: 160, flexShrink: 0, padding: '7px 12px', fontSize: 13 }}
                             />
                             <ClButton size="sm" onClick={submitNew} disabled={!draftName.trim() || roleNameDraftError(draftName) !== null || busy} loading={busy}>
-                                Add
-                            </ClButton>
-                            <ClButton size="sm" variant="ghost" icon onClick={() => { setCreating(false); setDraftName(''); }} tooltip="Cancel">
+                                {t('Add')}</ClButton>
+                            <ClButton size="sm" variant="ghost" icon onClick={() => { setCreating(false); setDraftName(''); }} tooltip={t('Cancel')}>
                                 <X size={14} />
                             </ClButton>
                         </div>
                     ) : (
                         <ClButton variant="ghost" size="sm" onClick={() => setCreating(true)}>
-                            <Plus size={12} /> New
-                        </ClButton>
+                            <Plus size={12} /> {' '}{t('New')}</ClButton>
                     )}
                 </div>
             )}

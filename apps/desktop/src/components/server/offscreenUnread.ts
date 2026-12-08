@@ -21,6 +21,7 @@
  *      after that is arithmetic.
  */
 
+import { t } from '../../i18n';
 export type NotifMode = 'all' | 'mentions' | 'none';
 
 /** What a row shows. `mention` outranks `unread` outranks `quiet`. */
@@ -39,6 +40,11 @@ export interface BadgeInput {
     mentions: number;
     /** Effective server-level notification mode. */
     serverNotifMode: NotifMode;
+    /** This channel's own notification level, when it has one. It wins over
+     *  `serverNotifMode` — the same precedence as
+     *  utils/unreadBadges.effectiveChannelMode, which the server's rail tile
+     *  resolves through, so a row and its tile agree on red vs grey. */
+    channelNotifMode?: NotifMode;
     /** This channel is individually muted. */
     channelMuted: boolean;
     /** The channel currently open. It never shows a badge. */
@@ -51,16 +57,17 @@ export interface BadgeInput {
  *   - the open channel shows nothing;
  *   - an @mention always shows (red), even in a muted channel or a muted
  *     server: being named is never silenced;
- *   - a plain unread is suppressed entirely when the channel is muted or the
- *     server is set to "none";
- *   - with the server on "@mentions only" a plain unread is still shown, but
+ *   - a plain unread is suppressed entirely when the channel is muted or its
+ *     effective level (its own, else the server's) is "none";
+ *   - with that level on "@mentions only" a plain unread is still shown, but
  *     as a quiet grey dot instead of a counted lume badge.
  */
 export function channelBadgeKind(i: BadgeInput): UnreadKind | null {
     if (i.active) return null;
     if (i.mentions > 0) return 'mention';
-    const muted = i.serverNotifMode === 'none' || i.channelMuted;
-    if (i.unread > 0 && !muted) return i.serverNotifMode === 'mentions' ? 'quiet' : 'unread';
+    const mode = i.channelNotifMode ?? i.serverNotifMode;
+    const muted = mode === 'none' || i.channelMuted;
+    if (i.unread > 0 && !muted) return mode === 'mentions' ? 'quiet' : 'unread';
     return null;
 }
 
@@ -97,6 +104,8 @@ export interface ModelInput {
     mentionCounts?: Record<string, number>;
     mutedChannelIds?: Set<string>;
     serverNotifMode: NotifMode;
+    /** Per-channel level overrides (channel id → level); see BadgeInput.channelNotifMode. */
+    channelNotifPrefs?: Record<string, NotifMode>;
     activeChannelId: string | null;
 }
 
@@ -118,6 +127,7 @@ export function buildUnreadModel(i: ModelInput): Map<string, ModelEntry> {
         unread: i.unreadCounts?.[id] ?? 0,
         mentions: i.mentionCounts?.[id] ?? 0,
         serverNotifMode: i.serverNotifMode,
+        channelNotifMode: i.channelNotifPrefs?.[id],
         channelMuted: i.mutedChannelIds?.has(id) ?? false,
         active: i.activeChannelId === id,
     });
@@ -237,9 +247,9 @@ export function summarize(list: MeasuredAnchor[]): PillSummary | null {
 }
 
 export function pillLabel(s: PillSummary): string {
-    if (s.kind !== 'mention') return 'New unreads';
+    if (s.kind !== 'mention') return t('New unreads');
     const n = s.mentions > 99 ? '99+' : String(s.mentions);
-    return `${n} ${s.mentions === 1 ? 'mention' : 'mentions'}`;
+    return t('{mentions, plural, one {{n} mention} other {{n} mentions}}', { n, mentions: s.mentions });
 }
 
 export function pillAriaLabel(direction: 'above' | 'below', s: PillSummary): string {

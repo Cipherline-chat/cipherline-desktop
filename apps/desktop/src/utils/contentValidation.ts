@@ -1,3 +1,4 @@
+/* i18n-ignore-file — protocol validation reasons (diagnostics), not UI copy */
 /**
  * Structural checks on decrypted `ClientContent`, at the point it enters this
  * client — the DM pull loop and the two channel-message decode paths — and

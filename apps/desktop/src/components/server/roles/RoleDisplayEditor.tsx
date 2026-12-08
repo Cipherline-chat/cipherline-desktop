@@ -24,6 +24,7 @@ import { ColourSwatchButton } from '../../settings/ui/ColourPicker';
 import type { Role } from './types';
 import { roleNameDraftError, ROLE_NAME_INPUT_MAX_UNITS } from '../../../utils/serverRoleNames';
 import { serverInitial } from '../../../utils/serverAbbreviation';
+import { t, tx } from '../../../i18n';
 
 const PRESET_COLORS = [
     '#25E0C8', // lume — brand accent
@@ -226,7 +227,7 @@ export const RoleDisplayEditor: React.FC<Props> = ({ role, serverId, token, read
                     </span>
                     <div className="min-w-0 flex-1">
                         <p className="text-[10px] font-mono font-semibold uppercase tracking-[1.4px] text-cl-faint m-0 mb-1">
-                            {role.is_everyone ? 'Default role' : 'Server role'}
+                            {(role.is_everyone ? t('Default role') : t('Server role'))}
                         </p>
                         <p className="flex items-center gap-2 min-w-0 m-0">
                             <span className={`text-[22px] font-bold leading-none tracking-tight truncate ${heroName.className ?? ''}`} style={heroName.style} data-testid="role-hero-name">
@@ -237,13 +238,11 @@ export const RoleDisplayEditor: React.FC<Props> = ({ role, serverId, token, read
                     </div>
                     {role.is_everyone && (
                         <span className="flex items-center gap-1 text-[11px] font-medium px-2 py-1 rounded-full bg-black/25 text-cl-faint shrink-0 backdrop-blur-sm">
-                            <Lock size={10} /> default
-                        </span>
+                            <Lock size={10} /> {' '}{t('default')}</span>
                     )}
                     {canDelete && (
                         <ClButton variant="danger" size="sm" onClick={onDelete} className="shrink-0">
-                            <Trash2 size={13} /> Delete
-                        </ClButton>
+                            <Trash2 size={13} /> {' '}{t('Delete')}</ClButton>
                     )}
                 </div>
             </div>
@@ -251,8 +250,7 @@ export const RoleDisplayEditor: React.FC<Props> = ({ role, serverId, token, read
             {/* ── Role name ──────────────────────────────────────────── */}
             <section>
                 <label className="block text-[11px] font-mono font-semibold uppercase tracking-widest mb-2" style={{ color: 'var(--cl-faint)' }}>
-                    Role Name
-                </label>
+                    {t('Role Name')}</label>
                 <ClInput
                     type="text"
                     value={name}
@@ -260,11 +258,11 @@ export const RoleDisplayEditor: React.FC<Props> = ({ role, serverId, token, read
                     disabled={readOnly || role.is_everyone}
                     maxLength={ROLE_NAME_INPUT_MAX_UNITS}
                     aria-invalid={nameError !== null}
-                    placeholder="role name"
+                    placeholder={t('role name')}
                 />
                 {nameError && <p role="alert" className="mt-2 text-[12px] cl-fmsg">{nameError}</p>}
                 {role.is_everyone && (
-                    <p className="mt-2 text-[12px] text-cl-faint">@everyone is the default role and cannot be renamed.</p>
+                    <p className="mt-2 text-[12px] text-cl-faint">{t('@everyone is the default role and cannot be renamed.')}</p>
                 )}
             </section>
 
@@ -273,12 +271,10 @@ export const RoleDisplayEditor: React.FC<Props> = ({ role, serverId, token, read
                 <section>
                     <div className="flex items-center justify-between mb-3">
                         <label className="text-[11px] font-mono font-semibold uppercase tracking-widest" style={{ color: 'var(--cl-faint)' }}>
-                            Role Color
-                        </label>
+                            {t('Role Color')}</label>
                         {localColorHex && (
                             <ClButton variant="ghost" size="sm" onClick={onColorReset} disabled={readOnly}>
-                                Reset
-                            </ClButton>
+                                {t('Reset')}</ClButton>
                         )}
                     </div>
 
@@ -289,7 +285,7 @@ export const RoleDisplayEditor: React.FC<Props> = ({ role, serverId, token, read
                             type="button"
                             disabled={readOnly}
                             onClick={onColorReset}
-                            title="No color"
+                            title={t('No color')}
                             className={`w-7 h-7 rounded-full border-2 transition-all ${
                                 !localColorHex
                                     ? 'border-white scale-110 ring-2 ring-white/20 ring-offset-1 ring-offset-cl-deep'
@@ -325,7 +321,7 @@ export const RoleDisplayEditor: React.FC<Props> = ({ role, serverId, token, read
                             Dashed "+" until a non-preset colour is set, then that colour. */}
                         <ColourSwatchButton
                             value={localColorHex ?? '#5865f2'}
-                            label="Custom role color"
+                            label={t('Custom role color')}
                             triggerLabel={localColorHex ? `Custom role color: ${localColorHex}` : 'Pick a custom role color'}
                             size={28}
                             disabled={readOnly}
@@ -338,8 +334,7 @@ export const RoleDisplayEditor: React.FC<Props> = ({ role, serverId, token, read
 
                     {localColorHex && (
                         <p className="mt-2 text-[12px] text-cl-faint">
-                            Selected: <span className="font-mono text-cl-muted">{localColorHex}</span>
-                            <span className="ml-2 text-cl-faint">· member names use the highest role's color</span>
+                            {tx('Selected: <span>{localColorHex}</span><span2>· member names use the highest role\'s color</span2>', { localColorHex }, { span: (chunks) => <span className="font-mono text-cl-muted">{chunks}</span>, span2: (chunks) => <span className="ml-2 text-cl-faint">{chunks}</span> })}
                         </p>
                     )}
 
@@ -347,11 +342,9 @@ export const RoleDisplayEditor: React.FC<Props> = ({ role, serverId, token, read
                     <div className="mt-4 rounded-[14px] border border-cl-border/40 bg-white/[0.02] px-5 py-4" data-testid="role-gradient">
                         <div className="flex items-center justify-between">
                             <span className="flex-1 pr-4">
-                                <span className="block text-[14px] font-medium text-cl-text">Gradient</span>
+                                <span className="block text-[14px] font-medium text-cl-text">{t('Gradient')}</span>
                                 <span className="block text-[12px] text-cl-faint mt-0.5">
-                                    {localColorHex
-                                        ? 'Member names fade from the role color into a second color.'
-                                        : 'Pick a role color first, then add a second one.'}
+                                    {(localColorHex ? t('Member names fade from the role color into a second color.') : t('Pick a role color first, then add a second one.'))}
                                 </span>
                             </span>
                             <ClToggle checked={gradientOn} onChange={onGradientToggle} disabled={readOnly || !localColorHex} />
@@ -360,7 +353,7 @@ export const RoleDisplayEditor: React.FC<Props> = ({ role, serverId, token, read
                             <div className="mt-3 flex items-center gap-3 flex-wrap">
                                 <ColourSwatchButton
                                     value={localSecondaryHex ?? PRESET_COLORS[5]}
-                                    label="Gradient end color"
+                                    label={t('Gradient end color')}
                                     triggerLabel={`Gradient end color: ${localSecondaryHex}`}
                                     size={28}
                                     disabled={readOnly}
@@ -374,8 +367,7 @@ export const RoleDisplayEditor: React.FC<Props> = ({ role, serverId, token, read
                         )}
                         {adjusted && (
                             <p className="mt-2 text-[12px] text-cl-faint" data-testid="role-gradient-adjusted">
-                                Shown slightly adjusted on this theme so names stay readable.
-                            </p>
+                                {t('Shown slightly adjusted on this theme so names stay readable.')}</p>
                         )}
                     </div>
                 </section>
@@ -390,24 +382,21 @@ export const RoleDisplayEditor: React.FC<Props> = ({ role, serverId, token, read
                    matching the app's other settings cards) ─────────────── */}
             <section>
                 <label className="block text-[11px] font-mono font-semibold uppercase tracking-widest mb-2" style={{ color: 'var(--cl-faint)' }}>
-                    Options
-                </label>
+                    {t('Options')}</label>
                 <div className="rounded-[14px] border border-cl-border/40 bg-white/[0.02] divide-y divide-white/[0.05]">
                     <div className="flex items-center justify-between px-5 py-4">
                         <span className="flex-1 pr-4">
-                            <span className="block text-[14px] font-medium text-cl-text">Allow @mention</span>
+                            <span className="block text-[14px] font-medium text-cl-text">{t('Allow @mention')}</span>
                             <span className="block text-[12px] text-cl-faint mt-0.5">
-                                Anyone can ping this role. When off, only members with Mention @everyone can.
-                            </span>
+                                {t('Anyone can ping this role. When off, only members with Mention @everyone can.')}</span>
                         </span>
                         <ClToggle checked={role.mentionable} onChange={v => patch({ mentionable: v })} disabled={readOnly} />
                     </div>
                     <div className="flex items-center justify-between px-5 py-4">
                         <span className="flex-1 pr-4">
-                            <span className="block text-[14px] font-medium text-cl-text">Display members separately</span>
+                            <span className="block text-[14px] font-medium text-cl-text">{t('Display members separately')}</span>
                             <span className="block text-[12px] text-cl-faint mt-0.5">
-                                Members with this role appear in their own group in the member list.
-                            </span>
+                                {t('Members with this role appear in their own group in the member list.')}</span>
                         </span>
                         <ClToggle checked={role.hoisted} onChange={v => patch({ hoisted: v })} disabled={readOnly} />
                     </div>

@@ -15,6 +15,7 @@
  */
 
 import { isCustomEntranceSoundId } from './customEntranceSound/constants';
+import * as i18n from '../i18n';
 
 export const ENTRANCE_SAMPLE_RATE = 24000;
 /** Hard ceiling on any entrance sound, ms. */
@@ -23,16 +24,16 @@ export const ENTRANCE_MAX_MS = 1500;
 export interface EntranceSoundDef { id: string; label: string; blurb: string }
 
 export const ENTRANCE_SOUNDS: readonly EntranceSoundDef[] = [
-    { id: 'bubble-pop',      label: 'Bubble pop',      blurb: 'A quick rising blip' },
-    { id: 'sonar-ping',      label: 'Sonar ping',      blurb: 'One clear ping with an echo' },
-    { id: 'tide-chime',      label: 'Tide chime',      blurb: 'Two soft bell notes' },
-    { id: 'glass-drop',      label: 'Glass drop',      blurb: 'A bright glassy tick' },
-    { id: 'kelp-pluck',      label: 'Kelp pluck',      blurb: 'A plucked string' },
-    { id: 'wave-swell',      label: 'Wave swell',      blurb: 'A gentle wash of surf' },
-    { id: 'deep-bell',       label: 'Deep bell',       blurb: 'A low, long bell' },
-    { id: 'coral-arp',       label: 'Coral arpeggio',  blurb: 'Four rising notes' },
-    { id: 'lantern-twinkle', label: 'Lantern twinkle', blurb: 'A sprinkle of high sparks' },
-    { id: 'soft-knock',      label: 'Soft knock',      blurb: 'Two polite knocks' },
+    { id: 'bubble-pop',      get label() { return i18n.t('Bubble pop'); },      get blurb() { return i18n.t('A quick rising blip'); } },
+    { id: 'sonar-ping',      get label() { return i18n.t('Sonar ping'); },      get blurb() { return i18n.t('One clear ping with an echo'); } },
+    { id: 'tide-chime',      get label() { return i18n.t('Tide chime'); },      get blurb() { return i18n.t('Two soft bell notes'); } },
+    { id: 'glass-drop',      get label() { return i18n.t('Glass drop'); },      get blurb() { return i18n.t('A bright glassy tick'); } },
+    { id: 'kelp-pluck',      get label() { return i18n.t('Kelp pluck'); },      get blurb() { return i18n.t('A plucked string'); } },
+    { id: 'wave-swell',      get label() { return i18n.t('Wave swell'); },      get blurb() { return i18n.t('A gentle wash of surf'); } },
+    { id: 'deep-bell',       get label() { return i18n.t('Deep bell'); },       get blurb() { return i18n.t('A low, long bell'); } },
+    { id: 'coral-arp',       get label() { return i18n.t('Coral arpeggio'); },  get blurb() { return i18n.t('Four rising notes'); } },
+    { id: 'lantern-twinkle', get label() { return i18n.t('Lantern twinkle'); }, get blurb() { return i18n.t('A sprinkle of high sparks'); } },
+    { id: 'soft-knock',      get label() { return i18n.t('Soft knock'); },      get blurb() { return i18n.t('Two polite knocks'); } },
 ];
 
 export const ENTRANCE_SOUND_IDS: readonly string[] = ENTRANCE_SOUNDS.map(s => s.id);

@@ -36,6 +36,7 @@ import { permClipboard, usePermClipboard } from './permClipboard';
 import { TriStateControl } from './TriStateControl';
 import type { EditorMember } from './usePermissionData';
 import { useEscape } from '../../../hooks/useEscape';
+import * as i18n from '../../../i18n';
 
 export interface CopySource {
     value: string;
@@ -102,10 +103,10 @@ const Dot: React.FC<{ color: number }> = ({ color }) => {
 
 const VIEW_CHANNEL = Permissions.VIEW_CHANNEL;
 
-const UNEDITABLE_WHY = 'You don’t have this permission here, so you can’t change it';
-const BIT_UNEDITABLE = { allow: UNEDITABLE_WHY, deny: UNEDITABLE_WHY, inherit: UNEDITABLE_WHY } as const;
-const SECTION_WHY = 'You don’t have any of these permissions here, so you can’t change them';
-const SECTION_UNEDITABLE = { allow: SECTION_WHY, deny: SECTION_WHY, inherit: SECTION_WHY } as const;
+const UNEDITABLE_WHY = i18n.msg('You don’t have this permission here, so you can’t change it');
+const BIT_UNEDITABLE = { allow: i18n.tDynamic(UNEDITABLE_WHY), deny: i18n.tDynamic(UNEDITABLE_WHY), inherit: i18n.tDynamic(UNEDITABLE_WHY) } as const;
+const SECTION_WHY = i18n.msg('You don’t have any of these permissions here, so you can’t change them');
+const SECTION_UNEDITABLE = { allow: i18n.tDynamic(SECTION_WHY), deny: i18n.tDynamic(SECTION_WHY), inherit: i18n.tDynamic(SECTION_WHY) } as const;
 
 /** Toolbar-height ClSelect: the kit's trigger is sized for forms (≈40px);
  *  this bar is 24px controls. Descendant variants out-rank the scoped `.selt`. */
@@ -148,7 +149,7 @@ export const ChannelPermissionEditor: React.FC<ChannelPermissionEditorProps> = (
     const memberById = useMemo(() => new Map(members.map(m => [m.user_id, m])), [members]);
     const roleById = useMemo(() => new Map(roles.map(r => [r.role_id, r])), [roles]);
 
-    const tierLabel = scope === 'channel' ? 'this channel' : 'this category';
+    const tierLabel = scope === 'channel' ? i18n.t('this channel') : i18n.t('this category');
     const editTier = useMemo(() => tierFromDraft(scope, tierLabel, state.draft), [scope, tierLabel, state.draft]);
 
     const subjectFor = (key: string): PermSubject => {
@@ -198,7 +199,7 @@ export const ChannelPermissionEditor: React.FC<ChannelPermissionEditorProps> = (
     const memberTargets = useMemo(() => {
         const ids = new Set<string>(pinnedMembers);
         for (const k of Object.keys(state.draft)) if (k.startsWith('member:')) ids.add(k.slice(7));
-        return [...ids].map(id => memberById.get(id) ?? { user_id: id, name: 'Unknown member', role_ids: [], muted_until: null });
+        return [...ids].map(id => memberById.get(id) ?? { user_id: id, name: i18n.t('Unknown member'), role_ids: [], muted_until: null });
     }, [pinnedMembers, state.draft, memberById]);
     const shownMembers = memberTargets.filter(m => !q || m.name.toLowerCase().includes(q));
     const targetKeys = [...shownRoles.map(r => roleKey(r.role_id)), ...shownMembers.map(m => memberKey(m.user_id))];
@@ -239,22 +240,22 @@ export const ChannelPermissionEditor: React.FC<ChannelPermissionEditorProps> = (
         if (!selectedKey) return;
         permClipboard.copyRole({
             serverId, mask,
-            label: `${selName} in ${scopeLabel}`,
+            label: i18n.t('{selName} in {scopeLabel}', { selName, scopeLabel }),
             bits: { allow: selEntry?.allow ?? 0n, deny: selEntry?.deny ?? 0n },
         });
-        setFlash(`Copied ${selName}’s permissions`);
+        setFlash(i18n.t('Copied {selName}’s permissions', { selName }));
     };
     const pasteRole = () => {
         if (!selectedKey || !clip.role) return;
-        dispatch({ type: 'setTarget', key: selectedKey, bits: clip.role.bits, mask, label: `Paste onto ${selName}` });
+        dispatch({ type: 'setTarget', key: selectedKey, bits: clip.role.bits, mask, label: i18n.t('Paste onto {selName}', { selName }) });
     };
     const copyAll = () => {
         permClipboard.copyChannel({ serverId, mask, label: scopeLabel, draft: state.draft });
-        setFlash(`Copied all of ${scopeLabel}’s permissions`);
+        setFlash(i18n.t('Copied all of {scopeLabel}’s permissions', { scopeLabel }));
     };
     const pasteAll = () => {
         if (!clip.channel) return;
-        dispatch({ type: 'replaceAll', draft: clip.channel.draft, mask, label: `Paste from ${clip.channel.label}` });
+        dispatch({ type: 'replaceAll', draft: clip.channel.draft, mask, label: i18n.t('Paste from {channelLabel}', { channelLabel: clip.channel.label }) });
     };
     const runCopyFrom = async (value: string) => {
         setCopyFrom(value);
@@ -263,10 +264,10 @@ export const ChannelPermissionEditor: React.FC<ChannelPermissionEditorProps> = (
         setCopyFromBusy(true);
         try {
             const d = await src.load();
-            dispatch({ type: 'replaceAll', draft: d, mask, label: `Copy from ${src.label}` });
-            setFlash(`Copied permissions from ${src.label}`);
+            dispatch({ type: 'replaceAll', draft: d, mask, label: i18n.t('Copy from {srcLabel}', { srcLabel: src.label }) });
+            setFlash(i18n.t('Copied permissions from {srcLabel}', { srcLabel: src.label }));
         } catch {
-            setFlash(`Couldn’t load ${src.label}’s permissions`);
+            setFlash(i18n.t('Couldn’t load {srcLabel}’s permissions', { srcLabel: src.label }));
         } finally {
             setCopyFromBusy(false);
             setCopyFrom('');
@@ -316,7 +317,7 @@ export const ChannelPermissionEditor: React.FC<ChannelPermissionEditorProps> = (
                 onClick={() => setSelectedKey(key)}
                 onKeyDown={e => onListKey(e, key)}
                 aria-current={on ? 'true' : undefined}
-                title={lock ? `${typeof label === 'string' ? label : ''} — locked: ${lock}` : sub}
+                title={lock ? i18n.t('{value} — locked: {lock}', { value: typeof label === 'string' ? label : '', lock }) : sub}
                 tabIndex={key === listTabStop ? 0 : -1}
                 className={[
                     'w-full flex items-center gap-2 h-[30px] px-2 rounded-lg text-left text-[12.5px] outline-none',
@@ -326,20 +327,20 @@ export const ChannelPermissionEditor: React.FC<ChannelPermissionEditorProps> = (
             >
                 {dot}
                 <span className="flex-1 min-w-0 truncate">{label}</span>
-                {lock && <Lock size={11} className="text-cl-faint shrink-0" aria-label="Locked" />}
-                {c.a > 0 && <span className="text-[10px] font-bold text-cl-lume-text tabular-nums" aria-label={`${c.a} allowed`}>✓{c.a}</span>}
-                {c.d > 0 && <span className="text-[10px] font-bold text-cl-flash-text tabular-nums" aria-label={`${c.d} denied`}>✕{c.d}</span>}
+                {lock && <Lock size={11} className="text-cl-faint shrink-0" aria-label={i18n.t('Locked')} />}
+                {c.a > 0 && <span className="text-[10px] font-bold text-cl-lume-text tabular-nums" aria-label={i18n.t('{a} allowed', { a: c.a })}>✓{c.a}</span>}
+                {c.d > 0 && <span className="text-[10px] font-bold text-cl-flash-text tabular-nums" aria-label={i18n.t('{d} denied', { d: c.d })}>✕{c.d}</span>}
             </button>
         );
     };
 
     const previewOptions = useMemo(() => [
-        { value: '', label: 'No member preview' },
+        { value: '', label: i18n.t('No member preview') },
         ...members.map(m => ({ value: m.user_id, label: m.name })),
     ], [members]);
 
     const copyOptions = useMemo(() => [
-        { value: '', label: copyFromBusy ? 'Copying…' : 'Copy from…' },
+        { value: '', label: copyFromBusy ? i18n.t('Copying…') : i18n.t('Copy from…') },
         ...(copySources ?? []).map(s => ({ value: s.value, label: s.label })),
     ], [copySources, copyFromBusy]);
 
@@ -350,25 +351,23 @@ export const ChannelPermissionEditor: React.FC<ChannelPermissionEditorProps> = (
             {/* Whole-set bar: copy / paste / copy-from / sync + member preview. */}
             <div className="flex flex-wrap items-center gap-1.5 px-4 py-2 border-b border-cl-border/40 shrink-0">
                 <span className="text-[11px] text-cl-faint mr-1">
-                    {overrideTargets === 0 ? 'No overrides' : `${overrideTargets} override${overrideTargets === 1 ? '' : 's'}`}
+                    {(overrideTargets === 0 ? i18n.t('No overrides') : i18n.t('{overrideTargets, plural, one {# override} other {# overrides}}', { overrideTargets }))}
                 </span>
-                <MiniButton onClick={copyAll} title={`Copy every override on ${scopeLabel}`}>
-                    <ClipboardCopy size={11} /> Copy all
-                </MiniButton>
+                <MiniButton onClick={copyAll} title={i18n.t('Copy every override on {scopeLabel}', { scopeLabel })}>
+                    <ClipboardCopy size={11} /> {' '}{i18n.t('Copy all')}</MiniButton>
                 <MiniButton
                     onClick={pasteAll}
                     disabled={!clip.channel}
-                    title={clip.channel ? `Replace these overrides with the ones copied from ${clip.channel.label}` : 'Copy a channel or category’s permissions first'}
+                    title={clip.channel ? i18n.t('Replace these overrides with the ones copied from {channelLabel}', { channelLabel: clip.channel.label }) : i18n.t('Copy a channel or category’s permissions first')}
                 >
-                    <ClipboardPaste size={11} /> Paste all
-                </MiniButton>
+                    <ClipboardPaste size={11} /> {' '}{i18n.t('Paste all')}</MiniButton>
                 {copySources && copySources.length > 0 && (
                     <div className="w-[170px]">
                         <ClSelect
                             options={copyOptions}
                             value={copyFrom}
                             onChange={v => { void runCopyFrom(v); }}
-                            ariaLabel="Copy permissions from another channel or category"
+                            ariaLabel={i18n.t('Copy permissions from another channel or category')}
                             disabled={copyFromBusy}
                             className={COMPACT_SELECT}
                             style={{ width: '100%' }}
@@ -376,9 +375,8 @@ export const ChannelPermissionEditor: React.FC<ChannelPermissionEditorProps> = (
                     </div>
                 )}
                 {onSync && syncCategoryName && (
-                    <MiniButton onClick={onSync} title={`Remove this channel’s own overrides so it follows ‘${syncCategoryName}’`}>
-                        <Link2 size={11} /> Sync with ‘{syncCategoryName}’
-                    </MiniButton>
+                    <MiniButton onClick={onSync} title={i18n.t('Remove this channel’s own overrides so it follows ‘{syncCategoryName}’', { syncCategoryName })}>
+                        <Link2 size={11} /> {' '}{i18n.t('Sync with ‘{syncCategoryName}’', { syncCategoryName })}</MiniButton>
                 )}
                 <div className="flex-1" />
                 {members.length > 0 && (
@@ -389,7 +387,7 @@ export const ChannelPermissionEditor: React.FC<ChannelPermissionEditorProps> = (
                                 options={previewOptions}
                                 value={previewId}
                                 onChange={setPreviewId}
-                                ariaLabel="Preview a member’s effective permissions"
+                                ariaLabel={i18n.t('Preview a member’s effective permissions')}
                                 className={COMPACT_SELECT}
                                 style={{ width: '100%' }}
                             />
@@ -401,8 +399,7 @@ export const ChannelPermissionEditor: React.FC<ChannelPermissionEditorProps> = (
             {selfLockout && (
                 <div className="px-4 py-1.5 border-b border-cl-border/30 text-[11px] text-cl-glow-text flex items-center gap-2 shrink-0" role="alert">
                     <AlertTriangle size={12} className="shrink-0" />
-                    With these settings you won’t be able to see {scopeLabel} yourself.
-                </div>
+                    {i18n.t('With these settings you won’t be able to see {scopeLabel} yourself.', { scopeLabel })}</div>
             )}
             {(state.notice || flash || inheritedNote) && (
                 <div className="px-4 py-1.5 border-b border-cl-border/30 text-[11px] flex items-center gap-2 shrink-0" role="status">
@@ -410,7 +407,7 @@ export const ChannelPermissionEditor: React.FC<ChannelPermissionEditorProps> = (
                         <>
                             <AlertTriangle size={12} className="text-cl-glow-text shrink-0" />
                             <span className="text-cl-glow-text flex-1">{state.notice}</span>
-                            <button type="button" className="text-cl-faint hover:text-cl-text" onClick={() => dispatch({ type: 'dismissNotice' })} aria-label="Dismiss">
+                            <button type="button" className="text-cl-faint hover:text-cl-text" onClick={() => dispatch({ type: 'dismissNotice' })} aria-label={i18n.t('Dismiss')}>
                                 <X size={12} />
                             </button>
                         </>
@@ -431,26 +428,26 @@ export const ChannelPermissionEditor: React.FC<ChannelPermissionEditorProps> = (
                             <input
                                 value={filter}
                                 onChange={e => setFilter(e.target.value)}
-                                placeholder="Filter roles & members"
-                                aria-label="Filter roles and members"
+                                placeholder={i18n.t('Filter roles & members')}
+                                aria-label={i18n.t('Filter roles and members')}
                                 className="bg-transparent border-0 p-0 focus:ring-0 outline-none text-[12px] text-cl-text placeholder:text-cl-faint w-full"
                             />
                         </label>
                     </div>
-                    <div className="flex-1 overflow-y-auto custom-scrollbar px-2 pb-2" role="list" aria-label="Roles and members">
-                        <div className="text-[9.5px] font-mono font-semibold uppercase tracking-widest text-cl-faint px-2 pt-1.5 pb-1">Roles</div>
+                    <div className="flex-1 overflow-y-auto custom-scrollbar px-2 pb-2" role="list" aria-label={i18n.t('Roles and members')}>
+                        <div className="text-[9.5px] font-mono font-semibold uppercase tracking-widest text-cl-faint px-2 pt-1.5 pb-1">{i18n.t('Roles')}</div>
                         {shownRoles.map(r => renderTarget(roleKey(r.role_id), r.name, <Dot color={r.color} />))}
-                        {shownRoles.length === 0 && <div className="text-[11px] text-cl-faint px-2 py-1">No matching roles</div>}
+                        {shownRoles.length === 0 && <div className="text-[11px] text-cl-faint px-2 py-1">{i18n.t('No matching roles')}</div>}
 
                         <div className="flex items-center justify-between px-2 pt-3 pb-1">
-                            <div className="text-[9.5px] font-mono font-semibold uppercase tracking-widest text-cl-faint">Members</div>
+                            <div className="text-[9.5px] font-mono font-semibold uppercase tracking-widest text-cl-faint">{i18n.t('Members')}</div>
                             {members.length > 0 && (
                                 <button
                                     type="button"
                                     onClick={() => setAdding(a => !a)}
                                     className="text-cl-faint hover:text-cl-lume-text"
-                                    aria-label="Add a member override"
-                                    title="Add a member override"
+                                    aria-label={i18n.t('Add a member override')}
+                                    title={i18n.t('Add a member override')}
                                 >
                                     <UserPlus size={12} />
                                 </button>
@@ -465,8 +462,8 @@ export const ChannelPermissionEditor: React.FC<ChannelPermissionEditorProps> = (
                                     onKeyDown={e => {
                                         if (e.key === 'Enter' && addCandidates[0]) { e.preventDefault(); addMember(addCandidates[0]); }
                                     }}
-                                    placeholder="Find a member…"
-                                    aria-label="Find a member to add"
+                                    placeholder={i18n.t('Find a member…')}
+                                    aria-label={i18n.t('Find a member to add')}
                                     className="w-full h-[26px] px-2 py-0 focus:ring-0 rounded-md bg-cl-sink/70 border border-solid border-cl-border/60 text-[12px] text-cl-text outline-none focus:border-cl-lume/50"
                                 />
                                 <div className="mt-1">
@@ -480,7 +477,7 @@ export const ChannelPermissionEditor: React.FC<ChannelPermissionEditorProps> = (
                                             {m.name}
                                         </button>
                                     ))}
-                                    {addCandidates.length === 0 && <div className="text-[11px] text-cl-faint px-2 py-1">No one else to add</div>}
+                                    {addCandidates.length === 0 && <div className="text-[11px] text-cl-faint px-2 py-1">{i18n.t('No one else to add')}</div>}
                                 </div>
                             </div>
                         )}
@@ -491,7 +488,7 @@ export const ChannelPermissionEditor: React.FC<ChannelPermissionEditorProps> = (
                         ))}
                         {shownMembers.length === 0 && !adding && (
                             <div className="text-[11px] text-cl-faint px-2 py-1 leading-snug">
-                                {members.length ? 'None yet — add one to give a single person their own settings.' : 'Member list unavailable.'}
+                                {(members.length ? i18n.t('None yet — add one to give a single person their own settings.') : i18n.t('Member list unavailable.'))}
                             </div>
                         )}
                     </div>
@@ -500,7 +497,7 @@ export const ChannelPermissionEditor: React.FC<ChannelPermissionEditorProps> = (
                 {/* ── Rows ─────────────────────────────────────────────── */}
                 <div className="flex-1 min-w-0 flex flex-col min-h-0">
                     {!selectedKey ? (
-                        <div className="flex-1 flex items-center justify-center text-[12px] text-cl-faint">Pick a role or member.</div>
+                        <div className="flex-1 flex items-center justify-center text-[12px] text-cl-faint">{i18n.t('Pick a role or member.')}</div>
                     ) : (
                         <>
                             <div className="flex items-center gap-2 px-4 py-2 border-b border-cl-border/30 shrink-0">
@@ -508,41 +505,37 @@ export const ChannelPermissionEditor: React.FC<ChannelPermissionEditorProps> = (
                                     <div className="text-[13px] font-semibold text-cl-text truncate">{selName}</div>
                                     {locked ? (
                                         <div className="text-[10.5px] text-cl-glow-text truncate flex items-center gap-1" title={locked}>
-                                            <Lock size={10} className="shrink-0" /> Read-only for you — {locked}
+                                            <Lock size={10} className="shrink-0" /> {' '}{i18n.t('Read-only for you — {locked}', { locked })}
                                         </div>
                                     ) : (
                                         <div className="text-[10.5px] text-cl-faint truncate">
                                             {previewMember
-                                                ? <>Showing <span className="text-cl-muted">{previewMember.name}</span>’s result — editing {selName}</>
+                                                ? <>{i18n.tx('Showing <span>{previewMemberName}</span>’s result — editing {selName}', { previewMemberName: previewMember.name, selName }, { span: (chunks) => <span className="text-cl-muted">{chunks}</span> })}</>
                                                 : parseKey(selectedKey).target_kind === 'role'
-                                                    ? 'As a member with only this role'
-                                                    : 'This member’s own override — beats every role'}
+                                                    ? i18n.t('As a member with only this role')
+                                                    : i18n.t('This member’s own override — beats every role')}
                                         </div>
                                     )}
                                 </div>
-                                <MiniButton tone="lume" disabled={!!locked} onClick={() => set(mask, 'allow', `Allow all for ${selName}`)} title="Allow every permission here">Allow all</MiniButton>
-                                <MiniButton tone="flash" disabled={!!locked} onClick={() => set(mask, 'deny', `Deny all for ${selName}`)} title="Deny every permission here">Deny all</MiniButton>
-                                <MiniButton disabled={!!locked} onClick={() => set(mask, 'inherit', `Clear ${selName}`)} title="Set everything back to Inherit">
-                                    <RotateCcw size={10} /> Clear
-                                </MiniButton>
+                                <MiniButton tone="lume" disabled={!!locked} onClick={() => set(mask, 'allow', i18n.t('Allow all for {selName}', { selName }))} title={i18n.t('Allow every permission here')}>{i18n.t('Allow all')}</MiniButton>
+                                <MiniButton tone="flash" disabled={!!locked} onClick={() => set(mask, 'deny', i18n.t('Deny all for {selName}', { selName }))} title={i18n.t('Deny every permission here')}>{i18n.t('Deny all')}</MiniButton>
+                                <MiniButton disabled={!!locked} onClick={() => set(mask, 'inherit', `Clear ${selName}`)} title={i18n.t('Set everything back to Inherit')}>
+                                    <RotateCcw size={10} /> {' '}{i18n.t('Clear')}</MiniButton>
                                 <span className="w-px h-4 bg-cl-border/60 mx-0.5" aria-hidden="true" />
-                                <MiniButton onClick={copyRole} title={`Copy ${selName}’s settings (Ctrl+C on the list)`}>
-                                    <ClipboardCopy size={11} /> Copy
-                                </MiniButton>
+                                <MiniButton onClick={copyRole} title={i18n.t('Copy {selName}’s settings (Ctrl+C on the list)', { selName })}>
+                                    <ClipboardCopy size={11} /> {' '}{i18n.t('Copy')}</MiniButton>
                                 <MiniButton
                                     onClick={pasteRole}
                                     disabled={!clip.role || !!locked}
-                                    title={clip.role ? `Paste ${clip.role.label} onto ${selName} (Ctrl+V on the list)` : 'Copy a role’s settings first'}
+                                    title={clip.role ? i18n.t('Paste {roleLabel} onto {selName} (Ctrl+V on the list)', { roleLabel: clip.role.label, selName }) : i18n.t('Copy a role’s settings first')}
                                 >
-                                    <ClipboardPaste size={11} /> Paste
-                                </MiniButton>
+                                    <ClipboardPaste size={11} /> {' '}{i18n.t('Paste')}</MiniButton>
                                 <MiniButton
                                     onClick={() => dispatch({ type: 'undo' })}
                                     disabled={!lastUndo}
-                                    title={lastUndo ? `Undo “${lastUndo.label}” (Ctrl+Z)` : 'Nothing to undo'}
+                                    title={lastUndo ? i18n.t('Undo “{lastUndoLabel}” (Ctrl+Z)', { lastUndoLabel: lastUndo.label }) : i18n.t('Nothing to undo')}
                                 >
-                                    <Undo2 size={11} /> Undo
-                                </MiniButton>
+                                    <Undo2 size={11} /> {' '}{i18n.t('Undo')}</MiniButton>
                             </div>
 
                             <div className="flex-1 overflow-y-auto custom-scrollbar px-2 pb-3">
@@ -561,7 +554,7 @@ export const ChannelPermissionEditor: React.FC<ChannelPermissionEditorProps> = (
                                                     size="sm"
                                                     value={triOfMask(selEntry, bits)}
                                                     onChange={t => set(secMask, t, `${sec.title} → ${t} for ${selName}`)}
-                                                    label={`All ${sec.title} permissions for ${selName}`}
+                                                    label={i18n.t('All {secTitle} permissions for {selName}', { secTitle: sec.title, selName })}
                                                     disabled={locked ? true : (secLocked ? SECTION_UNEDITABLE : undefined)}
                                                 />
                                             </div>
@@ -588,16 +581,16 @@ export const ChannelPermissionEditor: React.FC<ChannelPermissionEditorProps> = (
                                                                 {reason && (
                                                                     <div className={`text-[11px] leading-tight truncate ${allowed ? 'text-cl-lume-text/90' : 'text-cl-flash-text/90'}`} title={describeReason(reason)}>
                                                                         <span className="font-bold mr-1" aria-hidden="true">{allowed ? '✓' : '✕'}</span>
-                                                                        {!effPreview && tri === 'inherit' && <span className="text-cl-faint">Inherits · </span>}
+                                                                        {!effPreview && tri === 'inherit' && <span className="text-cl-faint">{i18n.t('Inherits ·')}{' '}</span>}
                                                                         {describeReason(reason)}
                                                                     </div>
                                                                 )}
-                                                                {redundant && <div className="text-[10px] text-cl-faint leading-tight">Same as inherited</div>}
+                                                                {redundant && <div className="text-[10px] text-cl-faint leading-tight">{i18n.t('Same as inherited')}</div>}
                                                             </div>
                                                             <TriStateControl
                                                                 value={tri}
                                                                 onChange={t => set(p.bit, t, `${p.label} → ${t} for ${selName}`)}
-                                                                label={`${p.label} for ${selName}`}
+                                                                label={i18n.t('{pLabel} for {selName}', { pLabel: p.label, selName })}
                                                                 disabled={locked ? true : (cantChange ? BIT_UNEDITABLE : undefined)}
                                                             />
                                                         </div>

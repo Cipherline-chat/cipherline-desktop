@@ -11,6 +11,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { ChannelInfo, ServerInfo } from '../../hooks/useServers';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+const SERVER_MENU_CSS = readFileSync(join(__dirname, '..', '..', 'styles', 'server-menu.css'), 'utf8');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.hoisted(() => {
@@ -23,7 +26,9 @@ vi.hoisted(() => {
 vi.mock('axios', async (importOriginal) => {
     const actual = await importOriginal<typeof import('axios')>();
     const ok = () => Promise.resolve({ data: [] });
-    return { ...actual, default: { ...actual.default, get: ok, patch: ok, post: ok, put: ok, delete: ok } };
+    // This server has role menus and counts activity, so the menu keeps Roles and Leaderboard (they hide when empty or off).
+    const get = (url: string) => Promise.resolve({ data: /\/role-menus$/.test(String(url)) ? { menus: [{ id: 'm1' }] } : /\/activity\/me$/.test(String(url)) ? { counting: true } : [] });
+    return { ...actual, default: { ...actual.default, get, patch: ok, post: ok, put: ok, delete: ok } };
 });
 
 vi.mock('../../contexts/AuthContext', async (orig) => ({ ...(await orig<object>()), useAuth: () => ({ user: { username: 'ada', avatar_attachment: null } }) }));
@@ -85,7 +90,7 @@ describe('menu fit', () => {
         expect(SERVER_MENU_WIDTH).toBeGreaterThan(220);
         // Row = 11px padding x2 + 16px icon + 10px gap + label at 13.5px bold (about 8px per character, generously).
         const longest = Math.max(...labels().map(l => l.length));
-        expect(labels()).toContain('Leaderboard & my activity');
+        expect(labels()).toContain('Leaderboard');
         expect(longest * 8 + 22 + 16 + 10 + 12 /* menu padding */).toBeLessThanOrEqual(SERVER_MENU_WIDTH);
         const items = buildServerMenuItems({ isOwner: true, onGuide: () => {}, onRoles: () => {}, onActivity: () => {}, onNotifications: () => {}, onProfile: () => {}, onStorage: () => {}, onInvite: () => {}, onModeration: () => {}, onServerSettings: () => {} });
         const all = items.map(i => ('label' in i ? i.label : '')).filter(Boolean);
@@ -120,8 +125,16 @@ describe('menu fit', () => {
         expect(b.contains(host.querySelector('[data-testid="mod-inbox-open"]'))).toBe(false);
         expect(row.contains(trigger())).toBe(true);
         expect(row.className).not.toMatch(/\babsolute\b/);
-        // Nothing is laid over the picture: no text, and no fade that would darken text in its lower half.
-        expect(b.querySelector('button, h2, [class*="bg-gradient"]')).toBeNull();
+        // No text is laid over the picture.
+        expect(b.querySelector('button, h2')).toBeNull();
+        // Only a short fade at its foot (owner 2026-12-07: fade back, less drawn out): the picture's bottom 30%, never the old h-16 band.
+        // No colour band is laid over it either: the fade is the banner's own mask.
+        expect(b.querySelector('[class*="bg-gradient"], [data-testid="server-banner-fade"]')).toBeNull();
+        expect(b.classList.contains('srv-banner-fade')).toBe(true);
+        const rule = /\.srv-banner-fade\s*\{([^}]*)\}/.exec(SERVER_MENU_CSS)?.[1] ?? '';
+        expect(rule).toMatch(/linear-gradient\(to top, transparent 0%,[^;]* black 30%\)/);
+        expect(rule).toMatch(/(^|[\s;])mask-image:\s*var\(--srv-fade\)/);
+        expect(rule).toMatch(/-webkit-mask-image:\s*var\(--srv-fade\)/);
         // The row follows the banner in the masthead.
         expect(b.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });

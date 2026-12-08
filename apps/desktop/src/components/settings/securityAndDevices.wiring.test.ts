@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SETTINGS_INDEX, searchSettingsIndex } from './settingsSearchIndex';
+import { readEn } from '../../test-support/enSource';
 
-const read = (...p: string[]) => readFileSync(join(__dirname, ...p), 'utf8');
+const read = (...p: string[]) => readEn(join(__dirname, ...p));
 
 describe('Security lives on the Security & devices page, not under Profile', () => {
     const devices = read('panes', 'DevicesPane.tsx');

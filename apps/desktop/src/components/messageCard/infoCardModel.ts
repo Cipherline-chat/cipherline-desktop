@@ -9,9 +9,10 @@
  */
 import { INFO_CARD_LIMITS, infoCardProblem, normalizeCardStyle, type CardStyle, type EmbedImage, type InfoCard, type InfoCardButton } from '@cipherline/shared';
 import type { DraftPicture } from './cardPicture';
+import * as i18n from '../../i18n';
 
 export const CARD_COLORS: ReadonlyArray<{ value: string; label: string }> = [
-    { value: '', label: 'Brand' }, { value: '#4f8cff', label: 'Blue' }, { value: '#3ecf8e', label: 'Green' }, { value: '#f5a524', label: 'Amber' }, { value: '#ef5b5b', label: 'Red' }, { value: '#a78bfa', label: 'Violet' },
+    { value: '', get label() { return i18n.t('Brand'); } }, { value: '#4f8cff', get label() { return i18n.t('Blue'); } }, { value: '#3ecf8e', get label() { return i18n.t('Green'); } }, { value: '#f5a524', get label() { return i18n.t('Amber'); } }, { value: '#ef5b5b', get label() { return i18n.t('Red'); } }, { value: '#a78bfa', get label() { return i18n.t('Violet'); } },
 ];
 
 /** An accent colour from the palette by its label (so other files never repeat a hex). */
@@ -74,17 +75,17 @@ export function fallbackText(card: InfoCard): string {
 /** Plain sentences for what stops posting. Empty = ready. */
 export function cardDraftProblems(d: CardDraft): string[] {
     const out: string[] = [];
-    if (!d.title.trim()) out.push('Give the card a title.');
-    else if (d.title.trim().length > INFO_CARD_LIMITS.title) out.push(`Keep the title under ${INFO_CARD_LIMITS.title} characters.`);
-    if (d.body.length > INFO_CARD_LIMITS.body) out.push(`Keep the text under ${INFO_CARD_LIMITS.body} characters.`);
+    if (!d.title.trim()) out.push(i18n.t('Give the card a title.'));
+    else if (d.title.trim().length > INFO_CARD_LIMITS.title) out.push(i18n.t('Keep the title under {INFO_CARD_LIMITSTitle} characters.', { INFO_CARD_LIMITSTitle: INFO_CARD_LIMITS.title }));
+    if (d.body.length > INFO_CARD_LIMITS.body) out.push(i18n.t('Keep the text under {body} characters.', { body: INFO_CARD_LIMITS.body }));
     d.buttons.forEach((b, i) => {
         const n = i + 1;
-        if (!b.label.trim()) out.push(`Button ${n} needs a label.`);
-        else if (b.label.trim().length > INFO_CARD_LIMITS.buttonLabel) out.push(`Button ${n}'s label is too long.`);
-        if (b.kind === 'link' && !normaliseLink(b.url)) out.push(`Button ${n} needs a web link starting with https://.`);
-        if (b.kind === 'role_menu' && !b.menu_id) out.push(`Button ${n} needs a role menu.`);
+        if (!b.label.trim()) out.push(i18n.t('Button {n} needs a label.', { n }));
+        else if (b.label.trim().length > INFO_CARD_LIMITS.buttonLabel) out.push(i18n.t('Button {n}\'s label is too long.', { n }));
+        if (b.kind === 'link' && !normaliseLink(b.url)) out.push(i18n.t('Button {n} needs a web link starting with https://.', { n }));
+        if (b.kind === 'role_menu' && !b.menu_id) out.push(i18n.t('Button {n} needs a role menu.', { n }));
     });
-    if (!out.length) { const p = infoCardProblem(cardFromDraft(d), fallbackText(cardFromDraft(d))); if (p) out.push(`That card is not valid: ${p}.`); }
+    if (!out.length) { const p = infoCardProblem(cardFromDraft(d), fallbackText(cardFromDraft(d))); if (p) out.push(i18n.t('That card is not valid: {p}.', { p })); }
     return out;
 }
 
@@ -101,7 +102,7 @@ export function planCard(content: unknown): CardPlan {
     const c = (content ?? {}) as { card?: unknown; fallback_text?: unknown };
     const fb = typeof c.fallback_text === 'string' ? c.fallback_text.slice(0, INFO_CARD_LIMITS.fallback) : '';
     if (infoCardProblem(c.card, c.fallback_text) === null) return { kind: 'card', card: c.card as InfoCard };
-    return { kind: 'fallback', text: fb || 'A card that could not be shown.' };
+    return { kind: 'fallback', text: fb || i18n.t('A card that could not be shown.') };
 }
 
 /** A role-menu button's target id, or null when it is not an id this server could hold. */

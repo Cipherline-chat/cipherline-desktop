@@ -14,6 +14,7 @@ import { ownEntranceSound, type OwnSound } from '../../../utils/customEntranceSo
 import { previewCustomEntranceSound } from '../../../utils/entrancePlayback';
 import { saveOwnCallPersonalization } from '../../../utils/callPersonalizationStore';
 import type { SoundsPrefs } from '../../../utils/notificationSounds';
+import * as i18n from '../../../i18n';
 
 /**
  * Settings > Activity & Style > Style > Calls > Entrance sound > Custom.
@@ -137,9 +138,9 @@ export const CustomEntranceEditor: React.FC<CustomEntranceEditorProps> = ({ user
         }
         try {
             await saveOwnCallPersonalization(userId, { entrance_sound: customEntranceSoundValue(id) });
-            onDone(`Entrance sound: your custom sound, ${fmtSecs(r.durationMs)}`);
+            onDone(i18n.t('Entrance sound: your custom sound, {durationMs}', { durationMs: fmtSecs(r.durationMs) }));
         } catch {
-            onError('Your sound is saved on this device, but it could not be turned on for calls. Check your connection and pick Custom again.');
+            onError(i18n.t('Your sound is saved on this device, but it could not be turned on for calls. Check your connection and pick Custom again.'));
             onCancel();
         }
     };
@@ -158,7 +159,7 @@ export const CustomEntranceEditor: React.FC<CustomEntranceEditorProps> = ({ user
     return (
         <div className="ces-panel" role="group" aria-labelledby={`${ids}-title`} aria-busy={busy || undefined}>
             <div className="ces-head">
-                <span className="ces-title" id={`${ids}-title`}>{src ? src.name : 'Your own entrance sound'}</span>
+                <span className="ces-title" id={`${ids}-title`}>{src ? src.name : i18n.t('Your own entrance sound')}</span>
                 {src && <span className="ces-meta">{fmtTime(src.seconds)}</span>}
             </div>
             <input
@@ -169,14 +170,11 @@ export const CustomEntranceEditor: React.FC<CustomEntranceEditorProps> = ({ user
             {!src && (
                 <div className="ces-empty">
                     <p className="ces-hint">
-                        MP3, OGG, WAV, M4A or WebM, up to {Math.round(MAX_INPUT_BYTES / (1024 * 1024))} MB. You choose up to {MAX_CLIP_SECONDS} seconds of it.
-                        It is processed and kept on your devices only.
-                    </p>
+                        {i18n.t('MP3, OGG, WAV, M4A or WebM, up to {round} MB. You choose up to {MAX_CLIP_SECONDS} seconds of it. It is processed and kept on your devices only.', { round: Math.round(MAX_INPUT_BYTES / (1024 * 1024)), MAX_CLIP_SECONDS })}</p>
                     <div className="ces-actions">
                         <ClButton size="sm" onClick={pick} loading={phase === 'reading'}>
-                            <Upload size={13} className="mr-1" aria-hidden="true" />Choose a file
-                        </ClButton>
-                        <ClButton size="sm" variant="ghost" onClick={onCancel} disabled={busy}>Cancel</ClButton>
+                            <Upload size={13} className="mr-1" aria-hidden="true" />{i18n.t('Choose a file')}</ClButton>
+                        <ClButton size="sm" variant="ghost" onClick={onCancel} disabled={busy}>{i18n.t('Cancel')}</ClButton>
                     </div>
                 </div>
             )}
@@ -198,41 +196,39 @@ export const CustomEntranceEditor: React.FC<CustomEntranceEditorProps> = ({ user
 
                     <div className="ces-sliders">
                         <div className="ces-field">
-                            <span className="ces-field-label" aria-hidden="true">Start <b>{fmtTime(start)}</b></span>
+                            <span className="ces-field-label" aria-hidden="true">{i18n.tx('Start <b>{start}</b>', { start: fmtTime(start) }, { b: (chunks) => <b>{chunks}</b> })}</span>
                             <ClSlider
                                 value={Math.min(start, maxStart)} min={0} max={Math.max(0.01, maxStart)} step={0.05}
                                 onChange={v => setStart(Math.min(maxStart, Math.max(0, v)))} resetValue={0}
                                 formatLabel={fmtTime} disabled={busy || maxStart <= 0}
-                                ariaLabel="Start of the clip" ariaValueText={fmtTime(start)}
+                                ariaLabel={i18n.t('Start of the clip')} ariaValueText={fmtTime(start)}
                             />
                         </div>
                         <div className="ces-field">
-                            <span className="ces-field-label" aria-hidden="true">Length <b>{len.toFixed(2)} s</b></span>
+                            <span className="ces-field-label" aria-hidden="true">{i18n.tx('Length <b>{len} s</b>', { len: len.toFixed(2) }, { b: (chunks) => <b>{chunks}</b> })}</span>
                             <ClSlider
                                 value={len} min={MIN_CLIP_SECONDS} max={Math.max(MIN_CLIP_SECONDS + 0.01, maxLen)} step={0.05}
                                 onChange={setLength} resetValue={maxLen}
                                 formatLabel={v => `${v.toFixed(2)} s`} disabled={busy}
-                                ariaLabel="Length of the clip" ariaValueText={`${len.toFixed(2)} seconds`}
+                                ariaLabel={i18n.t('Length of the clip')} ariaValueText={`${len.toFixed(2)} seconds`}
                             />
                         </div>
                     </div>
 
                     <p className="ces-hint" aria-live="polite">
-                        {phase === 'working' ? 'Processing on this device…'
-                            : phase === 'saving' ? 'Saving…'
-                            : current ? `Ready: ${fmtSecs(current.durationMs)}, ${fmtSize(current.bytes.length)}, leveled to ${Math.round(current.lufs)} LUFS.`
-                            : `${fmtTime(start)} to ${fmtTime(start + len)}. Preview to hear what the others will hear.`}
+                        {phase === 'working' ? i18n.t('Processing on this device…')
+                            : phase === 'saving' ? i18n.t('Saving…')
+                            : current ? i18n.t('Ready: {durationMs}, {count}, leveled to {lufs} LUFS.', { durationMs: fmtSecs(current.durationMs), count: fmtSize(current.bytes.length), lufs: Math.round(current.lufs) })
+                            : i18n.t('{start} to {time}. Preview to hear what the others will hear.', { start: fmtTime(start), time: fmtTime(start + len) })}
                     </p>
 
                     <div className="ces-actions">
                         <ClButton size="sm" variant="ghost" onClick={() => { void preview(); }} disabled={busy}>
-                            <Play size={13} className="mr-1" aria-hidden="true" />Preview
-                        </ClButton>
+                            <Play size={13} className="mr-1" aria-hidden="true" />{i18n.t('Preview')}</ClButton>
                         <ClButton size="sm" onClick={() => { void use(); }} loading={phase === 'saving' || phase === 'working'} disabled={busy}>
-                            Use this sound
-                        </ClButton>
-                        <ClButton size="sm" variant="ghost" onClick={pick} disabled={busy}>Other file</ClButton>
-                        <ClButton size="sm" variant="ghost" onClick={onCancel} disabled={busy}>Cancel</ClButton>
+                            {i18n.t('Use this sound')}</ClButton>
+                        <ClButton size="sm" variant="ghost" onClick={pick} disabled={busy}>{i18n.t('Other file')}</ClButton>
+                        <ClButton size="sm" variant="ghost" onClick={onCancel} disabled={busy}>{i18n.t('Cancel')}</ClButton>
                     </div>
                 </>
             )}
@@ -265,41 +261,36 @@ export const CustomEntranceStatus: React.FC<CustomEntranceStatusProps> = ({ own,
         const url = await store.previewUrl();
         const bytes = await store.read();
         const decoded = bytes ? await decodeSound(bytes) : null;
-        if (!url || !decoded) { setPreviewErr('Your sound could not be read on this device.'); return; }
+        if (!url || !decoded) { setPreviewErr(i18n.t('Your sound could not be read on this device.')); return; }
         previewCustomEntranceSound(url, listenerGain(decoded.channels, decoded.sampleRate), prefs);
     };
     return (
         <div className="ces-panel ces-panel--status">
             {here ? (
                 <p className="ces-hint ces-hint--strong">
-                    Your sound: {fmtSecs(own!.durationMs)}, {fmtSize(own!.size)}. Kept on your devices only and sent, encrypted, to the people in a call when you join.
-                </p>
+                    {i18n.t('Your sound: {durationMs}, {count}. Kept on your devices only and sent, encrypted, to the people in a call when you join.', { durationMs: fmtSecs(own!.durationMs), count: fmtSize(own!.size) })}</p>
             ) : (
                 <p className="ces-hint ces-hint--strong">
-                    Your custom sound is not on this device yet. It arrives with your other devices&rsquo; sync or a backup restore; until then, nobody hears it from here. You can also choose a new one.
-                </p>
+                    {i18n.t('Your custom sound is not on this device yet. It arrives with your other devices’ sync or a backup restore; until then, nobody hears it from here. You can also choose a new one.')}</p>
             )}
             {confirming ? (
-                <div className="ces-actions" role="group" aria-label="Confirm removal">
-                    <span className="ces-hint ces-hint--strong">Remove your custom sound from all your devices?</span>
+                <div className="ces-actions" role="group" aria-label={i18n.t('Confirm removal')}>
+                    <span className="ces-hint ces-hint--strong">{i18n.t('Remove your custom sound from all your devices?')}</span>
                     <ClButton size="sm" variant="danger" onClick={() => { setConfirming(false); onRemove(); }} autoFocus>
-                        <Trash2 size={13} className="mr-1" aria-hidden="true" />Remove
-                    </ClButton>
-                    <ClButton size="sm" variant="ghost" onClick={() => setConfirming(false)}>Keep it</ClButton>
+                        <Trash2 size={13} className="mr-1" aria-hidden="true" />{i18n.t('Remove')}</ClButton>
+                    <ClButton size="sm" variant="ghost" onClick={() => setConfirming(false)}>{i18n.t('Keep it')}</ClButton>
                 </div>
             ) : (
                 <div className="ces-actions">
                     {here && (
                         <ClButton size="sm" variant="ghost" onClick={() => { void preview(); }}>
-                            <Play size={13} className="mr-1" aria-hidden="true" />Preview
-                        </ClButton>
+                            <Play size={13} className="mr-1" aria-hidden="true" />{i18n.t('Preview')}</ClButton>
                     )}
                     <ClButton size="sm" variant="ghost" onClick={onReplace}>
-                        <RefreshCw size={13} className="mr-1" aria-hidden="true" />{here ? 'Replace' : 'Choose a file'}
+                        <RefreshCw size={13} className="mr-1" aria-hidden="true" />{(here ? i18n.t('Replace') : i18n.t('Choose a file'))}
                     </ClButton>
                     <ClButton size="sm" variant="ghost" onClick={() => setConfirming(true)} loading={removing}>
-                        <Trash2 size={13} className="mr-1" aria-hidden="true" />Remove
-                    </ClButton>
+                        <Trash2 size={13} className="mr-1" aria-hidden="true" />{i18n.t('Remove')}</ClButton>
                 </div>
             )}
             {previewErr && <p className="ces-error" role="alert">{previewErr}</p>}

@@ -20,6 +20,7 @@
  * UX only: the server re-checks all of it.
  */
 
+import { t } from '../i18n';
 export interface MoveDestCall {
     call_id: string;
     huddle_id: string;
@@ -93,7 +94,7 @@ export function listMoveDestinations(input: MoveDestinationInput): MoveDestinati
         out.push({
             kind: 'huddle',
             huddleId: h.channel_id,
-            label: withHint(`New call in ${h.name}`, restricted),
+            label: withHint(t('New call in {hName}', { hName: h.name }), restricted),
             restricted,
         });
     }

@@ -287,7 +287,7 @@ BSD-3-Clause option:
 The following packages are distributed under the Apache License, Version 2.0:
 
 - **@tensorflow/tfjs** (with tfjs-core, tfjs-converter, tfjs-layers, tfjs-data, tfjs-backend-cpu, tfjs-backend-webgl; tfjs-layers is Apache-2.0 AND MIT) — Copyright Google LLC. Runs the on-device explicit-image blur filter in a Web Worker.
-- **@tensorflow/tfjs-backend-wasm** 4.22.0 (Apache-2.0, Copyright Google LLC) — the WebAssembly backend of the same filter, used on machines without a real GPU (SIMD and threads when available). Its three `.wasm` binaries ship inside the app under `public/tfjs-wasm/` and load same-origin; it never downloads from a CDN. Its only dependency is `@types/emscripten` 0.0.34 (MIT, types only, not shipped).
+- **@tensorflow/tfjs-backend-wasm** 4.22.0 (Apache-2.0, Copyright Google LLC) — the WebAssembly backend of the same filter, used on machines without a real GPU (SIMD and threads when available). Its three `.wasm` binaries ship inside the app under `tfjs-wasm/` (the build takes them from the installed package, `vite-plugin-tfjs-wasm.ts`) and load same-origin; it never downloads from a CDN. Its only dependency is `@types/emscripten` 0.0.34 (MIT, types only, not shipped).
 - **long** 4.0.0 (Apache-2.0, Copyright Daniel Wirtz / The Closure Library Authors), **@webgpu/types** (BSD-3-Clause, Copyright Mozilla / the W3C GPU for the Web Community Group), **sprintf-js** 1.0.3 (BSD-3-Clause, Copyright Alexandru Marasteanu) — transitive dependencies of `@tensorflow/tfjs` (`long`, `@webgpu/types`) and its CLI helper `yargs` -> `argparse` (`sprintf-js`).
 - **livekit-client** — Copyright (c) LiveKit, Inc.
 - **@livekit/components-react** — Copyright (c) LiveKit, Inc.
@@ -298,10 +298,6 @@ The following packages are distributed under the Apache License, Version 2.0:
 - **rxjs** — Copyright (c) Google LLC (Ben Lesh)
 - **reflect-metadata** — Copyright (c) Ron Buckton
 - **typescript** — Copyright (c) Microsoft Corporation
-- **@modelcontextprotocol/server** 2.4.0 and **@modelcontextprotocol/core** 2.4.0 (the Model Context Protocol SDK, v2 split packages, used by
-  "Connect an AI assistant", `electron/mcp/`; its only dependency besides each other is **zod**, MIT) — Copyright (c) Anthropic, PBC.
-  Checked with `npm view` on 2026-11-27: licence Apache-2.0, published 2026-10-23. The monolithic v1 `@modelcontextprotocol/sdk` (MIT, pulls in express/hono/jose and more) is NOT used.
-- **zod** (MIT) — Copyright (c) Colin McDonnell; now a direct dependency of the desktop app (it was already installed as a dependency of other tooling).
 
 Fonts bundled with the app (message fonts, `src/assets/fonts`, latin-subset woff2
 files as published by Google Fonts / Fontsource, unmodified):
@@ -410,12 +406,3 @@ Full license texts are in each crate's source (`cargo vendor` or https://crates.
 
 Full license texts for all dependencies are available in their respective
 `node_modules/<package>/LICENSE` files or on https://www.npmjs.com.
-
-## Rust crates linked into the AI assistant relay (`cipherline-mcp`)
-
-`apps/desktop-host/mcp-relay` (its own `Cargo.lock`) is the small native program an AI assistant launches over stdio for "Connect an AI
-assistant" (Settings, Advanced). It is Cipherline's own code (Apache-2.0) and links only: **serde_json**, **serde_core**, **itoa**, **zmij**,
-**memchr** (MIT OR Apache-2.0; memchr Unlicense OR MIT), **hmac**, **sha2**, **digest**, **block-buffer**, **crypto-common**, **generic-array**,
-**typenum**, **cpufeatures** (MIT OR Apache-2.0), **subtle** (BSD-3-Clause, Copyright (c) the dalek-cryptography authors), **base64**
-(MIT OR Apache-2.0), **getrandom** and **libc** (MIT OR Apache-2.0), **cfg-if** (MIT OR Apache-2.0). Build-time only (not linked):
-**embed-resource** (MIT) writes the Windows VersionInfo resource. No copyleft crate; the set was read from `Cargo.lock`.

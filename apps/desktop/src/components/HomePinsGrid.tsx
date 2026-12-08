@@ -44,11 +44,12 @@ import {
     type PinnedHomeItem,
 } from '../utils/homePins';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
+import { msg, t, tDynamic } from '../i18n';
 
 /** Same activation distance as the server rail's PointerSensor. */
 const DRAG_ACTIVATION_PX = 8;
 const SLIDE_MS = 220;
-const SLIDE_EASE = 'cubic-bezier(.2, .8, .2, 1)';
+const SLIDE_EASE = msg('cubic-bezier(.2, .8, .2, 1)');
 /** The card's own resting transitions (home-deck.css .hd-card). An inline
  *  `transition` replaces the stylesheet's, so the slide is appended to these
  *  rather than wiping hover/border easing while a reorder is in flight. */
@@ -56,7 +57,7 @@ const CARD_TRANSITIONS = 'border-color .16s, background .16s';
 
 const DROP_ANIMATION: DropAnimation = {
     duration: 170,
-    easing: SLIDE_EASE,
+    easing: tDynamic(SLIDE_EASE),
     sideEffects: defaultDropAnimationSideEffects({ styles: { active: { opacity: '0' } } }),
 };
 
@@ -88,7 +89,7 @@ const SortablePin: React.FC<SortablePinProps> = ({ id, reduced, disabled, childr
     const { setNodeRef, listeners, transform, transition, isDragging } = useSortable({
         id,
         disabled,
-        transition: reduced ? null : { duration: SLIDE_MS, easing: SLIDE_EASE },
+        transition: reduced ? null : { duration: SLIDE_MS, easing: tDynamic(SLIDE_EASE) },
     });
     const style: React.CSSProperties = {};
     // The offset rides the independent `translate` property, NOT `transform`:
@@ -162,7 +163,7 @@ export function HomePinsGrid<P extends { item: PinnedHomeItem }>({
         const from = keys.indexOf(k);
         const to = gridMoveTarget(from, keys.length, columnsNow(), dir);
         if (to === null) {
-            setAnnouncement(`${name(k)} can't move ${dir === 'left' || dir === 'up' ? 'back' : 'forward'} any further. Position ${from + 1} of ${keys.length}.`);
+            setAnnouncement((dir === 'left' || dir === 'up' ? t('{name} can\'t move back any further. Position {value} of {count}.', { name: name(k), value: from + 1, count: keys.length }) : t('{name} can\'t move forward any further. Position {value} of {count}.', { name: name(k), value: from + 1, count: keys.length })));
             return true;
         }
         setSettled(true);
@@ -235,8 +236,7 @@ export function HomePinsGrid<P extends { item: PinnedHomeItem }>({
             </SortableContext>
             {enabled && (
                 <span id={hintId} className="sr-only">
-                    Drag to reorder, or press Alt plus an arrow key to move this pin.
-                </span>
+                    {t('Drag to reorder, or press Alt plus an arrow key to move this pin.')}</span>
             )}
             <span aria-live="polite" className="sr-only">{announcement}</span>
             {/* Portaled: .hd-host is a size container, which makes it the

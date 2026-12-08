@@ -182,6 +182,14 @@ describe('ServerChannelList off-screen unread pill', () => {
         expect(pill('below')!.dataset.tone).toBe('quiet');
     });
 
+    it('a channel\'s own level wins over the server\'s, both ways', async () => {
+        await mount({ unreadCounts: { 'catC-5': 3 }, serverNotifMode: 'all', channelNotifPrefs: { 'catC-5': 'mentions' } });
+        expect(pill('below')!.dataset.tone).toBe('quiet');
+        await act(async () => root.unmount()); host.remove();
+        await mount({ unreadCounts: { 'catC-5': 3 }, serverNotifMode: 'mentions', channelNotifPrefs: { 'catC-5': 'all' } });
+        expect(pill('below')!.dataset.tone).toBe('unread');
+    });
+
     it('both pills at once when unreads are above AND below', async () => {
         await mount({ unreadCounts: { g0: 1, 'catC-6': 1 } });
         await scrollTo(200);                 // g0 (slot 0, centre 15) is now above the fold

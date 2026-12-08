@@ -45,6 +45,7 @@ import { useCallOfferAnchor } from '../../hooks/useCallOfferAnchor';
 import { useCallPromptCue } from '../../hooks/useCallPromptCue';
 import { openFreezeOfferReport } from '../../utils/diagnostics/reportRequest';
 import { logCallEvent } from '../../utils/callEventLog';
+import * as i18n from '../../i18n';
 
 /** This offer's id on the shared in-call offer slot (utils/performanceOffer.ts):
  *  at most ONE in-call offer card is up at a time, so the freeze offer never
@@ -218,14 +219,14 @@ export const GamingVideoGuard: React.FC = () => {
             setOfferRoom(null);
             toast.push({
                 kind: 'success',
-                title: 'Prioritize call video while gaming is on',
+                title: i18n.t('Prioritize call video while gaming is on'),
                 message: snap.restartPending
-                    ? 'It’s working for this call now. Restart Cipherline after the call for the full effect.'
-                    : 'It’s working for this call now.',
+                    ? i18n.t('It’s working for this call now. Restart Cipherline after the call for the full effect.')
+                    : i18n.t('It’s working for this call now.'),
                 durationMs: 8000,
             });
         } catch {
-            toast.push({ kind: 'error', message: 'Couldn’t turn it on. You can find it in Settings → Voice & Video.' });
+            toast.push({ kind: 'error', message: i18n.t('Couldn’t turn it on. You can find it in Settings → Voice & Video.') });
         } finally {
             setSaving(false);
         }
@@ -273,11 +274,10 @@ export const GamingVideoGuard: React.FC = () => {
                             onClick={reportFreeze}
                             className="p-0 bg-transparent border-0 text-[11px] text-cl-faint hover:text-cl-muted underline-offset-2 hover:underline cursor-pointer"
                         >
-                            Report this freeze
-                        </button>
+                            {i18n.t('Report this freeze')}</button>
                     </div>
                 </div>
-                <ClButton icon size="sm" variant="ghost" disabled={saving} onClick={() => { void answer('not-now'); }} tooltip="Dismiss">
+                <ClButton icon size="sm" variant="ghost" disabled={saving} onClick={() => { void answer('not-now'); }} tooltip={i18n.t('Dismiss')}>
                     <X size={14} />
                 </ClButton>
             </div>

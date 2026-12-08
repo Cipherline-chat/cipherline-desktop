@@ -16,7 +16,7 @@ const SIZES = (process.env.SIZES ?? '1000x720,1366x768,1920x1080,1280x800@2').sp
 const THEMES = (process.env.THEMES ?? 'dark,light').split(',');
 const SCENES = ['timeout', 'timeout-bar', 'timeout-end', 'hold', 'quarantine', 'lockdown', 'warned', 'kicked', 'banned', 'banned-perm', 'home',
     'join-young', 'join-banned', 'join-email', 'join-pow', 'join-refused', 'join-paused', 'join-full', 'invites-paused', 'invites-mods',
-    'waiting', 'rules-gate', 'rules-changed', 'update', 'paused', 'slowmode', 'blocked', 'ratelimit', 'removed', 'friend-pause'];
+    'waiting', 'rules-line', 'rules-line-changed', 'rules-line-long', 'rules-line-compare', 'rules-gate', 'rules-changed', 'update', 'paused', 'slowmode', 'blocked', 'ratelimit', 'removed', 'friend-pause'];
 const only = process.argv.slice(2);
 
 const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox'] });

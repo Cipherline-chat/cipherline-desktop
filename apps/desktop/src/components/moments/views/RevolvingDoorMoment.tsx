@@ -1,6 +1,7 @@
 import React from 'react';
 import { Keys } from '../../mascot/Keys';
 import '../../../styles/moment-revolving-door.css';
+import { tx } from '../../../i18n';
 
 /**
  * "Back already? The door spins both ways." — leaving a server and rejoining
@@ -30,7 +31,7 @@ export const RevolvingDoorMoment: React.FC = () => (
                     <Keys size={110} interactive={false} waveOnMount={false} idleSway={false} />
                 </div>
             </div>
-            <div className="mo-pill mo-rd-pill" data-read>Welcome back. <b>That was quick.</b></div>
+            <div className="mo-pill mo-rd-pill" data-read>{tx('Welcome back. <b>That was quick.</b>', undefined, { b: (chunks) => <b>{chunks}</b> })}</div>
         </div>
     </div>
 );

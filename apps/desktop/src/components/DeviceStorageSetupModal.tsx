@@ -4,6 +4,7 @@ import { ClButton, ClModal } from './cl';
 import { RetentionChoiceTable } from './RetentionChoiceTable';
 import type { MessageRetention, AttachmentRetention } from '../hooks/useRetentionPolicy';
 import { RECOMMENDED_RETENTION, type DeviceRetentionChoice, type SetupHow } from '../utils/deviceStorageSetup';
+import { t, tx } from '../i18n';
 
 interface Props {
     open: boolean;
@@ -45,7 +46,7 @@ export const DeviceStorageSetupModal: React.FC<Props> = ({ open, onSave }) => {
         try {
             await onSave(choice, how);
         } catch (e) {
-            setError(e instanceof Error && e.message ? e.message : 'Couldn’t save your storage settings. Try again.');
+            setError(e instanceof Error && e.message ? e.message : t('Couldn’t save your storage settings. Try again.'));
         } finally {
             setSaving(null);
         }
@@ -59,7 +60,7 @@ export const DeviceStorageSetupModal: React.FC<Props> = ({ open, onSave }) => {
             width={520}
             cardClassName="mcard--scroll"
             cardStyle={{ padding: '28px' }}
-            label="Set up storage on this device"
+            label={t('Set up storage on this device')}
         >
             <form
                 onSubmit={e => { e.preventDefault(); void submit('chosen'); }}
@@ -76,29 +77,22 @@ export const DeviceStorageSetupModal: React.FC<Props> = ({ open, onSave }) => {
                     </div>
                     <div>
                         <h2 style={{ margin: '0 0 6px', fontSize: 17, fontWeight: 700, color: 'var(--cl-text)', fontFamily: 'var(--cl-font-display)' }}>
-                            Set up storage on this device
-                        </h2>
+                            {t('Set up storage on this device')}</h2>
                         <p style={{ margin: 0, fontSize: 13, color: 'var(--cl-muted)', lineHeight: 1.5 }}>
-                            Your messages live on your devices, never on our servers. Choose how long
-                            <strong style={{ color: 'var(--cl-text)', fontWeight: 600 }}> this device </strong>
-                            keeps them.
-                        </p>
+                            {tx('Your messages live on your devices, never on our servers. Choose how long<strong> this device </strong>keeps them.', undefined, { strong: (chunks) => <strong style={{ color: 'var(--cl-text)', fontWeight: 600 }}>{chunks}</strong> })}</p>
                     </div>
                 </div>
 
                 <RetentionChoiceTable rows={[
-                    { label: 'Direct messages', msg: dmMsg,  att: dmAtt,  onMsg: setDmMsg,  onAtt: setDmAtt },
-                    { label: 'Group chats',     msg: grpMsg, att: grpAtt, onMsg: setGrpMsg, onAtt: setGrpAtt },
-                    { label: 'Servers',         msg: srvMsg, att: srvAtt, onMsg: setSrvMsg, onAtt: setSrvAtt },
+                    { label: t('Direct messages'), msg: dmMsg,  att: dmAtt,  onMsg: setDmMsg,  onAtt: setDmAtt },
+                    { label: t('Group chats'),     msg: grpMsg, att: grpAtt, onMsg: setGrpMsg, onAtt: setGrpAtt },
+                    { label: t('Servers'),         msg: srvMsg, att: srvAtt, onMsg: setSrvMsg, onAtt: setSrvAtt },
                 ]} />
 
                 <div className="flex items-start gap-2 px-1">
                     <Info size={13} className="text-cl-faint mt-0.5 shrink-0" aria-hidden />
                     <p className="text-xs text-cl-faint leading-relaxed" style={{ margin: 0 }}>
-                        These settings apply to this device only. They don’t sync to your other devices
-                        and aren’t included in backups, so each device can keep as much or as little as you like.
-                        You can change them any time in Settings → Storage.
-                    </p>
+                        {t('These settings apply to this device only. They don’t sync to your other devices and aren’t included in backups, so each device can keep as much or as little as you like. You can change them any time in Settings → Storage.')}</p>
                 </div>
 
                 {error && (
@@ -119,8 +113,7 @@ export const DeviceStorageSetupModal: React.FC<Props> = ({ open, onSave }) => {
                         loading={saving === 'recommended'}
                         onClick={() => void submit('recommended')}
                     >
-                        Use recommended
-                    </ClButton>
+                        {t('Use recommended')}</ClButton>
                     <ClButton
                         type="submit"
                         fullWidth
@@ -128,7 +121,7 @@ export const DeviceStorageSetupModal: React.FC<Props> = ({ open, onSave }) => {
                         disabled={!!saving}
                         loading={saving === 'chosen'}
                     >
-                        {saving === 'chosen' ? 'Saving…' : 'Save'}
+                        {(saving === 'chosen' ? t('Saving…') : t('Save'))}
                     </ClButton>
                 </div>
             </form>

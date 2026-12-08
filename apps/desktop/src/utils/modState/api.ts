@@ -34,12 +34,14 @@ export async function fetchMyRestriction(token: string, serverId: string): Promi
 }
 
 /** `GET /v1/servers/:sid/channels/:cid/lock` -> is this channel paused by a moderator? Any failure reads as "not paused". */
-export async function fetchChannelLock(token: string, serverId: string, channelId: string): Promise<{ until: number | null; note: string | null; by?: 'moderator' | 'automation' } | null> {
+export async function fetchChannelLock(token: string, serverId: string, channelId: string): Promise<{ until: number | null; note: string | null; by?: 'moderator' | 'automation'; lockdown?: true } | null> {
     try {
         const r = await axios.get(apiUrl`/servers/${serverId}/channels/${channelId}/lock`, auth(token));
         if (r.data?.locked !== true) return null;
         const t = typeof r.data.expires_at === 'string' ? Date.parse(r.data.expires_at) : NaN;
         const by = r.data.by === 'moderator' || r.data.by === 'automation' ? (r.data.by as 'moderator' | 'automation') : undefined;
+        // `lockdown: true` = the server lockdown holds this channel (every chat channel at once), not a one-channel pause.
+        if (r.data.lockdown === true) return { until: Number.isFinite(t) ? t : null, note: null, lockdown: true };
         return { until: Number.isFinite(t) ? t : null, ...(by ? { by } : {}), note: typeof r.data.reason === 'string' && r.data.reason.trim() ? r.data.reason.slice(0, 500) : null };
     } catch { return null; }
 }

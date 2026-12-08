@@ -14,6 +14,7 @@ import * as path from 'node:path';
 import { DEFAULT_VOICE_SETTINGS } from '../hooks/useVoiceSettings';
 import { DEFAULT_PER_USER_VOLUME } from '../utils/volumeLimits';
 import { DEFAULT_SOUND_PREFS } from '../utils/notificationSounds';
+import { readEn } from '../test-support/enSource';
 
 const SRC = path.resolve(__dirname, '..');
 
@@ -28,8 +29,8 @@ function walk(dir: string, out: string[] = []): string[] {
 const rel = (p: string) => path.relative(SRC, p).split(path.sep).join('/');
 const files = walk(SRC);
 /** Source without comments, so prose that mentions `<input type="range">` is not code. */
-const code = (f: string) => fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-const read = (r: string) => fs.readFileSync(path.join(SRC, r), 'utf8');
+const code = (f: string) => readEn(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+const read = (r: string) => readEn(path.join(SRC, r));
 
 /** The opening tag of every `<name ...>` in `src`, balanced over {} and quotes. */
 function openingTags(src: string, name: string): string[] {
@@ -70,7 +71,7 @@ describe('slider default wiring', () => {
         for (const f of files) {
             const r = rel(f);
             if (r === 'components/ClSlider.tsx' || r === 'components/ResetSlider.tsx') continue;
-            const src = fs.readFileSync(f, 'utf8');
+            const src = readEn(f);
             for (const name of ['ClSlider', 'ResetSlider']) {
                 for (const tag of openingTags(src, name)) {
                     seen++;
@@ -141,6 +142,8 @@ describe('slider default wiring', () => {
             'components/VoiceVideoSettings.tsx': 'gate threshold + EQ band: own onDoubleClick (asserted above)',
             'components/onboarding/steps/StorageStep.tsx':
                 'retention-window handles on a discrete ladder; there is no single default (the preset chips above them are the reset)',
+            'components/voice/VoiceNotePlayer.tsx':
+                'a voice note\'s playback position (seek), not a setting: there is no default to reset to; Home jumps to the start',
         };
         const found = files.filter(f => /\srole=["']slider["']/.test(code(f))).map(rel);
         const unknown = found.filter(r => !(r in KNOWN));

@@ -1,6 +1,7 @@
 import { INFO_CARD_LIMITS } from '@cipherline/shared';
 import { blankCard, cardColor, type CardDraft } from '../../messageCard/infoCardModel';
 import type { RulesTextItem } from '../../../hooks/useRulesEditor';
+import { t } from '../../../i18n';
 
 /**
  * "Post the rules as a card": the server's rules as an info-card draft, numbered, for the Messages card builder, where the owner can give it a
@@ -21,5 +22,5 @@ export function rulesCardDraft(items: readonly RulesTextItem[], serverName?: str
         if (next.length > INFO_CARD_LIMITS.body - more.length) { body = `${body}${more}`; break; }
         body = next;
     }
-    return { ...blankCard(), title, body: body || 'Be kind. No spam.', color: cardColor('Amber') };
+    return { ...blankCard(), title, body: body || t('Be kind. No spam.'), color: cardColor('Amber') };
 }

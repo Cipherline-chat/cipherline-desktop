@@ -15,6 +15,7 @@
 import axios from 'axios';
 import { API_BASE } from '../constants';
 import { apiUrl } from './apiPath';
+import { t } from '../i18n';
 
 export type StaleTier = 'none' | '30d' | '180d';
 
@@ -52,8 +53,8 @@ export function dueStaleDevices(devices: OwnDevice[], myDeviceId: string | null 
 
 /** Badge copy for Settings → Devices and the prompt. */
 export function staleBadgeLabel(tier: StaleTier): string | null {
-    if (tier === '180d') return 'Not used in 6+ months';
-    if (tier === '30d') return 'Not used in 30+ days';
+    if (tier === '180d') return t('Not used in 6+ months');
+    if (tier === '30d') return t('Not used in 30+ days');
     return null;
 }
 
@@ -75,11 +76,11 @@ export function staleDialogCopy(devices: OwnDevice[]): { title: string; subtitle
         .filter((x): x is string => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x))
         .sort()[0] ?? null;
     return {
-        title: one ? 'Still using this device?' : 'Still using these devices?',
+        title: one ? t('Still using this device?') : t('Still using these devices?'),
         subtitle: anyOld
-            ? `${one ? 'It hasn’t' : 'Some haven’t'} been used in over 6 months.`
-            : `${one ? 'It hasn’t' : 'They haven’t'} been used in over a month.`,
-        hint: one ? 'If you keep it, it stays signed in.' : 'Devices you keep stay signed in.',
+            ? (one ? t('It hasn’t been used in over 6 months.') : t('Some haven’t been used in over 6 months.'))
+            : (one ? t('It hasn’t been used in over a month.') : t('They haven’t been used in over a month.')),
+        hint: one ? t('If you keep it, it stays signed in.') : t('Devices you keep stay signed in.'),
         autoRemove: removeOn
             ? `Devices that stay unused for a year are removed automatically${one ? ` (this one on ${formatLastActive(removeOn)})` : ''}.`
             : null,

@@ -17,6 +17,7 @@ import { leaveRequestBody } from '../utils/endCallOnLeave';
 import { applyHuddleCallsLoadFailure, huddleCallsLoadFailureReason, participantEventNeedsReload } from '../utils/huddleCallsLoad';
 import type { DiscordTemplatePreview, DiscordTemplateImportRequest } from '../utils/discordTemplate';
 import type { GuildImportRequest, GuildPreview } from '../utils/discordImport/types';
+import { t } from '../i18n';
 
 /**
  * Local cache for the server list and each server's channels/categories.
@@ -69,6 +70,10 @@ export interface ServerInfo {
      *  Overview): 'on' | 'no_animation' | 'off'. Absent / null = 'on'
      *  (older API, or never changed). Clients honour it in channels only. */
     message_styles?: import('@cipherline/shared').ServerMessageStyles | null;
+    /** Server guide on/off (owner 2026-12-06, "server guide should be optional"). false = off: members don't get "Server guide"
+     *  in the server menu (managers still do, to turn it back on). Absent / null / true = on (older API, or never changed).
+     *  Read it through `guideIsOn` / `guideInMenu` in components/server/menu/serverGuideModel.ts. */
+    guide_enabled?: boolean | null;
     /** What kind of pause the caller is under here (timeout / hold / quarantine), told to THEM only. Raw wire value; parsed by utils/modState/memberState.ts. */
     restriction?: unknown;
     /** LEGACY. Used to mark a server in a 60-day lapsed-owner deletion grace
@@ -258,7 +263,7 @@ export function useServers(token: string | null, userId?: string | null, deviceI
         } catch (err: any) {
             console.error('[useServers] Failed to load servers:', err);
             // P2-REND-18: surface error so callers can show a retry prompt.
-            setServersError(err?.message ?? 'Failed to load servers');
+            setServersError(err?.message ?? t('Failed to load servers'));
         } finally {
             setLoading(false);
         }
@@ -825,7 +830,7 @@ export function useServers(token: string | null, userId?: string | null, deviceI
             );
             if (outcome.kind !== 'joined') {
                 const message = outcome.kind === 'pending'
-                    ? `Your request to join ${outcome.serverName ?? 'this server'} was sent. A moderator needs to approve it; we will tell you when they do.`
+                    ? t('Your request to join {value} was sent. A moderator needs to approve it; we will tell you when they do.', { value: outcome.serverName ?? 'this server' })
                     : outcome.message;
                 throw Object.assign(new Error(message), { response: { data: { message } } });
             }

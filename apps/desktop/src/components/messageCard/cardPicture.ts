@@ -12,6 +12,7 @@ import { LINK_EMBED_THUMB_MAX_BYTES, LINK_EMBED_THUMB_MAX_SIDE, LINK_EMBED_THUMB
 import type { EncodedThumb } from '../../utils/linkEmbeds/thumb';
 import type { ThumbUploader } from '../../utils/linkEmbeds/prepare';
 import type { CardDraft } from './infoCardModel';
+import { t } from '../../i18n';
 
 /** A picture waiting for its channel: already within the readers' limits. */
 export interface DraftPicture { mime: LinkEmbedThumbMime; width: number; height: number; /** Standard base64 of the encoded bytes. */ b64: string; bytes: number }
@@ -27,10 +28,10 @@ export type PictureFailure = 'type' | 'too_big' | 'unreadable' | 'upload';
 
 /** One plain sentence per failure, ready for an `aria-live` region. */
 export const PICTURE_COPY: Record<PictureFailure, string> = {
-    type: 'That isn’t a PNG, JPEG or WebP picture. Choose one of those.',
-    too_big: `Couldn’t make that picture small enough (the limit is ${Math.round(LINK_EMBED_THUMB_MAX_BYTES / 1024)} KB). Try a smaller or simpler picture.`,
-    unreadable: 'Couldn’t read that file. Try another picture.',
-    upload: 'Couldn’t upload the picture, so nothing was posted. Check your connection and try again.',
+    get type() { return t('That isn’t a PNG, JPEG or WebP picture. Choose one of those.'); },
+    get too_big() { return t('Couldn’t make that picture small enough (the limit is {round} KB). Try a smaller or simpler picture.', { round: Math.round(LINK_EMBED_THUMB_MAX_BYTES / 1024) }); },
+    get unreadable() { return t('Couldn’t read that file. Try another picture.'); },
+    get upload() { return t('Couldn’t upload the picture, so nothing was posted. Check your connection and try again.'); },
 };
 
 export type PictureResult = { ok: true; picture: DraftPicture } | { ok: false; reason: Exclude<PictureFailure, 'upload'> };
@@ -94,7 +95,7 @@ export const pictureDataUrl = (p: DraftPicture): string => `data:${p.mime};base6
 /** Cache key for the guard so a re-render of the same picture reuses its verdict and any reveal. */
 export const pictureCacheKey = (p: DraftPicture): string => `card-local:${p.bytes}:${p.b64.slice(0, 40)}:${p.b64.slice(-24)}`;
 
-export const pictureLabel = (p: DraftPicture): string => `${p.width} × ${p.height} · ${Math.max(1, Math.round(p.bytes / 1024))} KB`;
+export const pictureLabel = (p: DraftPicture): string => t('{width} × {height} · {max} KB', { width: p.width, height: p.height, max: Math.max(1, Math.round(p.bytes / 1024)) });
 
 export class CardPictureUploadError extends Error { readonly code = 'upload' as const; }
 

@@ -3,7 +3,7 @@ import { Permissions } from '@cipherline/shared';
 import type { SafetySettings, SafetyView } from '../../../utils/safety';
 import {
     DEFAULT_HONEYPOT, DEFAULT_JOIN_CHECKS, MODERATOR_ROLE_BITS, FORBIDDEN_ROLE_BITS, WIZARD_STEPS,
-    attentionRows, buildHoneypotPut, buildJoinChecksPut, buildModLogChannelBody, buildModLogPut, buildModeratorRoleBody, canAdvance, changedCount,
+    attentionRows, buildHoneypotPut, buildJoinChecksPut, buildModLogChannelBody, buildModLogPut, buildModeratorRoleBody, moderatorRolePosition, canAdvance, changedCount,
     checklistHiddenKey, checklistItems, checklistProgress, checklistVisible, cleanNamePatterns, getPath, honeypotSentence, hoursPhrase, joinCheckSentences,
     joinChecksActive, ladderNoteLines, levelCards, levelChangeNeedsConfirm, levelHeading, modConfigOf, moduleStatuses, nestPath, pausedCause, stepIndex,
 } from './safetyLogic';
@@ -266,5 +266,19 @@ describe('ladderNoteLines (the owner sees which automation takes over a warning 
         expect(ladderNoteLines(null)).toEqual([]);
         expect(ladderNoteLines({ mod: { pending_migration: false, config: {}, warnings: [] } } as never)).toEqual([]);
         expect(ladderNoteLines({ mod: { pending_migration: false, config: {}, warnings: [], ladder_notes: [{ step: 1 }, null] } } as never)).toEqual([]);
+    });
+});
+
+describe('moderatorRolePosition (moderation audit 2026-12-07: a Moderator role tied with "Regular" could not warn anyone)', () => {
+    const everyone = { role_id: 'e', position: 0, is_everyone: true };
+    it('lifts a new Moderator role above every other role', () => {
+        expect(moderatorRolePosition([everyone, { role_id: 'reg', position: 1000 }, { role_id: 'mod', position: 999 }], 'mod')).toBe(2000);
+    });
+    it('lifts it out of a tie too', () => {
+        expect(moderatorRolePosition([everyone, { role_id: 'reg', position: 1000 }, { role_id: 'mod', position: 1000 }], 'mod')).toBe(2000);
+    });
+    it('leaves it alone when it is already the highest, or the only role', () => {
+        expect(moderatorRolePosition([everyone, { role_id: 'reg', position: 999 }, { role_id: 'mod', position: 1000 }], 'mod')).toBeNull();
+        expect(moderatorRolePosition([everyone, { role_id: 'mod', position: 1000 }], 'mod')).toBeNull();
     });
 });

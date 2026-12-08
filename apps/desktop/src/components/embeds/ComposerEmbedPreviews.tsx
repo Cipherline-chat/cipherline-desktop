@@ -13,13 +13,14 @@ import React from 'react';
 import { X, Link as LinkIcon, RotateCw } from 'lucide-react';
 import type { ComposerEmbeds } from '../../hooks/useComposerEmbeds';
 import '../../styles/sender-embeds.css';
+import { t } from '../../i18n';
 
 const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
 
 export const ComposerEmbedPreviews: React.FC<{ embeds: ComposerEmbeds }> = ({ embeds }) => {
     if (embeds.items.length === 0) return null;
     return (
-        <div className="cl-cep" role="list" aria-label="Link previews for this message">
+        <div className="cl-cep" role="list" aria-label={t('Link previews for this message')}>
             {embeds.items.map((it) => {
                 const e = it.prepared?.embed;
                 // A tweet has no title: its author and words stand in.
@@ -40,17 +41,17 @@ export const ComposerEmbedPreviews: React.FC<{ embeds: ComposerEmbeds }> = ({ em
                                 : <LinkIcon size={14} style={{ color: 'var(--cl-faint)' }} />}
                         </span>
                         <span className="cl-cep-text">
-                            <span className="cl-cep-title">{it.status === 'loading' ? 'Building preview…' : failed ? "Preview didn't load" : title}</span>
-                            <span className="cl-cep-site">{canRetry && !failed ? `${site} · didn't fully load` : site}</span>
+                            <span className="cl-cep-title">{it.status === 'loading' ? t('Building preview…') : failed ? t('Preview didn\'t load') : title}</span>
+                            <span className="cl-cep-site">{canRetry && !failed ? t('{site} · didn\'t fully load', { site }) : site}</span>
                         </span>
                         {canRetry && (
-                            <button type="button" className="cl-cep-x cl-cep-retry" aria-label={`Try the preview of ${hostOf(it.url)} again`}
-                                title="Try again" onClick={() => embeds.retry(it.url)}>
+                            <button type="button" className="cl-cep-x cl-cep-retry" aria-label={t('Try the preview of {url} again', { url: hostOf(it.url) })}
+                                title={t('Try again')} onClick={() => embeds.retry(it.url)}>
                                 <RotateCw />
                             </button>
                         )}
-                        <button type="button" className="cl-cep-x" aria-label={`Don't include a preview of ${hostOf(it.url)}`}
-                            title="Remove preview" onClick={() => embeds.dismiss(it.url)}>
+                        <button type="button" className="cl-cep-x" aria-label={t('Don\'t include a preview of {url}', { url: hostOf(it.url) })}
+                            title={t('Remove preview')} onClick={() => embeds.dismiss(it.url)}>
                             <X />
                         </button>
                     </div>

@@ -9,9 +9,10 @@
  * No network, no React, no electron: the same function builds the dry run (`batch.plan`) and the apply (`batch.apply`), so the user approves exactly
  * what is applied. The blueprint validator (shared) and the API validate the result again; this file only assembles and flags.
  */
-import { BLUEPRINT_SCHEMA, Permissions, requiredFeatures, permBits, type BlueprintPart, type BlueprintV1, type CategoryBp, type ChannelBp, type OverrideBp, type RoleBp } from '@cipherline/shared';
+import { BLUEPRINT_SCHEMA, Permissions, isRef, mapRefFields, requiredFeatures, permBits, type BlueprintPart, type BlueprintV1, type CategoryBp, type ChannelBp, type OverrideBp, type RoleBp } from '@cipherline/shared';
 import { PRESET_COPY, cleanWords, type PresetAdvanced, type PresetId, type PresetState } from '../rules/rulePresets';
 import { availableParts } from '../blueprint/templateApplyModel';
+import * as i18n from '../../i18n';
 
 // The args were shape-checked by main's strict zod schemas; this file reads them by tool, so the loose type is deliberate.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -24,13 +25,19 @@ export interface RulesPatch {
 }
 export type LockdownPlan = { action: 'start'; body: Record<string, unknown> } | { action: 'end' } | null;
 
+/** The "direct ops" (docs/plans/cloud-mcp.md section 6): edits, renames, deletes, member actions. Built and run by directOps.ts; the blueprint builder only skips them. */
+export const DIRECT_TOOLS = [
+    'update_server', 'edit_channel', 'edit_category', 'edit_role', 'set_everyone_permissions', 'delete_channel', 'delete_category', 'delete_role',
+    'edit_automation', 'delete_automation', 'edit_role_menu', 'delete_role_menu', 'set_sticky_roles', 'set_activity', 'member_action',
+] as const;
+export type DirectTool = (typeof DIRECT_TOOLS)[number];
+export const isDirectTool = (t: string): t is DirectTool => (DIRECT_TOOLS as readonly string[]).includes(t);
+
 /**
  * The units a person can leave out of one review ("Leave this out"): the six blueprint parts the apply API takes in `parts`
  * (docs/plans/mod-phase5a-api.md), plus the two device-side steps that are not blueprint parts (the message-filters patch and the lockdown).
- * Electron main keeps its own copy of this list to validate the IPC argument (`electron/mcp/mcp-changesets.ts` LEAVE_OUT_GROUPS);
- * mcpAssistantContract.test.ts pins the two together.
  */
-export const BATCH_GROUPS = ['structure', 'safety', 'rules', 'moderation', 'welcome', 'automations', 'filters', 'lockdown'] as const;
+export const BATCH_GROUPS = ['structure', 'safety', 'rules', 'moderation', 'welcome', 'automations', 'direct', 'filters', 'lockdown'] as const;
 export type BatchGroup = (typeof BATCH_GROUPS)[number];
 export const isBatchGroup = (g: unknown): g is BatchGroup => typeof g === 'string' && (BATCH_GROUPS as readonly string[]).includes(g);
 
@@ -87,8 +94,8 @@ export function buildBatch(inp: BuildInput): BatchBuild {
     const nsItem = inp.items.find((i) => i.tool === 'create_server_from_template');
     if (nsItem) {
         const t = inp.template(String(nsItem.args.template_id));
-        if (!t) { problems.push(`There is no template called "${String(nsItem.args.template_id)}".`); return out; }
-        if (inp.items.length > 1) problems.push('A new server is created from a template on its own. Apply other changes to the server after it exists.');
+        if (!t) { problems.push(i18n.t('There is no template called "{string}".', { string: String(nsItem.args.template_id) })); return out; }
+        if (inp.items.length > 1) problems.push(i18n.t('A new server is created from a template on its own. Apply other changes to the server after it exists.'));
         out.newServer = { template_id: String(nsItem.args.template_id), name: String(nsItem.args.name) };
         out.bundle = structuredClone(t);
         out.source = { kind: 'template', template_id: String(nsItem.args.template_id) };
@@ -98,7 +105,7 @@ export function buildBatch(inp: BuildInput): BatchBuild {
 
     const cur = inp.current;
     let b: BlueprintV1 | null = null;
-    const bundle = (): BlueprintV1 => (b ??= emptyBundle('Changes proposed by an AI assistant'));
+    const bundle = (): BlueprintV1 => (b ??= emptyBundle(i18n.t('Changes proposed by an AI assistant')));
     const structure = () => (bundle().structure ??= { roles: [], categories: [], channels: [] });
 
     // 1. A whole / partial blueprint or template goes in first; the targeted items then refine it.
@@ -107,10 +114,10 @@ export function buildBatch(inp: BuildInput): BatchBuild {
         const a = bp.args;
         if (typeof a.template_id === 'string') {
             const t = inp.template(a.template_id);
-            if (!t) problems.push(`There is no template called "${a.template_id}".`);
+            if (!t) problems.push(i18n.t('There is no template called "{template_id}".', { template_id: a.template_id }));
             else { b = structuredClone(t); out.source = { kind: 'template', template_id: a.template_id }; }
         } else if (a.blueprint && typeof a.blueprint === 'object') b = structuredClone(a.blueprint) as BlueprintV1;
-        if (a.merge === 'use_blueprint') { out.mergeSafety = 'use_template'; danger('Applying this can make your server less protected than it is now.', 'safety'); }
+        if (a.merge === 'use_blueprint') { out.mergeSafety = 'use_template'; danger(i18n.t('Applying this can make your server less protected than it is now.'), 'safety'); }
         if (Array.isArray(a.parts) && a.parts.length) out.parts = [...a.parts] as BlueprintPart[];
     }
 
@@ -118,7 +125,7 @@ export function buildBatch(inp: BuildInput): BatchBuild {
     const roleRef = (idOrRef: string): string => {
         if (!isUuid(idOrRef)) return lc(idOrRef);
         const found = byRefOrId(cur?.structure?.roles ?? [], idOrRef);
-        if (!found) { problems.push(`No role with id ${idOrRef} exists on this server.`); return lc(idOrRef); }
+        if (!found) { problems.push(i18n.t('No role with id {idOrRef} exists on this server.', { idOrRef })); return lc(idOrRef); }
         return found.ref;
     };
     const entryFor = <K extends 'roles' | 'categories' | 'channels'>(kind: K, idOrRef: string, label: string): { entry: (K extends 'roles' ? RoleBp : K extends 'categories' ? CategoryBp : ChannelBp) | null; existing: boolean } => {
@@ -127,24 +134,45 @@ export function buildBatch(inp: BuildInput): BatchBuild {
         const inBundle = list.find((x) => lc(x.ref) === lc(idOrRef) || ((x as { id?: string }).id && lc((x as { id: string }).id) === lc(idOrRef)));
         if (inBundle) return { entry: inBundle, existing: true };
         const found = byRefOrId((cur?.structure?.[kind] ?? []) as unknown as Array<{ ref: string; id?: string }>, idOrRef);
-        if (found) { const copy = structuredClone(found) as unknown as E; list.push(copy); return { entry: copy, existing: true }; }
-        if (isUuid(idOrRef)) { problems.push(`No ${label} with id ${idOrRef} exists on this server.`); return { entry: null, existing: false }; }
+        if (found) { const copy = withoutId(found) as unknown as E; list.push(copy); return { entry: copy, existing: true }; }
+        if (isUuid(idOrRef)) { problems.push(i18n.t('No {label} with id {idOrRef} exists on this server.', { label, idOrRef })); return { entry: null, existing: false }; }
         return { entry: null, existing: false };
     };
     const sameName = (a: string, b2: string) => a.trim().toLowerCase() === b2.trim().toLowerCase();
 
+    // New roles drafted without a position: they go below every placed role, first drafted highest.
+    const unplaced = new Set<string>();
     for (const it of inp.items) {
         const a = it.args;
         switch (it.tool) {
             case 'upsert_category': {
                 const { entry, existing } = entryFor('categories', a.category, 'category');
+                const parent = typeof a.parent !== 'string' ? undefined : isUuid(a.parent) ? (byRefOrId(cur?.structure?.categories ?? [], a.parent)?.ref ?? (problems.push(`No category with id ${a.parent} exists on this server.`), undefined)) : lc(a.parent);
                 if (existing && entry) {
                     if (!sameName(entry.name, a.name)) problems.push(`Renaming the category "${entry.name}" is not supported here (it is matched by name). Keep its name, or add a new category.`);
                     if (a.position !== undefined) entry.position = a.position;
+                    if (parent && !byRefOrId(cur?.structure?.categories ?? [], a.category)) entry.parent = parent;
+                    for (const k of ['icon_name', 'header_style', 'header_color'] as const) if (a[k] !== undefined && !byRefOrId(cur?.structure?.categories ?? [], a.category)) (entry as unknown as Record<string, unknown>)[k] = a[k];
                     if (a.private === true) entry.overrides = withOverride(entry.overrides, { subject: 'r:everyone', allow: [], deny: ['VIEW_CHANNEL'] });
                 } else if (!isUuid(a.category)) {
-                    structure().categories.push({ ref: lc(a.category), name: a.name, kind: a.kind ?? 'text', position: a.position ?? structure().categories.length, overrides: a.private ? [{ subject: 'r:everyone', allow: [], deny: ['VIEW_CHANNEL'] }] : [] });
+                    structure().categories.push({ ref: lc(a.category), name: a.name, kind: a.kind ?? 'text', position: a.position ?? structure().categories.length, overrides: a.private ? [{ subject: 'r:everyone', allow: [], deny: ['VIEW_CHANNEL'] }] : [], ...(a.icon_name ? { icon_name: a.icon_name } : {}), ...(a.header_style ? { header_style: a.header_style } : {}), ...(a.header_color ? { header_color: a.header_color } : {}), ...(parent ? { parent } : {}) });
                 }
+                break;
+            }
+            case 'upsert_divider': {
+                const target = (v: unknown, lists: Array<Array<{ ref: string; id?: string }>>): string | null => {
+                    if (typeof v !== 'string') return null;
+                    if (!isUuid(v)) return lc(v);
+                    const found = lists.map((l) => byRefOrId(l, v)).find(Boolean);
+                    if (!found) problems.push(i18n.t('No channel or category with id {v} exists on this server.', { v }));
+                    return found?.ref ?? null;
+                };
+                const cats = cur?.structure?.categories ?? [];
+                const before = target(a.before, [cur?.structure?.channels ?? [], cats]);
+                const l = (structure().dividers ??= []);
+                const e = { ref: lc(a.divider), category: target(a.category, [cats]), style: a.style as string, ...(a.label ? { label: a.label as string } : {}), ...(a.color ? { color: a.color as string } : {}), ...(a.list ? { list: a.list as 'text' | 'calls' } : {}), ...(before ? { before } : {}) };
+                const i = l.findIndex((x) => lc(x.ref) === e.ref);
+                if (i >= 0) l[i] = e; else l.push(e);
                 break;
             }
             case 'upsert_channel': {
@@ -153,10 +181,11 @@ export function buildBatch(inp: BuildInput): BatchBuild {
                 if (existing && entry) {
                     if (!sameName(entry.name, a.name)) problems.push(`Renaming #${entry.name} is not supported here (it is matched by name). Keep its name, or add a new channel.`);
                     if (cat !== undefined) entry.category = cat;
+                    if (a.icon_name && !byRefOrId(cur?.structure?.channels ?? [], a.channel)) (entry as unknown as Record<string, unknown>).icon_name = a.icon_name;
                     for (const k of ['topic', 'slowmode_seconds', 'age_restricted', 'member_limit', 'position'] as const) if (a[k] !== undefined) (entry as unknown as Record<string, unknown>)[k] = a[k];
                 } else if (!isUuid(a.channel)) {
                     const c: ChannelBp = { ref: lc(a.channel), name: a.name, kind: a.kind ?? 'text', category: cat ?? null, position: a.position ?? structure().channels.length, overrides: [] };
-                    for (const k of ['topic', 'slowmode_seconds', 'age_restricted', 'member_limit'] as const) if (a[k] !== undefined) (c as unknown as Record<string, unknown>)[k] = a[k];
+                    for (const k of ['topic', 'slowmode_seconds', 'age_restricted', 'member_limit', 'icon_name'] as const) if (a[k] !== undefined) (c as unknown as Record<string, unknown>)[k] = a[k];
                     structure().channels.push(c);
                 }
                 break;
@@ -165,9 +194,10 @@ export function buildBatch(inp: BuildInput): BatchBuild {
                 const { entry, existing } = entryFor('roles', a.role, 'role');
                 if (existing && entry) {
                     if (!sameName(entry.name, a.name)) problems.push(`Renaming the role "${entry.name}" is not supported here (it is matched by name). Keep its name, or add a new role.`);
-                    for (const k of ['color', 'hoisted', 'mentionable', 'permissions', 'position'] as const) if (a[k] !== undefined) (entry as unknown as Record<string, unknown>)[k] = a[k];
+                    for (const k of ['color', 'hoisted', 'mentionable', 'permissions', 'position', 'icon_emoji', 'secondary_color'] as const) if (a[k] !== undefined) (entry as unknown as Record<string, unknown>)[k] = a[k];
                 } else if (!isUuid(a.role)) {
-                    structure().roles.push({ ref: lc(a.role), name: a.name, color: a.color ?? null, hoisted: a.hoisted ?? false, mentionable: a.mentionable ?? false, permissions: a.permissions ?? [], position: a.position ?? 1 });
+                    if (a.position === undefined) unplaced.add(lc(a.role));
+                    structure().roles.push({ ref: lc(a.role), name: a.name, color: a.color ?? null, hoisted: a.hoisted ?? false, mentionable: a.mentionable ?? false, permissions: a.permissions ?? [], position: a.position ?? 1, ...(a.icon_emoji ? { icon_emoji: a.icon_emoji } : {}), ...(a.secondary_color ? { secondary_color: a.secondary_color } : {}) });
                 }
                 const d = dangerousPermissions(a.permissions ?? []);
                 if (d.length) danger(`The role ${a.name} would be able to: ${d.map((x) => x.toLowerCase().replace(/_/g, ' ')).join(', ')}.`, 'structure');
@@ -224,24 +254,85 @@ export function buildBatch(inp: BuildInput): BatchBuild {
             }
             case 'end_lockdown': out.lockdown = { action: 'end' }; break;
             case 'apply_blueprint': break;
-            default: problems.push(`Unknown change "${it.tool}".`);
+            default: if (!isDirectTool(it.tool)) problems.push(i18n.t('Unknown change "{tool}".', { tool: it.tool }));
         }
+    }
+
+    if (unplaced.size) {
+        const roles = structure().roles.filter((r) => r.ref !== 'r:everyone');
+        const rest = roles.filter((r) => !unplaced.has(r.ref)).sort((x, y) => x.position - y.position);
+        [...roles.filter((r) => unplaced.has(r.ref)).reverse(), ...rest].forEach((r, i) => { r.position = i + 1; });
     }
 
     // A rule switched on and off in the same draft is the assistant contradicting itself: the last word wins but the user is told.
     if (out.rules) {
         const both = out.rules.set.filter((s) => out.rules!.off.includes(s.preset));
-        if (both.length) problems.push(`The filter "${PRESET_COPY[both[0].preset]?.label ?? both[0].preset}" is both turned on and off in this change set.`);
+        if (both.length) problems.push(i18n.t('The filter "{count}" is both turned on and off in this change set.', { count: PRESET_COPY[both[0].preset]?.label ?? both[0].preset }));
     }
 
+    if (b && cur) closeRefs(b, cur);
     if (b) {
         const bb: BlueprintV1 = b;
-        bb.meta = { ...bb.meta, title: bb.meta?.title || 'Changes proposed by an AI assistant', features: requiredFeatures(bb as unknown as { meta?: { features?: unknown } }) };
+        bb.meta = { ...bb.meta, title: bb.meta?.title || i18n.t('Changes proposed by an AI assistant'), features: requiredFeatures(bb as unknown as { meta?: { features?: unknown } }) };
         out.bundle = bb;
         if (!out.parts.length) out.parts = availableParts(bb);
-        for (const r of bb.structure?.roles ?? []) { const d = dangerousPermissions(r.permissions ?? []); if (d.length && !bp) danger(`The role ${r.name} would be able to: ${d.map((x) => x.toLowerCase().replace(/_/g, ' ')).join(', ')}.`, 'structure'); }
+        for (const r of bb.structure?.roles ?? []) { const d = dangerousPermissions(r.permissions ?? []); if (d.length && !bp) danger(i18n.t('The role {rName} would be able to: {map}.', { rName: r.name, map: d.map((x) => x.toLowerCase().replace(/_/g, ' ')).join(', ') }), 'structure'); }
     }
     return out;
+}
+
+/** A copy of an EXISTING object from the described export without its server id: a portable setup never carries ids (the diff matches by name, so nothing changes). */
+function withoutId<T>(x: T): T { const c = structuredClone(x) as T & { id?: string }; delete c.id; return c; }
+
+/**
+ * Make the partial bundle stand on its own: every role / channel it names must be declared in it, and an existing object may be named by its id or by its ref.
+ *  (a) a uuid of an existing object becomes that object's ref; (b) a ref that is not declared in `structure` but exists in `current` gets the current entry copied in
+ *  (id stripped; an unchanged copy makes no plan op because the diff matches by name and nothing differs). `r:everyone` is implicit and never copied. A ref that exists nowhere
+ *  stays, and the validator reports it.
+ */
+function closeRefs(b: BlueprintV1, cur: BlueprintV1): void {
+    const curRoles = cur.structure?.roles ?? [], curCats = cur.structure?.categories ?? [], curChans = cur.structure?.channels ?? [];
+    const toRef = (kind: 'role' | 'channel' | 'category', v: string): string => {
+        if (!isUuid(v)) return v;
+        const list = kind === 'role' ? curRoles : kind === 'channel' ? curChans : curCats;
+        return list.find((x) => x.id && lc(x.id) === lc(v))?.ref ?? v;
+    };
+    const declared = (list: ReadonlyArray<{ ref: string }> | undefined, ref: string) => !!list?.some((x) => lc(x.ref) === lc(ref));
+    const need = (kind: 'role' | 'channel' | 'category', v: string): string => {
+        const ref = toRef(kind, v);
+        if (!isRef(ref) || lc(ref) === 'r:everyone') return ref;
+        const st = () => (b.structure ??= { roles: [], categories: [], channels: [] });
+        if (kind === 'role' && !declared(b.structure?.roles, ref)) { const f = curRoles.find((x) => lc(x.ref) === lc(ref)); if (f) st().roles.push(withoutId(f)); }
+        if (kind === 'category' && !declared(b.structure?.categories, ref)) { const f = curCats.find((x) => lc(x.ref) === lc(ref)); if (f) st().categories.push(withoutId(f)); }
+        if (kind === 'channel' && !declared(b.structure?.channels, ref)) { const f = curChans.find((x) => lc(x.ref) === lc(ref)); if (f) st().channels.push(withoutId(f)); }
+        return ref;
+    };
+    const field = (kind: 'role' | 'channel') => (v: string) => need(kind, v);
+    const fieldKind = (s: string, k: 'role' | 'channel' | 'menu'): string => (k === 'menu' ? s : need(k, s));
+
+    // sections that name roles / channels
+    if (b.server?.system_channel) b.server.system_channel = need('channel', b.server.system_channel);
+    for (const a of b.automations ?? []) a.doc = mapRefFields(a.doc, fieldKind);
+    for (const m of b.role_menus ?? []) m.menu = mapRefFields(m.menu, fieldKind);
+    if (b.welcome) {
+        if (b.welcome.channel) b.welcome.channel = need('channel', b.welcome.channel);
+        if (b.welcome.starting_roles) b.welcome.starting_roles = b.welcome.starting_roles.map(field('role'));
+        if (b.welcome.onboarding) b.welcome.onboarding = mapRefFields(b.welcome.onboarding, fieldKind);
+    }
+    for (const c of b.info_cards ?? []) { c.channel = need('channel', c.channel); c.card = mapRefFields(c.card, fieldKind); }
+    if (b.logs?.mod_log_channel) b.logs.mod_log_channel = need('channel', b.logs.mod_log_channel);
+    if (b.sticky_roles?.blocked_roles) b.sticky_roles.blocked_roles = b.sticky_roles.blocked_roles.map(field('role'));
+    if (b.activity?.excluded_channels) b.activity.excluded_channels = b.activity.excluded_channels.map(field('channel'));
+    if (b.moderation) b.moderation = mapRefFields(b.moderation, fieldKind);
+
+    // what the declared objects themselves name (a channel's category, a category's parent, an override's role), until nothing new is pulled in
+    for (let guard = 0; guard < 20; guard++) {
+        const before = (b.structure?.roles.length ?? 0) + (b.structure?.categories.length ?? 0) + (b.structure?.channels.length ?? 0);
+        for (const c of b.structure?.channels ?? []) { if (c.category) c.category = need('category', c.category); for (const o of c.overrides ?? []) o.subject = need('role', o.subject); }
+        for (const c of b.structure?.categories ?? []) { if (c.parent) c.parent = need('category', c.parent); for (const o of c.overrides ?? []) o.subject = need('role', o.subject); }
+        for (const d of b.structure?.dividers ?? []) { if (d.category) d.category = need('category', d.category); if (d.before) d.before = need(d.before.startsWith('k:') ? 'category' : 'channel', d.before); }
+        if ((b.structure?.roles.length ?? 0) + (b.structure?.categories.length ?? 0) + (b.structure?.channels.length ?? 0) === before) break;
+    }
 }
 
 /** Replace the override for the same subject, or add it. */
@@ -285,13 +376,13 @@ export function diffRules(before: PresetState, after: PresetState, patch: RulesP
         const why = unavailable(s.preset, after);
         if (why) { bad.push(`${label}: ${why}`); continue; }
         const was = before.enabled[s.preset];
-        const modeText = s.mode === 'test' ? ' (test mode: it only counts what it would catch)' : s.mode === 'alert_only' ? ' (alert only: nothing is blocked)' : '';
+        const modeText = s.mode === 'test' ? ' ' + i18n.t('(test mode: it only counts what it would catch)') : s.mode === 'alert_only' ? ' ' + i18n.t('(alert only: nothing is blocked)') : '';
         const wasTest = before.advanced[s.preset]?.test_only;
-        if (!was) rows.push({ text: `Turn on the filter: ${label}${modeText}`, kind: 'add' });
-        else if (wasTest && s.mode === 'on') rows.push({ text: `Change the filter ${label} from test mode to ON (it will start blocking)`, kind: 'change', red: true });
-        else rows.push({ text: `Update the filter: ${label}${modeText}`, kind: 'change' });
+        if (!was) rows.push({ text: i18n.t('Turn on the filter: {label}{modeText}', { label, modeText }), kind: 'add' });
+        else if (wasTest && s.mode === 'on') rows.push({ text: i18n.t('Change the filter {label} from test mode to ON (it will start blocking)', { label }), kind: 'change', red: true });
+        else rows.push({ text: i18n.t('Update the filter: {label}{modeText}', { label, modeText }), kind: 'change' });
     }
-    for (const p of patch.off) if (before.enabled[p]) rows.push({ text: `Turn OFF the filter: ${PRESET_COPY[p].label}`, kind: 'remove', red: true });
+    for (const p of patch.off) if (before.enabled[p]) rows.push({ text: i18n.t('Turn OFF the filter: {label}', { label: PRESET_COPY[p].label }), kind: 'remove', red: true });
     let words: RulesDiff['words'] = null;
     if (patch.list) {
         const b = new Set(before.customWords.map((w) => w.toLowerCase()));
@@ -299,7 +390,7 @@ export function diffRules(before: PresetState, after: PresetState, patch: RulesP
         const added = after.customWords.filter((w) => !b.has(w.toLowerCase()));
         const removed = before.customWords.filter((w) => !a.has(w.toLowerCase()));
         words = { added, removed, total_after: after.customWords.length, mode: patch.list.mode };
-        rows.push({ text: `${patch.list.mode === 'replace' ? 'Replace' : 'Add to'} the custom blocked-words list: ${added.length} added${removed.length ? `, ${removed.length} removed` : ''} (the words are listed below; they stay encrypted)`, kind: 'change', red: removed.length > 0 });
+        rows.push({ text: (patch.list.mode === 'replace' ? (removed.length ? i18n.t('Replace the custom blocked-words list: {count} added, {count2} removed (the words are listed below; they stay encrypted)', { count: added.length, count2: removed.length }) : i18n.t('Replace the custom blocked-words list: {count} added (the words are listed below; they stay encrypted)', { count: added.length })) : (removed.length ? i18n.t('Add to the custom blocked-words list: {count} added, {count2} removed (the words are listed below; they stay encrypted)', { count: added.length, count2: removed.length }) : i18n.t('Add to the custom blocked-words list: {count} added (the words are listed below; they stay encrypted)', { count: added.length }))), kind: 'change', red: removed.length > 0 });
     }
     return { rows, words, unavailable: bad };
 }

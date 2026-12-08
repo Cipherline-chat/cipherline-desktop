@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AlertTriangle, KeyRound, Loader2 } from 'lucide-react';
 import { ClButton } from './ClButton';
 import secureLocalStore from '../utils/secureLocalStore';
+import { t, tx } from '../i18n';
 
 interface Props {
     /** The name of the moved-aside corrupt file, e.g. secure-store.json.corrupt-1717000000000. */
@@ -35,7 +36,7 @@ const StorageCorruptedScreen: React.FC<Props> = ({ backupFileName }) => {
 
     const recover = async () => {
         const candidate = key.trim();
-        if (!candidate) { setError('Paste your recovery key.'); return; }
+        if (!candidate) { setError(t('Paste your recovery key.')); return; }
         setBusy(true); setError('');
         try {
             const ok = await window.electronAPI?.recoverWithKey?.(candidate);
@@ -43,9 +44,9 @@ const StorageCorruptedScreen: React.FC<Props> = ({ backupFileName }) => {
                 window.location.reload();
                 return;
             }
-            setError('That recovery key doesn’t look right. Check for missing characters and try again.');
+            setError(t('That recovery key doesn’t look right. Check for missing characters and try again.'));
         } catch {
-            setError('Could not apply that key. Please try again.');
+            setError(t('Could not apply that key. Please try again.'));
         } finally {
             setBusy(false);
         }
@@ -67,7 +68,7 @@ const StorageCorruptedScreen: React.FC<Props> = ({ backupFileName }) => {
             await secureLocalStore.wipeLocalData();
             window.location.reload();
         } catch {
-            setError('Could not reset local data. Please try again.');
+            setError(t('Could not reset local data. Please try again.'));
             setBusy(false);
         }
     };
@@ -92,14 +93,9 @@ const StorageCorruptedScreen: React.FC<Props> = ({ backupFileName }) => {
                         <AlertTriangle style={{ width: 28, height: 28, color: 'var(--cl-glow-text)' }} />
                     </div>
                     <h1 style={{ fontSize: 20, fontWeight: 800, color: 'var(--cl-text)', marginBottom: 8 }}>
-                        Local storage looks corrupted
-                    </h1>
+                        {t('Local storage looks corrupted')}</h1>
                     <p style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--cl-faint)' }}>
-                        This device's encrypted identity file couldn't be read — usually caused by an
-                        interrupted write or a disk issue. We saved a copy as{' '}
-                        <span style={{ fontFamily: "'JetBrains Mono','SFMono-Regular',Consolas,monospace" }}>{backupFileName}</span>.
-                        If you have a recovery key from another device, enter it now to keep this device in sync.
-                    </p>
+                        {tx('This device\'s encrypted identity file couldn\'t be read — usually caused by an interrupted write or a disk issue. We saved a copy as <span>{backupFileName}</span>. If you have a recovery key from another device, enter it now to keep this device in sync.', { backupFileName }, { span: (chunks) => <span style={{ fontFamily: "'JetBrains Mono','SFMono-Regular',Consolas,monospace" }}>{chunks}</span> })}</p>
                 </div>
 
                 <div
@@ -121,8 +117,7 @@ const StorageCorruptedScreen: React.FC<Props> = ({ backupFileName }) => {
                     )}
 
                     <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--cl-muted)', display: 'block', marginBottom: 8 }}>
-                        Recovery key (optional)
-                    </label>
+                        {t('Recovery key (optional)')}</label>
                     <div style={{ position: 'relative', marginBottom: 14 }}>
                         <span style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', display: 'flex', color: 'var(--cl-faint)' }}>
                             <KeyRound size={15} />
@@ -130,7 +125,7 @@ const StorageCorruptedScreen: React.FC<Props> = ({ backupFileName }) => {
                         <textarea
                             value={key}
                             onChange={e => setKey(e.target.value)}
-                            placeholder="Paste the recovery key you saved"
+                            placeholder={t('Paste the recovery key you saved')}
                             spellCheck={false}
                             rows={2}
                             disabled={busy}
@@ -146,7 +141,7 @@ const StorageCorruptedScreen: React.FC<Props> = ({ backupFileName }) => {
                     </div>
 
                     <ClButton fullWidth onClick={recover} disabled={busy || !key.trim()}>
-                        {busy ? <Loader2 className="animate-spin" size={16} /> : 'Use recovery key'}
+                        {busy ? <Loader2 className="animate-spin" size={16} /> : t('Use recovery key')}
                     </ClButton>
 
                     <div style={{ height: 1, background: 'var(--cl-border)', margin: '18px 0 16px' }} />
@@ -154,25 +149,19 @@ const StorageCorruptedScreen: React.FC<Props> = ({ backupFileName }) => {
                     {!confirmingFresh ? (
                         <>
                             <p style={{ fontSize: 12, color: 'var(--cl-faint)', marginBottom: 10, lineHeight: 1.5 }}>
-                                No recovery key? Continue and this device will register as new — your
-                                other devices and contacts are unaffected.
-                            </p>
+                                {t('No recovery key? Continue and this device will register as new — your other devices and contacts are unaffected.')}</p>
                             <ClButton fullWidth variant="ghost" onClick={() => setConfirmingFresh(true)} disabled={busy}>
-                                Continue without a recovery key
-                            </ClButton>
+                                {t('Continue without a recovery key')}</ClButton>
                         </>
                     ) : (
                         <>
                             <p style={{ fontSize: 12.5, color: 'var(--cl-flash-text)', marginBottom: 10, lineHeight: 1.5, fontWeight: 600 }}>
-                                This device will start over with a fresh identity. Message history stored ONLY
-                                on this device is not recoverable this way — restore a backup afterward if you have one.
-                            </p>
+                                {t('This device will start over with a fresh identity. Message history stored ONLY on this device is not recoverable this way — restore a backup afterward if you have one.')}</p>
                             <div style={{ display: 'flex', gap: 8 }}>
                                 <ClButton fullWidth variant="ghost" onClick={() => setConfirmingFresh(false)} disabled={busy}>
-                                    Cancel
-                                </ClButton>
+                                    {t('Cancel')}</ClButton>
                                 <ClButton fullWidth variant="danger" onClick={startFresh} disabled={busy}>
-                                    {busy ? <Loader2 className="animate-spin" size={16} /> : 'Continue'}
+                                    {busy ? <Loader2 className="animate-spin" size={16} /> : t('Continue')}
                                 </ClButton>
                             </div>
                         </>

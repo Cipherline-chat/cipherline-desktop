@@ -27,6 +27,7 @@ import { describeAccess, summarizeAccess, tierFromDraft } from './accessSummary'
 import type { GuardResult } from './editorGuard';
 import type { EditorMember } from './usePermissionData';
 import { useEscape } from '../../../hooks/useEscape';
+import { t, tx } from '../../../i18n';
 
 type Choice = PresetId | 'sync';
 
@@ -88,7 +89,7 @@ export const AccessPresetPicker: React.FC<Props> = ({
     useEffect(() => () => { if (blurTimer.current) clearTimeout(blurTimer.current); }, []);
 
     const tierKind = scope;
-    const tierLabel = scope === 'channel' ? 'this channel' : 'this category';
+    const tierLabel = scope === 'channel' ? t('this channel') : t('this category');
     const tiers = useMemo(
         () => [...inheritedTiers, tierFromDraft(tierKind, tierLabel, state.draft)],
         [inheritedTiers, tierKind, tierLabel, state.draft],
@@ -135,7 +136,7 @@ export const AccessPresetPicker: React.FC<Props> = ({
         return members.find(m => m.user_id === currentUserId)?.role_ids.filter(editable) ?? [];
     }, [guard.privileged, members, currentUserId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const readonlyLabel = kind === 'huddle' ? 'Listen-only' : 'Read-only';
+    const readonlyLabel = kind === 'huddle' ? t('Listen-only') : t('Read-only');
     const LABELS: Record<Choice, string> = {
         sync: syncCategoryName ? `Sync with ‘${syncCategoryName}’` : 'Sync',
         public: 'Public',
@@ -171,7 +172,7 @@ export const AccessPresetPicker: React.FC<Props> = ({
     };
 
     const choose = (c: Choice) => {
-        if (c === 'sync') { dispatch({ type: 'replaceAll', draft: {}, mask, label: `Sync with ‘${syncCategoryName}’` }); return; }
+        if (c === 'sync') { dispatch({ type: 'replaceAll', draft: {}, mask, label: t('Sync with ‘{syncCategoryName}’', { syncCategoryName }) }); return; }
         setIntent(c === 'private' || c === 'staff' ? c : null);
         const keep = (current === 'private' || current === 'staff' || current === 'readonly') ? detected.roleIds : [];
         // Private starts from whoever already had access (or just your own
@@ -186,7 +187,7 @@ export const AccessPresetPicker: React.FC<Props> = ({
     const toggleRole = (rid: string) => {
         const next = grantedRoles.has(rid) ? detected.roleIds.filter(r => r !== rid) : [...detected.roleIds, rid];
         if (current !== 'readonly') setIntent('private');
-        apply(current === 'readonly' ? 'readonly' : 'private', next, detected.memberIds, 'Change who has access');
+        apply(current === 'readonly' ? 'readonly' : 'private', next, detected.memberIds, t('Change who has access'));
     };
     // Member overrides are only ever removed from here; adding one is done in
     // the Permissions tab.
@@ -205,7 +206,7 @@ export const AccessPresetPicker: React.FC<Props> = ({
 
     const showRolePicker = current === 'private' || current === 'staff' || current === 'readonly';
     const pickable = roles.filter(r => !r.is_everyone && !isAdministrator(permRoles.find(p => p.role_id === r.role_id)?.permissions ?? 0n));
-    const memberName = (uid: string) => members.find(m => m.user_id === uid)?.name ?? 'Unknown member';
+    const memberName = (uid: string) => members.find(m => m.user_id === uid)?.name ?? t('Unknown member');
 
     // Few roles: every role is a toggle chip. Many: only the granted ones, the
     // rest come from the "+ Role" search so the row doesn't sprawl.
@@ -234,7 +235,7 @@ export const AccessPresetPicker: React.FC<Props> = ({
 
     return (
         <div>
-            <div role="radiogroup" aria-label="Who can access" className="flex flex-wrap gap-1.5">
+            <div role="radiogroup" aria-label={t('Who can access')} className="flex flex-wrap gap-1.5">
                 {choices.map(c => {
                     const on = current === c;
                     return (
@@ -263,23 +264,20 @@ export const AccessPresetPicker: React.FC<Props> = ({
                         role="radio"
                         aria-checked
                         onClick={onOpenAdvanced}
-                        title="Custom overrides — open the full editor"
+                        title={t('Custom overrides — open the full editor')}
                         className="inline-flex items-center gap-1.5 h-[30px] px-3 rounded-lg border border-solid text-[12.5px] font-semibold bg-cl-glow/[0.10] border-cl-glow/50 text-cl-glow-text"
                     >
-                        <SlidersHorizontal size={13} /> Custom
-                    </button>
+                        <SlidersHorizontal size={13} /> {' '}{t('Custom')}</button>
                 )}
             </div>
 
             <div className="text-[11.5px] text-cl-muted mt-2 leading-snug" aria-live="polite">
-                <span className="text-cl-faint">{current === 'custom' ? 'Custom overrides. ' : `${HINTS[current as Choice]} `}</span>
-                {summary}.
-            </div>
+                {(current === 'custom' ? tx('<span>Custom overrides. </span>{summary}.', { summary }, { span: (chunks) => <span className="text-cl-faint">{chunks}</span> }) : tx('<span>{HINTS} </span>{summary}.', { summary, HINTS: HINTS[current as Choice] }, { span: (chunks) => <span className="text-cl-faint">{chunks}</span> }))}</div>
 
             {showRolePicker && (
                 <div className="mt-2.5">
                     <div className="text-[10px] font-mono font-semibold uppercase tracking-widest text-cl-faint mb-1.5">
-                        {current === 'readonly' ? (kind === 'huddle' ? 'Who can talk' : 'Who can post') : 'Who gets in'}
+                        {current === 'readonly' ? (kind === 'huddle' ? t('Who can talk') : t('Who can post')) : t('Who gets in')}
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                         {chipRoles.map(r => {
@@ -293,7 +291,7 @@ export const AccessPresetPicker: React.FC<Props> = ({
                                     role="checkbox"
                                     aria-checked={on}
                                     disabled={!!lock}
-                                    title={lock ? `Locked: ${lock}` : undefined}
+                                    title={lock ? t('Locked: {lock}', { lock }) : undefined}
                                     onClick={() => toggleRole(r.role_id)}
                                     className={[
                                         'inline-flex items-center gap-1.5 h-[26px] px-2.5 rounded-full border border-solid text-[12px] outline-none',
@@ -312,7 +310,7 @@ export const AccessPresetPicker: React.FC<Props> = ({
                         {detected.memberIds.map(uid => (
                             <span key={uid} className="inline-flex items-center gap-1 h-[26px] pl-2.5 pr-1 rounded-full border border-solid border-cl-lume/40 bg-cl-lume/[0.08] text-[12px] text-cl-text">
                                 {memberName(uid)}
-                                <button type="button" onClick={() => removeMember(uid)} aria-label={`Remove ${memberName(uid)}`} className="w-5 h-5 flex items-center justify-center rounded-full text-cl-faint hover:text-cl-flash-text outline-none focus-visible:ring-2 focus-visible:ring-cl-lume/60">
+                                <button type="button" onClick={() => removeMember(uid)} aria-label={t('Remove {memberName}', { memberName: memberName(uid) })} className="w-5 h-5 flex items-center justify-center rounded-full text-cl-faint hover:text-cl-flash-text outline-none focus-visible:ring-2 focus-visible:ring-cl-lume/60">
                                     <X size={11} />
                                 </button>
                             </span>
@@ -328,7 +326,7 @@ export const AccessPresetPicker: React.FC<Props> = ({
                                         aria-controls={listId}
                                         aria-autocomplete="list"
                                         aria-activedescendant={activeRole ? optionId(activeRole.role_id) : undefined}
-                                        aria-label="Add a role"
+                                        aria-label={t('Add a role')}
                                         value={addQuery}
                                         onChange={e => { setAddQuery(e.target.value); setActiveId(null); }}
                                         onKeyDown={e => {
@@ -347,13 +345,13 @@ export const AccessPresetPicker: React.FC<Props> = ({
                                             if (blurTimer.current) clearTimeout(blurTimer.current);
                                             blurTimer.current = setTimeout(() => closeFinder(), 150);
                                         }}
-                                        placeholder="Add a role…"
+                                        placeholder={t('Add a role…')}
                                         className="h-[26px] w-[150px] px-2.5 py-0 focus:ring-0 rounded-full bg-cl-sink/70 border border-solid border-cl-lume/40 text-[12px] text-cl-text outline-none focus-visible:ring-2 focus-visible:ring-cl-lume/60"
                                     />
                                     <span
                                         id={listId}
                                         role="listbox"
-                                        aria-label="Roles"
+                                        aria-label={t('Roles')}
                                         className="absolute left-0 top-[30px] z-10 w-[220px] max-h-[188px] overflow-y-auto rounded-lg border border-solid border-cl-border bg-cl-deep shadow-cl-menu p-1 flex flex-col"
                                     >
                                         {roleMatches.map(r => {
@@ -367,7 +365,7 @@ export const AccessPresetPicker: React.FC<Props> = ({
                                                     role="option"
                                                     aria-selected={active}
                                                     aria-disabled={lock ? true : undefined}
-                                                    title={lock ? `Locked: ${lock}` : undefined}
+                                                    title={lock ? t('Locked: {lock}', { lock }) : undefined}
                                                     onMouseDown={e => e.preventDefault()}
                                                     onMouseEnter={() => { if (!lock) setActiveId(r.role_id); }}
                                                     onClick={() => pickRole(r)}
@@ -385,7 +383,7 @@ export const AccessPresetPicker: React.FC<Props> = ({
                                             );
                                         })}
                                         {roleMatches.length === 0 && (
-                                            <span className="h-[26px] px-2 flex items-center text-[12px] text-cl-faint">No matching roles</span>
+                                            <span className="h-[26px] px-2 flex items-center text-[12px] text-cl-faint">{t('No matching roles')}</span>
                                         )}
                                     </span>
                                 </span>
@@ -396,8 +394,7 @@ export const AccessPresetPicker: React.FC<Props> = ({
                                     onClick={() => setAdding(true)}
                                     className="inline-flex items-center gap-1 h-[26px] px-2.5 rounded-full border border-dashed border-cl-border/70 text-[12px] text-cl-faint hover:text-cl-lume-text hover:border-cl-lume/40 outline-none focus-visible:ring-2 focus-visible:ring-cl-lume/60"
                                 >
-                                    <Plus size={11} /> Role
-                                </button>
+                                    <Plus size={11} /> {' '}{t('Role')}</button>
                             )
                         )}
                     </div>
@@ -407,8 +404,7 @@ export const AccessPresetPicker: React.FC<Props> = ({
                             onClick={onOpenAdvanced}
                             className="mt-1.5 text-[11px] text-cl-faint hover:text-cl-lume-text hover:underline underline-offset-2 rounded outline-none focus-visible:ring-2 focus-visible:ring-cl-lume/60"
                         >
-                            Members: set in Permissions
-                        </button>
+                            {t('Members: set in Permissions')}</button>
                     )}
                 </div>
             )}
@@ -416,8 +412,7 @@ export const AccessPresetPicker: React.FC<Props> = ({
             {selfLockout && (
                 <div className="mt-2 text-[11.5px] text-cl-glow-text flex items-center gap-1.5" role="alert">
                     <AlertTriangle size={12} />
-                    You won’t be able to see this {scope === 'category' ? 'category' : 'channel'} yourself — add one of your roles.
-                </div>
+                    {(scope === 'category' ? t('You won’t be able to see this category yourself — add one of your roles.') : t('You won’t be able to see this channel yourself — add one of your roles.'))}</div>
             )}
         </div>
     );

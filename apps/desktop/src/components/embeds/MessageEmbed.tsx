@@ -28,20 +28,24 @@ import { MEDIA_CAPS, mediaBox } from './mediaSize';
 import { pictureOpenProps } from './embedPicture';
 import { clipLinkOf, gifLoopMediaHost } from '../../utils/mediaEmbed/mediaLinks';
 import { tikTokRefOf, twitchPlayerId, twitchRefOf } from '../../utils/linkEmbeds/providerLinks';
-import type { FramePlayerProvider } from '../../utils/linkEmbeds/players';
+import { instagramPlayerFor, type FramePlayerProvider } from '../../utils/linkEmbeds/players';
 import { FramePlayerEmbed } from './FramePlayerEmbed';
 import { LinkFallbackCard } from './LinkFallbackCard';
+import { MusicEmbed } from './MusicEmbed';
+import { musicRefOf } from '../../utils/linkEmbeds/musicLinks';
 import '../../styles/link-embeds.css';
+import { t } from '../../i18n';
 
 /** The minimal web card for a link with no sender preview (nothing is fetched). */
 const LocalLinkCard: React.FC<{ url: string }> = ({ url }) => <LinkFallbackCard url={url} />;
 
-/** A Twitch / TikTok player the link itself names (no request needed to know it), or null. */
-function localPlayerFor(url: string): { provider: FramePlayerProvider; id: string } | null {
+/** A Twitch / TikTok / Instagram player the link itself names (no request needed to know it), or null. */
+function localPlayerFor(url: string): { provider: Exclude<FramePlayerProvider, 'instagram'>; id: string } | { provider: 'instagram'; id: string } | null {
     const tw = twitchRefOf(url);
     if (tw) return { provider: 'twitch', id: twitchPlayerId(tw) };
     const tt = tikTokRefOf(url);
-    return tt?.id ? { provider: 'tiktok', id: tt.id } : null;
+    if (tt?.id) return { provider: 'tiktok', id: tt.id };
+    return instagramPlayerFor(url);
 }
 
 export interface ImageLinkProps {
@@ -208,7 +212,7 @@ export const ImageLinkEmbed: React.FC<ImageLinkProps> = ({ url, mediaUrl, gif, s
     };
 
     // Nothing to show at all: the visible link card (never an empty row).
-    if (failed && !poster) return <LinkFallbackCard url={url} reason={isGif ? "Couldn't load this GIF" : "Couldn't load this image"} />;
+    if (failed && !poster) return <LinkFallbackCard url={url} reason={isGif ? t('Couldn\'t load this GIF') : t('Couldn\'t load this image')} />;
 
     const rendered = (blobUrl && !failed && (decoded || entry?.width)) || showPoster;
     const pending = !blobUrl && !failed && (copyMode ? copy!.loading || !copy!.url : shouldLoad);
@@ -227,9 +231,9 @@ export const ImageLinkEmbed: React.FC<ImageLinkProps> = ({ url, mediaUrl, gif, s
                         style={{ maxWidth: '100%', maxHeight: cap.maxH, borderRadius: 10, display: 'block', objectFit: 'cover', cursor: 'zoom-in', ...(box ?? {}) }} />
                     {!copyMode && !shouldLoad && !failed && (
                         <button type="button" onClick={(e) => { e.stopPropagation(); setShouldLoad(true); }} title={hostname}
-                            className="cl-img-load-chip" aria-label={isGif ? `Play GIF from ${hostname}` : `Load image from ${hostname}`}
+                            className="cl-img-load-chip" aria-label={isGif ? t('Play GIF from {hostname}', { hostname }) : t('Load image from {hostname}', { hostname })}
                             style={{ position: 'absolute', left: 8, bottom: 8, display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 999, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 700, color: 'rgb(var(--cl-ve-on-pic))', background: 'rgb(var(--cl-ve-glass) / 0.6)' }}>
-                            <ImageIcon className="w-3.5 h-3.5" />{isGif ? 'GIF' : 'Load'}
+                            <ImageIcon className="w-3.5 h-3.5" />{(isGif ? t('GIF') : t('Load'))}
                         </button>
                     )}
                     {pending && <Clock className="w-5 h-5 animate-pulse" style={{ position: 'absolute', right: 8, bottom: 8, color: 'rgb(var(--cl-ve-on-pic))', opacity: 0.8 }} />}
@@ -245,7 +249,7 @@ export const ImageLinkEmbed: React.FC<ImageLinkProps> = ({ url, mediaUrl, gif, s
                     style={{ width: 200, height: 120, borderRadius: 10, background: 'rgb(var(--cl-bright-rgb) / 0.05)', border: '1px solid rgb(var(--cl-bright-rgb) / 0.08)', display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'rgb(var(--cl-bright-rgb) / 0.6)' }}
                 >
                     <ImageIcon className="w-5 h-5 text-white/40" />
-                    <span style={{ fontSize: 12 }}>Load image</span>
+                    <span style={{ fontSize: 12 }}>{t('Load image')}</span>
                     <span style={{ fontSize: 10, opacity: 0.6, maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{hostname}</span>
                 </button>
             )}
@@ -297,8 +301,8 @@ export const ImageLinkEmbed: React.FC<ImageLinkProps> = ({ url, mediaUrl, gif, s
                 <button
                     type="button"
                     onClick={handleSave}
-                    title={saved ? 'Remove from favorites' : 'Favorite GIF'}
-                    aria-label={saved ? 'Remove from favorites' : 'Favorite GIF'}
+                    title={saved ? t('Remove from favorites') : t('Favorite GIF')}
+                    aria-label={saved ? t('Remove from favorites') : t('Favorite GIF')}
                     className={`img-gif-save-btn${saved ? ' saved' : ''}${saving ? ' saving' : ''}`}
                 >
                     <Bookmark
@@ -344,10 +348,16 @@ const MessageEmbedInner: React.FC<{ url: string }> = ({ url }) => {
         return <ImageLinkEmbed url={url} />;
     }
 
-    // Twitch / TikTok without a sender preview (an older client, previews off):
+    // Twitch / TikTok / Instagram without a sender preview (an older client, previews off):
     // the click-to-play card built from the link alone; nothing loads before play.
     const local = localPlayerFor(url);
-    if (local) return <FramePlayerEmbed embed={{ url, kind: 'player', player: local }} player={local} />;
+    // (Instagram's player is never a message's `player`: the reader builds it, so its stand-in card has none.)
+    if (local) return <FramePlayerEmbed embed={local.provider === 'instagram' ? { url, kind: 'card' } : { url, kind: 'player', player: local }} player={local} />;
+
+    // A music link without a sender preview: the music card from the link alone (no cover; nothing loads
+    // before play), the service's own player on click (MusicEmbed).
+    const music = musicRefOf(url);
+    if (music) return <MusicEmbed url={url} ref_={music} />;
 
     // Any other link: the minimal web card (the no-image Tile: the host, its
     // letter, the link's path) built from the link alone; no request, no

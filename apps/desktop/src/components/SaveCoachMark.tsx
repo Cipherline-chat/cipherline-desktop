@@ -35,6 +35,7 @@ import { coachSession, readNudgeStateRaw, subscribeNudgeState, updateNudgeState 
 import { parseNudgeState } from '../utils/firstWeekNudges';
 import type { MessageRetention } from '../hooks/useRetentionPolicy';
 import { coachMayShow, pickSaveCoachTarget, saveCoachCopy, type CoachMessage } from '../utils/saveCoachMark';
+import { t } from '../i18n';
 
 interface Props {
     userId: string | null | undefined;
@@ -170,14 +171,14 @@ export const SaveCoachMark: React.FC<Props> = ({
                         </p>
                         <p className="text-[12px] text-cl-muted leading-snug m-0 mt-1">{copy.body}</p>
                         <p className="text-[11px] text-cl-faint leading-snug m-0 mt-1">{copy.hint}</p>
-                        <span className="sr-only">Press Escape to dismiss.</span>
+                        <span className="sr-only">{t('Press Escape to dismiss.')}</span>
                         <div className="flex items-center gap-2 mt-2.5">
                             <ClButton
                                 size="sm"
                                 variant="primary"
                                 onClick={() => {
                                     onSave(targetId);
-                                    toast.push({ kind: 'success', message: 'Saved. This one stays until you remove it.' });
+                                    toast.push({ kind: 'success', message: t('Saved. This one stays until you remove it.') });
                                     close();
                                 }}
                             >

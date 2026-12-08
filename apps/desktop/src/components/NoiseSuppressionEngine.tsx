@@ -19,6 +19,7 @@ import React from 'react';
 import { OptionCard } from './settings/OptionCard';
 import { clAudioLatencyMs, clNativeStrongLatencyMs } from '../utils/clAudioLatency';
 import { formatLatencyMs, type NoiseSuppressionMode } from '../utils/nsLatency';
+import { t, tx } from '../i18n';
 
 type NsChoice = 'off' | NoiseSuppressionMode;
 
@@ -29,18 +30,14 @@ const strongMs = (): string => formatLatencyMs(clNativeStrongLatencyMs());
 /** What the info tip next to "Noise suppression" says. */
 export const NoiseSuppressionInfo: React.FC = () => (
     <>
-        <p>Cleans background noise out of your mic on your device, before anyone hears it.</p>
-        <p>Both modes send silence while you are not talking, so nobody hears your room between sentences.</p>
+        <p>{t('Cleans background noise out of your mic on your device, before anyone hears it.')}</p>
+        <p>{t('Both modes send silence while you are not talking, so nobody hears your room between sentences.')}</p>
         <p>
-            <b>Light</b> (adds {lightMs()}): the background under your voice is turned down as far as it will go
-            without touching your voice.
-        </p>
+            {tx('<b>Light</b> (adds {lightMs}): the background under your voice is turned down as far as it will go without touching your voice.', { lightMs: lightMs() }, { b: (chunks) => <b>{chunks}</b> })}</p>
         <p>
-            <b>Strong</b> (adds {strongMs()}): a larger noise model that cleans deeper, under your voice and
-            between your words. It runs in its own thread, so others hear you slightly later than with Light.
-        </p>
-        <p>Neither removes other people talking near you: both are built to keep speech.</p>
-        <p>Remembered per microphone.</p>
+            {tx('<b>Strong</b> (adds {strongMs}): a larger noise model that cleans deeper, under your voice and between your words. It runs in its own thread, so others hear you slightly later than with Light.', { strongMs: strongMs() }, { b: (chunks) => <b>{chunks}</b> })}</p>
+        <p>{t('Neither removes other people talking near you: both are built to keep speech.')}</p>
+        <p>{t('Remembered per microphone.')}</p>
     </>
 );
 
@@ -61,13 +58,14 @@ export const NoiseSuppressionEngine: React.FC<{
         if (!enabled) onEnabledChange(true);
     };
     const choices: { value: NsChoice; title: string; description: string }[] = [
-        { value: 'off', title: 'Off', description: 'No cleanup. Your mic as it is.' },
-        { value: 'light', title: 'Light', description: `Silent pauses, clean voice. Adds ${lightMs().replace(' ', '\u00a0')}.` },
-        { value: 'strong', title: 'Strong', description: `Deeper cleanup, larger model. Adds ${strongMs().replace(' ', '\u00a0')}.` },
+        { value: 'off', title: t('Off'), description: t('No cleanup. Your mic as it is.') },
+        { value: 'light', // Its own message id: 'Light' alone is the theme name (light colours); this is the lighter cleanup level.
+        title: t('{level, select, light {Light} other {Light}}', { level: 'light' }), description: t('Silent pauses, clean voice. Adds {replace}.', { replace: lightMs().replace(' ', '\u00a0') }) },
+        { value: 'strong', title: t('Strong'), description: t('Deeper cleanup, larger model. Adds {replace}.', { replace: strongMs().replace(' ', '\u00a0') }) },
     ];
     return (
         <>
-            <div className="sd-opts vv-ns" role="radiogroup" aria-label="Noise suppression">
+            <div className="sd-opts vv-ns" role="radiogroup" aria-label={t('Noise suppression')}>
                 {choices.map(c => (
                     <OptionCard
                         key={c.value}
@@ -79,7 +77,7 @@ export const NoiseSuppressionEngine: React.FC<{
                 ))}
             </div>
             {strongNote && <p className="vv-hint" role="status" data-testid="ns-strong-unavailable">{strongNote}</p>}
-            {!compact && <p className="vv-hint" data-testid="ns-difference">Both send silence while you are not talking. Light cleans the background under your voice. Strong uses a larger noise model and cleans deeper, but others hear you slightly later.</p>}
+            {!compact && <p className="vv-hint" data-testid="ns-difference">{t('Both send silence while you are not talking. Light cleans the background under your voice. Strong uses a larger noise model and cleans deeper, but others hear you slightly later.')}</p>}
         </>
     );
 };

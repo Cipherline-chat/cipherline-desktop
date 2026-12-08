@@ -5,6 +5,7 @@ import { StatusIcon } from '../StatusIcon';
 import { formatShortAgo, type PickerPerson, type PickerSection } from '../../utils/peoplePicker';
 import '../../styles/people-picker.css';
 import { formatFullDateTime } from '../../utils/a11y/timeFormat';
+import { t } from '../../i18n';
 
 /**
  * People picker — the presentational half (rules live in utils/peoplePicker.ts).
@@ -78,7 +79,7 @@ export const PeopleSearchField = React.forwardRef<HTMLInputElement, {
                             type="button"
                             tabIndex={-1}
                             className="pp-chip-x"
-                            aria-label={`Remove ${c.label}`}
+                            aria-label={t('Remove {cLabel}', { cLabel: c.label })}
                             onClick={() => { onRemoveChip(c.id); localRef.current?.focus(); }}
                         >
                             <X size={12} strokeWidth={2.6} />
@@ -111,7 +112,7 @@ export const PeopleSearchField = React.forwardRef<HTMLInputElement, {
                     type="button"
                     tabIndex={-1}
                     className="pp-field-clear"
-                    aria-label="Clear search"
+                    aria-label={t('Clear search')}
                     onClick={(e) => { onQueryChange('', e as unknown as React.ChangeEvent<HTMLInputElement>); localRef.current?.focus(); }}
                 >
                     <X size={14} strokeWidth={2.4} />
@@ -179,7 +180,7 @@ export const PersonRow: React.FC<{
                 <span className="pp-name-line">
                     <span className="pp-name">{person.username}</span>
                     {person.isSelf
-                        ? <span className="pp-you">You</span>
+                        ? <span className="pp-you">{t('You')}</span>
                         : person.discriminator !== null && person.discriminator !== undefined && (
                             <span className="pp-tag">#{padDiscriminator(person.discriminator)}</span>
                         )}
@@ -187,7 +188,7 @@ export const PersonRow: React.FC<{
                 {!plain && <span className={['pp-sub', `pp-sub--${person.status}`].join(' ')}>{person.secondary}</span>}
             </span>
             {/* Screen-reader-only facts the visual design carries in other ways. */}
-            {!plain && <span className="sr-only">{person.hasChat ? ', existing chat' : ', no chat yet'}</span>}
+            {!plain && <span className="sr-only">{(person.hasChat ? t(', existing chat') : t(', no chat yet'))}</span>}
             <span className="pp-end">
                 {actionVisible ? (
                     <button

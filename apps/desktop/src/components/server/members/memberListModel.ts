@@ -10,6 +10,7 @@
 import { Permissions, hasPermission } from '@cipherline/shared';
 import type { RosterMember, RosterRole } from '../../../utils/serverRosterCache';
 import type { UserStatus } from '../../../utils/userStatusModel';
+import * as i18n from '../../../i18n';
 
 // ── Filters ──────────────────────────────────────────────────────────────────
 
@@ -18,11 +19,11 @@ export const NO_ROLE = '__none__';
 
 export type JoinedWindow = '' | '24h' | '7d' | '30d' | '90d' | 'over_1y';
 export const JOINED_WINDOWS: ReadonlyArray<{ id: Exclude<JoinedWindow, ''>; label: string }> = [
-    { id: '24h', label: 'Last 24 hours' },
-    { id: '7d', label: 'Last 7 days' },
-    { id: '30d', label: 'Last 30 days' },
-    { id: '90d', label: 'Last 90 days' },
-    { id: 'over_1y', label: 'Over a year ago' },
+    { id: '24h', get label() { return i18n.t('Last 24 hours'); } },
+    { id: '7d', get label() { return i18n.t('Last 7 days'); } },
+    { id: '30d', get label() { return i18n.t('Last 30 days'); } },
+    { id: '90d', get label() { return i18n.t('Last 90 days'); } },
+    { id: 'over_1y', get label() { return i18n.t('Over a year ago'); } },
 ];
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -30,10 +31,10 @@ const WINDOW_MS: Record<Exclude<JoinedWindow, '' | 'over_1y'>, number> = { '24h'
 
 export type StatusFilter = UserStatus;
 export const STATUS_FILTERS: ReadonlyArray<{ id: StatusFilter; label: string }> = [
-    { id: 'online', label: 'Online' },
-    { id: 'away', label: 'Away' },
-    { id: 'dnd', label: 'Do not disturb' },
-    { id: 'offline', label: 'Offline' },
+    { id: 'online', get label() { return i18n.t('Online'); } },
+    { id: 'away', get label() { return i18n.t('Away'); } },
+    { id: 'dnd', get label() { return i18n.t('Do not disturb'); } },
+    { id: 'offline', get label() { return i18n.t('Offline'); } },
 ];
 
 export interface MemberFilters {
@@ -63,12 +64,12 @@ export const hasAnyFilter = (f: MemberFilters): boolean => activeFilterCount(f) 
 
 export type MemberSort = 'joined_desc' | 'joined_asc' | 'name_asc' | 'name_desc' | 'role_desc' | 'status';
 export const SORTS: ReadonlyArray<{ id: MemberSort; label: string }> = [
-    { id: 'joined_desc', label: 'Newest members' },
-    { id: 'joined_asc', label: 'Oldest members' },
-    { id: 'name_asc', label: 'Name, A to Z' },
-    { id: 'name_desc', label: 'Name, Z to A' },
-    { id: 'role_desc', label: 'Highest role' },
-    { id: 'status', label: 'Online first' },
+    { id: 'joined_desc', get label() { return i18n.t('Newest members'); } },
+    { id: 'joined_asc', get label() { return i18n.t('Oldest members'); } },
+    { id: 'name_asc', get label() { return i18n.t('Name, A to Z'); } },
+    { id: 'name_desc', get label() { return i18n.t('Name, Z to A'); } },
+    { id: 'role_desc', get label() { return i18n.t('Highest role'); } },
+    { id: 'status', get label() { return i18n.t('Online first'); } },
 ];
 export const DEFAULT_SORT: MemberSort = 'joined_desc';
 
@@ -85,7 +86,7 @@ export interface ListContext {
 }
 
 export const displayName = (m: Pick<RosterMember, 'nickname' | 'username' | 'user_id'>): string =>
-    (m.nickname && m.nickname.trim()) || m.username || 'Unknown member';
+    (m.nickname && m.nickname.trim()) || m.username || i18n.t('Unknown member');
 
 export const handleOf = (m: Pick<RosterMember, 'username' | 'discriminator'>): string =>
     m.discriminator != null ? `${m.username}#${String(m.discriminator).padStart(4, '0')}` : m.username;
@@ -329,14 +330,14 @@ export function splitByRank(ids: Iterable<string>, canAct: (id: string) => boole
 export function joinedAgo(joined: number, now: number): string {
     if (!joined) return '—';
     const d = Math.max(0, now - joined);
-    if (d < 60_000) return 'just now';
-    if (d < HOUR) return `${Math.floor(d / 60_000)} min ago`;
-    if (d < DAY) return `${Math.floor(d / HOUR)} h ago`;
+    if (d < 60_000) return i18n.t('just now');
+    if (d < HOUR) return i18n.t('{floor} min ago', { floor: Math.floor(d / 60_000) });
+    if (d < DAY) return i18n.t('{floor} h ago', { floor: Math.floor(d / HOUR) });
     const days = Math.floor(d / DAY);
-    if (days < 45) return days === 1 ? '1 day ago' : `${days} days ago`;
+    if (days < 45) return i18n.t('{days, plural, one {1 day ago} other {# days ago}}', { days });
     const months = Math.floor(days / 30.44);
-    if (months < 12) return `${months} mo ago`;
-    return `${Math.floor(days / 365.25)} yr ago`;
+    if (months < 12) return i18n.t('{months} mo ago', { months });
+    return i18n.t('{floor} yr ago', { floor: Math.floor(days / 365.25) });
 }
 
 /** "38 min left", "5 h left", "3 days left". */

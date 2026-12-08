@@ -7,6 +7,7 @@ import { PERSONAL_EMOJI_LIBRARY_MAX } from '../utils/personalEmoji/token';
 import type { EmojiEntry } from '../utils/personalEmoji/library';
 import { AddEmojiDialog } from './settings/panes/AddEmojiDialog';
 import { addEmojiButtonState } from './emojiPickerTabs';
+import { t } from '../i18n';
 
 /** Above the emoji picker (z-index 9999) and the call overlays that can host it. */
 const DIALOG_OVERLAY_STYLE: React.CSSProperties = { zIndex: 10050 };
@@ -61,7 +62,7 @@ export function useAddMyEmoji(opts: {
                     overlayStyle={DIALOG_OVERLAY_STYLE}
                     onClose={() => { setPending(null); optsRef.current.onSettled?.(); }}
                     onAdded={entry => {
-                        toast.push({ kind: 'success', message: `Added :${entry.name}: to My Emojis.` });
+                        toast.push({ kind: 'success', message: t('Added :{entryName}: to My Emojis.', { entryName: entry.name }) });
                         optsRef.current.onAdded?.(entry);
                     }}
                 />

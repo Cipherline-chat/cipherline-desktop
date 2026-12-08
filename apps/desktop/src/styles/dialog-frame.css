@@ -40,6 +40,8 @@
 /* ── body ── */
 .dlg-body{padding:16px 24px 0;min-height:0;display:flex;flex-direction:column;flex:1;overflow-y:auto;overscroll-behavior:contain}
 .dlg-body--flush{padding-left:0;padding-right:0}
+/* A body that ends in a form control: room for its focus ring, which the body's overflow would otherwise clip along the bottom edge. */
+.dlg-body--fields{padding-bottom:6px}
 
 /* ── inline error ── */
 .dlg-error{
@@ -51,16 +53,19 @@
 }
 
 /* ── footer ── */
+/* The hint sits beside the buttons while it fits on one line; when it does not (a long language, a
+   long hint) the buttons move to their own row, right-aligned, and the hint wraps across the full
+   width instead of being squeezed to a sliver or cut off (i18n 2026-11-29). */
 .dlg-foot{
-  display:flex;align-items:center;gap:14px;flex:none;
+  display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;flex:none;
   margin-top:14px;padding:14px 20px 16px 24px;
   border-top:1px solid var(--cl-border, var(--cl-border));
   background:rgb(var(--cl-sink-rgb) / .45);
 }
 .dlg-foot-hint{
-  flex:1;min-width:0;display:flex;align-items:center;gap:7px;
-  font-size:12.5px;font-weight:700;color:var(--cl-faint, var(--cl-faint));
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:7px;
+  font-size:12.5px;font-weight:700;line-height:1.4;color:var(--cl-faint, var(--cl-faint));
+  overflow-wrap:break-word;
 }
 .dlg-foot-hint svg{flex:none}
 .dlg-foot-hint .dlg-hint-strong{color:var(--cl-text, var(--cl-text))}
@@ -72,7 +77,7 @@
   border-bottom-width:2px;color:var(--cl-muted, #A9B4D6);
   background:rgb(var(--cl-bright-rgb) / .04);
 }
-.dlg-foot-actions{display:flex;align-items:center;gap:10px;flex:none}
+.dlg-foot-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:10px;flex:0 1 auto;max-width:100%;margin-left:auto}
 /* A quiet text-style action on the footer's left (e.g. "Start a group chat"):
    reads as a link, not a button, so it never competes with the primary. */
 .dlg-foot-link{

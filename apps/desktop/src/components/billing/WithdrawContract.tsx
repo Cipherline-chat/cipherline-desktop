@@ -17,6 +17,7 @@ import axios from 'axios';
 import { apiErrorMessage, formatBillingDateOr, formatMoney } from '@cipherline/shared';
 import { ClButton } from '../cl';
 import { API_BASE } from '../../constants';
+import { t } from '../../i18n';
 
 export interface WithdrawContractProps {
     /** ISO end of the withdrawal period, from billing status. */
@@ -47,7 +48,7 @@ export const WithdrawContract: React.FC<WithdrawContractProps> = ({ until, token
                 : 'Done. Your subscription has ended. We have emailed you a confirmation.');
             onWithdrawn();
         } catch (err) {
-            setError(apiErrorMessage(err, 'Could not withdraw right now. Please try again, or email hello@cipherline.chat.'));
+            setError(apiErrorMessage(err, t('Could not withdraw right now. Please try again, or email hello@cipherline.chat.')));
         } finally {
             setBusy(false);
         }
@@ -59,27 +60,20 @@ export const WithdrawContract: React.FC<WithdrawContractProps> = ({ until, token
     return (
         <div className="mt-3" data-testid="withdraw-contract">
             <p className="text-[12.5px] text-cl-muted mb-2">
-                You can withdraw from this subscription until {untilLabel} without giving a reason.
-                You pay only for the days you had Pro; we refund the rest.
-            </p>
+                {t('You can withdraw from this subscription until {untilLabel} without giving a reason. You pay only for the days you had Pro; we refund the rest.', { untilLabel })}</p>
             {!armed ? (
                 <ClButton type="button" variant="ghost" size="sm" onClick={() => { setArmed(true); setError(null); }}>
-                    Withdraw from contract
-                </ClButton>
+                    {t('Withdraw from contract')}</ClButton>
             ) : (
                 <div className="rounded-2xl p-3" style={{ background: 'var(--cl-surface)' }} data-testid="withdraw-confirm">
                     <p className="text-[13px] text-cl-text mb-2.5">
-                        Withdraw now? Pro ends immediately and we refund the unused part of your payment to the card you paid with.
-                        Your account, messages and the free plan are not affected.
-                    </p>
+                        {t('Withdraw now? Pro ends immediately and we refund the unused part of your payment to the card you paid with. Your account, messages and the free plan are not affected.')}</p>
                     {error && <p className="text-[12.5px] mb-2" style={{ color: 'var(--cl-danger-text)' }} role="alert">{error}</p>}
                     <div className="flex gap-2 flex-wrap">
                         <ClButton type="button" variant="primary" size="sm" onClick={() => { void withdraw(); }} loading={busy}>
-                            Withdraw and refund
-                        </ClButton>
+                            {t('Withdraw and refund')}</ClButton>
                         <ClButton type="button" variant="ghost" size="sm" onClick={() => setArmed(false)} disabled={busy}>
-                            Keep Pro
-                        </ClButton>
+                            {t('Keep Pro')}</ClButton>
                     </div>
                 </div>
             )}

@@ -1,6 +1,7 @@
 import { ArrowRight, ArrowUpCircle, ExternalLink, ShieldCheck } from 'lucide-react';
 import { ClButton, ClProgress } from './cl';
 import { ClientBlockScreen } from './ClientBlockScreen';
+import { msg, t, tDynamic } from '../i18n';
 
 /**
  * "Update required" — presentational. UpgradeRequiredOverlay owns the wiring
@@ -33,7 +34,7 @@ export interface UpdateRequiredScreenProps {
 }
 
 /** Shown when the update signature checker (win-helper.exe) is missing or blocked: the update was NOT applied (see updater-state.ts). */
-export const HELPER_BLOCKED_LINE = 'Cipherline couldn’t verify this update because part of the app (win-helper.exe) was blocked or is missing — often by security software. Allow Cipherline in your security software, or reinstall from cipherline.chat/download.';
+export const HELPER_BLOCKED_LINE = msg('Cipherline couldn’t verify this update because part of the app (win-helper.exe) was blocked or is missing — often by security software. Allow Cipherline in your security software, or reinstall from cipherline.chat/download.');
 
 interface Primary { label: string; disabled?: boolean }
 
@@ -53,7 +54,7 @@ function describe(p: UpdateRequiredScreenProps): { line: string; error?: boolean
                 return { line: 'The update wasn’t installed because the password prompt was cancelled.', error: true, primary: { label: 'Try again' } };
             }
             if (u.cause === 'helper') {
-                return { line: HELPER_BLOCKED_LINE, error: true, primary: { label: 'Try again' } };
+                return { line: tDynamic(HELPER_BLOCKED_LINE), error: true, primary: { label: 'Try again' } };
             }
             return {
                 line: u.stage === 'verify'
@@ -82,7 +83,7 @@ function describe(p: UpdateRequiredScreenProps): { line: string; error?: boolean
                 case 'none-found': return { line: 'The new version isn’t available here yet — it may still be rolling out. We’ll keep checking.', primary: { label: 'Check again' } };
                 case 'no-updater': return { line: 'This copy of Cipherline can’t update itself. Get the latest version from our website.', primary: { label: 'Download Cipherline' } };
                 case 'error': return { line: 'Couldn’t reach the update server. Check your connection and try again.', error: true, primary: { label: 'Try again' } };
-                default: return { line: 'Updating takes about a minute.', primary: { label: 'Update now' } };
+                default: return { line: t('Updating takes about a minute.'), primary: { label: t('Update now') } };
             }
     }
 }
@@ -94,17 +95,15 @@ export function UpdateRequiredScreen(props: UpdateRequiredScreenProps) {
             <div className="cb-emblem" aria-hidden>
                 <div className="cb-emblem-core"><ArrowUpCircle size={32} strokeWidth={2.2} /></div>
             </div>
-            <div className="cb-eyebrow">Update required</div>
-            <h1 id="cb-update-title" className="cb-title">Time for a quick update</h1>
+            <div className="cb-eyebrow">{t('Update required')}</div>
+            <h1 id="cb-update-title" className="cb-title">{t('Time for a quick update')}</h1>
             <p id="cb-update-body" className="cb-body">
-                This version of Cipherline can’t connect anymore — a newer one is required to keep you safe.
-                Your messages and keys stay on this device.
-            </p>
+                {t('This version of Cipherline can’t connect anymore — a newer one is required to keep you safe. Your messages and keys stay on this device.')}</p>
 
             <div className="cb-versions">
-                <div className="cb-chip"><small>Installed</small><b>{props.currentVersion}</b></div>
+                <div className="cb-chip"><small>{t('Installed')}</small><b>{props.currentVersion}</b></div>
                 <ArrowRight className="cb-arrow" size={18} aria-hidden />
-                <div className="cb-chip is-target"><small>Required</small><b>{props.requiredVersion ? `${props.requiredVersion}+` : 'Latest'}</b></div>
+                <div className="cb-chip is-target"><small>{t('Required')}</small><b>{(props.requiredVersion ? t('{requiredVersion}+', { requiredVersion: props.requiredVersion }) : t('Latest'))}</b></div>
             </div>
 
             <div className="cb-status" aria-live="polite">
@@ -128,13 +127,12 @@ export function UpdateRequiredScreen(props: UpdateRequiredScreenProps) {
                     {d.primary.label}
                 </ClButton>
                 <button type="button" className="cb-link" onClick={props.onOpenWebsite}>
-                    Having trouble? Download from cipherline.chat <ExternalLink size={12} aria-hidden />
+                    {t('Having trouble? Download from cipherline.chat')}{' '}<ExternalLink size={12} aria-hidden />
                 </button>
             </div>
             <div className="cb-foot">
                 <ShieldCheck size={13} aria-hidden />
-                Updates are signed by Cipherline and verified before they install.
-            </div>
+                {t('Updates are signed by Cipherline and verified before they install.')}</div>
         </ClientBlockScreen>
     );
 }

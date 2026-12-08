@@ -33,6 +33,7 @@ import {
     type LevelUpMotion, type LevelUpVariant, type LevelUnlock,
 } from '../../utils/levelUp';
 import '../../styles/level-up.css';
+import * as i18n from '../../i18n';
 
 
 /** Deterministic pseudo-random (no Math.random at render). */
@@ -287,7 +288,7 @@ export const LevelUpCelebration: React.FC<LevelUpCelebrationProps> = ({ level, f
 
                 {unlocks.length > 0 && (
                     <div className="lvu-unlocks">
-                        <div className="lvu-unlocks-h">Unlocked</div>
+                        <div className="lvu-unlocks-h">{i18n.t('Unlocked')}</div>
                         <ul className="lvu-chips">
                             {unlocks.map((u, i) => (
                                 <li key={`${u.kind}:${u.id}:${i}`} className="lvu-chip" style={{ ['--i' as string]: i }}>
@@ -303,7 +304,7 @@ export const LevelUpCelebration: React.FC<LevelUpCelebrationProps> = ({ level, f
                         <ul className="lvu-chips">
                             <li className="lvu-chip lvu-chip--next" style={{ ['--i' as string]: 0 }}>
                                 <span className="lvu-chip-ico"><Lock size={16} strokeWidth={2.2} /></span>
-                                <span className="lvu-chip-txt"><b>Level {next.at} unlocks {joinLabels(next.labels)}</b><small>Everything to unlock is in Settings, Profile</small></span>
+                                <span className="lvu-chip-txt"><b>{i18n.t('Level {at} unlocks {joinLabels}', { at: next.at, joinLabels: joinLabels(next.labels) })}</b><small>{i18n.t('Everything to unlock is in Settings, Profile')}</small></span>
                             </li>
                         </ul>
                     </div>
@@ -317,8 +318,7 @@ export const LevelUpCelebration: React.FC<LevelUpCelebrationProps> = ({ level, f
                     tabIndex={phase === 'rest' ? 0 : -1}
                     onClick={(e) => { e.stopPropagation(); close(); }}
                 >
-                    Continue
-                </button>
+                    {i18n.t('Continue')}</button>
             </div>
         </div>
     );

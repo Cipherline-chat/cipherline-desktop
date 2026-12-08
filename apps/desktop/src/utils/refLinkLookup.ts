@@ -12,6 +12,7 @@
 
 // Same shape as the server (^[A-Fa-f0-9]{8}$) and signupAttribution.normalizeReferralCode;
 // duplicated so this pure module doesn't drag axios/secureLocalStore into unit tests.
+import { t } from '../i18n';
 function normalizeReferralCode(raw: unknown): string | null {
     if (typeof raw !== 'string') return null;
     const up = raw.trim().toUpperCase();
@@ -32,9 +33,9 @@ export type RefLinkOutcome =
     | { kind: 'error' };
 
 export const REF_LINK_TOASTS = {
-    self: { kind: 'info' as const, title: 'That’s your own code', message: 'Share it with a friend so they can add you.' },
-    not_found: { kind: 'warning' as const, title: 'Link not recognised', message: 'That link doesn’t match an account.' },
-    error: { kind: 'error' as const, title: 'Couldn’t look that up', message: 'Check your connection and try the link again.' },
+    self: { kind: 'info' as const, get title() { return t('That’s your own code'); }, get message() { return t('Share it with a friend so they can add you.'); } },
+    not_found: { kind: 'warning' as const, get title() { return t('Link not recognised'); }, get message() { return t('That link doesn’t match an account.'); } },
+    error: { kind: 'error' as const, get title() { return t('Couldn’t look that up'); }, get message() { return t('Check your connection and try the link again.'); } },
 };
 
 function isLookupResponse(d: unknown): d is RefLinkLookupResponse {

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Keys } from '../../mascot/Keys';
 import '../../../styles/moment-first-server.css';
+import { t } from '../../../i18n';
 
 /**
  * "Your first server. Population: 1." — you create your first server.
@@ -18,7 +19,7 @@ export const FirstServerMoment: React.FC = () => (
     <div className="mo-fs mo-view" aria-hidden="true">
         <div className="mo-anchor">
             <span className="mo-notice" />
-            <div className="mo-fs-cap">Your first server.</div>
+            <div className="mo-fs-cap">{t('Your first server.')}</div>
             <div className="mo-fs-scene">
                 <div className="mo-fs-island">
                     <svg viewBox="0 0 260 96" width="260" height="96">
@@ -54,7 +55,7 @@ export const FirstServerMoment: React.FC = () => (
                     <span className="mo-fs-tally" />
                 </div>
             </div>
-            <div className="mo-pill mo-fs-pill" data-read>Population: 1.</div>
+            <div className="mo-pill mo-fs-pill" data-read>{t('Population: 1.')}</div>
         </div>
     </div>
 );

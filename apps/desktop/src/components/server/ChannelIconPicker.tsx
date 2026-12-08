@@ -51,6 +51,7 @@ import {
     // Chevron for dropdown trigger
     ChevronDown,
 } from 'lucide-react';
+import * as i18n from '../../i18n';
 
 const ALL_ICONS: Record<string, React.ComponentType<{ size?: number | string; className?: string; strokeWidth?: number }>> = {
     // Communication
@@ -95,17 +96,17 @@ type IconKey = keyof typeof ALL_ICONS;
 export const CHANNEL_ICON_STORED_NAMES: string[] = Object.keys(ALL_ICONS).map(k => STORED_NAME_FOR[k] ?? k);
 
 const GROUPED: { label: string; keys: IconKey[] }[] = [
-    { label: 'Communication', keys: ['Hash', 'MessageSquare', 'MessagesSquare', 'Megaphone', 'Mail', 'AtSign', 'MessageCircle', 'Phone', 'Send', 'Reply'] },
-    { label: 'Voice / Video',  keys: ['Volume2', 'Mic', 'Video', 'Headphones', 'Radio', 'PhoneCall', 'Podcast', 'Voicemail'] },
-    { label: 'Content',        keys: ['ImageIcon', 'Film', 'Music', 'Code', 'FileText', 'Newspaper', 'BookOpen', 'Camera', 'Book', 'Library', 'FileVideo', 'FileAudio'] },
-    { label: 'Activity',       keys: ['Gamepad2', 'Trophy', 'Sparkles', 'Zap', 'Heart', 'Star', 'Flame', 'Coffee', 'Rocket', 'PartyPopper', 'Gift', 'Dumbbell'] },
-    { label: 'Tooling',        keys: ['Wrench', 'Cog', 'Hammer', 'Cpu', 'Terminal', 'Database', 'Server', 'GitBranch', 'Bug', 'Package'] },
-    { label: 'Organisation',   keys: ['Pin', 'Lock', 'Globe', 'Bell', 'Bookmark', 'Tag', 'FolderOpen', 'Archive', 'Flag', 'ClipboardList'] },
-    { label: 'People',         keys: ['Users', 'UserPlus', 'Smile', 'ThumbsUp', 'Crown', 'GraduationCap', 'Handshake', 'BadgeHelp'] },
-    { label: 'Creative',       keys: ['Pen', 'Brush', 'Palette', 'Scissors', 'Aperture', 'Wand2', 'PaintBucket'] },
-    { label: 'Business',       keys: ['BarChart2', 'PieChart', 'TrendingUp', 'DollarSign', 'ShoppingCart', 'ShoppingBag', 'Target', 'Award'] },
-    { label: 'Nature',         keys: ['Leaf', 'Sun', 'Moon', 'Cloud', 'Snowflake', 'Wind', 'TreePine', 'Flower2'] },
-    { label: 'Misc',           keys: ['Lightbulb', 'MapPin', 'Briefcase', 'Calendar', 'Swords'] },
+    { get label() { return i18n.t('Communication'); }, keys: ['Hash', 'MessageSquare', 'MessagesSquare', 'Megaphone', 'Mail', 'AtSign', 'MessageCircle', 'Phone', 'Send', 'Reply'] },
+    { get label() { return i18n.t('Voice / Video'); },  keys: ['Volume2', 'Mic', 'Video', 'Headphones', 'Radio', 'PhoneCall', 'Podcast', 'Voicemail'] },
+    { get label() { return i18n.t('Content'); },        keys: ['ImageIcon', 'Film', 'Music', 'Code', 'FileText', 'Newspaper', 'BookOpen', 'Camera', 'Book', 'Library', 'FileVideo', 'FileAudio'] },
+    { get label() { return i18n.t('Activity'); },       keys: ['Gamepad2', 'Trophy', 'Sparkles', 'Zap', 'Heart', 'Star', 'Flame', 'Coffee', 'Rocket', 'PartyPopper', 'Gift', 'Dumbbell'] },
+    { get label() { return i18n.t('Tooling'); },        keys: ['Wrench', 'Cog', 'Hammer', 'Cpu', 'Terminal', 'Database', 'Server', 'GitBranch', 'Bug', 'Package'] },
+    { get label() { return i18n.t('Organisation'); },   keys: ['Pin', 'Lock', 'Globe', 'Bell', 'Bookmark', 'Tag', 'FolderOpen', 'Archive', 'Flag', 'ClipboardList'] },
+    { get label() { return i18n.t('People'); },         keys: ['Users', 'UserPlus', 'Smile', 'ThumbsUp', 'Crown', 'GraduationCap', 'Handshake', 'BadgeHelp'] },
+    { get label() { return i18n.t('Creative'); },       keys: ['Pen', 'Brush', 'Palette', 'Scissors', 'Aperture', 'Wand2', 'PaintBucket'] },
+    { get label() { return i18n.t('Business'); },       keys: ['BarChart2', 'PieChart', 'TrendingUp', 'DollarSign', 'ShoppingCart', 'ShoppingBag', 'Target', 'Award'] },
+    { get label() { return i18n.t('Nature'); },         keys: ['Leaf', 'Sun', 'Moon', 'Cloud', 'Snowflake', 'Wind', 'TreePine', 'Flower2'] },
+    { get label() { return i18n.t('Misc'); },           keys: ['Lightbulb', 'MapPin', 'Briefcase', 'Calendar', 'Swords'] },
 ];
 
 /** Resolve a stored icon-name → its render component (or undefined if not in the allowlist). */
@@ -145,22 +146,21 @@ const PickerContent: React.FC<PickerContentProps> = ({ value, onChange }) => {
                 <ClInput
                     value={search}
                     onChange={e => setSearch(e.target.value)}
-                    placeholder="Search icons…"
+                    placeholder={i18n.t('Search icons…')}
                     className="flex-1"
                 />
                 <ClButton
                     variant={!value ? 'primary' : 'ghost'}
                     size="sm"
                     onClick={() => onChange(null)}
-                    tooltip="Use default icon"
+                    tooltip={i18n.t('Use default icon')}
                     active={!value}
                 >
-                    Default
-                </ClButton>
+                    {i18n.t('Default')}</ClButton>
             </div>
             <div className="max-h-52 overflow-y-auto custom-scrollbar pr-0.5">
                 {filteredGroups.length === 0 && (
-                    <p className="text-[11px] text-cl-faint italic px-1 py-3 text-center">No icons match that search.</p>
+                    <p className="text-[11px] text-cl-faint italic px-1 py-3 text-center">{i18n.t('No icons match that search.')}</p>
                 )}
                 {filteredGroups.map((g, gi) => (
                     <div key={g.label}>
@@ -311,7 +311,7 @@ export const ChannelIconDropdown: React.FC<DropdownPickerProps> = ({ value, onCh
                     variant={open ? 'primary' : 'ghost'}
                     active={open}
                     onClick={() => open ? setOpen(false) : openDropdown()}
-                    tooltip="Change channel icon"
+                    tooltip={i18n.t('Change channel icon')}
                     className={triggerClassName ? `!flex !items-center !gap-1 ${triggerClassName}` : undefined}
                 >
                     {(fallbackIcon && !value) ? fallbackIcon : <ChannelIconRenderer name={value} size={17} />}

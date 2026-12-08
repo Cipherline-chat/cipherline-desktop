@@ -15,6 +15,7 @@
 import { DAY_MS, parseCreatedAt } from './firstWeekNudges';
 import { MESSAGE_RETENTION_LABELS, type MessageRetention } from '../hooks/useRetentionPolicy';
 import { isTextLikeMessageType } from './messageMenuGating';
+import { t } from '../i18n';
 
 /**
  * How long after account creation the coach mark may still appear. Longer than
@@ -99,11 +100,11 @@ export interface CoachCopy {
 export function saveCoachCopy(retention: MessageRetention): CoachCopy {
     const after = (MESSAGE_RETENTION_LABELS[retention] ?? '').toLowerCase();
     return {
-        title: 'Keep what matters',
+        title: t('Keep what matters'),
         body: after
-            ? `Messages in this chat delete themselves after ${after}. Save the ones you want to keep and they stay.`
-            : 'Messages in this chat delete themselves after a while. Save the ones you want to keep and they stay.',
-        hint: 'Hover a message to see when it expires, tap the message to save it.',
+            ? t('Messages in this chat delete themselves after {after}. Save the ones you want to keep and they stay.', { after })
+            : t('Messages in this chat delete themselves after a while. Save the ones you want to keep and they stay.'),
+        hint: t('Hover a message to see when it expires, tap the message to save it.'),
         save: 'Save this message',
         dismiss: 'Got it',
     };

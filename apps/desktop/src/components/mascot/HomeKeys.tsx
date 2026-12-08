@@ -30,6 +30,7 @@ import { PlayBack, PlayOn, PlayFront } from './KeysPlayFx';
 import '../../styles/home-keys.css';
 import '../../styles/home-keys-mirror.css';
 import '../../styles/home-keys-play.css';
+import * as i18n from '../../i18n';
 
 export type { HomeKeysMirror };
 
@@ -144,7 +145,7 @@ const GEAR_SEL: Record<GearTarget, string> = {
     pile: '.hkg-pile', callb: '.hkg-callb', nosig: '.hkg-nosig > svg', zzz: '.hkg-zzz', ringlight: '.hkg-ring > svg',
     frame: '.hkg-frame > svg',
 };
-const BASE_LABEL = 'Keys, the Cipherline mascot';
+const BASE_LABEL = i18n.msg('Keys, the Cipherline mascot');
 /** Nobody is looking: hidden, resting, or Settings covers Home. */
 const unseen = () =>
     typeof document !== 'undefined' && (document.hidden || !isMotionActive()
@@ -906,7 +907,7 @@ export const HomeKeys: React.FC<HomeKeysProps> = ({ userId, signal, speech, live
 
     const eyes = show && eyesOn ? SHOWS[show].eyes : null;
     const bubble = line ?? (speech ? { text: speech } : null);
-    const label = [BASE_LABEL, scene.doing, shiny ? 'in a rare color' : ''].filter(Boolean).join(', ');
+    const label = [i18n.tDynamic(BASE_LABEL), scene.doing, shiny ? 'in a rare color' : ''].filter(Boolean).join(', ');
     const heldFace: KeysFace | null = face ?? (playFace === 'oneEye' ? 'blank' : playFace) ?? view.face;
 
     return (

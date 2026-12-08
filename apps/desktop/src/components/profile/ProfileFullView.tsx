@@ -37,6 +37,7 @@ import type { ProfileCardData, ProfileFullTab } from './profileCardData';
 import '../../styles/profile-card.css';
 import '../../styles/profile-v3.css';
 import '../../styles/profile-motion.css';
+import * as i18n from '../../i18n';
 
 /**
  * The FULL profile: a large modal with everything. Opened from the preview
@@ -98,7 +99,7 @@ export interface ProfileFullViewProps {
 }
 
 const TAB_LABEL: Record<ProfileFullTab, string> = {
-    overview: 'Overview', achievements: 'Achievements', friends: 'Mutual friends', servers: 'Mutual servers', integrations: 'Integrations',
+    get overview() { return i18n.t('Overview'); }, get achievements() { return i18n.t('Achievements'); }, get friends() { return i18n.t('Mutual friends'); }, get servers() { return i18n.t('Mutual servers'); }, get integrations() { return i18n.t('Integrations'); },
 };
 
 const hasExtras = (p: PublicProfile | null): boolean => {
@@ -255,7 +256,7 @@ export const ProfileFullView: React.FC<ProfileFullViewProps> = ({
                                 height={176} fadeToColor={surface?.from ?? PROFILE_CARD_BG} bypassFriendGate animate
                             />
                         </div>
-                        <button type="button" className="pfp-close" aria-label="Close profile" onClick={(e) => { e.stopPropagation(); onClose(); }} data-testid="profile-full-close">
+                        <button type="button" className="pfp-close" aria-label={i18n.t('Close profile')} onClick={(e) => { e.stopPropagation(); onClose(); }} data-testid="profile-full-close">
                             <X size={18} aria-hidden="true" />
                         </button>
                         <div className="pfp-idrow">
@@ -263,7 +264,7 @@ export const ProfileFullView: React.FC<ProfileFullViewProps> = ({
                                 <AvatarDecoration decoration={data?.decoration} block tint={tint} options={data?.decorationOptions}>
                                     <button
                                         type="button" className="pfp-avatar-btn" data-zoom={onAvatarClick ? 'true' : undefined}
-                                        tabIndex={onAvatarClick ? 0 : -1} aria-label={onAvatarClick ? `View ${data?.name || 'avatar'} full size` : `${data?.name || 'User'} avatar`}
+                                        tabIndex={onAvatarClick ? 0 : -1} aria-label={onAvatarClick ? i18n.t('View {count} full size', { count: data?.name || 'avatar' }) : i18n.t('{count} avatar', { count: data?.name || 'User' })}
                                         onClick={(e) => { e.stopPropagation(); onAvatarClick?.(); }}
                                     >
                                         <EncryptedAvatar attachmentId={avatarId} userId={userId} token={token} className="w-full h-full" fallbackSize={48} disableClickProfile bypassFriendGate animate />
@@ -273,16 +274,16 @@ export const ProfileFullView: React.FC<ProfileFullViewProps> = ({
                             </div>
                             <div className="pfp-ident">
                                 <h2 className="pfp-name" id={`${ids}-name`}>
-                                    {data?.name ?? (loading ? '' : fallbackName || 'Profile')}
+                                    {data?.name ?? (loading ? '' : fallbackName || i18n.t('Profile'))}
                                     {data && data.discriminator !== null && data.discriminator !== undefined && (
-                                        <span className="ppo-tag" aria-label={`tag ${padDiscriminator(data.discriminator)}`}>#{padDiscriminator(data.discriminator)}</span>
+                                        <span className="ppo-tag" aria-label={i18n.t('tag {discriminator}', { discriminator: padDiscriminator(data.discriminator) })}>#{padDiscriminator(data.discriminator)}</span>
                                     )}
                                 </h2>
                                 {data && (
                                     <ProfileBadgeStrip
                                         className="pfp-badges" badges={data.badges} isPro={data.isPro} proSince={data.proSince} level={data.level}
                                         onLevel={openLevel}
-                                        steam={data.steam ? { label: data.steam.personaName ?? 'Steam account', onOpen: () => setTab(tabs.includes('integrations') ? 'integrations' : 'overview') } : null}
+                                        steam={data.steam ? { label: data.steam.personaName ?? i18n.t('Steam account'), onOpen: () => setTab(tabs.includes('integrations') ? 'integrations' : 'overview') } : null}
                                     />
                                 )}
                                 {presence && <div className="pfp-presence">{presence}</div>}
@@ -295,22 +296,22 @@ export const ProfileFullView: React.FC<ProfileFullViewProps> = ({
 
                     {!data ? (
                         loading ? (
-                            <div className="pfp-loading animate-pulse" role="status" aria-label="Loading profile"><i /><i /><i /></div>
+                            <div className="pfp-loading animate-pulse" role="status" aria-label={i18n.t('Loading profile')}><i /><i /><i /></div>
                         ) : (
                             <div className="pcd-error" role="alert">
                                 {activities.length > 0 && (
                                     <section className="pfp-panel-card" data-testid="pfp-unavailable-activity">
-                                        <h3 className="pcd-sec-title">Right now</h3>
+                                        <h3 className="pcd-sec-title">{i18n.t('Right now')}</h3>
                                         <ProfileActivityRow activities={activities} variant="full" />
                                     </section>
                                 )}
-                                <p>{error || 'Could not load profile.'}</p>
-                                {onRetry && <button type="button" className="pcd-link-btn" onClick={(e) => { e.stopPropagation(); onRetry(); }}>Try again</button>}
+                                <p>{error || i18n.t('Could not load profile.')}</p>
+                                {onRetry && <button type="button" className="pcd-link-btn" onClick={(e) => { e.stopPropagation(); onRetry(); }}>{i18n.t('Try again')}</button>}
                             </div>
                         )
                     ) : (
                         <>
-                            <div ref={tabsRef} className="pfp-tabs" role="tablist" aria-label="Profile sections" onKeyDown={onTabKey}>
+                            <div ref={tabsRef} className="pfp-tabs" role="tablist" aria-label={i18n.t('Profile sections')} onKeyDown={onTabKey}>
                                 {tabs.map((t) => (
                                     <button
                                         key={t} type="button" role="tab" id={`${ids}-tab-${t}`} aria-selected={tab === t} aria-controls={`${ids}-panel`}
@@ -329,32 +330,32 @@ export const ProfileFullView: React.FC<ProfileFullViewProps> = ({
                                         <div className="pfp-main">
                                             {data.bio && data.bio.trim() ? (
                                                 <section className="pfp-about">
-                                                    <h3 className="pcd-sec-title">About me {data.bioFriendsOnly && <FriendsOnlyLock className="pcd-lock" />}</h3>
+                                                    <h3 className="pcd-sec-title">{i18n.t('About me')}{' '}{data.bioFriendsOnly && <FriendsOnlyLock className="pcd-lock" />}</h3>
                                                     <p className="pfp-bio" data-testid="profile-bio">{data.bio}</p>
                                                 </section>
                                             ) : null}
                                             {sections.map(sectionNode)}
                                             {!data.bio?.trim() && sections.length === 0 && (
-                                                <p className="pfp-empty">{isSelf ? 'Your showcase is empty. Add games, links and achievements in Settings > Profile.' : 'Nothing in this showcase yet.'}</p>
+                                                <p className="pfp-empty">{(isSelf ? i18n.t('Your showcase is empty. Add games, links and achievements in Settings > Profile.') : i18n.t('Nothing in this showcase yet.'))}</p>
                                             )}
                                         </div>
-                                        <aside className="pfp-rail" aria-label="Details">
+                                        <aside className="pfp-rail" aria-label={i18n.t('Details')}>
                                             {activities.length > 0 && (
                                                 <section className="pfp-panel-card">
-                                                    <h3 className="pcd-sec-title">Right now</h3>
+                                                    <h3 className="pcd-sec-title">{i18n.t('Right now')}</h3>
                                                     <ProfileActivityRow activities={activities} variant="full" />
                                                 </section>
                                             )}
                                             {hasFacts && (
                                                 <section className="pfp-panel-card">
-                                                    <ul className="pfp-facts" aria-label="About">
+                                                    <ul className="pfp-facts" aria-label={i18n.t('About')}>
                                                         {localTime && (
                                                             <li data-field="local_time"><Clock size={14} aria-hidden="true" /><span><LocalTimeText timeZone={data.timeZone!} /></span>
                                                                 {data.localTimeFriendsOnly && <FriendsOnlyLock className="pcd-lock" />}</li>
                                                         )}
-                                                        {friendsSince && <li data-testid="friends-since"><Handshake size={14} aria-hidden="true" /><span>Friends since {friendsSince}</span></li>}
-                                                        {anniversary > 0 && <li className="pcd-anniv"><PartyPopper size={14} aria-hidden="true" /><span>{anniversary === 1 ? 'One year' : `${anniversary} years`} of friendship today</span></li>}
-                                                        {ownHighFives > 0 && <li><Hand size={14} aria-hidden="true" /><span>{ownHighFives} high-five{ownHighFives === 1 ? '' : 's'} received</span></li>}
+                                                        {friendsSince && <li data-testid="friends-since"><Handshake size={14} aria-hidden="true" /><span>{i18n.t('Friends since {friendsSince}', { friendsSince })}</span></li>}
+                                                        {anniversary > 0 && <li className="pcd-anniv"><PartyPopper size={14} aria-hidden="true" /><span>{i18n.t('{anniversary, plural, one {One year of friendship today} other {# years of friendship today}}', { anniversary })}</span></li>}
+                                                        {ownHighFives > 0 && <li><Hand size={14} aria-hidden="true" /><span>{i18n.t('{ownHighFives, plural, one {# high-five received} other {# high-fives received}}', { ownHighFives })}</span></li>}
                                                     </ul>
                                                 </section>
                                             )}
@@ -379,7 +380,7 @@ export const ProfileFullView: React.FC<ProfileFullViewProps> = ({
                                         <MutualsPanel idBase={`${ids}-m`} kind={tab} mutuals={mutuals} token={token} embedded
                                             onOpenUser={onOpenUser} onOpenServer={onOpenServer} renderServerIcon={renderServerIcon} />
                                     ) : (
-                                        <p className="pfp-empty">{!mutuals ? 'Loading…' : tab === 'friends' ? 'No mutual friends yet.' : 'No servers in common yet.'}</p>
+                                        <p className="pfp-empty">{!mutuals ? i18n.t('Loading…') : tab === 'friends' ? i18n.t('No mutual friends yet.') : i18n.t('No servers in common yet.')}</p>
                                     )
                                 )}
                                 {tab === 'integrations' && (

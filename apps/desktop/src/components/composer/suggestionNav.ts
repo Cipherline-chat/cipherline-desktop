@@ -1,4 +1,5 @@
 import type { ServerInfo } from '../../hooks/useServers';
+import { t } from '../../i18n';
 
 /**
  * Shared ↑/↓ wrap-around math for the composer's autocomplete menus
@@ -27,6 +28,6 @@ export function nextSuggestionIndex(current: number, length: number, direction: 
  * so it stays correct if that ever changes.
  */
 export function resolveCustomEmojiHint(serverId: string | null | undefined, servers: Pick<ServerInfo, 'server_id' | 'name'>[]): string {
-    if (!serverId) return 'Custom';
-    return servers.find(s => s.server_id === serverId)?.name ?? 'Custom';
+    if (!serverId) return t('Custom');
+    return servers.find(s => s.server_id === serverId)?.name ?? t('Custom');
 }

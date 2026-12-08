@@ -10,6 +10,7 @@
  */
 import { PARSE_TIMEOUT_MS, type InflateLimits } from './documentPreview';
 import type { DocumentPreviewRequest, DocumentPreviewResponse } from '../workers/documentPreview.worker';
+import { t } from '../i18n';
 
 export type DocumentPreviewResult =
     | DocumentPreviewResponse
@@ -58,11 +59,11 @@ export async function parseDocumentPreview(
             try { worker.terminate(); } catch { /* already gone */ }
             resolve(r);
         };
-        const timer = setTimeout(() => finish({ ok: false, reason: 'timeout', message: `no answer in ${timeoutMs} ms` }), timeoutMs);
+        const timer = setTimeout(() => finish({ ok: false, reason: 'timeout', message: t('no answer in {timeoutMs} ms', { timeoutMs }) }), timeoutMs);
         worker.onmessage = e => finish(e.data);
         worker.onerror = e => {
             e?.preventDefault?.();
-            finish({ ok: false, reason: 'unavailable', message: e?.message ?? 'worker error' });
+            finish({ ok: false, reason: 'unavailable', message: e?.message ?? t('worker error') });
         };
         try {
             // Transfer, not copy: the buffer is not used on this side again.

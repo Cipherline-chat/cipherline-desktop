@@ -3,6 +3,7 @@
  * auditModel.test.ts. docs/design/moderation-ux/SPEC.md section 4.
  */
 import type { AuditEntryLike } from '../auditLog';
+import * as i18n from '../../../i18n';
 
 /** One entry as `GET servers/:sid/audit_log` returns it. */
 export interface AuditRow extends AuditEntryLike {
@@ -95,20 +96,20 @@ export interface FilterLookup {
     channelLabel: (id: string) => string;
 }
 
-const RANGE_LABEL: Record<AuditRange, string> = { today: 'Today', '7d': 'Last 7 days', '30d': 'Last 30 days', '90d': 'Last 90 days', custom: 'Pick dates' };
+const RANGE_LABEL: Record<AuditRange, string> = { get today() { return i18n.t('Today'); }, get '7d'() { return i18n.t('Last 7 days'); }, get '30d'() { return i18n.t('Last 30 days'); }, get '90d'() { return i18n.t('Last 90 days'); }, get custom() { return i18n.t('Pick dates'); } };
 export const rangeLabel = (s: AuditFilterState): string =>
-    s.range === 'custom' ? `${s.from ?? '…'} to ${s.to ?? 'today'}` : RANGE_LABEL[s.range];
+    s.range === 'custom' ? i18n.t('{value} to {value2}', { value: s.from ?? '…', value2: s.to ?? 'today' }) : RANGE_LABEL[s.range];
 
 /** The removable chips under the filter pills (view and who have their own controls and never appear here). */
 export function activeFilterChips(s: AuditFilterState, lk: FilterLookup): Array<{ key: FilterKey; label: string }> {
     const out: Array<{ key: FilterKey; label: string }> = [];
     if (s.categories.length) out.push({ key: 'categories', label: s.categories.map(lk.categoryLabel).join(', ') });
-    if (s.actor) out.push({ key: 'actor', label: `By ${lk.actorLabel(s.actor)}` });
-    if (s.member) out.push({ key: 'member', label: `About ${lk.memberLabel(s.member)}` });
+    if (s.actor) out.push({ key: 'actor', label: i18n.t('By {actorLabel}', { actorLabel: lk.actorLabel(s.actor) }) });
+    if (s.member) out.push({ key: 'member', label: i18n.t('About {memberLabel}', { memberLabel: lk.memberLabel(s.member) }) });
     if (s.channel) out.push({ key: 'channel', label: lk.channelLabel(s.channel) });
     if (s.range !== '90d') out.push({ key: 'range', label: rangeLabel(s) });
     if (s.q.trim()) out.push({ key: 'q', label: `“${s.q.trim()}”` });
-    if (s.ai) out.push({ key: 'ai', label: 'Made through an AI assistant' });
+    if (s.ai) out.push({ key: 'ai', label: i18n.t('Made through an AI assistant') });
     return out;
 }
 
@@ -149,8 +150,8 @@ export function relativeTime(then: Date, now: Date, clock: (d: Date) => string):
 }
 
 export function dayLabel(d: Date, now: Date, longDate: (d: Date) => string): string {
-    if (sameDay(d, now)) return 'Today';
-    if (sameDay(d, new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))) return 'Yesterday';
+    if (sameDay(d, now)) return i18n.t('Today');
+    if (sameDay(d, new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))) return i18n.t('Yesterday');
     return longDate(d);
 }
 
@@ -175,7 +176,7 @@ export function deletionDate(created: Date): Date { return new Date(created.getT
 /** "just now", "48 minutes ago", "3 hours ago", "5 days ago": the plain-words age shown under the absolute time. */
 export function agoPhrase(then: Date, now: Date): string {
     const s = Math.max(0, Math.round((now.getTime() - then.getTime()) / 1000));
-    if (s < 60) return 'just now';
+    if (s < 60) return i18n.t('just now');
     const unit = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'} ago`;
     const m = Math.floor(s / 60);
     if (m < 60) return unit(m, 'minute');

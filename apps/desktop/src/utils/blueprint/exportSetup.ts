@@ -8,14 +8,15 @@ import {
     BLUEPRINT_FEATURES_DESKTOP, isUuid, mapRefFields, migrateBlueprint, requiredFeatures, toPortable, validateBlueprint,
     type BlueprintCapabilities, type BlueprintIssue, type BlueprintV1, type RuleListBp,
 } from '@cipherline/shared';
+import * as i18n from '../../i18n';
 
 const MAX_FILE_BYTES = 1_100_000;
 
 export interface DeviceRules { rules: Array<Record<string, unknown>>; lists: Array<{ id: string; name?: string; kind: string; source: string }> }
 
 export const NEVER_INCLUDED = [
-    'Members and their roles', 'Messages, pins and files', 'Encryption keys', 'Invite links', 'Bans, warnings and cases', 'The audit log',
-    'Icons, banners and emoji pictures', 'Word lists (only their names)', 'Anything secret',
+    i18n.msg('Members and their roles'), i18n.msg('Messages, pins and files'), i18n.msg('Encryption keys'), i18n.msg('Invite links'), i18n.msg('Bans, warnings and cases'), i18n.msg('The audit log'),
+    i18n.msg('Icons, banners and emoji pictures'), i18n.msg('Word lists (only their names)'), i18n.msg('Anything secret'),
 ];
 
 export function exportFilename(title: string): string {
@@ -36,7 +37,7 @@ export function buildExport(described: BlueprintV1, deviceRules: DeviceRules | n
         for (const r of deviceRules.rules) {
             let dangling = false;
             const out = mapRefFields(r, (s) => { if (!isUuid(s)) return s; const ref = idToRef.get(s.toLowerCase()); if (!ref) dangling = true; return ref ?? s; });
-            if (dangling) warnings.push(`The filter “${String(r.name ?? r.id)}” points at a channel or role that no longer exists, so it was left out.`);
+            if (dangling) warnings.push(i18n.t('The filter “{string}” points at a channel or role that no longer exists, so it was left out.', { string: String(r.name ?? r.id) }));
             else rules.push(out);
         }
         const lists: RuleListBp[] = [];
@@ -44,7 +45,7 @@ export function buildExport(described: BlueprintV1, deviceRules: DeviceRules | n
             const kind = (['keywords', 'domains', 'regex'].includes(l.kind) ? l.kind : 'keywords') as RuleListBp['kind'];
             if (l.id.startsWith('preset.')) lists.push({ id: l.id, ...(l.name ? { name: l.name.slice(0, 60) } : {}), kind, source: 'preset' });
             else if (l.source === 'client_part') lists.push({ id: l.id, ...(l.name ? { name: l.name.slice(0, 60) } : {}), kind, source: 'client_part' });
-            else warnings.push(`The word list “${l.name ?? l.id}” is stored inside the signed rules, so it was left out. Word lists are never exported.`);
+            else warnings.push(i18n.t('The word list “{count}” is stored inside the signed rules, so it was left out. Word lists are never exported.', { count: l.name ?? l.id }));
         }
         if (rules.length) doc.rules = { rules, lists };
     }

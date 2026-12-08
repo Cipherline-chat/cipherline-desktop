@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DARK_THEME, type PaletteToken } from '../theme/themes';
+import { readEn } from '../test-support/enSource';
 
 /**
  * Night dive is BACKGROUND ONLY. These tests read the shipped stylesheets and
@@ -18,7 +18,7 @@ import { DARK_THEME, type PaletteToken } from '../theme/themes';
  * themselves so the numbers cannot drift from what ships.
  */
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..');
-const read = (rel: string) => readFileSync(join(SRC, rel), 'utf8');
+const read = (rel: string) => readEn(join(SRC, rel));
 const css = read('styles/night-dive.css');
 const indexCss = read('index.css');
 const noComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -105,7 +105,7 @@ describe('night dive touches backgrounds only', () => {
     // declares those, so a Tailwind class still paints its daylight value at night
     // (including inside the rail, where --cl-abyss itself IS re-pointed).
     it('Tailwind colours never follow night dive: they read --cl-*-rgb channels, which night-dive.css never declares', () => {
-        const tw = readFileSync(join(SRC, '..', 'tailwind.config.js'), 'utf8');
+        const tw = readEn(join(SRC, '..', 'tailwind.config.js'));
         const colors = tw.slice(tw.indexOf('colors:'), tw.indexOf('fontFamily'));
         expect(colors).not.toMatch(/var\(--cl-[a-z-]+\)|tok\(/);
         expect(colors).toContain('rgb(var(--cl-${token}-rgb) / <alpha-value>)');
@@ -203,7 +203,7 @@ describe('every theme except plain Dark paints these backgrounds from its own to
         }
     });
     it('the theme harness loads every stylesheet the real renderer loads (so a harness can no longer hide a desktop-only rule)', () => {
-        const imports = (file: string) => [...readFileSync(file, 'utf8').matchAll(/^import '([^']+\.css)';/gm)].map(m => m[1].replace(/^(\.\.\/src\/|\.\/)/, ''));
+        const imports = (file: string) => [...readEn(file).matchAll(/^import '([^']+\.css)';/gm)].map(m => m[1].replace(/^(\.\.\/src\/|\.\/)/, ''));
         const app = imports(join(SRC, 'main.tsx'));
         const harness = imports(join(SRC, '..', 'harness', 'light-theme-main.tsx'));
         expect(app.length).toBeGreaterThan(8);

@@ -8,10 +8,11 @@
  * read there); the client mirrors it for UX only and has no load-bearing check.
  */
 
-import { detailSummary } from './richPresence';
+import { detailSummary } from './richPresenceText';
 import { isNameAllowed } from '@cipherline/shared';
 import type { FriendStatusEntry } from './userStatusModel';
 import { formatClock } from './a11y/timeFormat';
+import * as i18n from '../i18n';
 
 /** Mirrors the API's DTO limit (apps/api/src/gateway/custom-status.ts). */
 export const CUSTOM_STATUS_TEXT_MAX = 100;
@@ -23,11 +24,11 @@ export type ClearAfter = 'never' | '30m' | '1h' | '4h' | 'today';
 export type ClearAfterChoice = ClearAfter | 'keep';
 
 export const CLEAR_AFTER_OPTIONS: ReadonlyArray<{ id: ClearAfter; label: string }> = [
-    { id: 'never', label: "Don't clear" },
-    { id: '30m', label: '30 minutes' },
-    { id: '1h', label: '1 hour' },
-    { id: '4h', label: '4 hours' },
-    { id: 'today', label: 'Today' },
+    { id: 'never', get label() { return i18n.t('Don\'t clear'); } },
+    { id: '30m', get label() { return i18n.t('30 minutes'); } },
+    { id: '1h', get label() { return i18n.t('1 hour'); } },
+    { id: '4h', get label() { return i18n.t('4 hours'); } },
+    { id: 'today', get label() { return i18n.t('Today'); } },
 ];
 
 const MINUTE = 60_000;
@@ -150,7 +151,7 @@ export function statusLineModel(
     const custom = activeCustom(entry.custom_status_text, entry.custom_status_emoji, entry.custom_status_expires_at, now);
     // "Playing X — Ranked • Round 3 · Score 2 – 1" on hover, when the game shares Rich Presence lines.
     const rich = game ? detailSummary(entry.current_game_detail ?? null) : null;
-    const tip = game ? `Playing ${game}${rich ? ` \u2014 ${rich}` : ''}` : null;
+    const tip = game ? (rich ? i18n.t('Playing {game} — {rich}', { game, rich }) : i18n.t('Playing {game}', { game })) : null;
     if (custom && game) return { kind: 'custom+game', emoji: custom.emoji, text: custom.text, game, gameTooltip: tip };
     if (custom) return { kind: 'custom', emoji: custom.emoji, text: custom.text, game: null, gameTooltip: null };
     if (game) return { kind: 'game', emoji: null, text: null, game, gameTooltip: tip };
@@ -194,7 +195,7 @@ export function initialDraft(current: CurrentCustomStatus | null, now: number = 
 // eslint-disable-next-line no-control-regex -- the point is to refuse control characters
 const HIDDEN_CHARS = new RegExp('[\\u0000-\\u001F\\u007F-\\u009F\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2064\\uFEFF]');
 
-export const CUSTOM_STATUS_NOT_ALLOWED = "That status isn't allowed. Please choose another.";
+export const CUSTOM_STATUS_NOT_ALLOWED = i18n.msg("That status isn't allowed. Please choose another.");
 
 /** Why the draft cannot be saved, or null. An empty draft is valid (= clear). */
 export function draftIssue(draft: CustomStatusDraft): string | null {
@@ -203,7 +204,7 @@ export function draftIssue(draft: CustomStatusDraft): string | null {
     if (HIDDEN_CHARS.test(draft.text)) {
         return 'That contains characters that cannot be used.';
     }
-    if (draft.text.length > 0 && !isNameAllowed(draft.text)) return CUSTOM_STATUS_NOT_ALLOWED;
+    if (draft.text.length > 0 && !isNameAllowed(draft.text)) return i18n.tDynamic(CUSTOM_STATUS_NOT_ALLOWED);
     return null;
 }
 

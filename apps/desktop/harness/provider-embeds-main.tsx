@@ -75,6 +75,8 @@ export const SENT_TEXTS = [
     'two more https://x.com/Interior/status/463440424141459456 https://x.com/JagexWest/status/1154749074500964359',
     'this one https://www.tiktok.com/@scout2015/video/6718335390845095173',
     'aww https://www.reddit.com/r/aww/comments/90bu6w/heat_index_was_110_degrees_so_we_offered_him_a/',
+    // Instagram (2026-12-05): a reel as the app's "Copy link" shares it, and a photo post.
+    'look at this cat https://www.instagram.com/reel/DLHx_WNoXoY/?igsh=MWQ1ZGUxMzBkMA==',
 ];
 
 // ── sender ──────────────────────────────────────────────────────────────────

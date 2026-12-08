@@ -19,6 +19,7 @@
  * the toggle in Settings is the way back.
  */
 import secureLocalStore from './secureLocalStore';
+import { t } from '../i18n';
 
 export type AskTrigger = 'friend_request_sent' | 'invite_sent';
 
@@ -56,18 +57,18 @@ export function decideNotificationAsk(i: AskDecisionInput): AskVariant | null {
 export interface AskCopy { title: string; body: string; accept: string; decline: string }
 
 export function notificationAskCopy(variant: AskVariant, trigger: AskTrigger): AskCopy {
-    const title = trigger === 'invite_sent' ? 'Want a ping when they join?' : 'Want a ping when they accept?';
+    const title = trigger === 'invite_sent' ? t('Want a ping when they join?') : t('Want a ping when they accept?');
     if (variant === 'enable') {
         return {
             title,
-            body: 'Turn on desktop notifications and you’ll hear back even when Cipherline is in the background.',
+            body: t('Turn on desktop notifications and you’ll hear back even when Cipherline is in the background.'),
             accept: 'Turn on',
             decline: 'Not now',
         };
     }
     return {
         title,
-        body: 'Your Mac will ask once to allow notifications. Say yes and replies reach you right away.',
+        body: t('Your Mac will ask once to allow notifications. Say yes and replies reach you right away.'),
         accept: 'Yes, ping me',
         decline: 'Not now',
     };
@@ -79,7 +80,7 @@ export function notificationAskCopy(variant: AskVariant, trigger: AskTrigger): A
 export const ASK_CONFIRMATION_TOAST = {
     id: 'notif_primer',
     title: 'Cipherline',
-    body: 'Pings are on. You’ll hear about replies and new friends here.',
+    get body() { return t('Pings are on. You’ll hear about replies and new friends here.'); },
     // No conversation to open on click.
     conv_id: '',
 } as const;

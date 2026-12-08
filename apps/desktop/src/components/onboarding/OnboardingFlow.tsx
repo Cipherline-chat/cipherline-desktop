@@ -16,6 +16,7 @@ import { ProfileStep } from './steps/ProfileStep';
 import { InviteStep } from './steps/InviteStep';
 import { OnboardingEnding } from './ending/OnboardingEnding';
 import './onboarding.css';
+import { t } from '../../i18n';
 
 /**
  * The round-6 first-run setup: storage → privacy → profile → bring a friend /
@@ -67,7 +68,7 @@ export const StepActions: React.FC<{
     <div className="acts">
         {onBack && (
             <ClButton variant="ghost" onClick={onBack} disabled={loading}>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><ChevronLeft size={16} /> Back</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><ChevronLeft size={16} /> {' '}{t('Back')}</span>
             </ClButton>
         )}
         <ClButton onClick={onNext} disabled={nextDisabled} loading={loading}>
@@ -199,7 +200,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ deps, initialSte
     const stepCls = leaving ? `exit${leaving < 0 ? ' back' : ''}` : `enter${direction < 0 ? ' back' : ''}`;
 
     return (
-        <div className={`ob${reducedMotion ? ' rm' : ''}`} role="dialog" aria-modal="true" aria-label="Set up Cipherline" data-ob-root>
+        <div className={`ob${reducedMotion ? ' rm' : ''}`} role="dialog" aria-modal="true" aria-label={t('Set up Cipherline')} data-ob-root>
             <DeepField />
             <canvas ref={canvasRef} className={`ob-dots${dotsOn ? ' on' : ''}${phase === 'ending' ? ' over' : ''}`} aria-hidden />
 

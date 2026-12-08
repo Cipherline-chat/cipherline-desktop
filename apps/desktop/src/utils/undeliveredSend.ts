@@ -23,6 +23,7 @@
 import type React from 'react';
 import type { ContextMenuItem } from '../components/primitives/ContextMenu';
 import type { SendMarked } from './pendingSend';
+import { msg, t, tDynamic } from '../i18n';
 
 export const UNDELIVERED_AFTER_MS = 10_000;
 /** Safety cap on tracked ids (a leak guard — entries normally clear on their own). */
@@ -125,7 +126,7 @@ export const wasCancelled = (clientMsgId: string): boolean => cancelled.has(clie
 export const clearCancelled = (clientMsgId: string): void => { cancelled.delete(clientMsgId); };
 
 // ── Right-click menu for an undelivered message ─────────────────────────────
-export const UNDELIVERED_LABEL = 'Message not delivered';
+export const UNDELIVERED_LABEL = msg('Message not delivered');
 
 export interface UndeliveredMenuHandlers {
     onRetry: () => void;
@@ -143,11 +144,11 @@ export interface UndeliveredMenuHandlers {
  */
 export function undeliveredMenu(h: UndeliveredMenuHandlers): { title: string; items: ContextMenuItem[] } {
     const items: ContextMenuItem[] = [
-        { icon: h.icons?.retry, label: 'Retry send', onSelect: h.onRetry },
-        { icon: h.icons?.discard, label: 'Discard', danger: true, onSelect: h.onDiscard },
+        { icon: h.icons?.retry, label: t('Retry send'), onSelect: h.onRetry },
+        { icon: h.icons?.discard, label: t('Discard'), danger: true, onSelect: h.onDiscard },
     ];
     if (h.onCopyText) {
-        items.push({ divider: true }, { icon: h.icons?.copy, label: 'Copy Text', onSelect: h.onCopyText });
+        items.push({ divider: true }, { icon: h.icons?.copy, label: t('Copy Text'), onSelect: h.onCopyText });
     }
-    return { title: UNDELIVERED_LABEL, items };
+    return { title: tDynamic(UNDELIVERED_LABEL), items };
 }

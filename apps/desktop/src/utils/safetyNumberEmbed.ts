@@ -40,6 +40,7 @@
 import { computeContactCode, checkCode } from './verificationCode';
 import { deriveContactTrust, type ContactTrust } from './contactTrust';
 import type { SenderVerdict } from './senderTrust';
+import { t } from '../i18n';
 
 /**
  * Which received safety-code cards no longer need "Share mine back", worked out
@@ -118,7 +119,7 @@ export async function evaluateSafetyNumberEmbed(
     // would hand the attacker the choice of subject as well as the value.
     // Refuse instead.
     if (!senderUserId) {
-        return { kind: 'unavailable', reason: 'This message has no verified sender to check against.' };
+        return { kind: 'unavailable', reason: t('This message has no verified sender to check against.') };
     }
 
     // A payload naming a different account than the one that sent it is not a
@@ -130,7 +131,7 @@ export async function evaluateSafetyNumberEmbed(
     }
 
     if (!Array.isArray(localDevicePubsB64) || localDevicePubsB64.length === 0) {
-        return { kind: 'unavailable', reason: "Could not read this contact's encryption keys." };
+        return { kind: 'unavailable', reason: t('Could not read this contact\'s encryption keys.') };
     }
 
     let expected: string;
@@ -140,7 +141,7 @@ export async function evaluateSafetyNumberEmbed(
     } catch (err: unknown) {
         const reason = err instanceof Error && err.message
             ? err.message
-            : 'Could not compute the expected code.';
+            : t('Could not compute the expected code.');
         return { kind: 'unavailable', reason };
     }
 

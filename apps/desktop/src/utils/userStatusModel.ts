@@ -5,6 +5,7 @@
  */
 
 import type { GameDetail } from './richPresence';
+import { t } from '../i18n';
 
 export type UserStatus = 'online' | 'away' | 'dnd' | 'offline';
 
@@ -30,10 +31,10 @@ export interface FriendStatusEntry {
 // its own copy of this same mapping for the same reason — if either drifts,
 // update both.
 export const STATUS_CONFIG: Record<UserStatus, { label: string; color: string }> = {
-    online:  { label: 'Online',  color: '#4ADE80' },
-    away:    { label: 'Idle',    color: '#FFC94D' },
-    dnd:     { label: 'Do Not Disturb', color: '#FF6B5E' },
-    offline: { label: 'Offline', color: '#5E6B8F' },
+    online:  { get label() { return t('Online'); },  color: '#4ADE80' },
+    away:    { get label() { return t('Idle'); },    color: '#FFC94D' },
+    dnd:     { get label() { return t('Do Not Disturb'); }, color: '#FF6B5E' },
+    offline: { get label() { return t('Offline'); }, color: '#5E6B8F' },
 };
 
 /**

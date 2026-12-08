@@ -205,13 +205,60 @@ export const KEY_REQUEST_EPOCHS_MAX = 100;
 /**
  * The epochs a device that holds `heldNewest` must ask for to reach `latest`:
  * heldNewest+1 … latest, newest-first-capped at KEY_REQUEST_EPOCHS_MAX (the
- * newest are the ones sending and reading depend on).
+ * newest are the ones sending and reading depend on). `skip` (see
+ * undistributedSkip) leaves out epochs nobody can hand over; `latest` is never
+ * skipped, so a stale channel always asks for at least its newest epoch.
  */
-export function askableEpochRange(heldNewest: number, latest: number): number[] {
+export function askableEpochRange(heldNewest: number, latest: number, skip?: (epoch: number) => boolean): number[] {
     const lo = Math.max(heldNewest + 1, latest - KEY_REQUEST_EPOCHS_MAX + 1, 1);
     const out: number[] = [];
-    for (let e = lo; e <= latest; e++) out.push(e);
+    for (let e = lo; e <= latest; e++) if (e === latest || !skip?.(e)) out.push(e);
     return out;
+}
+
+/** What the last `GET /servers/:sid/key-epochs` read said about one channel
+ *  (Dashboard's epoch registry entry). */
+export interface EpochRegistryView {
+    /** The newest epoch at that read. */
+    latest: number;
+    /** Every epoch registered at that read (keys only). */
+    createdAt: ReadonlyMap<number, unknown>;
+    /** Epochs the server flagged `undistributed`. */
+    undistributed?: ReadonlySet<number>;
+}
+
+/**
+ * Which epochs a stale-channel ask (askableEpochRange) may leave out: those
+ * key-epochs flags `undistributed` (no device was ever handed one, nothing is
+ * stored under it), but ONLY below a later epoch that is known to have reached
+ * someone. Returns undefined when nothing may be skipped.
+ *
+ * Why the guard (2026-12-05, same as the API's ask-filter rule D in
+ * apps/api/src/servers/undelivered-epochs.ts): the flag is built from "no
+ * envelope", and acked envelopes are pruned after 7 days. An old revocation
+ * epoch that everyone installed can therefore be flagged, and if the epochs
+ * above it never reached anyone it is still the REQUIRED write epoch
+ * (epoch-confirmation.ts). Skipping it would take away this device's only
+ * route to a key it may send with. "Reached someone" here = registered, below
+ * the newest of that read, and NOT flagged: key-epochs never flags the newest,
+ * so an unflagged newest proves nothing, and an epoch registered since the read
+ * is unknown either way.
+ *
+ * Why at all: desktop's stale-channel prefetch asked for every epoch
+ * heldNewest+1..latest, flag or not, so each never-handed-out epoch was asked
+ * for forever (2026-12-05 prod: 471 of 607 open asks from online devices named
+ * one). The row asks (askForRowEpochs) and the gap sweep
+ * (computeMissingEpochsForChannel) already skip flagged epochs.
+ */
+export function undistributedSkip(reg: EpochRegistryView | undefined): ((epoch: number) => boolean) | undefined {
+    const flagged = reg?.undistributed;
+    if (!reg || !flagged?.size) return undefined;
+    let reached = -Infinity;
+    for (const e of reg.createdAt.keys()) {
+        if (e < reg.latest && e > reached && !flagged.has(e)) reached = e;
+    }
+    if (reached === -Infinity) return undefined;
+    return (epoch) => epoch < reached && flagged.has(epoch);
 }
 
 /** A precise epoch list for a request body: positive integers, deduped,
@@ -259,10 +306,13 @@ export interface PlanArgs {
      *           re-asked only on the exponential back-off (the 2026-10-07 storm).
      */
     mode: 'event' | 'tick';
+    /** The last key-epochs read for a channel (undistributedSkip). Absent or
+     *  unknown channel = ask for the whole range, as before. */
+    epochRegistry?: (channelId: string) => EpochRegistryView | undefined;
 }
 
 export function planKeyPrefetch(args: PlanArgs): PrefetchPlan {
-    const { serverId, channels, held, ledger, lastAskedAt, isQueued, now, mode } = args;
+    const { serverId, channels, held, ledger, lastAskedAt, isQueued, now, mode, epochRegistry } = args;
     const plan: PrefetchPlan = { asks: [], satisfied: [], unminted: [], skipped: [] };
     const keyless: PlannedAsk[] = [];
     const stale: PlannedAsk[] = [];
@@ -313,7 +363,7 @@ export function planKeyPrefetch(args: PlanArgs): PrefetchPlan {
         if (reason) {
             (isKeyless ? keyless : stale).push({
                 serverId, channelId: cid, targetEpoch: latest, keyless: isKeyless, reason,
-                ...(isKeyless ? {} : { epochs: askableEpochRange(mine!, latest) }),
+                ...(isKeyless ? {} : { epochs: askableEpochRange(mine!, latest, undistributedSkip(epochRegistry?.(cid))) }),
             });
         }
     }

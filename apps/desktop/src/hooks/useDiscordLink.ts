@@ -5,11 +5,12 @@ import {
     ackDiscordMovedNotice, claimErrorMessage, fetchDiscordLink, setDiscordAutoClaim, startDiscordLink, unlinkDiscord,
     type DiscordLinkStatus,
 } from '../utils/discordClaims';
+import * as i18n from '../i18n';
 
 /**
  * Discord sign-in (to claim imported messages), shared by every place that
  * offers it: the "Not on Cipherline yet" card, the claim notice and Settings >
- * Profile > Discord. Modelled on useSteamConnect.
+ * Activity & Style > Discord. Modelled on useSteamConnect.
  *
  * `connect` asks the server for a one-time URL (10 minutes, single use, bound
  * to this account), checks it is OUR sign-in page, and opens it in the system
@@ -57,7 +58,7 @@ async function refresh(token: string): Promise<void> {
         } catch (err) {
             // A server without the feature (or the SQL) answers `available: false`;
             // a network failure keeps whatever we knew.
-            set({ loading: false, error: state.status ? state.error : claimErrorMessage(err, 'Could not check your Discord link.') });
+            set({ loading: false, error: state.status ? state.error : claimErrorMessage(err, i18n.t('Could not check your Discord link.')) });
         } finally {
             inflight = null;
         }
@@ -133,7 +134,7 @@ export function useDiscordLink(token: string | null): DiscordLinkHook {
             set({ waitingSince: Date.now() });
             return true;
         } catch (err) {
-            set({ error: claimErrorMessage(err, 'Discord sign-in is unavailable right now. Try again in a minute.') });
+            set({ error: claimErrorMessage(err, i18n.t('Discord sign-in is unavailable right now. Try again in a minute.')) });
             return false;
         } finally {
             set({ busy: false });
@@ -150,7 +151,7 @@ export function useDiscordLink(token: string | null): DiscordLinkHook {
             await refresh(token);
             return true;
         } catch (err) {
-            set({ error: claimErrorMessage(err, 'Could not unlink Discord. Try again.') });
+            set({ error: claimErrorMessage(err, i18n.t('Could not unlink Discord. Try again.')) });
             return false;
         } finally {
             set({ busy: false });
@@ -165,7 +166,7 @@ export function useDiscordLink(token: string | null): DiscordLinkHook {
             await setDiscordAutoClaim(token, on);
             return true;
         } catch (err) {
-            set({ status: before, error: claimErrorMessage(err, 'Could not save. Try again.') });
+            set({ status: before, error: claimErrorMessage(err, i18n.t('Could not save. Try again.')) });
             return false;
         } finally {
             set({ busy: false });
@@ -181,7 +182,7 @@ export function useDiscordLink(token: string | null): DiscordLinkHook {
             await ackDiscordMovedNotice(token);
             return true;
         } catch (err) {
-            set({ status: before, error: claimErrorMessage(err, 'Could not dismiss that notice. Try again.') });
+            set({ status: before, error: claimErrorMessage(err, i18n.t('Could not dismiss that notice. Try again.')) });
             return false;
         }
     }, [token]);

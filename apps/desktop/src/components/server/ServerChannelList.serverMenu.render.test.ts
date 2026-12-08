@@ -20,7 +20,9 @@ vi.hoisted(() => {
 vi.mock('axios', async (importOriginal) => {
     const actual = await importOriginal<typeof import('axios')>();
     const ok = () => Promise.resolve({ data: [] });
-    return { ...actual, default: { ...actual.default, get: ok, patch: ok, post: ok, put: ok, delete: ok } };
+    // This server has role menus and counts activity, so the menu keeps Roles and Leaderboard (they hide when empty or off).
+    const get = (url: string) => Promise.resolve({ data: /\/role-menus$/.test(String(url)) ? { menus: [{ id: 'm1' }] } : /\/activity\/me$/.test(String(url)) ? { counting: true } : [] });
+    return { ...actual, default: { ...actual.default, get, patch: ok, post: ok, put: ok, delete: ok } };
 });
 
 const { default: ServerChannelList } = await import('./ServerChannelList');
@@ -88,7 +90,7 @@ describe('the server menu', () => {
         await openMenu();
         expect(trigger().getAttribute('aria-expanded')).toBe('true');
         expect(labels()).toEqual([
-            'Server guide', 'Roles', 'Leaderboard & my activity', 'Notifications', 'My profile here', 'Storage', 'Invite people', 'Leave server',
+            'Server guide', 'Roles', 'Leaderboard', 'Notifications', 'My profile here', 'Storage', 'Invite people', 'Leave server',
         ]);
     });
 
@@ -110,7 +112,7 @@ describe('the server menu', () => {
     it.each([
         ['Server guide', 'guide'],
         ['Roles', 'roles'],
-        ['Leaderboard & my activity', 'activity'],
+        ['Leaderboard', 'activity'],
     ] as const)('"%s" asks the page host for the %s page of THIS server', async (label, page) => {
         const seen = vi.fn(() => true);
         offs.push(listenServerPages(seen));

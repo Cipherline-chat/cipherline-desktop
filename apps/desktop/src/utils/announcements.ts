@@ -36,6 +36,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
     AlertCircle, AlertOctagon, AlertTriangle, Bell, Calendar, CalendarClock, CheckCircle2, Clock, Coffee, Flag, Gift, Heart, Info, Megaphone, PartyPopper, Rocket, Shield, ShieldAlert, Sparkles, Star, Tag, Wrench, Zap,
 } from 'lucide-react';
+import { t } from '../i18n';
 
 export interface BannerView {
     id: string;
@@ -252,10 +253,10 @@ export function formatEndsIn(endsAt: string | null | undefined, now: number = Da
     const ms = end - now;
     if (ms <= 0) return null;
     const mins = Math.round(ms / 60_000);
-    if (mins < 1) return 'ends in <1m';
-    if (mins < 60) return `ends in ${mins}m`;
+    if (mins < 1) return t('ends in \'<\'1m');
+    if (mins < 60) return t('ends in {mins}m', { mins });
     const hours = Math.round(mins / 60);
-    if (hours < 24) return `ends in ${hours}h`;
+    if (hours < 24) return t('ends in {hours}h', { hours });
     const days = Math.round(hours / 24);
-    return `ends in ${days}d`;
+    return t('ends in {days}d', { days });
 }

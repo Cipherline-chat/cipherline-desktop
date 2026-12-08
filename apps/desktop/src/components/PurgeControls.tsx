@@ -7,14 +7,15 @@ import { ClButton, ClModal } from './cl';
 import { DialogHeader, DialogBody, DialogFooter, DialogText, DialogCallout } from './dialog/DialogFrame';
 import '../styles/purge-menu.css';
 import { computePurgeMenuPlacement, formatPurgeCount, MENU_MIN_WIDTH, type PurgeMenuPlacement } from '../utils/purgeMenuPlacement';
+import * as i18n from '../i18n';
 
 // eslint-disable-next-line react-refresh/only-export-components -- co-located helper export; splitting the file would only affect dev Fast Refresh, not runtime behaviour
 export const PURGE_OPTIONS: { ms: number; label: string }[] = [
-    { ms: 365 * 24 * 3600 * 1000, label: '1 year' },
-    { ms: 182 * 24 * 3600 * 1000, label: '6 months' },
-    { ms: 30  * 24 * 3600 * 1000, label: '1 month' },
-    { ms: 7   * 24 * 3600 * 1000, label: '1 week' },
-    { ms: 0,                      label: 'Everything' },
+    { ms: 365 * 24 * 3600 * 1000, get label() { return i18n.t('1 year'); } },
+    { ms: 182 * 24 * 3600 * 1000, get label() { return i18n.t('6 months'); } },
+    { ms: 30  * 24 * 3600 * 1000, get label() { return i18n.t('1 month'); } },
+    { ms: 7   * 24 * 3600 * 1000, get label() { return i18n.t('1 week'); } },
+    { ms: 0,                      get label() { return i18n.t('Everything'); } },
 ];
 
 /**
@@ -243,7 +244,7 @@ export const PurgeDropdown: React.FC<PurgeDropdownProps> = ({ onSelect, size = '
                 >
                     <span className="purge-trigger-label">
                         <Trash2 size={14} aria-hidden="true" />
-                        <span>Purge older than…</span>
+                        <span>{i18n.t('Purge older than…')}</span>
                     </span>
                     <ChevronDown className="chev" size={14} aria-hidden="true" />
                 </button>
@@ -255,7 +256,7 @@ export const PurgeDropdown: React.FC<PurgeDropdownProps> = ({ onSelect, size = '
                         id={menuId}
                         role="menu"
                         aria-orientation="vertical"
-                        aria-label="Purge older than"
+                        aria-label={i18n.t('Purge older than')}
                         className="ctxm purge-menu"
                         data-side={placement?.side ?? 'below'}
                         style={{
@@ -303,47 +304,46 @@ interface PurgeConfirmModalProps {
  */
 export const PurgeConfirmModal: React.FC<PurgeConfirmModalProps> = ({ count, label, convTitle, warning, onConfirm, onCancel }) => {
     const isEverything = label === 'Everything';
-    const msgNoun = count === 1 ? 'message' : 'messages';
+    const msgNoun = count === 1 ? i18n.t('message') : i18n.t('messages');
 
     const accent = (v: React.ReactNode) => <strong style={{ color: 'var(--cl-flash-text)' }}>{v}</strong>;
     return (
-        <ClModal open onClose={onCancel} width={440} label="Purge messages" cardClassName="dlg-card dlg-card--confirm">
+        <ClModal open onClose={onCancel} width={440} label={i18n.t('Purge messages')} cardClassName="dlg-card dlg-card--confirm">
             <DialogHeader
                 tone={count === 0 ? 'default' : 'danger'}
                 icon={<Trash2 size={18} strokeWidth={2.2} />}
-                title={count === 0 ? 'Nothing to purge' : 'Purge messages'}
+                title={count === 0 ? i18n.t('Nothing to purge') : i18n.t('Purge messages')}
             />
             <DialogBody>
                 {count === 0 ? (
                     <DialogText>
-                        No messages match <strong>{label}</strong>
-                        {convTitle ? <> in <strong>{convTitle}</strong></> : null}. Nothing to delete.
-                    </DialogText>
+                        {i18n.tx('No messages match <strong>{label}</strong>', { label }, { strong: (chunks) => <strong>{chunks}</strong> })}
+                        {convTitle ? <> {' '}{i18n.tx('in <strong>{convTitle}</strong>', { convTitle }, { strong: (chunks) => <strong>{chunks}</strong> })}</> : null}{i18n.t('. Nothing to delete.')}</DialogText>
                 ) : (
                     <>
                         <DialogText>
                             {isEverything ? (
-                                <>This will permanently delete {accent(count.toLocaleString())} {msgNoun}
-                                {convTitle ? <> from <strong>{convTitle}</strong></> : null} on this device.</>
+                                <>{i18n.tx('This will permanently delete {accent} {msgNoun}', { accent: accent(count.toLocaleString()), msgNoun })}
+                                {convTitle ? <> {' '}{i18n.tx('from <strong>{convTitle}</strong>', { convTitle }, { strong: (chunks) => <strong>{chunks}</strong> })}</> : null} {' '}{i18n.t('on this device.')}</>
                             ) : (
-                                <>This will permanently delete {accent(count.toLocaleString())} {msgNoun} older than <strong>{label}</strong>
-                                {convTitle ? <> from <strong>{convTitle}</strong></> : null} on this device.</>
+                                <>{i18n.tx('This will permanently delete {accent} {msgNoun} older than <strong>{label}</strong>', { accent: accent(count.toLocaleString()), msgNoun, label }, { strong: (chunks) => <strong>{chunks}</strong> })}
+                                {convTitle ? <> {' '}{i18n.tx('from <strong>{convTitle}</strong>', { convTitle }, { strong: (chunks) => <strong>{chunks}</strong> })}</> : null} {' '}{i18n.t('on this device.')}</>
                             )}
                         </DialogText>
                         <DialogCallout icon={<AlertTriangle size={14} />}>
-                            {warning ?? 'This cannot be undone. Other devices and recipients keep their copies.'}
+                            {warning ?? i18n.t('This cannot be undone. Other devices and recipients keep their copies.')}
                         </DialogCallout>
                     </>
                 )}
             </DialogBody>
             <DialogFooter>
                 {count === 0 ? (
-                    <ClButton size="sm" onClick={onCancel}>Close</ClButton>
+                    <ClButton size="sm" onClick={onCancel}>{i18n.t('Close')}</ClButton>
                 ) : (
                     <>
-                        <ClButton variant="ghost" size="sm" onClick={onCancel}>Cancel</ClButton>
+                        <ClButton variant="ghost" size="sm" onClick={onCancel}>{i18n.t('Cancel')}</ClButton>
                         <ClButton variant="danger" size="sm" onClick={onConfirm}>
-                            Delete {count.toLocaleString()}
+                            {i18n.t('Delete {count}', { count: count.toLocaleString() })}
                         </ClButton>
                     </>
                 )}

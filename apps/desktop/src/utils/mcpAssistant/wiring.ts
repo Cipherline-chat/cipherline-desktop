@@ -1,7 +1,6 @@
 /**
- * Connects the renderer to the MCP bridge: answers the ops main asks for (executor.ts, batchOps.ts) with the user's own session.
- * Installed once by AiAssistantHost. Nothing runs unless main sends a request, and main only sends one for an approved connection of
- * an enabled feature; `batch.apply` is only ever requested after the user clicked Apply on the review.
+ * The real, session-bound half of "apply a change set": what CloudReviewHost hands batchOps.ts to plan and apply an assistant's draft with
+ * the user's own session. `batch.apply` only ever runs after the user clicked Apply on the review.
  */
 import axios from 'axios';
 import { API_BASE } from '../../constants';
@@ -10,11 +9,10 @@ import { realBlueprintApi, type CreateResult } from '../blueprint/blueprintApi';
 import type { ClientStepsOutcome } from '../blueprint/clientSteps';
 import { runClientSteps } from '../blueprint/clientSteps';
 import { deviceClientStepsIo } from '../blueprint/deviceIo';
-import { getRulesSession, openRulesRuntime } from '../rules/rulesRegistry';
-import { installMcpExecutor, type McpExecDeps } from './executor';
+import { getRulesSession } from '../rules/rulesRegistry';
 import type { McpBatchDeps } from './batchOps';
+import { VIA_HEADER, type DirectIo } from './directOps';
 import { publishRulesPatch, readRulesState } from './rulesPatchIo';
-import type { AiAssistantApi } from './types';
 
 const REQUEST_TIMEOUT_MS = 15_000;
 
@@ -23,8 +21,31 @@ export interface WiringOptions {
     afterServerCreated?: (result: CreateResult) => Promise<ClientStepsOutcome | null>;
 }
 
-function batchDeps(o: WiringOptions): McpBatchDeps {
+/** The session-bound reads and `X-Cipherline-Via: mcp` writes of the edits, deletes and member actions of a change set (directOps.ts). */
+export function directIo(): DirectIo {
+    const failure = (e: unknown): { status: number; code?: string } => {
+        const x = e as { response?: { status?: number; data?: { code?: string } } };
+        return { status: x.response?.status ?? 0, code: x.response?.data?.code };
+    };
     return {
+        async get(path, params) {
+            const s = getRulesSession();
+            if (!s) throw { status: 401 };
+            try { return (await axios.get(API_BASE + path, { headers: { Authorization: `Bearer ${s.token}` }, params, timeout: REQUEST_TIMEOUT_MS })).data; } catch (e) { throw failure(e); }
+        },
+        async send(method, path, body) {
+            const s = getRulesSession();
+            if (!s) throw { status: 401 };
+            try {
+                return (await axios.request({ method, url: API_BASE + path, ...(body ? { data: body } : {}), headers: { Authorization: `Bearer ${s.token}`, ...VIA_HEADER }, timeout: REQUEST_TIMEOUT_MS })).data;
+            } catch (e) { throw failure(e); }
+        },
+    };
+}
+
+export function realBatchDeps(o: WiringOptions = {}): McpBatchDeps {
+    return {
+        direct: directIo(),
         blueprint: () => { const s = getRulesSession(); return s ? realBlueprintApi(s.token, { via: 'mcp' }) : null; },
         rules: { read: readRulesState, publish: publishRulesPatch },
         async clientSteps(serverId, steps) {
@@ -47,32 +68,4 @@ function batchDeps(o: WiringOptions): McpBatchDeps {
             }
         },
     };
-}
-
-export function realDeps(o: WiringOptions = {}): McpExecDeps {
-    return {
-        async get(path, params) {
-            const s = getRulesSession();
-            if (!s) throw { status: 401 };
-            try {
-                // `path` is built from encodeURIComponent'd ids by executor.ts (the same shape apiUrl`...` produces), relative to the API base.
-                const r = await axios.get(API_BASE + path, {
-                    headers: { Authorization: `Bearer ${s.token}` }, params, timeout: REQUEST_TIMEOUT_MS,
-                });
-                return r.data;
-            } catch (e) {
-                const x = e as { response?: { status?: number; data?: { code?: string } } };
-                throw { status: x.response?.status ?? 0, code: x.response?.data?.code };
-            }
-        },
-        userId: () => getRulesSession()?.userId ?? null,
-        openRules: (id) => openRulesRuntime(id),
-        now: () => Math.floor(Date.now() / 1000),
-        batch: batchDeps(o),
-    };
-}
-
-/** The real executor for the real window: the user's session, the real API, the real rules runtime. Returns an unsubscribe. */
-export function startMcpExecutor(api: AiAssistantApi | undefined = window.aiAssistant, o: WiringOptions = {}): () => void {
-    return installMcpExecutor(api, realDeps(o));
 }

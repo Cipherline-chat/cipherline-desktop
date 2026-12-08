@@ -134,3 +134,12 @@ export function pointInLine(lineEl: HTMLElement, b: Block, off: number): [Node, 
     const last = texts[texts.length - 1];
     return [last, last.data.length];
 }
+
+/** True when a line element already shows `b` exactly: same text nodes, same text, nothing extra. */
+export function lineShows(el: HTMLElement, b: Block): boolean {
+    if (b.type === 'code') return false;
+    const texts = runTexts.get(el);
+    if (!texts || texts.length !== b.runs.length) return false;
+    for (let k = 0; k < texts.length; k++) if (!el.contains(texts[k]) || texts[k].data !== b.runs[k].t) return false;
+    return el.textContent === blockText(b);
+}

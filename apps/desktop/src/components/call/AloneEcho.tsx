@@ -6,6 +6,7 @@ import { recordEggFound } from '../../utils/eggProgress';
 import {
     ALONE_ECHO_AFTER_MS, ALONE_ECHO_COOLDOWN_MS, ALONE_ECHO_EGG, ALONE_ECHO_STEP_MS, aloneEchoLine,
 } from '../../utils/aloneEcho';
+import { t } from '../../i18n';
 
 /**
  * Alone in a call for a few minutes → Keys, small, in the call's pill row:
@@ -64,7 +65,7 @@ export const AloneEcho: React.FC<AloneEchoProps> = ({ alone, sessionId }) => {
             <button
                 type="button"
                 onClick={() => setDismissed(true)}
-                aria-label="Dismiss"
+                aria-label={t('Dismiss')}
                 className="shrink-0 w-6 h-6 inline-flex items-center justify-center rounded-md border-none bg-transparent text-cl-faint hover:text-cl-text cursor-pointer"
             >
                 <X size={12} aria-hidden="true" />

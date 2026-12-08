@@ -6,6 +6,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { listInfoCards, loadInfoCardContent, removeInfoCard, stripTitle } from '../../utils/infoCards';
 import { InfoCardView } from './InfoCardView';
 import '../../styles/mod-messages.css';
+import * as i18n from '../../i18n';
 
 type Phase =
     | { s: 'none' }
@@ -68,19 +69,19 @@ export const ChannelInfoStrip: React.FC<{
     const unpin = async () => {
         if (!token || busy) return;
         setBusy(true);
-        try { await removeInfoCard(serverId, channelId, token); setPhase({ s: 'none' }); setConfirm(false); toast.push({ kind: 'success', message: 'Info card unpinned. The message stays in the channel.' }); }
-        catch { toast.push({ kind: 'error', message: 'Could not unpin the info card. Check your connection and try again.' }); }
+        try { await removeInfoCard(serverId, channelId, token); setPhase({ s: 'none' }); setConfirm(false); toast.push({ kind: 'success', message: i18n.t('Info card unpinned. The message stays in the channel.') }); }
+        catch { toast.push({ kind: 'error', message: i18n.t('Could not unpin the info card. Check your connection and try again.') }); }
         finally { setBusy(false); }
     };
 
     if (phase.s === 'none') return null;
     if (phase.s === 'error' && phase.gone && !canManage) return null;
     const position = phase.position;
-    const title = phase.s === 'ready' ? stripTitle(phase.content) : 'Pinned card';
+    const title = phase.s === 'ready' ? stripTitle(phase.content) : i18n.t('Pinned card');
     const bodyId = `cis-body-${channelId}`;
 
     return (
-        <section className="cis" data-position={position} style={position === 'bottom' ? { order: 99 } : undefined} aria-label="Pinned info card" data-testid="channel-info-strip">
+        <section className="cis" data-position={position} style={position === 'bottom' ? { order: 99 } : undefined} aria-label={i18n.t('Pinned info card')} data-testid="channel-info-strip">
             <button type="button" className="cis-toggle" aria-expanded={open} aria-controls={bodyId} onClick={toggle}>
                 <Pin size={13} aria-hidden="true" />
                 <span className="cis-title">{title}</span>
@@ -88,20 +89,20 @@ export const ChannelInfoStrip: React.FC<{
             </button>
             {open && (
                 <div className="cis-body" id={bodyId}>
-                    {phase.s === 'loading' && <div className="cis-skel" role="status" aria-label="Loading the pinned card" data-testid="cis-loading" />}
+                    {phase.s === 'loading' && <div className="cis-skel" role="status" aria-label={i18n.t('Loading the pinned card')} data-testid="cis-loading" />}
                     {phase.s === 'ready' && <InfoCardView content={phase.content} testId="cis-card" server={{ serverId, token }} />}
                     {phase.s === 'error' && (
                         <p className="cis-note" role="status" data-testid="cis-error">
-                            {phase.gone ? 'The message this card was pinned from is gone.' : 'This card could not be opened on this device yet.'}
-                            {!phase.gone && <> <button type="button" className="cis-link" onClick={() => setTick(t => t + 1)}>Try again</button></>}
+                            {(phase.gone ? i18n.t('The message this card was pinned from is gone.') : i18n.t('This card could not be opened on this device yet.'))}
+                            {!phase.gone && <> <button type="button" className="cis-link" onClick={() => setTick(t => t + 1)}>{i18n.t('Try again')}</button></>}
                         </p>
                     )}
                     {canManage && (
-                        <div className="cis-actions"><ClButton size="sm" variant="ghost" onClick={() => setConfirm(true)}>Unpin info card</ClButton></div>
+                        <div className="cis-actions"><ClButton size="sm" variant="ghost" onClick={() => setConfirm(true)}>{i18n.t('Unpin info card')}</ClButton></div>
                     )}
                 </div>
             )}
-            <ClConfirm open={confirm} onClose={() => setConfirm(false)} onConfirm={() => void unpin()} title="Unpin the info card?" message="The card stops showing in this channel. The message itself stays where it was posted." confirmLabel="Unpin" />
+            <ClConfirm open={confirm} onClose={() => setConfirm(false)} onConfirm={() => void unpin()} title={i18n.t('Unpin the info card?')} message={i18n.t('The card stops showing in this channel. The message itself stays where it was posted.')} confirmLabel={i18n.t('Unpin')} />
         </section>
     );
 };

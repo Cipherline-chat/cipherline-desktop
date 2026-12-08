@@ -47,8 +47,9 @@ import { channelNameDraftError, CHANNEL_NAME_INPUT_MAX_UNITS } from '../../utils
 import { DIVIDER_LABEL_STYLES, isLabelDividerStyle, normalizeDividerColor, type DividerStyle } from '@cipherline/shared';
 import { ChannelDividerVisual } from './ChannelDividerRow';
 import { LayoutColorPicker } from './LayoutColorPicker';
+import { t } from '../../i18n';
 
-const HEADER_STYLE_NAMES: Record<string, string> = { label: 'Centred', header: 'Header', pill: 'Pill', text: 'Text' };
+const HEADER_STYLE_NAMES: Record<string, string> = { get label() { return t('Centred'); }, get header() { return t('Header'); }, get pill() { return t('Pill'); }, get text() { return t('Text'); } };
 
 type Tab = 'overview' | 'permissions';
 
@@ -139,7 +140,7 @@ export const CategoryFormDialog: React.FC<Props> = ({
 
     const baseline: DraftMap = useMemo(() => (data.ownRows ? draftFromRows(data.ownRows) : {}), [data.ownRows]);
     const inheritedTiers: PermTier[] = useMemo(() => (parentCat
-        ? [{ kind: 'category' as const, label: `category ‘${parentCat.name}’`, overrides: data.inherited }]
+        ? [{ kind: 'category' as const, label: t('category ‘{parentCatName}’', { parentCatName: parentCat.name }), overrides: data.inherited }]
         : []), [parentCat, data.inherited]);
     const guard = useMemo(() => computeGuard({
         roles: permRoles, members: data.members, ownerUserId, currentUserId,
@@ -184,14 +185,14 @@ export const CategoryFormDialog: React.FC<Props> = ({
                 .sort((a, b) => a.position - b.position)
                 .map(c => ({
                     value: `cat:${c.category_id}`,
-                    label: `Category · ${c.name}`,
+                    label: t('Category · {cName}', { cName: c.name }),
                     load: async () => draftFromRows((await axios.get(apiUrl`/servers/${serverId}/categories/${c.category_id}/overrides`, auth)).data ?? []),
                 })),
             ...(channels ?? [])
                 .filter(c => c.kind === 'text' || c.kind === 'huddle')
                 .map(c => ({
                     value: `ch:${c.channel_id}`,
-                    label: c.kind === 'huddle' ? `Calls · ${c.name}` : `#${c.name}`,
+                    label: c.kind === 'huddle' ? t('Calls · {cName}', { cName: c.name }) : `#${c.name}`,
                     load: async () => draftFromRows((await axios.get(apiUrl`/servers/${serverId}/channels/${c.channel_id}/overrides`, auth)).data ?? []),
                 })),
         ];
@@ -225,7 +226,7 @@ export const CategoryFormDialog: React.FC<Props> = ({
             setEditing(created);
             await data.reloadOwn({ scope: 'category', id: created.category_id });
             setTab('permissions');
-            setError(`Created ‘${created.name}’, but ${failure.charAt(0).toLowerCase()}${failure.slice(1)}. Fix it and press Save.`);
+            setError(t('Created ‘{createdName}’, but {charAt}{failure}. Fix it and press Save.', { createdName: created.name, charAt: failure.charAt(0).toLowerCase(), failure: failure.slice(1) }));
             return;
         }
         onSaved(created);
@@ -277,11 +278,11 @@ export const CategoryFormDialog: React.FC<Props> = ({
         }
     };
 
-    const scopeLabel = name.trim() || (isSub ? 'this sub-category' : 'this category');
-    const noun = isSub ? 'sub-category' : 'category';
+    const scopeLabel = name.trim() || (isSub ? 'this sub-category' : t('this category'));
+    const noun = isSub ? t('sub-category') : t('category');
     // "Sits in": the other top-level text categories, or top level.
     const parentOptions = useMemo(() => [
-        { value: '', label: 'Top level (a category)' },
+        { value: '', label: t('Top level (a category)') },
         ...(categories ?? [])
             .filter(c => c.kind === 'text' && !c.parent_category_id && c.category_id !== editing?.category_id)
             .sort((a, b) => a.position - b.position)
@@ -293,13 +294,13 @@ export const CategoryFormDialog: React.FC<Props> = ({
             return (
                 <div className="flex-1 flex flex-col items-center justify-center gap-3 py-16">
                     <div className="text-[12.5px] text-cl-flash-text">{data.rolesError ?? data.ownError}</div>
-                    <ClButton size="sm" variant="ghost" onClick={data.retry}>Retry</ClButton>
+                    <ClButton size="sm" variant="ghost" onClick={data.retry}>{t('Retry')}</ClButton>
                 </div>
             );
         }
         if (!permsReady) {
             return (
-                <div className="flex-1 flex items-center justify-center py-16" role="status" aria-label="Loading permissions">
+                <div className="flex-1 flex items-center justify-center py-16" role="status" aria-label={t('Loading permissions')}>
                     <div className="w-5 h-5 border-2 border-white/20 border-t-cl-lume rounded-full motion-safe:animate-spin" />
                 </div>
             );
@@ -330,7 +331,7 @@ export const CategoryFormDialog: React.FC<Props> = ({
                 open={!closing}
                 onClose={requestClose}
                 width={860}
-                label={isEdit ? `Edit ${noun} ${editing!.name}` : `Create ${noun}`}
+                label={isEdit ? t('Edit {noun} {name}', { noun, name: editing!.name }) : t('Create {noun}', { noun })}
                 cardClassName="mcard--panel"
             >
                 <div
@@ -346,24 +347,23 @@ export const CategoryFormDialog: React.FC<Props> = ({
                         <div className="min-w-0 flex-1">
                             <div className="text-[9px] font-mono font-semibold uppercase text-cl-faint truncate m-0" style={{ letterSpacing: '1.3px' }}>
                                 {isSub
-                                    ? `${isEdit ? 'Sub-category' : 'New Sub-category'}${parentCat ? ` · in ${parentCat.name}` : ''}`
-                                    : isEdit ? (isHuddle ? 'Calls Category' : 'Text Category') : (isHuddle ? 'New Calls Category' : 'New Category')}
+                                    ? (isEdit ? (parentCat ? t('Sub-category · in {parentCatName}', { parentCatName: parentCat.name }) : t('Sub-category')) : (parentCat ? t('New Sub-category · in {parentCatName}', { parentCatName: parentCat.name }) : t('New Sub-category')))
+                                    : isEdit ? (isHuddle ? t('Calls Category') : t('Text Category')) : (isHuddle ? t('New Calls Category') : t('New Category'))}
                             </div>
                             <h2 className="font-display font-semibold text-[16px] text-cl-text truncate m-0">
-                                {isEdit ? editing!.name : isSub ? 'Create sub-category' : (isHuddle ? 'Create Calls category' : 'Create category')}
+                                {isEdit ? editing!.name : isSub ? t('Create sub-category') : (isHuddle ? t('Create Calls category') : t('Create category'))}
                             </h2>
                         </div>
                         <ClSegment<Tab>
                             value={tab}
                             onChange={setTab}
                             options={[
-                                { value: 'overview', label: 'Overview' },
+                                { value: 'overview', label: t('Overview') },
                                 {
                                     value: 'permissions',
                                     label: (
                                         <span className="inline-flex items-center gap-1.5">
-                                            Permissions
-                                            {overrideCount > 0 && (
+                                            {t('Permissions')}{overrideCount > 0 && (
                                                 <span className="text-[10px] font-bold opacity-80" style={{ fontFamily: 'var(--cl-font-mono)' }}>{overrideCount}</span>
                                             )}
                                         </span>
@@ -371,7 +371,7 @@ export const CategoryFormDialog: React.FC<Props> = ({
                                 },
                             ]}
                         />
-                        <ClButton icon onClick={requestClose} variant="ghost" tooltip="Close">
+                        <ClButton icon onClick={requestClose} variant="ghost" tooltip={t('Close')}>
                             <X size={16} />
                         </ClButton>
                     </div>
@@ -380,7 +380,7 @@ export const CategoryFormDialog: React.FC<Props> = ({
                         {tab === 'overview' && (
                             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar px-5 py-4 space-y-4" data-modal-scroll>
                                 <div>
-                                    <div className={sectionLabel}>Name</div>
+                                    <div className={sectionLabel}>{t('Name')}</div>
                                     <div className="flex items-center gap-2">
                                         {isHuddle && (
                                             <ChannelIconDropdown value={iconName} onChange={setIconName} fallbackIcon={<Radio size={16} />} />
@@ -392,9 +392,9 @@ export const CategoryFormDialog: React.FC<Props> = ({
                                             ref={inputRef}
                                             value={name}
                                             onChange={e => setName(e.target.value)}
-                                            placeholder={isHuddle ? 'Calls' : isSub ? 'Woodworking' : 'Channels'}
+                                            placeholder={isHuddle ? t('Calls') : isSub ? t('Woodworking') : t('Channels')}
                                             maxLength={CHANNEL_NAME_INPUT_MAX_UNITS}
-                                            aria-label={isSub ? 'Sub-category name' : 'Category name'}
+                                            aria-label={isSub ? t('Sub-category name') : t('Category name')}
                                             aria-invalid={nameError !== null}
                                             aria-describedby={nameError ? 'category-name-error' : undefined}
                                             onKeyDown={(e: React.KeyboardEvent) => {
@@ -406,23 +406,21 @@ export const CategoryFormDialog: React.FC<Props> = ({
                                 </div>
                                 {!isSub && (
                                     <div data-testid="category-look">
-                                        <div className={sectionLabel}>Looks like</div>
+                                        <div className={sectionLabel}>{t('Looks like')}</div>
                                         <ClSegment<'category' | 'divider'>
                                             value={headerStyle ? 'divider' : 'category'}
                                             onChange={(v) => setHeaderStyle(v === 'divider' ? (headerStyle ?? 'header') : null)}
                                             options={[
-                                                { value: 'category', label: 'Category' },
-                                                { value: 'divider', label: 'Divider category' },
+                                                { value: 'category', label: t('Category') },
+                                                { value: 'divider', label: t('Divider category') },
                                             ]}
                                         />
                                         <div className="text-[11px] text-cl-faint mt-1.5">
-                                            {headerStyle
-                                                ? 'Drawn as a divider you can collapse. It still holds channels and sub-categories, with its own permissions.'
-                                                : 'The usual category heading.'}
+                                            {(headerStyle ? t('Drawn as a divider you can collapse. It still holds channels and sub-categories, with its own permissions.') : t('The usual category heading.'))}
                                         </div>
                                         {headerStyle && (
                                             <div className="mt-3 space-y-3">
-                                                <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Divider style">
+                                                <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label={t('Divider style')}>
                                                     {DIVIDER_LABEL_STYLES.map(st => {
                                                         const selected = st === headerStyle;
                                                         return (
@@ -439,7 +437,7 @@ export const CategoryFormDialog: React.FC<Props> = ({
                                                                 style={selected ? { boxShadow: '0 0 0 1px var(--cl-lume) inset' } : undefined}
                                                             >
                                                                 <div className="min-h-[24px] flex flex-col justify-center pointer-events-none">
-                                                                    <ChannelDividerVisual compact divider={{ style: st as DividerStyle, label: 'Label', color: headerColor }} />
+                                                                    <ChannelDividerVisual compact divider={{ style: st as DividerStyle, label: t('Label'), color: headerColor }} />
                                                                 </div>
                                                                 <div className="text-[12px] font-bold text-cl-faint mt-1.5 pl-1">{HEADER_STYLE_NAMES[st]}</div>
                                                             </button>
@@ -447,12 +445,12 @@ export const CategoryFormDialog: React.FC<Props> = ({
                                                     })}
                                                 </div>
                                                 <div>
-                                                    <div className={sectionLabel}>Colour</div>
-                                                    <LayoutColorPicker value={headerColor} onChange={setHeaderColor} label="Divider colour" />
+                                                    <div className={sectionLabel}>{t('Colour')}</div>
+                                                    <LayoutColorPicker value={headerColor} onChange={setHeaderColor} label={t('Divider colour')} />
                                                 </div>
                                                 <div className="rounded-[10px] border border-solid border-cl-border px-2 py-1" style={{ background: 'var(--cl-deep)' }} aria-hidden="true">
-                                                    <ChannelDividerVisual divider={{ style: headerStyle as DividerStyle, label: name.trim() || (isHuddle ? 'Calls' : 'Channels'), color: headerColor }} />
-                                                    <div className="px-2 py-1 text-[13px] text-cl-muted font-medium"># general</div>
+                                                    <ChannelDividerVisual divider={{ style: headerStyle as DividerStyle, label: name.trim() || (isHuddle ? t('Calls') : t('Channels')), color: headerColor }} />
+                                                    <div className="px-2 py-1 text-[13px] text-cl-muted font-medium">{t('# general')}</div>
                                                 </div>
                                             </div>
                                         )}
@@ -460,29 +458,28 @@ export const CategoryFormDialog: React.FC<Props> = ({
                                 )}
                                 {!headerStyle && (isEdit ? (!isHuddle && (isSub || !hasSubs) && parentOptions.length > 1) : (isSub && parentOptions.length > 2)) && (
                                     <div className="sm:w-72">
-                                        <div className={sectionLabel}>Sits in</div>
+                                        <div className={sectionLabel}>{t('Sits in')}</div>
                                         <ClSelect
                                             options={isEdit ? parentOptions : parentOptions.filter(o => o.value !== '')}
                                             value={pickedParent}
                                             onChange={setPickedParent}
-                                            ariaLabel="Parent category"
+                                            ariaLabel={t('Parent category')}
                                             style={{ width: '100%' }}
                                         />
                                     </div>
                                 )}
                                 <div>
                                     <div className="flex items-center justify-between">
-                                        <div className={sectionLabel}>Who can access</div>
+                                        <div className={sectionLabel}>{t('Who can access')}</div>
                                         <button type="button" onClick={() => setTab('permissions')} className="text-[11px] text-cl-faint hover:text-cl-lume-text inline-flex items-center gap-1 mb-1.5">
-                                            <SlidersHorizontal size={11} /> Fine-tune per role
-                                        </button>
+                                            <SlidersHorizontal size={11} /> {' '}{t('Fine-tune per role')}</button>
                                     </div>
                                     {data.rolesState === 'error' ? (
                                         <div className="text-[12px] text-cl-flash-text">
-                                            {data.rolesError} <button type="button" className="underline" onClick={data.retry}>Retry</button>
+                                            {data.rolesError} <button type="button" className="underline" onClick={data.retry}>{t('Retry')}</button>
                                         </div>
                                     ) : !permsReady ? (
-                                        <div className="h-[30px] w-[340px] rounded-lg bg-cl-surface/40 motion-safe:animate-pulse" aria-label="Loading roles" />
+                                        <div className="h-[30px] w-[340px] rounded-lg bg-cl-surface/40 motion-safe:animate-pulse" aria-label={t('Loading roles')} />
                                     ) : (
                                         <AccessPresetPicker
                                             kind={effectiveKind}
@@ -502,9 +499,7 @@ export const CategoryFormDialog: React.FC<Props> = ({
                                         />
                                     )}
                                     <div className="text-[11px] text-cl-faint mt-2.5">
-                                        {isSub && parentCat
-                                            ? `Starts from ‘${parentCat.name}’. Channels in this sub-category follow these settings unless they set their own.`
-                                            : 'Channels in this category follow these settings unless they set their own.'}
+                                        {(isSub && parentCat ? t('Starts from ‘{parentCatName}’. Channels in this sub-category follow these settings unless they set their own.', { parentCatName: parentCat.name }) : t('Channels in this category follow these settings unless they set their own.'))}
                                     </div>
                                 </div>
                             </div>
@@ -520,17 +515,16 @@ export const CategoryFormDialog: React.FC<Props> = ({
                         <div>
                             {isEdit && onDelete && (
                                 <ClButton size="sm" variant="danger" onClick={() => { onDelete(editing!); handleClose(); }}>
-                                    <Trash2 size={12} /> Delete
-                                </ClButton>
+                                    <Trash2 size={12} /> {' '}{t('Delete')}</ClButton>
                             )}
                         </div>
                         <div className="flex items-center gap-2 min-w-0">
                             {error && <span className="text-[11.5px] text-cl-flash-text truncate max-w-[340px]" role="alert" title={error}>{error}</span>}
-                            {isEdit && dirty && !error && <span className="text-[11px] text-cl-glow-text">Unsaved changes</span>}
-                            <ClButton variant="ghost" onClick={requestClose}>Cancel</ClButton>
-                            <ClButton onClick={() => { void submit(); }} disabled={!canSubmit} loading={saving} tooltip={isEdit ? 'Save (Ctrl+Enter)' : 'Create (Enter)'}>
+                            {isEdit && dirty && !error && <span className="text-[11px] text-cl-glow-text">{t('Unsaved changes')}</span>}
+                            <ClButton variant="ghost" onClick={requestClose}>{t('Cancel')}</ClButton>
+                            <ClButton onClick={() => { void submit(); }} disabled={!canSubmit} loading={saving} tooltip={isEdit ? t('Save (Ctrl+Enter)') : t('Create (Enter)')}>
                                 {isEdit ? <Save size={14} /> : <Plus size={14} />}
-                                {saving ? (isEdit ? 'Saving…' : 'Creating…') : (isEdit ? 'Save' : 'Create')}
+                                {saving ? (isEdit ? t('Saving…') : t('Creating…')) : (isEdit ? t('Save') : t('Create'))}
                                 {!saving && !isEdit && <CornerDownLeft size={12} className="opacity-60" aria-hidden="true" />}
                             </ClButton>
                         </div>
@@ -541,9 +535,9 @@ export const CategoryFormDialog: React.FC<Props> = ({
                 open={confirmDiscard}
                 onClose={() => setConfirmDiscard(false)}
                 onConfirm={() => { setConfirmDiscard(false); handleClose(); }}
-                title="Discard changes?"
-                message={isEdit ? `Your unsaved changes to this ${noun} will be lost.` : `This ${noun} hasn’t been created yet.`}
-                confirmLabel="Discard"
+                title={t('Discard changes?')}
+                message={isEdit ? t('Your unsaved changes to this {noun} will be lost.', { noun }) : t('This {noun} hasn’t been created yet.', { noun })}
+                confirmLabel={t('Discard')}
                 danger
                 overlayStyle={{ zIndex: 1010 }}
             />

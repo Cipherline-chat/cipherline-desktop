@@ -34,6 +34,7 @@
  */
 
 import type { ClaimLinkSessionResponse, LinkGrantPayload, LinkPollResponse } from '../types/link';
+import { msg, t, tDynamic } from '../i18n';
 
 export type QrSignInPhase =
     | 'idle'        // "Show a code" prompt
@@ -212,7 +213,7 @@ const emptySnapshot: QrSignInSnapshot = {
  *  generic "sign-in failed" reads like a bug, not like "someone else's
  *  account approved this code." */
 const ACCOUNT_MISMATCH_MESSAGE =
-    "That code was approved by someone else's account. Do not sign in — show a new code.";
+    msg("That code was approved by someone else's account. Do not sign in — show a new code.");
 
 /** Server-issued link ids are 22-char base64url (the same shape mobile's
  *  `ID_PATTERN` requires). QR-4 (adversarial review): `created.link_id` is
@@ -611,7 +612,7 @@ export class QrSignInController {
         this.active = false;
         this.discardClaimed();
         await this.stopSession();
-        this.fail(null, ACCOUNT_MISMATCH_MESSAGE);
+        this.fail(null, tDynamic(ACCOUNT_MISMATCH_MESSAGE));
     }
 
     private async poll(linkId: string): Promise<void> {
@@ -692,7 +693,7 @@ export class QrSignInController {
             if (!CODE_PATTERN.test(code)) throw new Error('Could not generate a verification code. Please try again.');
             this.code = code;
 
-            const deviceLabel = (await this.deps.getDeviceName())?.trim() || 'Cipherline Desktop';
+            const deviceLabel = (await this.deps.getDeviceName())?.trim() || t('Cipherline Desktop');
             const created = await this.deps.createSession(ekPubB64, deviceLabel, code, this.deps.getPlatform());
             if (!this.guard()) return;
 

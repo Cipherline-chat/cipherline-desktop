@@ -17,6 +17,7 @@ import { apiUrl } from '../../../utils/apiPath';
 import type { Role } from '../roles/types';
 import { sortRolesForDisplay } from '../roles/roleOrder';
 import { overrideFromWire, type PermOverride } from './effectivePermissions';
+import * as i18n from '../../../i18n';
 
 export interface EditorMember {
     user_id: string;
@@ -80,7 +81,7 @@ export function usePermissionData({ serverId, token, inheritFromCategoryId, inhe
                 setRoles(sortRolesForDisplay((res.data ?? []) as Role[]));
                 setRolesState('ready');
             })
-            .catch(e => { if (!cancelled) { setRolesState('error'); setRolesError(errMsg(e, 'Couldn’t load roles')); } });
+            .catch(e => { if (!cancelled) { setRolesState('error'); setRolesError(errMsg(e, i18n.t('Couldn’t load roles'))); } });
         // Members are an enhancement (member overrides, preview, hierarchy):
         // a failure degrades those features instead of blocking the editor.
         axios.get(apiUrl`/servers/${serverId}/members`, auth(token))
@@ -149,7 +150,7 @@ export function usePermissionData({ serverId, token, inheritFromCategoryId, inhe
             setOwnResult({ key, rows, error: null });
             return rows;
         } catch (e) {
-            setOwnResult({ key, rows: null, error: errMsg(e, 'Couldn’t load the saved permissions') });
+            setOwnResult({ key, rows: null, error: errMsg(e, i18n.t('Couldn’t load the saved permissions')) });
             return null;
         }
     }, [serverId, token, ownScope, ownId]);
@@ -161,7 +162,7 @@ export function usePermissionData({ serverId, token, inheritFromCategoryId, inhe
         const path = ownScope === 'channel' ? 'channels' : 'categories';
         axios.get(apiUrl`/servers/${serverId}/${path}/${ownId}/overrides`, auth(token))
             .then(res => { if (!cancelled) setOwnResult({ key, rows: (res.data ?? []) as WireOverride[], error: null }); })
-            .catch(e => { if (!cancelled) setOwnResult({ key, rows: null, error: errMsg(e, 'Couldn’t load the saved permissions') }); });
+            .catch(e => { if (!cancelled) setOwnResult({ key, rows: null, error: errMsg(e, i18n.t('Couldn’t load the saved permissions')) }); });
         return () => { cancelled = true; };
     }, [serverId, token, ownScope, ownId, reloadTick]);
 

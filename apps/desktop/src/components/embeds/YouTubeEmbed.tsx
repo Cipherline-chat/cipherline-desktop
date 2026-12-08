@@ -28,6 +28,7 @@ import { ClipCard } from './ClipCard';
 import { formatClock } from './mediaFrameSize';
 import { useEmbedLayout } from '../../utils/embedPrefs';
 import type { SenderVideoMeta } from './senderVideoMeta';
+import { t } from '../../i18n';
 
 /**
  * `sender` (phase 3): the preview the SENDER built inside the encrypted
@@ -69,7 +70,7 @@ export const YouTubeEmbed: React.FC<{ url: string; sender?: SenderVideoMeta }> =
             layout={layout}
             host="youtube.com"
             site="YouTube"
-            title={title || 'YouTube video'}
+            title={title || t('YouTube video')}
             tags={link.short ? ['Short'] : undefined}
             byline={[meta?.author ?? '', link.start > 0 ? `Starts at ${formatClock(link.start)}` : '']}
             thumbUrl={thumb}
@@ -93,7 +94,7 @@ export const YouTubeEmbed: React.FC<{ url: string; sender?: SenderVideoMeta }> =
                     referrerPolicy="strict-origin-when-cross-origin"
                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                     allowFullScreen
-                    title={title ? `YouTube: ${title}` : 'YouTube video'}
+                    title={title ? t('YouTube: {title}', { title }) : t('YouTube video')}
                 />
             ) : null}
         />

@@ -107,8 +107,11 @@ export type ContextMenuItem =
          * `submenu`; the panel owns its own keyboard handling inside.
          */
         flyout?: (ctx: FlyoutRenderContext) => React.ReactNode;
-        /** Width of the `flyout` panel, px (default: the menu width). */
-        flyoutWidth?: number;
+        /** Width of the `flyout` panel or of the `submenu` flyout, px (default:
+         *  the menu width). `'auto'` (submenu only): as wide as its longest row,
+         *  from the menu width up to SUBMENU_AUTO_MAX — for labels whose
+         *  translations run much longer than the English. */
+        flyoutWidth?: number | 'auto';
         /** Accessible name of the `flyout` panel (default: the row label). */
         flyoutLabel?: string;
     };
@@ -243,7 +246,9 @@ function useFlyoutPlacement(
         const el = ref.current;
         if (!el) return;
         const next = placeFlyout({
-            parentLeft, parentWidth: MENU_WIDTH, rowTop, width,
+            // The rendered width: equal to `width` for a fixed panel, the real
+            // content width for an auto-width submenu.
+            parentLeft, parentWidth: MENU_WIDTH, rowTop, width: el.offsetWidth || width,
             height: el.offsetHeight, vw: window.innerWidth, vh: window.innerHeight,
         });
         setPos(prev => (prev.top === next.top && prev.left === next.left && prev.side === next.side ? prev : next));
@@ -261,6 +266,9 @@ function useFlyoutPlacement(
     }, [place, ref]);
     return { pos, vh };
 }
+
+/** Widest an auto-width submenu grows (flyoutWidth: 'auto'), px. */
+const SUBMENU_AUTO_MAX = 440;
 
 const flyoutStyle = (pos: { top: number; left: number }, width: number): React.CSSProperties => ({
     position: 'fixed', top: pos.top, left: pos.left, width, maxWidth: '90vw', zIndex: 10010,
@@ -285,10 +293,11 @@ interface FlyoutCommonProps {
     autoFocus?: boolean;
 }
 
-const SubMenu: React.FC<FlyoutCommonProps & { items: ContextMenuItem[] }> = ({
-    items, rowTop, parentLeft, exiting, onClose, onCloseAll, onMouseEnter, forwardRef, autoFocus,
+const SubMenu: React.FC<FlyoutCommonProps & { items: ContextMenuItem[]; width?: number | 'auto' }> = ({
+    items, rowTop, parentLeft, exiting, onClose, onCloseAll, onMouseEnter, forwardRef, autoFocus, width = MENU_WIDTH,
 }) => {
-    const { pos } = useFlyoutPlacement(forwardRef, rowTop, parentLeft, MENU_WIDTH);
+    const auto = width === 'auto';
+    const { pos } = useFlyoutPlacement(forwardRef, rowTop, parentLeft, auto ? MENU_WIDTH : width);
     const [focusedIdx, setFocusedIdx] = React.useState<number | null>(autoFocus ? -1 : null);
     const btnRefs = React.useRef<(HTMLButtonElement | null)[]>([]);
     const { pickedIdx, pick } = usePickFlash();
@@ -349,7 +358,9 @@ const SubMenu: React.FC<FlyoutCommonProps & { items: ContextMenuItem[] }> = ({
             className={`ctxm ctxm--sub${exiting ? ' exit' : ''}`}
             data-testid="ctxm-flyout"
             data-side={pos.side}
-            style={flyoutStyle(pos, MENU_WIDTH)}
+            style={auto
+                ? { ...flyoutStyle(pos, MENU_WIDTH), width: 'max-content', minWidth: MENU_WIDTH, maxWidth: `min(90vw, ${SUBMENU_AUTO_MAX}px)` }
+                : flyoutStyle(pos, width)}
             onMouseEnter={onMouseEnter}
             onContextMenu={(e) => e.preventDefault()}
             onKeyDown={(e) => {
@@ -708,12 +719,12 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ anchor, items, onClose
                     key={openSubmenuIdx}
                     {...common}
                     render={activeParentItem.flyout}
-                    width={activeParentItem.flyoutWidth ?? MENU_WIDTH}
+                    width={typeof activeParentItem.flyoutWidth === 'number' ? activeParentItem.flyoutWidth : MENU_WIDTH}
                     label={activeParentItem.flyoutLabel ?? activeParentItem.label}
                 />
             );
         } else if (activeParentItem.submenu?.length) {
-            subMenuNode = <SubMenu key={openSubmenuIdx} {...common} items={activeParentItem.submenu} />;
+            subMenuNode = <SubMenu key={openSubmenuIdx} {...common} items={activeParentItem.submenu} width={activeParentItem.flyoutWidth} />;
         }
     }
 

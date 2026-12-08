@@ -18,6 +18,7 @@ import {
 } from './banByIdModel';
 import { useModSettings } from './useModSettings';
 import '../../../styles/dialog-moderate.css';
+import * as i18n from '../../../i18n';
 
 export interface BanByIdDialogProps {
     serverId: string;
@@ -88,8 +89,8 @@ export const BanByIdDialog: React.FC<BanByIdDialogProps> = ({ serverId, serverNa
         setNote(null);
         const r = await runBanBatch({ ids, send: id => sendOne(id), onRow: patchRow, isCancelled: () => cancelled.current });
         setPhase('done');
-        if (r.stopped === 'reason_required') { setNote('This server asks for a reason. Add one and run the rest again.'); document.getElementById(reasonId)?.focus(); }
-        if (r.banned > 0) { toast.push({ kind: 'success', message: `${r.banned} ${r.banned === 1 ? 'person' : 'people'} banned.` }); onDone?.({ banned: r.banned, total: ids.length }); }
+        if (r.stopped === 'reason_required') { setNote(i18n.t('This server asks for a reason. Add one and run the rest again.')); document.getElementById(reasonId)?.focus(); }
+        if (r.banned > 0) { toast.push({ kind: 'success', message: i18n.t('{banned, plural, one {# person banned.} other {# people banned.}}', { banned: r.banned }) }); onDone?.({ banned: r.banned, total: ids.length }); }
     };
 
     const retryOne = async (row: BanRow) => {
@@ -114,98 +115,98 @@ export const BanByIdDialog: React.FC<BanByIdDialogProps> = ({ serverId, serverNa
     const running = phase === 'running';
 
     return (
-        <ClModal open={!closing} onClose={() => { if (!running) handleClose(); }} width={640} label={`Ban by ID in ${serverName}`} cardClassName="dlg-card modd-card">
+        <ClModal open={!closing} onClose={() => { if (!running) handleClose(); }} width={640} label={i18n.t('Ban by ID in {serverName}', { serverName })} cardClassName="dlg-card modd-card">
             <div className="modd-head">
                 <span className="mbi-ico" aria-hidden="true"><Gavel size={20} /></span>
                 <div className="modd-head-text">
-                    <h2 className="modd-title">Ban by ID</h2>
-                    <div className="modd-sub">Keep people out of {serverName}, even if they never joined.</div>
+                    <h2 className="modd-title">{i18n.t('Ban by ID')}</h2>
+                    <div className="modd-sub">{i18n.t('Keep people out of {serverName}, even if they never joined.', { serverName })}</div>
                 </div>
             </div>
             <DialogBody className="modd-body">
                 {phase === 'form' ? (
                     <>
-                        <section className="modd-field" aria-label="User ids">
+                        <section className="modd-field" aria-label={i18n.t('User ids')}>
                             <div className="modd-label">
-                                <label htmlFor={idsId}>User ids</label>
-                                <span className="modd-req" data-testid="mbi-count">{parsed.ids.length} of {BAN_BY_ID_MAX} max</span>
+                                <label htmlFor={idsId}>{i18n.t('User ids')}</label>
+                                <span className="modd-req" data-testid="mbi-count">{i18n.t('{count} of {BAN_BY_ID_MAX} max', { count: parsed.ids.length, BAN_BY_ID_MAX })}</span>
                             </div>
-                            <ClTextarea id={idsId} value={text} rows={5} placeholder={'One id per line, or separated by commas\n00000000-0000-4000-8000-000000000001'} spellCheck={false} onChange={e => setText(e.target.value)} className="mbi-ids" />
-                            {parsed.invalid.length > 0 && <div className="modd-error" role="alert" data-testid="mbi-invalid">Not a user id: {parsed.invalid.slice(0, 3).map(shortToken).join(', ')}{parsed.invalid.length > 3 ? ` and ${parsed.invalid.length - 3} more` : ''}. User ids look like 00000000-0000-4000-8000-000000000001.</div>}
-                            {parsed.truncated && <KitNote tone="caution">Only the first {BAN_BY_ID_MAX} ids will be banned. Do the rest in a second batch.</KitNote>}
-                            {parsed.duplicates > 0 && <div className="modd-hist-empty">{parsed.duplicates} repeated id{parsed.duplicates === 1 ? '' : 's'} ignored.</div>}
+                            <ClTextarea id={idsId} value={text} rows={5} placeholder={i18n.t('One id per line, or separated by commas\n00000000-0000-4000-8000-000000000001')} spellCheck={false} onChange={e => setText(e.target.value)} className="mbi-ids" />
+                            {parsed.invalid.length > 0 && <div className="modd-error" role="alert" data-testid="mbi-invalid">{(parsed.invalid.length > 3 ? i18n.t('Not a user id: {shortToken} and {value} more. User ids look like 00000000-0000-4000-8000-000000000001.', { shortToken: parsed.invalid.slice(0, 3).map(shortToken).join(', '), value: parsed.invalid.length - 3 }) : i18n.t('Not a user id: {shortToken}. User ids look like 00000000-0000-4000-8000-000000000001.', { shortToken: parsed.invalid.slice(0, 3).map(shortToken).join(', ') }))}</div>}
+                            {parsed.truncated && <KitNote tone="caution">{i18n.t('Only the first {BAN_BY_ID_MAX} ids will be banned. Do the rest in a second batch.', { BAN_BY_ID_MAX })}</KitNote>}
+                            {parsed.duplicates > 0 && <div className="modd-hist-empty">{i18n.t('{duplicates, plural, one {# repeated id ignored.} other {# repeated ids ignored.}}', { duplicates: parsed.duplicates })}</div>}
                         </section>
-                        <section className="modd-field" aria-label="How long">
-                            <div className="modd-label">How long</div>
-                            <div className="modd-chips" role="group" aria-label="How long">
+                        <section className="modd-field" aria-label={i18n.t('How long')}>
+                            <div className="modd-label">{i18n.t('How long')}</div>
+                            <div className="modd-chips" role="group" aria-label={i18n.t('How long')}>
                                 {BAN_PRESETS.map(p => (
                                     <button key={p.id} type="button" className="mk-pill modd-chip" aria-pressed={form.durationId === p.id} data-on={form.durationId === p.id || undefined} onClick={() => set({ durationId: p.id })}>{p.label}</button>
                                 ))}
-                                <button type="button" className="mk-pill modd-chip" aria-pressed={form.durationId === CUSTOM_ID} data-on={form.durationId === CUSTOM_ID || undefined} onClick={() => set({ durationId: CUSTOM_ID })}>Custom…</button>
+                                <button type="button" className="mk-pill modd-chip" aria-pressed={form.durationId === CUSTOM_ID} data-on={form.durationId === CUSTOM_ID || undefined} onClick={() => set({ durationId: CUSTOM_ID })}>{i18n.t('Custom…')}</button>
                             </div>
                             {form.durationId === CUSTOM_ID && (
                                 <div className="modd-custom">
-                                    <ClInput type="text" inputMode="numeric" value={form.customAmount} aria-label="Custom length" onChange={e => set({ customAmount: e.target.value })} style={{ width: 84 }} />
-                                    <ClSelect options={UNIT_OPTIONS} value={form.customUnit} onChange={u => set({ customUnit: u })} ariaLabel="Unit" />
+                                    <ClInput type="text" inputMode="numeric" value={form.customAmount} aria-label={i18n.t('Custom length')} onChange={e => set({ customAmount: e.target.value })} style={{ width: 84 }} />
+                                    <ClSelect options={UNIT_OPTIONS} value={form.customUnit} onChange={u => set({ customUnit: u })} ariaLabel={i18n.t('Unit')} />
                                 </div>
                             )}
                         </section>
-                        <section className="modd-field" aria-label="Reason">
+                        <section className="modd-field" aria-label={i18n.t('Reason')}>
                             <div className="modd-label">
-                                <label htmlFor={reasonId}>Reason{requireReason && <span className="modd-star" aria-hidden="true"> *</span>}</label>
-                                <span className={`modd-req${requireReason ? ' is-required' : ''}`}>{requireReason ? 'Required' : 'Optional'} · they will see this</span>
+                                <label htmlFor={reasonId}>{i18n.t('Reason')}{requireReason && <span className="modd-star" aria-hidden="true"> *</span>}</label>
+                                <span className={`modd-req${requireReason ? ' is-required' : ''}`}>{(requireReason ? i18n.t('Required · they will see this') : i18n.t('Optional · they will see this'))}</span>
                             </div>
                             <div className="modd-chips">
                                 {reasons.map(r => (
                                     <button key={r.label + r.text} type="button" className="mk-pill modd-chip" aria-pressed={form.reason === r.text} data-on={form.reason === r.text || undefined} title={r.text} onClick={() => set({ reason: r.text })}>{r.label}</button>
                                 ))}
                             </div>
-                            <ClTextarea id={reasonId} value={form.reason} maxLength={MOD_REASON_MAX} rows={2} placeholder="Why? They will see this, and so will other moderators." onChange={e => set({ reason: e.target.value })} aria-required={requireReason} />
+                            <ClTextarea id={reasonId} value={form.reason} maxLength={MOD_REASON_MAX} rows={2} placeholder={i18n.t('Why? They will see this, and so will other moderators.')} onChange={e => set({ reason: e.target.value })} aria-required={requireReason} />
                         </section>
-                        <section className="modd-field" aria-label="Clean-up">
-                            <div className="modd-label">Also delete their messages from</div>
+                        <section className="modd-field" aria-label={i18n.t('Clean-up')}>
+                            <div className="modd-label">{i18n.t('Also delete their messages from')}</div>
                             <ClSegment options={CLEANUP_IDS.map(id => ({ value: id, label: CLEANUP_LABEL[id] }))} value={form.cleanupId} onChange={v => set({ cleanupId: v })} />
                         </section>
                         {note && <div className="modd-error" role="alert">{note}</div>}
                     </>
                 ) : (
-                    <section className="modd-field" aria-label="Results">
-                        <div className="modd-label"><span>{running ? `Banning ${done} of ${total}` : 'Done'}</span><span className="modd-req" data-testid="mbi-summary">{summarize(rows)}</span></div>
+                    <section className="modd-field" aria-label={i18n.t('Results')}>
+                        <div className="modd-label"><span>{(running ? i18n.t('Banning {done} of {total}', { done, total }) : i18n.t('Done'))}</span><span className="modd-req" data-testid="mbi-summary">{summarize(rows)}</span></div>
                         {note && <div className="modd-error" role="alert">{note}</div>}
                         <ul className="mbi-rows" data-testid="mbi-rows">
                             {rows.map(r => (
                                 <li key={r.id} className="mbi-row" data-status={r.status}>
                                     <code className="mbi-id" title={r.id}>{shortId(r.id)}</code>
-                                    <span className={`mbi-st${r.status === 'banned' ? ' is-ok' : isFailure(r.status) || isOverridable(r.status) ? ' is-bad' : ''}`}>{ROW_LABEL[r.status]}{r.status === 'banned' && r.caseNumber ? ` · Case #${r.caseNumber}` : ''}</span>
+                                    <span className={`mbi-st${r.status === 'banned' ? ' is-ok' : isFailure(r.status) || isOverridable(r.status) ? ' is-bad' : ''}`}>{(r.status === 'banned' && r.caseNumber ? i18n.t('{ROW_LABEL} · Case #{caseNumber}', { ROW_LABEL: ROW_LABEL[r.status], caseNumber: r.caseNumber }) : i18n.t('{ROW_LABEL}', { ROW_LABEL: ROW_LABEL[r.status] }))}</span>
                                     {r.message && r.status !== 'banned' && <span className="mbi-msg">{r.message}</span>}
-                                    {isOverridable(r.status) && !running && <button type="button" className="mk-link mbi-act" onClick={() => void retryOne(r)}>{r.status === 'already' ? 'Replace' : 'Ban anyway'}</button>}
+                                    {isOverridable(r.status) && !running && <button type="button" className="mk-link mbi-act" onClick={() => void retryOne(r)}>{(r.status === 'already' ? i18n.t('Replace') : i18n.t('Ban anyway'))}</button>}
                                 </li>
                             ))}
                         </ul>
                     </section>
                 )}
             </DialogBody>
-            <DialogFooter hint={phase === 'form' ? (blocked ?? "Banned people see the reason. Deleted messages can't be brought back.") : running ? 'Each ban is sent in turn to stay within the rate limit.' : undefined}>
+            <DialogFooter hint={phase === 'form' ? (blocked ?? i18n.t('Banned people see the reason. Deleted messages can\'t be brought back.')) : running ? i18n.t('Each ban is sent in turn to stay within the rate limit.') : undefined}>
                 {phase === 'form' && (<>
-                    <ClButton variant="ghost" size="sm" onClick={handleClose}>Cancel</ClButton>
+                    <ClButton variant="ghost" size="sm" onClick={handleClose}>{i18n.t('Cancel')}</ClButton>
                     <ClButton variant="danger" size="sm" disabled={!canStart} onClick={press}>{label}</ClButton>
                 </>)}
-                {running && <ClButton variant="ghost" size="sm" onClick={() => { cancelled.current = true; }}>Stop</ClButton>}
+                {running && <ClButton variant="ghost" size="sm" onClick={() => { cancelled.current = true; }}>{i18n.t('Stop')}</ClButton>}
                 {phase === 'done' && (<>
-                    {pending.length > 0 && <ClButton variant="ghost" size="sm" onClick={requeue}>Edit and run again</ClButton>}
-                    <ClButton variant="primary" size="sm" onClick={handleClose}>Close</ClButton>
+                    {pending.length > 0 && <ClButton variant="ghost" size="sm" onClick={requeue}>{i18n.t('Edit and run again')}</ClButton>}
+                    <ClButton variant="primary" size="sm" onClick={handleClose}>{i18n.t('Close')}</ClButton>
                 </>)}
             </DialogFooter>
-            <button type="button" className="mk-iconbtn modd-close" aria-label="Close" disabled={running} onClick={handleClose}><X size={16} /></button>
+            <button type="button" className="mk-iconbtn modd-close" aria-label={i18n.t('Close')} disabled={running} onClick={handleClose}><X size={16} /></button>
             <TypeToConfirmDialog
                 open={confirm}
                 onClose={() => setConfirm(false)}
                 onConfirm={() => { setConfirm(false); void start(); }}
-                title={`Ban ${parsed.ids.length} people?`}
-                message={<>They are kept out of {serverName}{form.durationId === 'forever' ? ' until a moderator lifts it' : ''}.{form.cleanupId !== 'none' ? ' Their recent messages are deleted too.' : ''}</>}
+                title={i18n.t('Ban {count} people?', { count: parsed.ids.length })}
+                message={<>{(form.durationId === 'forever' ? (form.cleanupId !== 'none' ? i18n.t('They are kept out of {serverName} until a moderator lifts it. Their recent messages are deleted too.', { serverName }) : i18n.t('They are kept out of {serverName} until a moderator lifts it.', { serverName })) : (form.cleanupId !== 'none' ? i18n.t('They are kept out of {serverName}. Their recent messages are deleted too.', { serverName }) : i18n.t('They are kept out of {serverName}.', { serverName })))}</>}
                 expected={String(parsed.ids.length)}
-                confirmLabel={`Ban ${parsed.ids.length} people`}
-                hint="Deleted messages can't be brought back."
+                confirmLabel={i18n.t('Ban {count} people', { count: parsed.ids.length })}
+                hint={i18n.t('Deleted messages can\'t be brought back.')}
             />
         </ClModal>
     );

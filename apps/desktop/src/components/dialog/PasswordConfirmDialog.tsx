@@ -2,6 +2,7 @@ import React, { useId } from 'react';
 import { ClModal, ClButton, ClInput } from '../cl';
 import { DialogHeader, DialogBody, DialogFooter, DialogError } from './DialogFrame';
 import { DialogForm, DialogField, DialogStack } from './DialogExtras';
+import { t } from '../../i18n';
 
 /**
  * A destructive confirmation that also wants the account password (delete a
@@ -61,13 +62,13 @@ export const PasswordConfirmDialog: React.FC<Props> = ({
                 <DialogBody>
                     <DialogStack tight>
                         <div>{children}</div>
-                        <DialogField label="Your account password" htmlFor={id}>
+                        <DialogField label={t('Your account password')} htmlFor={id}>
                             <ClInput
                                 id={id}
                                 type="password"
                                 value={password}
                                 onChange={(e) => onPasswordChange(e.target.value)}
-                                placeholder="Enter it to confirm"
+                                placeholder={t('Enter it to confirm')}
                                 autoComplete="current-password"
                                 autoFocus
                                 disabled={busy}
@@ -78,7 +79,7 @@ export const PasswordConfirmDialog: React.FC<Props> = ({
                 </DialogBody>
                 {error && <DialogError>{error}</DialogError>}
                 <DialogFooter hint={busy ? busyLabel : hint}>
-                    <ClButton type="button" variant="ghost" size="sm" onClick={onClose} disabled={busy}>Cancel</ClButton>
+                    <ClButton type="button" variant="ghost" size="sm" onClick={onClose} disabled={busy}>{t('Cancel')}</ClButton>
                     <ClButton type="submit" variant={submitVariant} size="sm" loading={busy} disabled={!canSubmit}>
                         {submitLabel}
                     </ClButton>

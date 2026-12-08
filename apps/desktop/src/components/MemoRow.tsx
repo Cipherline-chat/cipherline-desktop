@@ -1,6 +1,7 @@
 import React from 'react';
 import { shallowArrayEqual } from '../utils/renderMemo';
 import { RowErrorBoundary } from './RowErrorBoundary';
+import { t, useLocale } from '../i18n';
 
 /**
  * Renders `render()` and then skips re-rendering for as long as `deps` stay
@@ -30,11 +31,15 @@ const RenderCall: React.FC<{ render: () => React.ReactNode }> = ({ render }) => 
  * to reach RootErrorBoundary, on every launch, since the row is stored). The
  * boundary retries when `deps` change.
  */
-const MemoRowImpl: React.FC<MemoRowProps> = ({ render, deps }) => (
-    <RowErrorBoundary resetKeys={deps} label="message row">
+const MemoRowImpl: React.FC<MemoRowProps> = ({ render, deps }) => {
+    // Memoised on `deps` only: a language switch must still repaint the row.
+    useLocale();
+    return (
+    <RowErrorBoundary resetKeys={deps} label={t('message row')}>
         <RenderCall render={render} />
     </RowErrorBoundary>
-);
+    );
+};
 
 export const MemoRow = React.memo(
     MemoRowImpl,

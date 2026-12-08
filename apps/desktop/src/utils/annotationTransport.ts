@@ -14,6 +14,7 @@
  */
 import { annotationStore, isGranted, type AnnotationState, type Stroke } from './annotationStore';
 import { type AnnotMsg, type WireStroke, MAX_APPEND_POINTS, WIRE_TOOL } from './annotationCodec';
+import { t } from '../i18n';
 
 /** Store ids for remote strokes are namespaced by sender so two peers using
  *  the same local id can never collide, and so a peer cannot reach into
@@ -167,7 +168,7 @@ export interface ApplyResult {
  * to the assembler instead (they arrive out of band of the live stream).
  */
 export function applyRemote(msg: AnnotMsg, sender: string, me: string): ApplyResult {
-    if (sender === me) return { applied: false, reason: 'own echo' };
+    if (sender === me) return { applied: false, reason: t('own echo') };
     switch (msg.t) {
         case 'stroke.begin': {
             if (!isAllowed(msg.track, sender)) return { applied: false, reason: 'not allowed' };
@@ -223,7 +224,7 @@ export function applyRemote(msg: AnnotMsg, sender: string, me: string): ApplyRes
             if (ownerOf(msg.track) !== sender) return { applied: false, reason: 'not owner' };
             return { applied: true }; // list follows
         default:
-            return { applied: false, reason: 'not a live message' };
+            return { applied: false, reason: t('not a live message') };
     }
 }
 

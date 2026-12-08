@@ -5,6 +5,7 @@ import { DEFAULT_UPDATE_URL, UPGRADE_REQUIRED_EVENT, pinUpdateUrl } from '../uti
 import { openExternalLink } from '../utils/openExternalLink';
 import { fetchClientStatus } from '../utils/clientStatusFetch';
 import { UpdateRequiredScreen, type CheckPhase } from './UpdateRequiredScreen';
+import * as i18n from '../i18n';
 
 /** Re-check for the update this often while nothing has been found yet. */
 const RECHECK_IDLE_MS = 5 * 60_000;
@@ -97,7 +98,7 @@ export default function UpgradeRequiredOverlay() {
         // rejecting (corrupt download, updater in a bad state). Both used to
         // be silent on an undismissable screen — a dead end.
         if (!window.electronAPI?.quitAndInstall) {
-            setInstallError('Restart isn’t available in this build — download the latest version from cipherline.chat.');
+            setInstallError(i18n.t('Restart isn’t available in this build — download the latest version from cipherline.chat.'));
             return;
         }
         setInstalling(true);
@@ -106,7 +107,7 @@ export default function UpgradeRequiredOverlay() {
             await window.electronAPI.quitAndInstall();
         } catch (err) {
             setInstalling(false);
-            setInstallError('Couldn’t restart automatically. Try again, or download the latest version from cipherline.chat.');
+            setInstallError(i18n.t('Couldn’t restart automatically. Try again, or download the latest version from cipherline.chat.'));
             console.warn('[UpgradeRequiredOverlay] quitAndInstall failed:', err);
         }
     }, []);

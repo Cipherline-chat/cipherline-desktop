@@ -27,6 +27,7 @@
 
 /** JSON `{ [eggId]: { count, last } }`. Device-local bookkeeping; excluded
  *  from backups (a restore onto a new machine can happily re-tease you). */
+import * as i18n from '../i18n';
 export const EGG_LEDGER_KEY = 'cipherline_egg_seen';
 
 /** The slice of secureLocalStore the eggs need (and what tests fake). */
@@ -108,8 +109,8 @@ export type Costume = 'witch' | 'party';
 
 /** How a costume is announced in Keys' accessible name. */
 export const COSTUME_LABEL: Record<Costume, string> = {
-    witch: 'in a witch hat',
-    party: 'in a party hat',
+    get witch() { return i18n.t('in a witch hat'); },
+    get party() { return i18n.t('in a party hat'); },
 };
 
 /**

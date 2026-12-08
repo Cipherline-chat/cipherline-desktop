@@ -19,6 +19,7 @@ import { DialogHeader, DialogBody, DialogFooter, DialogError, DialogOk, DialogFi
 import { AddGroupMembersModal } from './AddGroupMembersModal';
 import '../styles/dialog-extras.css';
 import '../styles/group-settings.css';
+import * as i18n from '../i18n';
 
 interface GroupSettingsModalProps {
     conversationId: string;
@@ -123,7 +124,7 @@ export const GroupSettingsModal: React.FC<GroupSettingsModalProps> = ({ conversa
         // re-picking the same file fires no change event.
         if (e.target) e.target.value = '';
         if (!result.ok) {
-            toast.push({ kind: 'error', title: 'Invalid group icon', message: result.reason });
+            toast.push({ kind: 'error', title: i18n.t('Invalid group icon'), message: result.reason });
             return;
         }
         if (result.file) setCropFile(result.file);
@@ -182,7 +183,7 @@ export const GroupSettingsModal: React.FC<GroupSettingsModalProps> = ({ conversa
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (err: any) {
             console.error('Failed to save group settings', err);
-            setError(err?.response?.data?.message || 'Failed to update group.');
+            setError(err?.response?.data?.message || i18n.t('Failed to update group.'));
         } finally {
             setSaving(false);
         }
@@ -205,10 +206,10 @@ export const GroupSettingsModal: React.FC<GroupSettingsModalProps> = ({ conversa
     };
 
     let hint: React.ReactNode;
-    if (saving) hint = <span>Saving…</span>;
-    else if (dirty && !trimmedTitle) hint = <span>Give the group a name to save</span>;
-    else if (dirty) hint = <span className="dlg-hint-strong">Unsaved changes</span>;
-    else hint = <span>Change the name or photo to save</span>;
+    if (saving) hint = <span>{i18n.t('Saving…')}</span>;
+    else if (dirty && !trimmedTitle) hint = <span>{i18n.t('Give the group a name to save')}</span>;
+    else if (dirty) hint = <span className="dlg-hint-strong">{i18n.t('Unsaved changes')}</span>;
+    else hint = <span>{i18n.t('Change the name or photo to save')}</span>;
 
     return (
       <>
@@ -216,14 +217,14 @@ export const GroupSettingsModal: React.FC<GroupSettingsModalProps> = ({ conversa
             open={!closing}
             onClose={requestClose}
             width={480}
-            label="Group settings"
+            label={i18n.t('Group settings')}
             cardClassName="dlg-card"
         >
           <form className="dlg-form" noValidate onSubmit={(e) => { e.preventDefault(); void handleSaveGroup(); }}>
             <DialogHeader
                 icon={<Settings2 size={19} strokeWidth={2.2} />}
-                title="Group settings"
-                subtitle="Rename the group, change its photo, and see who's in."
+                title={i18n.t('Group settings')}
+                subtitle={i18n.t('Rename the group, change its photo, and see who\'s in.')}
             />
             <DialogBody>
                 {/* Banner: the group picture, blurred + darkened (the same treatment as
@@ -237,27 +238,26 @@ export const GroupSettingsModal: React.FC<GroupSettingsModalProps> = ({ conversa
                             type="button"
                             className="cl-group-pic-btn"
                             onClick={() => fileInputRef.current?.click()}
-                            aria-label="Change group photo"
+                            aria-label={i18n.t('Change group photo')}
                             disabled={saving}
                         >
                             <EncryptedAvatar attachmentId={picture} token={token} isGroup className="w-full h-full" fallbackSize={38} />
                             <span className="cl-group-pic-btn-overlay" aria-hidden="true">
                                 <Camera size={18} />
-                                Change
-                            </span>
+                                {i18n.t('Change')}</span>
                         </button>
                     </div>
                 </div>
                 <input type="file" ref={fileInputRef} onChange={handleAvatarChange} className="hidden" accept={IMAGE_ACCEPT_ATTR} />
 
                 <div style={{ marginTop: 16 }}>
-                    <DialogField label="Group name" htmlFor="group-settings-name">
+                    <DialogField label={i18n.t('Group name')} htmlFor="group-settings-name">
                         <ClInput
                             id="group-settings-name"
                             type="text"
                             value={title}
                             onChange={(e) => { setTitle(e.target.value); setSuccess(null); }}
-                            placeholder="Enter group name…"
+                            placeholder={i18n.t('Enter group name…')}
                             autoComplete="off"
                         />
                     </DialogField>
@@ -265,7 +265,7 @@ export const GroupSettingsModal: React.FC<GroupSettingsModalProps> = ({ conversa
 
                 <div className="gset-members-head">
                     <div className="gset-members-title">
-                        <span>Members</span>
+                        <span>{i18n.t('Members')}</span>
                         {!loading && !membersFailed && (
                             <span className="gset-count" data-testid="member-count" title={memberCountLabel(members.length)}>{members.length}</span>
                         )}
@@ -278,16 +278,15 @@ export const GroupSettingsModal: React.FC<GroupSettingsModalProps> = ({ conversa
                         disabled={loading || membersFailed}
                     >
                         <UserPlus size={14} />
-                        Add people
-                    </ClButton>
+                        {i18n.t('Add people')}</ClButton>
                 </div>
                 <div className="gset-members custom-scrollbar" aria-busy={loading}>
                     {loading ? (
-                        <div className="gset-members-note">Loading members…</div>
+                        <div className="gset-members-note">{i18n.t('Loading members…')}</div>
                     ) : membersFailed ? (
                         <div className="gset-members-note">
-                            Couldn't load members.{' '}
-                            <button type="button" className="dlg-linkbtn" onClick={() => { void fetchMembers(); }}>Try again</button>
+                            {i18n.t('Couldn\'t load members.')}{' '}
+                            <button type="button" className="dlg-linkbtn" onClick={() => { void fetchMembers(); }}>{i18n.t('Try again')}</button>
                         </div>
                     ) : members.map((m) => (
                         <div key={m.user_id} className="gset-member">
@@ -302,7 +301,7 @@ export const GroupSettingsModal: React.FC<GroupSettingsModalProps> = ({ conversa
                             </div>
                             <span className="gset-member-name">
                                 {m.username}
-                                {m.user_id === user?.user_id && <span className="gset-you">(You)</span>}
+                                {m.user_id === user?.user_id && <span className="gset-you">{i18n.t('(You)')}</span>}
                             </span>
                         </div>
                     ))}
@@ -311,8 +310,8 @@ export const GroupSettingsModal: React.FC<GroupSettingsModalProps> = ({ conversa
             {error && <DialogError>{error}</DialogError>}
             {success && <DialogOk>{success}</DialogOk>}
             <DialogFooter hint={hint}>
-                <ClButton type="button" variant="ghost" size="sm" onClick={handleClose}>{success && !dirty ? 'Done' : 'Cancel'}</ClButton>
-                <ClButton type="submit" size="sm" loading={saving} disabled={!canSave}>Save</ClButton>
+                <ClButton type="button" variant="ghost" size="sm" onClick={handleClose}>{(success && !dirty ? i18n.t('Done') : i18n.t('Cancel'))}</ClButton>
+                <ClButton type="submit" size="sm" loading={saving} disabled={!canSave}>{i18n.t('Save')}</ClButton>
             </DialogFooter>
           </form>
         </ClModal>
@@ -336,7 +335,7 @@ export const GroupSettingsModal: React.FC<GroupSettingsModalProps> = ({ conversa
             outputHeight={AVATAR_OUTPUT.height}
             shape="circle"
             keepTransparency
-            title="Position the group photo"
+            title={i18n.t('Position the group photo')}
             onCancel={() => setCropFile(null)}
             onConfirm={handleCropped}
         />

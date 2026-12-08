@@ -29,6 +29,7 @@ import {
 import { suggestedColours, themesFromPalette, type ThemeProposal } from '../../../utils/palette';
 import { patchErrorMessage } from '../../../utils/patchErrorMessage';
 import '../../../styles/profile-settings.css';
+import * as i18n from '../../../i18n';
 
 /**
  * Settings > Profile > Style: theme, avatar decoration and profile effect.
@@ -128,7 +129,7 @@ const Tile: React.FC<{
         <button
             type="button" data-tile role="radio" aria-checked={on}
             aria-disabled={disabled || undefined}
-            aria-label={locked ? `${name}, locked. ${full}. Select to preview it.` : name}
+            aria-label={locked ? i18n.t('{name}, locked. {full}. Select to preview it.', { name, full }) : name}
             data-locked={locked ? 'true' : undefined}
             className="pst-tile"
             onMouseEnter={() => { setHot(true); onPoint(true); }} onMouseLeave={() => { setHot(false); onPoint(false); }}
@@ -161,11 +162,11 @@ const Inspector: React.FC<{
             <div className="pst-insp-txt" aria-live="polite">
                 <div className="pst-insp-title">
                     <b>{title}</b>
-                    {state === 'on' && <span className="pst-insp-chip pst-insp-chip--on"><Check size={11} strokeWidth={3} aria-hidden="true" /> On your card</span>}
-                    {state === 'locked' && <span className="pst-insp-chip pst-insp-chip--lock"><Lock size={11} aria-hidden="true" /> Locked</span>}
+                    {state === 'on' && <span className="pst-insp-chip pst-insp-chip--on"><Check size={11} strokeWidth={3} aria-hidden="true" /> {' '}{i18n.t('On your card')}</span>}
+                    {state === 'locked' && <span className="pst-insp-chip pst-insp-chip--lock"><Lock size={11} aria-hidden="true" /> {' '}{i18n.t('Locked')}</span>}
                 </div>
                 {state === 'locked' ? (
-                    <p className="pst-insp-lock">{lockHint}. It is on the preview so you can see it; it will not be saved.</p>
+                    <p className="pst-insp-lock">{i18n.t('{lockHint}. It is on the preview so you can see it; it will not be saved.', { lockHint })}</p>
                 ) : blurb ? <p>{blurb}</p> : null}
                 {state === 'locked' && onLeaveTryOn && (
                     <button type="button" className="pst-link" onClick={onLeaveTryOn}>{leaveLabel}</button>
@@ -192,7 +193,7 @@ const ImageSourceControl: React.FC<{ label: string; value: string | undefined; d
             <div className="pst-imgsrc-col">
                 <div className="pst-imgsrc" role="radiogroup" aria-label={label}>
                     <button type="button" role="radio" aria-checked={current === 'avatar'} disabled={disabled} className="pst-imgsrc-btn"
-                        onClick={() => onPick(undefined)} title="Your avatar" aria-label="Your avatar">
+                        onClick={() => onPick(undefined)} title={i18n.t('Your avatar')} aria-label={i18n.t('Your avatar')}>
                         <span className="pst-imgsrc-face"><OwnFace base={base} /></span>
                     </button>
                     {usable.map((e) => (
@@ -202,7 +203,7 @@ const ImageSourceControl: React.FC<{ label: string; value: string | undefined; d
                         </button>
                     ))}
                 </div>
-                <p className="pst-note">{usable.length ? 'Friends see your emoji once their app has it; everyone else sees soft droplets.' : 'Add a PNG, WebP or GIF to My Emojis to rain it instead of your avatar.'}</p>
+                <p className="pst-note">{(usable.length ? i18n.t('Friends see your emoji once their app has it; everyone else sees soft droplets.') : i18n.t('Add a PNG, WebP or GIF to My Emojis to rain it instead of your avatar.'))}</p>
             </div>
         </div>
     );
@@ -232,7 +233,7 @@ const OptionControls: React.FC<{
     };
     const num = (k: OptionKey): number | undefined => (typeof value[k as keyof ItemOptions] === 'number' ? value[k as keyof ItemOptions] as number : undefined);
     return (
-        <div className="pst-opts" role="group" aria-label={`${label} options`} data-testid="cosmetic-options">
+        <div className="pst-opts" role="group" aria-label={i18n.t('{label} options', { label })} data-testid="cosmetic-options">
             {specs.map((spec) => spec.type === 'image-source' ? (
                 <ImageSourceControl key={spec.key} label={spec.label} value={value.m} disabled={disabled} base={base} onPick={(m) => set('m', m)} />
             ) : spec.type === 'color' ? (
@@ -266,23 +267,22 @@ const OptionControls: React.FC<{
                     <div className="pst-hue">
                         <div className="pst-hue-dots">
                             <button type="button" className="pst-match" aria-pressed={value.h === undefined} disabled={disabled}
-                                onClick={() => set('h', undefined)} title="Use your theme's color">
-                                <span className="pst-match-sw" style={{ background: matchColour }} aria-hidden="true" />Match theme
-                            </button>
+                                onClick={() => set('h', undefined)} title={i18n.t('Use your theme\'s color')}>
+                                <span className="pst-match-sw" style={{ background: matchColour }} aria-hidden="true" />{i18n.t('Match theme')}</button>
                             {HUE_PRESETS.map((h) => (
                                 <button key={h} type="button" className="pst-dot" aria-pressed={value.h === h} disabled={disabled}
-                                    style={{ background: hueTint(h) ?? undefined }} aria-label={`Color, ${h} degrees`} title={`${h}°`} onClick={() => set('h', h)} />
+                                    style={{ background: hueTint(h) ?? undefined }} aria-label={i18n.t('Color, {h} degrees', { h })} title={`${h}°`} onClick={() => set('h', h)} />
                             ))}
                         </div>
                         <div className="pst-hue-track">
                             <HueSlider
                                 track="tint" max={359} disabled={disabled} unset={value.h === undefined}
-                                value={value.h ?? HUE_DEFAULT} label={`${label} color`}
+                                value={value.h ?? HUE_DEFAULT} label={i18n.t('{label} color', { label })}
                                 valueText={value.h === undefined ? 'Matches your theme' : `${value.h} degrees`}
                                 onChange={(v) => set('h', Math.round(v))}
                                 onReset={() => set('h', undefined)}
                             />
-                            <span className="pst-hue-val" aria-hidden="true">{value.h === undefined ? 'Theme' : `${value.h}°`}</span>
+                            <span className="pst-hue-val" aria-hidden="true">{(value.h === undefined ? i18n.t('Theme') : i18n.t('{h}°', { h: value.h }))}</span>
                         </div>
                     </div>
                 </div>
@@ -384,7 +384,7 @@ export const ProfileCosmeticsSection: React.FC<ProfileCosmeticsSectionProps> = (
         } catch (err) {
             console.error('Failed to save profile customization', err);
             revert();
-            toast.push({ kind: 'error', title: 'Not saved', message: patchErrorMessage(err, fallback) });
+            toast.push({ kind: 'error', title: i18n.t('Not saved'), message: patchErrorMessage(err, fallback) });
             return false;
         } finally {
             setBusy(false);
@@ -493,7 +493,7 @@ export const ProfileCosmeticsSection: React.FC<ProfileCosmeticsSectionProps> = (
         : it?.blurb);
     const effectName = findEffect(effect)?.label ?? 'None';
     const styleSummary = [themeName !== 'Default' && `${themeName} theme`, decoration && decoName, effect && effectName]
-        .filter(Boolean).join(', ') || 'Default look';
+        .filter(Boolean).join(', ') || i18n.t('Default look');
 
     const baseDecorations = AVATAR_DECORATIONS.filter((d) => !/-(ember|violet)$/.test(d.id));
     const decoGrid = useRef<HTMLDivElement>(null);
@@ -511,9 +511,9 @@ export const ProfileCosmeticsSection: React.FC<ProfileCosmeticsSectionProps> = (
     const fxInsp = tryFx ? findEffect(tryFx) : findEffect(effect);
 
     const studioTabs: Array<{ id: Studio; label: string; value: string; prev: React.ReactNode }> = [
-        { id: 'theme', label: 'Theme', value: themeName, prev: <span className="pst-sw" style={{ background: theme ? themeSwatch(theme) : 'var(--cl-raise)' }} /> },
-        { id: 'decoration', label: 'Decoration', value: decoName, prev: <DecoThumb decoration={decoration} tint={decoSplit.colour === 'match' ? tint : null} base={base} size={26} options={decoOpts} /> },
-        { id: 'effect', label: 'Effect', value: effectName, prev: <EffectThumb effect={effect} tint={tint} base={base} small options={fxOpts} /> },
+        { id: 'theme', label: i18n.t('Theme'), value: themeName, prev: <span className="pst-sw" style={{ background: theme ? themeSwatch(theme) : 'var(--cl-raise)' }} /> },
+        { id: 'decoration', label: i18n.t('Decoration'), value: decoName, prev: <DecoThumb decoration={decoration} tint={decoSplit.colour === 'match' ? tint : null} base={base} size={26} options={decoOpts} /> },
+        { id: 'effect', label: i18n.t('Effect'), value: effectName, prev: <EffectThumb effect={effect} tint={tint} base={base} small options={fxOpts} /> },
     ];
     const studioRef = useRef<HTMLDivElement>(null);
     const onStudioKey = (e: React.KeyboardEvent) => {
@@ -530,11 +530,11 @@ export const ProfileCosmeticsSection: React.FC<ProfileCosmeticsSectionProps> = (
 
     return (
         <SettingsDisclosure
-            id="profile.appearance" variant="card" title="Style" summary={styleSummary}
+            id="profile.appearance" variant="card" title={i18n.t('Style')} summary={styleSummary}
             labels={['Look & feel', 'Appearance', 'Theme', 'Theme color', 'Avatar decoration', 'Profile effect', 'Match my banner']}
         >
             <div className="pst" data-testid="cosmetics-section" aria-busy={busy}>
-                <div ref={studioRef} className="pst-switch" role="tablist" aria-label="What to style" onKeyDown={onStudioKey}>
+                <div ref={studioRef} className="pst-switch" role="tablist" aria-label={i18n.t('What to style')} onKeyDown={onStudioKey}>
                     {studioTabs.map((t) => (
                         <button key={t.id} type="button" role="tab" aria-selected={studio === t.id} tabIndex={studio === t.id ? 0 : -1}
                             className="pst-switch-btn" data-testid={`style-tab-${t.id}`} onClick={() => chooseStudio(t.id)}>
@@ -545,19 +545,19 @@ export const ProfileCosmeticsSection: React.FC<ProfileCosmeticsSectionProps> = (
                 </div>
 
                 {studio === 'theme' && (
-                    <div className="pst-panel" role="tabpanel" aria-label="Theme">
+                    <div className="pst-panel" role="tabpanel" aria-label={i18n.t('Theme')}>
                         <Inspector
                             thumb={<span className="pst-sw pst-sw--lg" style={{ background: shownTheme ? themeSwatch(shownTheme) : 'var(--cl-raise)' }} />}
-                            title={proposal ? `From your ${sourceName}` : `${themeName} theme`}
-                            blurb={proposal ? 'Previewing on your card. Apply it to keep it.' : 'The colors of your card. Text on it stays readable whatever you pick.'}
+                            title={proposal ? i18n.t('From your {sourceName}', { sourceName }) : i18n.t('{themeName} theme', { themeName })}
+                            blurb={proposal ? i18n.t('Previewing on your card. Apply it to keep it.') : i18n.t('The colors of your card. Text on it stays readable whatever you pick.')}
                             state={proposal ? 'none' : theme ? 'on' : 'none'}
                         >
                             {proposal ? (
                                 <div className="pst-proposal" data-testid="match-proposal">
-                                    <div className="pst-pairs" role="radiogroup" aria-label={`Themes from your ${sourceName}`}>
+                                    <div className="pst-pairs" role="radiogroup" aria-label={i18n.t('Themes from your {sourceName}', { sourceName })}>
                                         {proposals!.map((p, i) => (
                                             <button key={`${p.primary}${p.accent}`} type="button" role="radio" aria-checked={i === proposalAt}
-                                                className="pst-pair" onClick={() => setProposalAt(i)} aria-label={`Option ${i + 1}: ${p.primary} and ${p.accent}`}>
+                                                className="pst-pair" onClick={() => setProposalAt(i)} aria-label={i18n.t('Option {value}: {primary} and {accent}', { value: i + 1, primary: p.primary, accent: p.accent })}>
                                                 <span style={{ background: p.primary }} /><span style={{ background: p.accent }} />
                                             </button>
                                         ))}
@@ -565,38 +565,36 @@ export const ProfileCosmeticsSection: React.FC<ProfileCosmeticsSectionProps> = (
                                     <div className="pst-proposal-actions">
                                         <button type="button" className="pst-btn pst-btn--primary" disabled={busy} data-testid="match-apply"
                                             onClick={() => { setCustomDraft(proposal); applyTheme(proposal); }}>
-                                            <Check size={14} aria-hidden="true" /> Apply
-                                        </button>
-                                        <button type="button" className="pst-btn" onClick={() => setProposals(null)}>Cancel</button>
+                                            <Check size={14} aria-hidden="true" /> {' '}{i18n.t('Apply')}</button>
+                                        <button type="button" className="pst-btn" onClick={() => setProposals(null)}>{i18n.t('Cancel')}</button>
                                     </div>
                                 </div>
                             ) : (
                                 <div className="pst-insp-actions">
                                     <button type="button" className="pst-btn pst-btn--match" onClick={matchBanner} disabled={!sourceUrl || busy || matchWanted} data-testid="match-banner"
-                                        title={sourceUrl ? `A theme made from your ${sourceName}'s colors` : 'Add a banner or an avatar first'}>
+                                        title={sourceUrl ? i18n.t('A theme made from your {sourceName}\'s colors', { sourceName }) : i18n.t('Add a banner or an avatar first')}>
                                         {matchWanted ? <Sparkles size={14} className="pst-pulse" aria-hidden="true" /> : <Wand2 size={14} aria-hidden="true" />}
-                                        {matchWanted ? `Reading your ${sourceName}…` : `Match my ${sourceName}`}
+                                        {(matchWanted ? i18n.t('Reading your {sourceName}…', { sourceName }) : i18n.t('Match my {sourceName}', { sourceName }))}
                                     </button>
                                     <button type="button" className="pst-btn" aria-expanded={customOpen} onClick={() => setCustomOpen((o) => !o)} data-testid="custom-colors">
-                                        <Palette size={14} aria-hidden="true" /> {customOpen ? 'Hide custom colors' : 'Custom colors'}
+                                        <Palette size={14} aria-hidden="true" /> {(customOpen ? i18n.t('Hide custom colors') : i18n.t('Custom colors'))}
                                     </button>
                                 </div>
                             )}
                             {matchError && !proposal && (
-                                <p className="pst-error" role="alert">Could not read the colors of your {sourceName}. Try again, or pick colors yourself.</p>
+                                <p className="pst-error" role="alert">{i18n.t('Could not read the colors of your {sourceName}. Try again, or pick colors yourself.', { sourceName })}</p>
                             )}
                         </Inspector>
 
                         <div className="pst-theme-row">
-                            <span className="pst-opt-label">Presets</span>
-                            <div className="pst-presets" role="group" aria-label="Theme presets">
+                            <span className="pst-opt-label">{i18n.t('Presets')}</span>
+                            <div className="pst-presets" role="group" aria-label={i18n.t('Theme presets')}>
                                 <button type="button" className="pst-preset pst-preset--none" disabled={busy} aria-pressed={theme === null && !proposal} onClick={() => applyTheme(null)}>
-                                    Default
-                                </button>
+                                    {i18n.t('Default')}</button>
                                 {THEME_PRESETS.map((p) => (
                                     <button
                                         key={p.id} type="button" className="pst-preset" disabled={busy} aria-pressed={!proposal && themeEquals(theme, p.theme)}
-                                        aria-label={`${p.label} theme`} title={p.label}
+                                        aria-label={i18n.t('{pLabel} theme', { pLabel: p.label })} title={p.label}
                                         onClick={() => { setCustomDraft(p.theme); applyTheme(p.theme); }}
                                     >
                                         <span style={{ background: themeSwatch(p.theme) }} />
@@ -606,21 +604,21 @@ export const ProfileCosmeticsSection: React.FC<ProfileCosmeticsSectionProps> = (
                         </div>
                         {customOpen && <div className="pst-theme" ref={customRef} data-testid="custom-colors-panel">
                             <div className="pst-theme-presets">
-                                <span className="pst-opt-label">Your own colors</span>
-                                <div className="ps-pair" role="radiogroup" aria-label="Which color to edit">
+                                <span className="pst-opt-label">{i18n.t('Your own colors')}</span>
+                                <div className="ps-pair" role="radiogroup" aria-label={i18n.t('Which color to edit')}>
                                     {(['primary', 'accent'] as const).map((k) => (
                                         <button key={k} type="button" role="radio" aria-checked={editing === k} className="ps-pair-btn" onClick={() => setEditing(k)}>
                                             <span className="ps-pair-sw" style={{ background: customDraft[k] }} />
-                                            <span>{k === 'primary' ? 'Primary' : 'Accent'}</span>
+                                            <span>{(k === 'primary' ? i18n.t('Primary') : i18n.t('Accent'))}</span>
                                             <span className="ps-pair-hex">{customDraft[k]}</span>
                                         </button>
                                     ))}
                                 </div>
-                                <p className="pst-note">Saves as you go.</p>
+                                <p className="pst-note">{i18n.t('Saves as you go.')}</p>
                             </div>
                             <div className="pst-picker">
                                 <ColourPickerPanel
-                                    value={customDraft[editing]} label={editing === 'primary' ? 'Primary color' : 'Accent color'}
+                                    value={customDraft[editing]} label={editing === 'primary' ? i18n.t('Primary color') : i18n.t('Accent color')}
                                     onChange={editCustom}
                                     suggested={suggested} suggestedLabel={`From your ${sourceName}`}
                                 />
@@ -630,11 +628,11 @@ export const ProfileCosmeticsSection: React.FC<ProfileCosmeticsSectionProps> = (
                 )}
 
                 {studio === 'decoration' && (
-                    <div className="pst-panel" role="tabpanel" aria-label="Decoration">
+                    <div className="pst-panel" role="tabpanel" aria-label={i18n.t('Decoration')}>
                         <Inspector
                             thumb={<DecoThumb decoration={tryDeco ?? decoration} tint={decoSplit.colour === 'match' ? tint : null} base={base} size={44} options={tryDeco ? null : decoOpts} />}
-                            title={decoInsp ? (tryDeco ? decoInsp.label : decoName) : 'No decoration'}
-                            blurb={(tryDeco ? decoInsp?.blurb : keptNote(decoInsp)) ?? (decoInsp ? undefined : 'Pick one below. Pointing at one tries it on in the preview.')}
+                            title={decoInsp ? (tryDeco ? decoInsp.label : decoName) : i18n.t('No decoration')}
+                            blurb={(tryDeco ? decoInsp?.blurb : keptNote(decoInsp)) ?? (decoInsp ? undefined : i18n.t('Pick one below. Pointing at one tries it on in the preview.'))}
                             state={tryDeco && decoInsp ? 'locked' : decoration ? 'on' : 'none'}
                             lockHint={tryDeco && decoInsp ? unlockHint(decoInsp.rule, found, level) : undefined}
                             onLeaveTryOn={() => setTryDeco(null)} leaveLabel={`Back to ${decoName}`}
@@ -642,18 +640,18 @@ export const ProfileCosmeticsSection: React.FC<ProfileCosmeticsSectionProps> = (
                             {!tryDeco && supportsColour(decoSplit.base) && (
                                 <div className="pst-opts">
                                     <div className="pst-opt">
-                                        <span className="pst-opt-label">Color</span>
-                                        <div className="ps-seg3" role="radiogroup" aria-label="Decoration color">
+                                        <span className="pst-opt-label">{i18n.t('Color')}</span>
+                                        <div className="ps-seg3" role="radiogroup" aria-label={i18n.t('Decoration color')}>
                                             {(['match', 'ember', 'violet'] as const).map((c) => {
                                                 const need = c === 'match' ? 0 : COLOUR_LEVELS[c];
                                                 const locked = level < need;
                                                 return (
                                                     <button
                                                         key={c} type="button" role="radio" aria-checked={decoSplit.colour === c}
-                                                        disabled={busy || locked} title={locked ? `Reach profile level ${need} (you are level ${level})` : undefined}
+                                                        disabled={busy || locked} title={locked ? i18n.t('Reach profile level {need} (you are level {level})', { need, level }) : undefined}
                                                         onClick={() => colourFor(c)}
                                                     >
-                                                        {c === 'match' ? 'Match theme' : c === 'ember' ? 'Ember' : 'Violet'}{locked ? ` · Lv ${need}` : ''}
+                                                        {c === 'match' ? i18n.t('Match theme') : c === 'ember' ? i18n.t('Ember') : i18n.t('Violet')}{(locked ? i18n.t(' · Lv {need}', { need }) : '')}
                                                     </button>
                                                 );
                                             })}
@@ -666,9 +664,9 @@ export const ProfileCosmeticsSection: React.FC<ProfileCosmeticsSectionProps> = (
                                     matchColour={tint ?? '#25e0c8'} onChange={(n) => changeOptions('d', n)} />
                             )}
                         </Inspector>
-                        <div ref={decoGrid} role="radiogroup" aria-label="Avatar decoration" className="pst-grid" onKeyDown={decoKeys}
+                        <div ref={decoGrid} role="radiogroup" aria-label={i18n.t('Avatar decoration')} className="pst-grid" onKeyDown={decoKeys}
                             onMouseLeave={() => setPointDeco(undefined)}>
-                            <Tile name="None" on={!decoration && !tryDeco} locked={false} short="" full="" disabled={busy} onPick={() => pickDecoration(null)} onPoint={(p) => setPointDeco(p ? null : undefined)}>
+                            <Tile name={i18n.t('None')} on={!decoration && !tryDeco} locked={false} short="" full="" disabled={busy} onPick={() => pickDecoration(null)} onPoint={(p) => setPointDeco(p ? null : undefined)}>
                                 {() => <DecoThumb decoration={null} tint={null} base={base} />}
                             </Tile>
                             {baseDecorations.map((it) => {
@@ -687,11 +685,11 @@ export const ProfileCosmeticsSection: React.FC<ProfileCosmeticsSectionProps> = (
                 )}
 
                 {studio === 'effect' && (
-                    <div className="pst-panel" role="tabpanel" aria-label="Effect">
+                    <div className="pst-panel" role="tabpanel" aria-label={i18n.t('Effect')}>
                         <Inspector
                             thumb={<EffectThumb effect={tryFx ?? effect} tint={tint} base={base} options={tryFx ? null : fxOpts} play />}
-                            title={fxInsp ? fxInsp.label : 'No effect'}
-                            blurb={(tryFx ? fxInsp?.blurb : keptNote(fxInsp)) ?? (fxInsp ? undefined : 'Pick one below. Pointing at one tries it on in the preview.')}
+                            title={fxInsp ? fxInsp.label : i18n.t('No effect')}
+                            blurb={(tryFx ? fxInsp?.blurb : keptNote(fxInsp)) ?? (fxInsp ? undefined : i18n.t('Pick one below. Pointing at one tries it on in the preview.'))}
                             state={tryFx && fxInsp ? 'locked' : effect ? 'on' : 'none'}
                             lockHint={tryFx && fxInsp ? unlockHint(fxInsp.rule, found, level) : undefined}
                             onLeaveTryOn={() => setTryFx(null)} leaveLabel={`Back to ${effectName}`}
@@ -701,9 +699,9 @@ export const ProfileCosmeticsSection: React.FC<ProfileCosmeticsSectionProps> = (
                                     matchColour={tint ?? '#25e0c8'} onChange={(n) => changeOptions('e', n)} />
                             )}
                         </Inspector>
-                        <div ref={fxGrid} role="radiogroup" aria-label="Profile effect" className="pst-grid" onKeyDown={fxKeys}
+                        <div ref={fxGrid} role="radiogroup" aria-label={i18n.t('Profile effect')} className="pst-grid" onKeyDown={fxKeys}
                             onMouseLeave={() => setPointFx(undefined)}>
-                            <Tile name="None" on={!effect && !tryFx} locked={false} short="" full="" disabled={busy} onPick={() => pickEffect(null)} onPoint={(p) => setPointFx(p ? null : undefined)}>
+                            <Tile name={i18n.t('None')} on={!effect && !tryFx} locked={false} short="" full="" disabled={busy} onPick={() => pickEffect(null)} onPoint={(p) => setPointFx(p ? null : undefined)}>
                                 {() => <EffectThumb effect={null} tint={null} base={base} />}
                             </Tile>
                             {PROFILE_EFFECTS.map((it) => (
@@ -714,7 +712,7 @@ export const ProfileCosmeticsSection: React.FC<ProfileCosmeticsSectionProps> = (
                                 </Tile>
                             ))}
                         </div>
-                        <p className="pst-note">Effects play while Cipherline is in front and pause when it is not. Off with reduced motion.</p>
+                        <p className="pst-note">{i18n.t('Effects play while Cipherline is in front and pause when it is not. Off with reduced motion.')}</p>
                     </div>
                 )}
             </div>

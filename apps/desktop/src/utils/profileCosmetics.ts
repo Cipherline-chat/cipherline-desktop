@@ -14,8 +14,10 @@
  * SVG) and components/cosmetics/effects/ (effects, canvas). An id this client
  * does not know renders nothing.
  */
+import { formatDateTime } from './a11y/timeFormat';
 import { EGG_IDS } from './eggProgress';
 import { ACHIEVEMENTS } from './achievements/catalog';
+import { t } from '../i18n';
 
 export type UnlockRule =
     | { kind: 'free' }
@@ -45,73 +47,89 @@ export interface CosmeticItem {
 const FREE: UnlockRule = { kind: 'free' };
 const HALLOWEEN: UnlockRule = { kind: 'seasonal', season: 'halloween-2026' };
 const WINTER: UnlockRule = { kind: 'seasonal', season: 'winter-2026' };
+const MONTH_ONE: UnlockRule = { kind: 'seasonal', season: 'month-one-2026' };
 
 // Unlock ladder (owner, 2026-10-26): three basic items per category are free,
 // the rest are earned, and the best-looking are the hardest. A rule that gets
 // stricter never takes an item away from an account that has it equipped (the
 // server only checks a CHANGE; the picker keeps showing it as on).
 export const AVATAR_DECORATIONS: readonly CosmeticItem[] = [
-    { id: 'lume-ring', label: 'Lume ring', rule: FREE, blurb: 'A clean ring of light with a glint that travels around it.' },
-    { id: 'deep-dash', label: 'Deep dash', rule: FREE, blurb: 'A dashed ring that turns slowly. Try Morse.' },
-    { id: 'keys-peek', label: 'Keys peeking', rule: FREE, blurb: 'Keys, peeking over the top of your avatar.' },
-    { id: 'dive-bezel', label: 'Dive bezel', rule: { kind: 'level', min: 2 }, blurb: 'A diver\'s watch bezel with a lume pip at twelve.' },
-    { id: 'seagrass', label: 'Seagrass', rule: { kind: 'level', min: 3 }, blurb: 'Long ribbons of eelgrass leaning in the current.' },
-    { id: 'kelp', label: 'Kelp', rule: { kind: 'level', min: 4 }, blurb: 'A kelp bed rising up your left side, swaying slowly.' },
-    { id: 'sea-fan', label: 'Sea fan', rule: { kind: 'level', min: 6 }, blurb: 'A gorgonian fan growing up behind you, every branch grown, never drawn.' },
-    { id: 'neon-ring', label: 'Neon', rule: { kind: 'level', min: 7 }, blurb: 'Two tubes of neon, bent around you, humming.' },
-    { id: 'crystal-ring', label: 'Crystal ring', rule: { kind: 'level', min: 9 }, blurb: 'A faceted band of crystal with light running through the cuts.' },
-    { id: 'aurora-ring', label: 'Aurora ring', rule: { kind: 'eggs', min: 5 }, blurb: 'Colours flowing around the ring.' },
-    { id: 'star-chart', label: 'Star chart', rule: { kind: 'eggs', min: 12 }, blurb: 'Your own constellations, charted around you.' },
-    { id: 'abyss-halo', label: 'Abyss halo', rule: { kind: 'eggs', min: 20 }, blurb: 'A halo breathing slowly in the dark.' },
-    { id: 'manta', label: 'Manta', rule: { kind: 'eggs', min: 30 }, blurb: 'A manta banking over your avatar, lit from above.' },
-    { id: 'eclipse', label: 'Eclipse', rule: { kind: 'eggs', min: 40 }, blurb: 'You are the moon: the corona streams out around you.' },
-    { id: 'circlet', label: 'Circlet', rule: { kind: 'egg', egg: 'keys-finale-crown' }, blurb: 'A circlet of light floating over you, its gems turning.' },
-    { id: 'pearl-string', label: 'Pearl string', rule: { kind: 'achievement', id: 'verify-15' }, blurb: 'A string of pearls, one for every safety number you checked.' },
-    { id: 'orrery', label: 'Orrery', rule: { kind: 'achievement', id: 'msgs-50000' }, blurb: 'Moons on a tilted orbit, passing behind you and in front.' },
-    { id: 'jack-o-lantern', label: 'Jack-o\'-lantern', rule: HALLOWEEN, blurb: 'A carved pumpkin with a candle that flickers.' },
-    { id: 'bat-halo', label: 'Bat halo', rule: HALLOWEEN, blurb: 'Bats circling you under a rising moon.' },
-    { id: 'frost-crown', label: 'Frost crown', rule: WINTER, blurb: 'Ice crystals growing along the top of your avatar.' },
+    { id: 'lume-ring', get label() { return t('Lume ring'); }, rule: FREE, get blurb() { return t('A clean ring of light with a glint that travels around it.'); } },
+    { id: 'deep-dash', get label() { return t('Deep dash'); }, rule: FREE, get blurb() { return t('A dashed ring that turns slowly. Try Morse.'); } },
+    { id: 'keys-peek', get label() { return t('Keys peeking'); }, rule: FREE, get blurb() { return t('Keys, peeking over the top of your avatar.'); } },
+    { id: 'dive-bezel', get label() { return t('Dive bezel'); }, rule: { kind: 'level', min: 2 }, get blurb() { return t('A diver\'s watch bezel with a lume pip at twelve.'); } },
+    { id: 'seagrass', get label() { return t('Seagrass'); }, rule: { kind: 'level', min: 3 }, get blurb() { return t('Long ribbons of eelgrass leaning in the current.'); } },
+    { id: 'kelp', get label() { return t('Kelp'); }, rule: { kind: 'level', min: 4 }, get blurb() { return t('A kelp bed rising up your left side, swaying slowly.'); } },
+    { id: 'sea-fan', get label() { return t('Sea fan'); }, rule: { kind: 'level', min: 6 }, get blurb() { return t('A gorgonian fan growing up behind you, every branch grown, never drawn.'); } },
+    { id: 'neon-ring', get label() { return t('Neon'); }, rule: { kind: 'level', min: 7 }, get blurb() { return t('Two tubes of neon, bent around you, humming.'); } },
+    { id: 'crystal-ring', get label() { return t('Crystal ring'); }, rule: { kind: 'level', min: 9 }, get blurb() { return t('A faceted band of crystal with light running through the cuts.'); } },
+    { id: 'aurora-ring', get label() { return t('Aurora ring'); }, rule: { kind: 'eggs', min: 5 }, get blurb() { return t('Colours flowing around the ring.'); } },
+    { id: 'star-chart', get label() { return t('Star chart'); }, rule: { kind: 'eggs', min: 12 }, get blurb() { return t('Your own constellations, charted around you.'); } },
+    { id: 'abyss-halo', get label() { return t('Abyss halo'); }, rule: { kind: 'eggs', min: 20 }, get blurb() { return t('A halo breathing slowly in the dark.'); } },
+    { id: 'manta', get label() { return t('Manta'); }, rule: { kind: 'eggs', min: 30 }, get blurb() { return t('A manta banking over your avatar, lit from above.'); } },
+    { id: 'eclipse', get label() { return t('Eclipse'); }, rule: { kind: 'eggs', min: 40 }, get blurb() { return t('You are the moon: the corona streams out around you.'); } },
+    { id: 'circlet', get label() { return t('Circlet'); }, rule: { kind: 'egg', egg: 'keys-finale-crown' }, get blurb() { return t('A circlet of light floating over you, its gems turning.'); } },
+    { id: 'pearl-string', get label() { return t('Pearl string'); }, rule: { kind: 'achievement', id: 'verify-15' }, get blurb() { return t('A string of pearls, one for every safety number you checked.'); } },
+    { id: 'orrery', get label() { return t('Orrery'); }, rule: { kind: 'achievement', id: 'msgs-50000' }, get blurb() { return t('Moons on a tilted orbit, passing behind you and in front.'); } },
+    { id: 'jack-o-lantern', get label() { return t('Jack-o\'-lantern'); }, rule: HALLOWEEN, get blurb() { return t('A carved pumpkin with a candle that flickers.'); } },
+    { id: 'bat-halo', get label() { return t('Bat halo'); }, rule: HALLOWEEN, get blurb() { return t('Bats circling you under a rising moon.'); } },
+    { id: 'frost-crown', get label() { return t('Frost crown'); }, rule: WINTER, get blurb() { return t('Ice crystals growing along the top of your avatar.'); } },
     // Legacy colour variants (see CosmeticItem.legacy).
-    { id: 'lume-ring-ember', label: 'Lume ring, ember', rule: { kind: 'level', min: 5 }, legacy: true },
-    { id: 'deep-dash-ember', label: 'Deep dash, ember', rule: { kind: 'level', min: 5 }, legacy: true },
-    { id: 'keys-peek-ember', label: 'Keys peeking, ember', rule: { kind: 'level', min: 5 }, legacy: true },
-    { id: 'lume-ring-violet', label: 'Lume ring, violet', rule: { kind: 'level', min: 8 }, legacy: true },
-    { id: 'deep-dash-violet', label: 'Deep dash, violet', rule: { kind: 'level', min: 8 }, legacy: true },
-    { id: 'keys-peek-violet', label: 'Keys peeking, violet', rule: { kind: 'level', min: 8 }, legacy: true },
+    { id: 'lume-ring-ember', get label() { return t('Lume ring, ember'); }, rule: { kind: 'level', min: 5 }, legacy: true },
+    { id: 'deep-dash-ember', get label() { return t('Deep dash, ember'); }, rule: { kind: 'level', min: 5 }, legacy: true },
+    { id: 'keys-peek-ember', get label() { return t('Keys peeking, ember'); }, rule: { kind: 'level', min: 5 }, legacy: true },
+    { id: 'lume-ring-violet', get label() { return t('Lume ring, violet'); }, rule: { kind: 'level', min: 8 }, legacy: true },
+    { id: 'deep-dash-violet', get label() { return t('Deep dash, violet'); }, rule: { kind: 'level', min: 8 }, legacy: true },
+    { id: 'keys-peek-violet', get label() { return t('Keys peeking, violet'); }, rule: { kind: 'level', min: 8 }, legacy: true },
 ];
 
 export const PROFILE_EFFECTS: readonly CosmeticItem[] = [
-    { id: 'bubbles', label: 'Bubbles', rule: FREE, blurb: 'Bubbles wobbling up through the card.' },
-    { id: 'glimmer', label: 'Glimmer', rule: FREE, blurb: 'Points of light that catch and fade.' },
-    { id: 'plankton', label: 'Plankton', rule: FREE, blurb: 'Tiny motes drifting up through the card.' },
-    { id: 'sonar', label: 'Sonar', rule: { kind: 'level', min: 2 }, blurb: 'A slow ping out from your avatar.' },
-    { id: 'current', label: 'Current', rule: { kind: 'level', min: 4 }, blurb: 'Threads of light carried on a deep current.' },
-    { id: 'keepsake-rain', label: 'Keepsake rain', rule: { kind: 'level', min: 5 }, blurb: 'Your avatar, or one of your own emojis, drifting down the card.' },
-    { id: 'god-rays', label: 'God rays', rule: { kind: 'level', min: 7 }, blurb: 'Shafts of sunlight reaching down, with motes caught in them.' },
-    { id: 'confetti', label: 'Confetti', rule: { kind: 'egg', egg: 'konami' }, blurb: 'A celebration that never quite ends.' },
-    { id: 'bioluminescence', label: 'Bioluminescence', rule: { kind: 'eggs', min: 8 }, blurb: 'Lights waking up across the card, in waves.' },
-    { id: 'abyss-snow', label: 'Abyss snow', rule: { kind: 'eggs', min: 15 }, blurb: 'Marine snow sinking into the deep.' },
-    { id: 'shooting-stars', label: 'Shooting stars', rule: { kind: 'achievement', id: 'streak-30' }, blurb: 'A starry banner, and now and then a streak across it.' },
-    { id: 'aurora', label: 'Aurora', rule: { kind: 'achievement', id: 'streak-100' }, blurb: 'Curtains of the northern lights folding over the card.' },
-    { id: 'shoal', label: 'Shoal', rule: { kind: 'achievement', id: 'crowd-20' }, blurb: 'A school of fish turning together around you.' },
-    { id: 'harmonograph', label: 'Harmonograph', rule: { kind: 'achievement', id: 'voice-500h' }, blurb: 'Two pendulums tuned to a musical interval, drawing in light.' },
-    { id: 'web-of-trust', label: 'Web of trust', rule: { kind: 'achievement', id: 'verify-30' }, blurb: 'A constellation that links up around you.' },
-    { id: 'ghost-lights', label: 'Ghost lights', rule: HALLOWEEN, blurb: 'Will-o\'-the-wisps drifting through the dark.' },
-    { id: 'first-snow', label: 'First snow', rule: WINTER, blurb: 'Big, slow snowflakes, every one different.' },
+    { id: 'bubbles', get label() { return t('Bubbles'); }, rule: FREE, get blurb() { return t('Bubbles wobbling up through the card.'); } },
+    { id: 'glimmer', get label() { return t('Glimmer'); }, rule: FREE, get blurb() { return t('Points of light that catch and fade.'); } },
+    { id: 'plankton', get label() { return t('Plankton'); }, rule: FREE, get blurb() { return t('Tiny motes drifting up through the card.'); } },
+    { id: 'sonar', get label() { return t('Sonar'); }, rule: { kind: 'level', min: 2 }, get blurb() { return t('A slow ping out from your avatar.'); } },
+    { id: 'current', get label() { return t('Current'); }, rule: { kind: 'level', min: 4 }, get blurb() { return t('Threads of light carried on a deep current.'); } },
+    { id: 'keepsake-rain', get label() { return t('Keepsake rain'); }, rule: { kind: 'level', min: 5 }, get blurb() { return t('Your avatar, or one of your own emojis, drifting down the card.'); } },
+    { id: 'god-rays', get label() { return t('God rays'); }, rule: { kind: 'level', min: 7 }, get blurb() { return t('Shafts of sunlight reaching down, with motes caught in them.'); } },
+    { id: 'confetti', get label() { return t('Confetti'); }, rule: { kind: 'egg', egg: 'konami' }, get blurb() { return t('A celebration that never quite ends.'); } },
+    { id: 'bioluminescence', get label() { return t('Bioluminescence'); }, rule: { kind: 'eggs', min: 8 }, get blurb() { return t('Lights waking up across the card, in waves.'); } },
+    { id: 'abyss-snow', get label() { return t('Abyss snow'); }, rule: { kind: 'eggs', min: 15 }, get blurb() { return t('Marine snow sinking into the deep.'); } },
+    { id: 'shooting-stars', get label() { return t('Shooting stars'); }, rule: { kind: 'achievement', id: 'streak-30' }, get blurb() { return t('A starry banner, and now and then a streak across it.'); } },
+    { id: 'aurora', get label() { return t('Aurora'); }, rule: { kind: 'achievement', id: 'streak-100' }, get blurb() { return t('Curtains of the northern lights folding over the card.'); } },
+    { id: 'shoal', get label() { return t('Shoal'); }, rule: { kind: 'achievement', id: 'crowd-20' }, get blurb() { return t('A school of fish turning together around you.'); } },
+    { id: 'harmonograph', get label() { return t('Harmonograph'); }, rule: { kind: 'achievement', id: 'voice-500h' }, get blurb() { return t('Two pendulums tuned to a musical interval, drawing in light.'); } },
+    { id: 'web-of-trust', get label() { return t('Web of trust'); }, rule: { kind: 'achievement', id: 'verify-30' }, get blurb() { return t('A constellation that links up around you.'); } },
+    { id: 'ghost-lights', get label() { return t('Ghost lights'); }, rule: HALLOWEEN, get blurb() { return t('Will-o\'-the-wisps drifting through the dark.'); } },
+    { id: 'first-snow', get label() { return t('First snow'); }, rule: WINTER, get blurb() { return t('Big, slow snowflakes, every one different.'); } },
+    { id: 'month-one', get label() { return t('Month One'); }, rule: MONTH_ONE, get blurb() { return t('Keys and the Cipherline mark, tiled in layers that lean toward your mouse. From Cipherline\'s first birthday.'); } },
 ];
 
 // ── Seasons (MIRRORS SEASONS on the server) ──────────────────────────────────
 // `from` / `to` are inclusive LOCAL dates. The picker uses the device's own
 // calendar; the server accepts the widest envelope any time zone can be in.
-export interface Season { from: string; to: string }
+// A season with `opensAt` / `closesAt` (ISO instants) is one fixed window for
+// everybody instead; the server accepts a claim for SEASON_CLAIM_GRACE_MS
+// after `closesAt` (a claim card opened at 11:58 PM can still finish).
+export interface Season { from: string; to: string; opensAt?: string; closesAt?: string }
 export const SEASONS: Readonly<Record<string, Season>> = {
     'halloween-2026': { from: '2026-10-17', to: '2026-11-01' },
     'winter-2026': { from: '2026-12-14', to: '2027-01-04' },
+    // Cipherline's one-month birthday: Monday 2026-12-14, midnight to midnight US Central.
+    'month-one-2026': { from: '2026-12-14', to: '2026-12-14', opensAt: '2026-12-14T06:00:00Z', closesAt: '2026-12-15T06:00:00Z' },
 };
+export const SEASON_CLAIM_GRACE_MS = 60 * 60 * 1000;
 export const SEASON_NAMES: Readonly<Record<string, string>> = {
-    'halloween-2026': 'Halloween 2026',
-    'winter-2026': 'Winter 2026',
+    get 'halloween-2026'() { return t('Halloween 2026'); },
+    get 'winter-2026'() { return t('Winter 2026'); },
+    get 'month-one-2026'() { return t('Cipherline\'s one-month birthday'); },
 };
+
+/** A fixed-instant season's window in epoch ms (null = a local-calendar season). */
+export function seasonInstants(season: string): { opensAt: number; closesAt: number } | null {
+    const s = Object.prototype.hasOwnProperty.call(SEASONS, season) ? SEASONS[season] : null;
+    if (!s?.opensAt || !s.closesAt) return null;
+    return { opensAt: Date.parse(s.opensAt), closesAt: Date.parse(s.closesAt) };
+}
 
 const localDate = (d: Date): string =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -120,6 +138,8 @@ const localDate = (d: Date): string =>
 export function isSeasonOpenLocal(season: string, now: Date = new Date()): boolean {
     const s = Object.prototype.hasOwnProperty.call(SEASONS, season) ? SEASONS[season] : null;
     if (!s) return false;
+    const fixed = seasonInstants(season);
+    if (fixed) return now.getTime() >= fixed.opensAt && now.getTime() < fixed.closesAt;
     const today = localDate(now);
     return today >= s.from && today <= s.to;
 }
@@ -128,6 +148,8 @@ export function isSeasonOpenLocal(season: string, now: Date = new Date()): boole
 export function seasonStatus(season: string, now: Date = new Date()): 'upcoming' | 'open' | 'over' {
     const s = Object.prototype.hasOwnProperty.call(SEASONS, season) ? SEASONS[season] : null;
     if (!s) return 'over';
+    const fixed = seasonInstants(season);
+    if (fixed) return now.getTime() < fixed.opensAt ? 'upcoming' : now.getTime() >= fixed.closesAt ? 'over' : 'open';
     const today = localDate(now);
     return today < s.from ? 'upcoming' : today > s.to ? 'over' : 'open';
 }
@@ -138,7 +160,17 @@ const dayLabel = (iso: string | undefined): string => {
     const [y, m, d] = iso.split('-').map(Number);
     return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 };
-const lastDayLabel = (season: string): string => dayLabel(SEASONS[season]?.to);
+/** Fixed-instant seasons: the moment in the viewer's own clock ("Dec 14, 11:59 PM"). */
+const instantLabel = (ms: number): string =>
+    formatDateTime(ms, undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const lastDayLabel = (season: string): string => {
+    const fixed = seasonInstants(season);
+    return fixed ? instantLabel(fixed.closesAt - 60_000) : dayLabel(SEASONS[season]?.to);
+};
+const firstDayLabel = (season: string): string => {
+    const fixed = seasonInstants(season);
+    return fixed ? instantLabel(fixed.opensAt) : dayLabel(SEASONS[season]?.from);
+};
 
 // ── Per-item options: the generic schema ─────────────────────────────────────
 //
@@ -226,7 +258,7 @@ export const EFFECT_OPTIONS: Readonly<Record<string, readonly OptionSpec[]>> = {
     'sonar': [hue(), speed('Ping rate')],
     'current': [hue(), density('Streams'), speed()],
     'god-rays': [hue('Light'), glow('Brightness'), speed('Drift')],
-    'keepsake-rain': [{ key: 'm', type: 'image-source', label: 'Image', default: 'avatar' }, density('Amount'), speed('Fall speed')],
+    'keepsake-rain': [{ key: 'm', type: 'image-source', get label() { return t('Image'); }, default: 'avatar' }, density('Amount'), speed('Fall speed')],
     'confetti': [density()],
     'bioluminescence': [hue(), density()],
     'abyss-snow': [density(), speed()],
@@ -237,6 +269,7 @@ export const EFFECT_OPTIONS: Readonly<Record<string, readonly OptionSpec[]>> = {
     'web-of-trust': [hue(), density('Nodes')],
     'ghost-lights': [colour('Colour', GHOST_COLOURS), density()],
     'first-snow': [density(), speed()],
+    'month-one': [hue(), density('Pattern', ['Sparse', 'Even', 'Dense'])],
 };
 
 /** The option schema for an item ([] = no options). */
@@ -288,7 +321,7 @@ export function keepsakeRainEmojiRef(effect: string | null | undefined, options:
 // Kept so the existing picker compiles and keeps working until it renders the
 // schema above. They only know the 1-3 knobs and the hue.
 export type LegacyOptionKey = 'h' | 'i' | 'n' | 's';
-export const OPTION_LABELS: Readonly<Record<LegacyOptionKey, string>> = { h: 'Color', i: 'Intensity', n: 'Density', s: 'Speed' };
+export const OPTION_LABELS: Readonly<Record<LegacyOptionKey, string>> = { get h() { return t('Color'); }, get i() { return t('Intensity'); }, get n() { return t('Density'); }, get s() { return t('Speed'); } };
 export const LEVEL_WORDS: Readonly<Record<Exclude<LegacyOptionKey, 'h'>, readonly [string, string, string]>> = {
     i: INTENSITY_WORDS,
     n: DENSITY_WORDS,
@@ -340,7 +373,7 @@ export function isUnlocked(
 export const seasonalPickable = (rule: UnlockRule, claimed?: ReadonlySet<string>, now: Date = new Date()): boolean =>
     rule.kind === 'seasonal' && !claimed?.has(rule.season) && isSeasonOpenLocal(rule.season, now);
 
-const achievementName = (id: string): string => ACHIEVEMENTS.find((a) => a.id === id)?.name ?? 'an achievement';
+const achievementName = (id: string): string => ACHIEVEMENTS.find((a) => a.id === id)?.name ?? t('an achievement');
 
 /** "Egg hunter" style label for an egg id: `late-night` -> `Late night`. */
 export function eggLabel(id: string): string {
@@ -362,7 +395,7 @@ export function unlockHint(rule: UnlockRule, found: ReadonlySet<string>, level =
             return st === 'open'
                 ? `${name}: free to claim until ${lastDayLabel(rule.season)}, yours to keep`
                 : st === 'upcoming'
-                    ? `Arrives for ${name}, from ${dayLabel(SEASONS[rule.season]?.from)}`
+                    ? `Arrives for ${name}, from ${firstDayLabel(rule.season)}`
                     : `Was available during ${name}`;
         }
         default: return '';

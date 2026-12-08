@@ -32,6 +32,7 @@ import {
     getKnownDevices,
     activePins,
 } from '../utils/keyVerification';
+import { t, tx } from '../i18n';
 
 interface Props {
     isOpen: boolean;
@@ -132,7 +133,7 @@ async function pairNumber(
  *     a row per device instead of by a grid per device.
  */
 function shortDeviceLabel(deviceId: string): string {
-    return `Device •••${deviceId.replace(/-/g, '').slice(-4)}`;
+    return t('Device •••{replace}', { replace: deviceId.replace(/-/g, '').slice(-4) });
 }
 
 /** How long the per-device "seal" sequence (sweep, ring, checkmark draw,
@@ -163,7 +164,7 @@ type CodeOutcome = null | { kind: 'match' } | { kind: 'mismatch' } | { kind: 'ma
 interface OwnDeviceName { device_name?: string; platform?: string; created_at?: string }
 
 function ownDeviceLabel(d: CoveredDevice, names: Record<string, OwnDeviceName>): string {
-    if (d.isSelf) return 'This device';
+    if (d.isSelf) return t('This device');
     const n = names[d.device_id];
     if (n?.device_name) return n.platform ? `${n.device_name} (${n.platform})` : n.device_name;
     return shortDeviceLabel(d.device_id);
@@ -189,34 +190,22 @@ const OwnCoverage: React.FC<{
     return (
         <div className="flex flex-col gap-1.5" data-testid="own-coverage" data-verdict={verdict.kind}>
             <span className="text-[11px] leading-snug text-cl-faint [overflow-wrap:anywhere]" data-testid="my-code-count">
-                Your code covers {n} device{n === 1 ? '' : 's'}:{' '}
+                {t('{n, plural, one {Your code covers # device:} other {Your code covers # devices:}}', { n })}{' '}
                 {verdict.covered.filter(d => !answerIds.has(d.device_id)).map(d => ownDeviceLabel(d, names)).join(', ') || 'none'}
-                {needsAnswer.length > 0 && <>, plus {needsAnswer.length} you have not confirmed</>}.
-                {' '}If that is not every device you use, or one isn't yours, don't share your code.
-            </span>
+                {needsAnswer.length > 0 && <>{t(', plus {count} you have not confirmed', { count: needsAnswer.length })}</>}{t('. If that is not every device you use, or one isn\'t yours, don\'t share your code.')}</span>
 
             {verdict.kind === 'self_key_mismatch' && (
                 <div className="rounded-lg px-3 py-2 text-xs leading-snug" style={danger} role="alert">
-                    <strong>Your code is withheld.</strong> The server is publishing a key for this device that this
-                    device does not hold. Anyone comparing codes with you would be checking the wrong key. Don't share
-                    your code, and don't send anything sensitive until this is resolved.
-                </div>
+                    {tx('<strong>Your code is withheld.</strong> The server is publishing a key for this device that this device does not hold. Anyone comparing codes with you would be checking the wrong key. Don\'t share your code, and don\'t send anything sensitive until this is resolved.', undefined, { strong: (chunks) => <strong>{chunks}</strong> })}</div>
             )}
             {verdict.kind === 'self_missing' && (
                 <span className="text-xs text-cl-faint" role="status">
-                    This device's key isn't published yet, so your code would not include it. Try again in a moment.
-                </span>
+                    {t('This device\'s key isn\'t published yet, so your code would not include it. Try again in a moment.')}</span>
             )}
             {(verdict.kind === 'unconfirmed' || verdict.kind === 'own_key_changed') && (
                 <div className="flex flex-col gap-2 rounded-lg px-3 py-2" style={danger} role="alert">
                     <span className="text-xs leading-snug">
-                        <strong>Your code is withheld</strong> until you confirm{' '}
-                        {needsAnswer.length === 1 ? 'this device' : `these ${needsAnswer.length} devices`}.{' '}
-                        {verdict.kind === 'own_key_changed'
-                            ? 'A device on your account is now presenting a different key.'
-                            : 'A device you have not confirmed is on your account, and it receives your messages.'}
-                        {' '}If it isn't yours, someone may be reading your messages.
-                    </span>
+                        {(verdict.kind === 'own_key_changed' ? tx('{count, plural, one {<strong>Your code is withheld</strong> until you confirm this device. A device on your account is now presenting a different key. If it isn\'t yours, someone may be reading your messages.} other {<strong>Your code is withheld</strong> until you confirm these # devices. A device on your account is now presenting a different key. If it isn\'t yours, someone may be reading your messages.}}', { count: needsAnswer.length }, { strong: (chunks) => <strong>{chunks}</strong> }) : tx('{count, plural, one {<strong>Your code is withheld</strong> until you confirm this device. A device you have not confirmed is on your account, and it receives your messages. If it isn\'t yours, someone may be reading your messages.} other {<strong>Your code is withheld</strong> until you confirm these # devices. A device you have not confirmed is on your account, and it receives your messages. If it isn\'t yours, someone may be reading your messages.}}', { count: needsAnswer.length }, { strong: (chunks) => <strong>{chunks}</strong> }))}</span>
                     {needsAnswer.map(d => (
                         <div key={d.device_id} className="flex items-center justify-between gap-2" data-testid="own-unconfirmed-row">
                             {/* `min-w-0` is what lets `truncate` work inside a flex
@@ -228,12 +217,12 @@ const OwnCoverage: React.FC<{
                                 title={ownDeviceLabel(d, names)}
                             >
                                 {ownDeviceLabel(d, names)}
-                                {d.status === 'rejected' && ' (you said this is not yours)'}
-                                {verdict.kind === 'own_key_changed' && ' (new key)'}
+                                {d.status === 'rejected' && ' ' + t('(you said this is not yours)')}
+                                {verdict.kind === 'own_key_changed' && ' ' + t('(new key)')}
                             </span>
                             <span className="flex gap-1.5 shrink-0">
-                                <ClButton size="sm" variant="ghost" onClick={() => onReject(d)}>Not mine</ClButton>
-                                <ClButton size="sm" onClick={() => onConfirm(d)}>This is mine</ClButton>
+                                <ClButton size="sm" variant="ghost" onClick={() => onReject(d)}>{t('Not mine')}</ClButton>
+                                <ClButton size="sm" onClick={() => onConfirm(d)}>{t('This is mine')}</ClButton>
                             </span>
                         </div>
                     ))}
@@ -503,7 +492,7 @@ export const SafetyVerificationModal: React.FC<Props> = ({
             } catch (err: unknown) {
                 if (!(await showPinnedVerifiedInstead(localPub))) {
                     setError(
-                        (err instanceof Error && err.message) || 'Failed to compute safety number',
+                        (err instanceof Error && err.message) || t('Failed to compute safety number'),
                     );
                 }
             } finally {
@@ -750,8 +739,7 @@ export const SafetyVerificationModal: React.FC<Props> = ({
     const ownCodeSection = (standalone: boolean) => (
                         <div className={standalone ? 'flex flex-col gap-1.5' : 'flex flex-col gap-1.5 pt-1 border-t border-white/[0.06]'}>
                             <span className="text-xs text-cl-muted">
-                                Your code, so {remoteUsername} can check you too
-                            </span>
+                                {t('Your code, so {remoteUsername} can check you too', { remoteUsername })}</span>
                             {ownVerdict && (
                                 <OwnCoverage
                                     verdict={ownVerdict}
@@ -776,9 +764,9 @@ export const SafetyVerificationModal: React.FC<Props> = ({
                                         variant="ghost"
                                         onClick={handleCopy}
                                         tooltip={
-                                            copyState === 'ok'   ? 'Copied'
-                                            : copyState === 'fail' ? 'Copy failed'
-                                            : 'Copy your code'
+                                            copyState === 'ok'   ? t('Copied')
+                                            : copyState === 'fail' ? t('Copy failed')
+                                            : t('Copy your code')
                                         }
                                     >
                                         {copyState === 'ok'   ? <Check size={16} className="text-cl-ok-text" />
@@ -787,12 +775,12 @@ export const SafetyVerificationModal: React.FC<Props> = ({
                                     </ClButton>
                                 </div>
                             ) : ownNotReady ? (
-                                <span className="text-xs text-cl-faint">Checking your devices. Close and reopen this in a moment.</span>
+                                <span className="text-xs text-cl-faint">{t('Checking your devices. Close and reopen this in a moment.')}</span>
                             ) : ownVerdict && myCode ? (
                                 /* Withheld: OwnCoverage above says why and offers the fix. */
                                 null
                             ) : (
-                                <span className="text-xs text-cl-faint">Unavailable — could not read your own device keys.</span>
+                                <span className="text-xs text-cl-faint">{t('Unavailable — could not read your own device keys.')}</span>
                             )}
                             {/* A tooltip is hover-only, so it cannot be the whole
                                 failure report — a user who clicked and saw nothing
@@ -801,8 +789,7 @@ export const SafetyVerificationModal: React.FC<Props> = ({
                                 recovery (the code above is selectable text). */}
                             {copyState === 'fail' && (
                                 <span className="text-[11px] leading-snug" style={{ color: 'var(--cl-flash-text)' }} role="alert">
-                                    Could not write to the clipboard. Select the code above and copy it manually.
-                                </span>
+                                    {t('Could not write to the clipboard. Select the code above and copy it manually.')}</span>
                             )}
 
                             {/* Send — the convenience path. Deliberately worded
@@ -822,17 +809,15 @@ export const SafetyVerificationModal: React.FC<Props> = ({
                                         onClick={handleSend}
                                     >
                                         {sendState === 'sent'
-                                            ? <><Check size={14} className="ico" /> Sent to {remoteUsername}</>
-                                            : <><Send size={14} className="ico" /> Send my code to {remoteUsername}</>}
+                                            ? <><Check size={14} className="ico" /> {' '}{t('Sent to {remoteUsername}', { remoteUsername })}</>
+                                            : <><Send size={14} className="ico" /> {' '}{t('Send my code to {remoteUsername}', { remoteUsername })}</>}
                                     </ClButton>
                                     {sendState === 'error' && (
                                         <span className="text-[11px] leading-snug" style={{ color: 'var(--cl-flash-text)' }} role="alert">
-                                            Could not send. Check your connection and try again.
-                                        </span>
+                                            {t('Could not send. Check your connection and try again.')}</span>
                                     )}
                                     <span className="text-[11px] leading-snug text-cl-faint">
-                                        Safe to send, but it can't replace comparing outside Cipherline.
-                                    </span>
+                                        {t('Safe to send, but it can\'t replace comparing outside Cipherline.')}</span>
                                 </>
                             )}
                         </div>
@@ -844,7 +829,7 @@ export const SafetyVerificationModal: React.FC<Props> = ({
             open={isOpen}
             onClose={onClose}
             width={400}
-            label={anyKeyChanged ? 'Security Alert' : 'Verify Identity'}
+            label={anyKeyChanged ? t('Security Alert') : t('Verify Identity')}
             // Height still scales with the contact's device count, just far more
             // slowly now that each device is a collapsed row rather than a digit
             // grid plus a nested per-device block. The cap and scroll stay: past
@@ -875,7 +860,7 @@ export const SafetyVerificationModal: React.FC<Props> = ({
                 </div>
                 <div className="flex items-center justify-center gap-1.5">
                     <h2 className="m-0 text-cl-text text-base font-semibold">
-                        {anyKeyChanged ? 'Security Alert' : allClear ? 'Identity verified' : 'Verify Identity'}
+                        {anyKeyChanged ? t('Security Alert') : allClear ? t('Identity verified') : t('Verify Identity')}
                     </h2>
                     {/* The plain-English "what is this?" lives behind this icon so
                         the screen itself can stay short. */}
@@ -883,8 +868,8 @@ export const SafetyVerificationModal: React.FC<Props> = ({
                         type="button"
                         onClick={() => setInfoOpen(v => !v)}
                         aria-expanded={infoOpen}
-                        aria-label="What is this?"
-                        title="What is this?"
+                        aria-label={t('What is this?')}
+                        title={t('What is this?')}
                         className="inline-flex items-center justify-center rounded-full text-cl-faint hover:text-cl-lume-text transition-colors"
                         style={{ background: 'none', border: 0, padding: 2, cursor: 'pointer', color: infoOpen ? 'var(--cl-lume)' : undefined }}
                     >
@@ -896,8 +881,7 @@ export const SafetyVerificationModal: React.FC<Props> = ({
                     contact they have already confirmed is the whole complaint. */}
                 {!allClear && (
                     <p className="text-cl-faint text-[13px] leading-snug m-0">
-                        Make sure it's really <strong className="text-cl-muted">{remoteUsername}</strong> on the other end
-                        {devices.length > 1 && <> (all {devices.length} of their devices)</>}.
+                        {tx('Make sure it\'s really <strong>{remoteUsername}</strong> on the other end', { remoteUsername }, { strong: (chunks) => <strong className="text-cl-muted">{chunks}</strong> })}{devices.length > 1 && <> {' '}{t('(all {count} of their devices)', { count: devices.length })}</>}.
                     </p>
                 )}
             </div>
@@ -928,7 +912,7 @@ export const SafetyVerificationModal: React.FC<Props> = ({
                 className="min-h-0 flex-1 overflow-y-auto overscroll-contain -mx-5 px-5"
                 data-testid="verify-scroll-body"
                 role="region"
-                aria-label="Verification details"
+                aria-label={t('Verification details')}
                 tabIndex={0}
             >
             <div className="flex flex-col items-stretch gap-3">
@@ -938,26 +922,19 @@ export const SafetyVerificationModal: React.FC<Props> = ({
                     style={{ background: 'var(--cl-lume-tint)', border: '1px solid rgb(var(--cl-lume-rgb) / 0.22)' }}
                     data-testid="verify-info"
                 >
-                    <strong className="text-cl-text text-[13px]">What's a verification code?</strong>
+                    <strong className="text-cl-text text-[13px]">{t('What\'s a verification code?')}</strong>
                     <span>
-                        Everything you and <strong className="text-cl-text">{remoteUsername}</strong> send is locked with
-                        keys that belong only to the two of you. A verification code is a short fingerprint of those keys.
-                    </span>
+                        {tx('Everything you and <strong>{remoteUsername}</strong> send is locked with keys that belong only to the two of you. A verification code is a short fingerprint of those keys.', { remoteUsername }, { strong: (chunks) => <strong className="text-cl-text">{chunks}</strong> })}</span>
                     <span>
-                        If the code you have for {remoteUsername} matches the one they see for themselves, nobody is
-                        secretly sitting in the middle. Compare it in person or on a call, not by a message sent through
-                        Cipherline. A code that arrives through the app could have been written by an attacker, so it
-                        can't prove anything.
-                    </span>
+                        {t('If the code you have for {remoteUsername} matches the one they see for themselves, nobody is secretly sitting in the middle. Compare it in person or on a call, not by a message sent through Cipherline. A code that arrives through the app could have been written by an attacker, so it can\'t prove anything.', { remoteUsername })}</span>
                     <span>
-                        It's a one-time check, and you'll be warned if their keys ever change.
-                    </span>
+                        {t('It\'s a one-time check, and you\'ll be warned if their keys ever change.')}</span>
                 </div>
             )}
 
             {loading ? (
                 <div className="w-full rounded-xl border border-white/[0.06] bg-black/30 p-5">
-                    <p className="text-center text-cl-muted text-sm m-0">Computing fingerprint…</p>
+                    <p className="text-center text-cl-muted text-sm m-0">{t('Computing fingerprint…')}</p>
                 </div>
             ) : error ? (
                 <div className="w-full rounded-xl border border-white/[0.06] bg-black/30 p-5">
@@ -984,9 +961,7 @@ export const SafetyVerificationModal: React.FC<Props> = ({
                         <div className={`cl-allclear ${allClearAnim ? 'cl-allclear--seal' : ''}`} role="status">
                             <span className="cl-allclear-head">
                                 <VerifyCheck />
-                                {devices.length === 1
-                                    ? 'Their device is verified'
-                                    : `All ${devices.length} of their devices are verified`}
+                                {t('{count, plural, one {Their device is verified} other {All # of their devices are verified}}', { count: devices.length })}
                             </span>
                             {/* `contactTrust`'s own wording, not a second copy
                                 of it — the same sentence the header shield's
@@ -995,15 +970,12 @@ export const SafetyVerificationModal: React.FC<Props> = ({
                             <p className="cl-allclear-body">{trustExplanation(trust, remoteUsername)}</p>
                             {fromPins && (
                                 <p className="cl-allclear-body" style={{ color: 'var(--cl-faint)' }}>
-                                    Offline, so this is from the records on this device. If {remoteUsername}{' '}
-                                    has added a device since, it won't show up here until you reconnect.
-                                </p>
+                                    {t('Offline, so this is from the records on this device. If {remoteUsername} has added a device since, it won\'t show up here until you reconnect.', { remoteUsername })}</p>
                             )}
                             {!recheckOpen && (
                                 <div className="cl-allclear-foot">
                                     <ClButton size="sm" variant="ghost" fullWidth onClick={() => setRecheckOpen(true)}>
-                                        Check their code again
-                                    </ClButton>
+                                        {t('Check their code again')}</ClButton>
                                 </div>
                             )}
                         </div>
@@ -1023,8 +995,8 @@ export const SafetyVerificationModal: React.FC<Props> = ({
                         }`}
                     >
                         <div className="flex items-baseline justify-between gap-2">
-                            <span className="text-sm font-semibold text-cl-text">Quick verify</span>
-                            <span className="text-[11px] text-cl-faint">{CODE_LENGTH} characters</span>
+                            <span className="text-sm font-semibold text-cl-text">{t('Quick verify')}</span>
+                            <span className="text-[11px] text-cl-faint">{t('{CODE_LENGTH} characters', { CODE_LENGTH })}</span>
                         </div>
 
                         {/* The legacy-verification path. Every key is still
@@ -1034,31 +1006,24 @@ export const SafetyVerificationModal: React.FC<Props> = ({
                             makes it green. */}
                         {trust.level === 'verified_legacy' && (
                             <p className="text-[11px] leading-snug m-0" style={{ color: 'var(--cl-lume-text)' }} role="status">
-                                You verified {remoteUsername} over a year ago and their devices haven't changed.
-                                Nothing is wrong. Compare codes once more to refresh it.
-                            </p>
+                                {t('You verified {remoteUsername} over a year ago and their devices haven\'t changed. Nothing is wrong. Compare codes once more to refresh it.', { remoteUsername })}</p>
                         )}
 
                         <div className="flex items-start gap-1.5" style={{ color: 'var(--cl-glow-text)' }}>
                             <AlertTriangle size={13} className="shrink-0 mt-px" />
                             <span className="text-[11.5px] leading-snug">
-                                Get their code <strong>outside Cipherline</strong>: in person, or on a call. A code sent
-                                through the app proves nothing.
-                            </span>
+                                {tx('Get their code <strong>outside Cipherline</strong>: in person, or on a call. A code sent through the app proves nothing.', undefined, { strong: (chunks) => <strong>{chunks}</strong> })}</span>
                         </div>
 
                         <div className="flex flex-col gap-2">
                             <label className="text-xs text-cl-muted" htmlFor="cl-verify-code-input">
-                                Paste {remoteUsername}'s code
-                            </label>
+                                {t('Paste {remoteUsername}\'s code', { remoteUsername })}</label>
                             {/* The count is the human half of the ghost-device
                                 check: a matching code implies matching counts,
                                 but only a person knows how many devices they
                                 really have. */}
                             <span className="text-[11px] leading-snug text-cl-faint" data-testid="their-code-count">
-                                Their code covers {devices.length} device{devices.length === 1 ? '' : 's'}. Check that
-                                matches how many they use.
-                            </span>
+                                {t('{count, plural, one {Their code covers # device. Check that matches how many they use.} other {Their code covers # devices. Check that matches how many they use.}}', { count: devices.length })}</span>
                             {/* `items-center` is load-bearing, and its absence is
                                 what made this button "look bad". With the default
                                 `align-items: stretch`, the `.clb` wrapper (which has
@@ -1085,12 +1050,12 @@ export const SafetyVerificationModal: React.FC<Props> = ({
                                     value={typed}
                                     spellCheck={false}
                                     autoComplete="off"
-                                    placeholder="XXXX XXXX XXXX XXXX …"
+                                    placeholder={t('XXXX XXXX XXXX XXXX …')}
                                     className="flex-1 font-mono"
                                     onChange={e => { setTyped(e.target.value); setOutcome(null); }}
                                     onKeyDown={e => { if (e.key === 'Enter') handleVerifyCode(); }}
                                 />
-                                <ClButton size="sm" onClick={handleVerifyCode} disabled={!typed.trim()}>Check</ClButton>
+                                <ClButton size="sm" onClick={handleVerifyCode} disabled={!typed.trim()}>{t('Check')}</ClButton>
                             </div>
                         </div>
 
@@ -1098,8 +1063,7 @@ export const SafetyVerificationModal: React.FC<Props> = ({
                             <div className="cl-verify-confirm" role="status">
                                 <VerifyCheck />
                                 <span>
-                                    Match — all {devices.length} device{devices.length === 1 ? '' : 's'} verified.
-                                </span>
+                                    {t('{count, plural, one {Match — all # device verified.} other {Match — all # devices verified.}}', { count: devices.length })}</span>
                             </div>
                         )}
                         {outcome?.kind === 'mismatch' && (
@@ -1110,11 +1074,7 @@ export const SafetyVerificationModal: React.FC<Props> = ({
                             >
                                 <AlertTriangle size={14} className="shrink-0 mt-0.5" style={{ color: 'var(--cl-flash-text)' }} />
                                 <span className="text-xs leading-snug" style={{ color: 'var(--cl-flash-text)' }}>
-                                    <strong>These do not match.</strong> The keys this app was given for {remoteUsername}
-                                    {' '}are not the keys they are looking at. Nothing has been marked verified. Check you
-                                    copied the whole code — and if it still fails, do not send anything sensitive and
-                                    reach them another way.
-                                </span>
+                                    {tx('<strong>These do not match.</strong> The keys this app was given for {remoteUsername} are not the keys they are looking at. Nothing has been marked verified. Check you copied the whole code — and if it still fails, do not send anything sensitive and reach them another way.', { remoteUsername }, { strong: (chunks) => <strong>{chunks}</strong> })}</span>
                             </div>
                         )}
                         {outcome?.kind === 'malformed' && (
@@ -1157,8 +1117,7 @@ export const SafetyVerificationModal: React.FC<Props> = ({
                             size={14}
                             style={{ transform: manualOpen ? 'rotate(0deg)' : 'rotate(-90deg)', transition: 'transform .15s' }}
                         />
-                        Compare numbers by eye instead ({devices.length} device{devices.length === 1 ? '' : 's'})
-                    </button>
+                        {t('{count, plural, one {Compare numbers by eye instead (# device)} other {Compare numbers by eye instead (# devices)}}', { count: devices.length })}</button>
 
                     {manualOpen && (
                         <div className="w-full flex flex-col gap-2">
@@ -1170,10 +1129,7 @@ export const SafetyVerificationModal: React.FC<Props> = ({
                                 "intercepted". The contact code above did NOT
                                 change, so it is the cross-version route. */}
                             <p className="text-[11px] text-cl-faint leading-snug m-0 px-1" data-testid="sn-version-note">
-                                Safety number v{SAFETY_NUMBER_VERSION} · {SAFETY_NUMBER_GROUPS} groups of five.
-                                If {remoteUsername}'s app shows only 6 groups, it is out of date and the numbers
-                                can't match. Use the Quick verify code instead.
-                            </p>
+                                {t('Safety number v{SAFETY_NUMBER_VERSION} · {SAFETY_NUMBER_GROUPS} groups of five. If {remoteUsername}\'s app shows only 6 groups, it is out of date and the numbers can\'t match. Use the Quick verify code instead.', { SAFETY_NUMBER_VERSION, SAFETY_NUMBER_GROUPS, remoteUsername })}</p>
                             {devices.map(d => {
                                 const grid = d.safetyNumber ? formatSafetyNumber(d.safetyNumber) : [];
                                 const sealing = sealingId === d.device_id;
@@ -1206,23 +1162,20 @@ export const SafetyVerificationModal: React.FC<Props> = ({
                                                 {shortDeviceLabel(d.device_id)}
                                             </span>
                                             {d.state === 'verified' && !d.legacy && (
-                                                <span className="cl-verify-badge text-xs text-cl-ok-text"><VerifyCheck />Verified</span>
+                                                <span className="cl-verify-badge text-xs text-cl-ok-text"><VerifyCheck />{t('Verified')}</span>
                                             )}
                                             {d.state === 'verified' && d.legacy && (
-                                                <span className="text-xs" style={{ color: 'var(--cl-lume-text)' }}>Verified (older check)</span>
+                                                <span className="text-xs" style={{ color: 'var(--cl-lume-text)' }}>{t('Verified (older check)')}</span>
                                             )}
-                                            {d.state === 'key_changed' && <span className="text-xs text-cl-danger-text">Key changed</span>}
-                                            {d.state === 'unverified' && <span className="text-xs text-cl-muted">Not verified</span>}
+                                            {d.state === 'key_changed' && <span className="text-xs text-cl-danger-text">{t('Key changed')}</span>}
+                                            {d.state === 'unverified' && <span className="text-xs text-cl-muted">{t('Not verified')}</span>}
                                         </button>
 
                                         {open && (
                                             <div className="mt-3">
                                                 {d.state === 'key_changed' && (
                                                     <p className="text-cl-danger-text text-xs leading-relaxed mb-3">
-                                                        This device's identity key changed since you last verified it. This could mean
-                                                        {' '}{remoteUsername} reinstalled Cipherline on this device, or someone is
-                                                        intercepting your messages. Compare the new number out of band before continuing.
-                                                    </p>
+                                                        {t('This device\'s identity key changed since you last verified it. This could mean {remoteUsername} reinstalled Cipherline on this device, or someone is intercepting your messages. Compare the new number out of band before continuing.', { remoteUsername })}</p>
                                                 )}
                                                 <div className="flex flex-col items-center gap-2 mb-3">
                                                     {grid.map((row, ri) => (
@@ -1246,18 +1199,15 @@ export const SafetyVerificationModal: React.FC<Props> = ({
                                                 </div>
                                                 {d.state === 'key_changed' && (
                                                     <ClButton variant="danger" fullWidth onClick={() => handleAcknowledgeChange(d.device_id, d.pub)}>
-                                                        Acknowledge Change
-                                                    </ClButton>
+                                                        {t('Acknowledge Change')}</ClButton>
                                                 )}
                                                 {d.state === 'unverified' && (
                                                     <ClButton fullWidth onClick={() => markOne(d.device_id, d.pub)}>
-                                                        Mark this device verified
-                                                    </ClButton>
+                                                        {t('Mark this device verified')}</ClButton>
                                                 )}
                                                 {d.state === 'verified' && d.legacy && (
                                                     <ClButton fullWidth onClick={() => markOne(d.device_id, d.pub)}>
-                                                        These numbers match — refresh verification
-                                                    </ClButton>
+                                                        {t('These numbers match — refresh verification')}</ClButton>
                                                 )}
                                             </div>
                                         )}
@@ -1271,10 +1221,7 @@ export const SafetyVerificationModal: React.FC<Props> = ({
                                 does not vary per contact device. */}
                             {myOtherDeviceCount > 0 && (
                                 <p className="text-[11px] text-cl-faint leading-snug m-0 px-1">
-                                    These are for <strong className="text-cl-muted">this</strong> device of yours. Your{' '}
-                                    {myOtherDeviceCount} other device{myOtherDeviceCount === 1 ? '' : 's'} show
-                                    {myOtherDeviceCount === 1 ? 's' : ''} different numbers. The Quick verify code covers all of them.
-                                </p>
+                                    {tx('{myOtherDeviceCount, plural, one {These are for <strong>this</strong> device of yours. Your # other device shows different numbers. The Quick verify code covers all of them.} other {These are for <strong>this</strong> device of yours. Your # other devices show different numbers. The Quick verify code covers all of them.}}', { myOtherDeviceCount }, { strong: (chunks) => <strong className="text-cl-muted">{chunks}</strong> })}</p>
                             )}
                         </div>
                     )}
@@ -1304,15 +1251,13 @@ export const SafetyVerificationModal: React.FC<Props> = ({
                         size="sm"
                         onClick={() => { dismissHeld(myUserId, remoteUserId); onResolved?.(); onClose(); }}
                     >
-                        Dismiss this warning
-                    </ClButton>
+                        {t('Dismiss this warning')}</ClButton>
                     <p className="text-[11px] text-cl-faint leading-snug m-0 text-center">
-                        Clears the alert without verifying {remoteUsername}. It returns if something changes.
-                    </p>
+                        {t('Clears the alert without verifying {remoteUsername}. It returns if something changes.', { remoteUsername })}</p>
                 </div>
             )}
 
-            <ClButton fullWidth variant="ghost" size="sm" onClick={onClose}>Close</ClButton>
+            <ClButton fullWidth variant="ghost" size="sm" onClick={onClose}>{t('Close')}</ClButton>
             </div>
         </ClModal>
     );

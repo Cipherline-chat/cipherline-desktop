@@ -11,6 +11,7 @@ import { describeOutcome, type ClientStepsOutcome } from '../../../utils/bluepri
 import { TemplatePreview } from './TemplatePreview';
 import { templateIcon } from './TemplateGallery';
 import '../../../styles/templates.css';
+import { t } from '../../../i18n';
 
 type RowState = 'wait' | 'run' | 'done' | 'fail';
 interface Progress { server: RowState; rules: RowState; cards: RowState }
@@ -88,19 +89,19 @@ export const TemplateCreate: React.FC<{
         const summary = outcome ? describeOutcome(outcome) : null;
         return (
             <>
-                <DialogHeader icon={templateIcon(entry.id)} title={done ? 'Your server is ready' : 'Setting up your server…'} subtitle={entry.title} />
+                <DialogHeader icon={templateIcon(entry.id)} title={done ? t('Your server is ready') : t('Setting up your server…')} subtitle={entry.title} />
                 <DialogBody>
                     <ol className="tpl-steps" aria-live="polite" data-testid="tpl-progress">
-                        <Row state={progress.server} label="Creating channels and roles" />
-                        {hasSafety && <Row state={progress.server} label="Setting up protection and moderation" />}
-                        {hasRules && <Row state={progress.rules} label="Publishing your filters (signed on this device)" />}
-                        {hasCards && <Row state={progress.cards} label="Posting your pinned cards" />}
+                        <Row state={progress.server} label={t('Creating channels and roles')} />
+                        {hasSafety && <Row state={progress.server} label={t('Setting up protection and moderation')} />}
+                        {hasRules && <Row state={progress.rules} label={t('Publishing your filters (signed on this device)')} />}
+                        {hasCards && <Row state={progress.cards} label={t('Posting your pinned cards')} />}
                     </ol>
                     {done && summary && summary.lines.length > 0 && <div className="tpl-note" style={{ marginTop: 10 }} role="status">{summary.lines.join(' ')}</div>}
-                    {done && <div className="tpl-note" style={{ marginTop: 10 }}>The Safety page lists what is left to set up. Everything can be changed later.</div>}
+                    {done && <div className="tpl-note" style={{ marginTop: 10 }}>{t('The Safety page lists what is left to set up. Everything can be changed later.')}</div>}
                 </DialogBody>
-                <DialogFooter hint={done ? undefined : 'Nothing is half-built: it either all lands or none of it does.'}>
-                    <ClButton size="sm" disabled={!done} onClick={onClose}>Open my server</ClButton>
+                <DialogFooter hint={done ? undefined : t('Nothing is half-built: it either all lands or none of it does.')}>
+                    <ClButton size="sm" disabled={!done} onClick={onClose}>{t('Open my server')}</ClButton>
                 </DialogFooter>
             </>
         );
@@ -111,16 +112,16 @@ export const TemplateCreate: React.FC<{
             <DialogHeader icon={templateIcon(entry.id)} title={entry.title} subtitle={entry.description} />
             <DialogBody>
                 <div style={{ marginBottom: 12 }}>
-                    <DialogField label="Server name" htmlFor={nameId} aside={nameCounter(name, SERVER_NAME_MAX_GRAPHEMES)} help={problem ?? 'You can change this and everything below at any time.'}>
+                    <DialogField label={t('Server name')} htmlFor={nameId} aside={nameCounter(name, SERVER_NAME_MAX_GRAPHEMES)} help={problem ?? t('You can change this and everything below at any time.')}>
                         <ClInput id={nameId} autoFocus autoComplete="off" value={name} onChange={(e) => { setName(e.target.value); setError(null); }} placeholder={entry.blueprint.server?.name ?? entry.title} maxLength={SERVER_NAME_INPUT_MAX_UNITS} aria-invalid={error || problem ? true : undefined} data-testid="tpl-name" />
                     </DialogField>
                 </div>
                 <TemplatePreview blueprint={bp} />
             </DialogBody>
             {error && <DialogError>{error}</DialogError>}
-            <DialogFooter hint="Free for every account. Video and screen sharing follow each member’s own plan.">
-                <ClButton type="button" variant="ghost" size="sm" onClick={onBack}><ArrowLeft size={14} aria-hidden="true" style={{ marginRight: 4 }} />Back</ClButton>
-                <span data-testid="tpl-create" style={{ display: 'contents' }}><ClButton type="button" size="sm" disabled={!name.trim() || !!problem} onClick={() => void create()}><BusyLabel busy={false}>Create server</BusyLabel></ClButton></span>
+            <DialogFooter hint={t('Free for every account. Video and screen sharing follow each member’s own plan.')}>
+                <ClButton type="button" variant="ghost" size="sm" onClick={onBack}><ArrowLeft size={14} aria-hidden="true" style={{ marginRight: 4 }} />{t('Back')}</ClButton>
+                <span data-testid="tpl-create" style={{ display: 'contents' }}><ClButton type="button" size="sm" disabled={!name.trim() || !!problem} onClick={() => void create()}><BusyLabel busy={false}>{t('Create server')}</BusyLabel></ClButton></span>
             </DialogFooter>
         </>
     );

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { allocateRows, ROW_BATCH, ROW_PX_ESTIMATE } from './incrementalRows';
+import { readEn } from '../test-support/enSource';
 
 describe('allocateRows', () => {
     it('fills sections in display order and stops where the budget runs out', () => {
@@ -37,7 +37,7 @@ describe('allocateRows', () => {
 });
 
 describe('wiring (source)', () => {
-    const read = (rel: string) => readFileSync(resolve(__dirname, '..', rel), 'utf8');
+    const read = (rel: string) => readEn(resolve(__dirname, '..', rel));
 
     it('the member list mounts a budget of rows and sizes a sentinel for the rest', () => {
         const panel = read('components/server/ServerContextPanel.tsx');

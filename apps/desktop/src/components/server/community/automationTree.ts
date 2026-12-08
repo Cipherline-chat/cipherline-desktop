@@ -9,6 +9,7 @@ import {
     type AnyAutomationDoc, type AutomationAction, type AutomationCategory, type AutomationConditionLeaf, type AutomationDocV2, type AutomationIfStep,
     type AutomationStep, type AutomationTrigger, type ConditionNode, type ServerTriggerKind,
 } from '@cipherline/shared';
+import * as i18n from '../../../i18n';
 
 // ── Paths ───────────────────────────────────────────────────────────────────────────────────────────
 
@@ -107,15 +108,15 @@ const OK: Gate = { ok: true };
 const no = (reason: string): Gate => ({ ok: false, reason });
 
 export const LIMIT_WORDS = {
-    triggers: `Up to ${AUTOMATION_V2_LIMITS.triggers} triggers.`,
-    conditions: `Up to ${AUTOMATION_V2_LIMITS.conditionLeaves} conditions in one automation, counting the ones inside Ifs.`,
-    actions: `Up to ${AUTOMATION_V2_LIMITS.actions} actions in one automation, counting every path.`,
-    list: `Up to ${AUTOMATION_V2_LIMITS.stepsPerList} steps in one list.`,
-    ifs: `Up to ${AUTOMATION_V2_LIMITS.ifs} Ifs in one automation.`,
-    branchDepth: 'An If can sit inside one other If, not deeper.',
-    ifNeedsCondition: `An If needs a condition, and this automation already checks ${AUTOMATION_V2_LIMITS.conditionLeaves}.`,
-    oneSchedule: 'Only one schedule per automation. Put the times in one schedule.',
-    already: 'Already in the list.',
+    get triggers() { return i18n.t('Up to {triggers} triggers.', { triggers: AUTOMATION_V2_LIMITS.triggers }); },
+    get conditions() { return i18n.t('Up to {conditionLeaves} conditions in one automation, counting the ones inside Ifs.', { conditionLeaves: AUTOMATION_V2_LIMITS.conditionLeaves }); },
+    get actions() { return i18n.t('Up to {actions} actions in one automation, counting every path.', { actions: AUTOMATION_V2_LIMITS.actions }); },
+    get list() { return i18n.t('Up to {stepsPerList} steps in one list.', { stepsPerList: AUTOMATION_V2_LIMITS.stepsPerList }); },
+    get ifs() { return i18n.t('Up to {ifs} Ifs in one automation.', { ifs: AUTOMATION_V2_LIMITS.ifs }); },
+    get branchDepth() { return i18n.t('An If can sit inside one other If, not deeper.'); },
+    get ifNeedsCondition() { return i18n.t('An If needs a condition, and this automation already checks {conditionLeaves}.', { conditionLeaves: AUTOMATION_V2_LIMITS.conditionLeaves }); },
+    get oneSchedule() { return i18n.t('Only one schedule per automation. Put the times in one schedule.'); },
+    get already() { return i18n.t('Already in the list.'); },
 } as const;
 
 const isKind = (k: unknown): k is ServerTriggerKind => (SERVER_TRIGGER_KINDS as readonly unknown[]).includes(k);

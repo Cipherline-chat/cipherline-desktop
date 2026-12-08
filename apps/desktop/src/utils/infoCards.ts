@@ -6,6 +6,7 @@
 import axios from 'axios';
 import { apiUrl } from './apiPath';
 import { planCard } from '../components/messageCard/infoCardModel';
+import { t } from '../i18n';
 
 export interface InfoCardRef { channel_id: string; message_id: string; position: 'top' | 'bottom' }
 export interface InfoCardList { pending_migration: boolean; cards: InfoCardRef[] }
@@ -77,4 +78,4 @@ export async function loadInfoCardContent(channelId: string, messageId: string, 
 }
 
 /** The title for the collapsed strip. */
-export const stripTitle = (content: unknown): string => { const p = planCard(content); return p.kind === 'card' ? p.card.title : 'Pinned card'; };
+export const stripTitle = (content: unknown): string => { const p = planCard(content); return p.kind === 'card' ? p.card.title : t('Pinned card'); };

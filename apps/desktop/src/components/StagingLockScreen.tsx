@@ -2,6 +2,7 @@ import React from 'react';
 import { FlaskConical } from 'lucide-react';
 import { StagingPasswordForm } from './StagingPasswordForm';
 import { STAGING_NON_TESTER_NOTE } from '../utils/stagingLock';
+import { t, tDynamic } from '../i18n';
 
 /**
  * Full-screen gate shown by main.tsx on a STAGING build (a packaged build
@@ -42,11 +43,9 @@ const StagingLockScreen: React.FC<{
                     <FlaskConical style={{ width: 26, height: 26, color: 'var(--cl-glow-text)' }} />
                 </div>
                 <h1 style={{ fontSize: 20, fontWeight: 800, color: 'var(--cl-text)', marginBottom: 8 }}>
-                    Staging build
-                </h1>
+                    {t('Staging build')}</h1>
                 <p style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--cl-faint)' }}>
-                    Enter the staging password to use this build. You’ll only need to do this once on this device.
-                </p>
+                    {t('Enter the staging password to use this build. You’ll only need to do this once on this device.')}</p>
             </div>
 
             <div
@@ -59,7 +58,7 @@ const StagingLockScreen: React.FC<{
             </div>
 
             <p style={{ marginTop: 18, fontSize: 12, lineHeight: 1.5, color: 'var(--cl-faint)', textAlign: 'center' }}>
-                {STAGING_NON_TESTER_NOTE}
+                {tDynamic(STAGING_NON_TESTER_NOTE)}
             </p>
         </div>
     </div>

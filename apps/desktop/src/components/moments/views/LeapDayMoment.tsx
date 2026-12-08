@@ -1,5 +1,6 @@
 import React from 'react';
 import '../../../styles/moment-leap-day.css';
+import { t } from '../../../i18n';
 
 /**
  * "Bonus day. Try not to waste it." — February 29th.
@@ -27,13 +28,13 @@ export const LeapDayMoment: React.FC = () => (
                     <div className="mo-ld-rings"><i /><i /><i /><i /></div>
                     {/* the page underneath: 29 */}
                     <div className="mo-ld-page mo-ld-under">
-                        <div className="mo-ld-month">FEBRUARY</div>
+                        <div className="mo-ld-month">{t('FEBRUARY')}</div>
                         <div className="mo-ld-num mo-ld-num-29">29</div>
                     </div>
                     {/* the top page: 28, which flips away */}
                     <div className="mo-ld-flipper">
                         <div className="mo-ld-page mo-ld-over">
-                            <div className="mo-ld-month">FEBRUARY</div>
+                            <div className="mo-ld-month">{t('FEBRUARY')}</div>
                             <div className="mo-ld-num">28</div>
                         </div>
                     </div>
@@ -61,7 +62,7 @@ export const LeapDayMoment: React.FC = () => (
                     </div>
                 </div>
             </div>
-            <div className="mo-pill mo-ld-pill" data-read>Bonus day. Try not to waste it.</div>
+            <div className="mo-pill mo-ld-pill" data-read>{t('Bonus day. Try not to waste it.')}</div>
         </div>
     </div>
 );

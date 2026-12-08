@@ -29,6 +29,7 @@ import { useToast } from '../../../contexts/ToastContext';
 import { ConfirmDialog } from '../../primitives/ConfirmDialog';
 import type { ConfirmOptions } from '../../primitives/ConfirmDialog';
 import { useReportDirty } from '../../../hooks/useUnsavedChangesGuard';
+import { t } from '../../../i18n';
 
 interface Props {
     server: ServerInfo;
@@ -62,9 +63,9 @@ export const RolesTabContainer: React.FC<Props> = ({ server, token, canManage, o
     const askDirtyGuard = useCallback((action: () => void) => {
         if (!isDirty) { action(); return; }
         setConfirmPending({
-            title: 'Unsaved Changes',
-            message: 'You have unsaved changes that will be lost. Leave anyway?',
-            confirmLabel: 'Leave',
+            title: t('Unsaved Changes'),
+            message: t('You have unsaved changes that will be lost. Leave anyway?'),
+            confirmLabel: t('Leave'),
             onConfirm: () => {
                 setIsDirty(false);
                 action();
@@ -87,7 +88,7 @@ export const RolesTabContainer: React.FC<Props> = ({ server, token, canManage, o
             });
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (e: any) {
-            toast.push({ kind: 'error', message: e?.response?.data?.message ?? 'Failed to load roles' });
+            toast.push({ kind: 'error', message: e?.response?.data?.message ?? t('Failed to load roles') });
         } finally { setLoading(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- toast is the provider value object, re-created each provider render (push/dismiss inside are stable); adding it would re-run this on every toast
     }, [server.server_id, token]);
@@ -108,7 +109,7 @@ export const RolesTabContainer: React.FC<Props> = ({ server, token, canManage, o
                 if (created?.role_id) setSelectedRoleId(created.role_id);
             // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
             } catch (e: any) {
-                toast.push({ kind: 'error', message: e?.response?.data?.message ?? 'Failed to create role' });
+                toast.push({ kind: 'error', message: e?.response?.data?.message ?? t('Failed to create role') });
             }
         });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- toast is the provider value object, re-created each provider render (push/dismiss inside are stable); adding it would re-run this on every toast
@@ -121,7 +122,7 @@ export const RolesTabContainer: React.FC<Props> = ({ server, token, canManage, o
     const handleReorder = useCallback(async (roleId: string, newPosition: number) => {
         if (!token) return;
         if (!canManage) {
-            toast.push({ kind: 'error', message: 'You no longer have permission to manage roles in this server.' });
+            toast.push({ kind: 'error', message: t('You no longer have permission to manage roles in this server.') });
             throw new Error('no-permission');
         }
         try {
@@ -133,7 +134,7 @@ export const RolesTabContainer: React.FC<Props> = ({ server, token, canManage, o
             setRoles(prev => prev.map(r => r.role_id === roleId ? { ...r, position: newPosition } : r));
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (e: any) {
-            toast.push({ kind: 'error', message: e?.response?.data?.message ?? 'Failed to reorder role' });
+            toast.push({ kind: 'error', message: e?.response?.data?.message ?? t('Failed to reorder role') });
             throw e;
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- toast is the provider value object, re-created each provider render (push/dismiss inside are stable); adding it would re-run this on every toast
@@ -142,15 +143,15 @@ export const RolesTabContainer: React.FC<Props> = ({ server, token, canManage, o
     const handleDelete = useCallback(() => {
         if (!token || !selectedRoleId) return;
         if (!canManage) {
-            toast.push({ kind: 'error', message: 'You no longer have permission to manage roles in this server.' });
+            toast.push({ kind: 'error', message: t('You no longer have permission to manage roles in this server.') });
             return;
         }
         const target = roles.find(r => r.role_id === selectedRoleId);
         if (!target || target.is_everyone) return;
         setConfirmPending({
-            title: `Delete "${target.name}"?`,
-            message: 'This role will be permanently removed and unassigned from all members.',
-            confirmLabel: 'Delete Role',
+            title: t('Delete "{targetName}"?', { targetName: target.name }),
+            message: t('This role will be permanently removed and unassigned from all members.'),
+            confirmLabel: t('Delete Role'),
             onConfirm: async () => {
                 try {
                     await axios.delete(apiUrl`/servers/${server.server_id}/roles/${selectedRoleId}`, {
@@ -162,7 +163,7 @@ export const RolesTabContainer: React.FC<Props> = ({ server, token, canManage, o
                     setSelectedRoleId(next?.role_id ?? null);
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
                 } catch (e: any) {
-                    toast.push({ kind: 'error', message: e?.response?.data?.message ?? 'Failed to delete role' });
+                    toast.push({ kind: 'error', message: e?.response?.data?.message ?? t('Failed to delete role') });
                 }
             },
         });
@@ -227,8 +228,8 @@ export const RolesTabContainer: React.FC<Props> = ({ server, token, canManage, o
                 ) : (
                     <div className="flex-1 flex flex-col items-center justify-center text-cl-faint">
                         <Shield size={48} className="mb-4 opacity-50" />
-                        <p className="text-[15px]">Select a role to edit it</p>
-                        {canManage && <p className="text-[12px] mt-1">Or click "+ New" to create one.</p>}
+                        <p className="text-[15px]">{t('Select a role to edit it')}</p>
+                        {canManage && <p className="text-[12px] mt-1">{t('Or click "+ New" to create one.')}</p>}
                     </div>
                 )}
             </div>

@@ -11,6 +11,7 @@ import { EXTEND_OPTIONS } from '../server/safety/HomeParts';
 import { openLiftLockdownDialog } from '../server/lockdown/lockdownBus';
 import { setLockdownActive, useLockdownDetail, useLockdownState, type LockdownDetail } from '../server/lockdown/lockdownModStore';
 import { extendErrorText, extendedText } from './moderationModel';
+import * as i18n from '../../i18n';
 
 /**
  * The bar across the top of BOTH Moderation tabs while the server is locked down (mark 30: "this bar becomes the top bar of the merged
@@ -65,7 +66,7 @@ export function ModerationLockdownBarView({ until, now, detail, busy = false, on
         <div className="ld-bar is-mod mod-screen-ldbar" role="status" data-testid="moderation-lockdown-bar">
             <span className="ld-bar-ico" aria-hidden="true"><Lock size={15} /></span>
             <span className="ld-bar-text">
-                <b>Locked down</b>
+                <b>{i18n.t('Locked down')}</b>
                 <span data-testid="moderation-lockdown-what">{what}</span>
                 <small data-testid="moderation-lockdown-who">{by} · {lockdownEnds(until, now)}</small>
             </span>
@@ -77,16 +78,16 @@ export function ModerationLockdownBarView({ until, now, detail, busy = false, on
                                 ref={extendRef} type="button" className="rv-btn" disabled={busy} onClick={() => setOpen(o => !o)}
                                 aria-haspopup="menu" aria-expanded={open} data-testid="moderation-extend"
                             >
-                                {busy ? 'Extending…' : 'Extend…'}
+                                {(busy ? i18n.t('Extending…') : i18n.t('Extend…'))}
                             </button>
-                            <ClMenu open={open} onClose={() => setOpen(false)} anchorRef={extendRef} align="end" label="Extend the lockdown" focusFirst contentWidth={200}>
+                            <ClMenu open={open} onClose={() => setOpen(false)} anchorRef={extendRef} align="end" label={i18n.t('Extend the lockdown')} focusFirst contentWidth={200}>
                                 {EXTEND_OPTIONS.map(o => (
                                     <ClMenuItem key={o.minutes} role="menuitem" onSelect={() => { setOpen(false); onExtend(o.minutes); }}>{o.label}</ClMenuItem>
                                 ))}
                             </ClMenu>
                         </>
                     )}
-                    {onEnd && <button type="button" className="rv-btn is-solid-danger" onClick={onEnd} data-testid="moderation-end-lockdown">End lockdown</button>}
+                    {onEnd && <button type="button" className="rv-btn is-solid-danger" onClick={onEnd} data-testid="moderation-end-lockdown">{i18n.t('End lockdown')}</button>}
                 </span>
             )}
         </div>

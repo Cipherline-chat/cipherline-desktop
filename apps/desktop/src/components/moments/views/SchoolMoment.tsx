@@ -1,5 +1,6 @@
 import React from 'react';
 import '../../../styles/moment-school.css';
+import { t } from '../../../i18n';
 
 /**
  * "100 friends. That’s officially a school." — the friends count crossing 100.
@@ -40,7 +41,7 @@ export const SchoolMoment: React.FC = () => (
                 ))}
             </div>
             <div className="mo-school-count mo-punch" data-read>100</div>
-            <div className="mo-school-line mo-punch" data-read>friends. That’s officially a school.</div>
+            <div className="mo-school-line mo-punch" data-read>{t('friends. That’s officially a school.')}</div>
         </div>
     </div>
 );

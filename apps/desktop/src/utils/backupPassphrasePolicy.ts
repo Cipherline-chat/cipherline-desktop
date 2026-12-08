@@ -17,6 +17,7 @@
  */
 
 /** Same bar as registration / password change (AuthScreen). */
+import { t } from '../i18n';
 export const MIN_BACKUP_PASSPHRASE_SCORE = 3;
 
 export interface ZxcvbnLike {
@@ -44,7 +45,7 @@ export function judgeBackupPassphrase(
     zxcvbn: ZxcvbnLike,
     userInputs: string[] = [],
 ): PassphraseVerdict {
-    if (!passphrase) return { ok: false, existing: false, score: null, message: 'Enter a backup passphrase first.' };
+    if (!passphrase) return { ok: false, existing: false, score: null, message: t('Enter a backup passphrase first.') };
     if (savedPassphrase !== null && passphrase === savedPassphrase) {
         return { ok: true, existing: true, score: null, message: null };
     }

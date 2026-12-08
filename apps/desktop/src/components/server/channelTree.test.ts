@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildChannelTree, dividerVisibility, channelsIn, itemKey, parseItemKey } from './channelTree';
-import { planLayoutDrop, decideLayoutDrop, layoutOrderFromTree, layoutPatchBody, applyPlanPositions, layoutCollisionDetection, TOP } from './layoutDrop';
+import { planLayoutDrop, decideLayoutDrop, layoutOrderFromTree, layoutPatchBody, applyPlanPositions, layoutCollisionDetection, TOP, LIST_END_ID } from './layoutDrop';
 import { closestCenter } from '@dnd-kit/core';
 import { UNCATEGORIZED_END_ID } from './channelDrop';
 import { buildUnreadModel } from './offscreenUnread';
@@ -118,14 +118,14 @@ describe('planLayoutDrop', () => {
 
     it('reorders within a container (sortable semantics)', () => {
         const plan = planLayoutDrop(start(), 'ch:general', 'ch:welcome', 'before', tops)!;
-        expect(plan.order[TOP]).toEqual(['ch:general', 'ch:welcome', 'div:COMMUNITY']);
+        expect(plan.order[TOP]).toEqual(['ch:general', 'ch:welcome', 'div:COMMUNITY', 'cat:CRAFT', 'cat:EVENTS']);
         expect(plan.changed).toEqual([TOP]);
     });
 
     it('drops a divider into a sub-category (start when over the top half of its header)', () => {
         const plan = planLayoutDrop(start(), 'div:COMMUNITY', 'sub:WOOD', 'before', tops)!;
         expect(plan.order.WOOD).toEqual(['div:COMMUNITY', 'ch:joinery', 'ch:finishes']);
-        expect(plan.order[TOP]).toEqual(['ch:welcome', 'ch:general']);
+        expect(plan.order[TOP]).toEqual(['ch:welcome', 'ch:general', 'cat:CRAFT', 'cat:EVENTS']);
         expect(plan.changed.sort()).toEqual([TOP, 'WOOD'].sort());
     });
 
@@ -136,11 +136,13 @@ describe('planLayoutDrop', () => {
         expect(before.order.WOOD).toEqual(['ch:welcome', 'ch:joinery', 'ch:finishes']);
     });
 
-    it('end-of-list sentinel and category sections land at the end', () => {
+    it('end-of-uncategorized sentinel lands above the categories; a category section lands at its end', () => {
         expect(planLayoutDrop(start(), 'ch:joinery', UNCATEGORIZED_END_ID, 'after', tops)!.order[TOP])
-            .toEqual(['ch:welcome', 'div:COMMUNITY', 'ch:general', 'ch:joinery']);
-        expect(planLayoutDrop(start(), 'ch:welcome', 'cat:EVENTS', 'after', tops)!.order.EVENTS)
-            .toEqual(['ch:build', 'div:dots', 'ch:offtopic', 'ch:welcome']);
+            .toEqual(['ch:welcome', 'div:COMMUNITY', 'ch:general', 'ch:joinery', 'cat:CRAFT', 'cat:EVENTS']);
+        for (const place of ['into', 'after'] as const) {
+            expect(planLayoutDrop(start(), 'ch:welcome', 'cat:EVENTS', place, tops)!.order.EVENTS)
+                .toEqual(['ch:build', 'div:dots', 'ch:offtopic', 'ch:welcome']);
+        }
     });
 
     it('moves a sub-category between parents; over something inside a sub-category it lands beside it', () => {
@@ -248,7 +250,7 @@ describe('decideLayoutDrop (refused vs no-op vs move)', () => {
         it('and the drops the old tests pinned still produce the same plan', () => {
             const v = decideLayoutDrop(start(), 'ch:joinery', UNCATEGORIZED_END_ID, 'after', tops);
             expect(v.kind).toBe('move');
-            expect(v.kind === 'move' && v.plan.order[TOP]).toEqual(['ch:welcome', 'div:COMMUNITY', 'ch:general', 'ch:joinery']);
+            expect(v.kind === 'move' && v.plan.order[TOP]).toEqual(['ch:welcome', 'div:COMMUNITY', 'ch:general', 'ch:joinery', 'cat:CRAFT', 'cat:EVENTS']);
             expect(planLayoutDrop(start(), 'ch:joinery', UNCATEGORIZED_END_ID, 'after', tops))
                 .toEqual(v.kind === 'move' ? v.plan : null);
         });
@@ -271,7 +273,10 @@ describe('a divider can be dropped anywhere a channel can (never refused)', () =
     ];
 
     it.each(TARGETS)('over %s: moves, either half', (_label, overId, container) => {
-        for (const place of ['before', 'after'] as const) {
+        // Over a category section, 'before' is its header's top strip (above
+        // it, at the top level - pinned below); lower down is inside it.
+        const places = overId.startsWith('cat:') ? (['into', 'after'] as const) : (['before', 'after'] as const);
+        for (const place of places) {
             const v = decideLayoutDrop(start(), 'div:dots', overId, place, tops);
             expect(v.kind).toBe('move');
             if (v.kind === 'move') expect(v.plan.order[container]).toContain('div:dots');
@@ -289,7 +294,9 @@ describe('a divider can be dropped anywhere a channel can (never refused)', () =
         expect(subLast.order.WOOD.at(-1)).toBe('div:line');
         const topFirst = planLayoutDrop(start(), 'div:dots', 'ch:welcome', 'before', tops)!;
         expect(topFirst.order[TOP][0]).toBe('div:dots');
-        const topLast = planLayoutDrop(start(), 'div:dots', UNCATEGORIZED_END_ID, 'after', tops)!;
+        const aboveCats = planLayoutDrop(start(), 'div:dots', UNCATEGORIZED_END_ID, 'after', tops)!;
+        expect(aboveCats.order[TOP]).toEqual(['ch:welcome', 'div:COMMUNITY', 'ch:general', 'div:dots', 'cat:CRAFT', 'cat:EVENTS']);
+        const topLast = planLayoutDrop(start(), 'div:dots', LIST_END_ID, 'after', tops)!;
         expect(topLast.order[TOP].at(-1)).toBe('div:dots');
     });
 
@@ -374,5 +381,97 @@ describe('layoutCollisionDetection (rows beat the sections that contain them)', 
 
     it('dragging a category header only ever targets category sections', () => {
         expect(String(layoutCollisionDetection(mk('cat:EVENTS', 270))[0].id)).toMatch(/^cat:/);
+    });
+});
+
+// ── Uncategorized items below / between categories (owner, 2026-12-05) ──────
+//
+// Community report: "can't drag any channels below my first category", and a
+// divider / channel had to be created inside a category to sit down there.
+
+describe('top level: uncategorized channels and dividers anywhere among the categories', () => {
+    const tops = new Set(['CRAFT', 'EVENTS']);
+    const start = () => layoutOrderFromTree(concept());
+
+    it('the top-level order lists the categories in place, an existing server unchanged', () => {
+        expect(start()[TOP]).toEqual(['ch:welcome', 'div:COMMUNITY', 'ch:general', 'cat:CRAFT', 'cat:EVENTS']);
+    });
+
+    it('a channel dropped on the end-of-list zone goes below the LAST category', () => {
+        const plan = planLayoutDrop(start(), 'ch:welcome', LIST_END_ID, 'after', tops)!;
+        expect(plan.order[TOP]).toEqual(['div:COMMUNITY', 'ch:general', 'cat:CRAFT', 'cat:EVENTS', 'ch:welcome']);
+        expect(plan.includeTopCategories).toBe(true);
+        // Even from inside a category.
+        const fromCat = planLayoutDrop(start(), 'ch:build', LIST_END_ID, 'after', tops)!;
+        expect(fromCat.order[TOP].at(-1)).toBe('ch:build');
+        expect(fromCat.order.EVENTS).not.toContain('ch:build');
+    });
+
+    it('a divider dropped on the top strip of a category header lands BETWEEN two categories', () => {
+        const plan = planLayoutDrop(start(), 'div:COMMUNITY', 'cat:EVENTS', 'before', tops)!;
+        expect(plan.order[TOP]).toEqual(['ch:welcome', 'ch:general', 'cat:CRAFT', 'div:COMMUNITY', 'cat:EVENTS']);
+        expect(plan.order.EVENTS).toEqual(start().EVENTS); // not inside it
+    });
+
+    it('the tree draws those items after their category, and the round trip is stable', () => {
+        const t = buildChannelTree(
+            [ch('welcome', null, 1000), ch('test', null, 1_000_000_000 + 3000), ch('build', 'EVENTS', 1000)],
+            [cat('CRAFT', 1000), cat('EVENTS', 2000)],
+            [div('mid', null, 1_000_000_000 + 2000)],
+        );
+        expect(t.top.map(i => i.id)).toEqual(['welcome']);
+        expect(t.categories.map(c => [c.category.category_id, c.after.map(i => i.id)]))
+            .toEqual([['CRAFT', []], ['EVENTS', ['mid', 'test']]]);
+        expect(layoutOrderFromTree(t)[TOP]).toEqual(['ch:welcome', 'cat:CRAFT', 'cat:EVENTS', 'div:mid', 'ch:test']);
+        expect(dividerVisibility(t).shown.has('mid')).toBe(true);
+    });
+
+    it('applyPlanPositions numbers the top level like the server and moves the categories too', () => {
+        const plan = planLayoutDrop(start(), 'ch:welcome', 'cat:EVENTS', 'before', tops)!;
+        const pos = applyPlanPositions(plan);
+        expect(pos.get('div:COMMUNITY')).toEqual({ parent: null, position: 1000 });
+        expect(pos.get('ch:general')).toEqual({ parent: null, position: 2000 });
+        expect(pos.get('cat:CRAFT')).toEqual({ parent: null, position: 1000 });
+        expect(pos.get('ch:welcome')).toEqual({ parent: null, position: 1_000_000_000 + 2000 });
+        expect(pos.get('cat:EVENTS')).toEqual({ parent: null, position: 3000 });
+        // ...and the tree built from those positions draws exactly the planned order.
+        const moved = buildChannelTree(
+            [ch('welcome', null, 1_000_000_000 + 2000), ch('general', null, 2000)],
+            [cat('CRAFT', 1000), cat('EVENTS', 3000)],
+            [div('COMMUNITY', null, 1000)],
+        );
+        expect(layoutOrderFromTree(moved)[TOP]).toEqual(plan.order[TOP]);
+    });
+
+    it('the PATCH body lists the categories (kind "category") only when an item sits among them', () => {
+        const among = layoutPatchBody(planLayoutDrop(start(), 'ch:welcome', LIST_END_ID, 'after', tops)!);
+        expect(among.containers.find(c => c.parent_category_id === null)!.items)
+            .toEqual([{ kind: 'divider', id: 'COMMUNITY' }, { kind: 'channel', id: 'general' },
+                { kind: 'category', id: 'CRAFT' }, { kind: 'category', id: 'EVENTS' }, { kind: 'channel', id: 'welcome' }]);
+        // A plain top-of-list reorder stays the old request (every API version takes it).
+        const plain = planLayoutDrop(start(), 'ch:general', 'ch:welcome', 'before', tops)!;
+        expect(plain.includeTopCategories).toBe(false);
+        expect(layoutPatchBody(plain).containers[0].items.map(i => i.kind)).toEqual(['channel', 'channel', 'divider']);
+    });
+
+    it('a category can be dragged above an uncategorized channel, and back', () => {
+        const up = planLayoutDrop(start(), 'cat:EVENTS', 'ch:welcome', 'before', tops)!;
+        expect(up.order[TOP]).toEqual(['cat:EVENTS', 'ch:welcome', 'div:COMMUNITY', 'ch:general', 'cat:CRAFT']);
+        expect(up.includeTopCategories).toBe(true);
+        // A category-only swap with nothing among the categories: the old request.
+        const swap = planLayoutDrop(start(), 'cat:EVENTS', 'cat:CRAFT', 'before', tops)!;
+        expect(swap.order[TOP]).toEqual(['ch:welcome', 'div:COMMUNITY', 'ch:general', 'cat:EVENTS', 'cat:CRAFT']);
+        expect(swap.includeTopCategories).toBe(false);
+    });
+
+    it('a category never goes inside another container', () => {
+        expect(decideLayoutDrop(start(), 'cat:EVENTS', 'ch:crafting', 'before', tops).kind).toBe('noop');
+    });
+
+    it('a sub-category over the list-end zone or a header top strip is refused / goes inside, never orphaned', () => {
+        expect(decideLayoutDrop(start(), 'sub:WOOD', LIST_END_ID, 'after', tops).kind).toBe('refused');
+        const into = planLayoutDrop(start(), 'sub:WOOD', 'cat:EVENTS', 'before', tops)!;
+        expect(into.order.EVENTS).toContain('sub:WOOD');
+        expect(into.order[TOP]).not.toContain('sub:WOOD');
     });
 });

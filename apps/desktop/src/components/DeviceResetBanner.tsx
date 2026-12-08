@@ -24,6 +24,7 @@ import {
     activeResetRequests, cancelDeviceReset, describeApprovalError, platformLabel, type PendingDeviceRequest,
 } from '../utils/deviceApproval';
 import { formatDateTime } from '../utils/a11y/timeFormat';
+import * as i18n from '../i18n';
 
 interface Props {
     /** The approver queue (the host's state); this picks out the live resets. */
@@ -59,7 +60,7 @@ export const DeviceResetBanner: React.FC<Props> = ({ requests, onResolved }) => 
         setError(''); setBusy(req.device_id);
         try {
             await cancelDeviceReset(ctx, req);
-            toast.push({ kind: 'success', title: 'Device reset cancelled', message: `${req.device_name} was signed out. If this wasn't you, change your password.` });
+            toast.push({ kind: 'success', title: i18n.t('Device reset cancelled'), message: i18n.t('{device_name} was signed out. If this wasn\'t you, change your password.', { device_name: req.device_name }) });
             onResolved(req.device_id);
         } catch (e) {
             const d = describeApprovalError(e);
@@ -80,14 +81,12 @@ export const DeviceResetBanner: React.FC<Props> = ({ requests, onResolved }) => 
                     live="off"
                     tone="danger"
                     icon={<ShieldAlert size={15} />}
-                    title="A device reset was requested"
+                    title={i18n.t('A device reset was requested')}
                     description={<>
-                        by {req.device_name} ({platformLabel(req.platform)}). If you do nothing, all your
-                        other devices are signed out on {whenLabel(req.reset_due_at)}.
-                    </>}
+                        {i18n.t('by {device_name} ({platformLabel}). If you do nothing, all your other devices are signed out on {whenLabel}.', { device_name: req.device_name, platformLabel: platformLabel(req.platform), whenLabel: whenLabel(req.reset_due_at) })}</>}
                     actions={[{
                         key: 'cancel-reset',
-                        label: 'Cancel reset',
+                        label: i18n.t('Cancel reset'),
                         variant: 'primary',
                         loading: busy === req.device_id,
                         disabled: !ctx || !!busy,

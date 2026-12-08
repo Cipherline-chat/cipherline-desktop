@@ -23,6 +23,7 @@ import {
 import { createStorageActionHandler, STORAGE_ACTION_LABELS, type StorageSettingsTarget } from './storageGraceActions';
 import { StorageGraceExplainer } from './StorageGraceExplainer';
 import type { ServerStorageStatus } from '@cipherline/shared';
+import { t } from '../../i18n';
 
 const ACCENT: Record<StorageBannerTone, string> = {
     calm: 'var(--cl-lume)',
@@ -66,8 +67,8 @@ export const ServerStorageGraceCard: React.FC<ServerStorageGraceCardProps> = ({ 
                 <div className="flex-1 min-w-0">
                     {days !== null && (
                         <p className="m-0 text-[20px] font-semibold leading-tight" style={{ fontFamily: 'var(--cl-font-display)', color: accent }}>
-                            {days <= 0 ? 'Trimming soon' : `${days} day${days === 1 ? '' : 's'} left`}
-                            {deadline && <span className="text-[12px] font-normal text-cl-muted ml-2" style={{ fontFamily: 'inherit' }}>until {deadline}</span>}
+                            {(days <= 0 ? t('Trimming soon') : t('{days, plural, one {# day left} other {# days left}}', { days }))}
+                            {deadline && <span className="text-[12px] font-normal text-cl-muted ml-2" style={{ fontFamily: 'inherit' }}>{t('until {deadline}', { deadline })}</span>}
                         </p>
                     )}
                     <p className="m-0 mt-1 text-[13px] leading-relaxed text-cl-muted">
@@ -79,19 +80,18 @@ export const ServerStorageGraceCard: React.FC<ServerStorageGraceCardProps> = ({ 
 
             {usage !== null && over > 0 && (
                 <div className="space-y-1">
-                    <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: 'rgb(var(--cl-flash-rgb) / 0.35)' }} title={`${formatBytes(target)} free limit`}>
+                    <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: 'rgb(var(--cl-flash-rgb) / 0.35)' }} title={t('{target} free limit', { target: formatBytes(target) })}>
                         <div className="h-full" style={{ width: `${pct}%`, background: 'var(--cl-lume)' }} />
                     </div>
                     <p className="m-0 text-[11px] text-cl-faint font-mono tabular-nums">
-                        {formatBytes(usage)} used · {formatBytes(target)} free limit · {formatBytes(over)} over
-                    </p>
+                        {t('{usage} used · {target} free limit · {over} over', { usage: formatBytes(usage), target: formatBytes(target), over: formatBytes(over) })}</p>
                 </div>
             )}
 
             {(actions.length > 0 || canFreeSpace) && (
                 <div className="flex flex-wrap items-center gap-2">
                     {actions.map((a, i) => (a === 'transfer' && model.noProMembers
-                        ? <span key={a} data-action="no-pro-members" className="text-[12px] text-cl-muted">No members have Pro yet</span>
+                        ? <span key={a} data-action="no-pro-members" className="text-[12px] text-cl-muted">{t('No members have Pro yet')}</span>
                         : (
                             <span key={a} data-action={a} className="contents">
                                 <ClButton type="button" size="sm" variant={i === 0 && a !== 'learn_more' ? (model.tone === 'red' ? 'danger' : 'primary') : 'ghost'} onClick={() => onAction(a)}>
@@ -102,17 +102,14 @@ export const ServerStorageGraceCard: React.FC<ServerStorageGraceCardProps> = ({ 
                     {canFreeSpace && (
                         <span data-action="manage_emojis" className="contents">
                             <ClButton type="button" size="sm" variant="ghost" onClick={() => onAction('manage_emojis')}>
-                                Manage emojis
-                            </ClButton>
+                                {t('Manage emojis')}</ClButton>
                         </span>
                     )}
                 </div>
             )}
             {canFreeSpace && (
                 <p className="m-0 text-[11px] text-cl-faint leading-snug">
-                    To free space, remove custom emojis, or unsave messages from their channel (right-click a message).
-                    The breakdown below shows where the space goes.
-                </p>
+                    {t('To free space, remove custom emojis, or unsave messages from their channel (right-click a message). The breakdown below shows where the space goes.')}</p>
             )}
         </div>
     );

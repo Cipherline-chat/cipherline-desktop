@@ -26,6 +26,7 @@ import {
 } from '@cipherline/shared';
 import { bytesToB64, validateWireEmoji } from '../personalEmoji/token';
 import type { EmojiBytesStore } from '../personalEmoji/wire';
+import { t } from '../../i18n';
 
 type AnyContent = Record<string, unknown>;
 
@@ -154,5 +155,5 @@ export function stickerReportText(content: unknown): string | null {
 /** Display line for previews / notifications / reply quotes. */
 export function stickerPreviewText(content: unknown): string | null {
     const ref = stickerRefOf(content);
-    return ref ? `Sticker: ${ref.name}` : null;
+    return ref ? t('Sticker: {refName}', { refName: ref.name }) : null;
 }

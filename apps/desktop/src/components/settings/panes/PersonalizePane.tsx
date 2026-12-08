@@ -15,6 +15,7 @@ import { PERSONAL_EMOJI_LIBRARY_MAX, isPersonalEmojiName } from '../../../utils/
 import { sanitizeEmojiNameInput } from '../../../utils/emojiNames';
 import { emojiFileProblem } from '../../../utils/personalEmoji/pickFile';
 import type { LibraryError } from '../../../utils/personalEmoji/library';
+import * as i18n from '../../../i18n';
 
 /**
  * Settings > Activity & Style > Style > My Emojis (this file was the whole
@@ -28,19 +29,19 @@ import type { LibraryError } from '../../../utils/personalEmoji/library';
  */
 
 const ERROR_TEXT: Record<LibraryError, string> = {
-    full: `You can have ${PERSONAL_EMOJI_LIBRARY_MAX} emojis. Remove one first.`,
-    duplicate_name: 'You already have an emoji with that name.',
-    invalid_name: 'Names are 2 to 32 characters: lowercase letters, numbers and underscores.',
-    not_found: 'That emoji is gone.',
+    get full() { return i18n.t('You can have {PERSONAL_EMOJI_LIBRARY_MAX} emojis. Remove one first.', { PERSONAL_EMOJI_LIBRARY_MAX }); },
+    get duplicate_name() { return i18n.t('You already have an emoji with that name.'); },
+    get invalid_name() { return i18n.t('Names are 2 to 32 characters: lowercase letters, numbers and underscores.'); },
+    get not_found() { return i18n.t('That emoji is gone.'); },
 };
 
 /** My stickers (2026-11-22) is the same card over the sticker library: same
  *  keyboard model, reorder, rename, remove; bigger tiles, sticker wording. */
 const STICKER_ERROR_TEXT: Record<LibraryError, string> = {
-    full: `You can have ${PERSONAL_EMOJI_LIBRARY_MAX} stickers. Remove one first.`,
-    duplicate_name: 'You already have a sticker with that name.',
+    get full() { return i18n.t('You can have {PERSONAL_EMOJI_LIBRARY_MAX} stickers. Remove one first.', { PERSONAL_EMOJI_LIBRARY_MAX }); },
+    get duplicate_name() { return i18n.t('You already have a sticker with that name.'); },
     invalid_name: ERROR_TEXT.invalid_name,
-    not_found: 'That sticker is gone.',
+    get not_found() { return i18n.t('That sticker is gone.'); },
 };
 
 export const MyStickersCard: React.FC = () => <MyEmojisCard kind="sticker" />;
@@ -52,7 +53,7 @@ export const MyEmojisCard: React.FC<{ kind?: 'emoji' | 'sticker' }> = ({ kind = 
     const entries = sticker ? stickerEntries : emojiEntries;
     const lib = sticker ? personalStickers() : personalEmojis();
     const errorText = sticker ? STICKER_ERROR_TEXT : ERROR_TEXT;
-    const noun = sticker ? 'sticker' : 'emoji';
+    const noun = sticker ? i18n.t('sticker') : i18n.t('emoji');
     const label = (n: string) => (sticker ? n : `:${n}:`);
     const tile = sticker ? 112 : 76;
     const img = sticker ? 88 : 44;
@@ -113,7 +114,7 @@ export const MyEmojisCard: React.FC<{ kind?: 'emoji' | 'sticker' }> = ({ kind = 
     const commitRename = () => {
         if (!renaming) return;
         const res = lib.rename(renaming, renameValue);
-        if (res.ok) { setRenaming(null); setActionError(''); setAnnounce(`Renamed to ${renameValue}`); }
+        if (res.ok) { setRenaming(null); setActionError(''); setAnnounce(i18n.t('Renamed to {renameValue}', { renameValue })); }
         else setActionError(errorText[res.error]);
     };
 
@@ -123,7 +124,7 @@ export const MyEmojisCard: React.FC<{ kind?: 'emoji' | 'sticker' }> = ({ kind = 
         const to = idx + delta;
         if (to < 0 || to >= entries.length) return;
         lib.move(id, to);
-        setAnnounce(`Moved to position ${to + 1} of ${entries.length}`);
+        setAnnounce(i18n.t('Moved to position {value} of {count}', { value: to + 1, count: entries.length }));
         requestAnimationFrame(() => gridRef.current?.querySelector<HTMLElement>(`[data-emoji-id="${id}"]`)?.focus());
     };
 
@@ -134,7 +135,7 @@ export const MyEmojisCard: React.FC<{ kind?: 'emoji' | 'sticker' }> = ({ kind = 
         setConfirmDelete(null); setSelectedId(null);
         const next = entries[idx + 1] ?? entries[idx - 1];
         setActiveId(next?.id ?? null);
-        setAnnounce(`Removed ${name ?? noun}`);
+        setAnnounce(i18n.t('Removed {value}', { value: name ?? noun }));
         requestAnimationFrame(() => (next ? gridRef.current?.querySelector<HTMLElement>(`[data-emoji-id="${next.id}"]`) : fileRef.current)?.focus());
     };
 
@@ -174,15 +175,15 @@ export const MyEmojisCard: React.FC<{ kind?: 'emoji' | 'sticker' }> = ({ kind = 
 
     return (
         <SettingsDisclosure
-            id={sticker ? 'personalize.stickers' : 'personalize.emojis'} variant="card" defaultOpen title={sticker ? 'My stickers' : 'My Emojis'}
-            summary={entries.length === 0 ? (sticker ? 'Your own stickers, free for everyone' : 'Your own emojis, free for everyone') : `${entries.length} of ${PERSONAL_EMOJI_LIBRARY_MAX}`}
+            id={sticker ? 'personalize.stickers' : 'personalize.emojis'} variant="card" defaultOpen title={sticker ? i18n.t('My stickers') : i18n.t('My Emojis')}
+            summary={entries.length === 0 ? (sticker ? i18n.t('Your own stickers, free for everyone') : i18n.t('Your own emojis, free for everyone')) : i18n.t('{count} of {PERSONAL_EMOJI_LIBRARY_MAX}', { count: entries.length, PERSONAL_EMOJI_LIBRARY_MAX })}
             labels={sticker ? ['My stickers', 'Add sticker'] : ['My Emojis', 'Add emoji']}
             action={(
-                <ClButton size="sm" disabled={full} onClick={() => fileRef.current?.click()} tooltip={full ? `Full. Remove ${sticker ? 'a sticker' : 'an emoji'} to add another.` : undefined}>
+                <ClButton size="sm" disabled={full} onClick={() => fileRef.current?.click()} tooltip={full ? (sticker ? i18n.t('Full. Remove a sticker to add another.') : i18n.t('Full. Remove an emoji to add another.')) : undefined}>
                     {sticker
                         ? <StickerIcon size={14} className="mr-1.5" aria-hidden="true" />
                         : <SmilePlus size={14} className="mr-1.5" aria-hidden="true" />}
-                    {sticker ? 'Add sticker' : 'Add emoji'}
+                    {(sticker ? i18n.t('Add sticker') : i18n.t('Add emoji'))}
                 </ClButton>
             )}
         >
@@ -193,10 +194,7 @@ export const MyEmojisCard: React.FC<{ kind?: 'emoji' | 'sticker' }> = ({ kind = 
             onDrop={e => { e.preventDefault(); setDropActive(false); chooseFiles(e.dataTransfer.files); }}
         >
             <p className="su-hint" style={{ margin: '0 0 8px' }}>
-                {sticker
-                    ? 'Send them from the sticker button in any chat. Shrunk to 320 px here, sent inside end-to-end encrypted messages. GIFs and WebPs animate.'
-                    : 'Use them in any chat and as reactions. Shrunk to 128 px here, sent inside end-to-end encrypted messages. GIFs and WebPs animate.'}
-                {' '}{full ? 'Full: remove one to add another.' : 'Pick or drop as many pictures as you like.'}
+                {(sticker ? (full ? i18n.t('Send them from the sticker button in any chat. Shrunk to 320 px here, sent inside end-to-end encrypted messages. GIFs and WebPs animate. Full: remove one to add another.') : i18n.t('Send them from the sticker button in any chat. Shrunk to 320 px here, sent inside end-to-end encrypted messages. GIFs and WebPs animate. Pick or drop as many pictures as you like.')) : (full ? i18n.t('Use them in any chat and as reactions. Shrunk to 128 px here, sent inside end-to-end encrypted messages. GIFs and WebPs animate. Full: remove one to add another.') : i18n.t('Use them in any chat and as reactions. Shrunk to 128 px here, sent inside end-to-end encrypted messages. GIFs and WebPs animate. Pick or drop as many pictures as you like.')))}
             </p>
             <input
                 ref={fileRef}
@@ -210,14 +208,14 @@ export const MyEmojisCard: React.FC<{ kind?: 'emoji' | 'sticker' }> = ({ kind = 
 
             {entries.length === 0 ? (
                 <div className="mt-4 text-center text-[13px] text-cl-faint py-6">
-                    {sticker ? 'No stickers yet. Add a picture and it is ready to send anywhere.' : 'No emojis yet. Add a picture and it is ready to use everywhere.'}
+                    {(sticker ? i18n.t('No stickers yet. Add a picture and it is ready to send anywhere.') : i18n.t('No emojis yet. Add a picture and it is ready to use everywhere.'))}
                 </div>
             ) : (
                 <>
                     <div
                         ref={gridRef}
                         role="listbox"
-                        aria-label={sticker ? 'My stickers' : 'My Emojis'}
+                        aria-label={sticker ? i18n.t('My stickers') : i18n.t('My Emojis')}
                         aria-orientation="horizontal"
                         className="grid gap-2"
                         style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${tile}px, 1fr))` }}
@@ -238,7 +236,7 @@ export const MyEmojisCard: React.FC<{ kind?: 'emoji' | 'sticker' }> = ({ kind = 
                                         type="button"
                                         role="option"
                                         aria-selected={isSel}
-                                        aria-label={`${label(e.name)}${e.animated ? ', animated' : ''}, position ${i + 1} of ${entries.length}`}
+                                        aria-label={(e.animated ? i18n.t('{label}, animated, position {value} of {count}', { label: label(e.name), value: i + 1, count: entries.length }) : i18n.t('{label}, position {value} of {count}', { label: label(e.name), value: i + 1, count: entries.length }))}
                                         data-emoji-id={e.id}
                                         tabIndex={e.id === tabbableId ? 0 : -1}
                                         draggable
@@ -259,18 +257,17 @@ export const MyEmojisCard: React.FC<{ kind?: 'emoji' | 'sticker' }> = ({ kind = 
                     {entries.length > limit && (
                         <div className="su-more">
                             <ClButton variant="ghost" size="sm" aria-expanded={expanded} onClick={() => setExpanded(x => !x)}>
-                                {expanded ? 'Show fewer' : `Show all ${entries.length}`}
+                                {(expanded ? i18n.t('Show fewer') : i18n.t('Show all {count}', { count: entries.length }))}
                             </ClButton>
                         </div>
                     )}
                     <div className="text-[11px] text-cl-faint mt-2">
-                        Select one to rename, move or remove it. Drag to reorder, or use Alt + the arrow keys.
-                    </div>
+                        {i18n.t('Select one to rename, move or remove it. Drag to reorder, or use Alt + the arrow keys.')}</div>
                 </>
             )}
 
             {selected && (
-                <div className="mt-3 rounded-xl bg-cl-raise/40 px-3 py-2.5 flex flex-wrap items-center gap-2" role="group" aria-label={`Actions for ${selected.name}`}>
+                <div className="mt-3 rounded-xl bg-cl-raise/40 px-3 py-2.5 flex flex-wrap items-center gap-2" role="group" aria-label={i18n.t('Actions for {selectedName}', { selectedName: selected.name })}>
                     {renaming === selected.id ? (
                         <>
                             {!sticker && <span className="text-cl-faint">:</span>}
@@ -281,23 +278,23 @@ export const MyEmojisCard: React.FC<{ kind?: 'emoji' | 'sticker' }> = ({ kind = 
                                 spellCheck={false}
                                 style={{ width: 200 }}
                                 error={!isPersonalEmojiName(renameValue)}
-                                aria-label={sticker ? 'Sticker name' : 'Emoji name'}
+                                aria-label={sticker ? i18n.t('Sticker name') : i18n.t('Emoji name')}
                                 onChange={ev => { setRenameValue(sanitizeEmojiNameInput(ev.target.value)); setActionError(''); }}
                                 onKeyDown={ev => {
                                     if (ev.key === 'Enter') { ev.preventDefault(); commitRename(); }
                                 }}
                             />
                             {!sticker && <span className="text-cl-faint">:</span>}
-                            <ClButton size="sm" onClick={commitRename} disabled={!isPersonalEmojiName(renameValue)}>Save</ClButton>
-                            <ClButton size="sm" variant="ghost" onClick={() => { setRenaming(null); setActionError(''); }}>Cancel</ClButton>
+                            <ClButton size="sm" onClick={commitRename} disabled={!isPersonalEmojiName(renameValue)}>{i18n.t('Save')}</ClButton>
+                            <ClButton size="sm" variant="ghost" onClick={() => { setRenaming(null); setActionError(''); }}>{i18n.t('Cancel')}</ClButton>
                         </>
                     ) : (
                         <>
-                            <span className="text-[13px] mr-auto truncate">{label(selected.name)}{selected.animated ? ' (animated)' : ''}</span>
-                            <ClButton size="sm" variant="ghost" onClick={() => startRename(selected.id)}><Pencil size={14} className="mr-1.5" aria-hidden="true" />Rename</ClButton>
-                            <ClButton size="sm" variant="ghost" disabled={entries[0]?.id === selected.id} onClick={() => move(selected.id, -1)}><ChevronLeft size={14} className="mr-1" aria-hidden="true" />Earlier</ClButton>
-                            <ClButton size="sm" variant="ghost" disabled={entries[entries.length - 1]?.id === selected.id} onClick={() => move(selected.id, 1)}>Later<ChevronRight size={14} className="ml-1" aria-hidden="true" /></ClButton>
-                            <ClButton size="sm" variant="danger" onClick={() => setConfirmDelete(selected.id)}><Trash2 size={14} className="mr-1.5" aria-hidden="true" />Remove</ClButton>
+                            <span className="text-[13px] mr-auto truncate">{(selected.animated ? i18n.t('{label} (animated)', { label: label(selected.name) }) : i18n.t('{label}', { label: label(selected.name) }))}</span>
+                            <ClButton size="sm" variant="ghost" onClick={() => startRename(selected.id)}><Pencil size={14} className="mr-1.5" aria-hidden="true" />{i18n.t('Rename')}</ClButton>
+                            <ClButton size="sm" variant="ghost" disabled={entries[0]?.id === selected.id} onClick={() => move(selected.id, -1)}><ChevronLeft size={14} className="mr-1" aria-hidden="true" />{i18n.t('Earlier')}</ClButton>
+                            <ClButton size="sm" variant="ghost" disabled={entries[entries.length - 1]?.id === selected.id} onClick={() => move(selected.id, 1)}>{i18n.t('Later')}<ChevronRight size={14} className="ml-1" aria-hidden="true" /></ClButton>
+                            <ClButton size="sm" variant="danger" onClick={() => setConfirmDelete(selected.id)}><Trash2 size={14} className="mr-1.5" aria-hidden="true" />{i18n.t('Remove')}</ClButton>
                         </>
                     )}
                 </div>
@@ -310,20 +307,20 @@ export const MyEmojisCard: React.FC<{ kind?: 'emoji' | 'sticker' }> = ({ kind = 
                 <MyEmojiBulkDialog
                     files={bulkFiles}
                     kind={kind}
-                    onClose={({ added }) => { setBulkFiles(null); if (added > 0) setAnnounce(`Added ${added} ${noun}${added === 1 ? '' : 's'}`); }}
+                    onClose={({ added }) => { setBulkFiles(null); if (added > 0) setAnnounce(sticker ? i18n.t('{added, plural, one {Added # sticker} other {Added # stickers}}', { added }) : i18n.t('{added, plural, one {Added # emoji} other {Added # emojis}}', { added })); }}
                 />
             )}
-            {pending && !sticker && <AddEmojiDialog file={pending} onClose={() => setPending(null)} onAdded={e => { setSelectedId(e.id); setActiveId(e.id); setAnnounce(`Added ${e.name}`); }} />}
-            {pending && sticker && <AddStickerDialog file={pending} onClose={() => setPending(null)} onAdded={e => { setSelectedId(e.id); setActiveId(e.id); setAnnounce(`Added ${e.name}`); }} />}
+            {pending && !sticker && <AddEmojiDialog file={pending} onClose={() => setPending(null)} onAdded={e => { setSelectedId(e.id); setActiveId(e.id); setAnnounce(i18n.t('Added {eName}', { eName: e.name })); }} />}
+            {pending && sticker && <AddStickerDialog file={pending} onClose={() => setPending(null)} onAdded={e => { setSelectedId(e.id); setActiveId(e.id); setAnnounce(i18n.t('Added {eName}', { eName: e.name })); }} />}
 
             <ClConfirm
                 open={!!confirmDelete}
                 onClose={() => setConfirmDelete(null)}
                 onConfirm={() => confirmDelete && doDelete(confirmDelete)}
                 danger
-                title={sticker ? 'Remove this sticker?' : 'Remove this emoji?'}
-                message={`It disappears from your picker and your other devices. Messages that already used it keep showing it for the people who got them.`}
-                confirmLabel="Remove"
+                title={sticker ? i18n.t('Remove this sticker?') : i18n.t('Remove this emoji?')}
+                message={i18n.t('It disappears from your picker and your other devices. Messages that already used it keep showing it for the people who got them.')}
+                confirmLabel={i18n.t('Remove')}
             />
         </div>
         </SettingsDisclosure>

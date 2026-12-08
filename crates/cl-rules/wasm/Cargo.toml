@@ -1,0 +1,13 @@
+[package]
+name = "cl-rules-wasm"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Plain C-ABI wasm32 wrapper around cl-rules (JSON in, JSON out); no wasm-bindgen"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+cl-rules = { path = ".." }

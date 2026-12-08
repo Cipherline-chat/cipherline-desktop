@@ -9,7 +9,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { readFileSync } from 'node:fs';
+import { readEn } from '../test-support/enSource';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -46,7 +46,7 @@ const line = (plain: string, pool: readonly string[], seed: number) => {
     act(() => root.render(React.createElement(Probe, { plain, pool, seed })));
     return host.querySelector('#l')!.textContent;
 };
-const src = (rel: string) => readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', rel), 'utf8');
+const src = (rel: string) => readEn(join(dirname(fileURLToPath(import.meta.url)), '..', rel));
 
 describe('usePlayfulLine', () => {
     it('a pool line; same seed = same line; next seed = next line', () => {

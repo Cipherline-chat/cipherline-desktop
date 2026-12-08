@@ -29,3 +29,5 @@ export const avatarUrlMime = (url: string | null | undefined): string | null => 
 export const __preloadTuning = {};
 export function __preloadInFlightCount(): number { return 0; }
 export function __warmNetworkClaims(): number { return 0; }
+export function useFullAvatar(attachmentId: string | null | undefined, enabled: boolean): string | null { return enabled ? useEncryptedAvatar(attachmentId) : null; }
+export function clearAvatarMemoryCache(): void {}

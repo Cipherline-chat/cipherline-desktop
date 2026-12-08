@@ -6,6 +6,7 @@ import { DialogHeader, DialogBody, DialogFooter, DialogError, DialogOk } from '.
 import { MemberPicker } from './peoplePicker/MemberPicker';
 import { useGroupMemberInvites, type AddGroupMembersResult } from './AddGroupMembersPicker';
 import { GROUP_MAX_MEMBERS } from '../utils/groupAddMembers';
+import { t, tx } from '../i18n';
 
 /** How long the success message stays up before the modal closes itself. */
 export const ADD_MEMBERS_CLOSE_DELAY_MS = 900;
@@ -57,23 +58,23 @@ export const AddGroupMembersModal: React.FC<AddGroupMembersModalProps> = ({
     const count = selectedToAdd.size;
 
     let hint: React.ReactNode;
-    if (remaining === 0) hint = <span><span className="dlg-hint-strong">Group is full</span> ({GROUP_MAX_MEMBERS} members)</span>;
-    else if (atCap && count > 0) hint = <span><span className="dlg-hint-strong">Group limit reached</span> ({GROUP_MAX_MEMBERS} max)</span>;
-    else if (count > 0) hint = <><Users size={14} /><span><span className="dlg-hint-strong">{count}</span> selected</span></>;
-    else hint = <span data-testid="group-size-note">{memberIdSet.size} / {GROUP_MAX_MEMBERS} members</span>;
+    if (remaining === 0) hint = <span>{tx('<span>Group is full</span> ({GROUP_MAX_MEMBERS} members)', { GROUP_MAX_MEMBERS }, { span: (chunks) => <span className="dlg-hint-strong">{chunks}</span> })}</span>;
+    else if (atCap && count > 0) hint = <span>{tx('<span>Group limit reached</span> ({GROUP_MAX_MEMBERS} max)', { GROUP_MAX_MEMBERS }, { span: (chunks) => <span className="dlg-hint-strong">{chunks}</span> })}</span>;
+    else if (count > 0) hint = <><Users size={14} /><span>{tx('<span>{count}</span> selected', { count }, { span: (chunks) => <span className="dlg-hint-strong">{chunks}</span> })}</span></>;
+    else hint = <span data-testid="group-size-note">{t('{count} / {GROUP_MAX_MEMBERS} members', { count: memberIdSet.size, GROUP_MAX_MEMBERS })}</span>;
 
     return (
         <ClModal
             open={!closing}
             onClose={handleClose}
             width={480}
-            label={`Add people to ${conversationTitle}`}
+            label={t('Add people to {conversationTitle}', { conversationTitle })}
             cardClassName="dlg-card"
         >
             <DialogHeader
                 icon={<UserPlus size={19} strokeWidth={2.2} />}
-                title={<>Add people to {conversationTitle}</>}
-                subtitle="Pick friends to bring into this group."
+                title={<>{t('Add people to {conversationTitle}', { conversationTitle })}</>}
+                subtitle={t('Pick friends to bring into this group.')}
             />
             <DialogBody>
                 <MemberPicker
@@ -85,7 +86,7 @@ export const AddGroupMembersModal: React.FC<AddGroupMembersModalProps> = ({
                     onSelectionChange={setSelection}
                     max={remaining}
                     token={token}
-                    ariaLabel="Search friends to add"
+                    ariaLabel={t('Search friends to add')}
                     emptyTitle={friends.length === 0 ? 'No friends yet' : 'Everyone is already in'}
                     emptyBody={friends.length === 0 ? 'Add a friend first, then you can bring them in.' : 'All your friends are already in this group.'}
                     onSubmit={() => { if (!isAddingMembers) void handleAddSelectedMembers(); }}
@@ -96,15 +97,15 @@ export const AddGroupMembersModal: React.FC<AddGroupMembersModalProps> = ({
             {error && <DialogError>{error}</DialogError>}
             {success && <DialogOk>{success}</DialogOk>}
             <DialogFooter hint={hint}>
-                <ClButton variant="ghost" size="sm" onClick={handleClose}>{success ? 'Done' : 'Cancel'}</ClButton>
+                <ClButton variant="ghost" size="sm" onClick={handleClose}>{(success ? t('Done') : t('Cancel'))}</ClButton>
                 <ClButton
                     size="sm"
                     onClick={() => { void handleAddSelectedMembers(); }}
                     loading={isAddingMembers}
                     disabled={isAddingMembers || count === 0 || count > remaining}
-                    tooltip={count === 0 ? 'Pick at least one friend' : undefined}
+                    tooltip={count === 0 ? t('Pick at least one friend') : undefined}
                 >
-                    {count > 0 ? `Add ${count} ${count === 1 ? 'member' : 'members'}` : 'Add members'}
+                    {(count > 0 ? t('{count, plural, one {Add # member} other {Add # members}}', { count }) : t('Add members'))}
                 </ClButton>
             </DialogFooter>
         </ClModal>

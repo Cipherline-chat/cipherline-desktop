@@ -43,6 +43,7 @@
  * `participantMetadata.ts` owns, so the two writers can never collide on a
  * name.
  */
+import { msg, t, tDynamic } from '../i18n';
 export const WATCHING_META_KEY = 'watching_shares';
 
 /** Roster entry shape — the two fields of a LiveKit Participant this module
@@ -170,7 +171,7 @@ export function buildViewerIndex(
  * The viewer list uses the same word, so the same person is never "Unknown"
  * on a tile and something else here.
  */
-export const UNNAMED_VIEWER = 'Unknown';
+export const UNNAMED_VIEWER = msg('Unknown');
 
 /** A roster entry that also carries LiveKit's `participant.name`. */
 export interface NamedRosterEntry extends ViewerRosterEntry {
@@ -220,7 +221,7 @@ export function describeViewers(
         const raw = typeof entry.name === 'string' ? entry.name.trim() : '';
         out.push({
             identity: entry.identity,
-            name: raw && raw !== entry.identity ? raw : UNNAMED_VIEWER,
+            name: raw && raw !== entry.identity ? raw : tDynamic(UNNAMED_VIEWER),
             avatar: avatarOfMetadata(entry.metadata),
             isSelf: !!localIdentity && entry.identity === localIdentity,
         });
@@ -239,15 +240,15 @@ export function capViewers<T>(people: readonly T[], cap: number = VIEWER_LIST_CA
 
 /** One row's label: "Ana", or "Ana (you)". */
 export function viewerLabel(p: Pick<ViewerPerson, 'name' | 'isSelf'>): string {
-    return p.isSelf ? `${p.name} (you)` : p.name;
+    return p.isSelf ? t('{pName} (you)', { pName: p.name }) : p.name;
 }
 
 /** What a screen reader gets for the eye. Names are capped like the list. */
 export function viewerAriaLabel(people: readonly ViewerPerson[], cap: number = VIEWER_LIST_CAP): string {
-    if (people.length === 0) return 'No one is watching yet';
+    if (people.length === 0) return t('No one is watching yet');
     const { shown, more } = capViewers(people, cap);
     const names = shown.map(viewerLabel).join(', ') + (more > 0 ? ` and ${more} more` : '');
-    return `${people.length === 1 ? '1 viewer' : `${people.length} viewers`}: ${names}`;
+    return t('{count, plural, one {1 viewer: {names}} other {# viewers: {names}}}', { names, count: people.length });
 }
 
 // ── Cue tracking for the streamer ───────────────────────────────────────────

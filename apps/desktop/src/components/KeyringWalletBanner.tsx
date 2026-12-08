@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { KeyRound } from 'lucide-react';
 import { ClBanner } from './ClBanner';
 import { normalizeKeyringStatus, walletBannerCopy, type KeyringStatus } from '../utils/walletPrompt';
+import { t } from '../i18n';
 
 /**
  * Linux: the system wallet (KDE Wallet / GNOME Keyring) was not unlocked at
@@ -51,7 +52,7 @@ export const KeyringWalletBanner: React.FC = () => {
             testId="keyring-wallet-banner"
             icon={<KeyRound size={15} />}
             title={copy.title}
-            description={failed ? 'Couldn’t restart Cipherline. Close it and open it again to be asked for your password.' : copy.description}
+            description={failed ? t('Couldn’t restart Cipherline. Close it and open it again to be asked for your password.') : copy.description}
             actions={[{ key: 'unlock', label: copy.action, onClick: retry, loading: busy }]}
             dismissLabel={copy.dismiss}
             onDismiss={() => setDismissed(true)}

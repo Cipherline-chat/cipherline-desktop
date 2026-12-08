@@ -8,6 +8,7 @@
  * server already computed.
  */
 
+import { t } from '../i18n';
 export type TemplateKind = 'text' | 'huddle';
 
 export interface TemplateOverride { role_ref: string; allow: string; deny: string }
@@ -125,14 +126,14 @@ export function templateErrorMessage(err: unknown): string {
         case 'TEMPLATE_UNREADABLE': return 'Discord sent back a template we couldn’t read.';
         case 'DISCORD_BUSY': return 'Discord is busy right now. Try again in a minute.';
     }
-    if (status === 429) return 'Too many tries. Wait a minute, then try again.';
+    if (status === 429) return t('Too many tries. Wait a minute, then try again.');
     if (status === 400) {
         const m = e?.response?.data?.message;
         const text = Array.isArray(m) ? m.join(' ') : typeof m === 'string' ? m : '';
-        return text || 'Something about that request wasn’t valid.';
+        return text || t('Something about that request wasn’t valid.');
     }
-    if (!e?.response) return 'Couldn’t reach Cipherline. Check your connection and try again.';
-    return 'Something went wrong. Try again.';
+    if (!e?.response) return t('Couldn’t reach Cipherline. Check your connection and try again.');
+    return t('Something went wrong. Try again.');
 }
 
 // ── Preview tree ──────────────────────────────────────────────────────────

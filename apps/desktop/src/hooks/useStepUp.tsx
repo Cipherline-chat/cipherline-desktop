@@ -6,6 +6,7 @@ import { StepUpModal } from '../components/StepUpModal';
 import {
     fetchStepUpMethod, verifyStepUp, StepUpError, STEP_UP_TTL_MS, type StepUpMethod,
 } from '../services/stepUp';
+import { t } from '../i18n';
 
 /**
  * Gate for revealing a stored secret behind a fresh "Confirm it's you".
@@ -75,7 +76,7 @@ export function useStepUp(opts: UseStepUpOptions = {}): UseStepUp {
         try {
             m = await fetchStepUpMethod(token);
         } catch {
-            toast.push({ kind: 'error', title: "Confirm it's you", message: "Couldn't reach Cipherline. Check your connection and try again." });
+            toast.push({ kind: 'error', title: t('Confirm it\'s you'), message: t('Couldn\'t reach Cipherline. Check your connection and try again.') });
             return false;
         }
         return new Promise<boolean>((resolve) => {

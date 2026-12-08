@@ -8,6 +8,7 @@ import {
     type SteamActivity, type SteamGameArt,
 } from '../../utils/integrations/api';
 import '../../styles/integrations.css';
+import * as i18n from '../../i18n';
 
 /**
  * The Steam showcase. Data: GET /v1/users/:id/steam `activity` (the API's
@@ -29,7 +30,7 @@ export const SteamLevelBadge: React.FC<{ level: number; size?: 'sm' | 'md' }> = 
     <span
         className="ig-lvl" data-size={size}
         style={{ ['--ig-lvl' as string]: steamLevelColor(level) } as React.CSSProperties}
-        title={`Steam level ${level}`} aria-label={`Steam level ${level}`}
+        title={i18n.t('Steam level {level}', { level })} aria-label={i18n.t('Steam level {level}', { level })}
     >{level}</span>
 );
 
@@ -68,11 +69,11 @@ export const SteamPrivateNotice: React.FC<{
         <div className={['ig-steam-private', 'ig-steam-notice', className ?? ''].filter(Boolean).join(' ')} data-self="true" data-testid="steam-private-notice" role="status">
             <EyeOff size={14} aria-hidden="true" />
             <div>
-                <p style={{ margin: 0 }}><b>Your Steam {what} {activity.private ? 'is' : 'are'} private.</b> Steam info (games, playtime, level and more) won't show on your Cipherline profile. You appear as a verified Steam account.</p>
-                <p style={{ margin: '4px 0 0' }}>To show it: in Steam, open your profile, then Edit Profile &gt; Privacy Settings, and set <b>My profile</b> and <b>Game details</b> to Public. {STEAM_PRIVACY_CACHE_NOTE}</p>
+                <p style={{ margin: 0 }}>{(activity.private ? i18n.tx('<b>Your Steam {what} is private.</b> Steam info (games, playtime, level and more) won\'t show on your Cipherline profile. You appear as a verified Steam account.', { what }, { b: (chunks) => <b>{chunks}</b> }) : i18n.tx('<b>Your Steam {what} are private.</b> Steam info (games, playtime, level and more) won\'t show on your Cipherline profile. You appear as a verified Steam account.', { what }, { b: (chunks) => <b>{chunks}</b> }))}</p>
+                <p style={{ margin: '4px 0 0' }}>{i18n.tx('To show it: in Steam, open your profile, then Edit Profile > Privacy Settings, and set <b>My profile</b> and <b2>Game details</b2> to Public. {STEAM_PRIVACY_CACHE_NOTE}', { STEAM_PRIVACY_CACHE_NOTE }, { b: (chunks) => <b>{chunks}</b>, b2: (chunks) => <b>{chunks}</b> })}</p>
                 {onCheckAgain && (
                     <button type="button" className="ig-steam-recheck" onClick={() => void check()} disabled={busy} data-testid="steam-check-again" style={{ marginTop: 6, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                        <RefreshCw size={12} aria-hidden="true" />{busy ? 'Checking...' : 'Check again'}
+                        <RefreshCw size={12} aria-hidden="true" />{(busy ? i18n.t('Checking...') : i18n.t('Check again'))}
                     </button>
                 )}
             </div>
@@ -88,7 +89,7 @@ const GameRow: React.FC<{
         <button
             type="button" className="ig-game"
             onClick={(e) => { e.stopPropagation(); openExternalLink(storeUrl(appId)); }}
-            aria-label={`${name}: ${label}. Opens the Steam store page.`}
+            aria-label={i18n.t('{name}: {label}. Opens the Steam store page.', { name, label })}
         >
             <IntegrationArt refs={[art.capsule, art.icon]} token={token} className="ig-capsule"
                 fallback={<ProfileLinkIcon platform="steam" size={16} />} />
@@ -118,9 +119,9 @@ export const SteamShowcase: React.FC<{
     const peakAll = Math.max(1, ...a.topGames.map((g) => g.minutesTotal));
     const stats: Array<{ k: string; v: string; label: string }> = [];
     if (a.gameCount !== null) stats.push({ k: 'games', v: a.gameCount.toLocaleString('en-US'), label: a.gameCount === 1 ? 'game' : 'games' });
-    if (a.totalMinutes !== null && a.totalMinutes > 0) stats.push({ k: 'hours', v: formatHours(a.totalMinutes).replace(/ h$/, ''), label: a.totalMinutes < 60 ? 'played' : 'hours played' });
+    if (a.totalMinutes !== null && a.totalMinutes > 0) stats.push({ k: 'hours', v: formatHours(a.totalMinutes).replace(/ h$/, ''), label: a.totalMinutes < 60 ? 'played' : i18n.t('hours played') });
     if (a.badgeCount !== null) stats.push({ k: 'badges', v: a.badgeCount.toLocaleString('en-US'), label: a.badgeCount === 1 ? 'badge' : 'badges' });
-    if (years !== null) stats.push({ k: 'years', v: years < 1 ? '<1' : String(years), label: years === 1 ? 'year on Steam' : 'years on Steam' });
+    if (years !== null) stats.push({ k: 'years', v: years < 1 ? '<1' : String(years), label: i18n.t('{years, plural, one {year on Steam} other {years on Steam}}', { years }) });
     const ach = a.achievements;
     const nothing = !a.private && !a.gamesPrivate && a.recent.length === 0 && a.topGames.length === 0 && !a.nowPlaying;
 
@@ -134,18 +135,18 @@ export const SteamShowcase: React.FC<{
                 )}
                 <span className="ig-steam-id">
                     <b><ProfileLinkIcon platform="steam" size={13} />{personaName ?? 'Steam'}</b>
-                    <span>{[a.memberSince ? `Member since ${formatMonth(a.memberSince)}` : null].filter(Boolean).join(' · ') || 'Verified on Steam'}</span>
+                    <span>{[a.memberSince ? `Member since ${formatMonth(a.memberSince)}` : null].filter(Boolean).join(' · ') || i18n.t('Verified on Steam')}</span>
                 </span>
                 {a.level !== null && a.level > 0 && (
                     <span className="ig-steam-lvl">
                         <SteamLevelBadge level={a.level} />
                         {a.xp && (
-                            <span className="ig-xp" title={`${a.xp.intoLevel.toLocaleString('en-US')} / ${a.xp.levelSpan.toLocaleString('en-US')} XP`}>
+                            <span className="ig-xp" title={i18n.t('{intoLevel} / {levelSpan} XP', { intoLevel: a.xp.intoLevel.toLocaleString('en-US'), levelSpan: a.xp.levelSpan.toLocaleString('en-US') })}>
                                 <span className="ig-xp-bar" role="progressbar" aria-valuemin={0} aria-valuemax={a.xp.levelSpan} aria-valuenow={a.xp.intoLevel}
-                                    aria-label={`${a.xp.toNext.toLocaleString('en-US')} XP to level ${a.level + 1}`}>
+                                    aria-label={i18n.t('{toNext} XP to level {value}', { toNext: a.xp.toNext.toLocaleString('en-US'), value: a.level + 1 })}>
                                     <i style={{ transform: `scaleX(${a.xp.intoLevel / a.xp.levelSpan})` }} />
                                 </span>
-                                <span className="ig-xp-txt">{a.xp.toNext.toLocaleString('en-US')} XP to {a.level + 1}</span>
+                                <span className="ig-xp-txt">{i18n.t('{toNext} XP to', { toNext: a.xp.toNext.toLocaleString('en-US') })}{' '}{a.level + 1}</span>
                             </span>
                         )}
                     </span>
@@ -153,7 +154,7 @@ export const SteamShowcase: React.FC<{
             </div>
 
             {stats.length > 0 && (
-                <ul className="ig-stats" aria-label="Steam stats">
+                <ul className="ig-stats" aria-label={i18n.t('Steam stats')}>
                     {stats.map((s) => <li key={s.k} data-stat={s.k}><b>{s.v}</b><span>{s.label}</span></li>)}
                 </ul>
             )}
@@ -164,18 +165,18 @@ export const SteamShowcase: React.FC<{
                 <div className="ig-steam-now" data-testid="steam-now-playing">
                     <IntegrationArt refs={a.nowPlaying.art ? [a.nowPlaying.art.capsule, a.nowPlaying.art.icon] : null} token={token} className="ig-capsule"
                         fallback={<Gamepad2 size={16} />} />
-                    <span><span className="ig-now-kind">Playing now</span><b>{a.nowPlaying.name}</b></span>
+                    <span><span className="ig-now-kind">{i18n.t('Playing now')}</span><b>{a.nowPlaying.name}</b></span>
                 </div>
             )}
 
             {a.topGames.length > 0 && (
                 <div className="ig-steam-sec">
-                    <h4 className="ig-sub">Most played</h4>
+                    <h4 className="ig-sub">{i18n.t('Most played')}</h4>
                     <ul className="ig-games">
                         {a.topGames.map((g) => (
                             <GameRow key={g.appId} appId={g.appId} name={g.name} art={g.art} token={token}
                                 big={formatHours(g.minutesTotal)} small="all time" meter={g.minutesTotal / peakAll}
-                                label={`${formatHours(g.minutesTotal)} played in total`} />
+                                label={i18n.t('{minutesTotal} played in total', { minutesTotal: formatHours(g.minutesTotal) })} />
                         ))}
                     </ul>
                 </div>
@@ -183,12 +184,12 @@ export const SteamShowcase: React.FC<{
 
             {a.recent.length > 0 && (
                 <div className="ig-steam-sec">
-                    <h4 className="ig-sub">Last two weeks</h4>
+                    <h4 className="ig-sub">{i18n.t('Last two weeks')}</h4>
                     <ul className="ig-games">
                         {a.recent.map((g) => (
                             <GameRow key={g.appId} appId={g.appId} name={g.name} art={g.art} token={token}
                                 big={formatPlaytime(g.minutes2w)} small={`${formatPlaytime(g.minutesTotal)} total`} meter={g.minutes2w / peak2w}
-                                label={`${formatPlaytime(g.minutes2w)} in the last two weeks, ${formatPlaytime(g.minutesTotal)} in total`} />
+                                label={i18n.t('{minutes2w} in the last two weeks, {minutesTotal} in total', { minutes2w: formatPlaytime(g.minutes2w), minutesTotal: formatPlaytime(g.minutesTotal) })} />
                         ))}
                     </ul>
                 </div>
@@ -196,10 +197,10 @@ export const SteamShowcase: React.FC<{
 
             {ach && (
                 <div className="ig-steam-sec" data-testid="steam-achievements">
-                    <h4 className="ig-sub"><Trophy size={12} aria-hidden="true" /> Achievements in {ach.game}</h4>
+                    <h4 className="ig-sub"><Trophy size={12} aria-hidden="true" /> {' '}{i18n.t('Achievements in {game}', { game: ach.game })}</h4>
                     <div className="ig-ach-sum">
                         <span className="ig-xp-bar" role="progressbar" aria-valuemin={0} aria-valuemax={ach.total} aria-valuenow={ach.unlocked}
-                            aria-label={`${ach.unlocked} of ${ach.total} achievements`}>
+                            aria-label={i18n.t('{unlocked} of {total} achievements', { unlocked: ach.unlocked, total: ach.total })}>
                             <i style={{ transform: `scaleX(${ach.unlocked / ach.total})` }} />
                         </span>
                         <span className="ig-ach-n">{ach.unlocked} / {ach.total}</span>
@@ -219,7 +220,7 @@ export const SteamShowcase: React.FC<{
             )}
 
             {nothing && (
-                <p className="ig-steam-private">{isSelf ? 'Nothing played on Steam in the last two weeks.' : 'Nothing played on Steam lately.'}</p>
+                <p className="ig-steam-private">{(isSelf ? i18n.t('Nothing played on Steam in the last two weeks.') : i18n.t('Nothing played on Steam lately.'))}</p>
             )}
         </section>
     );
@@ -262,12 +263,12 @@ export const SteamHighlight: React.FC<{
                 <span className="ig-hl-txt">
                     {feature ? (
                         <>
-                            <b>{feature.kind === 'Playing' ? <span className="ig-hl-live">Playing </span> : null}{feature.name}</b>
-                            <span>{facts || (feature.kind === 'Most played' ? 'Most played' : '')}</span>
+                            <b>{feature.kind === 'Playing' ? <span className="ig-hl-live">{i18n.t('Playing')}{' '}</span> : null}{feature.name}</b>
+                            <span>{facts || (feature.kind === 'Most played' ? i18n.t('Most played') : '')}</span>
                         </>
                     ) : (
                         <>
-                            <b>{a.level !== null ? `Level ${a.level}` : 'Steam'}</b>
+                            <b>{(a.level !== null ? i18n.t('Level {level}', { level: a.level }) : i18n.t('Steam'))}</b>
                             {facts && <span>{facts}</span>}
                         </>
                     )}

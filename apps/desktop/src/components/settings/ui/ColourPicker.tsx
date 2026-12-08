@@ -7,6 +7,7 @@ import { clamp, hexToHsv, hsvToHex, normalizeHex, type Hsv } from '../../../util
 import { pushRecentColour, useRecentColours } from '../../../utils/recentColours';
 import { HueSlider } from './HueSlider';
 import '../../../styles/colour-picker.css';
+import * as i18n from '../../../i18n';
 
 /**
  * Cipherline's own colour picker - it replaces the native OS
@@ -182,7 +183,7 @@ export const ColourPickerPanel: React.FC<ColourPickerPanelProps> = ({
             key={hex}
             type="button"
             className="cp-swatch"
-            aria-label={`Use ${hex}`}
+            aria-label={i18n.t('Use {hex}', { hex })}
             aria-pressed={hex === current}
             title={hex}
             style={{ background: hex }}
@@ -197,12 +198,12 @@ export const ColourPickerPanel: React.FC<ColourPickerPanelProps> = ({
                 className="cp-sv"
                 role="slider"
                 tabIndex={0}
-                aria-label={`${label}: saturation and brightness`}
-                aria-roledescription="2D slider"
+                aria-label={i18n.t('{label}: saturation and brightness', { label })}
+                aria-roledescription={i18n.t('2D slider')}
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={pct(hsv.s)}
-                aria-valuetext={`saturation ${pct(hsv.s)}%, brightness ${pct(hsv.v)}%`}
+                aria-valuetext={i18n.t('saturation {s}%, brightness {v}%', { s: pct(hsv.s), v: pct(hsv.v) })}
                 style={{ backgroundColor: hueOnly }}
                 onPointerDown={startDrag}
                 onPointerMove={(e) => { if (dragging.current) fromSvPointer(e); }}
@@ -215,7 +216,7 @@ export const ColourPickerPanel: React.FC<ColourPickerPanelProps> = ({
 
             <HueSlider
                 className="cp-hue"
-                label={`${label}: hue`}
+                label={i18n.t('{label}: hue', { label })}
                 value={hsv.h}
                 max={360}
                 track="pure"
@@ -234,7 +235,7 @@ export const ColourPickerPanel: React.FC<ColourPickerPanelProps> = ({
                         spellCheck={false}
                         autoComplete="off"
                         maxLength={7}
-                        aria-label={`${label}: hex value`}
+                        aria-label={i18n.t('{label}: hex value', { label })}
                         aria-invalid={invalid || undefined}
                         value={shown}
                         onChange={(e) => {
@@ -261,7 +262,7 @@ export const ColourPickerPanel: React.FC<ColourPickerPanelProps> = ({
                     />
                 </label>
                 {Dropper && (
-                    <button type="button" className="cp-drop" onClick={() => void sample()} aria-label="Pick a color from the screen" title="Pick a color from the screen (your banner, your avatar...)">
+                    <button type="button" className="cp-drop" onClick={() => void sample()} aria-label={i18n.t('Pick a color from the screen')} title={i18n.t('Pick a color from the screen (your banner, your avatar...)')}>
                         <Pipette size={15} aria-hidden="true" />
                     </button>
                 )}
@@ -276,15 +277,15 @@ export const ColourPickerPanel: React.FC<ColourPickerPanelProps> = ({
 
             {presetList.length > 0 && (
                 <div className="cp-row">
-                    {(suggestedList.length > 0 || (showRecent && recents.length > 0)) && <p className="cp-eyebrow">Presets</p>}
-                    <div className="cp-swatches" role="group" aria-label="Preset colors">{presetList.map(swatch)}</div>
+                    {(suggestedList.length > 0 || (showRecent && recents.length > 0)) && <p className="cp-eyebrow">{i18n.t('Presets')}</p>}
+                    <div className="cp-swatches" role="group" aria-label={i18n.t('Preset colors')}>{presetList.map(swatch)}</div>
                 </div>
             )}
 
             {showRecent && recents.length > 0 && (
                 <div className="cp-row">
-                    <p className="cp-eyebrow">Recent</p>
-                    <div className="cp-swatches" role="group" aria-label="Recent colors">{recents.map(swatch)}</div>
+                    <p className="cp-eyebrow">{i18n.t('Recent')}</p>
+                    <div className="cp-swatches" role="group" aria-label={i18n.t('Recent colors')}>{recents.map(swatch)}</div>
                 </div>
             )}
         </div>

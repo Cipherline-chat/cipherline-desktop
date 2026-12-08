@@ -36,6 +36,7 @@ import type { EmbedLayout } from '../../utils/embedPrefs';
 import { imageLooksFlat, useDesignedPicture } from './useDesignedPicture';
 import { MEDIA_CAPS, aspectOf, clampAspect, mediaBox } from './mediaSize';
 import '../../styles/link-embeds.css';
+import * as i18n from '../../i18n';
 
 /** Generic site badge: never the site's real favicon (that would be a request before any click). */
 const SiteBadge: React.FC = () => (
@@ -130,7 +131,7 @@ export const ClipCard: React.FC<ClipCardProps> = (p) => {
             className="cl-ve-play"
             aria-label={p.playLabel}
             aria-busy={!!p.busy}
-            title={`${p.playLabel}. Loads from ${p.host} when you press play.`}
+            title={i18n.t('{playLabel}. Loads from {host} when you press play.', { playLabel: p.playLabel, host: p.host })}
             onClick={(e) => { e.stopPropagation(); if (!p.busy) p.onPlay(); }}
         >
             {p.busy ? <span className="cl-ve-spin" /> : <Play className="cl-ve-play-ico" />}
@@ -161,7 +162,7 @@ export const ClipCard: React.FC<ClipCardProps> = (p) => {
     const errorBox = p.error ? (
         <div className="cl-ve-error" role="status">
             <span>{p.error}</span>
-            <button type="button" className="cl-ve-pill" onClick={openLink}>Open in browser</button>
+            <button type="button" className="cl-ve-pill" onClick={openLink}>{i18n.t('Open in browser')}</button>
         </div>
     ) : null;
     const common = {
@@ -234,15 +235,15 @@ export const ClipCard: React.FC<ClipCardProps> = (p) => {
                         {title(1)}
                         {foot(true)}
                     </div>
-                    <button type="button" className="cl-ve-ibtn" aria-label={`Open on ${p.host}`} title={`Open on ${p.host}`} onClick={openLink}>
+                    <button type="button" className="cl-ve-ibtn" aria-label={i18n.t('Open on {host}', { host: p.host })} title={i18n.t('Open on {host}', { host: p.host })} onClick={openLink}>
                         <ExternalLink />
                     </button>
                     {!expanded && (
                         <button
                             type="button"
                             className="cl-ve-ibtn"
-                            aria-label="Collapse player"
-                            title="Collapse"
+                            aria-label={i18n.t('Collapse player')}
+                            title={i18n.t('Collapse')}
                             onClick={(e) => { e.stopPropagation(); p.onCollapse(); }}
                         >
                             <Minimize2 />

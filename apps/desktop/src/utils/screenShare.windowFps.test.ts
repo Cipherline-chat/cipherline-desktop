@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { clampShareFps, maxShareFps } from './screenShare';
+import { readEn } from '../test-support/enSource';
 
 /** 90 fps is for an entire screen; a window tops out at 60 (owner 2026-10-31). */
 describe('frame rate by source', () => {
@@ -19,7 +19,7 @@ describe('frame rate by source', () => {
 });
 
 describe('wiring', () => {
-    const read = (f: string) => readFileSync(join(__dirname, '..', f), 'utf8');
+    const read = (f: string) => readEn(join(__dirname, '..', f));
 
     it('the picker hides 90 for a window, moves a selected 90 down, and clamps at confirm', () => {
         const s = read('components/ScreenSharePickerModal.tsx');

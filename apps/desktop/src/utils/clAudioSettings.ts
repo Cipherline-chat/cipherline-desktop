@@ -29,6 +29,7 @@
  */
 import type { VoiceSettings } from '../hooks/useVoiceSettings';
 import { micSliderToDb } from './micGainLaw';
+import { t } from '../i18n';
 
 export type AudioEngine = 'legacy' | 'v2';
 export const AUDIO_ENGINES: readonly AudioEngine[] = ['legacy', 'v2'];
@@ -104,6 +105,6 @@ export function strongUnavailableNote(
     // what plays instead is Light: say so
     switch (status.reason) {
         case 'no-bridge': return 'This device cannot run Strong, so it uses Light instead.';
-        default: return 'Strong could not start on this device, so it uses Light instead.';
+        default: return t('Strong could not start on this device, so it uses Light instead.');
     }
 }

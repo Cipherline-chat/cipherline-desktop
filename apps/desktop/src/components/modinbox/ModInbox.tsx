@@ -24,6 +24,7 @@ import {
     rowActions, runPaced, selectionAfterRemoveMany, snapshotRead, toggleChecked, trashToast, unreadCount, type RowActionId,
 } from './modInboxRows';
 import '../../styles/mod-inbox.css';
+import * as i18n from '../../i18n';
 
 /**
  * The Mod inbox (SPEC 5.9, decision UX-2), now the "Inbox" tab of the Moderation screen (components/moderation/ModerationScreen,
@@ -71,8 +72,8 @@ function useMediaQuery(q: string): boolean {
 }
 
 const EMPTY_COPY: Record<InboxFilter, string> = {
-    all: 'All clear. Nothing needs you right now.', report: 'No open reports.', automod: 'No filter alerts.', join: 'Nobody is waiting to join.',
-    safety: 'No safety alerts this session.', appeal: 'No appeals waiting.', done: 'Nothing done yet.',
+    get all() { return i18n.t('All clear. Nothing needs you right now.'); }, get report() { return i18n.t('No open reports.'); }, get automod() { return i18n.t('No filter alerts.'); }, get join() { return i18n.t('Nobody is waiting to join.'); },
+    get safety() { return i18n.t('No safety alerts this session.'); }, get appeal() { return i18n.t('No appeals waiting.'); }, get done() { return i18n.t('Nothing done yet.'); },
 };
 
 const NO_KEYS: ReadonlySet<string> = new Set();
@@ -195,8 +196,8 @@ export const ModInbox: React.FC<ModInboxProps> = (props) => {
         setGone(g => without(g, back));
         updateRead(m => restoreRead(m, Object.fromEntries(back.map(k => [k, before[k]]))));
         await data.refresh().catch(() => undefined);
-        if (res.failed.length) toast.push({ kind: 'error', message: res.ok.length ? `Brought back ${res.ok.length}. ${res.failed.length} could not be reopened.` : 'Could not bring that back. Reopen it from Done.' });
-        else toast.push({ kind: 'success', message: reports.length < its.length ? `Brought back ${res.ok.length} ${res.ok.length === 1 ? 'report' : 'reports'}. Alerts stay closed.` : res.ok.length === 1 ? 'Brought back' : `Brought back ${res.ok.length}` });
+        if (res.failed.length) toast.push({ kind: 'error', message: res.ok.length ? i18n.t('Brought back {count}. {count2} could not be reopened.', { count: res.ok.length, count2: res.failed.length }) : i18n.t('Could not bring that back. Reopen it from Done.') });
+        else toast.push({ kind: 'success', message: reports.length < its.length ? i18n.t('{count, plural, one {Brought back # report. Alerts stay closed.} other {Brought back # reports. Alerts stay closed.}}', { count: res.ok.length }) : i18n.t('{count, plural, one {Brought back} other {Brought back #}}', { count: res.ok.length }) });
     }, [token, serverId, updateRead, data, toast]);
 
     /**
@@ -216,7 +217,7 @@ export const ModInbox: React.FC<ModInboxProps> = (props) => {
         const tkey = `mi-trash-${item.key}`;
         toast.push({
             key: tkey, kind: 'success', message: trashToast(item),
-            ...(canUndoTrash(item) ? { durationMs: UNDO_MS, action: { label: 'Undo', onClick: () => { void undoTrash([item], before, pending); } } } : {}),
+            ...(canUndoTrash(item) ? { durationMs: UNDO_MS, action: { label: i18n.t('Undo'), onClick: () => { void undoTrash([item], before, pending); } } } : {}),
         });
         pending.catch((e: unknown) => {
             setGone(g => without(g, [item.key]));
@@ -243,23 +244,23 @@ export const ModInbox: React.FC<ModInboxProps> = (props) => {
         if (res.ok.length) {
             toast.push({
                 kind: 'success', message: bulkTrashToast(res.ok.length),
-                ...(res.ok.some(canUndoTrash) ? { durationMs: UNDO_MS, action: { label: 'Undo', onClick: () => { void undoTrash(res.ok, before); } } } : {}),
+                ...(res.ok.some(canUndoTrash) ? { durationMs: UNDO_MS, action: { label: i18n.t('Undo'), onClick: () => { void undoTrash(res.ok, before); } } } : {}),
             });
         }
-        if (res.failed.length) toast.push({ kind: 'error', message: `Could not mark ${res.failed.length} done. Try again.` });
+        if (res.failed.length) toast.push({ kind: 'error', message: i18n.t('Could not mark {count} done. Try again.', { count: res.failed.length }) });
     }, [token, plan, progress, read, keys, sel, select, clearChecks, serverId, data, toast, undoTrash]);
 
     const resolve = useCallback(async (item: InboxItem) => {
         if (busy || item.src.kind !== 'report') return;
         setBusy(true);
-        try { await data.patchReport(item.src.report.id, { status: 'resolved' }); removeAndAdvance(item.key); toast.push({ kind: 'success', message: 'Report resolved' }); }
+        try { await data.patchReport(item.src.report.id, { status: 'resolved' }); removeAndAdvance(item.key); toast.push({ kind: 'success', message: i18n.t('Report resolved') }); }
         catch (e) { fail(e, 'Could not resolve that report.'); } finally { setBusy(false); }
     }, [busy, data, removeAndAdvance, fail, toast]);
 
     const reopen = useCallback(async (item: InboxItem) => {
         if (busy || item.src.kind !== 'report') return;
         setBusy(true);
-        try { await data.patchReport(item.src.report.id, { status: 'open' }); removeAndAdvance(item.key); toast.push({ kind: 'success', message: 'Report reopened' }); }
+        try { await data.patchReport(item.src.report.id, { status: 'open' }); removeAndAdvance(item.key); toast.push({ kind: 'success', message: i18n.t('Report reopened') }); }
         catch (e) { fail(e, 'Could not reopen that report.'); } finally { setBusy(false); }
     }, [busy, data, removeAndAdvance, fail, toast]);
 
@@ -277,7 +278,7 @@ export const ModInbox: React.FC<ModInboxProps> = (props) => {
         setDeleting(true);
         try {
             await deleteChannelMessage(item.channelId, item.messageId, { token, deviceId, userId });
-            toast.push({ kind: 'success', message: 'Message deleted for everyone' });
+            toast.push({ kind: 'success', message: i18n.t('Message deleted for everyone') });
             setConfirmDelete(null);
         } catch (e) { fail(e, 'Could not delete that message.'); }
         finally { setDeleting(false); }
@@ -352,7 +353,7 @@ export const ModInbox: React.FC<ModInboxProps> = (props) => {
     const listing = !forbidden && data.phase !== 'loading' && items.length > 0;
 
     return (
-        <section className="mi" aria-label="Inbox" data-testid="mod-inbox">
+        <section className="mi" aria-label={i18n.t('Inbox')} data-testid="mod-inbox">
             <FilterRail
                 filter={filter} counts={counts} onFilter={(f) => { setFilter(f); setSelectedKey(null); clearChecks(); }} showJoin={showJoin} showAppeals={showAppeals}
                 onSafetySettings={props.onOpenSafetySettings}
@@ -362,8 +363,7 @@ export const ModInbox: React.FC<ModInboxProps> = (props) => {
                 {!forbidden && <AutomodInboxBar serverId={serverId} token={token} />}
                 {data.phase === 'error' && items.length > 0 && (
                     <div className="mi-banner" role="alert">
-                        <AlertTriangle size={14} aria-hidden="true" /> Could not refresh. Showing what we had.
-                        <button type="button" className="mi-btn is-sm" onClick={() => void data.reload()}>Try again</button>
+                        <AlertTriangle size={14} aria-hidden="true" /> {' '}{i18n.t('Could not refresh. Showing what we had.')}<button type="button" className="mi-btn is-sm" onClick={() => void data.reload()}>{i18n.t('Try again')}</button>
                     </div>
                 )}
                 {listing && !inDone && (
@@ -376,19 +376,19 @@ export const ModInbox: React.FC<ModInboxProps> = (props) => {
                 )}
                 {data.phase === 'loading' && <SkeletonRows />}
                 {data.phase === 'forbidden' || forbidden ? (
-                    <div className="mi-state" role="alert"><span className="mi-state-ico"><AlertTriangle size={22} /></span><h3>Not available</h3><p>You need permission to kick, ban or manage messages to use Moderation.</p></div>
+                    <div className="mi-state" role="alert"><span className="mi-state-ico"><AlertTriangle size={22} /></span><h3>{i18n.t('Not available')}</h3><p>{i18n.t('You need permission to kick, ban or manage messages to use Moderation.')}</p></div>
                 ) : data.phase === 'error' && items.length === 0 ? (
-                    <div className="mi-state is-error"><span className="mi-state-ico"><AlertTriangle size={22} /></span><h3>Could not load the inbox</h3><p>Check your connection, then try again.</p>
-                        <button type="button" className="mi-btn" onClick={() => void data.reload()}>Try again</button></div>
+                    <div className="mi-state is-error"><span className="mi-state-ico"><AlertTriangle size={22} /></span><h3>{i18n.t('Could not load the inbox')}</h3><p>{i18n.t('Check your connection, then try again.')}</p>
+                        <button type="button" className="mi-btn" onClick={() => void data.reload()}>{i18n.t('Try again')}</button></div>
                 ) : data.phase !== 'loading' && items.length === 0 ? (
                     <div className="mi-state">
                         <span className="mi-state-ico">{filter === 'all' ? <Inbox size={22} /> : <Search size={22} />}</span>
-                        <h3>{filter === 'all' ? 'All clear' : EMPTY_COPY[filter]}</h3>
-                        <p>{filter === 'all' ? 'Nothing needs you right now.' : 'Nothing matches this filter.'}</p>
-                        {filter !== 'all' && <button type="button" className="mi-btn is-sm" onClick={() => setFilter('all')}>Show everything</button>}
+                        <h3>{filter === 'all' ? i18n.t('All clear') : EMPTY_COPY[filter]}</h3>
+                        <p>{(filter === 'all' ? i18n.t('Nothing needs you right now.') : i18n.t('Nothing matches this filter.'))}</p>
+                        {filter !== 'all' && <button type="button" className="mi-btn is-sm" onClick={() => setFilter('all')}>{i18n.t('Show everything')}</button>}
                     </div>
                 ) : data.phase !== 'loading' && (
-                    <ul className={`mi-list${checkedLive.size ? ' is-selecting' : ''}`} aria-label="Inbox items">
+                    <ul className={`mi-list${checkedLive.size ? ' is-selecting' : ''}`} aria-label={i18n.t('Inbox items')}>
                         {items.map(it => {
                             const u = !inDone && isUnread(it, read);
                             return (
@@ -416,14 +416,14 @@ export const ModInbox: React.FC<ModInboxProps> = (props) => {
                         onDecide={(id, d) => {
                             setBusy(true);
                             void data.decideJoin(id, d)
-                                .then(() => toast.push({ kind: 'success', message: d === 'approve' ? 'They are in.' : 'Request turned down.' }))
-                                .catch((e) => { const s = (e as { response?: { status?: number } })?.response?.status; toast.push({ kind: 'error', message: s === 404 ? 'Someone else already decided that one.' : s === 429 ? 'Slow down a moment.' : errMessage(e, 'Could not save that decision.') }); void data.reload(); })
+                                .then(() => toast.push({ kind: 'success', message: d === 'approve' ? i18n.t('They are in.') : i18n.t('Request turned down.') }))
+                                .catch((e) => { const s = (e as { response?: { status?: number } })?.response?.status; toast.push({ kind: 'error', message: s === 404 ? i18n.t('Someone else already decided that one.') : s === 429 ? i18n.t('Slow down a moment.') : errMessage(e, i18n.t('Could not save that decision.')) }); void data.reload(); })
                                 .finally(() => setBusy(false));
                         }}
                         onDecideAll={async (d) => {
                             const ids = sel.src.kind === 'join' ? sel.src.requests.map(r => r.id) : [];
-                            try { const n = await data.decideAllJoins(d, ids); toast.push({ kind: 'success', message: `${n} ${d === 'approve' ? 'let in' : 'turned down'}` }); }
-                            catch (e) { const s = (e as { response?: { status?: number } })?.response?.status; toast.push({ kind: 'error', message: s === 429 ? 'Bulk actions are limited to 2 a minute.' : 'Could not finish that.' }); }
+                            try { const n = await data.decideAllJoins(d, ids); toast.push({ kind: 'success', message: (d === 'approve' ? i18n.t('{n} let in', { n }) : i18n.t('{n} turned down', { n })) }); }
+                            catch (e) { const s = (e as { response?: { status?: number } })?.response?.status; toast.push({ kind: 'error', message: s === 429 ? i18n.t('Bulk actions are limited to 2 a minute.') : i18n.t('Could not finish that.') }); }
                         }}
                     />
                 ) : (
@@ -440,7 +440,7 @@ export const ModInbox: React.FC<ModInboxProps> = (props) => {
             )}
             <ClConfirm
                 open={!!confirmDelete} onClose={() => { if (!deleting) setConfirmDelete(null); }} onConfirm={() => void runDelete()} danger loading={deleting}
-                title="Delete this message for everyone?" message="It disappears for every member. This cannot be undone." confirmLabel="Delete message"
+                title={i18n.t('Delete this message for everyone?')} message={i18n.t('It disappears for every member. This cannot be undone.')} confirmLabel={i18n.t('Delete message')}
             />
         </section>
     );

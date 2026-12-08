@@ -22,6 +22,7 @@
  *     has"; that stopped being true with the grace policy.)
  */
 import { formatBytes, SERVER_STORAGE_GRACE_DAYS, FREE_OWNER_STORAGE_BYTES } from '@cipherline/shared';
+import { t } from '../i18n';
 
 export type ServerStoragePlan = 'flat25' | 'ladder';
 
@@ -37,9 +38,9 @@ export const isFlatStoragePlan = (plan: string | undefined | null): boolean => p
 export function quotaExceededMessage(data?: StorageLimitInfo): string {
     const limit = formatBytes(data?.limit_bytes ?? 0);
     if (isFlatStoragePlan(data?.storage_plan)) {
-        return `Server storage limit reached (${limit}). This server's owner is on the Free plan, which includes ${limit} of saved storage. Remove old server saves or custom emojis, or the owner can upgrade to Pro for much more.`;
+        return t('Server storage limit reached ({limit}). This server\'s owner is on the Free plan, which includes {limit} of saved storage. Remove old server saves or custom emojis, or the owner can upgrade to Pro for much more.', { limit });
     }
-    return `Server storage limit reached (${limit}). Remove old server saves or custom emojis, or grow the server's member count to unlock the next tier.`;
+    return t('Server storage limit reached ({limit}). Remove old server saves or custom emojis, or grow the server\'s member count to unlock the next tier.', { limit });
 }
 
 /**
@@ -56,7 +57,7 @@ export function emojiQuotaExceededMessage(data?: StorageLimitInfo & { used_bytes
     const upgrade = isFlatStoragePlan(data?.storage_plan)
         ? ', or the server owner can upgrade to Pro for much more'
         : '';
-    return `This emoji doesn't fit in the server's storage (${used}). Remove some emojis or server saves to make room${upgrade}.`;
+    return t('This emoji doesn\'t fit in the server\'s storage ({used}). Remove some emojis or server saves to make room{upgrade}.', { used, upgrade });
 }
 
 /** True when an API error body is the storage-quota refusal. */
@@ -77,11 +78,11 @@ export const EMOJI_COUNT_NOTE_AT = 950;
 
 export function emojiCountLimitMessage(data?: { limit?: number }): string {
     const limit = (data?.limit ?? EMOJI_COUNT_LIMIT_FALLBACK).toLocaleString('en-US');
-    return `This server has reached its maximum of ${limit} custom emojis. Remove one you no longer use to add another.`;
+    return t('This server has reached its maximum of {limit} custom emojis. Remove one you no longer use to add another.', { limit });
 }
 
 export function emojiCountNearMessage(count: number, limit = EMOJI_COUNT_LIMIT_FALLBACK): string {
-    return `This server has ${count.toLocaleString('en-US')} custom emojis — close to the maximum of ${limit.toLocaleString('en-US')}.`;
+    return t('This server has {count} custom emojis — close to the maximum of {limit}.', { count: count.toLocaleString('en-US'), limit: limit.toLocaleString('en-US') });
 }
 
 export function isEmojiCountLimitError(data: unknown): data is { code: 'EMOJI_COUNT_LIMIT'; limit?: number } {
@@ -91,8 +92,8 @@ export function isEmojiCountLimitError(data: unknown): data is { code: 'EMOJI_CO
 /** The warning under the meter once usage passes 90%. */
 export function nearLimitMessage(plan: string | undefined | null): string {
     return isFlatStoragePlan(plan)
-        ? 'Near the storage limit. Remove server saves or custom emojis, or the server owner can upgrade to Pro for a limit that grows with the server.'
-        : 'Near the storage limit. Remove server saves or custom emojis, or grow your member count to unlock the next tier.';
+        ? t('Near the storage limit. Remove server saves or custom emojis, or the server owner can upgrade to Pro for a limit that grows with the server.')
+        : t('Near the storage limit. Remove server saves or custom emojis, or grow your member count to unlock the next tier.');
 }
 
 /**
@@ -103,12 +104,12 @@ export function nearLimitMessage(plan: string | undefined | null): string {
 export function overLimitMessage(plan: string | undefined | null): string {
     const free = formatBytes(FREE_OWNER_STORAGE_BYTES);
     return isFlatStoragePlan(plan)
-        ? `Over the ${free} free limit. New saves and emojis are paused. Unless the owner gets Pro again, moves the server to a member with Pro, or frees space before its ${SERVER_STORAGE_GRACE_DAYS}-day grace period ends, it's trimmed back to ${free}: oldest custom emojis first, then the oldest saved messages.`
-        : 'Over the storage limit. New saves and emojis are paused until space is freed; nothing already saved is removed.';
+        ? t('Over the {free} free limit. New saves and emojis are paused. Unless the owner gets Pro again, moves the server to a member with Pro, or frees space before its {SERVER_STORAGE_GRACE_DAYS}-day grace period ends, it\'s trimmed back to {free}: oldest custom emojis first, then the oldest saved messages.', { free, SERVER_STORAGE_GRACE_DAYS })
+        : t('Over the storage limit. New saves and emojis are paused until space is freed; nothing already saved is removed.');
 }
 
 /** The storage line in the transfer-ownership confirmation. */
 export function transferStorageNote(): string {
     const free = formatBytes(FREE_OWNER_STORAGE_BYTES);
-    return `From then on their plan decides this server's saved-storage limit. If they're on the free plan and the server uses more than ${free}, it has ${SERVER_STORAGE_GRACE_DAYS} days to get back under ${free} before it's trimmed; if they have Pro, nothing changes.`;
+    return t('From then on their plan decides this server\'s saved-storage limit. If they\'re on the free plan and the server uses more than {free}, it has {SERVER_STORAGE_GRACE_DAYS} days to get back under {free} before it\'s trimmed; if they have Pro, nothing changes.', { free, SERVER_STORAGE_GRACE_DAYS });
 }

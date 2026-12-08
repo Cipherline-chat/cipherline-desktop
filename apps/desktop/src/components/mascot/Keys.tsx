@@ -11,6 +11,7 @@ import { useEasterCostume } from '../../hooks/useEasterEggs';
 import { COSTUME_LABEL, type Costume } from '../../utils/easterEggs';
 import { KeysCostume } from './KeysCostume';
 import '../../styles/keys.css';
+import * as i18n from '../../i18n';
 
 export type { KeysMood, KeysSignal, KeysFace, PokeReaction } from '../../utils/keysBrain';
 
@@ -379,8 +380,8 @@ export const Keys: React.FC<KeysProps> = ({
                     )}
                     {asleep && (
                         <g className="k2-zzz" fontFamily="var(--cl-font-display)" fontWeight="600" fill="currentColor">
-                            <text x="90" y="20" fontSize="13">z</text>
-                            <text x="95" y="9" fontSize="17" style={{ animationDelay: '.8s' }}>z</text>
+                            <text x="90" y="20" fontSize="13">{i18n.t('z')}</text>
+                            <text x="95" y="9" fontSize="17" style={{ animationDelay: '.8s' }}>{i18n.t('z')}</text>
                         </g>
                     )}
                 </svg>

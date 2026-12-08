@@ -3,10 +3,10 @@
  * source: ServerContextPanel is far too large to mount in a unit test.
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readEn } from '../../../test-support/enSource';
 
-const read = (...p: string[]) => readFileSync(join(__dirname, '..', ...p), 'utf8');
+const read = (...p: string[]) => readEn(join(__dirname, '..', ...p));
 const panel = read('ServerContextPanel.tsx');
 const settings = read('ServerSettingsModal.tsx');
 const members = read('members/ServerMembersPage.tsx');
@@ -17,7 +17,7 @@ describe('Moderate section of the member menu', () => {
         const at = panel.indexOf('// ── Moderate: one section');
         expect(at).toBeGreaterThan(-1);
         const block = panel.slice(at, at + 3600);
-        const order = ["className=\"mk-menu-label\"", "label: 'Warn…'", "label: 'Time out…'", 'Kick ${displayName}…', 'Ban ${displayName}…', "label: 'Mod history'"].map(t => block.indexOf(t));
+        const order = ["className=\"mk-menu-label\"", "label: 'Warn…'", "label: 'Time out…'", 'Kick {displayName}…', 'Ban {displayName}…', "label: 'Mod history'"].map(t => block.indexOf(t));
         expect(order.every(i => i > -1)).toBe(true);
         expect([...order].sort((a, b) => a - b)).toEqual(order);
     });
@@ -51,7 +51,7 @@ describe('one dialog everywhere', () => {
 });
 
 describe('End timeout and the timed-out member (closeout)', () => {
-    const chat = readFileSync(join(__dirname, '..', '..', 'ChatPane.tsx'), 'utf8');
+    const chat = readEn(join(__dirname, '..', '..', 'ChatPane.tsx'));
     it('the Members tab offers End timeout only to a MUTE_MEMBERS holder, only while muted_until is in the future, and opens the dialog on the confirmation', () => {
         expect(members).toContain('const tOut = timedOutUntil(m, now) !== null;');
         expect(members).toMatch(/\{act && tOut && canEndTimeout\(myPermissions, isOwner\) && <ClMenuItem[\s\S]{0,80}?onSelect=\{\(\) => \{ close\(\); setMemberAction\(\{ action: 'timeout', member: m, endTimeout: true \}\)/);

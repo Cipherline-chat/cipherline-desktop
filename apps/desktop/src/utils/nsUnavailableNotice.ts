@@ -8,6 +8,7 @@
  * every occurrence; the user is told once, and the toast carries a dedupe key
  * so even a second handler instance can never stack a copy.
  */
+import * as i18n from '../i18n';
 export interface NsUnavailableToast {
     key: string;
     kind: 'warning';
@@ -29,8 +30,8 @@ export function createNsUnavailableHandler(deps: {
         deps.push({
             key: NS_UNAVAILABLE_TOAST_KEY,
             kind: 'warning',
-            title: 'Noise suppression unavailable',
-            message: "Couldn't start noise suppression for this call — your voice is still being sent, just unprocessed.",
+            title: i18n.t('Noise suppression unavailable'),
+            message: i18n.t('Couldn\'t start noise suppression for this call — your voice is still being sent, just unprocessed.'),
         });
     };
 }

@@ -6,6 +6,7 @@
  * of a closed set of codes, the desktop name is already sanitised by main.
  */
 
+import { t } from '../i18n';
 export interface GlobalShortcutStatus {
     mode: 'native' | 'portal' | 'unavailable';
     reason: string;
@@ -33,7 +34,7 @@ export function globalShortcutNotice(status: GlobalShortcutStatus | null | undef
     if (!status || status.mode !== 'unavailable') return null;
     const where = status.desktop ? `${status.desktop} on Wayland` : 'Wayland';
     const why = (REASON_TEXT[status.reason] ?? REASON_TEXT['wayland-no-portal'])(where);
-    return `Global shortcuts aren't available on this desktop; they work while Cipherline is focused. ${why}`;
+    return t('Global shortcuts aren\'t available on this desktop; they work while Cipherline is focused. {why}', { why });
 }
 
 const ID_RE = /^[a-z0-9-]{1,40}$/;
@@ -133,7 +134,7 @@ export function portalBindingNotice(
         // first given (KDE ignores a later one). Name the live key; the desktop's settings are where to change it.
         const desktopKeys = status.portal.desktopKeys ?? {};
         return {
-            title: elsewhere.length === 1 ? 'One shortcut uses a different key system-wide' : 'Some shortcuts use different keys system-wide',
+            title: t('{count, plural, one {One shortcut uses a different key system-wide} other {Some shortcuts use different keys system-wide}}', { count: elsewhere.length }),
             text: `${where} kept the key it was first given for ${joinNames(elsewhere.map((id) => `${labelOf(id)} (${desktopKeys[id]})`))}. `
                 + `Outside Cipherline that key works, not the one shown below. Change it in your desktop's shortcut settings to use the key set here.`,
             notBound: [], hyprland: false, hyprlandIds: [], elsewhere: [...elsewhere],
@@ -144,15 +145,15 @@ export function portalBindingNotice(
     const missing = notBound.map(labelOf);
     if (bound.length === 0) {
         return {
-            title: 'System-wide shortcuts are not set up',
+            title: t('System-wide shortcuts are not set up'),
             text: hyprland
-                ? `${where} accepted Cipherline's request but assigned no keys: Hyprland leaves that to you. Until you bind them, these shortcuts only work while Cipherline is focused.`
-                : `${where} accepted Cipherline's request but assigned no keys, so these shortcuts only work while Cipherline is focused. If a shortcut dialog was cancelled or a key cleared, the desktop remembers that and will not ask again: set the keys in its shortcut settings.`,
+                ? t('{where} accepted Cipherline\'s request but assigned no keys: Hyprland leaves that to you. Until you bind them, these shortcuts only work while Cipherline is focused.', { where })
+                : t('{where} accepted Cipherline\'s request but assigned no keys, so these shortcuts only work while Cipherline is focused. If a shortcut dialog was cancelled or a key cleared, the desktop remembers that and will not ask again: set the keys in its shortcut settings.', { where }),
             notBound: missing, hyprland, hyprlandIds: [...notBound],
         };
     }
     return {
-        title: 'Some shortcuts are not system-wide',
+        title: t('Some shortcuts are not system-wide'),
         text: `${where} assigned keys for ${joinNames(bound.map(labelOf))}. ${joinNames(missing)} only ${missing.length === 1 ? 'works' : 'work'} while Cipherline is focused`
             + (hyprland ? '.' : `: the desktop has no key for ${missing.length === 1 ? 'it' : 'them'} (a cleared key or a cancelled dialog is remembered). Set ${missing.length === 1 ? 'it' : 'them'} in your desktop's shortcut settings.`),
         notBound: missing, hyprland, hyprlandIds: [...notBound],

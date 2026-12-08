@@ -4,8 +4,9 @@
  */
 
 /** "12 msgs" / "1 msg" — the right-hand hint on each purge row. */
+import { t } from '../i18n';
 export function formatPurgeCount(n: number): string {
-    return `${n.toLocaleString()} ${n === 1 ? 'msg' : 'msgs'}`;
+    return t('{n2, plural, one {{n} msg} other {{n} msgs}}', { n: n.toLocaleString(), n2: n });
 }
 
 // ─── Menu placement ──────────────────────────────────────────────────────────

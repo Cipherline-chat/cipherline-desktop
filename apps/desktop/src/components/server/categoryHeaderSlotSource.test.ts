@@ -5,11 +5,11 @@
  * revealed by plain `focus-within` (a mouse click leaves the role=button row
  * focused, which kept the slot - and the short rule - until focus moved).
  */
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CATEGORY_HEADER_ACTIONS_CLASS } from './categoryHeadingStyle';
+import { readEn } from '../../test-support/enSource';
 
-const read = (f: string) => readFileSync(new URL(`./${f}`, import.meta.url), 'utf8');
+const read = (f: string) => readEn(new URL(`./${f}`, import.meta.url));
 const LAYOUT_TRANSITION = /transition-(all|width|size|spacing|\[)|transition:\s*(all|width|flex)|transition-property:[^;]*(width|flex|max)/;
 
 describe('category header action slot and divider rules', () => {
@@ -38,7 +38,7 @@ describe('category header action slot and divider rules', () => {
         // Without a min height the header is the 15 px icon / 12 px label tall and the 22 px "+" / "..." buttons
         // made it 22 px on hover: every call row below moved 6 px. Measured by harness/call-hover-shift-check.mjs.
         const src = read('ServerContextPanel.tsx');
-        const header = src.split('aria-label={`${cat.name}, ${categoryDividerLook(cat) ? \'divider category\' : \'category\'}`}')[1]?.split('onClick=')[0] ?? '';
+        const header = src.split("'{catName}, category')}")[1]?.split('onClick=')[0] ?? '';
         expect(header).toContain("canManage ? 'min-h-[22px]'");
     });
 });

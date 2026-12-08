@@ -50,6 +50,45 @@
  * silence as a red flag would light the warning up in every ordinary call.
  */
 import { Encryption_Type, RoomEvent } from 'livekit-client';
+import { setDecryptFailingIdentities } from './remoteTrackTrust';
+import { shareAudioOwnerIdentity } from './shareAudioHelper';
+
+/**
+ * THE LABEL IS NOT EVIDENCE. `trackInfo.encryption` is what the publisher told
+ * the SFU. A modified client can set `localParticipant.encryptionType = GCM`
+ * with no cryptor and publish plaintext under that label; every label-only
+ * check (including `isGcm` below) then calls it encrypted. livekit-client does
+ * give us one independent signal: because our receive-side decryptor is turned
+ * on from that label, a plaintext frame is run through it, fails AES-GCM, is
+ * dropped by the E2EE worker and surfaces as `RoomEvent.EncryptionError`
+ * (`InvalidKey` / `MissingKey`) attributed to that participant's identity.
+ *
+ * Measured against livekit-client 2.18.8's worker:
+ *   - the error is a plain Error whose MESSAGE starts with the reason
+ *     ("InvalidKey: ..."); the `.reason` property does not survive postMessage,
+ *   - it is throttled to 1/s and at most 5 per 60 s per (identity, reason), and
+ *     with our `failureTolerance: -1` the decryptor never gives up, so a lying
+ *     publisher yields a burst of ~5 errors then silence for ~60 s.
+ *
+ * So the verdict is a COUNT, not a rate: DECRYPT_FAIL_THRESHOLD errors for one
+ * identity with no key change in between. The grace is deliberate: a normal key
+ * rotation or a late key produces a second or two of the same errors (one or
+ * two events), and `setKey` on the room's key provider resets every count, so a
+ * key that then arrives clears the warning at once. A verdict is also dropped
+ * after DECRYPT_FAIL_CLEAR_MS without a fresh error (just past the worker's
+ * 60 s suppression window, so a publisher that is still lying re-flags).
+ *
+ * What this cannot do: tell a lying publisher from a peer holding a different
+ * key. Both are "audio/video you cannot read"; both are named.
+ */
+export const DECRYPT_FAIL_THRESHOLD = 3;
+export const DECRYPT_FAIL_CLEAR_MS = 75_000;
+
+/** The reason enum at the front of an EncryptionError message, when it is a key failure. */
+const isKeyFailureError = (err: unknown): boolean => {
+    const msg = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+    return /^(InvalidKey|MissingKey)\b/.test(msg);
+};
 
 /** The slice of a remote publication this module reads. Structural so tests drive a fake. */
 export interface WatchablePublication {
@@ -68,6 +107,8 @@ export interface WatchableRoom {
     remoteParticipants: Map<string, WatchableParticipant>;
     on(event: string, listener: (...args: any[]) => void): unknown; // eslint-disable-line @typescript-eslint/no-explicit-any
     off(event: string, listener: (...args: any[]) => void): unknown; // eslint-disable-line @typescript-eslint/no-explicit-any
+    /** Where the call's key provider lives, for the key-change reset. Optional: tests and keyless rooms omit it. */
+    options?: unknown;
 }
 
 export interface RemoteEncryptionSnapshot {
@@ -107,10 +148,13 @@ const isParticipantUnencrypted = (p: WatchableParticipant): boolean => {
 };
 
 /** Pure: derive the snapshot from a Room's current remote roster. Exported for tests. */
-export function snapshotRemoteEncryption(room: WatchableRoom): RemoteEncryptionSnapshot {
+export function snapshotRemoteEncryption(
+    room: WatchableRoom,
+    decryptFailing: ReadonlySet<string> = new Set(),
+): RemoteEncryptionSnapshot {
     const unencrypted: string[] = [];
     for (const p of room.remoteParticipants.values()) {
-        if (isParticipantUnencrypted(p)) unencrypted.push(p.identity);
+        if (decryptFailing.has(p.identity) || isParticipantUnencrypted(p)) unencrypted.push(p.identity);
     }
     unencrypted.sort();
     return { unencryptedIdentities: unencrypted, anyUnencrypted: unencrypted.length > 0 };
@@ -135,12 +179,33 @@ export function watchRemoteE2EE(
     let disposed = false;
     let last: RemoteEncryptionSnapshot = EMPTY_REMOTE_ENCRYPTION;
 
+    // Per-identity decrypt-failure evidence (see the header). `failing` is the
+    // derived set the verdict and utils/remoteTrackTrust.ts read.
+    const fails = new Map<string, { count: number; lastAt: number }>();
+    let failing: ReadonlySet<string> = new Set();
+    let clearTimer: ReturnType<typeof setTimeout> | undefined;
+    const reevaluateFailing = () => {
+        const now = Date.now();
+        const next = new Set<string>();
+        let soonest = Infinity;
+        for (const [id, f] of fails) {
+            const age = now - f.lastAt;
+            if (age >= DECRYPT_FAIL_CLEAR_MS) { fails.delete(id); continue; }
+            if (f.count >= DECRYPT_FAIL_THRESHOLD) { next.add(id); soonest = Math.min(soonest, DECRYPT_FAIL_CLEAR_MS - age); }
+        }
+        failing = next;
+        setDecryptFailingIdentities(room, failing);
+        if (clearTimer !== undefined) { clearTimeout(clearTimer); clearTimer = undefined; }
+        if (Number.isFinite(soonest)) clearTimer = setTimeout(() => { clearTimer = undefined; recompute(); }, soonest + 5);
+    };
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const listeners: Array<[string, (...args: any[]) => void]> = [];
 
     const recompute = () => {
         if (disposed) return;
-        const next = snapshotRemoteEncryption(room);
+        reevaluateFailing();
+        const next = snapshotRemoteEncryption(room, failing);
         if (sameSnapshot(next, last)) return;
         last = next;
         onChange(next);
@@ -161,6 +226,31 @@ export function watchRemoteE2EE(
         room.on(event, listener);
     }
 
+    // Decrypt failures attributed to a remote identity. An error with no
+    // participant cannot be pinned on anyone and is ignored.
+    const onEncryptionError = (err: unknown, participant?: { identity?: string; isLocal?: boolean }) => {
+        if (disposed || !participant?.identity || participant.isLocal || !isKeyFailureError(err)) return;
+        const f = fails.get(participant.identity) ?? { count: 0, lastAt: 0 };
+        f.count += 1;
+        f.lastAt = Date.now();
+        fails.set(participant.identity, f);
+        recompute();
+    };
+    listeners.push([RoomEvent.EncryptionError as string, onEncryptionError]);
+    room.on(RoomEvent.EncryptionError as string, onEncryptionError);
+
+    // A new key (rotation, late arrival) restarts the evidence: whatever failed
+    // under the old one is not proof about the new one.
+    const keyProvider = (room.options as { encryption?: { keyProvider?: { on?(e: string, l: () => void): unknown; off?(e: string, l: () => void): unknown } } } | undefined)
+        ?.encryption?.keyProvider;
+    const onKeyChange = () => { fails.clear(); recompute(); };
+    keyProvider?.on?.('setKey', onKeyChange);
+
+    // A participant who leaves takes their evidence with them.
+    const onGone = (p?: { identity?: string }) => { if (p?.identity) { fails.delete(p.identity); recompute(); } };
+    listeners.push([RoomEvent.ParticipantDisconnected as string, onGone]);
+    room.on(RoomEvent.ParticipantDisconnected as string, onGone);
+
     // Seed from the roster as it stands right now.
     last = snapshotRemoteEncryption(room);
     onChange(last);
@@ -170,5 +260,33 @@ export function watchRemoteE2EE(
         disposed = true;
         for (const [event, listener] of listeners) room.off(event, listener);
         listeners.length = 0;
+        keyProvider?.off?.('setKey', onKeyChange);
+        if (clearTimer !== undefined) clearTimeout(clearTimer);
+        setDecryptFailingIdentities(room, new Set());
     };
+}
+
+/**
+ * Names for the warning pill. A real participant shows as their display name;
+ * a `<uid>~share-audio` helper (never in the roster) shows as the SHARER's
+ * shared audio — "Sam's shared audio" — so a plaintext helper is named, not
+ * hidden. An identity with no match (already left) is dropped rather than shown raw.
+ */
+export function unencryptedDisplayNames(
+    identities: readonly string[],
+    roster: ReadonlyArray<{ identity: string; name?: string | null }>,
+): string[] {
+    const byId = new Map(roster.map(p => [p.identity, p]));
+    const out: string[] = [];
+    for (const id of identities) {
+        const owner = shareAudioOwnerIdentity(id);
+        if (owner !== null) {
+            const o = byId.get(owner);
+            if (o) out.push(`${o.name || 'Unknown'}'s shared audio`);
+        } else {
+            const p = byId.get(id);
+            if (p) out.push(p.name || 'Unknown');
+        }
+    }
+    return out.sort();
 }

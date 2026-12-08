@@ -37,6 +37,10 @@ describe('resolveComposerState: each state on its own', () => {
         expect(resolveComposerState({ ...base, channelLock: { until: null, note: null } })).toEqual({ kind: 'paused', until: null, note: null });
         expect(resolveComposerState({ ...base, channelLock: { until: null, note: null, by: 'automation' } })).toEqual({ kind: 'paused', until: null, note: null, by: 'automation' });
     });
+    it('channel held by the server lockdown: the lockdown variant of the paused bar, without the fixed server note', () => {
+        expect(resolveComposerState({ ...base, channelLock: { until: lock.until, note: 'The server is in lockdown', lockdown: true } }))
+            .toEqual({ kind: 'paused', until: lock.until, note: null, lockdown: true });
+    });
     it('blocked draft: a live composer with a hint', () => {
         expect(resolveComposerState({ ...base, blockedNote: 'No invite links here.' })).toEqual({ kind: 'live', hint: { kind: 'blocked', text: 'No invite links here.' } });
     });

@@ -11,6 +11,7 @@
  * something the other side cannot open.
  */
 import type { ByteSink, ByteSource } from './backupContainer';
+import * as i18n from '../i18n';
 
 export interface HistoryEstimate {
     /** Everything the container will hold, in bytes (attachments by their size hints). */
@@ -77,7 +78,7 @@ export const NEAR_SEND_PREFETCH = { concurrency: 6, byteBudget: 96 * 1024 * 1024
 
 export class HistoryPortPending extends Error {
     readonly code = 'pending_key';
-    constructor() { super('There is no transfer key for this local history transfer.'); this.name = 'HistoryPortPending'; }
+    constructor() { super(i18n.t('There is no transfer key for this local history transfer.')); this.name = 'HistoryPortPending'; }
 }
 
 interface PlanLike {

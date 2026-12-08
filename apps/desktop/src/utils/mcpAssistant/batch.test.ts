@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { BLUEPRINT_SCHEMA, templateById, validateBlueprint, type BlueprintV1 } from '@cipherline/shared';
+import { BLUEPRINT_SCHEMA, diffBlueprint, templateById, validateBlueprint, type BlueprintV1 } from '@cipherline/shared';
 import { applyRulesPatch, buildBatch, dangerousPermissions, diffRules, type DraftItem, type RulesPatch } from './batch';
 import { emptyPresetState, presetUnavailableReason, type PresetState } from '../rules/rulePresets';
 
@@ -64,7 +64,7 @@ describe('structure items become a partial blueprint that the shared validator a
     it('an existing object addressed by ID is matched through the current export and edited in place (its ref and name kept)', () => {
         const b = build([item('upsert_channel', { channel: CH_ID, name: 'Rules', topic: 'Read these', slowmode_seconds: 10 }), item('upsert_role', { role: ROLE_ID, name: 'mods', permissions: ['KICK_MEMBERS', 'MANAGE_MESSAGES'] })]);
         expect(b.problems).toEqual([]); // the name matches case-insensitively
-        expect(b.bundle!.structure!.channels[0]).toMatchObject({ ref: 'c:rules', id: CH_ID, topic: 'Read these', slowmode_seconds: 10, category: 'k:general' });
+        expect(b.bundle!.structure!.channels[0]).toMatchObject({ ref: 'c:rules', topic: 'Read these', slowmode_seconds: 10, category: 'k:general' });
         expect(b.bundle!.structure!.roles[0]).toMatchObject({ ref: 'r:mods', permissions: ['KICK_MEMBERS', 'MANAGE_MESSAGES'] });
         // the same object upserted twice is ONE entry
         const twice = build([item('upsert_channel', { channel: CH_ID, name: 'rules', topic: 'a' }, 'k1'), item('upsert_channel', { channel: 'c:rules', name: 'rules', slowmode_seconds: 5 }, 'k2')]);
@@ -204,5 +204,76 @@ describe('rules patch (the device half)', () => {
     it('a filter switched on AND off in one change set is flagged as a contradiction', () => {
         const b = build([item('upsert_content_rule', { preset: 'slurs' }), item('remove_content_rule', { preset: 'slurs' })]);
         expect(b.problems.join(' ')).toMatch(/both turned on and off/);
+    });
+});
+
+describe('existing objects: no ids in the partial bundle, refs close over the server (cloud-mcp fixes)', () => {
+    const CUR: BlueprintV1 = {
+        ...CURRENT,
+        structure: {
+            ...CURRENT.structure!,
+            roles: [...CURRENT.structure!.roles, { ref: 'r:regulars', id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', name: 'Regulars', color: null, hoisted: false, mentionable: false, permissions: ['SEND_MESSAGES'], position: 1 }],
+            channels: [...CURRENT.structure!.channels, { ref: 'c:welcome', id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', name: 'welcome', kind: 'text', category: 'k:general', position: 1, overrides: [{ subject: 'r:regulars', allow: ['SEND_MESSAGES'], deny: [] }] }],
+        },
+    };
+    const clean = (b: ReturnType<typeof build>) => {
+        expect(b.problems).toEqual([]);
+        const v = validateBlueprint(b.bundle, { where: 'client' });
+        expect(v.errors).toEqual([]);
+    };
+    const noStructureOps = (b: ReturnType<typeof build>) => {
+        const plan = diffBlueprint(CUR, b.bundle!, { parts: b.parts.filter((p) => p === 'structure') });
+        expect(plan.ops.filter((o) => ['create_role', 'create_category', 'create_channel', 'update_role', 'update_channel'].includes(o.op))).toEqual([]);
+    };
+    it('an override on an existing channel carries no id and validates clean', () => {
+        const b = build([item('set_overrides', { target: CH_ID, role: 'r:mods', allow: ['SEND_MESSAGES'] })], CUR);
+        expect(JSON.stringify(b.bundle)).not.toContain(CH_ID);
+        clean(b);
+    });
+    it('upsert on an existing channel / category / role strips the id too', () => {
+        for (const it of [item('upsert_channel', { channel: CH_ID, name: 'rules' }), item('upsert_category', { category: CAT_ID, name: 'General', private: true }), item('upsert_role', { role: ROLE_ID, name: 'Mods', permissions: ['KICK_MEMBERS'] })]) {
+            const b = build([it], CUR);
+            expect(b.bundle!.structure!.channels.concat(b.bundle!.structure!.categories as never, b.bundle!.structure!.roles as never).every((x) => (x as { id?: string }).id === undefined)).toBe(true);
+            clean(b);
+        }
+    });
+    it('an automation that adds an existing role by ref and by uuid validates clean, becomes a ref, and plans no structure change', () => {
+        const doc = (role: string) => ({ schema: 'cipherline.automation/v1', name: 'Greet', category: 'roles', enabled: true, mode: 'on', trigger: { kind: 'member_joined' }, conditions: [], actions: [{ type: 'add_role', role_id: role }] });
+        for (const role of ['r:regulars', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd']) {
+            const b = build([item('upsert_automation', { ref: 'a:greet', doc: doc(role) })], CUR);
+            clean(b);
+            expect((b.bundle!.automations![0].doc as { actions: Array<{ role_id: string }> }).actions[0].role_id).toBe('r:regulars');
+            expect(b.bundle!.structure!.roles.map((r) => r.ref)).toEqual(['r:regulars']);
+            noStructureOps(b);
+        }
+    });
+    it('welcome, info cards, logs, sticky roles, activity and the system channel may name existing objects; r:everyone is never copied; unknown refs are still reported', () => {
+        const b = build([
+            item('set_welcome', { welcome: { channel: 'c:welcome', starting_roles: ['r:regulars', 'r:everyone'] } }),
+            item('upsert_info_card', { ref: 'i:rules', channel: 'c:rules', card: { title: 't', body: 'b' } }),
+            item('set_moderation_settings', { logs: { mod_log_channel: 'c:welcome' } }),
+        ], CUR);
+        const refs = (l: Array<{ ref: string }> | undefined) => (l ?? []).map((x) => x.ref).sort();
+        expect(refs(b.bundle!.structure!.roles)).toEqual(['r:regulars']);
+        expect(refs(b.bundle!.structure!.channels)).toEqual(['c:rules', 'c:welcome']);
+        expect(refs(b.bundle!.structure!.categories)).toEqual(['k:general']);
+        noStructureOps(b);
+        const bad = build([item('set_welcome', { welcome: { channel: 'c:nowhere' } })], CUR);
+        expect(validateBlueprint(bad.bundle, { where: 'client' }).errors.length).toBeGreaterThan(0);
+    });
+});
+
+describe('roles drafted without a position', () => {
+    it('get distinct places below every placed role, first drafted highest', () => {
+        const b = build([
+            item('upsert_role', { role: 'r:boss', name: 'Boss', position: 5 }, 'r1'),
+            item('upsert_role', { role: 'r:first', name: 'First' }, 'r2'),
+            item('upsert_role', { role: 'r:second', name: 'Second' }, 'r3'),
+        ]);
+        const roles = b.bundle!.structure!.roles.filter((r) => r.ref !== 'r:everyone');
+        const pos = Object.fromEntries(roles.map((r) => [r.ref, r.position]));
+        expect(new Set(roles.map((r) => r.position)).size).toBe(roles.length);
+        expect(pos['r:boss']).toBeGreaterThan(pos['r:first']);
+        expect(pos['r:first']).toBeGreaterThan(pos['r:second']);
     });
 });

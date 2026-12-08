@@ -10,6 +10,7 @@ import type { RuleDef, RuleListDecl, RuleScope, RuleSetBody, RuleSetMedia } from
 import { KEYWORD_NORM, minEngineFor, RULES_LIMITS, RULES_SCHEMA } from '@cipherline/shared';
 import { SCAM_DOMAIN_SEED, SLUR_SEED } from './presetLists';
 import { PROFANITY_SEED, SEXUAL_SEED } from './wordPresetLists';
+import * as i18n from '../../i18n';
 
 export const PRESET_IDS = ['invite_links', 'scam_links', 'risky_files', 'mention_spam', 'caps_spam', 'emoji_spam', 'repeat_spam', 'slurs', 'profanity', 'sexual_content', 'custom_words'] as const;
 export type PresetId = (typeof PRESET_IDS)[number];
@@ -23,17 +24,17 @@ export interface PresetCopy {
 }
 
 export const PRESET_COPY: Record<PresetId, PresetCopy> = {
-    invite_links: { label: 'Block invite links', blurb: 'Messages with an invite to another server or group can’t be sent.', defaultOn: false },
-    risky_files: { label: 'Block risky files', blurb: 'Files that run programs on a computer (like .exe, .bat or .apk) can’t be attached.', defaultOn: false },
-    scam_links: { label: 'Block known scam and phishing links', blurb: 'Stops links to sites known for stealing accounts. The list is a starter set that grows with updates.', defaultOn: false },
-    mention_spam: { label: 'Limit mentions', blurb: 'A message can mention at most 5 people or roles.', defaultOn: false },
-    caps_spam: { label: 'Block shouting', blurb: 'Long messages that are mostly capital letters can’t be sent.', defaultOn: false },
-    emoji_spam: { label: 'Limit emoji', blurb: 'A message can have at most 10 emoji.', defaultOn: false },
-    repeat_spam: { label: 'Block repeated messages', blurb: 'The same message sent 3 times in a minute is stopped.', defaultOn: false },
-    slurs: { label: 'Block slurs', blurb: 'Messages with common English slurs can’t be sent. Capitals, accents, look-alike letters (like 4 for a), stretched letters and letters spaced apart are caught too. The list isn’t shown.', defaultOn: false },
-    profanity: { label: 'Block profanity', blurb: 'Messages with common swear words can’t be sent. Capitals, look-alike letters and stretched letters are caught too. The list isn’t shown.', defaultOn: false },
-    sexual_content: { label: 'Block sexual content', blurb: 'Messages with explicit sexual words can’t be sent. Capitals, look-alike letters and stretched letters are caught too. The list isn’t shown.', defaultOn: false },
-    custom_words: { label: 'Block your own words', blurb: 'Your list stays encrypted: not even Cipherline’s servers can read it.', defaultOn: false },
+    invite_links: { get label() { return i18n.t('Block invite links'); }, get blurb() { return i18n.t('Messages with an invite to another server or group can’t be sent.'); }, defaultOn: false },
+    risky_files: { get label() { return i18n.t('Block risky files'); }, get blurb() { return i18n.t('Files that run programs on a computer (like .exe, .bat or .apk) can’t be attached.'); }, defaultOn: false },
+    scam_links: { get label() { return i18n.t('Block known scam and phishing links'); }, get blurb() { return i18n.t('Stops links to sites known for stealing accounts. The list is a starter set that grows with updates.'); }, defaultOn: false },
+    mention_spam: { get label() { return i18n.t('Limit mentions'); }, get blurb() { return i18n.t('A message can mention at most 5 people or roles.'); }, defaultOn: false },
+    caps_spam: { get label() { return i18n.t('Block shouting'); }, get blurb() { return i18n.t('Long messages that are mostly capital letters can’t be sent.'); }, defaultOn: false },
+    emoji_spam: { get label() { return i18n.t('Limit emoji'); }, get blurb() { return i18n.t('A message can have at most 10 emoji.'); }, defaultOn: false },
+    repeat_spam: { get label() { return i18n.t('Block repeated messages'); }, get blurb() { return i18n.t('The same message sent 3 times in a minute is stopped.'); }, defaultOn: false },
+    slurs: { get label() { return i18n.t('Block slurs'); }, get blurb() { return i18n.t('Messages with common English slurs can’t be sent. Capitals, accents, look-alike letters (like 4 for a), stretched letters and letters spaced apart are caught too. The list isn’t shown.'); }, defaultOn: false },
+    profanity: { get label() { return i18n.t('Block profanity'); }, get blurb() { return i18n.t('Messages with common swear words can’t be sent. Capitals, look-alike letters and stretched letters are caught too. The list isn’t shown.'); }, defaultOn: false },
+    sexual_content: { get label() { return i18n.t('Block sexual content'); }, get blurb() { return i18n.t('Messages with explicit sexual words can’t be sent. Capitals, look-alike letters and stretched letters are caught too. The list isn’t shown.'); }, defaultOn: false },
+    custom_words: { get label() { return i18n.t('Block your own words'); }, get blurb() { return i18n.t('Your list stays encrypted: not even Cipherline’s servers can read it.'); }, defaultOn: false },
 };
 
 /** Optional per-preset tuning, all behind "Advanced". Absent = the preset's everyday behaviour. */
@@ -162,8 +163,8 @@ export const PROFANITY_LIST_ID = 'preset.profanity';
 export const SEXUAL_LIST_ID = 'preset.sexual_content';
 /** The built-in word presets: id -> the list id and the seed it ships (slurs has its own `slurList` field for older call sites). */
 export const WORD_PRESET_LISTS: Readonly<Record<'profanity' | 'sexual_content', { listId: string; name: string; seed: readonly string[] }>> = {
-    profanity: { listId: PROFANITY_LIST_ID, name: 'Profanity', seed: PROFANITY_SEED },
-    sexual_content: { listId: SEXUAL_LIST_ID, name: 'Sexual content', seed: SEXUAL_SEED },
+    profanity: { listId: PROFANITY_LIST_ID, get name() { return i18n.t('Profanity'); }, seed: PROFANITY_SEED },
+    sexual_content: { listId: SEXUAL_LIST_ID, get name() { return i18n.t('Sexual content'); }, seed: SEXUAL_SEED },
 };
 export const CUSTOM_LIST_ID = 'custom.words';
 const ruleId = (p: PresetId): string => `preset.${p}`;
@@ -184,9 +185,9 @@ export function suggestedPresetsForLevel(level: string | null | undefined): Part
 
 /** Presets that have nothing to enforce yet (an empty list): the toggle is shown but explains why it cannot be on. */
 export function presetUnavailableReason(p: PresetId, state?: PresetState): string | null {
-    if (p === 'slurs' && SLUR_SEED.length === 0) return 'The built-in list is empty in this version of the app.';
-    if ((p === 'profanity' || p === 'sexual_content') && WORD_PRESET_LISTS[p].seed.length === 0) return 'The built-in list is empty in this version of the app.';
-    if (p === 'custom_words' && state && cleanWords(state.customWords).length === 0) return 'Add at least one word.';
+    if (p === 'slurs' && SLUR_SEED.length === 0) return i18n.t('The built-in list is empty in this version of the app.');
+    if ((p === 'profanity' || p === 'sexual_content') && WORD_PRESET_LISTS[p].seed.length === 0) return i18n.t('The built-in list is empty in this version of the app.');
+    if (p === 'custom_words' && state && cleanWords(state.customWords).length === 0) return i18n.t('Add at least one word.');
     return null;
 }
 
@@ -271,14 +272,14 @@ export function buildRules(state: PresetState, foreign: { rules: RuleDef[]; list
     for (const p of PRESET_IDS) {
         if (!state.enabled[p] || presetUnavailableReason(p, state)) continue;
         rules.push(ruleFor(p, state.advanced[p]));
-        if (p === 'scam_links') lists.push({ id: SCAM_LIST_ID, name: 'Known scam sites', kind: 'domains', source: 'inline', entries: [...SCAM_DOMAIN_SEED] });
-        if (p === 'slurs') lists.push({ id: SLUR_LIST_ID, name: 'Slurs', kind: 'keywords', source: 'client_part' });
+        if (p === 'scam_links') lists.push({ id: SCAM_LIST_ID, name: i18n.t('Known scam sites'), kind: 'domains', source: 'inline', entries: [...SCAM_DOMAIN_SEED] });
+        if (p === 'slurs') lists.push({ id: SLUR_LIST_ID, name: i18n.t('Slurs'), kind: 'keywords', source: 'client_part' });
         if (p === 'profanity' || p === 'sexual_content') {
             const w = WORD_PRESET_LISTS[p];
             lists.push({ id: w.listId, name: w.name, kind: 'keywords', source: 'client_part' });
             extraClientLists[w.listId] = [...w.seed];
         }
-        if (p === 'custom_words') lists.push({ id: CUSTOM_LIST_ID, name: state.customListName.trim().slice(0, 60) || 'Blocked words', kind: 'keywords', source: 'client_part' });
+        if (p === 'custom_words') lists.push({ id: CUSTOM_LIST_ID, name: state.customListName.trim().slice(0, 60) || i18n.t('Blocked words'), kind: 'keywords', source: 'client_part' });
     }
     // Rules this screen does not manage (authored elsewhere, e.g. a phone builder) are carried through untouched, never dropped.
     const customList = rules.some(r => r.id === ruleId('custom_words')) ? words : null;

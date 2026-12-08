@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import type { VoiceModerationEntry } from '@cipherline/shared';
 import { onServerModerationPresenceChange } from './callMediaPresence';
 import { apiPath } from './apiPath';
+import * as i18n from '../i18n';
 
 /**
  * A moderator's view of the server's active VOICE MODERATION: who is server
@@ -130,10 +131,10 @@ export function formatTimeLeft(until: number, now: number = Date.now()): string 
     const ms = until - now;
     if (!Number.isFinite(ms) || ms <= 0) return '';
     const min = Math.ceil(ms / 60_000);
-    if (min <= 1) return 'under a minute left';
-    if (min < 60) return `${min} min left`;
+    if (min <= 1) return i18n.t('under a minute left');
+    if (min < 60) return i18n.t('{min} min left', { min });
     const h = Math.ceil(min / 60);
-    return `${h} h left`;
+    return i18n.t('{h} h left', { h });
 }
 
 export type VoiceModerationBit = 'muted' | 'deafened';
@@ -141,7 +142,7 @@ export type VoiceModerationBit = 'muted' | 'deafened';
 /** "Server muted · 23 h left" - the tooltip on a badge. The countdown part is
  *  omitted when the viewer is not a moderator / has no expiry on hand. */
 export function describeVoiceModeration(bit: VoiceModerationBit, until: number | null | undefined, now: number = Date.now()): string {
-    const label = bit === 'muted' ? 'Server muted' : 'Server deafened';
+    const label = bit === 'muted' ? i18n.t('Server muted') : i18n.t('Server deafened');
     const left = until ? formatTimeLeft(until, now) : '';
     return left ? `${label} · ${left}` : label;
 }

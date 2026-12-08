@@ -22,6 +22,7 @@ import { StartLockdownDialog, EndLockdownDialog } from './LockdownDialog';
 import { SafetyJoinRequests } from './SafetyJoinRequests';
 import { NameFilterSection } from './NameFilterSection';
 import { LOCKDOWN_EVENT, type LockdownDetail } from '../../utils/safety';
+import { t, tx } from '../../i18n';
 
 /**
  * Server Settings → Moderation: the moderators' desk.
@@ -61,9 +62,9 @@ export interface ModReport {
 
 type ReportStatus = ModReport['status'];
 const STATUS_OPTIONS = [
-    { value: 'open' as const, label: 'Open' },
-    { value: 'resolved' as const, label: 'Resolved' },
-    { value: 'dismissed' as const, label: 'Dismissed' },
+    { value: 'open' as const, get label() { return t('Open'); } },
+    { value: 'resolved' as const, get label() { return t('Resolved'); } },
+    { value: 'dismissed' as const, get label() { return t('Dismissed'); } },
 ];
 
 const errMessage = (e: unknown, fallback: string): string =>
@@ -120,7 +121,7 @@ function ReportsSection({ server, token, onAct }: {
             if (okMsg) toast.push({ kind: 'success', message: okMsg });
             await load();
         } catch (e) {
-            toast.push({ kind: 'error', message: errMessage(e, 'Could not update that report.') });
+            toast.push({ kind: 'error', message: errMessage(e, t('Could not update that report.')) });
         } finally { setBusyId(null); }
     };
 
@@ -128,31 +129,29 @@ function ReportsSection({ server, token, onAct }: {
         <section className={CARD} aria-labelledby="mod-reports-h" data-testid="mod-reports">
             <div className="flex items-center gap-2">
                 <Flag size={16} aria-hidden="true" />
-                <h3 id="mod-reports-h" className="text-sm font-semibold text-cl-text flex-1">Reports</h3>
-                <ClButton size="sm" variant="ghost" onClick={reload} aria-label="Refresh reports">
+                <h3 id="mod-reports-h" className="text-sm font-semibold text-cl-text flex-1">{t('Reports')}</h3>
+                <ClButton size="sm" variant="ghost" onClick={reload} aria-label={t('Refresh reports')}>
                     <RefreshCw size={14} />
                 </ClButton>
             </div>
             <p className="text-xs text-cl-faint">
-                Members can report a message to this server&apos;s moderators. You see which message and why, never who reported it.
-                Open the channel to read the message.
-            </p>
+                {t('Members can report a message to this server\'s moderators. You see which message and why, never who reported it. Open the channel to read the message.')}</p>
             <ClSegment<ReportStatus> options={STATUS_OPTIONS} value={status} onChange={v => { setFailed(null); setRows(null); setStatus(v); }} />
 
-            {rows === null && <div className="flex justify-center py-6" role="status" aria-label="Loading reports"><div className="w-5 h-5 border-2 border-cl-border border-t-cl-lume rounded-full animate-spin" /></div>}
-            {failed === 'forbidden' && <p className="text-sm text-cl-faint text-center py-4" role="alert">You do not have permission to read reports in this server.</p>}
-            {failed === 'pending' && <p className="text-sm text-cl-faint text-center py-4" role="alert">Reports are not available yet on this server. Try again later.</p>}
+            {rows === null && <div className="flex justify-center py-6" role="status" aria-label={t('Loading reports')}><div className="w-5 h-5 border-2 border-cl-border border-t-cl-lume rounded-full animate-spin" /></div>}
+            {failed === 'forbidden' && <p className="text-sm text-cl-faint text-center py-4" role="alert">{t('You do not have permission to read reports in this server.')}</p>}
+            {failed === 'pending' && <p className="text-sm text-cl-faint text-center py-4" role="alert">{t('Reports are not available yet on this server. Try again later.')}</p>}
             {failed === 'error' && (
                 <div className="text-center py-4 space-y-2" role="alert">
-                    <p className="text-sm text-cl-faint">Could not load reports.</p>
-                    <ClButton size="sm" variant="ghost" onClick={reload}>Try again</ClButton>
+                    <p className="text-sm text-cl-faint">{t('Could not load reports.')}</p>
+                    <ClButton size="sm" variant="ghost" onClick={reload}>{t('Try again')}</ClButton>
                 </div>
             )}
             {rows !== null && !failed && rows.length === 0 && (
-                <p className="text-sm text-cl-faint text-center py-4">{status === 'open' ? 'No open reports. Nice and quiet.' : `No ${status} reports.`}</p>
+                <p className="text-sm text-cl-faint text-center py-4">{(status === 'open' ? t('No open reports. Nice and quiet.') : t('No {status} reports.', { status }))}</p>
             )}
 
-            <ul className="space-y-2" aria-label={`${status} reports`}>
+            <ul className="space-y-2" aria-label={t('{status} reports', { status })}>
                 {(rows ?? []).map(r => {
                     const busy = busyId === r.id;
                     return (
@@ -163,13 +162,12 @@ function ReportsSection({ server, token, onAct }: {
                                         {categoryLabel(r.category)}
                                     </p>
                                     <p className="text-xs text-cl-faint break-words">
-                                        {r.message_id ? 'A message' : 'A member'} from <strong className="text-cl-text/90">{r.target_username ?? 'an unknown member'}</strong>
-                                        {r.channel_name ? <> in #{r.channel_name}</> : null}
-                                        {' · '}{ageLabel(r.created_at)}
-                                        {r.other_reports > 0 ? ` · ${r.other_reports} other report${r.other_reports === 1 ? '' : 's'} of this` : ''}
+                                        {(r.message_id ? t('A message from') : t('A member from'))}{' '}<strong className="text-cl-text/90">{r.target_username ?? t('an unknown member')}</strong>
+                                        {r.channel_name ? <> {' '}{t('in #{channel_name}', { channel_name: r.channel_name })}</> : null}
+                                        {' '}{(r.other_reports > 0 ? t('{other_reports, plural, one {· {ageLabel} · # other report of this} other {· {ageLabel} · # other reports of this}}', { ageLabel: ageLabel(r.created_at), other_reports: r.other_reports }) : t('· {ageLabel}', { ageLabel: ageLabel(r.created_at) }))}
                                     </p>
                                     {r.claimed_by_username && r.status === 'open' && (
-                                        <p className="text-xs text-cl-lume-text inline-flex items-center gap-1"><UserCheck size={12} aria-hidden="true" /> {r.claimed_by_username} is on it</p>
+                                        <p className="text-xs text-cl-lume-text inline-flex items-center gap-1"><UserCheck size={12} aria-hidden="true" /> {t('{claimed_by_username} is on it', { claimed_by_username: r.claimed_by_username })}</p>
                                     )}
                                 </div>
                             </div>
@@ -177,19 +175,19 @@ function ReportsSection({ server, token, onAct }: {
                                 {r.status === 'open' ? (
                                     <>
                                         <ClButton size="sm" variant="ghost" disabled={busy} onClick={() => void act(r, { claim: !r.claimed_by })}>
-                                            {r.claimed_by ? 'Release' : "I'm on it"}
+                                            {(r.claimed_by ? t('Release') : t('I\'m on it'))}
                                         </ClButton>
-                                        <ClButton size="sm" disabled={busy} onClick={() => void act(r, { status: 'resolved' }, 'Report resolved')}><Check size={13} /> Resolve</ClButton>
-                                        <ClButton size="sm" variant="ghost" disabled={busy} onClick={() => void act(r, { status: 'dismissed' }, 'Report dismissed')}><X size={13} /> Dismiss</ClButton>
+                                        <ClButton size="sm" disabled={busy} onClick={() => void act(r, { status: 'resolved' }, 'Report resolved')}><Check size={13} /> {' '}{t('Resolve')}</ClButton>
+                                        <ClButton size="sm" variant="ghost" disabled={busy} onClick={() => void act(r, { status: 'dismissed' }, 'Report dismissed')}><X size={13} /> {' '}{t('Dismiss')}</ClButton>
                                         {r.target_user_id && (
                                             <>
-                                                <ClButton size="sm" variant="danger" disabled={busy} onClick={() => onAct('kick', r)}>Kick…</ClButton>
-                                                <ClButton size="sm" variant="danger" disabled={busy} onClick={() => onAct('ban', r)}>Ban…</ClButton>
+                                                <ClButton size="sm" variant="danger" disabled={busy} onClick={() => onAct('kick', r)}>{t('Kick…')}</ClButton>
+                                                <ClButton size="sm" variant="danger" disabled={busy} onClick={() => onAct('ban', r)}>{t('Ban…')}</ClButton>
                                             </>
                                         )}
                                     </>
                                 ) : (
-                                    <ClButton size="sm" variant="ghost" disabled={busy} onClick={() => void act(r, { status: 'open' })}>Reopen</ClButton>
+                                    <ClButton size="sm" variant="ghost" disabled={busy} onClick={() => void act(r, { status: 'open' })}>{t('Reopen')}</ClButton>
                                 )}
                             </div>
                         </li>
@@ -204,7 +202,7 @@ function ReportsSection({ server, token, onAct }: {
 
 const DURATION_OPTIONS: ClSelectOption<string>[] = [
     ...BAN_DURATION_PRESETS.map(p => ({ value: p.id, label: p.label })),
-    { value: CUSTOM_DURATION_ID, label: 'Custom…' },
+    { value: CUSTOM_DURATION_ID, get label() { return t('Custom…'); } },
 ];
 const UNIT_OPTIONS: ClSelectOption<DurationUnit>[] = [
     { value: 'minutes', label: 'minutes' }, { value: 'hours', label: 'hours' }, { value: 'days', label: 'days' },
@@ -259,10 +257,10 @@ function BulkBanSection({ server, token }: { server: ServerLike; token: string |
             setResult({ banned, total: parsed.ids.length, refused: parsed.ids.length - banned });
             setText(''); setPicked([]);
             setConfirming(false);
-            toast.push({ kind: 'success', message: `${banned} member${banned === 1 ? '' : 's'} banned` });
+            toast.push({ kind: 'success', message: t('{banned, plural, one {# member banned} other {# members banned}}', { banned }) });
         } catch (e) {
             const status = (e as { response?: { status?: number } })?.response?.status;
-            toast.push({ kind: 'error', message: status === 429 ? 'Slow down: bulk actions are limited to 2 a minute.' : errMessage(e, 'Bulk ban failed.') });
+            toast.push({ kind: 'error', message: status === 429 ? t('Slow down: bulk actions are limited to 2 a minute.') : errMessage(e, t('Bulk ban failed.')) });
             setConfirming(false);
         } finally { setBusy(false); }
     };
@@ -271,77 +269,75 @@ function BulkBanSection({ server, token }: { server: ServerLike; token: string |
 
     return (
         <section className={CARD} aria-labelledby="mod-bulk-h" data-testid="mod-bulk-ban">
-            <div className="flex items-center gap-2"><Users size={16} aria-hidden="true" /><h3 id="mod-bulk-h" className="text-sm font-semibold text-cl-text">Bulk ban</h3></div>
-            <p className="text-xs text-cl-faint">Ban up to 200 people in one go, for a raid. Members you cannot moderate (the owner, or an equal or higher role) are skipped.</p>
+            <div className="flex items-center gap-2"><Users size={16} aria-hidden="true" /><h3 id="mod-bulk-h" className="text-sm font-semibold text-cl-text">{t('Bulk ban')}</h3></div>
+            <p className="text-xs text-cl-faint">{t('Ban up to 200 people in one go, for a raid. Members you cannot moderate (the owner, or an equal or higher role) are skipped.')}</p>
             <div>
-                <span className="dlg-label">Members to ban</span>
+                <span className="dlg-label">{t('Members to ban')}</span>
                 <ClSelect<string>
-                    value="" ariaLabel="Add a member to ban" placeholder={members.length ? 'Find a member by name…' : 'Loading members…'} style={{ width: '100%' }}
-                    options={members.filter(m => !picked.includes(m.user_id)).map(m => ({ value: m.user_id, label: m.nickname || m.username || 'a member' }))}
-                    search={{ filter: (opts, q) => opts.filter(o => String(o.label).toLowerCase().includes(q.trim().toLowerCase())), placeholder: 'Find a member…' }}
+                    value="" ariaLabel={t('Add a member to ban')} placeholder={members.length ? t('Find a member by name…') : t('Loading members…')} style={{ width: '100%' }}
+                    options={members.filter(m => !picked.includes(m.user_id)).map(m => ({ value: m.user_id, label: m.nickname || m.username || t('a member') }))}
+                    search={{ filter: (opts, q) => opts.filter(o => String(o.label).toLowerCase().includes(q.trim().toLowerCase())), placeholder: t('Find a member…') }}
                     onChange={id => { if (id && !picked.includes(id)) { setPicked(p => [...p, id]); setResult(null); } }}
                 />
                 {picked.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 mt-2" aria-label="Members picked to ban" data-testid="bulk-picked">
+                    <div className="flex flex-wrap gap-1.5 mt-2" aria-label={t('Members picked to ban')} data-testid="bulk-picked">
                         {picked.map(id => (
                             <span key={id} className="mk-chip">
-                                <span className="mk-chip-label">{nameOf(id.toLowerCase()) ?? 'a member'}</span>
-                                <button type="button" className="mk-chip-btn" aria-label={`Remove ${nameOf(id.toLowerCase()) ?? 'this member'}`} onClick={() => setPicked(p => p.filter(x => x !== id))}><X size={12} /></button>
+                                <span className="mk-chip-label">{nameOf(id.toLowerCase()) ?? t('a member')}</span>
+                                <button type="button" className="mk-chip-btn" aria-label={t('Remove {value}', { value: nameOf(id.toLowerCase()) ?? 'this member' })} onClick={() => setPicked(p => p.filter(x => x !== id))}><X size={12} /></button>
                             </span>
                         ))}
                     </div>
                 )}
             </div>
             <div>
-                <button type="button" className="mk-link" aria-expanded={pasteOpen} onClick={() => setPasteOpen(o => !o)}>{pasteOpen ? 'Hide pasted user IDs' : 'Paste user IDs instead (people who already left, or a list from elsewhere)'}</button>
+                <button type="button" className="mk-link" aria-expanded={pasteOpen} onClick={() => setPasteOpen(o => !o)}>{(pasteOpen ? t('Hide pasted user IDs') : t('Paste user IDs instead (people who already left, or a list from elsewhere)'))}</button>
                 {pasteOpen && (
                     <>
                         <ClTextarea
-                            aria-label="User ids to ban"
-                            placeholder="One user ID per line (Copy user ID in a member's menu)"
+                            aria-label={t('User ids to ban')}
+                            placeholder={t('One user ID per line (Copy user ID in a member\'s menu)')}
                             value={text}
                             onChange={e => { setText(e.target.value); setResult(null); }}
                             style={{ width: '100%', height: 90, resize: 'vertical', fontFamily: 'var(--cl-font-mono)', marginTop: 6 }}
                         />
                         {(pastedOnly.ids.length > 0 || pastedOnly.invalid.length > 0) && (
                             <p className="text-xs text-cl-faint" aria-live="polite">
-                                {pastedOnly.ids.length} valid ID{pastedOnly.ids.length === 1 ? '' : 's'}
-                                {pastedOnly.invalid.length > 0 && <span className="text-cl-flash-text"> · {pastedOnly.invalid.length} not a user ID ({pastedOnly.invalid.slice(0, 2).join(', ')}{pastedOnly.invalid.length > 2 ? '…' : ''}) will be ignored</span>}
+                                {t('{count, plural, one {# valid ID} other {# valid IDs}}', { count: pastedOnly.ids.length })}
+                                {pastedOnly.invalid.length > 0 && <span className="text-cl-flash-text"> {' '}{(pastedOnly.invalid.length > 2 ? t('· {count} not a user ID ({invalid}…) will be ignored', { count: pastedOnly.invalid.length, invalid: pastedOnly.invalid.slice(0, 2).join(', ') }) : t('· {count} not a user ID ({invalid}) will be ignored', { count: pastedOnly.invalid.length, invalid: pastedOnly.invalid.slice(0, 2).join(', ') }))}</span>}
                             </p>
                         )}
                     </>
                 )}
             </div>
-            {parsed.overLimit && <p className="text-xs text-cl-flash-text">Only the first 200 will be banned.</p>}
+            {parsed.overLimit && <p className="text-xs text-cl-flash-text">{t('Only the first 200 will be banned.')}</p>}
             <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                    <label className="dlg-label" htmlFor="bulk-reason">Reason <small>Optional · {reason.length}/{MOD_REASON_MAX}</small></label>
-                    <ClInput id="bulk-reason" value={reason} maxLength={MOD_REASON_MAX} onChange={e => setReason(e.target.value)} placeholder="Shown in the audit log" style={{ width: '100%' }} />
+                    <label className="dlg-label" htmlFor="bulk-reason">{t('Reason')}{' '}<small>{t('Optional · {count}/{MOD_REASON_MAX}', { count: reason.length, MOD_REASON_MAX })}</small></label>
+                    <ClInput id="bulk-reason" value={reason} maxLength={MOD_REASON_MAX} onChange={e => setReason(e.target.value)} placeholder={t('Shown in the audit log')} style={{ width: '100%' }} />
                 </div>
                 <div>
-                    <span className="dlg-label">Ban length</span>
-                    <ClSelect<string> value={durationId} onChange={setDurationId} options={DURATION_OPTIONS} ariaLabel="Ban length" style={{ width: '100%' }} />
+                    <span className="dlg-label">{t('Ban length')}</span>
+                    <ClSelect<string> value={durationId} onChange={setDurationId} options={DURATION_OPTIONS} ariaLabel={t('Ban length')} style={{ width: '100%' }} />
                     {isCustom && (
                         <div className="mact-custom">
-                            <ClInput aria-label="Custom ban length" inputMode="numeric" value={customAmount} error={!!customError} onChange={e => setCustomAmount(e.target.value)} style={{ width: 90 }} />
-                            <ClSelect<DurationUnit> value={customUnit} onChange={setCustomUnit} options={UNIT_OPTIONS} ariaLabel="Unit" style={{ width: 130 }} />
+                            <ClInput aria-label={t('Custom ban length')} inputMode="numeric" value={customAmount} error={!!customError} onChange={e => setCustomAmount(e.target.value)} style={{ width: 90 }} />
+                            <ClSelect<DurationUnit> value={customUnit} onChange={setCustomUnit} options={UNIT_OPTIONS} ariaLabel={t('Unit')} style={{ width: 130 }} />
                         </div>
                     )}
                     {customError && <div className="dlg-field-error" role="alert">{customError}</div>}
                 </div>
                 <div>
-                    <span className="dlg-label">Delete their messages</span>
-                    <ClSelect<string> value={cleanupId} onChange={setCleanupId} options={CLEANUP_SELECT} ariaLabel="Delete their messages" style={{ width: '100%' }} />
+                    <span className="dlg-label">{t('Delete their messages')}</span>
+                    <ClSelect<string> value={cleanupId} onChange={setCleanupId} options={CLEANUP_SELECT} ariaLabel={t('Delete their messages')} style={{ width: '100%' }} />
                 </div>
             </div>
             <div className="flex items-center gap-3">
                 <ClButton variant="danger" size="sm" disabled={!canSubmit} onClick={() => setConfirming(true)}>
-                    <ShieldAlert size={14} style={{ marginRight: 6 }} />Ban {parsed.ids.length || ''} member{parsed.ids.length === 1 ? '' : 's'}…
-                </ClButton>
+                    <ShieldAlert size={14} style={{ marginRight: 6 }} />{t('{count, plural, =0 {Ban members…} one {Ban # member…} other {Ban # members…}}', { count: parsed.ids.length })}</ClButton>
                 {result && (
                     <span className="text-xs text-cl-faint" role="status">
-                        {result.banned} of {result.total} banned{result.refused > 0 ? `, ${result.refused} skipped (not permitted)` : ''}.
-                    </span>
+                        {(result.refused > 0 ? t('{banned} of {total} banned, {refused} skipped (not permitted).', { banned: result.banned, total: result.total, refused: result.refused }) : t('{banned} of {total} banned.', { banned: result.banned, total: result.total }))}</span>
                 )}
             </div>
             <ClConfirm
@@ -350,10 +346,10 @@ function BulkBanSection({ server, token }: { server: ServerLike; token: string |
                 onConfirm={() => void run()}
                 danger
                 loading={busy}
-                title={`Ban ${parsed.ids.length} member${parsed.ids.length === 1 ? '' : 's'} from ${server.name}?`}
-                message="They are removed right away and cannot rejoin until the ban ends. This is logged in the audit log as one bulk ban."
-                confirmLabel={`Ban ${parsed.ids.length}`}
-                hint="Undo in Settings → Bans"
+                title={t('{count, plural, one {Ban # member from {serverName}?} other {Ban # members from {serverName}?}}', { serverName: server.name, count: parsed.ids.length })}
+                message={t('They are removed right away and cannot rejoin until the ban ends. This is logged in the audit log as one bulk ban.')}
+                confirmLabel={t('Ban {count}', { count: parsed.ids.length })}
+                hint={t('Undo in Settings → Bans')}
             />
         </section>
     );
@@ -388,11 +384,11 @@ function PurgeSection({ server, token }: { server: ServerLike; token: string | n
 
     const parsed = parsePurgeCount(count);
     const channelOptions: ClSelectOption<string>[] = [
-        { value: '', label: channels.length ? 'Choose a channel…' : 'No text channels' },
+        { value: '', label: channels.length ? t('Choose a channel…') : t('No text channels') },
         ...channels.map(c => ({ value: c.channel_id, label: `#${c.name}` })),
     ];
     const memberOptions: ClSelectOption<string>[] = [
-        { value: '', label: 'Anyone' },
+        { value: '', label: t('Anyone') },
         ...members.map(m => ({ value: m.user_id, label: m.nickname || m.username || m.user_id.slice(0, 8) })),
     ];
     const channelName = channels.find(c => c.channel_id === channelId)?.name ?? '';
@@ -406,47 +402,46 @@ function PurgeSection({ server, token }: { server: ServerLike; token: string | n
             const res = await axios.post(apiUrl`/servers/${server.server_id}/channels/${channelId}/purge`, buildPurgeBody(parsed.count, fromId || null), { headers: { Authorization: `Bearer ${token}` } });
             const n = typeof res.data?.deleted === 'number' ? res.data.deleted : 0;
             setDone(n);
-            toast.push({ kind: 'success', message: `${n} message${n === 1 ? '' : 's'} deleted` });
+            toast.push({ kind: 'success', message: t('{n, plural, one {# message deleted} other {# messages deleted}}', { n }) });
         } catch (e) {
             const status = (e as { response?: { status?: number } })?.response?.status;
-            toast.push({ kind: 'error', message: status === 429 ? 'Slow down: bulk actions are limited to 2 a minute.' : errMessage(e, 'Purge failed.') });
+            toast.push({ kind: 'error', message: status === 429 ? t('Slow down: bulk actions are limited to 2 a minute.') : errMessage(e, 'Purge failed.') });
         } finally { setBusy(false); setConfirming(false); }
     };
 
     return (
         <section className={CARD} aria-labelledby="mod-purge-h" data-testid="mod-purge">
-            <div className="flex items-center gap-2"><Trash2 size={16} aria-hidden="true" /><h3 id="mod-purge-h" className="text-sm font-semibold text-cl-text">Purge messages</h3></div>
-            <p className="text-xs text-cl-faint">Delete the latest messages in a channel for everyone. Needs Manage Messages in that channel. Cannot be undone.</p>
+            <div className="flex items-center gap-2"><Trash2 size={16} aria-hidden="true" /><h3 id="mod-purge-h" className="text-sm font-semibold text-cl-text">{t('Purge messages')}</h3></div>
+            <p className="text-xs text-cl-faint">{t('Delete the latest messages in a channel for everyone. Needs Manage Messages in that channel. Cannot be undone.')}</p>
             <div className="grid gap-3 sm:grid-cols-3">
                 <div>
-                    <span className="dlg-label">Channel</span>
-                    <ClSelect<string> value={channelId} onChange={v => { setChannelId(v); setDone(null); }} options={channelOptions} ariaLabel="Channel to purge" style={{ width: '100%' }} />
+                    <span className="dlg-label">{t('Channel')}</span>
+                    <ClSelect<string> value={channelId} onChange={v => { setChannelId(v); setDone(null); }} options={channelOptions} ariaLabel={t('Channel to purge')} style={{ width: '100%' }} />
                 </div>
                 <div>
-                    <span className="dlg-label">How many (max 500)</span>
-                    <ClInput aria-label="Number of messages" inputMode="numeric" value={count} error={!parsed.ok} onChange={e => { setCount(e.target.value); setDone(null); }} style={{ width: '100%' }} />
+                    <span className="dlg-label">{t('How many (max 500)')}</span>
+                    <ClInput aria-label={t('Number of messages')} inputMode="numeric" value={count} error={!parsed.ok} onChange={e => { setCount(e.target.value); setDone(null); }} style={{ width: '100%' }} />
                     {!parsed.ok && <div className="dlg-field-error" role="alert">{parsed.error}</div>}
                 </div>
                 <div>
-                    <span className="dlg-label">Only from</span>
+                    <span className="dlg-label">{t('Only from')}</span>
                     <ClSelect<string>
                         value={fromId}
                         onChange={setFromId}
                         options={memberOptions}
-                        ariaLabel="Only messages from"
+                        ariaLabel={t('Only messages from')}
                         style={{ width: '100%' }}
                         search={{
                             filter: (opts, q) => opts.filter(o => String(o.label).toLowerCase().includes(q.toLowerCase())),
-                            placeholder: 'Find a member…',
+                            placeholder: t('Find a member…'),
                         }}
                     />
                 </div>
             </div>
             <div className="flex items-center gap-3">
                 <ClButton variant="danger" size="sm" disabled={!canSubmit} onClick={() => setConfirming(true)}>
-                    <Trash2 size={14} style={{ marginRight: 6 }} />Purge…
-                </ClButton>
-                {done !== null && <span className="text-xs text-cl-faint" role="status">{done} message{done === 1 ? '' : 's'} deleted.</span>}
+                    <Trash2 size={14} style={{ marginRight: 6 }} />{t('Purge…')}</ClButton>
+                {done !== null && <span className="text-xs text-cl-faint" role="status">{t('{done, plural, one {# message deleted.} other {# messages deleted.}}', { done })}</span>}
             </div>
             <ClConfirm
                 open={confirming}
@@ -454,9 +449,9 @@ function PurgeSection({ server, token }: { server: ServerLike; token: string | n
                 onConfirm={() => void run()}
                 danger
                 loading={busy}
-                title={`Delete the last ${parsed.ok ? parsed.count : ''} messages in #${channelName}?`}
-                message={`${fromId ? `Only ${memberName}'s messages. ` : ''}They are removed for everyone and cannot be recovered. Anyone who already read them keeps what they saw.`}
-                confirmLabel="Delete messages"
+                title={t('Delete the last {value} messages in #{channelName}?', { value: parsed.ok ? parsed.count : '', channelName })}
+                message={(fromId ? tx('Only {memberName}\'s messages. They are removed for everyone and cannot be recovered. Anyone who already read them keeps what they saw.', { memberName }) : t('They are removed for everyone and cannot be recovered. Anyone who already read them keeps what they saw.'))}
+                confirmLabel={t('Delete messages')}
             />
         </section>
     );
@@ -489,14 +484,14 @@ function QuickLockdown({ server, token }: { server: ServerLike; token: string | 
     }, [server.server_id]);
     if (active === null) return null; // an old server without safety: no button rather than a broken one
     return (
-        <section className={`${CARD} flex items-center gap-3`} aria-label="Lockdown" data-testid="mod-quick-lockdown">
+        <section className={`${CARD} flex items-center gap-3`} aria-label={t('Lockdown')} data-testid="mod-quick-lockdown">
             <div className="flex-1 min-w-0">
-                <h3 className="text-sm font-semibold text-cl-text">{active ? 'This server is in lockdown' : 'Raid? Lock the server down'}</h3>
-                <p className="text-xs text-cl-faint">{active ? 'New joins wait, invites are paused. Ending it puts everything back.' : 'Pauses invites, holds new joins for approval and slows chat. One click, and you can end it any time.'}</p>
+                <h3 className="text-sm font-semibold text-cl-text">{(active ? t('This server is in lockdown') : t('Raid? Lock the server down'))}</h3>
+                <p className="text-xs text-cl-faint">{(active ? t('New joins wait, invites are paused. Ending it puts everything back.') : t('Pauses invites, holds new joins for approval and slows chat. One click, and you can end it any time.'))}</p>
             </div>
             {active
-                ? <ClButton size="sm" onClick={() => setEnd(true)}>End lockdown</ClButton>
-                : <ClButton size="sm" variant="danger" onClick={() => setStart(true)}>Lockdown…</ClButton>}
+                ? <ClButton size="sm" onClick={() => setEnd(true)}>{t('End lockdown')}</ClButton>
+                : <ClButton size="sm" variant="danger" onClick={() => setStart(true)}>{t('Lockdown…')}</ClButton>}
             <StartLockdownDialog open={start} onClose={() => setStart(false)} serverId={server.server_id} serverName={server.name} token={token} onChanged={() => void load()} />
             <EndLockdownDialog open={end} onClose={() => setEnd(false)} serverId={server.server_id} token={token} onChanged={() => void load()} />
         </section>
@@ -504,7 +499,7 @@ function QuickLockdown({ server, token }: { server: ServerLike; token: string | 
 }
 
 type ModTab = 'cases' | 'tools';
-const MOD_TABS: Array<{ value: ModTab; label: string }> = [{ value: 'cases', label: 'Cases' }, { value: 'tools', label: 'Reports & tools' }];
+const MOD_TABS: Array<{ value: ModTab; label: string }> = [{ value: 'cases', get label() { return t('Cases'); } }, { value: 'tools', get label() { return t('Reports & tools'); } }];
 
 export function ServerModerationTab({ server, token, myPermissions, isOwner, initialCaseNumber = null, initialTab, headerActions }: {
     server: ServerLike; token: string | null; myPermissions: bigint; isOwner: boolean;
@@ -521,7 +516,7 @@ export function ServerModerationTab({ server, token, myPermissions, isOwner, ini
 
     return (
         <div className="space-y-4">
-            <PageHeader title="Moderation" subtitle="Cases are the record of every warning, timeout, kick and ban. Reports and the bulk tools are one tab over." actions={headerActions} />
+            <PageHeader title={t('Moderation')} subtitle={t('Cases are the record of every warning, timeout, kick and ban. Reports and the bulk tools are one tab over.')} actions={headerActions} />
             <ClSegment<ModTab> options={MOD_TABS} value={tab} onChange={setTab} />
             {tab === 'cases' ? (
                 <CasesTab serverId={server.server_id} token={token} myPermissions={myPermissions} isOwner={isOwner} initialCaseNumber={initialCaseNumber} />

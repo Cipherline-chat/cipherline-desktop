@@ -48,6 +48,7 @@ import type { VoiceSettings } from '../hooks/useVoiceSettings';
 import { clampVolumePercent } from './volumeLimits';
 import { isNoiseSuppressionMode } from './nsLatency';
 import { findStoredDevice, type DeviceHint } from './deviceResolve';
+import { t } from '../i18n';
 
 export type AudioDeviceKind = 'input' | 'output';
 
@@ -440,15 +441,15 @@ export function connectedProfileKeys(profiles: DeviceProfiles, raw: readonly Med
 
 /** "Used just now" / "Used 12 min ago" / "Used 3 h ago" / "Used yesterday" / "Used 4 days ago" / "Used Sep 12". */
 export function lastUsedText(at: number, now: number): string {
-    if (!at) return 'Not used yet';
+    if (!at) return t('Not used yet');
     const s = Math.max(0, now - at) / 1000;
-    if (s < 90) return 'Used just now';
-    if (s < 3600) return `Used ${Math.round(s / 60)} min ago`;
-    if (s < 86400) return `Used ${Math.round(s / 3600)} h ago`;
+    if (s < 90) return t('Used just now');
+    if (s < 3600) return t('Used {round} min ago', { round: Math.round(s / 60) });
+    if (s < 86400) return t('Used {round} h ago', { round: Math.round(s / 3600) });
     const days = Math.floor(s / 86400);
-    if (days === 1) return 'Used yesterday';
-    if (days < 14) return `Used ${days} days ago`;
-    return `Used ${new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+    if (days === 1) return t('Used yesterday');
+    if (days < 14) return t('Used {days} days ago', { days });
+    return t('Used {localeDateString}', { localeDateString: new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) });
 }
 
 /** Split a settings partial into the direction(s) whose profile it touches. */

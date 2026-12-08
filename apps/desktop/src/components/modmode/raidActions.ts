@@ -3,6 +3,7 @@ import { apiUrl } from '../../utils/apiPath';
 import { buildBanBody, buildKickBody, BULK_BAN_MAX, type ModOptions } from '../../utils/moderationOptions';
 import { deleteChannelMessage, type DeleteDeps } from '../modinbox/deleteChannelMessage';
 import { batches } from './raidSignals';
+import * as i18n from '../../i18n';
 
 /**
  * Raid clean-up actions. Every one is an EXISTING moderation route, called as-is, so the server enforces the same
@@ -155,9 +156,9 @@ export async function deleteSeenMessages(targets: ReadonlyArray<{ channelId: str
 
 /** What "Delete messages" offers: the server's clean-up windows (apps/api BAN_CLEANUP_WINDOWS_SECONDS). */
 export const DELETE_WINDOWS: ReadonlyArray<{ id: string; label: string; span: string; seconds: number }> = [
-    { id: '1h', label: 'Last hour', span: 'the last hour', seconds: 3600 },
-    { id: '1d', label: 'Last 24 hours', span: 'the last 24 hours', seconds: 86400 },
-    { id: '7d', label: 'Last 7 days', span: 'the last 7 days', seconds: 7 * 86400 },
+    { id: '1h', get label() { return i18n.t('Last hour'); }, span: 'the last hour', seconds: 3600 },
+    { id: '1d', get label() { return i18n.t('Last 24 hours'); }, span: 'the last 24 hours', seconds: 86400 },
+    { id: '7d', get label() { return i18n.t('Last 7 days'); }, span: 'the last 7 days', seconds: 7 * 86400 },
 ];
 export const spanOf = (seconds: number): string => DELETE_WINDOWS.find(w => w.seconds === seconds)?.span ?? 'that time';
 
@@ -197,10 +198,10 @@ export function voiceMute(serverId: string, token: string, userId: string, roomN
 }
 
 export const banDurations: Array<{ id: string; label: string; seconds: number | undefined }> = [
-    { id: 'perm', label: 'Permanent', seconds: undefined },
-    { id: '1h', label: '1 hour', seconds: 3600 },
-    { id: '1d', label: '1 day', seconds: 86400 },
-    { id: '7d', label: '7 days', seconds: 7 * 86400 },
+    { id: 'perm', get label() { return i18n.t('Permanent'); }, seconds: undefined },
+    { id: '1h', get label() { return i18n.t('1 hour'); }, seconds: 3600 },
+    { id: '1d', get label() { return i18n.t('1 day'); }, seconds: 86400 },
+    { id: '7d', get label() { return i18n.t('7 days'); }, seconds: 7 * 86400 },
 ];
 
 /** "Also delete their recent messages" = the server's 24 h clean-up window. */

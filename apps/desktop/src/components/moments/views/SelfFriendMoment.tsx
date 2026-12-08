@@ -1,6 +1,7 @@
 import React from 'react';
 import { Keys } from '../../mascot/Keys';
 import '../../../styles/moment-self-friend.css';
+import { t } from '../../../i18n';
 
 /**
  * "You played yourself." — Add Friend with your own tag.
@@ -41,13 +42,13 @@ export const SelfFriendMoment: React.FC = () => (
                                     </div>
                                     <div className="mo-sf-letter">
                                         <div className="mo-sf-panel mo-sf-panel-bottom">
-                                            <div className="mo-sf-row"><span>To:</span> <b>you</b></div>
+                                            <div className="mo-sf-row"><span>{t('To:')}</span> <b>{t('you')}</b></div>
                                         </div>
                                         {/* After the bottom panel in the DOM: folded, it lies on top. */}
                                         <div className="mo-sf-panel mo-sf-panel-top">
                                             <div className="mo-sf-face mo-sf-face-front">
-                                                <div className="mo-sf-kicker">Friend request</div>
-                                                <div className="mo-sf-row"><span>From:</span> <b>you</b></div>
+                                                <div className="mo-sf-kicker">{t('Friend request')}</div>
+                                                <div className="mo-sf-row"><span>{t('From:')}</span> <b>{t('you')}</b></div>
                                             </div>
                                             <div className="mo-sf-face mo-sf-face-back" />
                                         </div>
@@ -76,7 +77,7 @@ export const SelfFriendMoment: React.FC = () => (
                     </div>
                 </div>
             </div>
-            <div className="mo-sf-stamp mo-punch" data-read>You played yourself.</div>
+            <div className="mo-sf-stamp mo-punch" data-read>{t('You played yourself.')}</div>
         </div>
     </div>
 );

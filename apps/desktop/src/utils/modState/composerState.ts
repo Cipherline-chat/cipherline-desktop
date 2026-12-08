@@ -34,8 +34,11 @@ export interface ComposerStateInput {
      * channel: the server's own test). `until` null = until a moderator ends it.
      */
     lockdownStaffOnly?: { until: number | null } | null;
-    /** The channel was paused by a moderator (`GET channels/:cid/lock`). `until` null = until a moderator reopens it. */
-    channelLock?: { until: number | null; note: string | null; by?: LockBy } | null;
+    /**
+     * The channel was paused by a moderator (`GET channels/:cid/lock`). `until` null = until a moderator reopens it. `lockdown` = the
+     * server lockdown holds it, which pauses every chat channel at once (so the bar must not say other channels are open).
+     */
+    channelLock?: { until: number | null; note: string | null; by?: LockBy; lockdown?: boolean } | null;
     /** A pre-send rule stops the current draft (the note text), or null. */
     blockedNote?: string | null;
     /** Milliseconds until slowmode lets me send again (0 = now). */
@@ -52,7 +55,7 @@ export type ComposerState =
     | { kind: 'hold'; hold: 'hold' | 'quarantine'; until: number | null }
     | { kind: 'timeout'; until: number; reasonPublic: string | null; caseNumber: number | null; appealable: boolean }
     | { kind: 'lockdown'; until: number | null }
-    | { kind: 'paused'; until: number | null; note: string | null; by?: LockBy }
+    | { kind: 'paused'; until: number | null; note: string | null; by?: LockBy; lockdown?: true }
     | { kind: 'live'; hint: null | { kind: 'blocked'; text: string } | { kind: 'slowmode'; leftMs: number } };
 
 export function resolveComposerState(i: ComposerStateInput): ComposerState {
@@ -73,7 +76,10 @@ export function resolveComposerState(i: ComposerStateInput): ComposerState {
     if (ld && (ld.until === null || ld.until > i.now)) return { kind: 'lockdown', until: ld.until };
 
     const lock = i.channelLock;
-    if (lock && (lock.until === null || lock.until > i.now)) return { kind: 'paused', until: lock.until, note: lock.note, ...(lock.by ? { by: lock.by } : {}) };
+    if (lock && (lock.until === null || lock.until > i.now)) {
+        if (lock.lockdown) return { kind: 'paused', until: lock.until, note: null, lockdown: true };
+        return { kind: 'paused', until: lock.until, note: lock.note, ...(lock.by ? { by: lock.by } : {}) };
+    }
 
     if (i.blockedNote) return { kind: 'live', hint: { kind: 'blocked', text: i.blockedNote } };
     if ((i.slowmodeLeftMs ?? 0) > 0) return { kind: 'live', hint: { kind: 'slowmode', leftMs: i.slowmodeLeftMs as number } };

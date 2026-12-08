@@ -70,6 +70,27 @@ export const SHARED_ASSET_THRESHOLD = 0.6;
 export const LABEL_EXPLICIT_THRESHOLD = 0.45;
 export const LABEL_SUGGESTIVE_THRESHOLD = 0.7;
 
+/**
+ * SECOND LOOK (2026-12-07). The model is unstable on some harmless pictures: a GIF of a black-and-white cat standing up scored Porn+Hentai
+ * anywhere from 0.07 to 0.65 depending only on how it was cropped or which way it faced, so it was labelled. A borderline hit
+ * (LABEL_EXPLICIT_THRESHOLD <= Porn+Hentai < SECOND_LOOK_BELOW) is therefore scored once more MIRRORED, and the two are averaged. A mirrored
+ * picture shows exactly the same thing, so this cancels model noise without moving any bar. Confident hits (>= SECOND_LOOK_BELOW) and
+ * everything under the explicit bar (including 'suggestive' by Sexy alone) are left exactly as the first look scored them.
+ */
+export const SECOND_LOOK_BELOW = 0.8;
+
+export function needsSecondLook(scores: ExplicitScores): boolean {
+    const mass = scores.Porn + scores.Hentai;
+    return mass >= LABEL_EXPLICIT_THRESHOLD && mass < SECOND_LOOK_BELOW;
+}
+
+/** Class-by-class mean of the two looks. */
+export function averageScores(a: ExplicitScores, b: ExplicitScores): ExplicitScores {
+    const out = {} as ExplicitScores;
+    for (const name of NSFW_CLASS_NAMES) out[name] = (a[name] + b[name]) / 2;
+    return out;
+}
+
 export type BlurLevel = 'standard' | 'strict';
 
 /** Mass the level counts as "explicit". Pure; takes already-normalised scores. */

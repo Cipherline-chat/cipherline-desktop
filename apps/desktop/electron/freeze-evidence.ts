@@ -296,6 +296,14 @@ export function parseFreezeRecord(text: unknown): FreezeRecord | null {
     };
 }
 
+/**
+ * Main stalled only after a quit was asked for, with the renderer responsive and nothing live
+ * (no call, share or camera): the app was shutting down slowly, not frozen under the user.
+ */
+export function isSlowQuitRecord(r: FreezeRecord): boolean {
+    return r.quit_requested && r.main_stalled_ms > 0 && r.renderer_unresponsive_ms === 0 && FREEZE_FLAG_NAMES.every(k => r.flags[k] !== true);
+}
+
 /** `kill` reason carried in CrashInfoLike.reason: the UI says "stopped responding". */
 export const HUNG_EXIT_REASON = 'hung-exit';
 

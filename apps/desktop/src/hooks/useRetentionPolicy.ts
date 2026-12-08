@@ -1,6 +1,7 @@
 import secureLocalStore from '../utils/secureLocalStore';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { STORAGE_POLICY_CHANGED_EVENT } from '../utils/deviceStorageSetup';
+import { t } from '../i18n';
 
 export type AttachmentRetention = 'never' | '1y' | '6mo' | '3mo' | '1mo' | '1wk' | '24h';
 export type MessageRetention    = 'never' | '1y' | '6mo' | '3mo' | '1mo' | '1wk';
@@ -129,22 +130,22 @@ export function messageRetentionMs(r: MessageRetention): number {
 }
 
 export const ATTACHMENT_RETENTION_LABELS: Record<AttachmentRetention, string> = {
-    'never': 'Forever',
-    '1y':    '1 year',
-    '6mo':   '6 months',
-    '3mo':   '3 months',
-    '1mo':   '1 month',
-    '1wk':   '1 week',
-    '24h':   '24 hours',
+    get 'never'() { return t('Forever'); },
+    get '1y'() { return t('1 year'); },
+    get '6mo'() { return t('6 months'); },
+    get '3mo'() { return t('3 months'); },
+    get '1mo'() { return t('1 month'); },
+    get '1wk'() { return t('1 week'); },
+    get '24h'() { return t('24 hours'); },
 };
 
 export const MESSAGE_RETENTION_LABELS: Record<MessageRetention, string> = {
-    'never': 'Forever',
-    '1y':    '1 year',
-    '6mo':   '6 months',
-    '3mo':   '3 months',
-    '1mo':   '1 month',
-    '1wk':   '1 week',
+    get 'never'() { return t('Forever'); },
+    get '1y'() { return t('1 year'); },
+    get '6mo'() { return t('6 months'); },
+    get '3mo'() { return t('3 months'); },
+    get '1mo'() { return t('1 month'); },
+    get '1wk'() { return t('1 week'); },
 };
 
 function storageKey(userId: string | null | undefined): string | null {

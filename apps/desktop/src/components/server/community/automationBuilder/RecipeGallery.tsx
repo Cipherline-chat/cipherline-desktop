@@ -8,22 +8,23 @@ import { RECIPES, recipeDefaults, recipeDoc, recipeInUse, recipeProblem, recipeR
 import { RUNS_ON_SERVER, STATUS_WORD, channelsOfKind, mapAutomationError, statusOf, unitWord, type AutomationRowView, type SimulateResult } from '../automationsModel';
 import { SimulatePanel } from './SimulatePanel';
 import type { BuilderCtx, SaveResult, SimState } from './types';
+import { t, tDynamic } from '../../../../i18n';
 
 const NONE = '';
 /** 0 -> "12 AM (midnight)", 13 -> "1 PM". */
-const hourLabel = (h: number): string => (h === 0 ? '12 AM (midnight)' : h === 12 ? '12 PM (noon)' : h < 12 ? `${h} AM` : `${h - 12} PM`);
+const hourLabel = (h: number): string => (h === 0 ? t('12 AM (midnight)') : h === 12 ? t('12 PM (noon)') : h < 12 ? t('{h} AM', { h }) : t('{count} PM', { count: h - 12 }));
 
 const NeedField: React.FC<{ recipe: Recipe; need: RecipeNeed; value: string; ctx: BuilderCtx; onChange: (v: string) => void }> = ({ recipe, need, value, ctx, onChange }) => {
-    const label = `${need.label} for ${recipe.title}`;
-    const wrap = (control: React.ReactNode) => <label className="mab-need"><span className="mab-flabel">{need.label}{need.optional ? ' (optional)' : ''}</span>{control}{need.hint && <span className="mcm-hint">{need.hint}</span>}</label>;
+    const label = t('{needLabel} for {recipeTitle}', { needLabel: need.label, recipeTitle: recipe.title });
+    const wrap = (control: React.ReactNode) => <label className="mab-need"><span className="mab-flabel">{(need.optional ? t('{needLabel} (optional)', { needLabel: need.label }) : t('{needLabel}', { needLabel: need.label }))}</span>{control}{need.hint && <span className="mcm-hint">{need.hint}</span>}</label>;
     if (need.kind === 'role') {
         const list = recipeRoleChoices(need, ctx.grantable, ctx.anyRole).map(r => ({ value: r.role_id, label: r.name }));
-        return <div className="mab-need"><span className="mab-flabel">{need.label}</span><ClSelect<string> ariaLabel={label} className="mcm-pick" placeholder="Pick a role" value={value} options={list} onChange={onChange} />{need.hint && <span className="mcm-hint">{need.hint}</span>}</div>;
+        return <div className="mab-need"><span className="mab-flabel">{need.label}</span><ClSelect<string> ariaLabel={label} className="mcm-pick" placeholder={t('Pick a role')} value={value} options={list} onChange={onChange} />{need.hint && <span className="mcm-hint">{need.hint}</span>}</div>;
     }
     if (need.kind === 'channel') {
         const list = channelsOfKind(ctx.channels, need.channelKind === 'voice' ? 'voice' : 'text').map(c => ({ value: c.channel_id, label: c.name }));
-        const options = need.optional ? [{ value: NONE, label: 'Any voice channel' }, ...list] : list;
-        return <div className="mab-need"><span className="mab-flabel">{need.label}{need.optional ? ' (optional)' : ''}</span><ClSelect<string> ariaLabel={label} className="mcm-pick" placeholder="Pick a channel" value={value} options={options} onChange={onChange} />{need.hint && <span className="mcm-hint">{need.hint}</span>}</div>;
+        const options = need.optional ? [{ value: NONE, label: t('Any voice channel') }, ...list] : list;
+        return <div className="mab-need"><span className="mab-flabel">{(need.optional ? t('{needLabel} (optional)', { needLabel: need.label }) : t('{needLabel}', { needLabel: need.label }))}</span><ClSelect<string> ariaLabel={label} className="mcm-pick" placeholder={t('Pick a channel')} value={value} options={options} onChange={onChange} />{need.hint && <span className="mcm-hint">{need.hint}</span>}</div>;
     }
     if (need.kind === 'number' && need.key === 'hour') {
         const hours = Array.from({ length: 24 }, (_, h) => ({ value: String(h), label: hourLabel(h) }));
@@ -76,25 +77,25 @@ const RecipeCard: React.FC<{
             </div>
             <h3 className="mcm-card-title" title={recipe.title}>{recipe.title}</h3>
             <p className="mcm-card-body" title={recipe.blurb}>{recipe.blurb}</p>
-            <p className="mcm-runs"><Cloud size={13} aria-hidden="true" /> {RUNS_ON_SERVER}</p>
+            <p className="mcm-runs"><Cloud size={13} aria-hidden="true" /> {tDynamic(RUNS_ON_SERVER)}</p>
             {!have && expanded && recipe.needs.map(n => <NeedField key={n.key} recipe={recipe} need={n} ctx={ctx} value={answers[n.key] ?? ''} onChange={v => set(n.key, v)} />)}
-            {!have && expanded && recipe.needs.some(n => n.kind === 'role' && n.scope !== 'any') && ctx.grantable.length === 0 && <p className="mcm-hint">No role can be handed out automatically yet. Roles with powerful permissions are never offered.</p>}
+            {!have && expanded && recipe.needs.some(n => n.kind === 'role' && n.scope !== 'any') && ctx.grantable.length === 0 && <p className="mcm-hint">{t('No role can be handed out automatically yet. Roles with powerful permissions are never offered.')}</p>}
             {err && <p className="mcm-err" role="alert">{err}</p>}
             {!have && expanded && <SimulatePanel state={sim} fallbackTz={answers.tz} testId={`mab-sim-${recipe.id}`} />}
             <div className="mcm-card-foot">
                 {have ? (
-                    <><span className="mcm-hint mcm-needs mcm-added">Added</span><ClButton size="sm" variant="ghost" onClick={onSeeYours}>See it in Yours</ClButton></>
+                    <><span className="mcm-hint mcm-needs mcm-added">{t('Added')}</span><ClButton size="sm" variant="ghost" onClick={onSeeYours}>{t('See it in Yours')}</ClButton></>
                 ) : !expanded ? (
-                    <><span className="mcm-hint mcm-needs">{recipe.needs.length === 0 ? 'Ready to turn on' : recipe.needs.length === 1 ? '1 question to answer' : `${recipe.needs.length} questions to answer`}</span>
-                        <ClButton size="sm" variant="ghost" aria-expanded={false} onClick={() => onOpen(true)}>Set up</ClButton></>
+                    <><span className="mcm-hint mcm-needs">{recipe.needs.length === 0 ? t('Ready to turn on') : t('{count, plural, one {1 question to answer} other {# questions to answer}}', { count: recipe.needs.length })}</span>
+                        <ClButton size="sm" variant="ghost" aria-expanded={false} onClick={() => onOpen(true)}>{t('Set up')}</ClButton></>
                 ) : (
                     <>
-                        <button type="button" className="mk-link mcm-close" onClick={() => onOpen(false)}>Close</button>
+                        <button type="button" className="mk-link mcm-close" onClick={() => onOpen(false)}>{t('Close')}</button>
                         <span className="mab-card-links">
-                            <button type="button" className="mk-link" disabled={sim.phase === 'busy' || busyAny} onClick={() => void check()}><Play size={12} aria-hidden="true" /> {sim.phase === 'busy' ? 'Checking' : 'Check first'}</button>
-                            <button type="button" className="mk-link" disabled={busyAny || atCap} onClick={() => void add('test')}>{busy === 'test' ? 'Adding' : 'Add as Test only'}</button>
+                            <button type="button" className="mk-link" disabled={sim.phase === 'busy' || busyAny} onClick={() => void check()}><Play size={12} aria-hidden="true" /> {(sim.phase === 'busy' ? t('Checking') : t('Check first'))}</button>
+                            <button type="button" className="mk-link" disabled={busyAny || atCap} onClick={() => void add('test')}>{(busy === 'test' ? t('Adding') : t('Add as Test only'))}</button>
                         </span>
-                        <ClButton size="sm" variant="primary" loading={busy === 'on'} disabled={busyAny || atCap} onClick={() => void add('on')}>Turn on</ClButton>
+                        <ClButton size="sm" variant="primary" loading={busy === 'on'} disabled={busyAny || atCap} onClick={() => void add('on')}>{t('Turn on')}</ClButton>
                     </>
                 )}
             </div>
@@ -113,17 +114,17 @@ export const RecipeGallery: React.FC<{
     const guarded = async (doc: AutomationDoc, recipe: Recipe, mode: 'on' | 'test') => { setPending(true); try { return await onAdd(doc, recipe, mode); } finally { setPending(false); } };
     return (
         <>
-            <ul className="mcm-grid" aria-label="Recipes" data-testid="mcm-recipes">
+            <ul className="mcm-grid" aria-label={t('Recipes')} data-testid="mcm-recipes">
                 {RECIPES.map(r => <RecipeCard key={r.id} recipe={r} have={recipeInUse(r.id, rows)} ctx={ctx} atCap={atCap} busyAny={pending} onAdd={guarded} onSimulate={onSimulate} onSeeYours={onSeeYours}
                     open={openId === r.id} onOpen={o => setOpenId(o ? r.id : null)} />)}
             </ul>
-            <section className="mab-adv" aria-label="Build your own" data-testid="mab-advanced">
+            <section className="mab-adv" aria-label={t('Build your own')} data-testid="mab-advanced">
                 <span className="mcm-ico" aria-hidden="true"><Wrench size={16} /></span>
                 <div className="mab-adv-text">
-                    <strong>Build your own</strong>
-                    <span className="mcm-hint">When something happens, if these are true, do that. It starts as Test only for 24 hours and you can check it first without changing anything.</span>
+                    <strong>{t('Build your own')}</strong>
+                    <span className="mcm-hint">{t('When something happens, if these are true, do that. It starts as Test only for 24 hours and you can check it first without changing anything.')}</span>
                 </div>
-                <ClButton size="sm" variant="primary" disabled={atCap} onClick={onBuild}>Start building</ClButton>
+                <ClButton size="sm" variant="primary" disabled={atCap} onClick={onBuild}>{t('Start building')}</ClButton>
             </section>
         </>
     );

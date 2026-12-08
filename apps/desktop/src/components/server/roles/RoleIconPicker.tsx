@@ -23,6 +23,7 @@ import EmojiPickerPopover from '../../emojiPickerLazy';
 import { RoleIconBadge } from './RoleIconBadge';
 import type { Role } from './types';
 import { ROLE_ICON_MIMES, roleIconErrorMessage, roleIconFileError } from './roleIconPickerModel';
+import { t } from '../../../i18n';
 
 type Busy = 'upload' | 'emoji' | 'remove' | null;
 
@@ -111,11 +112,9 @@ export const RoleIconPicker: React.FC<{
     return (
         <section data-testid="role-icon-picker">
             <label className="block text-[11px] font-mono font-semibold uppercase tracking-widest mb-1" style={{ color: 'var(--cl-faint)' }}>
-                Role Icon
-            </label>
+                {t('Role Icon')}</label>
             <p className="text-[12px] text-cl-faint mb-3">
-                Shown next to member names in the member list and on profiles. Members show the icon of their highest role that has one.
-            </p>
+                {t('Shown next to member names in the member list and on profiles. Members show the icon of their highest role that has one.')}</p>
             <div className="flex items-center gap-4 flex-wrap">
                 <div
                     className="w-14 h-14 rounded-2xl shrink-0 flex items-center justify-center border border-dashed border-cl-border/70"
@@ -124,11 +123,11 @@ export const RoleIconPicker: React.FC<{
                     data-testid="role-icon-preview"
                 >
                     {busy === 'upload' ? (
-                        <span className="text-[11px] text-cl-faint" role="status">Uploading…</span>
+                        <span className="text-[11px] text-cl-faint" role="status">{t('Uploading…')}</span>
                     ) : icon ? (
                         <RoleIconBadge icon={icon} token={token} size={32} />
                     ) : (
-                        <span className="text-[11px] text-cl-faint">None</span>
+                        <span className="text-[11px] text-cl-faint">{t('None')}</span>
                     )}
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
@@ -143,8 +142,7 @@ export const RoleIconPicker: React.FC<{
                         data-testid="role-icon-file"
                     />
                     <ClButton size="sm" variant="ghost" onClick={() => fileRef.current?.click()} disabled={disabled} loading={busy === 'upload'}>
-                        <ImagePlus size={13} aria-hidden="true" /> Upload image
-                    </ClButton>
+                        <ImagePlus size={13} aria-hidden="true" /> {' '}{t('Upload image')}</ClButton>
                     <span ref={setEmojiWrap} className="inline-flex">
                         <ClButton
                             size="sm"
@@ -154,17 +152,15 @@ export const RoleIconPicker: React.FC<{
                             loading={busy === 'emoji'}
                             ariaPressed={pickerOpen}
                         >
-                            <Smile size={13} aria-hidden="true" /> Choose emoji
-                        </ClButton>
+                            <Smile size={13} aria-hidden="true" /> {' '}{t('Choose emoji')}</ClButton>
                     </span>
                     {icon && (
                         <ClButton size="sm" variant="ghost" onClick={() => void onRemove()} disabled={disabled} loading={busy === 'remove'}>
-                            <X size={13} aria-hidden="true" /> Remove
-                        </ClButton>
+                            <X size={13} aria-hidden="true" /> {' '}{t('Remove')}</ClButton>
                     )}
                 </div>
             </div>
-            <p className="mt-2 text-[12px] text-cl-faint">PNG, JPEG, WebP or GIF up to 5 MB, cropped to a square. Free on every server.</p>
+            <p className="mt-2 text-[12px] text-cl-faint">{t('PNG, JPEG, WebP or GIF up to 5 MB, cropped to a square. Free on every server.')}</p>
             {error && <p role="alert" className="mt-2 text-[12px] cl-fmsg" data-testid="role-icon-error">{error}</p>}
             {pickerOpen && (
                 <EmojiPickerPopover
@@ -175,7 +171,7 @@ export const RoleIconPicker: React.FC<{
                         // Unicode only: a custom/personal emoji is not a role icon
                         // (upload the image instead).
                         if (sel.native) void onEmoji(sel.native);
-                        else setError('Pick a standard emoji, or upload an image for a custom icon.');
+                        else setError(t('Pick a standard emoji, or upload an image for a custom icon.'));
                         emojiWrap?.querySelector('button')?.focus();
                     }}
                 />

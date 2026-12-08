@@ -19,6 +19,7 @@ import { ClButton, ClSearch } from '../cl';
 import { BusyLabel } from '../dialog/BusyLabel';
 import { recentInviteFriends, searchInviteFriends, type InviteFriend } from '../../utils/inviteFriends';
 import '../../styles/dialog-server.css';
+import { t, tx } from '../../i18n';
 
 interface Props {
     friends: readonly InviteFriend[];
@@ -36,8 +37,8 @@ interface Props {
 type RowState = 'idle' | 'sending' | 'sent' | 'error';
 
 const SUB: Record<NonNullable<InviteFriend['recentReason']>, string> = {
-    'message': 'Recent chat',
-    'new-friend': 'New friend',
+    get 'message'() { return t('Recent chat'); },
+    get 'new-friend'() { return t('New friend'); },
 };
 
 export const InviteFriendsList: React.FC<Props> = ({ friends, memberIds, token, code, onSend, loading }) => {
@@ -77,27 +78,25 @@ export const InviteFriendsList: React.FC<Props> = ({ friends, memberIds, token, 
 
     return (
         <div className="dlg-fr" data-testid="invite-friends">
-            <div className="dlg-section">{searching ? 'Results' : 'Recent friends'}</div>
+            <div className="dlg-section">{(searching ? t('Results') : t('Recent friends'))}</div>
             <ClSearch
                 icon={<Search size={14} aria-hidden="true" />}
                 value={query}
                 onChange={e => setQuery(e.target.value)}
-                placeholder="Search friends by name"
-                aria-label="Search friends by name"
+                placeholder={t('Search friends by name')}
+                aria-label={t('Search friends by name')}
                 autoComplete="off"
                 spellCheck={false}
             />
             {loading && friends.length === 0 ? (
-                <div className="dlg-fr-empty" role="status">Loading friends…</div>
+                <div className="dlg-fr-empty" role="status">{t('Loading friends…')}</div>
             ) : rows.length === 0 ? (
                 <div className="dlg-fr-empty" role="status">
                     <Users size={14} aria-hidden="true" />
-                    {searching
-                        ? `No friends match “${query.trim()}”.`
-                        : 'Add friends to send them invites right from here.'}
+                    {(searching ? t('No friends match “{query}”.', { query: query.trim() }) : t('Add friends to send them invites right from here.'))}
                 </div>
             ) : (
-                <ul className="dlg-fr-list custom-scrollbar" aria-label={searching ? 'Search results' : 'Recent friends'}>
+                <ul className="dlg-fr-list custom-scrollbar" aria-label={searching ? t('Search results') : t('Recent friends')}>
                     {rows.map(f => {
                         const isMember = memberIds?.has(f.userId) ?? false;
                         const st = stateOf(f.userId);
@@ -120,15 +119,15 @@ export const InviteFriendsList: React.FC<Props> = ({ friends, memberIds, token, 
                                         {tag && <span className="dlg-fr-tag">{tag}</span>}
                                     </span>
                                     <span className={`dlg-fr-sub${st === 'error' ? ' dlg-fr-sub--err' : ''}`}>
-                                        {isMember ? 'Already in this server'
-                                            : st === 'error' ? 'Couldn’t send. Try again.'
+                                        {isMember ? t('Already in this server')
+                                            : st === 'error' ? t('Couldn’t send. Try again.')
                                                 : !searching && f.recentReason ? SUB[f.recentReason] : ''}
                                     </span>
                                 </span>
                                 {isMember ? (
-                                    <span className="dlg-fr-member">Member</span>
+                                    <span className="dlg-fr-member">{t('Member')}</span>
                                 ) : st === 'sent' ? (
-                                    <span className="dlg-fr-sent" role="status"><Check size={13} strokeWidth={2.8} aria-hidden="true" /> Sent</span>
+                                    <span className="dlg-fr-sent" role="status"><Check size={13} strokeWidth={2.8} aria-hidden="true" /> {' '}{t('Sent')}</span>
                                 ) : (
                                     <ClButton
                                         size="sm"
@@ -138,7 +137,7 @@ export const InviteFriendsList: React.FC<Props> = ({ friends, memberIds, token, 
                                         className={st === 'sending' ? 'dlg-busy' : undefined}
                                     >
                                         <BusyLabel busy={st === 'sending'}>
-                                            {st !== 'sending' && <Send size={12} aria-hidden="true" />} {st === 'error' ? 'Retry' : 'Invite'}<span className="sr-only"> {f.username}</span>
+                                            {st !== 'sending' && <Send size={12} aria-hidden="true" />} {(st === 'error' ? tx('Retry<span> {username}</span>', { username: f.username }, { span: (chunks) => <span className="sr-only">{chunks}</span> }) : tx('Invite<span> {username}</span>', { username: f.username }, { span: (chunks) => <span className="sr-only">{chunks}</span> }))}
                                         </BusyLabel>
                                     </ClButton>
                                 )}

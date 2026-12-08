@@ -23,41 +23,40 @@ import { getLinkWarningPrefs, setLinkWarningPrefs, subscribeLinkWarningPrefs } f
 import { hostDisplay } from '../utils/externalLinks/idnDisplay';
 import { registrableDomain } from '../utils/externalLinks/registrableDomain';
 import '../styles/leaving-dialog.css';
+import { t, tx } from '../i18n';
 
-const plural = (n: number) => `${n} trusted website${n === 1 ? '' : 's'}`;
+const plural = (n: number) => t('{n, plural, one {# trusted website} other {# trusted websites}}', { n });
 
 function LinkWarningCard() {
     const prefs = useSyncExternalStore(subscribeLinkWarningPrefs, getLinkWarningPrefs, getLinkWarningPrefs);
     const subActive = !prefs.warn;
     return (
         <div className="sd-card" data-setting="link-warnings">
-            <h3>Opening links</h3>
+            <h3>{t('Opening links')}</h3>
             <div className="sd-row" style={{ borderTop: 'none' }}>
                 <span className={`sd-tile${prefs.warn ? '' : ' sd-tile--dim'}`}><ExternalLink size={16} /></span>
                 <div className="sd-rl">
-                    <b>Warn before opening links</b>
-                    <span>Ask “You’re leaving Cipherline?” before a link to a site you haven’t trusted opens in your browser.</span>
+                    <b>{t('Warn before opening links')}</b>
+                    <span>{t('Ask “You’re leaving Cipherline?” before a link to a site you haven’t trusted opens in your browser.')}</span>
                 </div>
                 <div className="sd-rc">
-                    <ClToggle checked={prefs.warn} onChange={(v) => { setLinkWarningPrefs({ warn: v }); }} aria-label="Warn before opening links" />
+                    <ClToggle checked={prefs.warn} onChange={(v) => { setLinkWarningPrefs({ warn: v }); }} aria-label={t('Warn before opening links')} />
                 </div>
             </div>
             <div className={`sd-row lws-sub${subActive ? '' : ' lws-sub--off'}`} data-setting="link-warnings-suspicious" aria-disabled={!subActive}>
                 <span className={`sd-tile${subActive && prefs.warnSuspicious ? '' : ' sd-tile--dim'}`}><ShieldAlert size={16} /></span>
                 <div className="sd-rl">
-                    <b>Still warn about suspicious links <span className="lws-rec">Recommended</span></b>
+                    <b>{tx('Still warn about suspicious links <span>Recommended</span>', undefined, { span: (chunks) => <span className="lws-rec">{chunks}</span> })}</b>
                     <span>
-                        Link text naming a different site, look-alike addresses and a user name before the @ are how
-                        phishing links hide where they really go.
-                    </span>
-                    {!subActive && <span className="lws-note">Only applies when “Warn before opening links” is off.</span>}
+                        {t('Link text naming a different site, look-alike addresses and a user name before the @ are how phishing links hide where they really go.')}</span>
+                    {!subActive && <span className="lws-note">{t('Only applies when “Warn before opening links” is off.')}</span>}
                 </div>
                 <div className="sd-rc">
                     <ClToggle
                         checked={prefs.warnSuspicious}
                         disabled={!subActive}
                         onChange={(v) => { setLinkWarningPrefs({ warnSuspicious: v }); }}
-                        aria-label="Still warn about suspicious links"
+                        aria-label={t('Still warn about suspicious links')}
                     />
                 </div>
             </div>
@@ -88,16 +87,12 @@ function TrustedWebsitesCard() {
 
     return (
         <div className="sd-card" data-setting="trusted-websites">
-            <h3>Trusted websites</h3>
+            <h3>{t('Trusted websites')}</h3>
             <p className="sd-sub">
-                Links to these sites open without the “You’re leaving Cipherline” check. Each one includes its
-                subdomains. {BUILT_IN_TRUSTED_DOMAINS.join(', ')} is always trusted. A link whose text names a
-                different site still asks first.
-            </p>
+                {t('Links to these sites open without the “You’re leaving Cipherline” check. Each one includes its subdomains. {BUILT_IN_TRUSTED_DOMAINS} is always trusted. A link whose text names a different site still asks first.', { BUILT_IN_TRUSTED_DOMAINS: BUILT_IN_TRUSTED_DOMAINS.join(', ') })}</p>
             {total === 0 ? (
                 <div className="tws-empty">
-                    No trusted websites yet. Tick “Always trust links to …” when you open a link to add one.
-                </div>
+                    {t('No trusted websites yet. Tick “Always trust links to …” when you open a link to add one.')}</div>
             ) : (
                 <>
                     <div className="tws-bar">
@@ -106,8 +101,8 @@ function TrustedWebsitesCard() {
                                 icon={<Search size={15} />}
                                 type="search"
                                 value={query}
-                                placeholder="Search trusted websites"
-                                aria-label="Search trusted websites"
+                                placeholder={t('Search trusted websites')}
+                                aria-label={t('Search trusted websites')}
                                 onChange={(e) => setQuery(e.target.value)}
                                 onFocus={() => setSearchFocused(true)}
                                 onBlur={() => setSearchFocused(false)}
@@ -116,37 +111,34 @@ function TrustedWebsitesCard() {
                             />
                         </div>
                         <span className="tws-count" data-tws-count="" aria-live="polite">
-                            {filtering ? `${shown.length} of ${plural(total)}` : plural(total)}
+                            {filtering ? t('{count} of {total}', { count: shown.length, total: plural(total) }) : plural(total)}
                         </span>
                         {!confirmAll && (
-                            <ClButton variant="ghost" size="sm" onClick={() => setConfirmAll(true)} ariaLabel="Remove all trusted websites">
-                                Remove all
-                            </ClButton>
+                            <ClButton variant="ghost" size="sm" onClick={() => setConfirmAll(true)} ariaLabel={t('Remove all trusted websites')}>
+                                {t('Remove all')}</ClButton>
                         )}
                     </div>
                     {confirmAll && (
                         <div
                             className="tws-confirm"
                             role="group"
-                            aria-label="Confirm removing all trusted websites"
+                            aria-label={t('Confirm removing all trusted websites')}
                             data-tws-confirm=""
                         >
-                            <span>Remove all {plural(total)}? Links to them will ask before opening again.</span>
+                            <span>{t('Remove all {total}? Links to them will ask before opening again.', { total: plural(total) })}</span>
                             <span ref={confirmCancelRef}>
-                                <ClButton variant="ghost" size="sm" onClick={() => setConfirmAll(false)}>Cancel</ClButton>
+                                <ClButton variant="ghost" size="sm" onClick={() => setConfirmAll(false)}>{t('Cancel')}</ClButton>
                             </span>
                             <ClButton variant="danger" size="sm" onClick={() => { untrustAllDomains(); setConfirmAll(false); setQuery(''); }}>
-                                Remove all
-                            </ClButton>
+                                {t('Remove all')}</ClButton>
                         </div>
                     )}
-                    <div className="tws-scroll" data-tws-scroll="" role="region" aria-label="Trusted websites list">
+                    <div className="tws-scroll" data-tws-scroll="" role="region" aria-label={t('Trusted websites list')}>
                         {shown.length === 0 ? (
                             <div className="tws-empty tws-empty--search" data-tws-nomatch="">
-                                No trusted websites match “{query.trim()}”.
-                            </div>
+                                {t('No trusted websites match “{query}”.', { query: query.trim() })}</div>
                         ) : (
-                            <ul className="tws-list" aria-label="Trusted websites">
+                            <ul className="tws-list" aria-label={t('Trusted websites')}>
                                 {shown.map(({ domain, shown: label }) => {
                                     const d = hostDisplay(domain);
                                     const exact = registrableDomain(domain).exactOnly;
@@ -155,16 +147,15 @@ function TrustedWebsitesCard() {
                                             <span className="sd-tile"><Globe size={16} /></span>
                                             <span className="tws-domain">
                                                 {label}
-                                                <small>{exact ? 'This exact address' : 'And its subdomains'}{d.verdict === 'unicode' ? ` · ${d.ascii}` : ''}</small>
+                                                <small>{(exact ? (d.verdict === 'unicode' ? t('This exact address · {ascii}', { ascii: d.ascii }) : t('This exact address')) : (d.verdict === 'unicode' ? t('And its subdomains · {ascii}', { ascii: d.ascii }) : t('And its subdomains')))}</small>
                                             </span>
                                             <ClButton
                                                 variant="ghost"
                                                 size="sm"
-                                                ariaLabel={`Remove ${label} from trusted websites`}
+                                                ariaLabel={t('Remove {label} from trusted websites', { label })}
                                                 onClick={() => { untrustDomain(domain); }}
                                             >
-                                                <X size={13} /> Remove
-                                            </ClButton>
+                                                <X size={13} /> {' '}{t('Remove')}</ClButton>
                                         </li>
                                     );
                                 })}

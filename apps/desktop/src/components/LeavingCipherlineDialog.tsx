@@ -25,11 +25,12 @@ import type { HttpsLinkModel, LinkModel, MailtoLinkModel } from '../utils/extern
 import { canPersistTrust } from '../utils/externalLinks/trustedDomains';
 import { registrableDomain } from '../utils/externalLinks/registrableDomain';
 import '../styles/leaving-dialog.css';
+import * as i18n from '../i18n';
 
 function UrlLine({ m }: { m: HttpsLinkModel }) {
     const p = m.parts;
     return (
-        <div className="lcd-url" data-lcd-url="" aria-label={`Destination: ${m.href}`}>
+        <div className="lcd-url" data-lcd-url="" aria-label={i18n.t('Destination: {href}', { href: m.href })}>
             <span className="lcd-dim">{p.scheme}</span>
             {p.userinfo && <span className="lcd-userinfo">{p.userinfo}@</span>}
             <span className="lcd-host">{p.subdomain}<b data-lcd-site="">{p.site}</b>{p.port}</span>
@@ -41,9 +42,7 @@ function UrlLine({ m }: { m: HttpsLinkModel }) {
 function SpoofNote({ verdict }: { verdict: string }) {
     return (
         <DialogCallout icon={<AlertTriangle size={14} strokeWidth={2.4} />}>
-            {verdict === 'invalid'
-                ? 'This address is written in a form that can’t be read normally, so it is shown exactly as your browser will use it.'
-                : 'This address uses international letters that can imitate another site’s name, so it is shown in its raw form, the way your browser will use it.'}
+            {(verdict === 'invalid' ? i18n.t('This address is written in a form that can’t be read normally, so it is shown exactly as your browser will use it.') : i18n.t('This address uses international letters that can imitate another site’s name, so it is shown in its raw form, the way your browser will use it.'))}
         </DialogCallout>
     );
 }
@@ -51,16 +50,15 @@ function SpoofNote({ verdict }: { verdict: string }) {
 function HttpsBody({ m }: { m: HttpsLinkModel }) {
     return (
         <>
-            <DialogText>This link opens in your browser. Check it goes where you expect:</DialogText>
+            <DialogText>{i18n.t('This link opens in your browser. Check it goes where you expect:')}</DialogText>
             <UrlLine m={m} />
             {m.host.verdict === 'unicode' && (
-                <div className="lcd-note" data-lcd-idn="">International address. Raw form: <span className="lcd-mono">{m.host.ascii}</span></div>
+                <div className="lcd-note" data-lcd-idn="">{i18n.tx('International address. Raw form: <span>{ascii}</span>', { ascii: m.host.ascii }, { span: (chunks) => <span className="lcd-mono">{chunks}</span> })}</div>
             )}
             {m.spoofed && <SpoofNote verdict={m.host.verdict} />}
             {m.parts.userinfo && (
                 <DialogCallout icon={<AlertTriangle size={14} strokeWidth={2.4} />}>
-                    The part before the @ is a user name, not the site. This link goes to <b>{m.parts.site}</b>.
-                </DialogCallout>
+                    {i18n.tx('The part before the @ is a user name, not the site. This link goes to <b>{site}</b>.', { site: m.parts.site }, { b: (chunks) => <b>{chunks}</b> })}</DialogCallout>
             )}
         </>
     );
@@ -72,15 +70,15 @@ function MailtoBody({ m }: { m: MailtoLinkModel }) {
         <>
             <DialogText>
                 {list ? (
-                    <>Open your email app to write to {list.map((r, i) => (
+                    <>{i18n.t('Open your email app to write to')}{' '}{list.map((r, i) => (
                         <React.Fragment key={i}>{i > 0 && ', '}<b className="lcd-addr">{r.address}</b></React.Fragment>
                     ))}?</>
                 ) : (
-                    <>Open your email app with a new message? It doesn’t say who it’s to.</>
+                    <>{i18n.t('Open your email app with a new message? It doesn’t say who it’s to.')}</>
                 )}
             </DialogText>
-            <div className="lcd-url" data-lcd-url="" aria-label={`Link: ${m.href}`}><span className="lcd-dim">{m.href}</span></div>
-            {m.prefills && <div className="lcd-note">It also fills in a subject or message. Read it before you send.</div>}
+            <div className="lcd-url" data-lcd-url="" aria-label={i18n.t('Link: {href}', { href: m.href })}><span className="lcd-dim">{m.href}</span></div>
+            {m.prefills && <div className="lcd-note">{i18n.t('It also fills in a subject or message. Read it before you send.')}</div>}
             {m.spoofed && <SpoofNote verdict={m.recipients.find(r => r.host.verdict !== 'unicode' && r.host.verdict !== 'ascii')?.host.verdict ?? 'mixed-script'} />}
         </>
     );
@@ -110,7 +108,7 @@ function LeavingDialog({ req, open }: { req: LeaveRequest; open: boolean }) {
 
     const cancel = () => { cancelLeave(req.id); };
     const visit = () => { confirmLeave(req.id, { trust: offerTrust && trust }); };
-    const title = mail ? 'Open your email app?' : 'You’re leaving Cipherline';
+    const title = mail ? i18n.t('Open your email app?') : i18n.t('You’re leaving Cipherline');
 
     return (
         <ClModal open={open} onClose={cancel} width={500} cardClassName="dlg-card dlg-card--confirm lcd-card" label={title}>
@@ -123,7 +121,7 @@ function LeavingDialog({ req, open }: { req: LeaveRequest; open: boolean }) {
                 {m.mismatch && (
                     <div className="lcd-mismatch" role="alert" data-lcd-mismatch="">
                         <AlertTriangle size={15} strokeWidth={2.4} />
-                        <span>The link text says <b>{m.mismatch.says}</b> but it goes to <b>{m.mismatch.goesTo}</b>.</span>
+                        <span>{i18n.tx('The link text says <b>{says}</b> but it goes to <b2>{goesTo}</b2>.', { says: m.mismatch.says, goesTo: m.mismatch.goesTo }, { b: (chunks) => <b>{chunks}</b>, b2: (chunks) => <b>{chunks}</b> })}</span>
                     </div>
                 )}
                 {m.kind === 'https' ? <HttpsBody m={m} /> : <MailtoBody m={m} />}
@@ -132,21 +130,20 @@ function LeavingDialog({ req, open }: { req: LeaveRequest; open: boolean }) {
                         <ClCheckbox
                             checked={trust}
                             onChange={setTrust}
-                            label={<span>Always trust {mail ? 'email links to' : 'links to'} <b>{m.trustDomainShown}</b></span>}
+                            label={<span>{(mail ? i18n.tx('Always trust email links to <b>{trustDomainShown}</b>', { trustDomainShown: m.trustDomainShown }, { b: (chunks) => <b>{chunks}</b> }) : i18n.tx('Always trust links to <b>{trustDomainShown}</b>', { trustDomainShown: m.trustDomainShown }, { b: (chunks) => <b>{chunks}</b> }))}</span>}
                         />
                         <div className="lcd-trust-help">
-                            {exactOnly ? 'Only this exact address. ' : mail ? 'Includes its subdomains. ' : `Includes its subdomains, like www.${m.trustDomainShown}. `}
-                            Remove it any time in Settings → Privacy.
-                        </div>
+                            {exactOnly ? i18n.t('Only this exact address.') + ' ' : mail ? i18n.t('Includes its subdomains.') + ' ' : i18n.t('Includes its subdomains, like www.{trustDomainShown}.', { trustDomainShown: m.trustDomainShown }) + ' '}
+                            {i18n.t('Remove it any time in Settings → Privacy.')}</div>
                     </div>
                 )}
             </DialogBody>
             <DialogFooter>
                 <span ref={cancelSlot} className="dlg-focus-slot">
-                    <ClButton variant="ghost" size="sm" onClick={cancel}>Cancel</ClButton>
+                    <ClButton variant="ghost" size="sm" onClick={cancel}>{i18n.t('Cancel')}</ClButton>
                 </span>
                 <ClButton variant={warn ? 'danger' : 'primary'} size="sm" onClick={visit} className="lcd-visit">
-                    {mail ? 'Open email app' : warn ? 'Visit anyway' : 'Visit site'}
+                    {mail ? i18n.t('Open email app') : warn ? i18n.t('Visit anyway') : i18n.t('Visit site')}
                 </ClButton>
             </DialogFooter>
         </ClModal>

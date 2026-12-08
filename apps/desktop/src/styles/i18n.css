@@ -1,0 +1,58 @@
+/*
+ * Languages (src/i18n). Two jobs:
+ *
+ * 1. Fonts per script. The brand faces cover Latin (Nunito also Cyrillic and
+ *    Vietnamese; Fredoka neither), so the display face falls back to Nunito for
+ *    Cyrillic/Vietnamese, and CJK/Devanagari get the platform's UI font for that
+ *    script — named first-party per language, because Han characters are shared
+ *    by Chinese and Japanese and only the font decides which glyph shapes you
+ *    see (a Japanese UI in a Chinese font reads as wrong). Latin letters inside
+ *    those languages stay in Nunito (it is listed first). <html lang> is set by
+ *    i18n/load.ts.
+ *
+ * 2. The language picker's grid.
+ */
+:root:lang(ru), :root:lang(uk), :root:lang(vi) {
+  --cl-font-display: 'Nunito', sans-serif;
+}
+:root:lang(ja) {
+  --cl-font-display: 'Nunito', 'Yu Gothic UI', 'Meiryo UI', 'Yu Gothic', Meiryo, 'Hiragino Sans', 'Noto Sans JP', 'Noto Sans CJK JP', sans-serif;
+  --cl-font-body:    'Nunito', 'Yu Gothic UI', 'Meiryo UI', 'Yu Gothic', Meiryo, 'Hiragino Sans', 'Noto Sans JP', 'Noto Sans CJK JP', sans-serif;
+}
+:root:lang(ko) {
+  --cl-font-display: 'Nunito', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Noto Sans CJK KR', sans-serif;
+  --cl-font-body:    'Nunito', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Noto Sans CJK KR', sans-serif;
+}
+:root:lang(zh-CN) {
+  --cl-font-display: 'Nunito', 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', 'Noto Sans CJK SC', sans-serif;
+  --cl-font-body:    'Nunito', 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', 'Noto Sans CJK SC', sans-serif;
+}
+:root:lang(zh-TW) {
+  --cl-font-display: 'Nunito', 'Microsoft JhengHei UI', 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', 'Noto Sans CJK TC', sans-serif;
+  --cl-font-body:    'Nunito', 'Microsoft JhengHei UI', 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', 'Noto Sans CJK TC', sans-serif;
+}
+:root:lang(hi) {
+  --cl-font-display: 'Nunito', 'Nirmala UI', 'Noto Sans Devanagari', 'Kohinoor Devanagari', Mangal, sans-serif;
+  --cl-font-body:    'Nunito', 'Nirmala UI', 'Noto Sans Devanagari', 'Kohinoor Devanagari', Mangal, sans-serif;
+}
+/* CJK: break between any two characters (there are no spaces), but keep the
+   punctuation rules (no 。 at a line start) — `strict` is the CSS default for
+   ja/zh/ko via line-break:auto in Chromium; Korean wraps at spaces like Latin. */
+:root:lang(ko) { word-break: keep-all; }
+/* Headings set in Fredoka at heavy weights look bold-on-bold in CJK fallback fonts. */
+:root:lang(ja) h1, :root:lang(ja) h2, :root:lang(ja) h3,
+:root:lang(ko) h1, :root:lang(ko) h2, :root:lang(ko) h3,
+:root:lang(zh-CN) h1, :root:lang(zh-CN) h2, :root:lang(zh-CN) h3,
+:root:lang(zh-TW) h1, :root:lang(zh-TW) h2, :root:lang(zh-TW) h3 { letter-spacing: 0; }
+
+/* Settings → Language */
+/* Settings → Appearance → Language (LanguageCard.tsx): one row with a dropdown.
+   The dropdown keeps a fixed width beside the label; in a narrow pane (the
+   1000×720 window, long languages) the row stacks so neither side is cut. */
+.lang-card .lang-rc { width: 220px; }
+.lang-card .sd-row { flex-wrap: wrap; row-gap: 10px; }
+.lang-card .sd-row .sd-rl { min-width: 220px; }
+.lang-opt { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.lang-opt b { font-weight: 700; overflow-wrap: anywhere; }
+.lang-opt small { font-size: 11.5px; color: var(--cl-muted); overflow-wrap: anywhere; }
+.lang-note { margin-top: 10px; }

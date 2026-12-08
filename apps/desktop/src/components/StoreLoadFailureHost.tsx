@@ -12,6 +12,7 @@ import { useEffect, useRef } from 'react';
 import { useToast } from '../contexts/ToastContext';
 import secureLocalStore from '../utils/secureLocalStore';
 import { restartApp } from '../utils/restartApp';
+import { t } from '../i18n';
 
 export function StoreLoadFailureHost() {
     const { push } = useToast();
@@ -26,12 +27,12 @@ export function StoreLoadFailureHost() {
         shown.current = true;
         pushRef.current({
             kind: 'error',
-            title: 'Couldn’t load your data on this device',
-            message: 'Nothing was deleted. Until it loads, your history stays hidden, new direct messages wait on the server, and changes on this device aren’t saved.',
+            title: t('Couldn’t load your data on this device'),
+            message: t('Nothing was deleted. Until it loads, your history stays hidden, new direct messages wait on the server, and changes on this device aren’t saved.'),
             durationMs: 0,
             // A restart, not a page reload: Chromium keeps a failed IndexedDB
             // backend for the life of the process (utils/restartApp.ts).
-            action: { label: 'Restart', onClick: () => { void restartApp(); } },
+            action: { label: t('Restart'), onClick: () => { void restartApp(); } },
         });
     }), []);
 
@@ -45,8 +46,8 @@ export function StoreLoadFailureHost() {
         partialShown.current = true;
         pushRef.current({
             kind: 'info',
-            title: 'Some older history couldn’t be read',
-            message: 'Part of what’s stored on this device couldn’t be read this time, so some older messages may be missing. Nothing was deleted, and it’s kept as it is. New messages in those chats wait on the server until it can be read. Your backups still run and keep their copy of it; Settings → Backup can remove the damaged items.',
+            title: t('Some older history couldn’t be read'),
+            message: t('Part of what’s stored on this device couldn’t be read this time, so some older messages may be missing. Nothing was deleted, and it’s kept as it is. New messages in those chats wait on the server until it can be read. Your backups still run and keep their copy of it; Settings → Backup can remove the damaged items.'),
             durationMs: 0,
         });
     }), []);

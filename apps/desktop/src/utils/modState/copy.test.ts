@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { describe, expect, it } from 'vitest';
 import * as copy from './copy';
+import { formatWhen } from './formatUntil';
 import type { ModNotice } from './memberState';
 
 const NOW = new Date(2026, 10, 27, 15, 1).getTime();
@@ -30,10 +31,12 @@ function everySentence(): string[] {
         copy.removedTitle(S), copy.bannedTitle(S, null, NOW), copy.bannedTitle(S, NOW + 7 * DAY, NOW), copy.bannedLead(null, NOW, true), copy.bannedLead(null, NOW, false), copy.bannedLead(NOW + 7 * DAY, NOW, true),
         copy.NO_APPEALS_FOOT(S),
         copy.joinBanned(S, null, NOW), copy.joinBanned(S, NOW + 7 * DAY, NOW), copy.joinTooNew(S, NOW + 6 * DAY, NOW), copy.joinEmail(S), copy.joinWelcome(S),
-        copy.waitingLead(S), copy.waitingStatus('2 min ago'), copy.deniedTitle(S), copy.joinRefused(S), copy.joinPaused(S), copy.joinFull(S),
+        copy.waitingLead(S), copy.waitingStatus('2 min ago'), copy.deniedTitle(S), copy.deniedFoot(NOW, NOW), copy.deniedFoot(null, NOW),
+        copy.joinRecentlyDeclined(S, NOW + DAY, NOW), copy.joinRecentlyDeclined(S, null, NOW), copy.joinRefused(S), copy.joinPaused(S), copy.joinFull(S),
         copy.invitesPausedBody(S, FUTURE, NOW), copy.invitesPausedBody(S, null, NOW), copy.invitesModsBody(S),
         copy.lockdownBanner(S), copy.lockdownEnds(FUTURE, NOW), copy.lockdownEnds(null, NOW), copy.rulesGateTitle(S, true), copy.rulesGateTitle(S, false), copy.rulesGateLead(true), copy.rulesGateLead(false),
         copy.updateLead('general'), copy.slowmodeHint('general', '12 s'), copy.pausedTitle('general'), copy.pausedLead(FUTURE, NOW, 'Cooling down'), copy.pausedLead(null, NOW, null),
+        copy.lockdownChatTitle(S), copy.lockdownChatLead(FUTURE, NOW), copy.lockdownChatLead(null, NOW),
         copy.rateLimited('8 s'),
         copy.friendPauseNewcomer('Kenji', NOW + 2 * DAY, 3, S, NOW), copy.friendPauseNewcomer('Kenji', NOW + 2 * DAY, null, null, NOW), copy.friendPauseLockdown(S, FUTURE, NOW), copy.friendPauseLockdown(null, null, NOW),
         copy.removedMany(3, 'general', NOW, NOW),
@@ -131,8 +134,32 @@ describe('the pause bar names what paused the channel', () => {
         expect(unknown).toMatch(/^Posting is paused here/);
         expect(unknown).not.toMatch(/Moderators/);
     });
+    it('a lockdown pause says every channel is paused, never that other channels are open', () => {
+        expect(copy.lockdownChatLead(FUTURE, NOW)).toMatch(/^Posting is paused in every channel until /);
+        expect(copy.lockdownChatLead(null, NOW)).toContain('until the moderators end it');
+        expect(copy.lockdownChatLead(FUTURE, NOW)).not.toMatch(/other channels/i);
+    });
     it('keeps the note and the end time', () => {
         expect(copy.pausedLead(null, NOW, 'Cooling down', 'automation')).toContain('until it is reopened');
         expect(copy.pausedLead(null, NOW, 'Cooling down', 'automation')).toContain('“Cooling down”');
     });
 });
+
+describe('turned down: "ask again" says what the server enforces (audit 2026-12-07)', () => {
+    it('counts 24 hours from the decision, as the API does, and names that moment', () => {
+        const decided = NOW - 3 * 3_600_000;
+        expect(copy.deniedFoot(decided, NOW)).toBe(`You can ask again with an invite after ${formatWhen(decided + 24 * 3_600_000, NOW)}.`);
+        // The refusal the API sends carries retry_at = decided_at + 24 h: both screens name the same moment.
+        expect(copy.joinRecentlyDeclined('x', decided + 24 * 3_600_000, NOW).body).toContain(copy.deniedFoot(decided, NOW));
+    });
+    it('without a decision time it states the rule, never a guessed time', () => {
+        expect(copy.deniedFoot(null, NOW)).toBe('You can ask again with an invite 24 hours after it was turned down.');
+        expect(copy.deniedFoot(undefined, NOW)).toBe('You can ask again with an invite 24 hours after it was turned down.');
+    });
+    it('is never red-worded: no "declined", "rejected" or "denied" in what the person reads', () => {
+        for (const s of [copy.deniedTitle('Game night'), copy.DENIED_LEAD, copy.deniedFoot(NOW, NOW), copy.joinRecentlyDeclined('Game night', NOW + DAY, NOW).body]) {
+            expect(s).not.toMatch(/declin|reject|denied/i);
+        }
+    });
+});
+

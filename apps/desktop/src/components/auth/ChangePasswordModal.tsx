@@ -18,6 +18,7 @@ import { ClModal, ClButton, ClInput, ClCheckbox } from '../cl';
 import SlottedCodeInput from '../SlottedCodeInput';
 import { DialogHeader, DialogBody, DialogFooter, DialogError } from '../dialog/DialogFrame';
 import { DialogForm, DialogStack, DialogField, DialogCopy, DialogLinkButton, DialogSteps } from '../dialog/DialogExtras';
+import { msg, t, tDynamic } from '../../i18n';
 
 interface Props {
     open: boolean;
@@ -27,7 +28,7 @@ interface Props {
 type VerifyMode = 'totp' | 'backup' | 'email';
 
 const STRENGTH_BAR   = ['bg-red-500', 'bg-orange-500', 'bg-yellow-400', 'bg-green-400', 'bg-emerald-500'];
-const STRENGTH_LABEL = ['Very Weak', 'Weak', 'Fair', 'Good', 'Strong'];
+const STRENGTH_LABEL = [msg('Very Weak'), msg('Weak'), msg('Fair'), msg('Good'), msg('Strong')];
 
 export const ChangePasswordModal: React.FC<Props> = ({ open, onClose }) => {
     const { token, user, updateTokens } = useAuth();
@@ -79,7 +80,7 @@ export const ChangePasswordModal: React.FC<Props> = ({ open, onClose }) => {
             }, 1000);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (err: any) {
-            setError(err?.response?.data?.message || 'Could not send verification code.');
+            setError(err?.response?.data?.message || t('Could not send verification code.'));
         } finally {
             setEmailSending(false);
         }
@@ -151,7 +152,7 @@ export const ChangePasswordModal: React.FC<Props> = ({ open, onClose }) => {
             const msg: string = Array.isArray(rawMsg) ? (rawMsg[0] || '') : (typeof rawMsg === 'string' ? rawMsg : '');
             setCodeError(true);
             setTimeout(() => { setCode(''); setCodeError(false); }, 900);
-            setError(msg || 'That code is invalid or expired.');
+            setError(msg || t('That code is invalid or expired.'));
         } finally {
             setVerifying(false);
         }
@@ -178,7 +179,7 @@ export const ChangePasswordModal: React.FC<Props> = ({ open, onClose }) => {
             // Swap in the fresh token pair so this session stays alive while all
             // other sessions are invalidated server-side within ~60 s.
             updateTokens(res.data.access_token, res.data.refresh_token);
-            toast.push({ kind: 'success', title: 'Password changed', message: 'Signed out of all other sessions.' });
+            toast.push({ kind: 'success', title: t('Password changed'), message: t('Signed out of all other sessions.') });
             onClose();
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (err: any) {
@@ -189,7 +190,7 @@ export const ChangePasswordModal: React.FC<Props> = ({ open, onClose }) => {
                 setChangeToken(null);
                 setCode(''); setCodeError(false);
             }
-            setError(msg || 'Failed to change password.');
+            setError(msg || t('Failed to change password.'));
         } finally {
             setSaving(false);
         }
@@ -198,8 +199,8 @@ export const ChangePasswordModal: React.FC<Props> = ({ open, onClose }) => {
     // ── Render: step 1 (verify identity) ─────────────────────────────────────
 
     const verifyLabel =
-        mode === 'totp'   ? 'Enter the 6-digit code from your authenticator app.' :
-        mode === 'backup' ? 'Enter one of your backup codes.' :
+        mode === 'totp'   ? t('Enter the 6-digit code from your authenticator app.') :
+        mode === 'backup' ? t('Enter one of your backup codes.') :
                             null;
 
     // Plain function (not a component) — prevents remounting on every keystroke.
@@ -220,8 +221,8 @@ export const ChangePasswordModal: React.FC<Props> = ({ open, onClose }) => {
                 {mode === 'email' && (
                     <DialogCopy>
                         {emailSent
-                            ? <>We sent a 6-digit code to <strong>{user?.email ?? 'your email'}</strong>.</>
-                            : 'Sending a verification code to your email…'}
+                            ? <>{t('We sent a 6-digit code to')}{' '}<strong>{user?.email ?? t('your email')}</strong>.</>
+                            : t('Sending a verification code to your email…')}
                     </DialogCopy>
                 )}
 
@@ -249,23 +250,20 @@ export const ChangePasswordModal: React.FC<Props> = ({ open, onClose }) => {
                     {mode === 'email' && (
                         <DialogLinkButton disabled={emailSending || emailCooldown > 0} onClick={sendEmailCode}>
                             <RefreshCw size={12} />
-                            {emailCooldown > 0 ? `Resend in ${emailCooldown}s` : emailSending ? 'Sending…' : 'Resend code'}
+                            {emailCooldown > 0 ? t('Resend in {emailCooldown}s', { emailCooldown }) : emailSending ? t('Sending…') : t('Resend code')}
                         </DialogLinkButton>
                     )}
                     {totpEnabled && mode !== 'totp' && (
                         <DialogLinkButton onClick={() => switchMode('totp')}>
-                            <Smartphone size={12} /> Use authenticator app
-                        </DialogLinkButton>
+                            <Smartphone size={12} /> {' '}{t('Use authenticator app')}</DialogLinkButton>
                     )}
                     {totpEnabled && mode !== 'backup' && (
                         <DialogLinkButton onClick={() => switchMode('backup')}>
-                            <KeyRound size={12} /> Use a backup code
-                        </DialogLinkButton>
+                            <KeyRound size={12} /> {' '}{t('Use a backup code')}</DialogLinkButton>
                     )}
                     {mode !== 'email' && (
                         <DialogLinkButton onClick={() => switchMode('email')}>
-                            <Mail size={12} /> Email me a code instead
-                        </DialogLinkButton>
+                            <Mail size={12} /> {' '}{t('Email me a code instead')}</DialogLinkButton>
                     )}
                 </div>
             </DialogStack>
@@ -276,7 +274,7 @@ export const ChangePasswordModal: React.FC<Props> = ({ open, onClose }) => {
 
     const renderPassword = () => (
         <DialogStack>
-            <DialogField label="Current password" htmlFor="cp-current">
+            <DialogField label={t('Current password')} htmlFor="cp-current">
                 <div style={{ position: 'relative' }}>
                     <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--cl-faint)', display: 'flex', pointerEvents: 'none' }}><Lock size={14} /></span>
                     <ClInput
@@ -290,7 +288,7 @@ export const ChangePasswordModal: React.FC<Props> = ({ open, onClose }) => {
                 </div>
             </DialogField>
 
-            <DialogField label="New password" htmlFor="cp-new">
+            <DialogField label={t('New password')} htmlFor="cp-new">
                 <div style={{ position: 'relative' }}>
                     <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--cl-faint)', display: 'flex', pointerEvents: 'none' }}><KeyRound size={14} /></span>
                     <ClInput
@@ -304,7 +302,7 @@ export const ChangePasswordModal: React.FC<Props> = ({ open, onClose }) => {
                     <button
                         type="button"
                         onClick={() => setShowNew(v => !v)}
-                        aria-label={showNew ? 'Hide password' : 'Show password'}
+                        aria-label={showNew ? t('Hide password') : t('Show password')}
                         aria-pressed={showNew}
                         style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', padding: 4, color: 'var(--cl-faint)', display: 'flex', alignItems: 'center' }}
                     >
@@ -316,15 +314,15 @@ export const ChangePasswordModal: React.FC<Props> = ({ open, onClose }) => {
                         <div className="h-[3px] rounded-full overflow-hidden" style={{ background: 'rgb(var(--cl-bright-rgb) / .08)' }}>
                             <div className={`h-full rounded-full transition-all duration-300 ${STRENGTH_BAR[pwScore]}`} style={{ width: `${(pwScore + 1) * 20}%` }} />
                         </div>
-                        <div className="dlg-help" style={{ textAlign: 'right', marginTop: 4 }}>{STRENGTH_LABEL[pwScore]}</div>
+                        <div className="dlg-help" style={{ textAlign: 'right', marginTop: 4 }}>{tDynamic(STRENGTH_LABEL[pwScore])}</div>
                     </div>
                 )}
             </DialogField>
 
             <DialogField
-                label="Confirm new password"
+                label={t('Confirm new password')}
                 htmlFor="cp-confirm"
-                error={confirmPw && newPw !== confirmPw ? 'Passwords do not match' : undefined}
+                error={confirmPw && newPw !== confirmPw ? t('Passwords do not match') : undefined}
             >
                 <ClInput
                     id="cp-confirm"
@@ -339,7 +337,7 @@ export const ChangePasswordModal: React.FC<Props> = ({ open, onClose }) => {
             <ClCheckbox
                 checked={logoutOthers}
                 onChange={setLogoutOthers}
-                label={<span className="text-[13px] text-cl-muted">Sign out all other devices</span>}
+                label={<span className="text-[13px] text-cl-muted">{t('Sign out all other devices')}</span>}
             />
         </DialogStack>
     );
@@ -350,22 +348,22 @@ export const ChangePasswordModal: React.FC<Props> = ({ open, onClose }) => {
     const verifyDisabled = !codeReady || verifying || (mode === 'email' && !emailSent);
 
     return (
-        <ClModal open={open} onClose={onClose} width={440} cardClassName="dlg-card" label="Change password">
+        <ClModal open={open} onClose={onClose} width={440} cardClassName="dlg-card" label={t('Change password')}>
             <DialogHeader
                 icon={<Lock size={19} strokeWidth={2.2} />}
-                title="Change password"
+                title={t('Change password')}
                 subtitle={step2
-                    ? 'Identity verified. Choose a strong new password.'
-                    : 'Verify it\'s you first. You\'ll be signed out of all other sessions.'}
+                    ? t('Identity verified. Choose a strong new password.')
+                    : t('Verify it\'s you first. You\'ll be signed out of all other sessions.')}
             />
             {step2 ? (
                 <DialogForm onSubmit={() => { void submitPassword(); }}>
                     <DialogBody className="dlg-body--scroll">{renderPassword()}</DialogBody>
                     {error && <DialogError>{error}</DialogError>}
                     <DialogFooter hint={<DialogSteps index={1} count={2} />}>
-                        <ClButton type="button" variant="ghost" size="sm" onClick={() => { setChangeToken(null); setCode(''); setCurrentPw(''); }}>← Back</ClButton>
+                        <ClButton type="button" variant="ghost" size="sm" onClick={() => { setChangeToken(null); setCode(''); setCurrentPw(''); }}>{t('← Back')}</ClButton>
                         <ClButton type="submit" size="sm" disabled={!canSubmit} loading={saving}>
-                            {saving ? 'Saving…' : 'Change password'}
+                            {(saving ? t('Saving…') : t('Change password'))}
                         </ClButton>
                     </DialogFooter>
                 </DialogForm>
@@ -376,9 +374,9 @@ export const ChangePasswordModal: React.FC<Props> = ({ open, onClose }) => {
                     <DialogBody className="dlg-body--scroll">{renderVerify()}</DialogBody>
                     {error && <DialogError>{error}</DialogError>}
                     <DialogFooter hint={<DialogSteps index={0} count={2} />}>
-                        <ClButton variant="ghost" size="sm" onClick={onClose}>Cancel</ClButton>
+                        <ClButton variant="ghost" size="sm" onClick={onClose}>{t('Cancel')}</ClButton>
                         <ClButton size="sm" disabled={verifyDisabled} loading={verifying} onClick={verifyCode}>
-                            {verifying ? 'Verifying…' : 'Verify'}
+                            {(verifying ? t('Verifying…') : t('Verify'))}
                         </ClButton>
                     </DialogFooter>
                 </>

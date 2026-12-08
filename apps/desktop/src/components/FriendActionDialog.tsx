@@ -6,6 +6,7 @@ import { EncryptedAvatar } from './EncryptedAvatar';
 import { useModalExit } from '../hooks/useModalExit';
 import { lookupUserAvatarId } from '../utils/peerIdentityCache';
 import '../styles/dialog-member-action.css';
+import { t, tx } from '../i18n';
 
 /**
  * Block / remove-friend confirmation for another person (opened from the
@@ -52,26 +53,26 @@ const COPY: Record<FriendActionKind, {
     hint: React.ReactNode;
 }> = {
     block: {
-        verb: 'Block',
-        title: (n) => `Block ${n}?`,
-        subtitle: 'They are removed from your friends and cut off from you.',
+        get verb() { return t('Block'); },
+        title: (n) => t('Block {n}?', { n }),
+        get subtitle() { return t('They are removed from your friends and cut off from you.'); },
         consequences: [
-            { icon: <UserMinus size={15} />, text: 'Removed from your friends' },
-            { icon: <MessageSquareOff size={15} />, text: <>Can&rsquo;t <strong>message you</strong> or send friend requests, even in shared groups</> },
-            { icon: <EyeOff size={15} />, text: <>They <strong>aren&rsquo;t notified</strong> that you blocked them</> },
+            { icon: <UserMinus size={15} />, get text() { return t('Removed from your friends'); } },
+            { icon: <MessageSquareOff size={15} />, text: <>{tx('Can’t <strong>message you</strong> or send friend requests, even in shared groups', undefined, { strong: (chunks) => <strong>{chunks}</strong> })}</> },
+            { icon: <EyeOff size={15} />, text: <>{tx('They <strong>aren’t notified</strong> that you blocked them', undefined, { strong: (chunks) => <strong>{chunks}</strong> })}</> },
         ],
-        hint: 'Unblock in Friends → Blocked',
+        get hint() { return t('Unblock in Friends → Blocked'); },
     },
     unfriend: {
-        verb: 'Remove',
-        title: (n) => `Remove ${n} as a friend?`,
-        subtitle: 'They stay in your chat history, but you stop being friends.',
+        get verb() { return t('Remove'); },
+        title: (n) => t('Remove {n} as a friend?', { n }),
+        get subtitle() { return t('They stay in your chat history, but you stop being friends.'); },
         consequences: [
-            { icon: <UserX size={15} />, text: 'Removed from your friends list' },
-            { icon: <MessageSquareOff size={15} />, text: <>You&rsquo;ll no longer be able to <strong>send messages</strong></> },
-            { icon: <History size={15} />, text: <>Your chat history <strong>stays visible</strong></> },
+            { icon: <UserX size={15} />, get text() { return t('Removed from your friends list'); } },
+            { icon: <MessageSquareOff size={15} />, text: <>{tx('You’ll no longer be able to <strong>send messages</strong>', undefined, { strong: (chunks) => <strong>{chunks}</strong> })}</> },
+            { icon: <History size={15} />, text: <>{tx('Your chat history <strong>stays visible</strong>', undefined, { strong: (chunks) => <strong>{chunks}</strong> })}</> },
         ],
-        hint: <><UserPlus size={13} aria-hidden /><span>You can send a new request later</span></>,
+        hint: <><UserPlus size={13} aria-hidden /><span>{t('You can send a new request later')}</span></>,
     },
 };
 
@@ -133,7 +134,7 @@ export const FriendActionDialog: React.FC<Props> = ({
                 </ul>
             </DialogBody>
             <DialogFooter hint={c.hint}>
-                <ClButton variant="ghost" size="sm" onClick={handleClose}>Cancel</ClButton>
+                <ClButton variant="ghost" size="sm" onClick={handleClose}>{t('Cancel')}</ClButton>
                 <ClButton variant="danger" size="sm" onClick={confirm}>{c.verb}</ClButton>
             </DialogFooter>
         </ClModal>

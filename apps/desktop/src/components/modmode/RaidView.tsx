@@ -28,6 +28,7 @@ import { BulkActionDialog, WaveDialog, type BulkMode, type BulkOptions } from '.
 import { RaidUserCard } from './RaidUserCard';
 import { plural } from './raidFormat';
 import '../../styles/mod-raid.css';
+import * as i18n from '../../i18n';
 
 /**
  * Mod mode: the live raid view, now the "Live" tab of the Moderation screen (components/moderation/ModerationScreen, owner's UX round
@@ -66,7 +67,7 @@ type Dialog =
 
 type Tab = 'overview' | 'posting' | 'voice' | 'cleanup';
 const TABS: Array<{ id: Tab; label: string }> = [
-    { id: 'overview', label: 'Overview' }, { id: 'posting', label: "Who's posting" }, { id: 'voice', label: 'Channels & voice' }, { id: 'cleanup', label: 'Clean-up' },
+    { id: 'overview', get label() { return i18n.t('Overview'); } }, { id: 'posting', get label() { return i18n.t('Who\'s posting'); } }, { id: 'voice', get label() { return i18n.t('Channels & voice'); } }, { id: 'cleanup', get label() { return i18n.t('Clean-up'); } },
 ];
 /** Container width at which the three columns fit; under it, panels collapse into tabs. */
 export const RAID_WIDE_MIN = 1180;
@@ -239,7 +240,7 @@ export const RaidView: React.FC<RaidViewProps> = (props) => {
     const finish = useCallback(() => { setBusy(false); setProgress(null); setDialog(null); }, []);
     const fail = useCallback((e: unknown, msg: string) => {
         const st = (e as { response?: { status?: number } })?.response?.status;
-        toast.push({ kind: 'error', message: st === 429 ? 'Slow down: the server is rate limiting moderation actions. Try again in a minute.' : msg });
+        toast.push({ kind: 'error', message: st === 429 ? i18n.t('Slow down: the server is rate limiting moderation actions. Try again in a minute.') : msg });
     }, [toast]);
 
     const doBan = useCallback(async (ids: string[], o: { durationSeconds?: number; reason: string; deleteSeconds?: number }) => {
@@ -251,7 +252,7 @@ export const RaidView: React.FC<RaidViewProps> = (props) => {
             if (r.banned.length) setUndo({ ids: r.banned, at: Date.now() });
             setSel(new Set([...selected].filter(id => !r.banned.includes(id))));
             const extra = [r.refused.length ? `${r.refused.length} skipped (moderator or higher role)` : '', r.failed.length ? `${r.failed.length} failed` : ''].filter(Boolean).join(' · ');
-            toast.push({ kind: r.banned.length ? 'success' : 'error', message: `${plural(r.banned.length, 'account')} banned${extra ? ` · ${extra}` : ''}` });
+            toast.push({ kind: r.banned.length ? 'success' : 'error', message: (extra ? i18n.t('{count} banned · {extra}', { count: plural(r.banned.length, 'account'), extra }) : i18n.t('{count} banned', { count: plural(r.banned.length, 'account') })) });
         } catch (e) { fail(e, 'The ban did not go through.'); }
         finish();
     }, [token, serverId, s, selected, setSel, toast, fail, finish]);
@@ -262,7 +263,7 @@ export const RaidView: React.FC<RaidViewProps> = (props) => {
         try {
             const r = await kickMany(serverId, token, ids, reason, setProgress);
             setSel(new Set([...selected].filter(id => !r.ok.includes(id))));
-            toast.push({ kind: r.ok.length ? 'success' : 'error', message: `${plural(r.ok.length, 'account')} kicked${r.failed.length ? ` · ${r.failed.length} not kicked` : ''}` });
+            toast.push({ kind: r.ok.length ? 'success' : 'error', message: (r.failed.length ? i18n.t('{count} kicked · {count2} not kicked', { count: plural(r.ok.length, 'account'), count2: r.failed.length }) : i18n.t('{count} kicked', { count: plural(r.ok.length, 'account') })) });
         } catch (e) { fail(e, 'The kick did not go through.'); }
         finish();
     }, [token, serverId, selected, setSel, toast, fail, finish]);
@@ -276,9 +277,9 @@ export const RaidView: React.FC<RaidViewProps> = (props) => {
             const r = await deleteRecentMessages(serverId, token, ids, windowSeconds, setProgress);
             const span = spanOf(windowSeconds);
             const who = ids.length === 1 ? nameOf(ids[0]) : `These ${plural(ids.length, 'account')}`;
-            if (r.failedMembers === ids.length) toast.push({ kind: 'error', message: 'Their messages were not deleted. Check your connection and try again in a minute.' });
-            else if (r.deleted === 0) toast.push({ kind: 'info', message: `${who} had no messages in ${span} in channels you can manage.` });
-            else toast.push({ kind: 'success', message: `${plural(r.deleted, 'message')} from ${span} deleted${r.failedMembers ? ` · ${r.failedMembers} not done, try them again` : ''}` });
+            if (r.failedMembers === ids.length) toast.push({ kind: 'error', message: i18n.t('Their messages were not deleted. Check your connection and try again in a minute.') });
+            else if (r.deleted === 0) toast.push({ kind: 'info', message: i18n.t('{who} had no messages in {span} in channels you can manage.', { who, span }) });
+            else toast.push({ kind: 'success', message: (r.failedMembers ? i18n.t('{deleted} from {span} deleted · {failedMembers} not done, try them again', { deleted: plural(r.deleted, 'message'), span, failedMembers: r.failedMembers }) : i18n.t('{deleted} from {span} deleted', { deleted: plural(r.deleted, 'message'), span })) });
         } catch (e) { fail(e, 'Could not delete those messages.'); }
         finish();
     }, [serverId, token, nameOf, toast, fail, finish]);
@@ -289,14 +290,14 @@ export const RaidView: React.FC<RaidViewProps> = (props) => {
         setUndo(null);
         const r = await unbanMany(serverId, token, ids);
         s.unmarkBanned(r.ok);
-        toast.push({ kind: r.failed.length ? 'error' : 'success', message: `${plural(r.ok.length, 'ban')} undone${r.failed.length ? ` · ${r.failed.length} could not be undone (see the mod log)` : ''}` });
+        toast.push({ kind: r.failed.length ? 'error' : 'success', message: (r.failed.length ? i18n.t('{count} undone · {count2} could not be undone (see the mod log)', { count: plural(r.ok.length, 'ban'), count2: r.failed.length }) : i18n.t('{count} undone', { count: plural(r.ok.length, 'ban') })) });
     }, [token, undo, serverId, s, toast]);
 
     const openBulk = useCallback((mode: BulkMode, ids: readonly string[] = selectedList, title?: string) => {
         const allowedMode = mode === 'ban' ? canBan : mode === 'kick' ? canKick : canDelete;
-        if (!allowedMode) { toast.push({ kind: 'error', message: `You do not have permission to ${mode} here.` }); return; }
+        if (!allowedMode) { toast.push({ kind: 'error', message: i18n.t('You do not have permission to {mode} here.', { mode }) }); return; }
         const list = filterSelectable(ids, selCtx);
-        if (list.length === 0) { toast.push({ kind: 'info', message: 'Select accounts first (S selects suspects).' }); return; }
+        if (list.length === 0) { toast.push({ kind: 'info', message: i18n.t('Select accounts first (S selects suspects).') }); return; }
         setDialog({ kind: 'bulk', mode, ids: list, title });
     }, [canBan, canKick, canDelete, selectedList, selCtx, toast]);
 
@@ -308,18 +309,18 @@ export const RaidView: React.FC<RaidViewProps> = (props) => {
 
     const onWave = useCallback((t0: number, t1: number) => {
         const ids = selectWave(joins, t0, t1);
-        if (ids.length === 0) { toast.push({ kind: 'info', message: 'Nobody joined in that stretch.' }); return; }
+        if (ids.length === 0) { toast.push({ kind: 'info', message: i18n.t('Nobody joined in that stretch.') }); return; }
         setDialog({ kind: 'wave', ids, from: Math.min(t0, t1), to: Math.max(t0, t1), alsoBanDefault: defaultAlsoBan(ids, s.ageOf) });
     }, [joins, s.ageOf, toast]);
 
     const onWaveConfirm = useCallback((d: Extract<Dialog, { kind: 'wave' }>, alsoBan: boolean) => {
         const ids = filterSelectable(d.ids, selCtx);
-        if (ids.length === 0) { toast.push({ kind: 'info', message: 'Everyone in that wave is a moderator or already banned.' }); setDialog(null); return; }
+        if (ids.length === 0) { toast.push({ kind: 'info', message: i18n.t('Everyone in that wave is a moderator or already banned.') }); setDialog(null); return; }
         if (alsoBan) {
-            if (!canBan) { toast.push({ kind: 'error', message: 'You do not have permission to ban here.' }); return; }
-            void doBan(ids, { reason: 'Raid clean-up (join wave)', deleteSeconds: 3600 });
+            if (!canBan) { toast.push({ kind: 'error', message: i18n.t('You do not have permission to ban here.') }); return; }
+            void doBan(ids, { reason: i18n.t('Raid clean-up (join wave)'), deleteSeconds: 3600 });
         } else {
-            if (!canDelete) { toast.push({ kind: 'error', message: 'You do not have permission to delete messages here.' }); return; }
+            if (!canDelete) { toast.push({ kind: 'error', message: i18n.t('You do not have permission to delete messages here.') }); return; }
             void doDelete(ids, 3600); // a join wave is minutes old: the last hour covers it (same window as "Also ban")
         }
     }, [selCtx, canBan, canDelete, doBan, doDelete, toast]);
@@ -327,13 +328,13 @@ export const RaidView: React.FC<RaidViewProps> = (props) => {
     const watchWave = useCallback((ids: readonly string[], label: string) => {
         const next = addWatchedWave(userId, serverId, ids, label);
         setWaves(next);
-        toast.push({ kind: 'success', message: `Watching ${plural(ids.length, 'account')} for 30 days on this device.` });
+        toast.push({ kind: 'success', message: i18n.t('Watching {count} for 30 days on this device.', { count: plural(ids.length, 'account') }) });
     }, [userId, serverId, toast]);
 
     const selectSuspects = useCallback(() => {
         const ids = suspects({ ...standoutCtx, ...selCtx });
         const n = addToSelection(ids);
-        toast.push({ kind: 'info', message: n ? `${plural(n, 'suspect')} selected` : 'No suspects right now.' });
+        toast.push({ kind: 'info', message: n ? i18n.t('{n} selected', { n: plural(n, 'suspect') }) : i18n.t('No suspects right now.') });
     }, [standoutCtx, selCtx, addToSelection, toast]);
 
     // ── keyboard ──
@@ -394,8 +395,8 @@ export const RaidView: React.FC<RaidViewProps> = (props) => {
         <>
             <ThreatPanel threat={shownThreat} signals={signals} ageCounts={roster?.age_counts ?? null} />
             <section className="rv-panel" aria-labelledby="rv-chart-h">
-                <div className="rv-ph"><h3 id="rv-chart-h">Joins · last 10 minutes</h3><span className="rv-n">{bins.reduce((a, b) => a + b.total, 0)}</span></div>
-                <p className="rv-help">Drag across the chart to pick a join wave and clean it up.</p>
+                <div className="rv-ph"><h3 id="rv-chart-h">{i18n.t('Joins · last 10 minutes')}</h3><span className="rv-n">{bins.reduce((a, b) => a + b.total, 0)}</span></div>
+                <p className="rv-help">{i18n.t('Drag across the chart to pick a join wave and clean it up.')}</p>
                 <JoinsChart bins={bins} now={now} onWave={onWave} />
             </section>
             <RecentJoins joins={joins} facts={facts} now={now} act={act} waveIds={waveIds} />
@@ -426,8 +427,8 @@ export const RaidView: React.FC<RaidViewProps> = (props) => {
     const cleanup = (
         <>
             <CopyPasteGroups groups={groups} now={now} act={act} selCtx={selCtx}
-                onSelect={(ids) => { const n = addToSelection(ids); toast.push({ kind: 'info', message: `${plural(n, 'account')} selected` }); }}
-                onRemoveAndBan={(_g: CopyPasteGroup, ids) => openBulk('ban', ids, `Remove all and ban ${plural(ids.length, 'account')}?`)}
+                onSelect={(ids) => { const n = addToSelection(ids); toast.push({ kind: 'info', message: i18n.t('{n} selected', { n: plural(n, 'account') }) }); }}
+                onRemoveAndBan={(_g: CopyPasteGroup, ids) => openBulk('ban', ids, i18n.t('Remove all and ban {count}?', { count: plural(ids.length, 'account') }))}
                 onHide={s.hideGroup} />
             <BanByPhrase messages={messages} now={now} facts={facts} act={act} selCtx={selCtx} onBan={(ids) => openBulk('ban', ids)} />
             <WatchedWaves waves={waves} now={now} posting={coPostingMap} onSelect={(ids) => addToSelection(ids)} onForget={(id) => setWaves(removeWatchedWave(userId, serverId, id))} />
@@ -436,54 +437,54 @@ export const RaidView: React.FC<RaidViewProps> = (props) => {
 
     if (!allowed || s.phase === 'forbidden') {
         return (
-            <section className="rv" ref={rootRef} aria-label="Live" data-testid="raid-view">
-                <div className="rv-state" role="alert"><AlertTriangle size={22} /><h3>Not available</h3><p>You need permission to kick, ban or manage messages to use the live view.</p></div>
+            <section className="rv" ref={rootRef} aria-label={i18n.t('Live')} data-testid="raid-view">
+                <div className="rv-state" role="alert"><AlertTriangle size={22} /><h3>{i18n.t('Not available')}</h3><p>{i18n.t('You need permission to kick, ban or manage messages to use the live view.')}</p></div>
             </section>
         );
     }
 
     return (
-        <section className="rv" ref={rootRef} aria-label={`Live, ${serverName}`} data-testid="raid-view" data-layout={wide ? 'wide' : 'tabs'} data-lockdown={lockdown.on ? 'on' : undefined}>
-            <div className="rv-head" role="group" aria-label="Right now">
+        <section className="rv" ref={rootRef} aria-label={i18n.t('Live, {serverName}', { serverName })} data-testid="raid-view" data-layout={wide ? 'wide' : 'tabs'} data-lockdown={lockdown.on ? 'on' : undefined}>
+            <div className="rv-head" role="group" aria-label={i18n.t('Right now')}>
                 <ThreatBadge level={shownThreat.level} />
-                <div className="rv-nums" aria-label="Live numbers">
-                    <span><b>{signals.msgsPerSec.toFixed(1)}</b> msg/s</span>
-                    <span><b>{signals.joinsPerMin}</b> joins/min</span>
-                    <span><b>{signals.joins10m ? `${Math.round(signals.newShare * 100)}%` : '–'}</b> new</span>
+                <div className="rv-nums" aria-label={i18n.t('Live numbers')}>
+                    <span>{i18n.tx('<b>{msgsPerSec}</b> msg/s', { msgsPerSec: signals.msgsPerSec.toFixed(1) }, { b: (chunks) => <b>{chunks}</b> })}</span>
+                    <span>{i18n.tx('<b>{joinsPerMin}</b> joins/min', { joinsPerMin: signals.joinsPerMin }, { b: (chunks) => <b>{chunks}</b> })}</span>
+                    <span>{(signals.joins10m ? i18n.tx('<b>{round}%</b> new', { round: Math.round(signals.newShare * 100) }, { b: (chunks) => <b>{chunks}</b> }) : i18n.tx('<b>–</b> new', undefined, { b: (chunks) => <b>{chunks}</b> }))}</span>
                 </div>
                 <div className="rv-head-actions">
-                    <button type="button" className="rv-btn" onClick={selectSuspects} title="Select suspects (S)" data-testid="rv-suspects"><UserSearch size={14} /> Suspects <kbd>S</kbd></button>
+                    <button type="button" className="rv-btn" onClick={selectSuspects} title={i18n.t('Select suspects (S)')} data-testid="rv-suspects"><UserSearch size={14} /> {' '}{i18n.tx('Suspects <kbd>S</kbd>', undefined, { kbd: (chunks) => <kbd>{chunks}</kbd> })}</button>
                 </div>
             </div>
 
             {coPosting.length > 0 && (
                 <div className="rv-bar is-warn" role="alert" data-testid="rv-wave-warning">
                     <AlertTriangle size={14} aria-hidden="true" />
-                    <span className="rv-grow">A wave you are watching is posting together: {coPosting.map(c => `${plural(c.posting.length, 'account')} from “${c.wave.label || 'join wave'}”`).join(', ')}.</span>
-                    <button type="button" className="rv-btn is-sm" onClick={() => addToSelection([...coPostingIds])}>Select them</button>
+                    <span className="rv-grow">{i18n.t('A wave you are watching is posting together: {map}.', { map: coPosting.map(c => `${plural(c.posting.length, 'account')} from “${c.wave.label || 'join wave'}”`).join(', ') })}</span>
+                    <button type="button" className="rv-btn is-sm" onClick={() => addToSelection([...coPostingIds])}>{i18n.t('Select them')}</button>
                 </div>
             )}
-            {s.phase === 'unsupported' && <div className="rv-bar is-info">This server's API is older: account ages and join history are unavailable. Live messages still work.</div>}
-            {s.phase === 'error' && <div className="rv-bar is-info"><span className="rv-grow">Could not load recent joins.</span><button type="button" className="rv-btn is-sm" onClick={() => void s.refreshRoster()}>Try again</button></div>}
+            {s.phase === 'unsupported' && <div className="rv-bar is-info">{i18n.t('This server\'s API is older: account ages and join history are unavailable. Live messages still work.')}</div>}
+            {s.phase === 'error' && <div className="rv-bar is-info"><span className="rv-grow">{i18n.t('Could not load recent joins.')}</span><button type="button" className="rv-btn is-sm" onClick={() => void s.refreshRoster()}>{i18n.t('Try again')}</button></div>}
 
             {selected.size > 0 && (
                 <div className="rv-bar is-sel" data-testid="rv-selection-bar">
-                    <span className="rv-grow" aria-live="polite">{plural(selected.size, 'account')} selected</span>
-                    {canBan && <button type="button" className="rv-btn is-sm is-solid-danger" onClick={() => openBulk('ban')}><Ban size={12} /> Ban <kbd>B</kbd></button>}
-                    {canKick && <button type="button" className="rv-btn is-sm" onClick={() => openBulk('kick')}><LogOut size={12} /> Kick <kbd>K</kbd></button>}
-                    {canDelete && <button type="button" className="rv-btn is-sm" onClick={() => openBulk('delete')}><Trash2 size={12} /> Delete <kbd>Del</kbd></button>}
-                    <button type="button" className="rv-btn is-sm" onClick={() => setSel(new Set())}>Clear <kbd>Esc</kbd></button>
+                    <span className="rv-grow" aria-live="polite">{i18n.t('{count} selected', { count: plural(selected.size, 'account') })}</span>
+                    {canBan && <button type="button" className="rv-btn is-sm is-solid-danger" onClick={() => openBulk('ban')}><Ban size={12} /> {' '}{i18n.tx('Ban <kbd>B</kbd>', undefined, { kbd: (chunks) => <kbd>{chunks}</kbd> })}</button>}
+                    {canKick && <button type="button" className="rv-btn is-sm" onClick={() => openBulk('kick')}><LogOut size={12} /> {' '}{i18n.tx('Kick <kbd>K</kbd>', undefined, { kbd: (chunks) => <kbd>{chunks}</kbd> })}</button>}
+                    {canDelete && <button type="button" className="rv-btn is-sm" onClick={() => openBulk('delete')}><Trash2 size={12} /> {' '}{i18n.tx('Delete <kbd>Del</kbd>', undefined, { kbd: (chunks) => <kbd>{chunks}</kbd> })}</button>}
+                    <button type="button" className="rv-btn is-sm" onClick={() => setSel(new Set())}>{i18n.tx('Clear <kbd>Esc</kbd>', undefined, { kbd: (chunks) => <kbd>{chunks}</kbd> })}</button>
                 </div>
             )}
             {undo && (
                 <div className="rv-bar is-undo" data-testid="rv-undo-bar">
-                    <span className="rv-grow">{plural(undo.ids.length, 'account')} banned. Every ban is also in the mod log, with its own undo.</span>
-                    <button type="button" className="rv-btn is-sm" onClick={() => void doUndo()}><Undo2 size={12} /> Undo</button>
+                    <span className="rv-grow">{i18n.t('{count} banned. Every ban is also in the mod log, with its own undo.', { count: plural(undo.ids.length, 'account') })}</span>
+                    <button type="button" className="rv-btn is-sm" onClick={() => void doUndo()}><Undo2 size={12} /> {' '}{i18n.t('Undo')}</button>
                 </div>
             )}
 
             {!wide && (
-                <div className="rv-tabs" role="tablist" aria-label="Panels">
+                <div className="rv-tabs" role="tablist" aria-label={i18n.t('Panels')}>
                     {TABS.map(t => <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={`rv-tab${tab === t.id ? ' is-on' : ''}`} onClick={() => { setTab(t.id); setFocusUser(null); }}>{t.label}</button>)}
                 </div>
             )}
@@ -508,7 +509,7 @@ export const RaidView: React.FC<RaidViewProps> = (props) => {
             )}
             {dialog?.kind === 'wave' && (
                 <WaveDialog ids={dialog.ids} from={dialog.from} to={dialog.to} now={now} ageOf={s.ageOf} nameOf={nameOf} alsoBanDefault={dialog.alsoBanDefault} busy={busy} progress={progress}
-                    onConfirm={(alsoBan) => onWaveConfirm(dialog, alsoBan)} onWatch={() => watchWave(dialog.ids, `Wave of ${dialog.ids.length}`)} onClose={() => setDialog(null)} />
+                    onConfirm={(alsoBan) => onWaveConfirm(dialog, alsoBan)} onWatch={() => watchWave(dialog.ids, i18n.t('Wave of {count}', { count: dialog.ids.length }))} onClose={() => setDialog(null)} />
             )}
             {dialog?.kind === 'disconnect' && (() => {
                 const copy = disconnectConfirmCopy(nameOf(dialog.uid));

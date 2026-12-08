@@ -7,6 +7,7 @@ import {
     acknowledgeHeldTip, neverShowHeldTip, offerRichPresenceHeldTip, useRichPresenceHeldTip, withdrawHeldTip,
 } from '../utils/richPresenceTip';
 import './diagnostics/reportProblem.css';
+import { t } from '../i18n';
 
 /**
  * One-time tip: the game you are playing sends its live details (round, score,
@@ -24,16 +25,14 @@ export const RichPresenceHeldTipView: React.FC<{ game: string; onGotIt: () => vo
                 <div className="rp-prompt-head">
                     <div className="rp-tile" style={{ width: 38, height: 38, borderRadius: 12 }} aria-hidden><Radio size={18} /></div>
                     <div style={{ minWidth: 0 }}>
-                        <h3 id="rph-title">{game}’s live details are going to Discord</h3>
+                        <h3 id="rph-title">{t('{game}’s live details are going to Discord', { game })}</h3>
                         <p id="rph-desc">
-                            Discord is running, so it gets {game}’s live details (round, score, party) instead of Cipherline.
-                            Quit Discord, including from the system tray, to see them here.
-                        </p>
+                            {t('Discord is running, so it gets {game}’s live details (round, score, party) instead of Cipherline. Quit Discord, including from the system tray, to see them here.', { game })}</p>
                     </div>
                 </div>
                 <div className="rp-prompt-actions">
-                    <ClButton variant="ghost" fullWidth onClick={onNever}>Don’t show again</ClButton>
-                    <ClButton fullWidth onClick={onGotIt}>Got it</ClButton>
+                    <ClButton variant="ghost" fullWidth onClick={onNever}>{t('Don’t show again')}</ClButton>
+                    <ClButton fullWidth onClick={onGotIt}>{t('Got it')}</ClButton>
                 </div>
             </div>
         </div>

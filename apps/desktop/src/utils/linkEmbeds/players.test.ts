@@ -6,7 +6,8 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
-import { PLAYER_FRAME_ORIGINS, playerFrameSrc, playerIdForLink, trustedPlayer } from './players';
+import { PLAYER_FRAME_ORIGINS, instagramPlayerFor, playerFrameSrc, playerIdForLink, splitInstagramTitle, trustedPlayer } from './players';
+import { instagramRefOf } from './providerLinks';
 import { FULLSCREEN_EMBED_ORIGINS } from '../../../electron/permission-policy';
 import { postTextParts, compactCount } from './postText';
 
@@ -62,8 +63,52 @@ describe('playerFrameSrc', () => {
             expect(frameSrc).toContain(o);
             expect(FULLSCREEN_EMBED_ORIGINS).toContain(o);
         }
-        expect(frameSrc.filter((s) => /twitch|tiktok/.test(s)).sort()).toEqual([...all].sort());
-        expect(frameSrc.some((s) => s.includes('*') && /twitch|tiktok/.test(s))).toBe(false);
+        expect(frameSrc.filter((s) => /twitch|tiktok|instagram/.test(s)).sort()).toEqual([...all].sort());
+        expect(frameSrc.some((s) => s.includes('*') && /twitch|tiktok|instagram/.test(s))).toBe(false);
+    });
+});
+
+describe('Instagram (2026-12-05): the player is built from the visible link alone', () => {
+    it('reads post and reel links in every shape the app shares', () => {
+        expect(instagramRefOf('https://www.instagram.com/reel/DLHx_WNoXoY/?igsh=MWQ1ZGUxMzBkMA==')).toEqual({ kind: 'reel', code: 'DLHx_WNoXoY' });
+        expect(instagramRefOf('https://instagram.com/p/C1a2B3c4D5e')).toEqual({ kind: 'p', code: 'C1a2B3c4D5e' });
+        expect(instagramRefOf('https://www.instagram.com/mmeowmmia/reel/DLHx_WNoXoY/')).toEqual({ kind: 'reel', code: 'DLHx_WNoXoY' });
+        expect(instagramRefOf('https://www.instagram.com/someone/p/C1a2B3c4D5e/')).toEqual({ kind: 'p', code: 'C1a2B3c4D5e' });
+        expect(instagramRefOf('https://www.instagram.com/reels/DLHx_WNoXoY/')).toEqual({ kind: 'reel', code: 'DLHx_WNoXoY' });
+        expect(instagramRefOf('https://www.instagram.com/tv/B-abc_123/')).toEqual({ kind: 'reel', code: 'B-abc_123' });
+        expect(instagramRefOf('https://m.instagram.com/p/C1a2B3c4D5e/embed/captioned/')).toEqual({ kind: 'p', code: 'C1a2B3c4D5e' });
+        expect(instagramRefOf('https://instagr.am/p/C1a2B3c4D5e/')).toEqual({ kind: 'p', code: 'C1a2B3c4D5e' });
+    });
+    it('POSITIVE CONTROL: profiles, share links, other hosts and odd paths are not posts', () => {
+        expect(instagramRefOf('https://www.instagram.com/mmeowmmia/')).toBeNull();
+        expect(instagramRefOf('https://www.instagram.com/share/reel/BAabc123/')).toBeNull();
+        expect(instagramRefOf('https://www.instagram.com/explore/tags/cats/')).toBeNull();
+        expect(instagramRefOf('https://www.instagram.com/p/C1a2B3c4D5e/liked_by/')).toBeNull();
+        expect(instagramRefOf('https://www.instagram.com/p/../../evil/')).toBeNull();
+        expect(instagramRefOf('https://evil.example/p/C1a2B3c4D5e/')).toBeNull();
+        expect(instagramRefOf('https://instagram.com.evil.example/p/C1a2B3c4D5e/')).toBeNull();
+        expect(instagramRefOf('http://www.instagram.com/p/C1a2B3c4D5e/')).toBeNull();
+        expect(instagramRefOf('https://www.instagram.com:8443/p/C1a2B3c4D5e/')).toBeNull();
+    });
+    it('builds the embed page on www.instagram.com only', () => {
+        const reel = instagramPlayerFor('https://www.instagram.com/reel/DLHx_WNoXoY/?igsh=abc')!;
+        expect(reel).toEqual({ provider: 'instagram', id: 'reel:DLHx_WNoXoY' });
+        expect(playerFrameSrc(reel, null)).toBe('https://www.instagram.com/reel/DLHx_WNoXoY/embed/');
+        expect(playerFrameSrc(instagramPlayerFor('https://instagram.com/p/C1a2B3c4D5e')!, null)).toBe('https://www.instagram.com/p/C1a2B3c4D5e/embed/');
+        expect(playerIdForLink('instagram', 'https://www.instagram.com/p/C1a2B3c4D5e/')).toBe('p:C1a2B3c4D5e');
+        expect(playerFrameSrc({ provider: 'instagram', id: 'reel:a/../../x' }, null)).toBeNull();
+        expect(playerFrameSrc({ provider: 'instagram', id: 'story:DLHx_WNoXoY' }, null)).toBeNull();
+        expect(playerFrameSrc({ provider: 'instagram', id: 'DLHx_WNoXoY' }, null)).toBeNull();
+    });
+    it('a message can never carry an Instagram player: only the reader builds it', () => {
+        expect(trustedPlayer('https://www.instagram.com/reel/DLHx_WNoXoY/', { provider: 'instagram' as 'tiktok', id: 'reel:DLHx_WNoXoY' })).toBeNull();
+    });
+    it('splits og:title into caption and name', () => {
+        expect(splitInstagramTitle('Mia & Jerrie | Purrfect challenges on Instagram: "New challenge \u{1F4E6} Mia is so gentle"'))
+            .toEqual({ author: 'Mia & Jerrie | Purrfect challenges', title: 'New challenge \u{1F4E6} Mia is so gentle' });
+        expect(splitInstagramTitle('NASA on Instagram')).toEqual({ author: 'NASA' });
+        expect(splitInstagramTitle('Some page title')).toEqual({ title: 'Some page title' });
+        expect(splitInstagramTitle(undefined)).toEqual({});
     });
 });
 

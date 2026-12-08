@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { GripVertical, X } from 'lucide-react';
+import { t } from '../../../i18n';
 
 /**
  * A row of chips you can reorder by dragging (pointer) or with Alt + Left /
@@ -32,8 +33,8 @@ export const ReorderChips: React.FC<{
                     data-drag={drag === i ? 'true' : undefined}
                     data-over={over === i && drag !== null && drag !== i ? (drag < i ? 'after' : 'before') : undefined}
                     tabIndex={0}
-                    aria-label={`${it.name}, ${i + 1} of ${items.length}`}
-                    aria-description={it.locked || disabled ? undefined : 'Alt plus left or right arrow to move, Delete to remove'}
+                    aria-label={t('{itName}, {value} of {count}', { itName: it.name, value: i + 1, count: items.length })}
+                    aria-description={it.locked || disabled ? undefined : t('Alt plus left or right arrow to move, Delete to remove')}
                     draggable={!disabled && !it.locked}
                     onDragStart={(e) => { setDrag(i); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', it.key); }}
                     onDragEnd={() => { setDrag(null); setOver(null); }}
@@ -56,7 +57,7 @@ export const ReorderChips: React.FC<{
                     <span className="ps-rchip-label">{it.label}</span>
                     {it.trailing}
                     {!it.locked && (
-                        <button type="button" className="ps-rchip-x" aria-label={`Remove ${it.name}`} disabled={disabled} tabIndex={-1}
+                        <button type="button" className="ps-rchip-x" aria-label={t('Remove {itName}', { itName: it.name })} disabled={disabled} tabIndex={-1}
                             onClick={() => onRemove(i)}>
                             <X size={12} aria-hidden="true" />
                         </button>

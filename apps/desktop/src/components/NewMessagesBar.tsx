@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowDown } from 'lucide-react';
 import '../styles/new-messages-bar.css';
+import { t } from '../i18n';
 
 /**
  * The bar across the top of the message feed while the reader is scrolled up
@@ -43,14 +44,14 @@ export const NewMessagesBar: React.FC<NewMessagesBarProps> = ({ newLabel, farFro
                     className={`cl-newmsg-bar cl-newmsg-bar--${mode}`}
                     onClick={mode === 'new' ? onJumpToNew : onJumpToPresent}
                     aria-label={mode === 'new'
-                        ? `${newLabel}. Jump to the first new message`
-                        : 'You are viewing older messages. Jump to present'}
+                        ? t('{newLabel}. Jump to the first new message', { newLabel })
+                        : t('You are viewing older messages. Jump to present')}
                 >
                     <span className="cl-newmsg-bar__label">
-                        {mode === 'new' ? newLabel : 'You’re viewing older messages'}
+                        {mode === 'new' ? newLabel : t('You’re viewing older messages')}
                     </span>
                     <span className="cl-newmsg-bar__action" aria-hidden="true">
-                        {mode === 'new' ? 'Jump' : 'Jump to present'}
+                        {(mode === 'new' ? t('Jump') : t('Jump to present'))}
                         <ArrowDown className="cl-newmsg-bar__icon" />
                     </span>
                 </button>

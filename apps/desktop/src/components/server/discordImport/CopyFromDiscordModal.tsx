@@ -10,6 +10,7 @@ import { getDiscordImportApi } from '../../../utils/discordImport/types';
 import type { CopyTargetChannel } from '../../../utils/discordImport/copyMapping';
 import { openExternalLink } from '../../../utils/openExternalLink';
 import '../../../styles/dialog-server.css';
+import { t } from '../../../i18n';
 
 /**
  * "Copy messages from Discord" on an EXISTING server (server menu; owner or IMPORT_HISTORY). The same
@@ -53,18 +54,18 @@ export const CopyFromDiscordModal: React.FC<CopyFromDiscordModalProps> = ({ serv
 
     const unavailable = !api || !history;
     return (
-        <ClModal open={!closing} onClose={handleClose} width={600} label="Copy messages from Discord" cardClassName="dlg-card dlg-card--srv">
+        <ClModal open={!closing} onClose={handleClose} width={600} label={t('Copy messages from Discord')} cardClassName="dlg-card dlg-card--srv">
             {unavailable || loadErr || channels === null ? (
                 <>
-                    <DialogHeader icon={<Download size={18} strokeWidth={2.2} />} title="Copy messages from Discord" subtitle={serverName} />
+                    <DialogHeader icon={<Download size={18} strokeWidth={2.2} />} title={t('Copy messages from Discord')} subtitle={serverName} />
                     <DialogBody>
                         <DialogNote tone={unavailable || loadErr ? 'warn' : 'info'} role="status">
-                            {unavailable ? 'Copying from Discord needs the Cipherline desktop app.'
-                                : loadErr ? 'Couldn’t load this server’s channels. Close this and try again.'
-                                    : 'Loading the server’s channels…'}
+                            {unavailable ? t('Copying from Discord needs the Cipherline desktop app.')
+                                : loadErr ? t('Couldn’t load this server’s channels. Close this and try again.')
+                                    : t('Loading the server’s channels…')}
                         </DialogNote>
                     </DialogBody>
-                    <DialogFooter><ClButton type="button" size="sm" onClick={handleClose}>Close</ClButton></DialogFooter>
+                    <DialogFooter><ClButton type="button" size="sm" onClick={handleClose}>{t('Close')}</ClButton></DialogFooter>
                 </>
             ) : (
                 <DiscordGuildImport

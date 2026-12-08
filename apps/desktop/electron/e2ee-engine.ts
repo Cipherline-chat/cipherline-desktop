@@ -375,7 +375,25 @@ export interface EncryptForDevicesResult {
     wrapped_device_ids: string[];
 }
 
+/**
+ * Validate the conversation id a caller wants sealed into the signed wrapper
+ * (`cv`). It crosses the preload/IPC boundary from the renderer, so it is checked
+ * here, at the one place every encrypt path goes through: a UUID string, or
+ * absent (undefined/null -> no `cv`, the pre-binding wrapper shape). Anything
+ * else throws rather than being coerced — a silently dropped or mangled `cv`
+ * would leave an envelope unbound without the caller noticing.
+ */
+const CONVERSATION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function validateConversationId(v: unknown): string | undefined {
+    if (v === undefined || v === null) return undefined;
+    if (typeof v !== 'string' || !CONVERSATION_ID_RE.test(v)) {
+        throw new TypeError('[E2EE] conversationId must be a UUID string or undefined');
+    }
+    return v;
+}
+
 export async function encryptForDevices(contentJson: string, senderUserId: string, devices: DevicePub[], senderDeviceId?: string, conversationId?: string): Promise<EncryptForDevicesResult> {
+    conversationId = validateConversationId(conversationId);
     const eligible = devices.filter(d => d.spk_pub_b64);
     if (eligible.length === 0) throw new Error('[E2EE:NO_ELIGIBLE_DEVICES] No eligible recipient devices (missing SPK public keys)');
 
@@ -527,7 +545,9 @@ export async function encryptForDevices(contentJson: string, senderUserId: strin
     // C-06 (phones): `cv` = the conversation this envelope belongs to, sealed in the
     // signed wrapper. Optional and additive: undefined is dropped by JSON.stringify,
     // so a caller that passes none still emits the old wrapper byte for byte.
-    // (No production caller passes it yet: it needs the preload/IPC plumbing.)
+    // Every per-conversation send passes it (renderer -> preload -> IPC -> here);
+    // only sends that belong to no conversation (own-device slots, channel keys,
+    // guest keys) leave it out.
     const wrapper   = { sp: senderPub, su: senderUserId, sd: senderDeviceId, cv: conversationId, c: JSON.parse(contentJson) };
 
     // Encrypt content once with AAD

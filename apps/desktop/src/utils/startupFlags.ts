@@ -11,6 +11,7 @@
  * feed the settings card a shape it trusts blindly.
  */
 
+import { t } from '../i18n';
 export type ScreenCapturerChoice = 'auto' | 'dxgi' | 'wgc';
 
 export interface StartupFlagValues {
@@ -172,12 +173,12 @@ export function linuxHwDecodeStatusLine(s: StartupFlagsState): string {
     if (!h) return '';
     if (h.lockedOut) {
         return h.lockoutCleared
-            ? 'It was switched off after repeated graphics-process crashes; it will be tried again after a restart.'
-            : 'It was switched off automatically after repeated graphics-process crashes on this computer. Turn it on to try again.';
+            ? t('It was switched off after repeated graphics-process crashes; it will be tried again after a restart.')
+            : t('It was switched off automatically after repeated graphics-process crashes on this computer. Turn it on to try again.');
     }
-    if (!h.active) return 'Off in this session.';
-    if (h.hint) return `Not available yet: ${h.hint.text}`;
-    return h.failureThisLaunch ? 'On in this session, but the graphics process crashed, which counts toward switching it off.' : 'On in this session. Whether a given stream decodes in hardware is shown in a diagnostics report (decoder, hw).';
+    if (!h.active) return t('Off in this session.');
+    if (h.hint) return t('Not available yet: {hintText}', { hintText: h.hint.text });
+    return h.failureThisLaunch ? t('On in this session, but the graphics process crashed, which counts toward switching it off.') : t('On in this session. Whether a given stream decodes in hardware is shown in a diagnostics report (decoder, hw).');
 }
 
 /** One sentence on what hardware video encoding is doing in THIS launch (Settings -> Advanced, Linux). */
@@ -186,11 +187,11 @@ export function linuxHwEncodeStatusLine(s: StartupFlagsState): string {
     if (!h) return '';
     if (h.lockedOut) {
         return h.lockoutCleared
-            ? 'It was switched off after repeated encoder problems; it will be tried again after a restart.'
-            : 'It was switched off automatically after repeated encoder problems on this computer. Turn it on to try again.';
+            ? t('It was switched off after repeated encoder problems; it will be tried again after a restart.')
+            : t('It was switched off automatically after repeated encoder problems on this computer. Turn it on to try again.');
     }
-    if (h.active) return h.failureThisLaunch ? 'On in this session, but the hardware encoder failed, so the CPU is being used.' : 'On in this session.';
-    return 'Off in this session.';
+    if (h.active) return h.failureThisLaunch ? t('On in this session, but the hardware encoder failed, so the CPU is being used.') : t('On in this session.');
+    return t('Off in this session.');
 }
 
 /**

@@ -34,6 +34,7 @@ import { ThemePreviewThumb } from '../settings/panes/CustomThemePreview';
 import '../../styles/theme-share.css';
 import { copyText } from '../../utils/clipboard';
 import { useToast } from '../../contexts/ToastContext';
+import * as i18n from '../../i18n';
 
 /** Width the preview is drawn at (16:9, so ~320 x 180). */
 const THUMB_WIDTH = 320;
@@ -51,8 +52,8 @@ export const ThemeLinkUnreadable: React.FC = () => (
     <div className="tle tle--dead mt-1" data-theme-embed="invalid">
         <span className="tle-dead-ic" aria-hidden="true"><Link2Off size={17} /></span>
         <div className="min-w-0">
-            <p className="tle-dead-title">Theme link can’t be read</p>
-            <p className="tle-dead-sub">It may be cut off or damaged. Ask for the link again.</p>
+            <p className="tle-dead-title">{i18n.t('Theme link can’t be read')}</p>
+            <p className="tle-dead-sub">{i18n.t('It may be cut off or damaged. Ask for the link again.')}</p>
         </div>
     </div>
 );
@@ -80,24 +81,24 @@ const ThemeLinkCard: React.FC<{ def: CustomThemeDef }> = ({ def }) => {
     const tryIt = (entry: StoredCustomTheme) => { startThemePreview(stripId(entry), { libraryId: entry.id }); };
     const save = (use: boolean): StoredCustomTheme | null => {
         if (saved) {
-            if (use) { tryIt(saved); setStatus({ kind: 'ok', text: `Press Keep to use ${saved.name}.` }); }
+            if (use) { tryIt(saved); setStatus({ kind: 'ok', text: i18n.t('Press Keep to use {savedName}.', { savedName: saved.name }) }); }
             return saved;
         }
         const entry = lib.create(def);
-        if (!entry) { setStatus({ kind: 'err', text: refusal ?? 'Could not save this theme.' }); return null; }
+        if (!entry) { setStatus({ kind: 'err', text: refusal ?? i18n.t('Could not save this theme.') }); return null; }
         if (use) tryIt(entry);
-        setStatus({ kind: 'ok', text: use ? `Saved as ${entry.name}. Press Keep to use it.` : `Saved to your themes as ${entry.name}.` });
+        setStatus({ kind: 'ok', text: use ? i18n.t('Saved as {entryName}. Press Keep to use it.', { entryName: entry.name }) : i18n.t('Saved to your themes as {entryName}.', { entryName: entry.name }) });
         return entry;
     };
 
     const link = buildThemeLink(def);
     const onContextMenu = (e: React.MouseEvent) => {
         ctx.open(e, [{
-            label: 'Copy theme link',
+            label: i18n.t('Copy theme link'),
             onSelect: () => {
                 void copyText(link).then(ok => toast.push(ok
-                    ? { kind: 'success', message: 'Theme link copied.' }
-                    : { kind: 'error', message: 'Could not copy the theme link.' }));
+                    ? { kind: 'success', message: i18n.t('Theme link copied.') }
+                    : { kind: 'error', message: i18n.t('Could not copy the theme link.') }));
             },
         }]);
     };
@@ -105,15 +106,15 @@ const ThemeLinkCard: React.FC<{ def: CustomThemeDef }> = ({ def }) => {
     return (
         <>
             <div className="tle mt-1 select-none" data-theme-embed="ok" onContextMenu={onContextMenu}>
-                <div className="tle-eyebrow"><Palette size={12} strokeWidth={2.6} aria-hidden="true" />Cipherline theme</div>
+                <div className="tle-eyebrow"><Palette size={12} strokeWidth={2.6} aria-hidden="true" />{i18n.t('Cipherline theme')}</div>
                 <div className="tle-head">
                     <p className="tle-name" title={def.name}>{def.name}</p>
-                    <span className="tle-base">{def.base === 'dark' ? 'Dark' : 'Light'}{def.glow ? ' · glow' : ''}</span>
+                    <span className="tle-base">{(def.base === 'dark' ? (def.glow ? i18n.t('Dark · glow') : i18n.t('Dark')) : (def.glow ? i18n.t('Light · glow') : i18n.t('Light')))}</span>
                 </div>
                 <div className="tle-shot">
-                    <ThemePreviewThumb theme={theme} maxWidth={THUMB_WIDTH} label={`Preview of the theme ${def.name}`} />
+                    <ThemePreviewThumb theme={theme} maxWidth={THUMB_WIDTH} label={i18n.t('Preview of the theme {defName}', { defName: def.name })} />
                 </div>
-                <div className="tle-swatches" aria-label="Theme colours">
+                <div className="tle-swatches" aria-label={i18n.t('Theme colours')}>
                     {THEME_CARD_SWATCHES.map((k) => (
                         <i key={k} className="tle-sw" style={{ background: def.colors[k] }} title={`${KNOB_LABELS[k].label} ${def.colors[k]}`} />
                     ))}
@@ -126,10 +127,10 @@ const ThemeLinkCard: React.FC<{ def: CustomThemeDef }> = ({ def }) => {
                         fullWidth
                         onClick={() => startThemePreview(def, { libraryId: saved?.id ?? null })}
                         disabled={inUse}
-                        tooltip={inUse ? 'You are using this theme' : thisPreviewing ? 'Previewing now' : 'Try it on the whole app. Nothing is saved.'}
+                        tooltip={inUse ? i18n.t('You are using this theme') : thisPreviewing ? i18n.t('Previewing now') : i18n.t('Try it on the whole app. Nothing is saved.')}
                         ariaPressed={thisPreviewing}
                     >
-                        <Eye size={14} /> {thisPreviewing ? 'Previewing' : 'Preview'}
+                        <Eye size={14} /> {(thisPreviewing ? i18n.t('Previewing') : i18n.t('Preview'))}
                     </ClButton>
                     <ClButton
                         variant="ghost"
@@ -137,18 +138,18 @@ const ThemeLinkCard: React.FC<{ def: CustomThemeDef }> = ({ def }) => {
                         fullWidth
                         onClick={() => { save(false); }}
                         disabled={!!saved || (!lib.ready || lib.full)}
-                        tooltip={saved ? `Already in your themes as ${saved.name}` : refusal ?? undefined}
+                        tooltip={saved ? i18n.t('Already in your themes as {savedName}', { savedName: saved.name }) : refusal ?? undefined}
                     >
-                        {saved ? 'Saved' : 'Save'}
+                        {(saved ? i18n.t('Saved') : i18n.t('Save'))}
                     </ClButton>
                     <ClButton
                         size="sm"
                         fullWidth
                         onClick={() => { save(true); }}
                         disabled={inUse || (!saved && (!lib.ready || lib.full))}
-                        tooltip={inUse ? 'You are using this theme' : !saved ? refusal ?? undefined : undefined}
+                        tooltip={inUse ? i18n.t('You are using this theme') : !saved ? refusal ?? undefined : undefined}
                     >
-                        {inUse ? 'In use' : saved ? 'Use' : 'Save and use'}
+                        {inUse ? i18n.t('In use') : saved ? i18n.t('Use') : i18n.t('Save and use')}
                     </ClButton>
                 </div>
             </div>

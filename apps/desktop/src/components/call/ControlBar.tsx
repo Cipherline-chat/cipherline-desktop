@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom';
 import { PhoneCall, ScreenShare, Loader2, X, ChevronDown, ChevronLeft, Maximize2, Minimize2, Monitor, Sliders, Check, Volume2, VolumeX, LifeBuoy, Settings2, Eye, EyeOff, ShieldAlert } from 'lucide-react';
 import { useCallContextSafe } from '../../contexts/CallContext';
 import { useSubscription } from '../../contexts/SubscriptionContext';
+import { formatPlanPrice } from '@cipherline/shared';
 import { useDismissOnOutsideClick } from '../../hooks/useDismissOnOutsideClick';
 import { useContextMenu } from '../../hooks/useContextMenu';
 import { useMediaDevices, buildDeviceRowModel } from '../../hooks/useMediaDevices';
@@ -28,6 +29,7 @@ import { computeTooltipPlacement, type TooltipPlacement } from '../cl/tooltipPla
 import { openReportProblem } from '../../utils/diagnostics/reportRequest';
 import { requestOpenSettings } from '../../utils/openSettingsRequest';
 import { layoutsEqual, WHOLE_LAYOUT, type ShareLayout } from '../../utils/shareLayout';
+import * as i18n from '../../i18n';
 
 interface ControlBarProps {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt
@@ -98,16 +100,16 @@ interface ControlBarProps {
 }
 
 const QUALITY_PRESETS = {
-    low:     { resolution: '720p'  as const, frameRate: 30 as const, label: 'Low'     },
-    default: { resolution: '1080p' as const, frameRate: 30 as const, label: 'Default' },
-    high:    { resolution: '1080p' as const, frameRate: 60 as const, label: 'High'    },
+    low:     { resolution: '720p'  as const, frameRate: 30 as const, get label() { return i18n.t('Low'); }     },
+    default: { resolution: '1080p' as const, frameRate: 30 as const, get label() { return i18n.t('Default'); } },
+    high:    { resolution: '1080p' as const, frameRate: 60 as const, get label() { return i18n.t('High'); }    },
 } satisfies Record<string, { resolution: ScreenShareOptions['resolution']; frameRate: ScreenShareOptions['frameRate']; label: string }>;
 
 const QUALITY_FPS: ScreenShareOptions['frameRate'][] = [90, 60, 30, 15];
 
 function buildResolutionOptions(has1440p: boolean): { value: ScreenShareOptions['resolution']; label: string }[] {
     return [
-        { value: 'source', label: 'Source' },
+        { value: 'source', label: i18n.t('Source') },
         ...(has1440p ? [{ value: '1440p' as const, label: '1440p' }] : []),
         { value: '1080p', label: '1080p' },
         { value: '720p',  label: '720p'  },
@@ -173,7 +175,7 @@ const Chip = ({ active, onClick, children }: { active: boolean; onClick: () => v
 // in as a prop instead of closed over, since this no longer lives inside
 // ControlBar's scope.
 /** Accessible name + tooltip of the share control while a share is starting. */
-const STARTING_SHARE_LABEL = 'Starting screen share…';
+const STARTING_SHARE_LABEL = i18n.msg('Starting screen share…');
 
 const CtrlBtn = ({ tone = 'neutral', disabled, busy, title, onClick, onContextMenu, onMouseEnter, onMouseLeave, children, style, className = '', spamKey, pulse, bumpSpam }: {
     tone?: Tone; disabled?: boolean; title?: string;
@@ -383,7 +385,8 @@ export const ControlBar = ({
     // still hear/see others (canSubscribe) — they just can't publish their own
     // camera/screen. The LiveKit token enforces this; here we make the buttons
     // route to the upgrade sheet instead of silently failing.
-    const { canPublishVideo, promptUpgrade } = useSubscription();
+    const { canPublishVideo, promptUpgrade, status: subStatus } = useSubscription();
+    const proPriceLabel = formatPlanPrice(subStatus?.plan_amount, subStatus?.plan_currency);
     const videoLocked = !canPublishVideo;
     const callCtx = useCallContextSafe();
     const isScreensharing = !!localParticipant?.isScreenShareEnabled;
@@ -428,7 +431,7 @@ export const ControlBar = ({
     // menu asks about video. The report carries this call's WebRTC stats.
     const reportQualityItem = (category?: 'video_camera'): ContextMenuItem => ({
         icon: <LifeBuoy className="w-4 h-4" />,
-        label: 'Report call quality…',
+        label: i18n.t('Report call quality…'),
         onSelect: () => openReportProblem({
             category: category ?? (localParticipant?.isScreenShareEnabled ? 'screen_share' : 'call_audio'),
             trigger: 'in_call',
@@ -439,7 +442,7 @@ export const ControlBar = ({
     // cancellation, per-device settings) is one click away from these menus.
     const voiceSettingsItem: ContextMenuItem = {
         icon: <Settings2 className="w-4 h-4" />,
-        label: 'Voice & Video settings…',
+        label: i18n.t('Voice & Video settings…'),
         onSelect: () => requestOpenSettings('voice'),
     };
 
@@ -677,7 +680,7 @@ export const ControlBar = ({
                     <div className="w-5 h-5 rounded-md bg-cl-lume/15 flex items-center justify-center shrink-0">
                         <ScreenShare className="w-3 h-3 text-cl-lume-text" />
                     </div>
-                    <span className="text-[13px] text-cl-text font-semibold">Screen Share</span>
+                    <span className="text-[13px] text-cl-text font-semibold">{i18n.t('Screen Share')}</span>
                 </div>
 
                 <ClButton
@@ -698,8 +701,8 @@ export const ControlBar = ({
                         full row. That mismatch was visible as the first row simply
                         being off-centre from the other two. */}
                     <div className="min-w-0 flex-1">
-                        <p className="text-[13px] font-semibold m-0 leading-none mb-1">Change Source</p>
-                        <p className="text-[11px] text-cl-faint m-0 leading-none">Pick a different window or screen</p>
+                        <p className="text-[13px] font-semibold m-0 leading-none mb-1">{i18n.t('Change Source')}</p>
+                        <p className="text-[11px] text-cl-faint m-0 leading-none">{i18n.t('Pick a different window or screen')}</p>
                     </div>
                 </ClButton>
 
@@ -711,8 +714,8 @@ export const ControlBar = ({
                 >
                     <Sliders className="w-4 h-4 text-cl-faint shrink-0" />
                     <div className="min-w-0 flex-1">
-                        <p className="text-[13px] font-semibold m-0 leading-none mb-1">Adjust Quality</p>
-                        <p className="text-[11px] text-cl-faint m-0 leading-none">Change resolution or frame rate</p>
+                        <p className="text-[13px] font-semibold m-0 leading-none mb-1">{i18n.t('Adjust Quality')}</p>
+                        <p className="text-[11px] text-cl-faint m-0 leading-none">{i18n.t('Change resolution or frame rate')}</p>
                     </div>
                     <ChevronDown className="w-3.5 h-3.5 text-cl-faint shrink-0 -rotate-90" />
                 </ClButton>
@@ -733,10 +736,10 @@ export const ControlBar = ({
                         }
                         <div className="min-w-0 flex-1">
                             <p className="text-[13px] font-semibold m-0 leading-none mb-1">
-                                {currentShareAudio ? 'Disable Audio' : 'Enable Audio'}
+                                {(currentShareAudio ? i18n.t('Disable Audio') : i18n.t('Enable Audio'))}
                             </p>
                             <p className="text-[11px] text-cl-faint m-0 leading-none">
-                                {currentShareAudio ? 'Stop sharing system audio' : 'Share system or window audio'}
+                                {(currentShareAudio ? i18n.t('Stop sharing system audio') : i18n.t('Share system or window audio'))}
                             </p>
                         </div>
                     </ClButton>
@@ -755,9 +758,9 @@ export const ControlBar = ({
                         }
                         <div className="min-w-0 flex-1">
                             <p className="text-[13px] font-semibold m-0 leading-none mb-1">
-                                {localPreviewHidden ? 'Show My Preview' : 'Hide My Preview'}
+                                {(localPreviewHidden ? i18n.t('Show My Preview') : i18n.t('Hide My Preview'))}
                             </p>
-                            <p className="text-[11px] text-cl-faint m-0 leading-none">Only on your screen. Viewers still see it</p>
+                            <p className="text-[11px] text-cl-faint m-0 leading-none">{i18n.t('Only on your screen. Viewers still see it')}</p>
                         </div>
                     </ClButton>
                 )}
@@ -771,8 +774,8 @@ export const ControlBar = ({
                 >
                     <LifeBuoy className="w-4 h-4 text-cl-faint shrink-0" />
                     <div className="min-w-0 flex-1">
-                        <p className="text-[13px] font-semibold m-0 leading-none mb-1">Report a Quality Problem</p>
-                        <p className="text-[11px] text-cl-faint m-0 leading-none">Low frame rate, blur or stutter</p>
+                        <p className="text-[13px] font-semibold m-0 leading-none mb-1">{i18n.t('Report a Quality Problem')}</p>
+                        <p className="text-[11px] text-cl-faint m-0 leading-none">{i18n.t('Low frame rate, blur or stutter')}</p>
                     </div>
                 </ClButton>
             </div>
@@ -793,14 +796,14 @@ export const ControlBar = ({
                            kit already ships the real knob for this: cl-kit-ext.css's
                            `.clb--icon.clb--icon-xs .cap{width:24px;height:24px}`. */
                         className="clb--icon-xs shrink-0"
-                        tooltip="Back"
+                        tooltip={i18n.t('Back')}
                     >
                         <ChevronLeft className="w-3.5 h-3.5 text-cl-faint" />
                     </ClButton>
                     <div className="w-5 h-5 rounded-md bg-cl-lume/15 flex items-center justify-center shrink-0">
                         <Sliders className="w-3 h-3 text-cl-lume-text" />
                     </div>
-                    <span className="text-[13px] text-cl-text font-semibold">Adjust Quality</span>
+                    <span className="text-[13px] text-cl-text font-semibold">{i18n.t('Adjust Quality')}</span>
                 </div>
 
                 <div className="px-3.5 py-2.5 flex flex-col gap-2.5">
@@ -809,7 +812,7 @@ export const ControlBar = ({
                         the same amount, which broke down once Chip stopped
                         overriding its own width; a grid guarantees it). */}
                     <div>
-                        <p className="text-[10px] text-cl-faint font-medium uppercase tracking-wide mb-1 m-0">Preset</p>
+                        <p className="text-[10px] text-cl-faint font-medium uppercase tracking-wide mb-1 m-0">{i18n.t('Preset')}</p>
                         <div className="grid grid-cols-3 gap-1.5">
                             {(Object.entries(QUALITY_PRESETS) as [keyof typeof QUALITY_PRESETS, typeof QUALITY_PRESETS[keyof typeof QUALITY_PRESETS]][]).map(([key, preset]) => (
                                 <Chip
@@ -837,7 +840,7 @@ export const ControlBar = ({
                         stylesheet — see the before/after harness in the PR
                         description). */}
                     <div>
-                        <p className="text-[10px] text-cl-faint font-medium uppercase tracking-wide mb-1 m-0">Resolution</p>
+                        <p className="text-[10px] text-cl-faint font-medium uppercase tracking-wide mb-1 m-0">{i18n.t('Resolution')}</p>
                         <div className={`grid gap-1.5 ${resolutionOptions.length > 4 ? 'grid-cols-3' : 'grid-cols-2'}`}>
                             {resolutionOptions.map(r => (
                                 <Chip key={r.value} active={qResolution === r.value} onClick={() => setQResolution(r.value)}>
@@ -852,12 +855,11 @@ export const ControlBar = ({
                         clipped 4th option was `flex` with no wrap allowance,
                         overflowing the panel's right edge instead of wrapping). */}
                     <div>
-                        <p className="text-[10px] text-cl-faint font-medium uppercase tracking-wide mb-1 m-0">Frame Rate</p>
+                        <p className="text-[10px] text-cl-faint font-medium uppercase tracking-wide mb-1 m-0">{i18n.t('Frame Rate')}</p>
                         <div className={`grid gap-1.5 ${qualityFps.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
                             {qualityFps.map(fps => (
                                 <Chip key={fps} active={qFps === fps} onClick={() => setQFps(fps)}>
-                                    {fps} fps
-                                </Chip>
+                                    {i18n.t('{fps} fps', { fps })}</Chip>
                             ))}
                         </div>
                         {/* 90 is an "up to" target, not a guarantee - the shared
@@ -871,7 +873,7 @@ export const ControlBar = ({
                         for and no Apply step. */}
                     {shareLayoutChoices && shareLayoutChoices.length > 0 && onChangeShareLayout && (
                         <div>
-                            <p className="text-[10px] text-cl-faint font-medium uppercase tracking-wide mb-1 m-0">Screen</p>
+                            <p className="text-[10px] text-cl-faint font-medium uppercase tracking-wide mb-1 m-0">{i18n.t('Screen')}</p>
                             <div className="grid grid-cols-2 gap-1.5">
                                 {shareLayoutChoices.map(c => (
                                     <Chip
@@ -906,8 +908,7 @@ export const ControlBar = ({
                         className="clb--flat cl-ss-apply"
                     >
                         <Check className="w-3.5 h-3.5" />
-                        Apply
-                    </ClButton>
+                        {i18n.t('Apply')}</ClButton>
                 </div>
             </div>
         </div>,
@@ -921,7 +922,7 @@ export const ControlBar = ({
     const micDisplay = pttMicDisplay(pttUi, micLive);
     const micOn    = micDisplay === 'normal' ? micLive : micDisplay === 'held';
     const serverMuteView = serverMutedAudio && !micDisabled ? serverMutedMicView(selfMutedChoice) : null;
-    const pttKeyLabel = voice?.settings?.pushToTalkKey ? formatCombo(voice.settings.pushToTalkKey) : 'your key';
+    const pttKeyLabel = voice?.settings?.pushToTalkKey ? formatCombo(voice.settings.pushToTalkKey) : i18n.t('your key');
     const camOn    = !!localParticipant?.isCameraEnabled;
 
     return (
@@ -949,11 +950,11 @@ export const ControlBar = ({
                     title={
                         serverMuteView      ? serverMuteView.title
                         : micDisabled && timeoutTip ? timeoutTip
-                        : micDisabled       ? "You don't have permission to speak in this channel"
-                        : micDisplay === 'held' ? 'Transmitting (push to talk)'
-                        : micDisplay === 'idle' ? `Push to talk: hold ${pttKeyLabel} to speak. Click to mute`
-                        : micDisplay === 'muted' ? 'Unmute (push to talk is paused)'
-                        : micOn ? 'Mute' : 'Unmute'
+                        : micDisabled       ? i18n.t('You don\'t have permission to speak in this channel')
+                        : micDisplay === 'held' ? i18n.t('Transmitting (push to talk)')
+                        : micDisplay === 'idle' ? i18n.t('Push to talk: hold {pttKeyLabel} to speak. Click to mute', { pttKeyLabel })
+                        : micDisplay === 'muted' ? i18n.t('Unmute (push to talk is paused)')
+                        : micOn ? i18n.t('Mute') : i18n.t('Unmute')
                     }
                 >
                     {serverMuteView ? (
@@ -991,7 +992,7 @@ export const ControlBar = ({
                         }
                     }}
                     onContextMenu={openDeafenMenu}
-                    title={deafenDisabled ? "You've been server deafened — you can't override this" : isLocalDeafened ? 'Undeafen' : 'Deafen'}
+                    title={deafenDisabled ? i18n.t('You\'ve been server deafened — you can\'t override this') : isLocalDeafened ? i18n.t('Undeafen') : i18n.t('Deafen')}
                 >
                     <span className="cl-ico"><HeadphonesIcon off={isLocalDeafened} className={iconSize} /></span>
                 </CtrlBtn>
@@ -1012,11 +1013,11 @@ export const ControlBar = ({
                     }}
                     onContextMenu={openCameraMenu}
                     title={
-                        videoLocked ? 'Video calling is a Pro feature — upgrade for $2.50/mo + tax'
-                        : serverMutedVideo ? "Your camera has been disabled by a moderator"
+                        videoLocked ? i18n.t('Video calling is a Pro feature — upgrade for {proPriceLabel}', { proPriceLabel })
+                        : serverMutedVideo ? i18n.t('Your camera has been disabled by a moderator')
                         : cameraDisabled && timeoutTip ? timeoutTip
-                        : cameraDisabled ? "You don't have permission to enable video in this channel"
-                        : camOn ? 'Turn camera off' : 'Turn camera on'
+                        : cameraDisabled ? i18n.t('You don\'t have permission to enable video in this channel')
+                        : camOn ? i18n.t('Turn camera off') : i18n.t('Turn camera on')
                     }
                 >
                     <span className="cl-ico"><CamIcon off={!camOn} className={iconSize} /></span>
@@ -1030,8 +1031,8 @@ export const ControlBar = ({
                         {/* Stop button */}
                         <button
                             type="button"
-                            title={shareStarting ? STARTING_SHARE_LABEL : 'Stop Screen Share'}
-                            aria-label={shareStarting ? STARTING_SHARE_LABEL : undefined}
+                            title={shareStarting ? i18n.tDynamic(STARTING_SHARE_LABEL) : i18n.t('Stop Screen Share')}
+                            aria-label={shareStarting ? i18n.tDynamic(STARTING_SHARE_LABEL) : undefined}
                             aria-busy={shareStarting || undefined}
                             data-busy={shareStarting || undefined}
                             disabled={shareStarting}
@@ -1074,7 +1075,7 @@ export const ControlBar = ({
                         <div ref={chevronRef} style={{ display: 'inline-flex' }}>
                             <button
                                 type="button"
-                                title="Screen share options"
+                                title={i18n.t('Screen share options')}
                                 disabled={shareStarting}
                                 onClick={shareStarting ? undefined : openMenu}
                                 className="cl-ctrlbtn cl-share-chev"
@@ -1105,12 +1106,12 @@ export const ControlBar = ({
                         }}
                         onMouseEnter={videoLocked || shareDisabled || shareStarting ? undefined : () => onScreenShareIntent?.()}
                         title={
-                            shareStarting ? STARTING_SHARE_LABEL
-                            : videoLocked ? 'Screen sharing is a Pro feature — upgrade for $2.50/mo + tax'
-                            : serverMutedScreenShare ? "Screen sharing has been disabled by a moderator"
+                            shareStarting ? i18n.tDynamic(STARTING_SHARE_LABEL)
+                            : videoLocked ? i18n.t('Screen sharing is a Pro feature — upgrade for {proPriceLabel}', { proPriceLabel })
+                            : serverMutedScreenShare ? i18n.t('Screen sharing has been disabled by a moderator')
                             : shareDisabled && timeoutTip ? timeoutTip
-                            : shareDisabled        ? "You don't have permission to screen share in this channel"
-                            : 'Share Screen'
+                            : shareDisabled        ? i18n.t('You don\'t have permission to screen share in this channel')
+                            : i18n.t('Share Screen')
                         }
                     >
                         {shareStarting ? (
@@ -1136,8 +1137,8 @@ export const ControlBar = ({
                             callCtx.setIsFullscreen(!callCtx.isFullscreen);
                         }}
                         title={
-                            !showFullscreenButton ? 'Fullscreen — available when video or a screen share is up'
-                            : callCtx.isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'
+                            !showFullscreenButton ? i18n.t('Fullscreen — available when video or a screen share is up')
+                            : callCtx.isFullscreen ? i18n.t('Exit Fullscreen') : i18n.t('Fullscreen')
                         }
                     >
                         <span className="cl-ico">{callCtx.isFullscreen ? <Minimize2 className={iconSize} /> : <Maximize2 className={iconSize} />}</span>
@@ -1154,10 +1155,10 @@ export const ControlBar = ({
                     tone="danger"
                     className="cl-ctrlbtn--wide"
                     onClick={onLeave}
-                    title="Leave Call"
+                    title={i18n.t('Leave Call')}
                 >
                     <span className="cl-ico"><PhoneCall className="w-4 h-4 rotate-[135deg]" /></span>
-                    <span className="cl-ctrl-label">Leave</span>
+                    <span className="cl-ctrl-label">{i18n.t('Leave')}</span>
                 </CtrlBtn>
             </div>
             </div>

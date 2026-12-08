@@ -3,6 +3,7 @@ import { Cloud, Copy, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { ClButton, ClMenu, ClMenuItem, ClToggle } from '../../../cl';
 import { rowSummary, testPeriodOver } from '../automationBuilderModel';
 import { RUNS_ON_SERVER, STATUS_WORD, isRunning, pausedWhy, statusOf, type AutomationRowView, type Names } from '../automationsModel';
+import { t, tDynamic } from '../../../../i18n';
 
 export interface RowActions {
     onTurnOn: (r: AutomationRowView) => void; onBackToTest: (r: AutomationRowView) => void; onToggle: (r: AutomationRowView, next: boolean) => void;
@@ -19,15 +20,15 @@ const RowMenu: React.FC<{ row: AutomationRowView; disabled: boolean; a: RowActio
     const pick = (fn: (r: AutomationRowView) => void) => () => { setOpen(false); fn(row); };
     return (
         <>
-            <button ref={ref} type="button" className="mk-iconbtn" aria-label={`More for ${row.name}`} title="More" aria-haspopup="menu" aria-expanded={open} disabled={disabled} onClick={() => setOpen(o => !o)}><MoreHorizontal size={16} /></button>
+            <button ref={ref} type="button" className="mk-iconbtn" aria-label={t('More for {rowName}', { rowName: row.name })} title={t('More')} aria-haspopup="menu" aria-expanded={open} disabled={disabled} onClick={() => setOpen(o => !o)}><MoreHorizontal size={16} /></button>
             {/* Its own width: without one a menu is only as wide as its trigger (this 30 px button), so every word broke onto its own line
                 and the menu grew taller than the window. The rows scroll inside it when the window is short. */}
-            <ClMenu open={open} onClose={() => setOpen(false)} anchorRef={ref} align="end" label={`Actions for ${row.name}`} focusFirst contentWidth={ROW_MENU_WIDTH}>
+            <ClMenu open={open} onClose={() => setOpen(false)} anchorRef={ref} align="end" label={t('Actions for {rowName}', { rowName: row.name })} focusFirst contentWidth={ROW_MENU_WIDTH}>
                 <div className="mk-scroll">
-                    <ClMenuItem icon={<Pencil size={14} />} onSelect={pick(a.onEdit)}>Edit</ClMenuItem>
-                    <ClMenuItem icon={<Copy size={14} />} onSelect={pick(a.onDuplicate)} description="A copy that starts as Test only">Duplicate</ClMenuItem>
-                    <ClMenuItem onSelect={pick(a.onSeeActivity)}>See its run log</ClMenuItem>
-                    <ClMenuItem icon={<Trash2 size={14} />} danger onSelect={pick(a.onDelete)}>Delete…</ClMenuItem>
+                    <ClMenuItem icon={<Pencil size={14} />} onSelect={pick(a.onEdit)}>{t('Edit')}</ClMenuItem>
+                    <ClMenuItem icon={<Copy size={14} />} onSelect={pick(a.onDuplicate)} description={t('A copy that starts as Test only')}>{t('Duplicate')}</ClMenuItem>
+                    <ClMenuItem onSelect={pick(a.onSeeActivity)}>{t('See its run log')}</ClMenuItem>
+                    <ClMenuItem icon={<Trash2 size={14} />} danger onSelect={pick(a.onDelete)}>{t('Delete…')}</ClMenuItem>
                 </div>
             </ClMenu>
         </>
@@ -39,7 +40,7 @@ const RowMenu: React.FC<{ row: AutomationRowView; disabled: boolean; a: RowActio
  * the same rows with only View and Run log; no switch, no Turn on, no menu.
  */
 export const YoursList: React.FC<{ rows: readonly AutomationRowView[]; names: Names; busy: ReadonlySet<string>; rowErr: Record<string, string>; a: RowActions; now?: number; readOnly?: boolean }> = ({ rows, names, busy, rowErr, a, now, readOnly = false }) => (
-    <ul className="mcm-list" aria-label="Your automations" data-testid="mcm-yours">
+    <ul className="mcm-list" aria-label={t('Your automations')} data-testid="mcm-yours">
         {rows.map(r => {
             const st = statusOf(r);
             const why = pausedWhy(r.paused_reason, readOnly);
@@ -53,24 +54,24 @@ export const YoursList: React.FC<{ rows: readonly AutomationRowView[]; names: Na
                         </div>
                         <div className="mcm-row-sum">{rowSummary(r.automation, names)}</div>
                         <div className="mcm-row-meta">
-                            <span className="mcm-runs"><Cloud size={13} aria-hidden="true" /> {RUNS_ON_SERVER}</span>
-                            {typeof r.runs_7d === 'number' && <span>{r.runs_7d} run{r.runs_7d === 1 ? '' : 's'} in 7 days</span>}
+                            <span className="mcm-runs"><Cloud size={13} aria-hidden="true" /> {tDynamic(RUNS_ON_SERVER)}</span>
+                            {typeof r.runs_7d === 'number' && <span>{t('{runs_7d, plural, one {# run in 7 days} other {# runs in 7 days}}', { runs_7d: r.runs_7d })}</span>}
                         </div>
-                        {!readOnly && st === 'test' && testPeriodOver(r.updated_at, now) && <div className="mcm-row-why" data-testid="mab-test-over">It has been in Test only for over a day. Look at the Run log, then turn it on if it did what you expected.</div>}
+                        {!readOnly && st === 'test' && testPeriodOver(r.updated_at, now) && <div className="mcm-row-why" data-testid="mab-test-over">{t('It has been in Test only for over a day. Look at the Run log, then turn it on if it did what you expected.')}</div>}
                         {why && <div className="mcm-row-why">{why}</div>}
                         {rowErr[r.id] && <div className="mcm-err" role="alert" data-testid="mcm-row-err">{rowErr[r.id]}</div>}
                     </div>
                     {readOnly ? (
                         <div className="mcm-row-ctl" data-testid="mcm-row-viewonly">
-                            <button type="button" className="mk-link" aria-label={`View ${r.name}`} onClick={() => a.onEdit(r)}>View</button>
-                            <button type="button" className="mk-link" aria-label={`Run log for ${r.name}`} onClick={() => a.onSeeActivity(r)}>Run log</button>
+                            <button type="button" className="mk-link" aria-label={t('View {rName}', { rName: r.name })} onClick={() => a.onEdit(r)}>{t('View')}</button>
+                            <button type="button" className="mk-link" aria-label={t('Run log for {rName}', { rName: r.name })} onClick={() => a.onSeeActivity(r)}>{t('Run log')}</button>
                         </div>
                     ) : (
                     <div className="mcm-row-ctl">
-                        {st === 'test' && <ClButton size="sm" variant="primary" disabled={off} onClick={() => a.onTurnOn(r)}>Turn on</ClButton>}
-                        {st === 'on' && <button type="button" className="mk-link" disabled={off} onClick={() => a.onBackToTest(r)}>Back to test only</button>}
-                        <button type="button" className="mk-link" disabled={off} aria-label={`Edit ${r.name}`} onClick={() => a.onEdit(r)}>Edit</button>
-                        <ClToggle checked={isRunning(r)} disabled={off} onChange={v => a.onToggle(r, v)} aria-label={`${r.name}: ${isRunning(r) ? 'running, tap to pause' : 'paused, tap to turn on'}`} />
+                        {st === 'test' && <ClButton size="sm" variant="primary" disabled={off} onClick={() => a.onTurnOn(r)}>{t('Turn on')}</ClButton>}
+                        {st === 'on' && <button type="button" className="mk-link" disabled={off} onClick={() => a.onBackToTest(r)}>{t('Back to test only')}</button>}
+                        <button type="button" className="mk-link" disabled={off} aria-label={t('Edit {rName}', { rName: r.name })} onClick={() => a.onEdit(r)}>{t('Edit')}</button>
+                        <ClToggle checked={isRunning(r)} disabled={off} onChange={v => a.onToggle(r, v)} aria-label={(isRunning(r) ? t('{rName}: running, tap to pause', { rName: r.name }) : t('{rName}: paused, tap to turn on', { rName: r.name }))} />
                         <RowMenu row={r} disabled={off} a={a} />
                     </div>
                     )}

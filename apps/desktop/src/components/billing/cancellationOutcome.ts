@@ -7,6 +7,7 @@
  * status row to have caught up, so the caller never claims a state the pane is
  * not showing.
  */
+import { t } from '../../i18n';
 export type CancellationOutcome =
     | { ok: false; message: string }
     | { ok: true; settled: boolean };
@@ -19,8 +20,8 @@ export function cancellationOutcome(
         return {
             ok: false,
             message: cancel
-                ? 'We could not confirm your cancellation, so your subscription will still renew. Please try again.'
-                : 'We could not confirm that your subscription was resumed. Please try again.',
+                ? t('We could not confirm your cancellation, so your subscription will still renew. Please try again.')
+                : t('We could not confirm that your subscription was resumed. Please try again.'),
         };
     }
     return { ok: true, settled: data.subscription_status === (cancel ? 'canceled_pending' : 'active') };

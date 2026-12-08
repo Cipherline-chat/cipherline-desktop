@@ -8,6 +8,7 @@ import axios from 'axios';
 import { apiUrl } from '../../utils/apiPath';
 import type { DividerInfo } from '../../hooks/useServers';
 import type { DividerValues } from './DividerFormDialog';
+import * as i18n from '../../i18n';
 
 const NONE: DividerInfo[] = [];
 const errMsg = (e: unknown) => (e as { response?: { data?: { message?: unknown } } })?.response?.data?.message;
@@ -80,7 +81,7 @@ export function useCallsDividers(opts: {
             .then(() => onChanged?.())
             .catch(() => {
                 apply(list => (list.some(x => x.divider_id === d.divider_id) ? list : [...list, d]));
-                toast.push({ kind: 'error', message: "Couldn't delete that divider. It's back in the list." });
+                toast.push({ kind: 'error', message: i18n.t('Couldn\'t delete that divider. It\'s back in the list.') });
             });
     }, [apply, auth, onChanged, serverId, toast]);
 

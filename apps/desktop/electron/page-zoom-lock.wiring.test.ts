@@ -74,6 +74,12 @@ describe('page-zoom lock wiring', () => {
         expect(bodyOf(POPUP, /function openApplyingUpdateWindow\(/)).toContain('lockPageZoom(win.webContents)');
     });
 
+    it('the storage shell window is locked in runStorageShell', () => {
+        const SHELL = fs.readFileSync(path.join(__dirname, 'storage-shell.ts'), 'utf8');
+        expect(SHELL).toMatch(/import \{ lockPageZoom \} from '\.\/page-zoom-lock';/);
+        expect(bodyOf(SHELL, /function runStorageShell\(/)).toContain('lockPageZoom(win.webContents)');
+    });
+
     it('every `new BrowserWindow(` in electron/ is accounted for (a new window must be locked or listed here)', () => {
         const hits: string[] = [];
         for (const f of fs.readdirSync(__dirname)) {
@@ -81,7 +87,7 @@ describe('page-zoom lock wiring', () => {
             const n = (fs.readFileSync(path.join(__dirname, f), 'utf8').match(/new BrowserWindow\(/g) ?? []).length;
             if (n) hits.push(`${f}:${n}`);
         }
-        expect(hits.sort()).toEqual(['annotation-overlay.ts:1', 'applying-update-window.ts:1', 'keyring-notice.ts:1', 'main.ts:2']);
+        expect(hits.sort()).toEqual(['annotation-overlay.ts:1', 'applying-update-window.ts:1', 'keyring-notice.ts:1', 'main.ts:2', 'storage-shell.ts:1']);
     });
 
     it('nothing else sets the zoom (the UI scale feeds page-zoom-lock, never setZoomFactor directly)', () => {

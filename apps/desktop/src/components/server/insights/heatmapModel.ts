@@ -1,4 +1,5 @@
 import { withTimeFormat } from '../../../utils/a11y/timeFormat';
+import * as i18n from '../../../i18n';
 
 /**
  * The activity heatmap's pure model (Server Settings -> Insights). The server returns a 7 x 24 grid per metric in the
@@ -28,8 +29,8 @@ export interface HeatmapResponse {
     channels_counted: number;
 }
 
-export const DAY_LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
-export const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+export const DAY_LONG = [i18n.msg('Monday'), i18n.msg('Tuesday'), i18n.msg('Wednesday'), i18n.msg('Thursday'), i18n.msg('Friday'), i18n.msg('Saturday'), i18n.msg('Sunday')] as const;
+export const DAY_SHORT = [i18n.msg('Mon'), i18n.msg('Tue'), i18n.msg('Wed'), i18n.msg('Thu'), i18n.msg('Fri'), i18n.msg('Sat'), i18n.msg('Sun')] as const;
 /** Level 0 is the "fewer than 10" bucket; 1-4 are quartiles of this server's own exact cells. */
 export const LEVEL_WORDS = ['quiet', 'light', 'steady', 'busy', 'busiest'] as const;
 export const DEFAULT_MIN_CELL = 10;
@@ -85,7 +86,7 @@ export function levelsFor(g: HeatGrid): number[][] {
 export function hourText(h: number, hour12 = true): string {
     const hh = ((h % 24) + 24) % 24;
     if (!hour12) return `${String(hh).padStart(2, '0')}:00`;
-    return `${((hh + 11) % 12) + 1} ${hh < 12 ? 'AM' : 'PM'}`;
+    return (hh < 12 ? i18n.t('{value} AM', { value: ((hh + 11) % 12) + 1 }) : i18n.t('{value} PM', { value: ((hh + 11) % 12) + 1 }));
 }
 
 /** Axis label: "12a", "3p" in 12-hour locales, "00", "15" otherwise. */
@@ -108,7 +109,7 @@ const unit = (metric: HeatMetric, n: number) => (metric === 'messages' ? (n === 
 
 /** What one cell says, for the tooltip and the screen-reader label. */
 export function cellWords(day: number, hour: number, value: HeatCell, level: number, metric: HeatMetric, hour12 = true, minCell = DEFAULT_MIN_CELL) {
-    const when = `${DAY_LONG[day]} ${hourRangeText(hour, 1, hour12)}`;
+    const when = `${i18n.tDynamic(DAY_LONG[day])} ${hourRangeText(hour, 1, hour12)}`;
     const amount = value === null ? `fewer than ${minCell} ${unit(metric, 2)}` : `${new Intl.NumberFormat().format(value)} ${unit(metric, value)}`;
     const word = LEVEL_WORDS[level] ?? LEVEL_WORDS[0];
     return { when, amount, word, label: `${when}: ${amount}, ${word}` };
@@ -143,8 +144,8 @@ export function peakWindow(g: HeatGrid): PeakWindow | null {
 /** "Fri 8–10 PM", or "Sat 11 PM–Sun 1 AM" across midnight. */
 export function peakText(p: PeakWindow, hour12 = true): string {
     const crosses = p.endDay !== p.day && p.endHour !== 0;
-    if (!crosses) return `${DAY_SHORT[p.day]} ${hourRangeText(p.hour, p.span, hour12)}`;
-    return `${DAY_SHORT[p.day]} ${hourText(p.hour, hour12)}–${DAY_SHORT[p.endDay]} ${hourText(p.endHour, hour12)}`;
+    if (!crosses) return `${i18n.tDynamic(DAY_SHORT[p.day])} ${hourRangeText(p.hour, p.span, hour12)}`;
+    return `${i18n.tDynamic(DAY_SHORT[p.day])} ${hourText(p.hour, hour12)}–${i18n.tDynamic(DAY_SHORT[p.endDay])} ${hourText(p.endHour, hour12)}`;
 }
 
 export interface QuietStretch { start: number; length: number; allLow: boolean }
@@ -214,7 +215,7 @@ export function timeZoneName(tz: string, locale?: string): string {
     try {
         const part = new Intl.DateTimeFormat(locale, { timeZone: tz, timeZoneName: 'longGeneric' }).formatToParts(new Date()).find(p => p.type === 'timeZoneName'); // time-format-ok: zone name only, no clock
         // A zone with no generic name comes back as a bare offset ("GMT+05:45"); the zone id reads better.
-        if (part?.value && !/^(GMT|UTC)([+-−]|$)/.test(part.value)) return part.value;
+        if (part?.value && !/^(GMT|UTC)([+\-−]|$)/.test(part.value)) return part.value;
     } catch {
         /* fall through to the id */
     }
@@ -224,10 +225,10 @@ export function timeZoneName(tz: string, locale?: string): string {
 
 /** Errors in the panel's own words. 400 UNKNOWN_TIME_ZONE is handled by the hook (it retries in UTC). */
 export function heatmapErrorText(status: number | undefined, code?: string): string {
-    if (status === 403) return 'You need the View audit log permission to see insights for this server.';
-    if (status === 404) return 'That channel is not available any more.';
-    if (status === 429) return 'Too many requests. Wait a minute, then try again.';
-    if (status === 503 && code === 'INSIGHTS_TIMEOUT') return 'That took too long. Try a shorter range or one channel.';
-    if (status === 400 && code === 'CHANNEL_NOT_COUNTED') return 'That channel is not counted. Only text channels other than the moderation log are.';
-    return 'Insights did not load.';
+    if (status === 403) return i18n.t('You need the View audit log permission to see insights for this server.');
+    if (status === 404) return i18n.t('That channel is not available any more.');
+    if (status === 429) return i18n.t('Too many requests. Wait a minute, then try again.');
+    if (status === 503 && code === 'INSIGHTS_TIMEOUT') return i18n.t('That took too long. Try a shorter range or one channel.');
+    if (status === 400 && code === 'CHANNEL_NOT_COUNTED') return i18n.t('That channel is not counted. Only text channels other than the moderation log are.');
+    return i18n.t('Insights did not load.');
 }

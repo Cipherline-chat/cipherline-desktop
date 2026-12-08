@@ -170,8 +170,11 @@
 .rp-prompt-head { display: flex; gap: 12px; align-items: flex-start; }
 .rp-prompt h3 { margin: 0; font-family: var(--cl-font-display); font-weight: 600; font-size: 16px; line-height: 1.3; color: var(--cl-text); }
 .rp-prompt p { margin: 4px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--cl-muted); }
-.rp-prompt-actions { display: flex; gap: 8px; margin-top: 14px; }
+.rp-prompt-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .rp-prompt-actions > * { flex: 1; }
+/* Equal halves while both labels fit on one row; a language too long for that stacks them, full width
+   (i18n 2026-11-29). The primary sits in a display:contents wrapper, so match the kit buttons themselves. */
+.rp-prompt-actions .clb { flex: 1 1 0; min-width: fit-content; max-width: 100%; }
 
 /* ── settings card bits ─────────────────────────────────────────────────── */
 .rp-report-btn { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 14px; padding: 13px 15px; border-radius: 14px; border: none;
@@ -186,6 +189,8 @@
 .rp-card-title { margin: 0; font-family: var(--cl-font-display); font-weight: 500; font-size: 16.5px; color: var(--cl-text); }
 .rp-card-sub { margin: 2px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--cl-muted); }
 .rp-report-btn .rp-go { margin-left: auto; color: var(--cl-lume-text); flex: none; }
+.rp-report-btn--quiet { margin-top: 8px; background: rgb(var(--cl-bright-rgb) / .03); box-shadow: inset 0 0 0 1.5px rgb(var(--cl-border-rgb) / .9); }
+.rp-report-btn--quiet:disabled { cursor: not-allowed; opacity: .55; }
 
 @media (max-width: 640px) {
   .rp-cats { grid-template-columns: 1fr; }

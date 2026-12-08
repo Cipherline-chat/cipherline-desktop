@@ -15,7 +15,7 @@ describe('buildServerMenuItems', () => {
     it('a member who can invite: the three pages, their own settings, Invite people, Leave server, and no staff rows', () => {
         const items = buildServerMenuItems(base({ onInvite: vi.fn() }));
         expect(labels(items)).toEqual([
-            'Server guide', 'Roles', 'Leaderboard & my activity', '—',
+            'Server guide', 'Roles', 'Leaderboard', '—',
             'Notifications', 'My profile here', 'Storage', '—',
             'Invite people', '—',
             'Leave server',
@@ -67,7 +67,7 @@ describe('buildServerMenuItems', () => {
         const a = base({ onInvite: vi.fn(), onServerSettings: vi.fn() });
         const items = buildServerMenuItems(a);
         const pairs: Array<[string, keyof ServerMenuActions]> = [
-            ['Server guide', 'onGuide'], ['Roles', 'onRoles'], ['Leaderboard & my activity', 'onActivity'], ['Notifications', 'onNotifications'],
+            ['Server guide', 'onGuide'], ['Roles', 'onRoles'], ['Leaderboard', 'onActivity'], ['Notifications', 'onNotifications'],
             ['My profile here', 'onProfile'], ['Storage', 'onStorage'], ['Invite people', 'onInvite'], ['Server settings', 'onServerSettings'], ['Leave server', 'onLeave'],
         ];
         for (const [label, key] of pairs) {
@@ -78,6 +78,13 @@ describe('buildServerMenuItems', () => {
 
     it('without the member-settings callbacks those three rows and their divider are left out', () => {
         const l = labels(buildServerMenuItems(base({ onNotifications: undefined, onProfile: undefined, onStorage: undefined })));
-        expect(l).toEqual(['Server guide', 'Roles', 'Leaderboard & my activity', '—', 'Leave server']);
+        expect(l).toEqual(['Server guide', 'Roles', 'Leaderboard', '—', 'Leave server']);
+    });
+
+    it('a feature that is off or empty: its row is left out, no stray divider', () => {
+        const none = buildServerMenuItems(base({ onGuide: undefined, onRoles: undefined, onActivity: undefined }));
+        expect(labels(none)).toEqual(['Notifications', 'My profile here', 'Storage', '—', 'Leave server']);
+        const some = buildServerMenuItems(base({ onRoles: undefined, onActivity: undefined }));
+        expect(labels(some).slice(0, 3)).toEqual(['Server guide', '—', 'Notifications']);
     });
 });

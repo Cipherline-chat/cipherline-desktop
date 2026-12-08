@@ -6,6 +6,7 @@
  * Kept free of React and axios so the rules are unit-testable.
  */
 import { isSourceOf, mediaIdFits, type ActivityKind, type ActivitySource } from './listening';
+import { t } from '../../i18n';
 
 export interface NowPlaying {
     /** Music, or a video (only ever returned when you asked for videos too). */
@@ -82,6 +83,7 @@ const str = (v: unknown, max: number): string | null => {
 };
 const ms = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 24 * 3600_000 ? Math.round(v) : null);
 
+// i18n-ignore — an identifier, not copy
 const MAC_APPS = ['Spotify', 'Music'] as const;
 const REASONS: readonly UnsupportedReason[] = ['platform', 'no_helper', 'no_dbus'];
 
@@ -192,41 +194,41 @@ export function watchNowPlaying(opts: NowPlayingOpts, onRead: (r: NowPlayingRead
  * `kind` drives the styling: playing / idle / blocked (a fixable problem) / unsupported.
  */
 export function nowPlayingStatus(r: NowPlayingRead | null, sourceLabel: (p: NowPlaying) => string): { kind: 'playing' | 'idle' | 'blocked' | 'unsupported' | 'checking'; text: string } {
-    if (!r) return { kind: 'checking', text: 'Checking what is playing\u2026' };
+    if (!r) return { kind: 'checking', text: t('Checking what is playing…') };
     if (!r.supported) {
         const why = r.reason === 'old_app' ? 'update Cipherline to use this.'
             : r.reason === 'no_helper' ? 'Cipherline\u2019s Windows helper (win-helper.exe) is missing or blocked on this PC, and it is how Cipherline reads Windows\u2019 media controls.'
             : r.reason === 'no_dbus' ? 'no D-Bus session bus was found, so media players (MPRIS) cannot be read.'
             : 'this system has no media controls Cipherline can read.';
-        return { kind: 'unsupported', text: `Not supported here: ${why}` };
+        return { kind: 'unsupported', text: t('Not supported here: {why}', { why }) };
     }
     if (r.playing) {
         const cover = coverText(r.playing.cover);
         return r.playing.kind === 'watching'
-            ? { kind: 'playing', text: `Detected: ${sourceLabel(r.playing)} \u2014 watching ${r.playing.title} (${r.playing.artist})${cover}` }
-            : { kind: 'playing', text: `Detected: ${sourceLabel(r.playing)} \u2014 ${r.playing.title} by ${r.playing.artist}${cover}` };
+            ? { kind: 'playing', text: t('Detected: {sourceLabel} — watching {playingTitle} ({artist}){cover}', { sourceLabel: sourceLabel(r.playing), playingTitle: r.playing.title, artist: r.playing.artist, cover }) }
+            : { kind: 'playing', text: t('Detected: {sourceLabel} — {playingTitle} by {artist}{cover}', { sourceLabel: sourceLabel(r.playing), playingTitle: r.playing.title, artist: r.playing.artist, cover }) };
     }
     const i = r.issue;
     if (i?.kind === 'excluded') {
         const where = i.player ? ` in ${i.player}` : '';
         return i.why === 'browser'
-            ? { kind: 'blocked', text: `Something is playing${where || ' in your browser'}, but \u201cInclude my browser\u201d is off, so it is not shared. Turn it on to share YouTube and other sites.` }
-            : { kind: 'blocked', text: `A video is playing${where}, but \u201cAlso share what I\u2019m watching\u201d is off, so it is not shared.` };
+            ? { kind: 'blocked', text: t('Something is playing{value}, but “Include my browser” is off, so it is not shared. Turn it on to share YouTube and other sites.', { value: where || ' in your browser' }) }
+            : { kind: 'blocked', text: t('A video is playing{where}, but “Also share what I’m watching” is off, so it is not shared.', { where }) };
     }
     if (i?.kind === 'mac_permission') {
-        return { kind: 'blocked', text: `${i.app} is open, but macOS has not allowed Cipherline to read it. Turn on ${i.app} under Cipherline in System Settings > Privacy & Security > Automation.` };
+        return { kind: 'blocked', text: t('{app} is open, but macOS has not allowed Cipherline to read it. Turn on {app} under Cipherline in System Settings > Privacy & Security > Automation.', { app: i.app }) };
     }
-    if (i?.kind === 'mac_waiting') return { kind: 'blocked', text: `macOS is asking whether Cipherline may read ${i.app}. Choose Allow in that dialog.` };
-    if (i?.kind === 'win_unavailable') return { kind: 'blocked', text: 'Windows\u2019 media controls are not responding right now. If this lasts, restart Cipherline.' };
-    if (i?.kind === 'helper_failed') return { kind: 'blocked', text: 'Could not read Windows\u2019 media controls (the reader stopped answering, possibly blocked by security software). Cipherline keeps retrying.' };
-    return { kind: 'idle', text: 'Nothing playing. Start a song in Spotify, Apple Music, TIDAL or another player and it shows here within a few seconds.' };
+    if (i?.kind === 'mac_waiting') return { kind: 'blocked', text: t('macOS is asking whether Cipherline may read {app}. Choose Allow in that dialog.', { app: i.app }) };
+    if (i?.kind === 'win_unavailable') return { kind: 'blocked', text: t('Windows’ media controls are not responding right now. If this lasts, restart Cipherline.') };
+    if (i?.kind === 'helper_failed') return { kind: 'blocked', text: t('Could not read Windows’ media controls (the reader stopped answering, possibly blocked by security software). Cipherline keeps retrying.') };
+    return { kind: 'idle', text: t('Nothing playing. Start a song in Spotify, Apple Music, TIDAL or another player and it shows here within a few seconds.') };
 }
 
 /** " · cover: yes (640×360)" / " · cover: none from app" / " · cover: couldn't read (open_timeout)", or "" when unknown. */
 export function coverText(c: CoverDiag | undefined): string {
     if (!c) return '';
-    if (c.ok) return c.w && c.h ? ` · cover: yes (${c.w}×${c.h})` : ' · cover: yes';
-    return c.why === 'none' ? ' · cover: none from app' : ` · cover: couldn’t read (${c.why})`;
+    if (c.ok) return c.w && c.h ? ' ' + t('· cover: yes ({w}×{h})', { w: c.w, h: c.h }) : ' ' + t('· cover: yes');
+    return c.why === 'none' ? ' ' + t('· cover: none from app') : ' ' + t('· cover: couldn’t read ({why})', { why: c.why });
 }
 
 export function stopNowPlaying(): void {

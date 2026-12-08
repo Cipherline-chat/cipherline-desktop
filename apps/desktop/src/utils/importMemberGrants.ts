@@ -4,6 +4,7 @@
  */
 import axios from 'axios';
 import { apiUrl } from './apiPath';
+import { t } from '../i18n';
 
 export interface ImportGrantItem { id: string; kind: 'role' | 'channel' | 'category' | 'nickname' | 'ban'; target_id: string; name: string | null; state: string }
 export interface ImportGrantPerson {
@@ -40,5 +41,5 @@ export function grantsBarLabel(people: ImportGrantPerson[]): string {
     if (waiting) parts.push(`waiting for ${waiting} ${waiting === 1 ? 'person' : 'people'}`);
     if (given) parts.push(`given to ${given}`);
     if (bans) parts.push(`${bans} ban${bans === 1 ? '' : 's'}`);
-    return parts.length ? `Discord import roles: ${parts.join(', ')}` : 'Discord import roles: all revoked';
+    return parts.length ? t('Discord import roles: {parts}', { parts: parts.join(', ') }) : t('Discord import roles: all revoked');
 }

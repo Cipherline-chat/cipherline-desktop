@@ -60,6 +60,12 @@ describe('what is shared', () => {
         expect(d.downscale).toHaveBeenCalledWith(ART_A);
     });
 
+    it('SoundCloud music with a cover is shared too', async () => {
+        const { d, uploads } = deps();
+        expect(await P.prepareCover(playing({ source: 'soundcloud', player: 'Chrome' }), ALICE, d)).toMatch(/^[A-Za-z0-9_-]{22}$/);
+        expect(uploads).toHaveLength(1);
+    });
+
     it('nothing for another player, a browser, a video, or no cover', async () => {
         const { d, uploads } = deps();
         for (const p of [playing({ source: 'apple_music' }), playing({ source: 'browser' }), playing({ kind: 'watching', source: 'youtube' }), playing({ art: null })]) {

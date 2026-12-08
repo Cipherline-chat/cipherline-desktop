@@ -29,11 +29,12 @@ import { formatClock } from './mediaFrameSize';
 import { useEmbedLayout } from '../../utils/embedPrefs';
 import type { SenderVideoMeta } from './senderVideoMeta';
 import { clampAspect, pickAspect } from './mediaSize';
+import { t } from '../../i18n';
 
 const CLIP_NOUN: Record<ClipProvider, string> = {
-    medal: 'Medal clip',
-    streamable: 'Streamable video',
-    imgur: 'Imgur video',
+    get medal() { return t('Medal clip'); },
+    get streamable() { return t('Streamable video'); },
+    get imgur() { return t('Imgur video'); },
     tenor: 'Tenor GIF',
     giphy: 'GIPHY GIF',
 };
@@ -97,7 +98,7 @@ export const VideoLinkEmbed: React.FC<{ url: string; sender?: SenderVideoMeta }>
     const copySrc = wantCopy && copy?.url ? safeBlobUrl(copy.url) : undefined;
     const view: Phase = !wantCopy || !copy ? state
         : copySrc ? { phase: 'ready', src: copySrc, autoPlay: true }
-            : copy.failed || copy.url ? { phase: 'error', message: "This video's copy couldn't be opened." }
+            : copy.failed || copy.url ? { phase: 'error', message: t('This video\'s copy couldn\'t be opened.') }
                 : { phase: 'loading' };
 
     const start = async (skipSenderFile = false) => {
@@ -119,7 +120,7 @@ export const VideoLinkEmbed: React.FC<{ url: string; sender?: SenderVideoMeta }>
         if (!mounted.current) return;
         const src = res && res.ok ? safeClmediaUrl(res.src) : undefined;
         if (!res || !res.ok || !src) {
-            fail(clip ? `Couldn't find the video on this ${CLIP_PROVIDER_LABEL[clip.provider]} page.` : "This video can't be played here.");
+            fail(clip ? t('Couldn\'t find the video on this {CLIP_PROVIDER_LABEL} page.', { CLIP_PROVIDER_LABEL: CLIP_PROVIDER_LABEL[clip.provider] }) : t('This video can\'t be played here.'));
             return;
         }
         if (res.width && res.height) setAspect(clampAspect(res.width / res.height));
@@ -180,7 +181,7 @@ export const VideoLinkEmbed: React.FC<{ url: string; sender?: SenderVideoMeta }>
                         // The sender's file link expired (signed URLs last hours): read the page instead, once.
                         if (view.phase === 'ready' && view.fromSender) { void start(true); return; }
                         setWantCopy(false);
-                        fail("This video can't be played here. It may have expired, or use a format Cipherline can't play.");
+                        fail(t('This video can\'t be played here. It may have expired, or use a format Cipherline can\'t play.'));
                     }}
                 />
             ) : null}

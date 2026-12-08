@@ -53,6 +53,7 @@ import {
     USES_MIN, USES_MAX,
     type ExpiryUnit,
 } from '../../utils/inviteLimits';
+import * as i18n from '../../i18n';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -98,15 +99,15 @@ const rosterIds = (r: Roster | null): ReadonlySet<string> | null =>
     r ? new Set(r.members.map(m => m.user_id)) : null;
 
 const EXPIRY_OPTIONS: { label: string; value: ExpiryChoice }[] = [
-    { label: '30 min', value: 0.5 },
-    { label: '1 hour', value: 1 },
-    { label: '6 hours', value: 6 },
-    { label: '12 hours', value: 12 },
-    { label: '1 day', value: 24 },
-    { label: '7 days', value: 168 },
-    { label: '30 days', value: 720 },
-    { label: 'Never', value: null },
-    { label: 'Custom…', value: 'custom' },
+    { get label() { return i18n.t('30 min'); }, value: 0.5 },
+    { get label() { return i18n.t('1 hour'); }, value: 1 },
+    { get label() { return i18n.t('6 hours'); }, value: 6 },
+    { get label() { return i18n.t('12 hours'); }, value: 12 },
+    { get label() { return i18n.t('1 day'); }, value: 24 },
+    { get label() { return i18n.t('7 days'); }, value: 168 },
+    { get label() { return i18n.t('30 days'); }, value: 720 },
+    { get label() { return i18n.t('Never'); }, value: null },
+    { get label() { return i18n.t('Custom…'); }, value: 'custom' },
 ];
 
 const USE_OPTIONS: { label: string; value: UsesChoice }[] = [
@@ -117,13 +118,13 @@ const USE_OPTIONS: { label: string; value: UsesChoice }[] = [
     { label: '50', value: 50 },
     { label: '100', value: 100 },
     { label: '∞', value: null },
-    { label: 'Custom…', value: 'custom' },
+    { get label() { return i18n.t('Custom…'); }, value: 'custom' },
 ];
 
 const EXPIRY_UNIT_OPTIONS: { value: ExpiryUnit; label: string }[] = [
-    { value: 'minutes', label: 'minutes' },
-    { value: 'hours', label: 'hours' },
-    { value: 'days', label: 'days' },
+    { value: 'minutes', get label() { return i18n.t('minutes'); } },
+    { value: 'hours', get label() { return i18n.t('hours'); } },
+    { value: 'days', get label() { return i18n.t('days'); } },
 ];
 
 /** Human summary of what the CURRENT link actually is. Only ever called with
@@ -131,16 +132,16 @@ const EXPIRY_UNIT_OPTIONS: { value: ExpiryUnit; label: string }[] = [
  *  reaches this modal any more. */
 function describeInvite(inv: Invite): string {
     const expiry = (() => {
-        if (!inv.expires_at) return 'Never expires';
+        if (!inv.expires_at) return i18n.t('Never expires');
         const ms = new Date(inv.expires_at).getTime() - Date.now();
         const h = Math.round(ms / 3_600_000);
-        if (h < 1) return 'Expires in under an hour';
-        if (h < 24) return `Expires in ${h}h`;
-        return `Expires in ${Math.round(h / 24)} days`;
+        if (h < 1) return i18n.t('Expires in under an hour');
+        if (h < 24) return i18n.t('Expires in {h}h', { h });
+        return i18n.t('{days, plural, one {Expires in # day} other {Expires in # days}}', { days: Math.round(h / 24) });
     })();
     const uses = inv.max_uses === null
-        ? 'unlimited uses'
-        : `${Math.max(inv.max_uses - inv.uses, 0)} of ${inv.max_uses} uses left`;
+        ? i18n.t('unlimited uses')
+        : i18n.t('{left} of {max} uses left', { left: Math.max(inv.max_uses - inv.uses, 0), max: inv.max_uses });
     return `${expiry} · ${uses}`;
 }
 
@@ -276,7 +277,7 @@ export const ServerInviteModal: React.FC<Props> = ({
             } catch (e: any) {
                 if (!cancelled) {
                     const v = explain(e);
-                    if (v) setInviteView(v); else setError(e?.response?.data?.message ?? 'Could not create an invite link.');
+                    if (v) setInviteView(v); else setError(e?.response?.data?.message ?? i18n.t('Could not create an invite link.'));
                 }
             } finally {
                 if (!cancelled) { settle(); setLoading(false); }
@@ -313,7 +314,7 @@ export const ServerInviteModal: React.FC<Props> = ({
             if (mountedRef.current) {
                 setRegenFailed(true);
                 const v = explain(e);
-                if (v) setInviteView(v); else setError(e?.response?.data?.message ?? 'Could not update the invite link.');
+                if (v) setInviteView(v); else setError(e?.response?.data?.message ?? i18n.t('Could not update the invite link.'));
             }
         } finally {
             if (mountedRef.current) setWorking(false);
@@ -350,7 +351,7 @@ export const ServerInviteModal: React.FC<Props> = ({
             if (copiedTimer.current) clearTimeout(copiedTimer.current);
             copiedTimer.current = setTimeout(() => setCopied(false), 2000);
         }).catch(() => {
-            toast.push({ kind: 'error', message: 'Could not copy — try selecting and copying manually.' });
+            toast.push({ kind: 'error', message: i18n.t('Could not copy — try selecting and copying manually.') });
         });
     };
     useEffect(() => () => clearTimeout(copiedTimer.current ?? undefined), []);
@@ -392,7 +393,7 @@ export const ServerInviteModal: React.FC<Props> = ({
             onClose={handleClose}
             width={460}
             overlayStyle={{ zIndex: 1100 }}
-            label="Invite people"
+            label={i18n.t('Invite people')}
             // The body scrolls (never the card), so the header and the Copy
             // button stay on screen at the app's minimum 1000x720 window even
             // with the link settings open and both custom fields showing.
@@ -402,17 +403,17 @@ export const ServerInviteModal: React.FC<Props> = ({
         >
             <DialogHeader
                 icon={<UserPlus size={18} strokeWidth={2.2} />}
-                title="Invite People"
-                subtitle={`to ${server.name}`}
+                title={i18n.t('Invite People')}
+                subtitle={i18n.t('to {serverName}', { serverName: server.name })}
             />
             <DialogBody>
                 <DialogStack>
                     {/* The link. Its own box so a long code is never clipped. */}
                     <div>
                         <div className="dlg-linkbox">
-                            <div className="dlg-linkbox-label"><Link size={12} className="shrink-0" aria-hidden="true" /> Invite link</div>
+                            <div className="dlg-linkbox-label"><Link size={12} className="shrink-0" aria-hidden="true" /> {' '}{i18n.t('Invite link')}</div>
                             <div className={`dlg-linkbox-url${busy || !linkReady ? ' dlg-linkbox-url--idle' : ''}`} aria-live="polite">
-                                {busy ? (loading ? 'Creating a link…' : 'Updating link…') : stale ? 'Link out of date' : inviteUrl || 'No link available'}
+                                {busy ? (loading ? i18n.t('Creating a link…') : i18n.t('Updating link…')) : stale ? i18n.t('Link out of date') : inviteUrl || i18n.t('No link available')}
                             </div>
                         </div>
                         {invite && linkReady && (
@@ -425,14 +426,14 @@ export const ServerInviteModal: React.FC<Props> = ({
                     <div>
                         <DialogLinkButton onClick={() => setShowOptions(v => !v)}>
                             <Settings2 size={13} aria-hidden="true" />
-                            {showOptions ? 'Hide link settings' : 'Edit link settings'}
+                            {(showOptions ? i18n.t('Hide link settings') : i18n.t('Edit link settings'))}
                         </DialogLinkButton>
                     </div>
 
                     {showOptions && (
                         <DialogStack>
                             <div role="group" aria-labelledby={ids.expiry} className="dlg-stack dlg-stack--tight">
-                                <div className="dlg-section" id={ids.expiry}>Expire after</div>
+                                <div className="dlg-section" id={ids.expiry}>{i18n.t('Expire after')}</div>
                                 <div className="dlg-chips">
                                     {EXPIRY_OPTIONS.map(opt => (
                                         <ClButton
@@ -448,7 +449,7 @@ export const ServerInviteModal: React.FC<Props> = ({
                                     ))}
                                 </div>
                                 {expiryChoice === 'custom' && (
-                                    <DialogField label="Custom expiry" htmlFor={ids.expiryValue} help="Between 1 minute and 30 days.">
+                                    <DialogField label={i18n.t('Custom expiry')} htmlFor={ids.expiryValue} help={i18n.t('Between 1 minute and 30 days.')}>
                                         <div className="dlg-pair">
                                             <ClInput
                                                 id={ids.expiryValue}
@@ -468,7 +469,7 @@ export const ServerInviteModal: React.FC<Props> = ({
                             </div>
 
                             <div role="group" aria-labelledby={ids.uses} className="dlg-stack dlg-stack--tight">
-                                <div className="dlg-section" id={ids.uses}>Max uses</div>
+                                <div className="dlg-section" id={ids.uses}>{i18n.t('Max uses')}</div>
                                 <div className="dlg-chips">
                                     {USE_OPTIONS.map(opt => (
                                         <ClButton
@@ -484,7 +485,7 @@ export const ServerInviteModal: React.FC<Props> = ({
                                     ))}
                                 </div>
                                 {usesChoice === 'custom' && (
-                                    <DialogField label="Custom uses" htmlFor={ids.usesValue} help={`Between ${USES_MIN} and ${USES_MAX} uses.`}>
+                                    <DialogField label={i18n.t('Custom uses')} htmlFor={ids.usesValue} help={`Between ${USES_MIN} and ${USES_MAX} uses.`}>
                                         <ClInput
                                             id={ids.usesValue}
                                             type="number"
@@ -497,7 +498,7 @@ export const ServerInviteModal: React.FC<Props> = ({
                                 )}
                             </div>
 
-                            <div className="dlg-help">Changes update the link automatically.</div>
+                            <div className="dlg-help">{i18n.t('Changes update the link automatically.')}</div>
                         </DialogStack>
                     )}
 
@@ -512,18 +513,18 @@ export const ServerInviteModal: React.FC<Props> = ({
                         />
                     )}
 
-                    <div className="dlg-help">Past and active invites live in Server Settings → Invites.</div>
+                    <div className="dlg-help">{i18n.t('Past and active invites live in Server Settings → Invites.')}</div>
                 </DialogStack>
             </DialogBody>
             {inviteView && <div style={{ padding: '0 20px 12px' }}><JoinStateCard view={inviteView} testId="ms-invite-state" /></div>}
             {error && !inviteView && (
                 <DialogError>
                     {error}
-                    {regenFailed && <> <DialogLinkButton onClick={enqueueRegen}>Try again</DialogLinkButton></>}
+                    {regenFailed && <> <DialogLinkButton onClick={enqueueRegen}>{i18n.t('Try again')}</DialogLinkButton></>}
                 </DialogError>
             )}
-            <DialogFooter hint={copied ? 'Copied to your clipboard' : busy ? (loading ? 'Creating a link…' : 'Updating link…') : undefined}>
-                <ClButton type="button" variant="ghost" size="sm" onClick={handleClose}>Close</ClButton>
+            <DialogFooter hint={copied ? i18n.t('Copied to your clipboard') : busy ? (loading ? i18n.t('Creating a link…') : i18n.t('Updating link…')) : undefined}>
+                <ClButton type="button" variant="ghost" size="sm" onClick={handleClose}>{i18n.t('Close')}</ClButton>
                 <span className="dlg-focus-slot" ref={copyRef}>
                     <ClButton
                         size="sm"
@@ -531,7 +532,7 @@ export const ServerInviteModal: React.FC<Props> = ({
                         disabled={!linkReady}
                         variant={copied ? 'ok' : 'primary'}
                     >
-                        {copied ? <><Check size={14} /> Copied!</> : <><Copy size={14} /> Copy link</>}
+                        {copied ? <><Check size={14} /> {' '}{i18n.t('Copied!')}</> : <><Copy size={14} /> {' '}{i18n.t('Copy link')}</>}
                     </ClButton>
                 </span>
             </DialogFooter>

@@ -25,6 +25,7 @@
  * call lives in clientStatusFetch.ts.
  */
 
+import * as i18n from '../i18n';
 export const APP_SUSPENDED_EVENT = 'cipherline:app-suspended';
 export const APP_RESUMED_EVENT = 'cipherline:app-resumed';
 export const UPGRADE_REQUIRED_EVENT = 'cipherline:upgrade-required';
@@ -51,8 +52,8 @@ export interface ClientStatus {
     betaDiagnostics: boolean;
 }
 
-const FALLBACK_TITLE = 'Cipherline is temporarily unavailable';
-const FALLBACK_MESSAGE = 'We’ve paused the app for a moment. This screen will clear by itself as soon as we’re back.';
+const FALLBACK_TITLE = i18n.msg('Cipherline is temporarily unavailable');
+const FALLBACK_MESSAGE = i18n.msg('We’ve paused the app for a moment. This screen will clear by itself as soon as we’re back.');
 export const DEFAULT_UPDATE_URL = 'https://cipherline.chat/download';
 const MAX_TITLE = 80;
 const MAX_MESSAGE = 600;
@@ -95,8 +96,8 @@ function iso(v: unknown): string | null {
 export function toNotice(raw: unknown): SuspendedNotice {
     const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
     return {
-        title: str(r.title, MAX_TITLE) ?? FALLBACK_TITLE,
-        message: str(r.message, MAX_MESSAGE) ?? FALLBACK_MESSAGE,
+        title: str(r.title, MAX_TITLE) ?? i18n.tDynamic(FALLBACK_TITLE),
+        message: str(r.message, MAX_MESSAGE) ?? i18n.tDynamic(FALLBACK_MESSAGE),
         until: iso(r.until),
         since: iso(r.since),
     };
@@ -194,13 +195,13 @@ export function formatEta(untilIso: string | null, now: number = Date.now()): st
     const t = Date.parse(untilIso);
     if (!Number.isFinite(t)) return null;
     const ms = t - now;
-    if (ms <= 60_000) return 'any moment now';
+    if (ms <= 60_000) return i18n.t('any moment now');
     const mins = Math.round(ms / 60_000);
-    if (mins < 60) return `in ${mins} min`;
+    if (mins < 60) return i18n.t('in {mins} min', { mins });
     const h = Math.floor(mins / 60);
     const m = mins % 60;
-    if (h >= 48) return `in ${Math.round(h / 24)} days`;
-    return m ? `in ${h} h ${m} min` : `in ${h} h`;
+    if (h >= 48) return i18n.t('in {round} days', { round: Math.round(h / 24) });
+    return m ? i18n.t('in {h} h {m} min', { h, m }) : i18n.t('in {h} h', { h });
 }
 
 /** Dispatch helpers — keep the event shapes in one place. */

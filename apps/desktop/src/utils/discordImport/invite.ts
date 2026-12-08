@@ -1,3 +1,4 @@
+import { msg } from '../../i18n';
 /**
  * The bot invite link. Pure; UX only (the real gate is Discord's own consent
  * screen, where the server owner picks the server and approves the bot).
@@ -47,7 +48,7 @@ export function botPageUrl(applicationId: unknown): string {
  * Roles & Emojis)". It is only ever OPENED in the system browser; nothing is
  * embedded or loaded from YouTube inside the app.
  */
-export const VIDEO_TITLE = 'How to Import Your Discord Server to Cipherline';
+export const VIDEO_TITLE = msg('How to Import Your Discord Server to Cipherline');
 export const DISCORD_IMPORT_VIDEO_URL = 'https://www.youtube.com/watch?v=Cm_mfwcGLIU';
 
 const VIDEO_HOSTS = new Set(['youtube.com', 'www.youtube.com', 'youtu.be']);

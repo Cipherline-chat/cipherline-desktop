@@ -12,6 +12,7 @@ import {
     cropAnimatedImage, supportsAnimatedCrop, AnimatedCropFailure, type AnimatedCropHandle,
 } from '../../utils/animatedCrop/client';
 import { ANIM_CROP_MAX_DURATION_MS } from '../../utils/animatedCrop/protocol';
+import * as i18n from '../../i18n';
 
 /**
  * Image cropper — drag to reposition, pinch/wheel/slider to zoom, then export
@@ -148,7 +149,7 @@ export const ClImageCropper: React.FC<ClImageCropperProps> = ({
         setDisplayUrl(url);
         loadImageElement(file)
             .then((loaded) => { if (!cancelled) setImg(loaded); })
-            .catch(() => { if (!cancelled) setError('That image could not be opened.'); });
+            .catch(() => { if (!cancelled) setError(i18n.t('That image could not be opened.')); });
         return () => {
             cancelled = true;
             jobRef.current?.cancel();
@@ -306,7 +307,7 @@ export const ClImageCropper: React.FC<ClImageCropperProps> = ({
             );
             onConfirm(blob);
         } catch {
-            setError('Could not process that image.');
+            setError(i18n.t('Could not process that image.'));
         } finally {
             setBusy(false);
         }
@@ -337,11 +338,10 @@ export const ClImageCropper: React.FC<ClImageCropperProps> = ({
         >
             <h4 style={{ margin: '0 0 4px', fontFamily: 'var(--cl-font-display)' }}>{title}</h4>
             <p style={{ margin: '0 0 16px', fontSize: 12.5, color: 'var(--cl-muted)' }}>
-                {hint ?? 'Drag to reposition, scroll or pinch to zoom.'}
+                {hint ?? i18n.t('Drag to reposition, scroll or pinch to zoom.')}
                 {animated && (
                     <>
-                        {' '}Animated: every frame is cropped, and it plays below.
-                        {` Anything past ${ANIM_CROP_MAX_DURATION_MS / 1000} seconds is trimmed.`}
+                        {' '}{i18n.t('Animated: every frame is cropped, and it plays below. Anything past {value} seconds is trimmed.', { value: ANIM_CROP_MAX_DURATION_MS / 1000 })}
                     </>
                 )}
             </p>
@@ -372,7 +372,7 @@ export const ClImageCropper: React.FC<ClImageCropperProps> = ({
                     onKeyDown={onKeyDown}
                     tabIndex={img ? 0 : -1}
                     role="application"
-                    aria-label="Crop area. Arrow keys reposition, plus and minus zoom."
+                    aria-label={i18n.t('Crop area. Arrow keys reposition, plus and minus zoom.')}
                 >
                     {img && display ? (
                         <img
@@ -388,7 +388,7 @@ export const ClImageCropper: React.FC<ClImageCropperProps> = ({
                             }}
                         />
                     ) : (
-                        <div className="clcrop-loading">{error ? '—' : 'Loading…'}</div>
+                        <div className="clcrop-loading">{(error ? i18n.t('—') : i18n.t('Loading…'))}</div>
                     )}
                     <div
                         className="clcrop-mask"
@@ -416,7 +416,7 @@ export const ClImageCropper: React.FC<ClImageCropperProps> = ({
                     variant="ghost"
                     disabled={!img}
                     onClick={() => setT(IDENTITY_CROP)}
-                    tooltip="Reset"
+                    tooltip={i18n.t('Reset')}
                 >
                     <RotateCcw size={14} />
                 </ClButton>
@@ -424,10 +424,9 @@ export const ClImageCropper: React.FC<ClImageCropperProps> = ({
 
             <div className="clcrop-actions">
                 <ClButton variant="ghost" fullWidth disabled={busy && !animated} onClick={handleCancel}>
-                    Cancel
-                </ClButton>
+                    {i18n.t('Cancel')}</ClButton>
                 <ClButton fullWidth disabled={!img || busy} loading={busy} onClick={handleConfirm}>
-                    {busy && animated ? `Cropping ${Math.round(progress * 100)}%` : confirmLabel}
+                    {busy && animated ? i18n.t('Cropping {round}%', { round: Math.round(progress * 100) }) : confirmLabel}
                 </ClButton>
             </div>
         </ClModal>

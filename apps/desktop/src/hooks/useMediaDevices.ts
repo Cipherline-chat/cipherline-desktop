@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { hasRealDeviceInfo } from '../utils/audioInput';
+import { t } from '../i18n';
 
 /**
  * useMediaDevices — deduped, labelled input/output/camera lists for UI
@@ -52,7 +53,7 @@ export function partitionMediaDevices(devices: readonly MediaDeviceInfo[]): {
  *  shows up in UI: some platforms/permissions states still hand back a real
  *  id with an empty label. */
 export function deviceLabel(d: MediaDeviceInfo): string {
-    return d.label || `Device ${d.deviceId.slice(0, 8)}`;
+    return d.label || t('Device {deviceId}', { deviceId: d.deviceId.slice(0, 8) });
 }
 
 /** One row of a device-picker menu. `id` uses the same `''` = "follow the

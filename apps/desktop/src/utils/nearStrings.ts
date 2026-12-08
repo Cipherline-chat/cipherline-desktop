@@ -273,6 +273,10 @@ export const NEAR_STRINGS = {
     //    The WIRE still carries the legacy words (an older phone drops a cause it does not know), so only THIS device can name them. ──
     "f.diffnet.title": "{device} isn’t on the same network",
     "f.diffnet.body": "Your computer and {device} aren’t on the same network. Connect both to the same Wi‑Fi and turn off any VPN, then try again.",
+    "f.diffnet.wired.body": "This computer is connected by cable and {device} is on Wi‑Fi, and your router is keeping the two on separate networks (common with mesh systems, extenders and some ISP routers). Connect this computer to the same Wi‑Fi as {device}, or turn on your router’s option to link wired and Wi‑Fi devices, then try again.",
+    "f.diffnet.capped.body": "Your computer and {device} look like they’re on one large network, but Cipherline only moves history between devices in the same small part of it. Connect both to the same Wi‑Fi, then try again.",
+    "f.isolated.title": "This network won’t let {device} reach your computer",
+    "f.isolated.body": "Both devices are on the same network, but it blocked the connection between them. Wi‑Fi “client isolation” or “AP isolation”, a guest network, or a router that doesn’t link Wi‑Fi and cable devices does this. Switch off isolation in your router’s settings or use your main (non‑guest) Wi‑Fi, then try again.",
     "f.nousable.title": "No usable network on this computer",
     "f.nousable.body": "This computer has no Wi‑Fi or Ethernet connection Cipherline can use (a VPN or virtual adapter may be hiding it). Connect to Wi‑Fi or Ethernet and turn off any VPN, then try again.",
     "f.peernonet.title": "{device} has no usable network",

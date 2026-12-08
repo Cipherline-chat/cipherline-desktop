@@ -129,15 +129,24 @@ describe('permission asks happen at the moment of need, never at launch', () => 
         expect(callers).toEqual(['components/near/OwnTransferHost.tsx', 'hooks/useFirstWeekNudges.ts', 'hooks/useNotificationDispatch.ts']);
     });
 
-    it('mic / camera: the ONLY direct getUserMedia call sites are the Voice & Video settings pane (user-opened) — joining a call goes through LiveKit', () => {
+    it('mic / camera: the ONLY direct getUserMedia call sites are the Voice & Video settings pane (user-opened) and the voice-note recorder (the mic button) — joining a call goes through LiveKit', () => {
         const sites = walk(srcRoot)
             .filter(f => readFileSync(f, 'utf8').split('\n')
                 .some(line => !/^\s*(\/\/|\*)/.test(line) && /navigator\.mediaDevices\.getUserMedia\(/.test(line)))
             .map(f => relative(srcRoot, f))
             .sort();
-        expect(sites).toEqual(['components/VoiceVideoSettings.tsx']);
+        expect(sites).toEqual(['components/VoiceVideoSettings.tsx', 'utils/voiceNote/recorder.ts']);
         // …and that pane is mounted only when the user navigates to it.
         expect(read('components/settings/SettingsScreen.tsx')).toContain("{pane === 'voice' && <VoiceVideoSettings");
+        // The voice-note recorder opens the mic only from the recording bar, which mounts only when the mic button is
+        // pressed (the moment of need): startVoiceRecording has exactly one caller.
+        const recorderCallers = walk(srcRoot)
+            .filter(f => /startVoiceRecording\(/.test(readFileSync(f, 'utf8')))
+            .map(f => relative(srcRoot, f))
+            .filter(r => r !== 'utils/voiceNote/recorder.ts')
+            .sort();
+        expect(recorderCallers).toEqual(['components/voice/VoiceRecorderBar.tsx']);
+        expect(read('components/ChatPane.tsx')).toMatch(/\{voiceOpen && \(\s*<VoiceRecorderBar/);
         // No boot path touches it.
         for (const boot of ['App.tsx', 'main.tsx']) expect(read(boot)).not.toMatch(/getUserMedia|VoiceVideoSettings|askForMediaAccess/);
     });

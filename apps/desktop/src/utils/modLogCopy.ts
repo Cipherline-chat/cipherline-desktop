@@ -19,8 +19,10 @@
  *
  * The decision logic is PURE and the I/O is injected, so the tests exercise the real rules with fakes for the network and the cipher only.
  */
+import { voicePreviewText } from './voiceNote/surfaces';
 import axios from 'axios';
 import { apiUrl } from './apiPath';
+import { msg } from '../i18n';
 
 export interface ModCopyStatus {
     covered: boolean;
@@ -33,7 +35,7 @@ export const NOT_COVERED: ModCopyStatus = Object.freeze({ covered: false, retent
 
 /** The words members see. One place, so the chip, the Rules panel and the tests cannot drift. */
 export const MOD_COPY_CHIP_TEXT = 'Moderators keep a copy of messages they remove';
-export const MOD_COPY_CHIP_SHORT = 'Mods keep removed messages';
+export const MOD_COPY_CHIP_SHORT = msg('Mods keep removed messages');
 
 export function modCopyDetail(retentionDays: number | null): string {
     const days = retentionDays && retentionDays > 0 ? `${retentionDays} days` : 'a limited time';
@@ -111,6 +113,8 @@ export function describeRemovedContent(content: unknown): string | null {
     switch (c.type) {
         case 'text': return text.trim() ? text : null;
         case 'attachment': {
+            const voice = voicePreviewText(c);
+            if (voice) return `[${voice}]`;
             const name = typeof c.filename === 'string' ? c.filename : 'a file';
             const caption = typeof c.caption === 'string' && c.caption ? `\n${c.caption}` : '';
             return `[File: ${name}]${caption}`;

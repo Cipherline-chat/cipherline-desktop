@@ -7,6 +7,7 @@
  * files are not checked (the model scores stills), and a check that cannot run lets the file through (it carries no label, and is shown
  * normally to receivers).
  */
+import { t } from '../../i18n';
 export const isCheckableImage = (f: { type: string }): boolean => /^image\/(png|jpe?g|webp|gif|avif|bmp)$/i.test(f.type);
 
 /** The pre-send refusal applies only in a server channel whose rule is Block (and which asks for explicit handling at all). */
@@ -31,5 +32,5 @@ export async function gateBlockedUploads(
 /** Calm copy for a refused send in a Block server; names the file(s). */
 export function blockedUploadMessage(names: readonly string[]): string {
     const list = names.length <= 2 ? names.map(n => `"${n}"`).join(' and ') : `${names.length} pictures`;
-    return `${list} can't be sent here: this server doesn't allow explicit images. Your message is still here.`;
+    return t('{list} can\'t be sent here: this server doesn\'t allow explicit images. Your message is still here.', { list });
 }

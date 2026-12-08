@@ -9,6 +9,7 @@ import { formatDateTime } from '../../../utils/a11y/timeFormat';
 import type { RosterMember, RosterRole } from '../../../utils/serverRosterCache';
 import type { UserStatus } from '../../../utils/userStatusModel';
 import { displayName, handleOf, joinedAgo, joinedMs, timeLeft, timedOutUntil } from './memberListModel';
+import { t } from '../../../i18n';
 
 export interface MemberRowProps {
     m: RosterMember;
@@ -83,9 +84,9 @@ export const MemberRow = React.memo(function MemberRow(p: MemberRowProps) {
                         className={`smp-check${p.selected ? ' on' : ''}`}
                         role="checkbox"
                         aria-checked={p.selected}
-                        aria-label={`Select ${name}`}
+                        aria-label={t('Select {name}', { name })}
                         disabled={!p.selectable}
-                        title={p.selectable ? undefined : p.isSelf ? 'That is you' : 'The owner cannot be moderated'}
+                        title={p.selectable ? undefined : p.isSelf ? t('That is you') : t('The owner cannot be moderated')}
                         onClick={e => { e.stopPropagation(); p.onCheck(m, e); }}
                     >
                         {p.selected && <Check size={12} strokeWidth={3.4} />}
@@ -100,36 +101,36 @@ export const MemberRow = React.memo(function MemberRow(p: MemberRowProps) {
                 <span className="smp-names">
                     <span className="smp-line1">
                         <span className="smp-name">{name}</span>
-                        {p.isOwnerRow && <span className="smp-tag owner"><Crown size={10} aria-hidden="true" />Owner</span>}
-                        {p.isSelf && <span className="smp-tag you">You</span>}
+                        {p.isOwnerRow && <span className="smp-tag owner"><Crown size={10} aria-hidden="true" />{t('Owner')}</span>}
+                        {p.isSelf && <span className="smp-tag you">{t('You')}</span>}
                         {tUntil !== null && (
-                            <span className="smp-tag timeout" title={`Timed out until ${formatDateTime(tUntil, undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`}>
-                                Timed out · {timeLeft(tUntil, p.now)}
+                            <span className="smp-tag timeout" title={t('Timed out until {tUntil}', { tUntil: formatDateTime(tUntil, undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) })}>
+                                {t('Timed out · {tUntil}', { tUntil: timeLeft(tUntil, p.now) })}
                             </span>
                         )}
                         {p.isPro && <span className="smp-tag pro"><Sparkles size={10} aria-hidden="true" />Pro</span>}
                     </span>
                     <span className="smp-line2">
                         <span className="smp-handle">{m.nickname ? handleOf(m) : `@${handleOf(m)}`}</span>
-                        {since && <><span className="smp-sep" aria-hidden="true">·</span><span className="smp-tag imported" title={`Kept their Discord join date (${m.member_since}) when this server was imported`}>On Discord since {since}</span></>}
+                        {since && <><span className="smp-sep" aria-hidden="true">·</span><span className="smp-tag imported" title={t('Kept their Discord join date ({member_since}) when this server was imported', { member_since: m.member_since })}>{t('On Discord since {since}', { since })}</span></>}
                         {chips && <span className="smp-name-roles">{chips}</span>}
                     </span>
                 </span>
             </div>
             <div className="smp-cell-roles" role="gridcell">
-                {chips ?? <span className="smp-none">No roles</span>}
+                {chips ?? <span className="smp-none">{t('No roles')}</span>}
             </div>
-            <div className="smp-cell-joined" role="gridcell" title={joined ? `Joined ${formatDateTime(joined, undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : undefined}>
+            <div className="smp-cell-joined" role="gridcell" title={joined ? t('Joined {joined}', { joined: formatDateTime(joined, undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) }) : undefined}>
                 {joinedAgo(joined, p.now)}
             </div>
             <div className="smp-cell-act" role="gridcell">
                 {p.canRoles && (
-                    <button type="button" tabIndex={-1} className={`smp-icobtn is-quiet${p.rolesOpen ? ' is-open' : ''}`} aria-label={`Roles for ${name}`} title="Add or remove roles"
+                    <button type="button" tabIndex={-1} className={`smp-icobtn is-quiet${p.rolesOpen ? ' is-open' : ''}`} aria-label={t('Roles for {name}', { name })} title={t('Add or remove roles')}
                         onClick={e => { e.stopPropagation(); p.onRoles(m, e.currentTarget); }}>
                         <Shield size={16} />
                     </button>
                 )}
-                <button type="button" tabIndex={-1} className={`smp-icobtn${p.menuOpen ? ' is-open' : ''}`} aria-label={`More for ${name}`} aria-haspopup="menu" aria-expanded={p.menuOpen} title="Profile, nickname, moderation"
+                <button type="button" tabIndex={-1} className={`smp-icobtn${p.menuOpen ? ' is-open' : ''}`} aria-label={t('More for {name}', { name })} aria-haspopup="menu" aria-expanded={p.menuOpen} title={t('Profile, nickname, moderation')}
                     onClick={e => { e.stopPropagation(); p.onMenu(m, e.currentTarget); }}>
                     <MoreHorizontal size={17} />
                 </button>

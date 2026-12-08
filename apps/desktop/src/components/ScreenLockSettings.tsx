@@ -12,6 +12,7 @@ import { HIDDEN_PREVIEW, previewShowsMessageText } from '../utils/lockPreviewSug
 import { ClNote } from './cl/ClNote';
 import { DialogHeader, DialogBody, DialogFooter, DialogError } from './dialog/DialogFrame';
 import '../styles/dialog-extras.css';
+import { t } from '../i18n';
 
 type Flow =
     | { kind: 'none' }
@@ -56,7 +57,7 @@ const ScreenLockSettings: React.FC<{ screenLock: ScreenLockHook; keybinds: Keybi
     const submitSetupConfirm = async (code: string) => {
         if (flow.kind !== 'setup') return;
         if (code !== flow.first) {
-            setError("PINs didn't match. Let's try again.");
+            setError(t('PINs didn\'t match. Let\'s try again.'));
             setFlow({ kind: 'setup', step: 'enter', pinLength: flow.pinLength, first: '' });
             setPin('');
             return;
@@ -91,7 +92,7 @@ const ScreenLockSettings: React.FC<{ screenLock: ScreenLockHook; keybinds: Keybi
         const ok = await screenLock.changePin(flow.current, code, flow.pinLength);
         setBusy(false);
         if (!ok) {
-            setError('Current PIN was incorrect.');
+            setError(t('Current PIN was incorrect.'));
             setFlow({ kind: 'none' });
             setPin('');
             return;
@@ -105,7 +106,7 @@ const ScreenLockSettings: React.FC<{ screenLock: ScreenLockHook; keybinds: Keybi
         const ok = await screenLock.disable(code);
         setBusy(false);
         if (!ok) {
-            setError('Wrong PIN.');
+            setError(t('Wrong PIN.'));
             setPin('');
             return;
         }
@@ -114,13 +115,13 @@ const ScreenLockSettings: React.FC<{ screenLock: ScreenLockHook; keybinds: Keybi
     };
 
     const modalTitle =
-        flow.kind === 'setup' && flow.step === 'choose'  ? 'Choose your PIN length' :
-        flow.kind === 'setup' && flow.step === 'enter'   ? `Choose a ${flow.pinLength}-digit PIN` :
-        flow.kind === 'setup' && flow.step === 'confirm' ? 'Confirm your PIN' :
-        flow.kind === 'change' && flow.step === 'current' ? 'Enter your current PIN' :
-        flow.kind === 'change' && flow.step === 'choose' ? 'Choose your PIN length' :
-        flow.kind === 'change' && flow.step === 'new'    ? `Choose a new ${flow.pinLength}-digit PIN` :
-        flow.kind === 'disable'                          ? 'Enter your PIN to turn off Screen Lock' :
+        flow.kind === 'setup' && flow.step === 'choose'  ? t('Choose your PIN length') :
+        flow.kind === 'setup' && flow.step === 'enter'   ? t('Choose a {pinLength}-digit PIN', { pinLength: flow.pinLength }) :
+        flow.kind === 'setup' && flow.step === 'confirm' ? t('Confirm your PIN') :
+        flow.kind === 'change' && flow.step === 'current' ? t('Enter your current PIN') :
+        flow.kind === 'change' && flow.step === 'choose' ? t('Choose your PIN length') :
+        flow.kind === 'change' && flow.step === 'new'    ? t('Choose a new {pinLength}-digit PIN', { pinLength: flow.pinLength }) :
+        flow.kind === 'disable'                          ? t('Enter your PIN to turn off Screen Lock') :
         '';
 
     // 'choose' steps are driven by ClSegment.onChange directly (see the modal
@@ -136,19 +137,19 @@ const ScreenLockSettings: React.FC<{ screenLock: ScreenLockHook; keybinds: Keybi
     const isChooseStep = (flow.kind === 'setup' || flow.kind === 'change') && flow.step === 'choose';
 
     const modalSubtitle =
-        isChooseStep                                      ? '4 digits is quicker to type; 6 is harder to guess over your shoulder.' :
-        flow.kind === 'setup' && flow.step === 'enter'    ? "Pick digits you'll remember — there's no PIN recovery beyond signing out." :
-        flow.kind === 'setup' && flow.step === 'confirm'  ? 'Type the same PIN once more.' :
-        flow.kind === 'change' && flow.step === 'current' ? 'We need your current PIN before you can change it.' :
-        flow.kind === 'change' && flow.step === 'new'     ? "Pick digits you'll remember." :
-        flow.kind === 'disable'                           ? 'Enter your PIN to stop requiring it.' :
+        isChooseStep                                      ? t('4 digits is quicker to type; 6 is harder to guess over your shoulder.') :
+        flow.kind === 'setup' && flow.step === 'enter'    ? t('Pick digits you\'ll remember — there\'s no PIN recovery beyond signing out.') :
+        flow.kind === 'setup' && flow.step === 'confirm'  ? t('Type the same PIN once more.') :
+        flow.kind === 'change' && flow.step === 'current' ? t('We need your current PIN before you can change it.') :
+        flow.kind === 'change' && flow.step === 'new'     ? t('Pick digits you\'ll remember.') :
+        flow.kind === 'disable'                           ? t('Enter your PIN to stop requiring it.') :
         undefined;
 
     const continueLabel =
-        flow.kind === 'setup' && flow.step === 'confirm' ? 'Set PIN' :
-        flow.kind === 'change' && flow.step === 'new'    ? 'Change PIN' :
-        flow.kind === 'disable'                          ? 'Turn off' :
-        'Continue';
+        flow.kind === 'setup' && flow.step === 'confirm' ? t('Set PIN') :
+        flow.kind === 'change' && flow.step === 'new'    ? t('Change PIN') :
+        flow.kind === 'disable'                          ? t('Turn off') :
+        t('Continue');
 
     // The keypad auto-submits when its last digit lands; this button is the same
     // action for anyone who prefers to press it (and the only way forward from
@@ -174,25 +175,23 @@ const ScreenLockSettings: React.FC<{ screenLock: ScreenLockHook; keybinds: Keybi
     return (
         <>
             <div className="sd-card">
-                <h3>Screen Lock</h3>
+                <h3>{t('Screen Lock')}</h3>
                 <p className="sd-sub">
-                    A local PIN gate for when you walk away from your desk. It's a screen — not extra
-                    encryption — your messages stay protected the same way whether it's on or off.
-                </p>
+                    {t('A local PIN gate for when you walk away from your desk. It\'s a screen — not extra encryption — your messages stay protected the same way whether it\'s on or off.')}</p>
 
                 <div className="sd-row" style={{ borderTop: 'none' }}>
                     <span className={`sd-tile${settings.enabled ? '' : ' sd-tile--dim'}`}>
                         {settings.enabled ? <Lock size={16} /> : <LockKeyholeOpen size={16} />}
                     </span>
                     <div className="sd-rl">
-                        <b>Require a PIN to use Cipherline</b>
-                        <span>{settings.enabled ? `A ${settings.pinLength}-digit PIN is set on this device.` : 'Off — set a PIN to turn this on.'}</span>
+                        <b>{t('Require a PIN to use Cipherline')}</b>
+                        <span>{(settings.enabled ? t('A {pinLength}-digit PIN is set on this device.', { pinLength: settings.pinLength }) : t('Off — set a PIN to turn this on.'))}</span>
                     </div>
                     <div className="sd-rc">
                         {settings.enabled ? (
-                            <ClButton size="sm" variant="ghost" onClick={() => setFlow({ kind: 'disable' })}>Turn off</ClButton>
+                            <ClButton size="sm" variant="ghost" onClick={() => setFlow({ kind: 'disable' })}>{t('Turn off')}</ClButton>
                         ) : (
-                            <ClButton size="sm" onClick={() => setFlow({ kind: 'setup', step: 'choose', pinLength: 6, first: '' })}>Set up</ClButton>
+                            <ClButton size="sm" onClick={() => setFlow({ kind: 'setup', step: 'choose', pinLength: 6, first: '' })}>{t('Set up')}</ClButton>
                         )}
                     </div>
                 </div>
@@ -205,7 +204,7 @@ const ScreenLockSettings: React.FC<{ screenLock: ScreenLockHook; keybinds: Keybi
                 )}
                 {settings.enabled && previewSuggest === 'done' && (
                     <div className="px-0 pt-3 pb-3" data-testid="lock-preview-done">
-                        <ClNote>Message previews hidden. Notifications will say “New message”. Change this any time in Notifications settings.</ClNote>
+                        <ClNote>{t('Message previews hidden. Notifications will say “New message”. Change this any time in Notifications settings.')}</ClNote>
                     </div>
                 )}
 
@@ -214,21 +213,20 @@ const ScreenLockSettings: React.FC<{ screenLock: ScreenLockHook; keybinds: Keybi
                         <div className="sd-row">
                             <span className="sd-tile"><KeyRound size={16} /></span>
                             <div className="sd-rl">
-                                <b>Change PIN</b>
-                                <span>You'll need your current PIN.</span>
+                                <b>{t('Change PIN')}</b>
+                                <span>{t('You\'ll need your current PIN.')}</span>
                             </div>
                             <div className="sd-rc">
                                 <ClButton size="sm" variant="ghost" onClick={() => setFlow({ kind: 'change', step: 'current', current: '', pinLength: settings.pinLength })}>
-                                    Change
-                                </ClButton>
+                                    {t('Change')}</ClButton>
                             </div>
                         </div>
 
                         <div className="sd-row">
                             <span className="sd-tile"><TimerReset size={16} /></span>
                             <div className="sd-rl">
-                                <b>Lock after inactivity</b>
-                                <span>Locks automatically after this long without a click or keystroke in Cipherline — even if you're busy in another app. It waits while you're watching a video.</span>
+                                <b>{t('Lock after inactivity')}</b>
+                                <span>{t('Locks automatically after this long without a click or keystroke in Cipherline — even if you\'re busy in another app. It waits while you\'re watching a video.')}</span>
                             </div>
                             <div className="sd-rc">
                                 <ClSelect
@@ -243,8 +241,8 @@ const ScreenLockSettings: React.FC<{ screenLock: ScreenLockHook; keybinds: Keybi
                         <div className="sd-row">
                             <span className={`sd-tile${settings.lockOnOsLock ? '' : ' sd-tile--dim'}`}><Monitor size={16} /></span>
                             <div className="sd-rl">
-                                <b>Lock with your screen lock</b>
-                                <span>Also lock Cipherline whenever Windows/macOS locks or your computer sleeps.</span>
+                                <b>{t('Lock with your screen lock')}</b>
+                                <span>{t('Also lock Cipherline whenever Windows/macOS locks or your computer sleeps.')}</span>
                             </div>
                             <div className="sd-rc">
                                 <ClToggle checked={settings.lockOnOsLock} onChange={screenLock.setLockOnOsLock} />
@@ -254,14 +252,13 @@ const ScreenLockSettings: React.FC<{ screenLock: ScreenLockHook; keybinds: Keybi
                         <div className="sd-row">
                             <span className="sd-tile"><Lock size={16} /></span>
                             <div className="sd-rl">
-                                <b>Lock instantly</b>
+                                <b>{t('Lock instantly')}</b>
                                 <span>
-                                    Keybind: <b style={{ color: 'var(--cl-text)' }}>{lockCombo ? formatCombo(lockCombo) : 'Not set'}</b>
-                                    {' '}— change it in Keybinds. Works even when Cipherline isn't focused.
-                                </span>
+                                    {t('Keybind:')}{' '}<b style={{ color: 'var(--cl-text)' }}>{lockCombo ? formatCombo(lockCombo) : t('Not set')}</b>
+                                    {' '}{t('— change it in Keybinds. Works even when Cipherline isn\'t focused.')}</span>
                             </div>
                             <div className="sd-rc">
-                                <ClButton size="sm" variant="ghost" onClick={screenLock.lockNow}>Lock now</ClButton>
+                                <ClButton size="sm" variant="ghost" onClick={screenLock.lockNow}>{t('Lock now')}</ClButton>
                             </div>
                         </div>
                     </>
@@ -271,7 +268,7 @@ const ScreenLockSettings: React.FC<{ screenLock: ScreenLockHook; keybinds: Keybi
             <ClModal open={flow.kind !== 'none'} onClose={closeFlow} width={420} label={modalTitle} cardClassName="dlg-card">
                 <DialogHeader
                     icon={flow.kind === 'disable' ? <LockKeyholeOpen size={19} strokeWidth={2.2} /> : <Lock size={19} strokeWidth={2.2} />}
-                    title={flow.kind === 'disable' ? 'Turn off Screen Lock' : modalTitle}
+                    title={flow.kind === 'disable' ? t('Turn off Screen Lock') : modalTitle}
                     subtitle={modalSubtitle}
                 />
                 <DialogBody className="dlg-body--center">
@@ -291,8 +288,8 @@ const ScreenLockSettings: React.FC<{ screenLock: ScreenLockHook; keybinds: Keybi
                                     else submitChangeChoose(len);
                                 }}
                                 options={[
-                                    { value: '4', label: '4 digits' },
-                                    { value: '6', label: '6 digits' },
+                                    { value: '4', label: t('4 digits') },
+                                    { value: '6', label: t('6 digits') },
                                 ]}
                             />
                         ) : (
@@ -310,8 +307,8 @@ const ScreenLockSettings: React.FC<{ screenLock: ScreenLockHook; keybinds: Keybi
                     </div>
                 </DialogBody>
                 {error && <DialogError>{error}</DialogError>}
-                <DialogFooter hint={<><Lock size={13} aria-hidden /> Stays on this device</>}>
-                    <ClButton variant="ghost" size="sm" onClick={closeFlow} disabled={busy}>Cancel</ClButton>
+                <DialogFooter hint={<><Lock size={13} aria-hidden /> {' '}{t('Stays on this device')}</>}>
+                    <ClButton variant="ghost" size="sm" onClick={closeFlow} disabled={busy}>{t('Cancel')}</ClButton>
                     <ClButton
                         size="sm"
                         loading={busy}

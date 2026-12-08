@@ -15,6 +15,7 @@ import { COL, DotTagLayer, PAIR_X, applyPointerReaction, burst, codeText, pair, 
 import type { DotField, DotTag, OrbSpec } from '../dots';
 import { MAX_REFERRAL_REWARDS, joinEarnedBonus, joinTally, splitReferralLink } from './inviteText';
 import './invite.css';
+import * as i18n from '../../../i18n';
 
 /**
  * Step 4: "You were referred" / "Bring one friend", plus the server-invite
@@ -89,7 +90,7 @@ const FriendBox: React.FC<{
     if (state === 'sent' || state === 'already') {
         return (
             <div className="box" data-ob-friend="sent">
-                <div className="done-line" role="status"><Check size={16} strokeWidth={3} /> Friend request sent to {tag}</div>
+                <div className="done-line" role="status"><Check size={16} strokeWidth={3} /> {' '}{i18n.t('Friend request sent to {tag}', { tag })}</div>
             </div>
         );
     }
@@ -98,8 +99,8 @@ const FriendBox: React.FC<{
             <div className="box" data-ob-friend="failed">
                 <div className="fr-row" role="status">
                     <div className="fr-t">
-                        <b>Couldn’t send that one</b>
-                        <span>You can still add {tag} from Friends.</span>
+                        <b>{i18n.t('Couldn’t send that one')}</b>
+                        <span>{i18n.t('You can still add {tag} from Friends.', { tag })}</span>
                     </div>
                 </div>
             </div>
@@ -111,12 +112,12 @@ const FriendBox: React.FC<{
         <div className="box" data-ob-friend="offer">
             <div className="fr-row">
                 <div className="fr-t">
-                    <b>Add {cap(who.username)} as a friend?</b>
-                    <span>{canSend ? 'Nothing is sent until you click.' : 'You can add them from Friends when you arrive.'}</span>
+                    <b>{i18n.t('Add {username} as a friend?', { username: cap(who.username) })}</b>
+                    <span>{(canSend ? i18n.t('Nothing is sent until you click.') : i18n.t('You can add them from Friends when you arrive.'))}</span>
                 </div>
                 {canSend && (
                     <ClButton variant="ghost" onClick={onSend} loading={state === 'sending'}>
-                        <span className="ob-inv-btn"><UserPlus size={16} /> Send friend request</span>
+                        <span className="ob-inv-btn"><UserPlus size={16} /> {' '}{i18n.t('Send friend request')}</span>
                     </ClButton>
                 )}
             </div>
@@ -134,25 +135,25 @@ const LinkBox: React.FC<{
     const { prefix, code } = referral ? splitReferralLink(referral.url) : { prefix: 'cipherline.chat/ref/', code: null };
     return (
         <div className="box" data-ob-link>
-            <p className="lbl">Your link</p>
+            <p className="lbl">{i18n.t('Your link')}</p>
             {referral === null ? (
-                <p className="small" style={{ marginTop: 0 }}>We couldn’t load your link just now. It stays in <b>Finish setting up</b> and in Settings.</p>
+                <p className="small" style={{ marginTop: 0 }}>{i18n.tx('We couldn’t load your link just now. It stays in <b>Finish setting up</b> and in Settings.', undefined, { b: (chunks) => <b>{chunks}</b> })}</p>
             ) : (
                 <>
                     <div className="lbox">
                         <span className="lbox-url">
-                            {prefix}{code ? <em>{code}</em> : <i className="lbox-skel" aria-label="Loading" />}
+                            {prefix}{code ? <em>{code}</em> : <i className="lbox-skel" aria-label={i18n.t('Loading')} />}
                         </span>
                         <ClButton size="sm" onClick={onCopy} disabled={!referral} className={copied ? 'is-done' : undefined}>
                             <span className="ob-inv-btn">
-                                {copied ? <><Check size={15} strokeWidth={3} /> Copied</> : <><Copy size={15} /> Copy link</>}
+                                {copied ? <><Check size={15} strokeWidth={3} /> {' '}{i18n.t('Copied')}</> : <><Copy size={15} /> {' '}{i18n.t('Copy link')}</>}
                             </span>
                         </ClButton>
                     </div>
                     <p className="small">
                         {copyFailed
-                            ? 'Couldn’t copy it. Select the link above instead.'
-                            : <>You can just continue: the link stays in <b>Finish setting up</b> and in Settings.</>}
+                            ? i18n.t('Couldn’t copy it. Select the link above instead.')
+                            : <>{i18n.tx('You can just continue: the link stays in <b>Finish setting up</b> and in Settings.', undefined, { b: (chunks) => <b>{chunks}</b> })}</>}
                     </p>
                 </>
             )}
@@ -186,11 +187,11 @@ const InviteRow: React.FC<{ code: string; token: string }> = ({ code, token }) =
             )}
             <div className="t">
                 <b>
-                    You’re invited to {pending
-                        ? <i className="inv-skel" aria-label="Loading the server name" />
-                        : (ok && preview ? preview.server_name : 'a server')}
+                    {i18n.t('You’re invited to')}{' '}{pending
+                        ? <i className="inv-skel" aria-label={i18n.t('Loading the server name')} />
+                        : (ok && preview ? preview.server_name : i18n.t('a server'))}
                 </b>
-                <span>We’ll ask if you want to join as soon as the app opens.</span>
+                <span>{i18n.t('We’ll ask if you want to join as soon as the app opens.')}</span>
             </div>
         </div>
     );
@@ -233,7 +234,7 @@ export const InviteStep: React.FC<StepProps> = ({ deps, flow, setFlow, reducedMo
     useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
     const meOrb = useCallback((): OrbSpec => ({ glyph: initial(live.current.myName), color: COL.lume }), []);
-    const meLabel = useCallback(() => `${live.current.myName || 'you'} (you)`, []);
+    const meLabel = useCallback(() => i18n.t('{value} (you)', { value: live.current.myName || 'you' }), []);
     const pairTags = useCallback((left: string, right: string, rightFaded = false) => {
         setTags([
             { id: 'l', at: [-PAIR_X, -0.56, 0], text: left, cls: 'name' },
@@ -414,22 +415,21 @@ export const InviteStep: React.FC<StepProps> = ({ deps, flow, setFlow, reducedMo
         const code = deps.referralCode || referrerTag;
         copy = (
             <>
-                <p className="eyebrow">You were referred</p>
-                <h1 className="h1">{cap(referrer.username)} brought you in.</h1>
-                <p className="lede">You signed up with <b>{referrerTag}</b>’s link. Add them so they’re in your friends list when you arrive.</p>
+                <p className="eyebrow">{i18n.t('You were referred')}</p>
+                <h1 className="h1">{i18n.t('{username} brought you in.', { username: cap(referrer.username) })}</h1>
+                <p className="lede">{i18n.tx('You signed up with <b>{referrerTag}</b>’s link. Add them so they’re in your friends list when you arrive.', { referrerTag }, { b: (chunks) => <b>{chunks}</b> })}</p>
                 <div
                     className={`refchip${chip === 'pop' ? ' pop' : ''}`}
                     style={chip === 'hidden' ? { visibility: 'hidden' } : undefined}
                     data-ob-refchip={chip}
                 >
                     <code>{code}</code>
-                    <span className={`stamp${chip === 'pop' ? ' slam' : ''}`}>Applied</span>
-                    {!!bonusDays && bonusDays > 0 && <span className="bn">+{bonusDays} days of Pro for you both</span>}
+                    <span className={`stamp${chip === 'pop' ? ' slam' : ''}`}>{i18n.t('Applied')}</span>
+                    {!!bonusDays && bonusDays > 0 && <span className="bn">{i18n.t('+{bonusDays} days of Pro for you both', { bonusDays })}</span>}
                 </div>
                 {bonusDays === 0 && (
                     <span className={`bonus muted${chip === 'pop' ? ' pop' : ''}`} style={chip === 'hidden' ? { visibility: 'hidden' } : undefined}>
-                        No bonus days came with this code.
-                    </span>
+                        {i18n.t('No bonus days came with this code.')}</span>
                 )}
                 <FriendBox
                     who={referrer}
@@ -441,9 +441,9 @@ export const InviteStep: React.FC<StepProps> = ({ deps, flow, setFlow, reducedMo
     } else if (!friend) {
         copy = (
             <>
-                <p className="eyebrow">Bring your people</p>
-                <h1 className="h1">Bring one friend.</h1>
-                <p className="lede">Cipherline is better with the people you actually talk to. When a friend signs up with your link, you both get <b>7 days of Pro</b>. Up to {MAX_REFERRAL_REWARDS} friends.</p>
+                <p className="eyebrow">{i18n.t('Bring your people')}</p>
+                <h1 className="h1">{i18n.t('Bring one friend.')}</h1>
+                <p className="lede">{i18n.tx('Cipherline is better with the people you actually talk to. When a friend signs up with your link, you both get <b>7 days of Pro</b>. Up to {MAX_REFERRAL_REWARDS} friends.', { MAX_REFERRAL_REWARDS }, { b: (chunks) => <b>{chunks}</b> })}</p>
                 <LinkBox referral={referral} copied={copied} copyFailed={copyFailed} onCopy={() => { void onCopy(); }} />
             </>
         );
@@ -456,16 +456,15 @@ export const InviteStep: React.FC<StepProps> = ({ deps, flow, setFlow, reducedMo
         const rewarded = joinEarnedBonus(n);
         copy = (
             <>
-                <p className="eyebrow">Bring your people</p>
+                <p className="eyebrow">{i18n.t('Bring your people')}</p>
                 <h1 className={`h1${reducedMotion ? '' : ' ob-inv-h1-in'}`} ref={h1Ref} key={`h-${joins}`}>
-                    {cap(friend.username)} joined with your link!
-                </h1>
-                <p className="lede"><b>{tag}</b> just signed up with your link.{tally}</p>
+                    {i18n.t('{username} joined with your link!', { username: cap(friend.username) })}</h1>
+                <p className="lede">{i18n.tx('<b>{tag}</b> just signed up with your link.{tally}', { tag, tally }, { b: (chunks) => <b>{chunks}</b> })}</p>
                 {referral && (
                     <div className="refchip pop">
                         <code>{referral.code}</code>
-                        <span className="ok"><Check size={14} strokeWidth={3} /> used by {friend.username}</span>
-                        {rewarded && <span className="bn">+7 days of Pro for you both</span>}
+                        <span className="ok"><Check size={14} strokeWidth={3} /> {' '}{i18n.t('used by {username}', { username: friend.username })}</span>
+                        {rewarded && <span className="bn">{i18n.t('+7 days of Pro for you both')}</span>}
                     </div>
                 )}
                 <FriendBox
@@ -486,13 +485,13 @@ export const InviteStep: React.FC<StepProps> = ({ deps, flow, setFlow, reducedMo
                 <div className="off">
                     <span className="mk"><img src={cipherlineMark} alt="" draggable={false} /></span>
                     <div className="t">
-                        <b>Also join the official Cipherline server</b>
-                        <span>News, help and other people trying Cipherline.</span>
+                        <b>{i18n.t('Also join the official Cipherline server')}</b>
+                        <span>{i18n.t('News, help and other people trying Cipherline.')}</span>
                     </div>
                     <ClToggle
                         checked={flow.joinOfficial}
                         onChange={(v) => setFlow({ joinOfficial: v })}
-                        aria-label="Also join the official Cipherline server"
+                        aria-label={i18n.t('Also join the official Cipherline server')}
                     />
                 </div>
                 <StepActions onBack={onBack} onNext={onNext} nextLabel="Open Cipherline" nextIcon={<ArrowRight size={16} />} />

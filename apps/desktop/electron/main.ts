@@ -18,6 +18,9 @@ import { parseInviteUrl, parseReferralUrl, parseThemeDeepLink, extractDeepLinkFr
 import { decideSmokeTestMode } from './smoke-mode';
 import { stripDebugSwitches } from './debug-switches';
 import { installSmokeReporter } from './smoke-report';
+import {
+  decideUpdateSurvivalMode, hasUserDataDirArg, installUpdateSurvivalHook, readUpdateSurvivalProbe, readUpdateSurvivalRoot, UPDATE_SURVIVAL_PORT,
+} from './update-survival';
 import { assertRendererPath, parsePickedDirs, PICKED_DIRS_STORE_KEY, type RendererFsOp } from './fs-confinement';
 import { devUploadTrustedCas } from './dev-upload-tls';
 import type { AppUpdater } from 'electron-updater';
@@ -57,6 +60,8 @@ import { registerUnfurlIpc } from './unfurl/ipc';
 import { createPageSnapshotter } from './unfurl/page-snapshot';
 import { createQuitGuard, shouldAskBeforeClose } from './discord-import/quit-guard';
 import { KEYRING_ACTION_CHANNEL, KEYRING_RETRY_COOLDOWN_MS, KEYRING_STATUS_CHANNEL, parseKeyringAction, relaunchOptions } from './keyring-ipc';
+import { getStorageBootState } from './storage-boot';
+import { registerStorageLocationIpc } from './storage-location-ipc';
 import { shouldShowKeyProtectionNotice, keyProtectionNoticeToken } from './key-protection';
 import { KvCrypto } from './kv-crypto';
 import { isRendererSecureKey, filterRendererSecureKeys } from './secure-store-policy';
@@ -177,7 +182,7 @@ import {
 } from './login-item';
 import { setXdgAutostart, reconcileXdgAutostart } from './linux-autostart';
 import { ensureMainDesktopEntry, MAIN_DESKTOP_FILE } from './linux-identity';
-import { encryptForDevices, decryptWithRetainedSpks, encryptChannelMessage, decryptChannelMessage, flushReplayCache, type DevicePub } from './e2ee-engine';
+import { encryptForDevices, validateConversationId, decryptWithRetainedSpks, encryptChannelMessage, decryptChannelMessage, flushReplayCache, type DevicePub } from './e2ee-engine';
 import { setChannelKey, getChannelKey, getLatestEpoch, getLatestEpochRotatesAt, isValidChannelId, listChannelEpochs, rotateChannelKey, pruneOldKeys, getChannelKeyFingerprint, listChannelEpochFingerprints, discardChannelKey, discardChannelKeyIfFingerprint, setProtectedEpochs } from './channel-keys';
 import { installerSplashHtml } from './installer-splash';
 import { shouldGiveUpOnCrashLoop } from './crashLoopPolicy';
@@ -296,7 +301,7 @@ import {
   type GpuInfoLike, type CrashInfoLike,
 } from './diagnostics';
 import { AddonOffload } from './addon-offload';
-import { MainWatchdog, FREEZE_RECORD_FILE, crashFromFreezeRecord, parseFreezeRecord } from './freeze-evidence';
+import { MainWatchdog, FREEZE_RECORD_FILE, crashFromFreezeRecord, parseFreezeRecord, isSlowQuitRecord } from './freeze-evidence';
 import { PrevSessionWriter, PREV_SESSION_FILE, consumePreviousSessionFile } from './previous-session';
 import { classifyEnvNow, deadSessionFrom } from './unclean-exit-classify';
 import { UncleanLedgerStore, UNCLEAN_LEDGER_FILE, judgeUncleanExit, suppressedCounts, withDismissed, withReviewed } from './unclean-exit-ledger';
@@ -306,7 +311,6 @@ import { createNearBridge, NEAR_ACTIONS } from './near-bridge';
 import { sweepNearSpool } from './near-spool';
 import { createNearTrail } from './near-diag';
 import { resolveNearHelper } from './near-helper-path';
-import { registerMcpIpc } from './mcp/mcp-ipc';
 import { resolveWinHelper } from './win-helper-path';
 import { WinHelperClient } from './win-helper';
 import { setWinHelperBinary, setWinSys, winHelperBinary, winSys } from './win-sys';
@@ -327,6 +331,7 @@ import {
   type StagingLockStatus, type StagingUnlockResult,
 } from './staging-lock';
 import { installStdioGuard } from './stdio-guard';
+import { CALL_SERVER_CSP_CONNECT } from './call-server-hosts';
 
 // First statement after the imports: a broken stdout/stderr pipe (app launched from a terminal that
 // closed) must never become an uncaught `write EPIPE` that kills the main process.
@@ -381,12 +386,29 @@ const IS_SMOKE_TEST = decideSmokeTestMode(process.env, process.argv, IS_PACKAGED
 // the CI smoke run reports through smoke-report.ts instead. See debug-switches.ts.
 stripDebugSwitches(app.commandLine, IS_PACKAGED);
 if (IS_SMOKE_TEST) installSmokeReporter(app);
+// CI update-survival gate (update-survival.ts, scripts/update-survival-test.mjs):
+// the REAL startup path against a scratch profile, reporting whether the
+// encrypted store opened. Unlike smoke mode it keeps safeStorage, the crash
+// reporter and the session marker live; it only switches off what would reach
+// outside the scratch profile (updater, protocol handler, login item, Linux
+// desktop entry, the real client's loopback port). Needs the env var AND
+// `--cipherline-update-survival` AND a scratch location (`--user-data-dir=`,
+// or CIPHERLINE_UPDATE_SURVIVAL_ROOT for a profile resolved like a real install).
+// installUpdateSurvivalHook resolves no path here: this runs before the app is named.
+const UPDATE_SURVIVAL_PHASE = decideUpdateSurvivalMode(process.env, process.argv, IS_PACKAGED);
+const IS_UPDATE_SURVIVAL = UPDATE_SURVIVAL_PHASE !== null;
+const updateSurvivalHook = UPDATE_SURVIVAL_PHASE
+  ? installUpdateSurvivalHook(
+      app, UPDATE_SURVIVAL_PHASE, readUpdateSurvivalProbe(process.env),
+      readUpdateSurvivalRoot(process.env), hasUserDataDirArg(process.argv),
+    )
+  : null;
 // The updater only exists in a real install. Previously each of the four
 // updater call sites made this decision for itself off the dev URL, and they
 // had already drifted (`set-channel` and `quit-and-install` checked only the
 // dev URL; the registration block and `check-now` also checked the smoke
 // test). One constant, used by all of them.
-const UPDATER_ENABLED = IS_PACKAGED && !IS_SMOKE_TEST;
+const UPDATER_ENABLED = IS_PACKAGED && !IS_SMOKE_TEST && !IS_UPDATE_SURVIVAL;
 
 // electron-updater is loaded on first use, never at startup. Requiring it
 // (js-yaml, semver, fs-extra, builder-util-runtime, …) is synchronous and was
@@ -536,6 +558,7 @@ const recordCrash = (event: CrashEvent): void => {
   try {
     pendingCrashes.add(crashRecordFor(event, sessionLifecycle.ignoresCrashes, {
       now: Date.now(), appVersion: app.getVersion(), scrubber: diagScrubber,
+      cameraLive: () => cameraLiveActive || callMediaActive,
     }));
   } catch (e) { console.error('[Main] could not record crash:', e); }
 };
@@ -569,7 +592,7 @@ const startSessionMarker = (): void => {
     // hidden app are counted locally and never offered; a real candidate is kept
     // and prompts at most once a day (unclean-exit-ledger.ts).
     if (crash && crash.kind === 'unclean_exit' && SESSION_MARKER_ENABLED) {
-      const verdict = judgeUncleanExit(uncleanLedger, deadSessionFrom(crash, prev, Number.isFinite(expectedStart) ? expectedStart : null, !!freeze.crash), classifyEnvNow({
+      const verdict = judgeUncleanExit(uncleanLedger, deadSessionFrom(crash, prev, Number.isFinite(expectedStart) ? expectedStart : null, !!freeze.crash, freeze.slowQuit), classifyEnvNow({
         now: Date.now(), platform: process.platform, execPath: process.execPath, env: process.env,
         stat: (p) => { try { return fs.statSync(p); } catch { return null; } },
         uptimeSeconds: os.uptime(), currentVersion: app.getVersion(),
@@ -624,16 +647,21 @@ const startPrevSessionWriter = (): void => {
 // the smoke test (no startup disk writes), and only THE live instance.
 let mainWatchdog: MainWatchdog | null = null;
 /** Consume the previous session's freeze record, then start this session's watchdog. */
-const startFreezeEvidence = (): { crash: CrashInfoLike | null; startedAt: number | null } => {
-  if (!SESSION_MARKER_ENABLED || mainWatchdog) return { crash: null, startedAt: null };
+const startFreezeEvidence = (): { crash: CrashInfoLike | null; startedAt: number | null; slowQuit: boolean } => {
+  if (!SESSION_MARKER_ENABLED || mainWatchdog) return { crash: null, startedAt: null, slowQuit: false };
   const file = path.join(app.getPath('userData'), FREEZE_RECORD_FILE);
   let previous: CrashInfoLike | null = null;
   let previousStartedAt: number | null = null;
+  let previousSlowQuit = false;
   try {
     let text: string | null = null;
     try { text = fs.readFileSync(file, 'utf8'); } catch { text = null; }
     previous = crashFromFreezeRecord(text, Date.now(), app.getVersion());
-    if (previous && text !== null) previousStartedAt = parseFreezeRecord(text)?.started_at ?? null;
+    if (previous && text !== null) {
+      const rec = parseFreezeRecord(text);
+      previousStartedAt = rec?.started_at ?? null;
+      previousSlowQuit = !!rec && isSlowQuitRecord(rec);
+    }
     if (text !== null) { try { fs.unlinkSync(file); } catch { /* already gone */ } }
   } catch { /* evidence only */ }
   try {
@@ -646,7 +674,7 @@ const startFreezeEvidence = (): { crash: CrashInfoLike | null; startedAt: number
     ctxTimer.unref?.();
     mainWatchdog = wd;
   } catch (e) { console.error('[Main] freeze evidence:', e); }
-  return { crash: previous, startedAt: previousStartedAt };
+  return { crash: previous, startedAt: previousStartedAt, slowQuit: previousSlowQuit };
 };
 /** A quit was asked for — the marker goes now, synchronously. */
 const beginQuit = (trigger: QuitTrigger): void => {
@@ -1351,7 +1379,8 @@ function noteGlobalShortcutPress(actionId: string): void {
 // client, so the build would fail with a bare "no window" timeout that names
 // nothing about the real cause. A separate port keeps a running client and a
 // build from colliding.
-const CIPHERLINE_PROD_PORT = IS_SMOKE_TEST ? 42918 : 42917;
+// The update-survival gate gets its own port for the same reason (42919).
+const CIPHERLINE_PROD_PORT = IS_SMOKE_TEST ? 42918 : IS_UPDATE_SURVIVAL ? UPDATE_SURVIVAL_PORT : 42917;
 // Set to true before calling app.quit() so the minimize-to-tray close intercept
 // lets the quit go through rather than just hiding the window.
 // Wrapped in an object so tray.ts callbacks can read the latest value by reference.
@@ -2257,6 +2286,11 @@ async function createWindow(csp: string, startHidden = false, unmapped = false) 
     }
   });
 
+  // Profiles from builds that ran a link-preview snapshot have spell check
+  // saved as off (browser.enable_spellchecking=false). Nothing in the app lets
+  // the user turn it off, so turn it back on at every launch.
+  mainWindow.webContents.session.setSpellCheckerEnabled(true);
+
   // ── Right-click spell-check menu ─────────────────────────────────────
   // Chromium has spell check on by default but Electron doesn't ship a
   // suggestion menu — the user gets red squiggles under typos with no way
@@ -2750,10 +2784,15 @@ protocol.registerSchemesAsPrivileged([
 // usable was ever registered). The 3-arg form makes the registry command
 // `electron.exe <app-path> "%1"` instead, matching what a packaged build's
 // single-exe registration does implicitly.
-if (process.defaultApp && process.argv.length >= 2) {
-  app.setAsDefaultProtocolClient('cipherline', process.execPath, [path.resolve(process.argv[1])]);
-} else {
-  app.setAsDefaultProtocolClient('cipherline');
+//
+// Not under the update-survival gate: it runs builds from a temp dir on a
+// shared runner, and would point the machine's cipherline:// handler at them.
+if (!IS_UPDATE_SURVIVAL) {
+  if (process.defaultApp && process.argv.length >= 2) {
+    app.setAsDefaultProtocolClient('cipherline', process.execPath, [path.resolve(process.argv[1])]);
+  } else {
+    app.setAsDefaultProtocolClient('cipherline');
+  }
 }
 
 // macOS: the OS delivers the URL via open-url when the app is already running.
@@ -3162,6 +3201,7 @@ app.whenReady().then(async () => {
   });
   let keyringWatcher: WalletWatcher | null = null;
   const storeReady = freezeMonitor.track('startup:securestore', () => secureStore.initialize());
+  updateSurvivalHook?.attach(secureStore, storeReady);
   storeReady
     .then(() => {
       console.log('[Main] secureStore initialized');
@@ -3306,7 +3346,7 @@ app.whenReady().then(async () => {
     // link.com / *.link.com — Link (card + Link is the desktop checkout's method
     // set): its authentication UI and API are served from Stripe-owned link.com
     // subdomains (Stripe's CSP guide, "Link").
-    `connect-src 'self' blob: https://api.cipherline.chat wss://api.cipherline.chat https://api-staging.cipherline.chat wss://api-staging.cipherline.chat https://media.cipherline.chat https://rtc.cipherline.chat wss://rtc.cipherline.chat https://api.stripe.com https://m.stripe.network https://link.com https://*.link.com https://challenges.cloudflare.com ${KLIPY_CSP_CONNECT}${connectExtra}`,
+    `connect-src 'self' blob: https://api.cipherline.chat wss://api.cipherline.chat https://api-staging.cipherline.chat wss://api-staging.cipherline.chat https://media.cipherline.chat https://rtc.cipherline.chat wss://rtc.cipherline.chat ${CALL_SERVER_CSP_CONNECT} https://api.stripe.com https://m.stripe.network https://link.com https://*.link.com https://challenges.cloudflare.com ${KLIPY_CSP_CONNECT}${connectExtra}`,
     // Images: own attachments via media subdomain + Stripe brand glyphs.
     // No Google image hosts: they were for the Google Picker widget, which is
     // gone, and *.googleusercontent.com would let an <img> beacon reach
@@ -3352,6 +3392,13 @@ app.whenReady().then(async () => {
     // Twitch and TikTok players, mounted only when the viewer presses play, their URL
     // built by the renderer from {provider, id} (src/utils/linkEmbeds/players.ts
     // PLAYER_FRAME_ORIGINS mirrors these three exact origins; never a wildcard).
+    // www.instagram.com (2026-12-05): a post's / reel's own embed page, built by the renderer
+    // from the visible link's shortcode, mounted only on play; also in PLAYER_FRAME_ORIGINS.
+    // open.spotify.com / w.soundcloud.com / embed.music.apple.com / bandcamp.com /
+    // widget.deezer.com / embed.tidal.com (2026-12-08, music embeds): each service's official
+    // embed player, built by the renderer from the visible link and mounted only when the viewer
+    // presses play (src/utils/linkEmbeds/musicLinks.ts MUSIC_FRAME_ORIGINS mirrors these six
+    // exact origins; never a wildcard). Audio players: not in the fullscreen list.
     // blob: because Chromium's built-in PDF viewer renders <embed type="application/pdf">
     // as a frame (even though <embed> is an object tag) — without blob: here, PDF
     // previews fail with "Refused to frame 'blob:…'" despite object-src allowing blob:.
@@ -3367,7 +3414,7 @@ app.whenReady().then(async () => {
     // the sign-up form embeds; Cloudflare rejects 127.0.0.1 as a widget hostname, so the
     // widget runs there (components/TurnstileFrame.tsx). challenges.cloudflare.com — the
     // widget's own iframe.
-    "frame-src https://www.youtube-nocookie.com https://clips.twitch.tv https://player.twitch.tv https://www.tiktok.com blob: https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://link.com https://*.link.com https://challenges.cloudflare.com https://cipherline.chat",
+    "frame-src https://www.youtube-nocookie.com https://clips.twitch.tv https://player.twitch.tv https://www.tiktok.com https://www.instagram.com https://open.spotify.com https://w.soundcloud.com https://embed.music.apple.com https://bandcamp.com https://widget.deezer.com https://embed.tidal.com blob: https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://link.com https://*.link.com https://challenges.cloudflare.com https://cipherline.chat",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -4063,11 +4110,11 @@ app.whenReady().then(async () => {
   // that need to know which devices actually got wrapped (so they store
   // recipient_device_ids for exactly those, not the full input list) use
   // crypto:encrypt-message-v2 below instead.
-  ipcMain.handle('crypto:encrypt-message', async (event, contentJson: string, senderUserId: string, devices: DevicePub[], senderDeviceId?: string) => {
+  ipcMain.handle('crypto:encrypt-message', async (event, contentJson: string, senderUserId: string, devices: DevicePub[], senderDeviceId?: string, conversationId?: string) => {
     if (!Array.isArray(devices)) {
       throw new TypeError(`crypto:encrypt-message: devices must be an array, got ${typeof devices} — value: ${JSON.stringify(devices)?.slice(0, 200)}`);
     }
-    const result = await encryptForDevices(contentJson, senderUserId, devices, senderDeviceId);
+    const result = await encryptForDevices(contentJson, senderUserId, devices, senderDeviceId, validateConversationId(conversationId));
     return result.envelope_b64;
   });
 
@@ -4076,11 +4123,11 @@ app.whenReady().then(async () => {
   // instead of the full input list (RC-2 — the previous full-list behavior
   // is what let envelopes get stored for devices that were never actually
   // encrypted to, permanently undecryptable by construction).
-  ipcMain.handle('crypto:encrypt-message-v2', async (event, contentJson: string, senderUserId: string, devices: DevicePub[], senderDeviceId?: string) => {
+  ipcMain.handle('crypto:encrypt-message-v2', async (event, contentJson: string, senderUserId: string, devices: DevicePub[], senderDeviceId?: string, conversationId?: string) => {
     if (!Array.isArray(devices)) {
       throw new TypeError(`crypto:encrypt-message-v2: devices must be an array, got ${typeof devices} — value: ${JSON.stringify(devices)?.slice(0, 200)}`);
     }
-    return encryptForDevices(contentJson, senderUserId, devices, senderDeviceId);
+    return encryptForDevices(contentJson, senderUserId, devices, senderDeviceId, validateConversationId(conversationId));
   });
 
   // Decrypt a message envelope received from the server.
@@ -4582,6 +4629,41 @@ app.whenReady().then(async () => {
     secureStore.set(KEYPROT_ACK_KEY, keyProtectionNoticeToken(secureStore.keyProtection()));
     return true;
   });
+
+  // Settings → Storage → "Where your data is kept" (docs/plans/desktop-storage-location.md).
+  // The renderer never sends a path: folders come from this dialog, and a move
+  // starts only with the one-time token its preflight returned. The copy itself
+  // runs in the storage shell after a relaunch, with this process gone.
+  {
+    const storageBoot = getStorageBootState();
+    registerStorageLocationIpc({
+      handle: (channel, fn) => ipcMain.handle(channel, fn),
+      bootstrapDir: storageBoot?.bootstrapDir ?? app.getPath('userData'),
+      currentDir: app.getPath('userData'),
+      relocatedStoreId: storageBoot?.decision.kind === 'relocated' ? storageBoot.decision.storeId : null,
+      platform: process.platform,
+      pickFolder: async () => {
+        const opts: Electron.OpenDialogOptions = {
+          title: 'Choose where to keep your Cipherline data',
+          buttonLabel: 'Choose folder',
+          properties: ['openDirectory', 'createDirectory', 'dontAddToRecent'],
+        };
+        const res = mainWindow ? await dialog.showOpenDialog(mainWindow, opts) : await dialog.showOpenDialog(opts);
+        return res.canceled ? null : (res.filePaths[0] ?? null);
+      },
+      keyProtection: () => secureStore.keyProtection().level,
+      relaunch: () => {
+        try { secureStore.flush(); } catch { /* before-quit flushes too */ }
+        // app.quit(), not app.exit(): the normal quit path (before-quit flushes, a
+        // downloaded update still installs) must run, like every other user-asked relaunch.
+        app.relaunch(relaunchOptions(process.env, process.argv));
+        app.quit();
+      },
+      send: (channel, payload) => {
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
+      },
+    });
+  }
 
   // "Import from Discord" (structure only): the user's own Discord BOT token is
   // kept in SecureStore and used from THIS process only (electron/discord-import/).
@@ -8053,7 +8135,7 @@ app.whenReady().then(async () => {
   // Linux identity: KDE names our prompts (wallet, portal, notifications) through
   // `cipherline.desktop`; the .deb ships it, an AppImage run writes a user-level one
   // (linux-identity.ts). Before the login item so both agree on the install.
-  if (process.platform === 'linux' && IS_PACKAGED && !IS_SMOKE_TEST) {
+  if (process.platform === 'linux' && IS_PACKAGED && !IS_SMOKE_TEST && !IS_UPDATE_SURVIVAL) {
     try {
       app.setDesktopName(MAIN_DESKTOP_FILE);
       const r = ensureMainDesktopEntry(fs, process.env, os.homedir());
@@ -8065,7 +8147,9 @@ app.whenReady().then(async () => {
   {
     const target = currentLoginItemTarget();
     let defaultFlag: string | null = null;
-    let flagReadable = storeOk && !IS_SMOKE_TEST;
+    // Update-survival gate: no login item for a temp-dir build on a shared runner
+    // (flagReadable false = neither the default nor the retrofit runs).
+    let flagReadable = storeOk && !IS_SMOKE_TEST && !IS_UPDATE_SURVIVAL;
     if (flagReadable) {
       try { defaultFlag = secureStore.get('loginItemDefaultApplied'); } catch { flagReadable = false; }
     }
@@ -8246,28 +8330,10 @@ app.whenReady().then(async () => {
   });
   app.on('before-quit', () => { void rpcGate.setEnabled(false); });
 
-  // "Connect an AI assistant" (MCP bridge; docs/plans/mod-phase5b-mcp.md). OFF BY DEFAULT: nothing listens and no key file
-  // exists until the user turns it on in Settings → Advanced. The endpoint is a per-user named pipe / 0600 unix socket (never
-  // TCP), authenticated by a per-turn-on key; main never makes API calls for it (the renderer is the executor, with the user's
-  // own session) and never holds the JWT. Changes are drafts the user approves in the app (Phase 5c). Not started in the CI smoke test.
-  const mcpService = registerMcpIpc({
-    ipcMain,
-    getWebContents: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null),
-    userDataDir: USER_DATA_DIR,
-    platform: process.platform,
-    appVersion: app.getVersion(),
-    isPackaged: IS_PACKAGED,
-    resourcesPath: process.resourcesPath,
-    env: process.env,
-    homeDir: os.homedir(),
-    store: secureStore,
-    log: (line) => console.log(line),
-    disabled: IS_SMOKE_TEST,
-  });
-  if (mcpService) {
-    storeReady.then(() => mcpService.start()).catch((e) => console.error('[Main] MCP bridge did not start:', (e as Error)?.message));
-    app.on('before-quit', () => { void mcpService.stop(); });
-  }
+  // The local "Connect an AI assistant" bridge was removed (the web connector replaced it). Delete what it left behind: its key
+  // file, socket and saved switch. Nothing listens any more, so a leftover key opens nothing; this is housekeeping.
+  void fs.promises.rm(path.join(USER_DATA_DIR, 'mcp'), { recursive: true, force: true }).catch(() => undefined);
+  storeReady.then(() => secureStore.delete('mcp_assistant')).catch(() => undefined);
 
   const runGameCheck = () => freezeMonitor.track('game:detect', runGameCheckOnce);
   const runGameCheckOnce = async () => {

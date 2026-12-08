@@ -15,6 +15,7 @@ import {
 } from './casesModel';
 import '../../../styles/mod-kit.css';
 import '../../../styles/mod-cases.css';
+import * as i18n from '../../../i18n';
 
 export interface CasesTabProps {
     serverId: string;
@@ -26,7 +27,7 @@ export interface CasesTabProps {
 }
 
 type Phase = 'loading' | 'ready' | 'error' | 'forbidden' | 'pending';
-const DONE_BY: ReadonlyArray<{ value: AutoFilter; label: string }> = [{ value: 'auto', label: 'Automatic' }, { value: 'manual', label: 'A moderator' }];
+const DONE_BY: ReadonlyArray<{ value: AutoFilter; label: string }> = [{ value: 'auto', get label() { return i18n.t('Automatic'); } }, { value: 'manual', get label() { return i18n.t('A moderator'); } }];
 
 const Skeleton: React.FC = () => (
     <ul className="mc-skel" aria-hidden="true" data-testid="mc-skeleton">
@@ -106,7 +107,7 @@ export const CasesTab: React.FC<CasesTabProps> = ({ serverId, token, myPermissio
             const page = Array.isArray(r.data?.cases) ? r.data.cases : [];
             setRows(cur => [...cur, ...page.filter(c => !cur.some(x => x.case_number === c.case_number))]);
             setNext(r.data?.next_before ?? null);
-        } catch (e) { toast.push({ kind: 'error', message: mapCaseError(e, 'More cases did not load.').message }); }
+        } catch (e) { toast.push({ kind: 'error', message: mapCaseError(e, i18n.t('More cases did not load.')).message }); }
         finally { setMore(false); }
     };
 
@@ -135,44 +136,44 @@ export const CasesTab: React.FC<CasesTabProps> = ({ serverId, token, myPermissio
     return (
         <div className="mc" data-testid="mc">
             <div className="mc-bar">
-                <ClSearch icon={<Search size={15} aria-hidden="true" />} value={qInput} onChange={e => setQInput(e.target.value)} placeholder="Search a case number, a reason or a member" aria-label="Search cases" className="mc-search" />
+                <ClSearch icon={<Search size={15} aria-hidden="true" />} value={qInput} onChange={e => setQInput(e.target.value)} placeholder={i18n.t('Search a case number, a reason or a member')} aria-label={i18n.t('Search cases')} className="mc-search" />
                 <div className="mc-pills">
-                    <ClFilterMenu label="Action" options={ACTION_FILTER_OPTIONS} value={filters.action ? [filters.action] : []} onChange={v => set({ action: v[0] ?? '' })} clearLabel="Any action" searchable={false} />
-                    <ClFilterMenu label="Status" options={STATUS_FILTER_OPTIONS} value={statusValue} onChange={v => set({ status: v[0] ?? '' })} clearLabel="Any status" searchable={false} />
-                    <ClFilterMenu label="Done by" options={DONE_BY} value={filters.automatic === 'any' ? [] : [filters.automatic]} onChange={v => set({ automatic: (v[0] as AutoFilter | undefined) ?? 'any' })} clearLabel="Anyone" searchable={false} />
-                    {filtered && <button type="button" className="mk-link" onClick={clear}>Clear filters</button>}
+                    <ClFilterMenu label={i18n.t('Action')} options={ACTION_FILTER_OPTIONS} value={filters.action ? [filters.action] : []} onChange={v => set({ action: v[0] ?? '' })} clearLabel="Any action" searchable={false} />
+                    <ClFilterMenu label={i18n.t('Status')} options={STATUS_FILTER_OPTIONS} value={statusValue} onChange={v => set({ status: v[0] ?? '' })} clearLabel="Any status" searchable={false} />
+                    <ClFilterMenu label={i18n.t('Done by')} options={DONE_BY} value={filters.automatic === 'any' ? [] : [filters.automatic]} onChange={v => set({ automatic: (v[0] as AutoFilter | undefined) ?? 'any' })} clearLabel="Anyone" searchable={false} />
+                    {filtered && <button type="button" className="mk-link" onClick={clear}>{i18n.t('Clear filters')}</button>}
                 </div>
             </div>
-            <p className="mc-public" data-testid="mc-public">Reasons on a case are public: the member sees them. Cases keep no private notes and no evidence.</p>
+            <p className="mc-public" data-testid="mc-public">{i18n.t('Reasons on a case are public: the member sees them. Cases keep no private notes and no evidence.')}</p>
 
             {picked.length > 0 && (
-                <div className="mc-bulk" role="region" aria-label="Selected cases" data-testid="mc-bulk">
-                    <span>{picked.length} selected</span>
-                    <ClButton size="sm" variant="primary" loading={closing} onClick={() => void closeSelected()}>Close {picked.length} case{picked.length === 1 ? '' : 's'}</ClButton>
-                    <button type="button" className="mk-link" onClick={() => setSel(new Set())}>Clear</button>
+                <div className="mc-bulk" role="region" aria-label={i18n.t('Selected cases')} data-testid="mc-bulk">
+                    <span>{i18n.t('{count} selected', { count: picked.length })}</span>
+                    <ClButton size="sm" variant="primary" loading={closing} onClick={() => void closeSelected()}>{i18n.t('{count, plural, one {Close # case} other {Close # cases}}', { count: picked.length })}</ClButton>
+                    <button type="button" className="mk-link" onClick={() => setSel(new Set())}>{i18n.t('Clear')}</button>
                 </div>
             )}
 
             {phase === 'loading' && <Skeleton />}
-            {phase === 'forbidden' && <div className="mc-state" role="alert"><ShieldAlert size={20} aria-hidden="true" /><p>You can't view cases on this server. They are visible to moderators.</p></div>}
-            {phase === 'pending' && <div className="mc-state" role="status" data-testid="mc-pending"><ScrollText size={20} aria-hidden="true" /><p>Cases aren't available on this server yet.</p><span>Moderation still works. Actions are recorded once the server is updated.</span></div>}
-            {phase === 'error' && <div className="mc-state" role="alert" data-testid="mc-error"><ShieldAlert size={20} aria-hidden="true" /><p>Cases did not load.</p><ClButton size="sm" variant="ghost" onClick={() => void loadFirst(false)}>Try again</ClButton></div>}
+            {phase === 'forbidden' && <div className="mc-state" role="alert"><ShieldAlert size={20} aria-hidden="true" /><p>{i18n.t('You can\'t view cases on this server. They are visible to moderators.')}</p></div>}
+            {phase === 'pending' && <div className="mc-state" role="status" data-testid="mc-pending"><ScrollText size={20} aria-hidden="true" /><p>{i18n.t('Cases aren\'t available on this server yet.')}</p><span>{i18n.t('Moderation still works. Actions are recorded once the server is updated.')}</span></div>}
+            {phase === 'error' && <div className="mc-state" role="alert" data-testid="mc-error"><ShieldAlert size={20} aria-hidden="true" /><p>{i18n.t('Cases did not load.')}</p><ClButton size="sm" variant="ghost" onClick={() => void loadFirst(false)}>{i18n.t('Try again')}</ClButton></div>}
             {phase === 'ready' && rows.length === 0 && (
                 <div className="mc-state" data-testid="mc-empty"><ScrollText size={20} aria-hidden="true" />
-                    <p>{filtered ? 'No cases match.' : 'No cases yet.'}</p>
-                    <span>{filtered ? 'Try fewer filters.' : 'When a moderator warns, times out, kicks or bans someone, it shows up here.'}</span>
-                    {filtered && <ClButton size="sm" variant="ghost" onClick={clear}>Clear filters</ClButton>}
+                    <p>{(filtered ? i18n.t('No cases match.') : i18n.t('No cases yet.'))}</p>
+                    <span>{(filtered ? i18n.t('Try fewer filters.') : i18n.t('When a moderator warns, times out, kicks or bans someone, it shows up here.'))}</span>
+                    {filtered && <ClButton size="sm" variant="ghost" onClick={clear}>{i18n.t('Clear filters')}</ClButton>}
                 </div>
             )}
             {phase === 'ready' && rows.length > 0 && (
-                <div className="mc-table" role="table" aria-label="Cases">
+                <div className="mc-table" role="table" aria-label={i18n.t('Cases')}>
                     <div className="mc-head" role="row">
-                        <span className="mc-c-chk" role="columnheader">{closable.length > 0 && <ClCheckbox checked={allPicked} onChange={v => setSel(v ? new Set(closable.map(c => c.case_number)) : new Set())} label={<span className="sr-only">Select all closable cases</span>} />}</span>
+                        <span className="mc-c-chk" role="columnheader">{closable.length > 0 && <ClCheckbox checked={allPicked} onChange={v => setSel(v ? new Set(closable.map(c => c.case_number)) : new Set())} label={<span className="sr-only">{i18n.t('Select all closable cases')}</span>} />}</span>
                         <span className="mc-c-n" role="columnheader">#</span>
-                        <span className="mc-c-who" role="columnheader">Member and reason</span>
-                        <span className="mc-c-act" role="columnheader">Action</span>
-                        <span className="mc-c-st" role="columnheader">Status</span>
-                        <span className="mc-c-when" role="columnheader">When</span>
+                        <span className="mc-c-who" role="columnheader">{i18n.t('Member and reason')}</span>
+                        <span className="mc-c-act" role="columnheader">{i18n.t('Action')}</span>
+                        <span className="mc-c-st" role="columnheader">{i18n.t('Status')}</span>
+                        <span className="mc-c-when" role="columnheader">{i18n.t('When')}</span>
                     </div>
                     <ul className="mc-rows">
                         {rows.map(c => {
@@ -180,10 +181,10 @@ export const CasesTab: React.FC<CasesTabProps> = ({ serverId, token, myPermissio
                             const can = canClose(c);
                             return (
                                 <li key={c.case_number} className={`mc-row${sel.has(c.case_number) ? ' is-picked' : ''}`} role="row" data-testid="mc-row">
-                                    <span className="mc-c-chk" role="cell">{can && <ClCheckbox checked={sel.has(c.case_number)} onChange={() => toggle(c.case_number)} label={<span className="sr-only">Select case {c.case_number}</span>} />}</span>
-                                    <button type="button" className="mc-rowbtn" onClick={() => setOpen(c.case_number)} aria-label={`Open case ${c.case_number}`}>
+                                    <span className="mc-c-chk" role="cell">{can && <ClCheckbox checked={sel.has(c.case_number)} onChange={() => toggle(c.case_number)} label={<span className="sr-only">{i18n.t('Select case {case_number}', { case_number: c.case_number })}</span>} />}</span>
+                                    <button type="button" className="mc-rowbtn" onClick={() => setOpen(c.case_number)} aria-label={i18n.t('Open case {case_number}', { case_number: c.case_number })}>
                                         <span className="mc-c-n mc-num">#{c.case_number}</span>
-                                        <span className="mc-c-who mc-who"><strong>{memberName(c)}</strong><span className={c.reason ? 'mc-reason' : 'mc-reason is-none'}>{reasonLine(c)}</span><span className="mc-by">by {caseActor(c)}</span></span>
+                                        <span className="mc-c-who mc-who"><strong>{memberName(c)}</strong><span className={c.reason ? 'mc-reason' : 'mc-reason is-none'}>{reasonLine(c)}</span><span className="mc-by">{i18n.t('by {c}', { c: caseActor(c) })}</span></span>
                                         <span className="mc-c-act"><span className={`mc-tag is-${actionTone(c.action)}`}>{actionLabel(c)}</span></span>
                                         <span className="mc-c-st"><span className={`mc-st is-${st}`}>{STATUS_WORD[st]}</span></span>
                                         <span className="mc-c-when mc-when" title={Number.isFinite(Date.parse(c.created_at)) ? formatFullDateTime(new Date(c.created_at)) : undefined}>{ageLabel(c.created_at)}</span>
@@ -192,10 +193,10 @@ export const CasesTab: React.FC<CasesTabProps> = ({ serverId, token, myPermissio
                             );
                         })}
                     </ul>
-                    {next !== null && <div className="mc-more"><ClButton size="sm" variant="ghost" loading={more} onClick={() => void loadMore()}>Show older cases</ClButton></div>}
+                    {next !== null && <div className="mc-more"><ClButton size="sm" variant="ghost" loading={more} onClick={() => void loadMore()}>{i18n.t('Show older cases')}</ClButton></div>}
                 </div>
             )}
-            {phase === 'ready' && rows.length > 0 && next === null && <KitNote tone="info">That is every case that matches. Cases are kept for a year after they end.</KitNote>}
+            {phase === 'ready' && rows.length > 0 && next === null && <KitNote tone="info">{i18n.t('That is every case that matches. Cases are kept for a year after they end.')}</KitNote>}
 
             {open !== null && (
                 <CaseDetail

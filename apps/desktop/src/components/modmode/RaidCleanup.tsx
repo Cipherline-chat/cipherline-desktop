@@ -6,6 +6,7 @@ import {
 } from './raidSignals';
 import { PersonBadges, PersonRow, type PersonActions } from './RaidPanels';
 import { ago, displayText, plural } from './raidFormat';
+import { t } from '../../i18n';
 
 // ── Copy-paste groups ────────────────────────────────────────────────────────
 
@@ -20,9 +21,9 @@ export function CopyPasteGroups({ groups, now, act, selCtx, onSelect, onRemoveAn
 }) {
     return (
         <section className="rv-panel" aria-labelledby="rv-cp-h" data-testid="rv-copy-paste">
-            <div className="rv-ph"><h3 id="rv-cp-h">Copy-paste groups</h3><span className="rv-n">{groups.length}</span></div>
-            <p className="rv-help">Accounts posting the same text (ignoring case, spacing, punctuation and invisible characters) in the last 5 minutes. Worked out on this device.</p>
-            {groups.length === 0 ? <p className="rv-empty">No repeated text.</p> : groups.slice(0, 12).map(g => {
+            <div className="rv-ph"><h3 id="rv-cp-h">{t('Copy-paste groups')}</h3><span className="rv-n">{groups.length}</span></div>
+            <p className="rv-help">{t('Accounts posting the same text (ignoring case, spacing, punctuation and invisible characters) in the last 5 minutes. Worked out on this device.')}</p>
+            {groups.length === 0 ? <p className="rv-empty">{t('No repeated text.')}</p> : groups.slice(0, 12).map(g => {
                 const sel = filterSelectable(g.userIds, selCtx);
                 const excluded = g.userIds.length - sel.length;
                 return (
@@ -30,17 +31,17 @@ export function CopyPasteGroups({ groups, now, act, selCtx, onSelect, onRemoveAn
                         <p className="rv-group-text">“{displayText(g.sample) || g.key}”</p>
                         <div className="rv-group-meta">
                             <span className="rv-badge is-kick">{plural(g.userIds.length, 'account')}</span>
-                            <span className="rv-sub">{plural(g.messageIds.length, 'message')} · last {ago(now - g.lastTs)} ago</span>
-                            {excluded > 0 && <span className="rv-sub" title="Moderators, the owner and banned accounts are never selected">{excluded} not selectable</span>}
+                            <span className="rv-sub">{t('{count} · last {ago} ago', { count: plural(g.messageIds.length, 'message'), ago: ago(now - g.lastTs) })}</span>
+                            {excluded > 0 && <span className="rv-sub" title={t('Moderators, the owner and banned accounts are never selected')}>{t('{excluded} not selectable', { excluded })}</span>}
                         </div>
                         <ul className="rv-list" style={{ margin: '6px 0' }}>
                             {g.userIds.slice(0, 6).map(id => <PersonRow key={id} id={id} order={g.userIds} act={act} />)}
-                            {g.userIds.length > 6 && <li className="rv-sub" style={{ padding: '2px 6px' }}>and {g.userIds.length - 6} more</li>}
+                            {g.userIds.length > 6 && <li className="rv-sub" style={{ padding: '2px 6px' }}>{t('and')}{' '}{g.userIds.length - 6} {' '}{t('more')}</li>}
                         </ul>
                         <div className="rv-group-meta">
-                            <button type="button" className="rv-btn is-sm" disabled={sel.length === 0} onClick={() => onSelect(sel)}>Select {sel.length}</button>
-                            <button type="button" className="rv-btn is-sm is-danger" disabled={sel.length === 0} onClick={() => onRemoveAndBan(g, sel)}><Trash2 size={12} /> Remove all and ban</button>
-                            <button type="button" className="rv-btn is-sm" onClick={() => onHide(g.key)} title="Not spam: hide this group for the session"><EyeOff size={12} /> Not spam</button>
+                            <button type="button" className="rv-btn is-sm" disabled={sel.length === 0} onClick={() => onSelect(sel)}>{t('Select {count}', { count: sel.length })}</button>
+                            <button type="button" className="rv-btn is-sm is-danger" disabled={sel.length === 0} onClick={() => onRemoveAndBan(g, sel)}><Trash2 size={12} /> {' '}{t('Remove all and ban')}</button>
+                            <button type="button" className="rv-btn is-sm" onClick={() => onHide(g.key)} title={t('Not spam: hide this group for the session')}><EyeOff size={12} /> {' '}{t('Not spam')}</button>
                         </div>
                     </div>
                 );
@@ -79,17 +80,17 @@ export function BanByPhrase({ messages, now, facts, act, selCtx, onBan }: {
     const rowAct: PersonActions = { ...act, isSelected: (id) => checked.has(id), onToggle: toggle, onPersonClick: (id, e, order) => (e.shiftKey ? toggle(id) : act.onPersonClick(id, e, order)) };
     return (
         <section className="rv-panel" aria-labelledby="rv-phrase-h" data-testid="rv-phrase">
-            <div className="rv-ph"><h3 id="rv-phrase-h">Ban by phrase</h3></div>
-            <p className="rv-help">A word, phrase or link (whole words, at least 3 characters) in messages this device saw. New accounts start ticked; moderators are never included.</p>
+            <div className="rv-ph"><h3 id="rv-phrase-h">{t('Ban by phrase')}</h3></div>
+            <p className="rv-help">{t('A word, phrase or link (whole words, at least 3 characters) in messages this device saw. New accounts start ticked; moderators are never included.')}</p>
             <div className="rv-field">
-                <input className="rv-input" value={phrase} onChange={(e) => setPhrase(e.target.value)} placeholder="free nitro, discord.gift/…" aria-label="Phrase to find" data-testid="rv-phrase-input" />
-                <span className="rv-seg" role="group" aria-label="Look back">
-                    {PHRASE_WINDOWS_MIN.map(m => <button key={m} type="button" className={win === m ? 'is-on' : ''} aria-pressed={win === m} onClick={() => setWin(m)}>{m} min</button>)}
+                <input className="rv-input" value={phrase} onChange={(e) => setPhrase(e.target.value)} placeholder={t('free nitro, discord.gift/…')} aria-label={t('Phrase to find')} data-testid="rv-phrase-input" />
+                <span className="rv-seg" role="group" aria-label={t('Look back')}>
+                    {PHRASE_WINDOWS_MIN.map(m => <button key={m} type="button" className={win === m ? 'is-on' : ''} aria-pressed={win === m} onClick={() => setWin(m)}>{t('{m} min', { m })}</button>)}
                 </span>
             </div>
             {result && 'error' in result && <p className="rv-err" role="alert">{result.error}</p>}
             {result && !('error' in result) && (
-                hits.length === 0 ? <p className="rv-empty">No messages in the last {win} minutes match.</p> : (
+                hits.length === 0 ? <p className="rv-empty">{t('No messages in the last {win} minutes match.', { win })}</p> : (
                     <>
                         <ul className="rv-list">
                             {selectable.slice(0, 50).map(h => (
@@ -97,9 +98,9 @@ export function BanByPhrase({ messages, now, facts, act, selCtx, onBan }: {
                                     badges={<PersonBadges f={facts.get(h.userId)} now={now} />} sub={plural(h.messageIds.length, 'match', 'matches')} testId="rv-phrase-hit" />
                             ))}
                         </ul>
-                        {excludedMods > 0 && <p className="rv-help" style={{ marginTop: 6 }}>{plural(excludedMods, 'moderator')} (or the owner) also matched and {excludedMods === 1 ? 'is' : 'are'} left out.</p>}
+                        {excludedMods > 0 && <p className="rv-help" style={{ marginTop: 6 }}>{t('{excludedMods2, plural, one {{excludedMods} (or the owner) also matched and is left out.} other {{excludedMods} (or the owner) also matched and are left out.}}', { excludedMods: plural(excludedMods, 'moderator'), excludedMods2: excludedMods })}</p>}
                         <div className="rv-group-meta" style={{ marginTop: 6 }}>
-                            <button type="button" className="rv-btn is-sm is-danger" disabled={ids.length === 0} onClick={() => onBan(ids)} data-testid="rv-phrase-ban">Ban {ids.length} ticked…</button>
+                            <button type="button" className="rv-btn is-sm is-danger" disabled={ids.length === 0} onClick={() => onBan(ids)} data-testid="rv-phrase-ban">{t('Ban {count} ticked…', { count: ids.length })}</button>
                         </div>
                     </>
                 )
@@ -119,20 +120,20 @@ export function WatchedWaves({ waves, now, posting, onSelect, onForget }: {
 }) {
     return (
         <section className="rv-panel" aria-labelledby="rv-watch-h" data-testid="rv-watched">
-            <div className="rv-ph"><h3 id="rv-watch-h">Watched waves</h3><span className="rv-n">{waves.length}</span></div>
-            <p className="rv-help">Remembered for 30 days on this device only. You are warned when 3 or more of a wave post within 2 minutes.</p>
-            {waves.length === 0 ? <p className="rv-empty">None. Drag across the joins chart, then “Watch this wave”.</p> : waves.map(w => {
+            <div className="rv-ph"><h3 id="rv-watch-h">{t('Watched waves')}</h3><span className="rv-n">{waves.length}</span></div>
+            <p className="rv-help">{t('Remembered for 30 days on this device only. You are warned when 3 or more of a wave post within 2 minutes.')}</p>
+            {waves.length === 0 ? <p className="rv-empty">{t('None. Drag across the joins chart, then “Watch this wave”.')}</p> : waves.map(w => {
                 const p = posting.get(w.id);
                 return (
                     <div key={w.id} className="rv-group">
                         <div className="rv-group-meta">
-                            <b style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{w.label || 'Join wave'}</b>
-                            <span className="rv-sub">{plural(w.userIds.length, 'account')} · {ago(now - w.createdAt)} ago</span>
+                            <b style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{w.label || t('Join wave')}</b>
+                            <span className="rv-sub">{t('{count} · {ago} ago', { count: plural(w.userIds.length, 'account'), ago: ago(now - w.createdAt) })}</span>
                         </div>
-                        {p && <p className="rv-err" style={{ margin: '6px 0 0' }}>{plural(p.length, 'account')} posting together now</p>}
+                        {p && <p className="rv-err" style={{ margin: '6px 0 0' }}>{t('{count} posting together now', { count: plural(p.length, 'account') })}</p>}
                         <div className="rv-group-meta" style={{ marginTop: 6 }}>
-                            <button type="button" className="rv-btn is-sm" onClick={() => onSelect(w.userIds)}>Select</button>
-                            <button type="button" className="rv-btn is-sm" onClick={() => onForget(w.id)}>Forget</button>
+                            <button type="button" className="rv-btn is-sm" onClick={() => onSelect(w.userIds)}>{t('Select')}</button>
+                            <button type="button" className="rv-btn is-sm" onClick={() => onForget(w.id)}>{t('Forget')}</button>
                         </div>
                     </div>
                 );

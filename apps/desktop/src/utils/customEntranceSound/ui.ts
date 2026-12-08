@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 import { MAX_INPUT_BYTES, MIN_CLIP_SECONDS } from './constants';
 import { ownEntranceSound, type OwnSound } from './ownStore';
+import { t } from '../../i18n';
 
 /** Your custom sound on this device; re-renders when it changes. */
 export function useOwnEntranceSound(): OwnSound | null {
@@ -21,7 +22,7 @@ export const fmtTime = (s: number): string => {
     const rest = safe - m * 60;
     return `${m}:${rest.toFixed(1).padStart(4, '0')}`;
 };
-export const fmtSize = (bytes: number): string => (bytes < 1024 ? `${bytes} B` : `${Math.round(bytes / 1024)} KB`);
+export const fmtSize = (bytes: number): string => (bytes < 1024 ? `${bytes} B` : t('{round} KB', { round: Math.round(bytes / 1024) }));
 export const fmtSecs = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
 
 /** User-facing text for an input / processing failure code. */

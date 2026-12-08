@@ -8,6 +8,7 @@
 
 /** A pending request as an approver sees it (`GET /v1/devices/pending`, the
  *  `device:approval_pending` event). */
+import * as i18n from '../i18n';
 export interface PendingDeviceRequest {
     device_id: string;
     device_name: string;
@@ -117,12 +118,12 @@ export function formatCountdown(totalSeconds: number): string {
 
 export function platformLabel(platform: string): string {
     const p = (platform || '').toLowerCase();
-    if (p === 'ios') return 'iPhone / iPad';
+    if (p === 'ios') return i18n.t('iPhone / iPad');
     if (p === 'android') return 'Android';
-    if (p === 'mac' || p === 'darwin' || p === 'macos') return 'Mac';
+    if (p === 'mac' || p === 'darwin' || p === 'macos') return i18n.t('Mac');
     if (p === 'linux') return 'Linux';
     if (p === 'windows' || p === 'win32') return 'Windows';
-    return platform || 'Unknown platform';
+    return platform || i18n.t('Unknown platform');
 }
 
 /** "203.0.0.0" (the server's /16 hint) -> "203.0.x.x". */

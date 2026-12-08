@@ -6,6 +6,7 @@ import { ClButton, ClInput, ClModal } from '../../cl';
 import SlottedCodeInput from '../../SlottedCodeInput';
 import axios from 'axios';
 import { API_BASE } from '../../../constants';
+import { t } from '../../../i18n';
 
 /**
  * The Abyss · Danger Zone — sign out and account deletion, at the literal
@@ -53,7 +54,7 @@ export const DangerPane: React.FC<DangerPaneProps> = ({ onLogout, onCloseSetting
             setDeleteCodeSent(true);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (err: any) {
-            setDeleteError(err?.response?.data?.message || 'Failed to send code.');
+            setDeleteError(err?.response?.data?.message || t('Failed to send code.'));
         } finally {
             setDeleteSendingCode(false);
         }
@@ -86,7 +87,7 @@ export const DangerPane: React.FC<DangerPaneProps> = ({ onLogout, onCloseSetting
             onLogout();
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (err: any) {
-            setDeleteError(err?.response?.data?.message || 'Deletion failed. Please try again.');
+            setDeleteError(err?.response?.data?.message || t('Deletion failed. Please try again.'));
         } finally {
             setDeleting(false);
         }
@@ -96,24 +97,19 @@ export const DangerPane: React.FC<DangerPaneProps> = ({ onLogout, onCloseSetting
         <>
             {/* Sign out */}
             <div className="sd-card">
-                <h3>Sign out</h3>
-                <p className="sd-sub">Your keys stay in this device’s encrypted keystore. Signing back in does not need a new pairing.</p>
+                <h3>{t('Sign out')}</h3>
+                <p className="sd-sub">{t('Your keys stay in this device’s encrypted keystore. Signing back in does not need a new pairing.')}</p>
                 <ClButton variant="ghost" onClick={() => { onCloseSettings(); setTimeout(onLogout, 150); }}>
-                    <LogOut size={15} />Sign out of this device
-                </ClButton>
+                    <LogOut size={15} />{t('Sign out of this device')}</ClButton>
             </div>
 
             {/* Delete account */}
             <div className="sd-card sd-card--danger">
-                <h3>Delete account</h3>
+                <h3>{t('Delete account')}</h3>
                 <p className="sd-sub" style={{ color: 'var(--cl-muted)' }}>
-                    This permanently deletes your account, every device registration, your key bundles,
-                    and every encrypted file you have uploaded. Messages already delivered to other
-                    people remain on their devices. This cannot be undone.
-                </p>
+                    {t('This permanently deletes your account, every device registration, your key bundles, and every encrypted file you have uploaded. Messages already delivered to other people remain on their devices. This cannot be undone.')}</p>
                 <ClButton variant="danger" onClick={openDeleteFlow}>
-                    <Trash2 size={14} />Delete my account
-                </ClButton>
+                    <Trash2 size={14} />{t('Delete my account')}</ClButton>
             </div>
 
             {/* ── Delete account dialog (same requests + step-up as before) ────── */}
@@ -121,26 +117,24 @@ export const DangerPane: React.FC<DangerPaneProps> = ({ onLogout, onCloseSetting
                 open={showDeleteConfirm}
                 onClose={() => { if (!deleting) setShowDeleteConfirm(false); }}
                 width={480}
-                label="Delete account"
+                label={t('Delete account')}
                 cardClassName="dlg-card"
             >
                 <form className="dlg-form" noValidate onSubmit={(e) => { e.preventDefault(); if (canDelete) void deleteAccount(); }}>
                     <DialogHeader
                         tone="danger"
                         icon={<Trash2 size={18} strokeWidth={2.2} />}
-                        title="Delete account"
-                        subtitle="This permanently erases your account. It can't be undone."
+                        title={t('Delete account')}
+                        subtitle={t('This permanently erases your account. It can\'t be undone.')}
                     />
                     <DialogBody>
                         <DialogText>
-                            This deletes your account, all devices, and all server-side data.
-                        </DialogText>
+                            {t('This deletes your account, all devices, and all server-side data.')}</DialogText>
                         <DialogCallout icon={<AlertTriangle size={14} />}>
-                            Your encrypted messages are stored locally. Back up from Storage settings first if you want to keep them.
-                        </DialogCallout>
+                            {t('Your encrypted messages are stored locally. Back up from Storage settings first if you want to keep them.')}</DialogCallout>
 
                         <div style={{ marginTop: 16 }}>
-                            <DialogField label="Confirm it's you" htmlFor="delete-account-password">
+                            <DialogField label={t('Confirm it\'s you')} htmlFor="delete-account-password">
                                 {/* Password */}
                                 <div className="relative">
                                     <span className="absolute left-3.5 top-1/2 -translate-y-1/2 z-10" style={{ color: 'var(--cl-faint)' }}><Lock size={14} /></span>
@@ -149,7 +143,7 @@ export const DangerPane: React.FC<DangerPaneProps> = ({ onLogout, onCloseSetting
                                         type={deleteShowPassword ? 'text' : 'password'}
                                         value={deletePassword}
                                         onChange={e => setDeletePassword(e.target.value)}
-                                        placeholder="Your current password"
+                                        placeholder={t('Your current password')}
                                         autoComplete="current-password"
                                         autoFocus
                                         disabled={deleting}
@@ -163,7 +157,7 @@ export const DangerPane: React.FC<DangerPaneProps> = ({ onLogout, onCloseSetting
                                         input rather than an adornment inside it. */}
                                     <button
                                         type="button"
-                                        aria-label={deleteShowPassword ? 'Hide password' : 'Show password'}
+                                        aria-label={deleteShowPassword ? t('Hide password') : t('Show password')}
                                         onClick={() => setDeleteShowPassword(v => !v)}
                                         className="absolute right-3 top-1/2 -translate-y-1/2 z-10 flex items-center justify-center text-cl-faint hover:text-cl-text transition-colors"
                                         style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 4 }}
@@ -182,10 +176,10 @@ export const DangerPane: React.FC<DangerPaneProps> = ({ onLogout, onCloseSetting
                                         type="text"
                                         inputMode="numeric"
                                         maxLength={6}
-                                        aria-label="Authenticator code"
+                                        aria-label={t('Authenticator code')}
                                         value={deleteTotp}
                                         onChange={e => setDeleteTotp(e.target.value.replace(/[^\d]/g, '').slice(0, 6))}
-                                        placeholder="Authenticator code"
+                                        placeholder={t('Authenticator code')}
                                         disabled={deleting}
                                         style={{ width: '100%', textAlign: 'center', letterSpacing: '0.15em', fontFamily: 'var(--cl-font-mono)' }}
                                     />
@@ -199,7 +193,7 @@ export const DangerPane: React.FC<DangerPaneProps> = ({ onLogout, onCloseSetting
                                                 disabled={deleteSendingCode}
                                                 onClick={sendDeletionCode}
                                             >
-                                                {deleteSendingCode ? 'Sending…' : 'Email me a verification code'}
+                                                {(deleteSendingCode ? t('Sending…') : t('Email me a verification code'))}
                                             </ClButton>
                                         ) : (
                                             <div className="space-y-2">
@@ -212,8 +206,7 @@ export const DangerPane: React.FC<DangerPaneProps> = ({ onLogout, onCloseSetting
                                                     size="sm"
                                                     onClick={() => { setDeleteCodeSent(false); setDeleteEmailCode(''); }}
                                                 >
-                                                    Resend code
-                                                </ClButton>
+                                                    {t('Resend code')}</ClButton>
                                             </div>
                                         )}
                                     </div>
@@ -222,12 +215,11 @@ export const DangerPane: React.FC<DangerPaneProps> = ({ onLogout, onCloseSetting
                         </div>
                     </DialogBody>
                     {deleteError && <DialogError>{deleteError}</DialogError>}
-                    <DialogFooter hint={deleteTotpEnabled === false && !deleteCodeSent ? <span>Request a code to continue</span> : undefined}>
+                    <DialogFooter hint={deleteTotpEnabled === false && !deleteCodeSent ? <span>{t('Request a code to continue')}</span> : undefined}>
                         <ClButton type="button" variant="ghost" size="sm" disabled={deleting} onClick={() => setShowDeleteConfirm(false)}>
-                            Cancel
-                        </ClButton>
+                            {t('Cancel')}</ClButton>
                         <ClButton type="submit" variant="danger" size="sm" disabled={!canDelete} loading={deleting}>
-                            {deleting ? 'Deleting…' : 'Delete my account'}
+                            {(deleting ? t('Deleting…') : t('Delete my account'))}
                         </ClButton>
                     </DialogFooter>
                 </form>

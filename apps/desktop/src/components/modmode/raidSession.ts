@@ -1,3 +1,4 @@
+import { voicePreviewText } from '../../utils/voiceNote/surfaces';
 import type { RaidTapEvent } from './raidTap';
 import { isGhostPing, type RaidJoin, type RaidMessage } from './raidSignals';
 
@@ -16,7 +17,7 @@ export const SESSION_TEXT_MAX = 2000;
 
 /** Message-like content worth a feed row even without text. Control messages (reactions, keys, pins...) are skipped. */
 const NOTE_FOR: Record<string, (c: Record<string, unknown>) => string> = {
-    attachment: (c) => `Attachment${typeof c.filename === 'string' ? ` · ${c.filename.slice(0, 80)}` : ''}`,
+    attachment: (c) => voicePreviewText(c) ?? `Attachment${typeof c.filename === 'string' ? ` · ${c.filename.slice(0, 80)}` : ''}`,
     klipy_gif: () => 'GIF',
     card: () => 'Card',
     server_invite: () => 'Server invite',

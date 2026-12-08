@@ -22,6 +22,7 @@ import {
     trialPromptCopy, trialPromptToShow, recordTrialPromptShown, parseTrialPromptRecord,
     trialPromptKey, localDay, type TrialPromptCopy, type TrialPromptStatus,
 } from './trialEndingPromptRule';
+import * as i18n from '../../i18n';
 
 /** Let the app settle after boot (and after a call ends) before anything pops. */
 const SETTLE_MS = 4000;
@@ -90,8 +91,7 @@ export const TrialEndingPromptView: React.FC<{
                 >
                     {founder && (
                         <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--cl-lume-text)', marginBottom: 6 }}>
-                            Founding price
-                        </div>
+                            {i18n.t('Founding price')}</div>
                     )}
                     <div className="flex items-baseline gap-1.5" style={{ color: 'var(--cl-text)' }}>
                         <span data-testid="trial-prompt-price" style={{ fontFamily: 'var(--cl-font-display)', fontWeight: 600, fontSize: 34, lineHeight: 1 }}>
@@ -238,7 +238,7 @@ const FounderOfferView: React.FC<{
                     style={{ gap: 14, marginTop: 18 }}
                 >
                     <span style={{ fontFamily: 'var(--cl-font-display)', fontWeight: 600, fontSize: 24, color: 'var(--cl-muted)' }}>
-                        <s data-testid="trial-prompt-was" style={{ textDecorationColor: 'rgb(var(--cl-flash-rgb) / .75)', textDecorationThickness: 2 }} aria-label={`was ${copy.wasPrice}`}>
+                        <s data-testid="trial-prompt-was" style={{ textDecorationColor: 'rgb(var(--cl-flash-rgb) / .75)', textDecorationThickness: 2 }} aria-label={i18n.t('was {wasPrice}', { wasPrice: copy.wasPrice })}>
                             {copy.wasPrice}
                         </s>
                     </span>

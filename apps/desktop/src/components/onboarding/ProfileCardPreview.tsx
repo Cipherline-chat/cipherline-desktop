@@ -4,6 +4,7 @@ import { ClButton } from '../ClButton';
 import { ProfilePopoutCard } from '../profile/ProfilePopoutCard';
 import type { ProfileCardData } from '../profile/profileCardData';
 import { STATUS_CONFIG } from '../../utils/userStatusModel';
+import * as i18n from '../../i18n';
 
 /**
  * "How friends see you": the NEW profile preview (the popover that opens when
@@ -139,7 +140,7 @@ export const ProfileCardPreview: React.FC<ProfileCardPreviewProps> = ({
     const online = STATUS_CONFIG.online;
 
     const data = useMemo((): ProfileCardData => ({
-        name: name ?? 'Your name',
+        name: name ?? i18n.t('Your name'),
         discriminator: name ? discriminator : null,
         theme: null, decoration: null, effect: null,
         isPro,
@@ -183,14 +184,13 @@ export const ProfileCardPreview: React.FC<ProfileCardPreviewProps> = ({
                         actions={(
                             <ClButton variant="primary" fullWidth>
                                 <MessageSquare size={14} />
-                                Message
-                            </ClButton>
+                                {i18n.t('Message')}</ClButton>
                         )}
                     />
                     {!reducedMotion && <span ref={sheenRef} className="obpc-sheen" aria-hidden />}
                 </div>
             </div>
-            <p className="pv-cap">How friends see you</p>
+            <p className="pv-cap">{i18n.t('How friends see you')}</p>
         </div>
     );
 };

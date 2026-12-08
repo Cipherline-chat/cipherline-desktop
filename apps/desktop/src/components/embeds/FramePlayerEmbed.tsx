@@ -1,5 +1,6 @@
 /**
- * A Twitch or TikTok link with the SENDER's preview (phase 4): the clip card
+ * A Twitch or TikTok link with the SENDER's preview (phase 4), or an
+ * Instagram post / reel (the sender's picture card, its player built from the link): the clip card
  * (ClipCard.tsx, same as YouTube) with the sender's title, author, tag and
  * thumbnail, and the provider's own player mounted in place ON CLICK.
  *
@@ -18,13 +19,18 @@ import { useExclusivePlayback } from './embedPlayback';
 import { useEmbedThumb } from './useEmbedThumb';
 import { ClipCard } from './ClipCard';
 import { useEmbedLayout } from '../../utils/embedPrefs';
-import { embeddingHost, playerAspect, playerFrameSrc, type FramePlayerProvider } from '../../utils/linkEmbeds/players';
+import { embeddingHost, playerAspect, playerFrameSrc, splitInstagramTitle, type FramePlayerProvider } from '../../utils/linkEmbeds/players';
 import { TIKTOK_MIN_WIDTH, pickAspect } from './mediaSize';
+import { t } from '../../i18n';
 
 const SITE: Record<FramePlayerProvider, { site: string; host: string; noun: string }> = {
-    twitch: { site: 'Twitch', host: 'twitch.tv', noun: 'Twitch video' },
-    tiktok: { site: 'TikTok', host: 'tiktok.com', noun: 'TikTok video' },
+    twitch: { site: 'Twitch', host: 'twitch.tv', get noun() { return t('Twitch video'); } },
+    tiktok: { site: 'TikTok', host: 'tiktok.com', get noun() { return t('TikTok video'); } },
+    instagram: { site: 'Instagram', host: 'instagram.com', get noun() { return t('Instagram post'); } },
 };
+
+/** Instagram's embed page needs this width for its header and footer (its documented minimum). */
+const INSTAGRAM_MIN_WIDTH = 326;
 
 export const FramePlayerEmbed: React.FC<{ embed: LinkEmbed; player: { provider: FramePlayerProvider; id: string } }> = ({ embed, player }) => {
     const [playing, claim, release] = useExclusivePlayback();
@@ -35,15 +41,19 @@ export const FramePlayerEmbed: React.FC<{ embed: LinkEmbed; player: { provider: 
     const meta = SITE[player.provider];
     const isChannel = player.provider === 'twitch' && player.id.startsWith('channel:');
     const twitchKind = player.provider === 'twitch' ? player.id.slice(0, player.id.indexOf(':')) : '';
-    const noun = twitchKind === 'clip' ? 'Twitch clip' : isChannel ? 'Twitch channel' : meta.noun;
-    const title = embed.title || noun;
+    const insta = player.provider === 'instagram' ? splitInstagramTitle(embed.title) : null;
+    const noun = twitchKind === 'clip' ? t('Twitch clip') : isChannel ? t('Twitch channel') : player.provider === 'instagram' && player.id.startsWith('reel:') ? t('Instagram reel') : meta.noun;
+    const title = (insta ? insta.title : embed.title) || noun;
+    const author = embed.author ?? insta?.author;
     const src = playing ? playerFrameSrc(player, embeddingHost()) : null;
     const tags = embed.tag ? [embed.tag] : undefined;
-    const byline = [embed.author ?? '', embed.author_handle && embed.author_handle !== `@${embed.author}` ? embed.author_handle : ''];
+    const byline = [author ?? '', embed.author_handle && embed.author_handle !== `@${author}` ? embed.author_handle : ''];
     // The box's shape (§11): a TikTok or a Twitch clip has the video's own shape (the sender's
     // media size, else its thumbnail's; TikTok is usually 9:16). A Twitch video / channel is
     // Twitch's 16:9 player whatever the picture (a channel's picture is its avatar).
-    const shape = player.provider === 'tiktok' || twitchKind === 'clip'
+    // Instagram's frame is its embed page (header, post, footer): always 9:16, whatever the picture.
+    const shape = player.provider === 'instagram' ? pickAspect({ provider: playerAspect('instagram') })
+        : player.provider === 'tiktok' || twitchKind === 'clip'
         ? pickAspect({ media: embed.media, thumb: embed.thumb, providerDefault: playerAspect(player.provider) })
         : pickAspect({ provider: playerAspect(player.provider) });
     return (
@@ -65,9 +75,9 @@ export const FramePlayerEmbed: React.FC<{ embed: LinkEmbed; player: { provider: 
             aspect={shape.aspect}
             aspectKnown={shape.known}
             // TikTok's own player needs 252 px for its control bar (mediaSize.ts).
-            minWidth={player.provider === 'tiktok' ? TIKTOK_MIN_WIDTH : undefined}
+            minWidth={player.provider === 'tiktok' ? TIKTOK_MIN_WIDTH : player.provider === 'instagram' ? INSTAGRAM_MIN_WIDTH : undefined}
             onCollapse={release}
-            error={playing && !src ? `This ${meta.site} player can't open here.` : null}
+            error={playing && !src ? t('This {site} player can\'t open here.', { site: meta.site }) : null}
             player={src ? (
                 <iframe
                     src={src}

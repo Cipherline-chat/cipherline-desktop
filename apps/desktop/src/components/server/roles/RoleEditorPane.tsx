@@ -11,6 +11,7 @@ import type { Role } from './types';
 import { RoleDisplayEditor } from './RoleDisplayEditor';
 import { RolePermissionsEditor } from './RolePermissionsEditor';
 import { RoleMembersEditor } from './RoleMembersEditor';
+import { t } from '../../../i18n';
 
 interface Props {
     role: Role;
@@ -60,7 +61,7 @@ export const RoleEditorPane: React.FC<Props> = ({
 
                     {/* Permissions chip grid */}
                     <section>
-                        <SectionHeading>Permissions</SectionHeading>
+                        <SectionHeading>{t('Permissions')}</SectionHeading>
                         <RolePermissionsEditor
                             role={role}
                             serverId={serverId}
@@ -75,7 +76,7 @@ export const RoleEditorPane: React.FC<Props> = ({
 
                     {/* Members */}
                     <section>
-                        <SectionHeading>Members</SectionHeading>
+                        <SectionHeading>{t('Members')}</SectionHeading>
                         <RoleMembersEditor
                             role={role}
                             serverId={serverId}

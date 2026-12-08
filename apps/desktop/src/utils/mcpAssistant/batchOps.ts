@@ -8,7 +8,7 @@
  */
 import {
     BLUEPRINT_FEATURES_DESKTOP, TEMPLATES, describeOp, requiredFeatures, summarizeBlueprint, templateAvailability, templateById, validateBlueprint,
-    type BlueprintV1, type Plan,
+    type BlueprintV1, type Plan, type Resolution,
 } from '@cipherline/shared';
 import type { ApplyResult, BlueprintApi, CreateResult, PlanView } from '../blueprint/blueprintApi';
 import { describeFailure } from '../blueprint/blueprintFailure';
@@ -16,9 +16,12 @@ import type { ClientSteps } from '../blueprint/blueprintApi';
 import type { ClientStepsOutcome } from '../blueprint/clientSteps';
 import { presetUnavailableReason, type PresetId, type PresetState } from '../rules/rulePresets';
 import { reviewModel } from '../blueprint/templateApplyModel';
+import { compactStructure } from '../blueprint/changeTree';
 import { applyRulesPatch, buildBatch, dangerousPermissions, diffRules, isBatchGroup, type BatchGroup, type DraftItem, type LockdownPlan, type RulesDiff, type RulesPatch } from './batch';
 import { failure, isUuid, rec } from './execShared';
+import { bundleRefs, directItems, flattenRefMap, loadDirectState, prepareDirect, runDirect, type DirectFailure, type DirectIo, type DirectRow, type DirectState } from './directOps';
 import type { McpExecEnvelope } from './types';
+import * as i18n from '../../i18n';
 
 export const BATCH_OPS = ['templates.list', 'templates.get', 'blueprint.validate', 'blueprint.plan', 'batch.plan', 'batch.apply'] as const;
 export type BatchOp = (typeof BATCH_OPS)[number];
@@ -40,10 +43,14 @@ export interface McpBatchDeps {
     afterCreated(result: CreateResult): Promise<ClientStepsOutcome | null>;
     /** POST / DELETE servers/:id/lockdown with the user's session and the via header. Throws `{ status, code? }`. */
     lockdown(serverId: string, plan: Exclude<LockdownPlan, null>): Promise<void>;
+    /** Edits, deletes and member actions (docs/plans/cloud-mcp.md section 6): reads, and writes that carry `X-Cipherline-Via: mcp`. Absent: those items cannot be planned or applied. */
+    direct?: DirectIo;
 }
 
 const ok = (data: unknown): McpExecEnvelope => ({ ok: true, data });
 const MAX_PROBLEMS = 40;
+const MAX_RED = 30;
+const NEEDS_OK = 'Needs your OK: ';
 
 function liveDesktop(caps: { live: string[] } | null): string[] {
     return caps ? caps.live.filter((t) => (BLUEPRINT_FEATURES_DESKTOP as readonly string[]).includes(t)) : [];
@@ -92,7 +99,7 @@ async function blueprintPlan(d: McpBatchDeps, a: Record<string, unknown>): Promi
     if (!bundle) return { ok: false, status: 404 };
     const caps = await api.capabilities();
     const live = liveDesktop(caps);
-    const v = caps ? validate(bundle, live) : { ok: false, errors: [{ path: '', code: 'CAPABILITIES', message: 'Cipherline could not read what this server supports right now.' }], warnings: [] };
+    const v = caps ? validate(bundle, live) : { ok: false, errors: [{ path: '', code: 'CAPABILITIES', message: i18n.t('Cipherline could not read what this server supports right now.') }], warnings: [] };
     if (!v.ok) return ok({ new_server: a.new_server === true, can_apply: false, counts: {}, lines: [], blocked: v.errors.slice(0, 20).map((e) => `${e.path || 'blueprint'}: ${e.message}`), warnings: [], left_alone: 0 });
     if (a.new_server === true || !isUuid(a.server_id)) {
         const s = summarizeBlueprint(bundle);
@@ -120,7 +127,22 @@ async function blueprintPlan(d: McpBatchDeps, a: Record<string, unknown>): Promi
 
 // ------------------------------------------------------------------ the change set
 
-interface BatchArgs { change_set_id: string; server_id: string | null; new_server: boolean; items: DraftItem[]; seq?: number; plan_fingerprint?: string | null; idempotency_key?: string; leave_out: BatchGroup[] }
+interface BatchArgs { change_set_id: string; server_id: string | null; new_server: boolean; items: DraftItem[]; seq?: number; plan_fingerprint?: string | null; idempotency_key?: string; leave_out: BatchGroup[]; choices: Record<string, Resolution> }
+
+/** The person's answers to "Keep yours / Use the assistant's" (plan ref -> resolution). Anything malformed refuses the whole call. */
+export const MAX_CHOICES = 100;
+function choicesOf(v: unknown): Record<string, Resolution> | null {
+    if (v === undefined) return {};
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+    const out: Record<string, Resolution> = {};
+    const entries = Object.entries(v as Record<string, unknown>);
+    if (entries.length > MAX_CHOICES) return null;
+    for (const [k, r] of entries) {
+        if (k.length < 1 || k.length > 200 || (r !== 'keep_mine' && r !== 'use_template')) return null;
+        out[k] = r;
+    }
+    return out;
+}
 
 const parseArgs = (a: Record<string, unknown>): BatchArgs | null => {
     if (typeof a.change_set_id !== 'string' || !Array.isArray(a.items) || a.items.length === 0 || a.items.length > 300) return null;
@@ -132,20 +154,28 @@ const parseArgs = (a: Record<string, unknown>): BatchArgs | null => {
     // "Leave this out": the groups the person left out of THIS review. Anything that is not a known group refuses the whole call (never ignored).
     if (a.leave_out !== undefined && (!Array.isArray(a.leave_out) || a.leave_out.length > 8 || !a.leave_out.every(isBatchGroup))) return null;
     const leave_out = [...new Set((a.leave_out ?? []) as BatchGroup[])];
+    const choices = choicesOf(a.choices);
+    if (!choices) return null;
     return {
-        leave_out,
+        leave_out, choices,
         change_set_id: a.change_set_id, server_id: (a.server_id as string | null), new_server: a.new_server === true, items, seq: typeof a.seq === 'number' ? a.seq : 1,
         plan_fingerprint: typeof a.plan_fingerprint === 'string' ? a.plan_fingerprint : null, idempotency_key: typeof a.idempotency_key === 'string' ? a.idempotency_key : undefined,
     };
 };
 
-/** `<api fingerprint | 'new'>.<rules fingerprint | 'none'>` : a stale half on either side re-plans. */
-const composite = (apiFp: string | null, rulesFp: string | null) => `${apiFp ?? 'none'}.${rulesFp ?? 'none'}`;
-const splitComposite = (c: string | null): { api: string | null; rules: string | null } => {
-    if (!c) return { api: null, rules: null };
-    const i = c.lastIndexOf('.');
-    const api = c.slice(0, i), rules = c.slice(i + 1);
-    return { api: api === 'none' ? null : api, rules: rules === 'none' ? null : rules };
+/**
+ * `<api fingerprint | 'none'>.<rules fingerprint | 'none'>` plus, when the change set has edits / deletes / member actions, `.d<16 hex>` (the direct ops'
+ * fingerprint, directOps.ts): a stale part on any side re-plans. A fingerprint without the `.d` part is exactly the old two-part form.
+ */
+const DIRECT_FP = /\.d([0-9a-f]{16})$/;
+const composite = (apiFp: string | null, rulesFp: string | null, directFp: string | null = null) => `${apiFp ?? 'none'}.${rulesFp ?? 'none'}${directFp ? `.d${directFp}` : ''}`;
+const splitComposite = (c: string | null): { api: string | null; rules: string | null; direct: string | null } => {
+    if (!c) return { api: null, rules: null, direct: null };
+    const m = DIRECT_FP.exec(c);
+    const rest = m ? c.slice(0, m.index) : c;
+    const i = rest.lastIndexOf('.');
+    const api = rest.slice(0, i), rules = rest.slice(i + 1);
+    return { api: api === 'none' ? null : api, rules: rules === 'none' ? null : rules, direct: m ? m[1] : null };
 };
 
 interface Built { build: ReturnType<typeof buildBatch>; current: BlueprintV1 | null }
@@ -159,7 +189,7 @@ function dedupeDangerous(texts: readonly string[], groups: readonly BatchGroup[]
     const seen = new Set<string>();
     const dangerous: string[] = [];
     const dangerous_groups: BatchGroup[] = [];
-    texts.forEach((t, i) => { if (seen.has(t) || dangerous.length >= 30) return; seen.add(t); dangerous.push(t); dangerous_groups.push(groups[i] ?? 'structure'); });
+    texts.forEach((t, i) => { if (seen.has(t) || dangerous.length >= MAX_RED) return; seen.add(t); dangerous.push(t); dangerous_groups.push(groups[i] ?? 'structure'); });
     return { dangerous, dangerous_groups };
 }
 
@@ -175,14 +205,14 @@ async function batchPlan(d: McpBatchDeps, raw: Record<string, unknown>): Promise
     const danger = (text: string, group: BatchGroup): void => { dangerous.push(text); dangerousGroups.push(group); };
     const caps = await api.capabilities();
     const live = liveDesktop(caps);
-    if (!caps && (build.bundle || build.newServer)) problems.push('Cipherline could not read what this server supports right now, so nothing can be planned. Try again in a moment.');
+    if (!caps && (build.bundle || build.newServer)) problems.push(i18n.t('Cipherline could not read what this server supports right now, so nothing can be planned. Try again in a moment.'));
 
     let plan: Plan | null = null;
     let view: PlanView | null = null;
     let blocked: string[] = [];
     let warnings: string[] = [];
     let summary: ReturnType<typeof summarizeBlueprint> | null = null;
-    let title = 'Changes proposed by an AI assistant';
+    let title = i18n.t('Changes proposed by an AI assistant');
     if (build.bundle && caps) {
         const v = validate(build.bundle, live);
         for (const e of v.errors.slice(0, 20)) problems.push(`${e.path || 'blueprint'}: ${e.message}`);
@@ -194,7 +224,7 @@ async function batchPlan(d: McpBatchDeps, raw: Record<string, unknown>): Promise
                 title = `Create "${build.newServer?.name ?? ''}" from ${build.bundle.meta?.title ?? 'a template'}`;
             } else {
                 try {
-                    view = await api.plan(String(a.server_id), { bundle: build.bundle, parts: build.parts, merge: { safety: build.mergeSafety, objects: 'use_template' }, source: build.source });
+                    view = await api.plan(String(a.server_id), { bundle: build.bundle, parts: build.parts, merge: { safety: build.mergeSafety, objects: 'use_template' }, source: build.source, ...(Object.keys(a.choices).length ? { choices: a.choices } : {}) });
                     plan = view.plan;
                     blocked = view.blocked.map((b) => b.reason);
                     warnings = [...warnings, ...view.warnings];
@@ -203,7 +233,7 @@ async function batchPlan(d: McpBatchDeps, raw: Record<string, unknown>): Promise
                     for (const o of view.plan.ops) if (o.op === 'update_role') for (const f of o.fields) if (f.field === 'permissions') {
                         const before = new Set(f.from as string[]);
                         const added = dangerousPermissions((f.to as string[]).filter((x) => !before.has(x)));
-                        if (added.length) danger(`The role ${o.name} would gain: ${added.map((x) => x.toLowerCase().replace(/_/g, ' ')).join(', ')}.`, 'structure');
+                        if (added.length) danger(i18n.t('The role {oName} would gain: {map}.', { oName: o.name, map: added.map((x) => x.toLowerCase().replace(/_/g, ' ')).join(', ') }), 'structure');
                     }
                 } catch (e) {
                     const f = describeFailure(e);
@@ -221,7 +251,7 @@ async function batchPlan(d: McpBatchDeps, raw: Record<string, unknown>): Promise
     let rulesFp: string | null = null;
     if (build.rules && a.server_id) {
         const rs = await d.rules.read(a.server_id);
-        if (!rs) problems.push('The message filters cannot be read on this device yet (the filter engine is still loading, or this device does not have the server\u2019s encryption keys or word list yet), so filters cannot be changed from here. Try again once Cipherline has finished loading, or use a device that already has this server\u2019s keys.');
+        if (!rs) problems.push(i18n.t('The message filters cannot be read on this device yet (the filter engine is still loading, or this device does not have the server’s encryption keys or word list yet), so filters cannot be changed from here. Try again once Cipherline has finished loading, or use a device that already has this server’s keys.'));
         else {
             rulesFp = rs.fingerprint;
             rulesDiff = diffRules(rs.state, applyRulesPatch(rs.state, build.rules), build.rules, presetUnavailableReason as (p: PresetId, s: PresetState) => string | null);
@@ -230,16 +260,39 @@ async function batchPlan(d: McpBatchDeps, raw: Record<string, unknown>): Promise
         }
     }
 
+    // Edits, deletes and member actions: resolved against the server's CURRENT state, shown with the real names, each delete / member action a red row.
+    let directRows: DirectRow[] = [];
+    let directFp: string | null = null;
+    if (directItems(a.items).length > 0) {
+        if (a.new_server) problems.push(i18n.t('A new server is created from a template on its own. Apply edits, deletes and member actions after it exists.'));
+        else if (!d.direct) problems.push(i18n.t('This version of Cipherline cannot apply edits, deletes or member actions from an assistant.'));
+        else {
+            const st = await loadDirectState(d.direct, String(a.server_id), a.items, current);
+            const prep = prepareDirect(a.items, { mode: 'plan', serverId: String(a.server_id), state: st, pendingRefs: bundleRefs(build.bundle) });
+            problems.push(...prep.problems);
+            directRows = prep.rows;
+            directFp = prep.fingerprint;
+            for (const r of prep.rows) if (r.red) {
+                const why = r.lines.find((l) => l.startsWith(NEEDS_OK));
+                danger(why ? `${r.text}: ${why.slice(NEEDS_OK.length)}` : r.text, 'direct');
+            }
+        }
+    }
+    // A red row beyond the cap would be applied without ever being ticked: refuse instead of dropping it.
+    if (new Set(dangerous).size > MAX_RED) problems.push(i18n.t('This change set has more than {max} items that need your OK. Ask the assistant to split it into smaller change sets.', { max: MAX_RED }));
+
     const planChanges = plan ? plan.ops.filter((o) => o.op !== 'blocked' && o.op !== 'conflict').length : 0;
-    const changes = planChanges + (summary ? 1 : 0) + (rulesDiff?.rows.length ?? 0) + (build.lockdown ? 1 : 0);
-    if (!problems.length && changes === 0) problems.push('Everything in this change set is already how the server is set up, so there is nothing to apply.');
+    const changes = planChanges + (summary ? 1 : 0) + (rulesDiff?.rows.length ?? 0) + (build.lockdown ? 1 : 0) + directRows.length;
+    if (!problems.length && changes === 0) problems.push(i18n.t('Everything in this change set is already how the server is set up, so there is nothing to apply.'));
 
     const serverName = current?.server?.name ?? null;
     return ok({
-        can_apply: problems.length === 0 && (view ? view.can_apply : true), problems: problems.slice(0, MAX_PROBLEMS), plan_fingerprint: composite(view?.fingerprint ?? null, rulesFp),
+        can_apply: problems.length === 0 && (view ? view.can_apply : true), problems: problems.slice(0, MAX_PROBLEMS), plan_fingerprint: composite(view?.fingerprint ?? null, rulesFp, directFp),
         title, server_name: serverName, new_server_name: build.newServer?.name ?? null, plan, warnings: warnings.slice(0, 20), blocked: blocked.slice(0, 50), summary,
-        filters: rulesDiff?.rows ?? [], words: rulesDiff?.words ?? null,
-        lockdown: build.lockdown ? { action: build.lockdown.action, text: build.lockdown.action === 'start' ? 'Start a lockdown' : 'End the lockdown' } : null,
+        filters: rulesDiff?.rows ?? [], words: rulesDiff?.words ?? null, direct: directRows,
+        // The tree's context (display only): the server's channels / roles now, and where the change set puts new ones.
+        current_structure: compactStructure(current), desired_structure: compactStructure(build.bundle),
+        lockdown: build.lockdown ? { action: build.lockdown.action, text: build.lockdown.action === 'start' ? i18n.t('Start a lockdown') : i18n.t('End the lockdown') } : null,
         ...dedupeDangerous(dangerous, dangerousGroups), changes,
     });
 }
@@ -249,7 +302,7 @@ async function batchApply(d: McpBatchDeps, raw: Record<string, unknown>): Promis
     if (!a || !a.idempotency_key) return { ok: false, status: 400 };
     const api = d.blueprint();
     if (!api) return { ok: false, status: 401 };
-    const { build } = await buildFor(api, a);
+    const { build, current } = await buildFor(api, a);
     if (build.problems.length) return { ok: false, status: 400, code: 'BLUEPRINT_INVALID' };
     const fp = splitComposite(a.plan_fingerprint ?? null);
     const left = new Set<BatchGroup>(a.leave_out);
@@ -260,7 +313,11 @@ async function batchApply(d: McpBatchDeps, raw: Record<string, unknown>): Promis
     const useBundle = !!build.bundle && parts.length > 0;
     const rulesPatch = left.has('filters') ? null : build.rules;
     const lockdownPlan = left.has('lockdown') ? null : build.lockdown;
-    if (!a.new_server && !useBundle && !rulesPatch && !lockdownPlan) return { ok: false, status: 400, code: 'NOTHING_TO_APPLY' };
+    const wantsDirect = directItems(a.items).length > 0;
+    const runDirectOps = wantsDirect && !left.has('direct');
+    if (a.new_server && wantsDirect) return { ok: false, status: 400, code: 'BLUEPRINT_INVALID' };
+    if (!a.new_server && !useBundle && !rulesPatch && !lockdownPlan && !runDirectOps) return { ok: false, status: 400, code: 'NOTHING_TO_APPLY' };
+    if (runDirectOps && !d.direct) return { ok: false, status: 503 };
 
     // ---- a new server from a template
     if (a.new_server) {
@@ -282,6 +339,15 @@ async function batchApply(d: McpBatchDeps, raw: Record<string, unknown>): Promis
         if (fp.rules !== null && rs.fingerprint !== fp.rules) return { ok: false, status: 409, code: 'BLUEPRINT_CONFLICT' };
     }
 
+    // Edits, deletes and member actions were planned against a specific state too: if it moved, say so BEFORE changing anything.
+    const directIo = d.direct;
+    if (runDirectOps && directIo) {
+        const st = await loadDirectState(directIo, serverId, a.items, current);
+        const pre = prepareDirect(a.items, { mode: 'plan', serverId, state: st, pendingRefs: bundleRefs(build.bundle) });
+        if (pre.problems.length) return { ok: false, status: 400, code: 'BLUEPRINT_INVALID' };
+        if (fp.direct === null || pre.fingerprint !== fp.direct) return { ok: false, status: 409, code: 'BLUEPRINT_CONFLICT' };
+    }
+
     let applied: ApplyResult | null = null;
     let device: ClientStepsOutcome | null = null;
     const warnings: string[] = [];
@@ -289,37 +355,55 @@ async function batchApply(d: McpBatchDeps, raw: Record<string, unknown>): Promis
         try {
             applied = await api.apply(serverId, {
                 bundle: build.bundle, parts, merge: { safety: build.mergeSafety, objects: 'use_template' }, source: build.source,
+                ...(Object.keys(a.choices).length ? { choices: a.choices } : {}),
                 ...(fp.api ? { base_fingerprint: fp.api } : {}),
             }, a.idempotency_key);
         } catch (e) { return failure(e); }
-        if (applied.replayed) warnings.push('This was already applied earlier, so the filters and cards were not posted a second time.');
-        else { try { device = await d.clientSteps(serverId, applied.client_steps); } catch { device = null; } }
+        if (applied.replayed) warnings.push(i18n.t('This was already applied earlier, so the filters and cards were not posted a second time.'));
     }
+
+    // AFTER the blueprint apply (new objects now have ids, `ref_map`) and BEFORE the device steps. One op failing does not stop the others.
+    const direct: { done: string[]; failed: DirectFailure[] } = { done: [], failed: [] };
+    if (runDirectOps && directIo) {
+        if (applied?.replayed) warnings.push(i18n.t('This was already applied earlier, so the edits, deletes and member actions were not run a second time.'));
+        else {
+            let st: DirectState;
+            try { st = await loadDirectState(directIo, serverId, a.items, applied ? await api.exportDescribed(serverId) : current); } catch { st = await loadDirectState(directIo, serverId, a.items, current); }
+            const prep = prepareDirect(a.items, { mode: 'apply', serverId, state: st, refMap: flattenRefMap(applied?.ref_map) });
+            const ran = await runDirect(directIo, prep.ops);
+            direct.done = ran.done;
+            direct.failed = [...prep.failures, ...ran.failed];
+            if (direct.failed.length) warnings.push(i18n.t('{failed} of {total} edits, deletes or member actions did not go through. What did go through is listed as done.', { failed: direct.failed.length, total: directItems(a.items).length }));
+        }
+    }
+    if (applied && !applied.replayed) { try { device = await d.clientSteps(serverId, applied.client_steps); } catch { device = null; } }
 
     let rulesStep: 'none' | 'done' | 'failed' = device ? (device.rules === 'none' ? 'none' : device.rules) : 'none';
     if (rulesPatch) {
         try {
             const r = await d.rules.publish(serverId, rulesPatch);
             rulesStep = r.ok ? 'done' : 'failed';
-            if (!r.ok) warnings.push(`The message filters could not be saved yet: ${r.message}`);
-        } catch { rulesStep = 'failed'; warnings.push('The message filters could not be saved yet.'); }
+            if (!r.ok) warnings.push(i18n.t('The message filters could not be saved yet: {message}', { message: r.message }));
+        } catch { rulesStep = 'failed'; warnings.push(i18n.t('The message filters could not be saved yet.')); }
     }
     let lockdown: 'none' | 'started' | 'ended' | 'failed' = 'none';
     if (lockdownPlan) {
         try { await d.lockdown(serverId, lockdownPlan); lockdown = lockdownPlan.action === 'start' ? 'started' : 'ended'; } catch (e) {
             const code = rec(e).code;
             lockdown = (lockdownPlan.action === 'start' && code === 'LOCKDOWN_ALREADY_ACTIVE') ? 'started' : 'failed';
-            if (lockdown === 'failed') warnings.push(`The lockdown could not be ${lockdownPlan.action === 'start' ? 'started' : 'ended'}.`);
+            if (lockdown === 'failed') warnings.push((lockdownPlan.action === 'start' ? i18n.t('The lockdown could not be started.') : i18n.t('The lockdown could not be ended.')));
         }
     }
-    return ok(outcomeOf(applied, device, { rules: rulesStep, lockdown }, serverId, warnings));
+    return ok(outcomeOf(applied, device, { rules: rulesStep, lockdown }, serverId, warnings, direct));
 }
 
-function outcomeOf(res: Pick<ApplyResult, 'title' | 'counts' | 'ref_map' | 'warnings'> | null, device: ClientStepsOutcome | null, extra: { rules: 'none' | 'done' | 'failed'; lockdown: 'none' | 'started' | 'ended' | 'failed' }, serverId: string, more: string[] = []) {
+function outcomeOf(res: Pick<ApplyResult, 'title' | 'counts' | 'ref_map' | 'warnings'> | null, device: ClientStepsOutcome | null, extra: { rules: 'none' | 'done' | 'failed'; lockdown: 'none' | 'started' | 'ended' | 'failed' }, serverId: string, more: string[] = [], direct: { done: string[]; failed: DirectFailure[] } = { done: [], failed: [] }) {
     return {
         title: res?.title ?? null, counts: res?.counts ?? {}, ref_map: res?.ref_map ?? {}, warnings: [...(res?.warnings ?? []), ...more, ...(device?.pending ? ['Some filters or cards are still to be finished on this device (Server settings, Overview, Finish setting up).'] : [])],
         steps: { rules: extra.rules, cards_done: device?.cards.filter((c) => c.state === 'done').length ?? 0, cards_failed: device?.cards.filter((c) => c.state === 'failed').length ?? 0, lockdown: extra.lockdown },
         server_id: serverId,
+        // Edits, deletes and member actions (docs/plans/cloud-mcp.md section 5): the keys that went through, and per-op failures. Partial results are reported as they are.
+        done: direct.done, failed: direct.failed,
     };
 }
 

@@ -13,14 +13,15 @@
 import { getEncryptedAttachment } from './attachmentCache';
 import { downloadEncryptedAttachment } from './attachmentDownload';
 import { API_BASE } from '../constants';
+import * as i18n from '../i18n';
 
 /** Range presets exposed in the new-device picker. `null` = unbounded. */
 export const RANGE_CHOICES: { value: number | null; label: string; description: string }[] = [
-    { value: 7,    label: 'Last 7 days',    description: 'A quick week of context — fastest transfer.' },
-    { value: 30,   label: 'Last 30 days',   description: 'About a month — good default for active chats.' },
-    { value: 90,   label: 'Last 90 days',   description: 'A quarter of history.' },
-    { value: 365,  label: 'Last 1 year',    description: 'A full year of conversations.' },
-    { value: null, label: 'All time',       description: 'Everything — may be large.' },
+    { value: 7,    get label() { return i18n.t('Last 7 days'); },    get description() { return i18n.t('A quick week of context — fastest transfer.'); } },
+    { value: 30,   get label() { return i18n.t('Last 30 days'); },   get description() { return i18n.t('About a month — good default for active chats.'); } },
+    { value: 90,   get label() { return i18n.t('Last 90 days'); },   get description() { return i18n.t('A quarter of history.'); } },
+    { value: 365,  get label() { return i18n.t('Last 1 year'); },    get description() { return i18n.t('A full year of conversations.'); } },
+    { value: null, get label() { return i18n.t('All time'); },       get description() { return i18n.t('Everything — may be large.'); } },
 ];
 
 export type RangeDays = 7 | 30 | 90 | 365 | null;

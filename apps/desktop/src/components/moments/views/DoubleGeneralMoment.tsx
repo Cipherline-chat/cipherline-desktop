@@ -1,5 +1,6 @@
 import React from 'react';
 import '../../../styles/moment-double-general.css';
+import { t, tx } from '../../../i18n';
 
 /**
  * "#general, meet #general." — creating a second channel called general.
@@ -16,8 +17,7 @@ const Sign: React.FC = () => (
         <rect x="78" y="56" width="14" height="94" rx="4" fill="#5B6788" />
         <rect x="0" y="4" width="170" height="60" rx="14" fill="#1C2542" stroke="#2A3558" strokeWidth="3" />
         <text x="85" y="45" textAnchor="middle" fontFamily="var(--cl-font-display, Fredoka)" fontWeight="600" fontSize="28" fill="#F4F7FF">
-            <tspan fill="#25E0C8">#</tspan> general
-        </text>
+            <tspan fill="#25E0C8">#</tspan> {' '}{t('general')}</text>
     </svg>
 );
 
@@ -28,7 +28,7 @@ export const DoubleGeneralMoment: React.FC = () => (
             <div className="mo-dg-l"><div className="mo-dg-tilt mo-dg-tilt-l"><Sign /></div></div>
             <div className="mo-dg-r"><div className="mo-dg-tilt mo-dg-tilt-r"><Sign /></div></div>
             <span className="mo-dg-bonk">!</span>
-            <div className="mo-pill mo-dg-pill" data-read><b>#general</b>, meet <b>#general</b>.</div>
+            <div className="mo-pill mo-dg-pill" data-read>{tx('<b>#general</b>, meet <b2>#general</b2>.', undefined, { b: (chunks) => <b>{chunks}</b>, b2: (chunks) => <b>{chunks}</b> })}</div>
         </div>
     </div>
 );

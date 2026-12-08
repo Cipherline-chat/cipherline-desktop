@@ -4,6 +4,7 @@ import { useScreenShareViewerList } from './useScreenShareViewers';
 import { useClTooltip } from '../cl/useClTooltip';
 import { EncryptedAvatar } from '../EncryptedAvatar';
 import { capViewers, viewerAriaLabel, viewerLabel, type ViewerPerson } from '../../utils/screenShareViewers';
+import { t } from '../../i18n';
 
 export interface ViewerCountBadgeProps {
     /** Identity of the participant PUBLISHING the share, not of the viewer. */
@@ -114,7 +115,7 @@ export const ViewerCountBadge = ({
         return (
             <div className="flex flex-col gap-1" data-testid="viewer-list">
                 {shown.map(p => <ViewerRow key={p.identity} person={p} token={token} />)}
-                {more > 0 && <div className="text-white/60" data-testid="viewer-more">{`+${more} more`}</div>}
+                {more > 0 && <div className="text-white/60" data-testid="viewer-more">{t('+{more} more', { more })}</div>}
             </div>
         );
     }, [people, token]);

@@ -4,6 +4,7 @@ import { Info } from 'lucide-react';
 import { computeTooltipPlacement, type TooltipPlacement } from '../cl/tooltipPlacement';
 import { TOOLTIP_Z_INDEX } from '../cl/useClTooltip';
 import { useEscape } from '../../hooks/useEscape';
+import * as i18n from '../../i18n';
 
 /**
  * The small "i" next to a settings label: the explanation a row used to print
@@ -103,7 +104,7 @@ export const InfoTip: React.FC<InfoTipProps> = ({ label, children }) => {
                 ref={btnRef}
                 type="button"
                 className="vv-info"
-                aria-label={`About ${label}`}
+                aria-label={i18n.t('About {label}', { label })}
                 aria-expanded={open}
                 aria-describedby={open ? tipId : undefined}
                 data-open={open ? 'true' : undefined}

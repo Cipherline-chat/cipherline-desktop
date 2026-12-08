@@ -19,6 +19,7 @@
  */
 
 /** Loose view of an RTCStats entry: we only read fields, never trust shape. */
+import * as i18n from '../i18n';
 export type StatsEntry = { id: string; type: string; [k: string]: unknown };
 
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
@@ -69,7 +70,7 @@ export function h264ProfileFromFmtp(fmtp: string | undefined): string | undefine
         case 0x58: return 'Extended';
         case 0x64: return 'High';
         case 0xf4: return 'High 4:4:4';
-        default: return `idc ${idc}`;
+        default: return i18n.t('idc {idc}', { idc });
     }
 }
 
@@ -358,7 +359,7 @@ export function captureLimitHint(i: CaptureHintInput): { verdict: CaptureVerdict
     if (captureFps < requestedFps * 0.93) {
         const hz = i.displayHz ?? 0;
         if (hz > 0 && hz < requestedFps * 0.97 && captureFps >= hz * 0.9) {
-            return { verdict: 'display', text: `display ${r(hz)} Hz caps capture` };
+            return { verdict: 'display', text: i18n.t('display {hz} Hz caps capture', { hz: r(hz) }) };
         }
         const t = i.timing;
         if (t && t.periodMs > 0) {
@@ -367,7 +368,7 @@ export function captureLimitHint(i: CaptureHintInput): { verdict: CaptureVerdict
             if (t.periodMs > requestedPeriod * 1.15 && t.captureMs * 2 >= t.periodMs * 0.8) {
                 return {
                     verdict: 'throttle',
-                    text: `grab ${t.captureMs}ms ×2 → ≤${r(1000 / t.periodMs)} fps (Chromium CPU cap)`,
+                    text: i18n.t('grab {captureMs}ms ×2 → ≤{r} fps (Chromium CPU cap)', { captureMs: t.captureMs, r: r(1000 / t.periodMs) }),
                 };
             }
             // Grabs are cheap and scheduled on time, but the timer that fires
@@ -383,26 +384,26 @@ export function captureLimitHint(i: CaptureHintInput): { verdict: CaptureVerdict
                 };
             }
             if (t.unchangedRatio >= 0.1) {
-                return { verdict: 'unchanged', text: `${r(t.unchangedRatio * 100)}% of polls had no new frame` };
+                return { verdict: 'unchanged', text: i18n.t('{r}% of polls had no new frame', { r: r(t.unchangedRatio * 100) }) };
             }
             const grabbed = (1000 / t.periodMs) * (1 - t.unchangedRatio);
             if (grabbed > captureFps * 1.2) {
-                return { verdict: 'pipeline', text: `Chromium grabbed ${r(grabbed)}/s, WebRTC got ${r(captureFps)}` };
+                return { verdict: 'pipeline', text: i18n.t('Chromium grabbed {grabbed}/s, WebRTC got {captureFps}', { grabbed: r(grabbed), captureFps: r(captureFps) }) };
             }
-            return { verdict: 'capturer', text: `capturer: poll ${r(1000 / t.periodMs)}/s, grab ${t.captureMs}ms` };
+            return { verdict: 'capturer', text: i18n.t('capturer: poll {r}/s, grab {captureMs}ms', { r: r(1000 / t.periodMs), captureMs: t.captureMs }) };
         }
         return {
             verdict: 'capturer',
-            text: `capture-bound (if CPU-capped: ≈${(1000 / (2 * captureFps)).toFixed(1)}ms/grab)`,
+            text: i18n.t('capture-bound (if CPU-capped: ≈{value}ms/grab)', { value: (1000 / (2 * captureFps)).toFixed(1) }),
         };
     }
 
     if (i.encodedFps !== undefined && i.encodedFps < captureFps * 0.9) {
-        if (i.limitation === 'bandwidth') return { verdict: 'network', text: 'encoder starved by bandwidth estimate' };
-        if (i.limitation === 'cpu') return { verdict: 'encoder', text: 'encoder too slow (cpu)' };
-        return { verdict: 'encoder', text: 'encoder dropping frames' };
+        if (i.limitation === 'bandwidth') return { verdict: 'network', text: i18n.t('encoder starved by bandwidth estimate') };
+        if (i.limitation === 'cpu') return { verdict: 'encoder', text: i18n.t('encoder too slow (cpu)') };
+        return { verdict: 'encoder', text: i18n.t('encoder dropping frames') };
     }
-    return { verdict: 'ok', text: 'nothing limiting' };
+    return { verdict: 'ok', text: i18n.t('nothing limiting') };
 }
 
 /**
@@ -437,9 +438,9 @@ export function bandwidthHint(i: {
         && i.encodedWidth * i.encodedHeight < i.captureWidth * i.captureHeight * 0.9;
     const effect = scaled ? `sending ${i.encodedWidth}×${i.encodedHeight} to fit` : 'encoder held back';
     if (i.ageSec !== undefined && i.ageSec < BWE_RAMP_SECONDS) {
-        return `link ${est}, still ramping (${Math.round(i.ageSec)}s in) — ${effect}`;
+        return i18n.t('link {est}, still ramping ({ageSec}s in) — {effect}', { est, ageSec: Math.round(i.ageSec), effect });
     }
-    return `link settled at ${est} — likely your upload; ${effect}`;
+    return i18n.t('link settled at {est} — likely your upload; {effect}', { est, effect });
 }
 
 /** Traffic-light for a frame rate against what was asked for. */
@@ -477,8 +478,8 @@ export function paddingHint(i: {
     const pct = Math.round((i.sendMbps / i.capMbps) * 100);
     const mbps = i.sendMbps < 10 ? i.sendMbps.toFixed(1) : String(Math.round(i.sendMbps));
     return pct >= 50
-        ? { padding: true, text: `static content at ${pct}% of cap (${mbps} Mbps) — encoder padding?` }
-        : { padding: false, text: `static content: ${mbps} Mbps (${pct}% of cap) — no padding` };
+        ? { padding: true, text: i18n.t('static content at {pct}% of cap ({mbps} Mbps) — encoder padding?', { pct, mbps }) }
+        : { padding: false, text: i18n.t('static content: {mbps} Mbps ({pct}% of cap) — no padding', { mbps, pct }) };
 }
 
 // ── HEVC (H.265) capability probe ───────────────────────────────────────────
@@ -519,5 +520,5 @@ export async function probeHevc(deps: {
 
 export function formatHevc(h: HevcSupport): string {
     const m = (v: boolean | null) => (v === null ? '?' : v ? '✓' : '✗');
-    return `send ${m(h.send)} · recv ${m(h.recv)} · HW enc ${m(h.hwEncode)} (info only)`;
+    return i18n.t('send {send} · recv {recv} · HW enc {hwEncode} (info only)', { send: m(h.send), recv: m(h.recv), hwEncode: m(h.hwEncode) });
 }

@@ -16,6 +16,7 @@ import { ClButton } from '../ClButton';
 import { formatLeft, ringElapsed, leftPhrase } from '../../utils/modState/formatUntil';
 import { ONLY_YOU, REASON_LABEL } from '../../utils/modState/copy';
 import { serverAbbreviation } from '../../utils/serverAbbreviation';
+import * as i18n from '../../i18n';
 
 export type ModTone = 'wait' | 'info' | 'closed' | 'lockdown';
 const toneAttr = (t: ModTone): string => (t === 'wait' ? '' : t);
@@ -86,9 +87,9 @@ export function ModStateNotice({ tone = 'wait', icon, title, onDismiss, children
             <div className="ms-note__h">
                 <ModStateSeal icon={icon} size="sm" />
                 <b>{title}</b>
-                <span className="ms-note__only"><Eye size={12} aria-hidden="true" /> {ONLY_YOU}</span>
+                <span className="ms-note__only"><Eye size={12} aria-hidden="true" /> {i18n.tDynamic(ONLY_YOU)}</span>
                 {onDismiss && (
-                    <button type="button" className="cl-iconbtn" onClick={onDismiss} aria-label="Dismiss" title="Dismiss. It stays in Home → From your servers."
+                    <button type="button" className="cl-iconbtn" onClick={onDismiss} aria-label={i18n.t('Dismiss')} title={i18n.t('Dismiss. It stays in Home → From your servers.')}
                         style={{ background: 'transparent', border: 0, color: 'var(--cl-faint)', cursor: 'pointer', display: 'grid', placeItems: 'center', padding: 4 }}>
                         <X size={14} aria-hidden="true" />
                     </button>

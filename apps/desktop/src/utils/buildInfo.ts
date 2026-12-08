@@ -6,7 +6,8 @@
  *   Cipherline v1.0.22 (88a0183)
  *   Cipherline v1.0.22              (a build made without source-control info)
  */
+import { t } from '../i18n';
 export function buildVersionText(version: string, commit: string): string {
     const known = !!commit && commit !== 'unknown';
-    return `Cipherline v${version}${known ? ` (${commit})` : ''}`;
+    return (known ? t('Cipherline v{version} ({commit})', { version, commit }) : t('Cipherline v{version}', { version }));
 }

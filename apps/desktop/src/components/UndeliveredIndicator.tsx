@@ -4,6 +4,7 @@ import { ClButton } from './cl';
 import { useEscape } from '../hooks/useEscape';
 import { useDismissOnOutsideClick } from '../hooks/useDismissOnOutsideClick';
 import { UNDELIVERED_LABEL } from '../utils/undeliveredSend';
+import * as i18n from '../i18n';
 
 interface Props {
     /** Why it failed, when the queue knew ("No connection"). Absent for a message that is merely slow. */
@@ -60,10 +61,10 @@ export const UndeliveredIndicator: React.FC<Props> = ({ reason, onRetry, onDisca
                 ref={btnRef}
                 type="button"
                 data-testid="undelivered-indicator"
-                aria-label={UNDELIVERED_LABEL}
+                aria-label={i18n.tDynamic(UNDELIVERED_LABEL)}
                 aria-haspopup="dialog"
                 aria-expanded={open}
-                title={UNDELIVERED_LABEL}
+                title={i18n.tDynamic(UNDELIVERED_LABEL)}
                 onMouseDown={stop}
                 onClick={(e) => { e.stopPropagation(); setOpen(o => !o); }}
                 className="inline-flex items-center justify-center align-middle ml-2 w-[16px] h-[16px] rounded-full bg-cl-flash text-cl-on-flash text-[11px] font-black leading-none select-none cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-cl-flash/60 hover:brightness-110"
@@ -74,7 +75,7 @@ export const UndeliveredIndicator: React.FC<Props> = ({ reason, onRetry, onDisca
                 <div
                     ref={popRef}
                     role="dialog"
-                    aria-label={UNDELIVERED_LABEL}
+                    aria-label={i18n.tDynamic(UNDELIVERED_LABEL)}
                     data-testid="undelivered-popover"
                     onMouseDown={stop}
                     onClick={stop}
@@ -82,11 +83,11 @@ export const UndeliveredIndicator: React.FC<Props> = ({ reason, onRetry, onDisca
                     className="fixed z-[300] rounded-lg border border-cl-border bg-cl-deep p-3 shadow-xl"
                     style={{ width: POPOVER_W, top: pos?.top ?? -9999, left: pos?.left ?? -9999 }}
                 >
-                    <div className="text-[13px] font-semibold text-cl-text">{UNDELIVERED_LABEL}</div>
+                    <div className="text-[13px] font-semibold text-cl-text">{i18n.tDynamic(UNDELIVERED_LABEL)}</div>
                     {reason && <div className="mt-0.5 text-[12px] text-cl-muted">{reason}</div>}
                     <div className="mt-2.5 flex items-center gap-2">
-                        <ClButton size="sm" autoFocus onClick={() => { close(); onRetry(); }}>Retry</ClButton>
-                        <ClButton size="sm" variant="ghost" onClick={() => { close(); onDiscard(); }}>Discard</ClButton>
+                        <ClButton size="sm" autoFocus onClick={() => { close(); onRetry(); }}>{i18n.t('Retry')}</ClButton>
+                        <ClButton size="sm" variant="ghost" onClick={() => { close(); onDiscard(); }}>{i18n.t('Discard')}</ClButton>
                     </div>
                 </div>,
                 document.body,

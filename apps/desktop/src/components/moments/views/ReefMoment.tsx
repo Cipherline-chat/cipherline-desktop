@@ -1,5 +1,6 @@
 import React from 'react';
 import '../../../styles/moment-reef.css';
+import { t } from '../../../i18n';
 
 /**
  * "Ten servers. You’ve built a reef." — the server count crossing 10.
@@ -43,8 +44,8 @@ export const ReefMoment: React.FC = () => (
             ))}
         </div>
         <div className="mo-anchor">
-            <div className="mo-reef-count mo-punch" data-read>Ten servers.</div>
-            <div className="mo-reef-line mo-punch" data-read>You’ve built a reef.</div>
+            <div className="mo-reef-count mo-punch" data-read>{t('Ten servers.')}</div>
+            <div className="mo-reef-line mo-punch" data-read>{t('You’ve built a reef.')}</div>
         </div>
     </div>
 );

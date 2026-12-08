@@ -9,6 +9,7 @@ import {
     SERVER_PURGE_WARNING, LEFT_SERVER_PURGE_WARNING,
     type ServerPurgeResult, type ServerStorageRow, type StorageChannel, type StorageServer,
 } from '../utils/serverStorage';
+import { t, tDynamic } from '../i18n';
 
 export interface ServerStorageData {
     servers: readonly StorageServer[];
@@ -96,7 +97,7 @@ export const ServerStorageSection: React.FC<{ data: ServerStorageData }> = ({ da
             const result = await onPurge(row.channelIds, ms, { member: row.kind === 'joined' });
             setStatus(s => ({ ...s, [row.rowKey]: describePurgeResult(result) }));
         } catch {
-            setStatus(s => ({ ...s, [row.rowKey]: { tone: 'warn', text: 'Something went wrong; nothing may have been removed. Try again.' } }));
+            setStatus(s => ({ ...s, [row.rowKey]: { tone: 'warn', text: t('Something went wrong; nothing may have been removed. Try again.') } }));
         } finally {
             setBusyKey(null);
         }
@@ -107,26 +108,23 @@ export const ServerStorageSection: React.FC<{ data: ServerStorageData }> = ({ da
             <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-3">
                     <Server className="w-5 h-5" style={{ color: 'var(--cl-lume-text)' }} />
-                    <h3 className="text-base" style={SECTION_TITLE_STYLE}>Server storage</h3>
+                    <h3 className="text-base" style={SECTION_TITLE_STYLE}>{t('Server storage')}</h3>
                 </div>
                 {rows.length > 0 && (
                     <span className="text-[11px]" style={{ color: 'var(--cl-faint)' }}>
-                        {formatBytes(totals.totalBytes)} · {totals.messageCount.toLocaleString()} msgs
-                    </span>
+                        {t('{totalBytes} · {messageCount} msgs', { totalBytes: formatBytes(totals.totalBytes), messageCount: totals.messageCount.toLocaleString() })}</span>
                 )}
             </div>
             <p className="text-xs mb-4" style={{ color: 'var(--cl-faint)' }}>
-                Channel history cached on this device. Purging a server clears this device only; it never deletes
-                anything for other members, and pinned or saved messages are kept.
-            </p>
+                {t('Channel history cached on this device. Purging a server clears this device only; it never deletes anything for other members, and pinned or saved messages are kept.')}</p>
 
             {rows.length === 0 ? (
                 <div role="status" className="text-xs italic py-4 text-center rounded-lg" style={{ color: 'var(--cl-faint)', background: 'rgb(var(--cl-shade-rgb) / .2)', border: '1px solid var(--cl-border)' }}>
                     {loading
-                        ? 'Loading your servers…'
+                        ? t('Loading your servers…')
                         : error
-                            ? 'Couldn’t load your servers. Reopen Settings to try again.'
-                            : 'You aren’t in any servers.'}
+                            ? t('Couldn’t load your servers. Reopen Settings to try again.')
+                            : t('You aren’t in any servers.')}
                 </div>
             ) : (
                 <div className="flex flex-col gap-3">
@@ -137,7 +135,7 @@ export const ServerStorageSection: React.FC<{ data: ServerStorageData }> = ({ da
                             <StorageRow
                                 key={row.rowKey}
                                 title={row.name}
-                                badge={row.kind === 'left' ? 'Left' : undefined}
+                                badge={row.kind === 'left' ? t('Left') : undefined}
                                 subtitle={subtitleFor(row)}
                                 lead={row.kind === 'joined' && row.serverId ? (
                                     <ServerIcon
@@ -180,7 +178,7 @@ export const ServerStorageSection: React.FC<{ data: ServerStorageData }> = ({ da
                     count={pending.count}
                     label={pending.label}
                     convTitle={pending.row.name}
-                    warning={pending.row.kind === 'joined' ? SERVER_PURGE_WARNING : LEFT_SERVER_PURGE_WARNING}
+                    warning={pending.row.kind === 'joined' ? tDynamic(SERVER_PURGE_WARNING) : tDynamic(LEFT_SERVER_PURGE_WARNING)}
                     onCancel={() => setPending(null)}
                     onConfirm={() => {
                         const { row, ms } = pending;

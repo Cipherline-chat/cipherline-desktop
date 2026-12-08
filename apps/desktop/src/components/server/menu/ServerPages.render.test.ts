@@ -21,7 +21,8 @@ Element.prototype.scrollIntoView = function scrollIntoView() {};
 
 const get = vi.fn();
 const post = vi.fn();
-vi.mock('axios', () => ({ default: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a), isCancel: () => false } }));
+const patch = vi.fn();
+vi.mock('axios', () => ({ default: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a), patch: (...a: unknown[]) => patch(...a), isCancel: () => false } }));
 const push = vi.fn();
 vi.mock('../../../contexts/ToastContext', () => ({ useToast: () => ({ push }) }));
 vi.mock('../../../utils/openExternalLink', () => ({ openExternalLink: () => ({ ok: true }) }));
@@ -31,6 +32,13 @@ vi.mock('../community/MemberActivityCard', async () => {
     const { createElement } = await import('react');
     return { MemberActivityCard: (p: { server: { name: string } }) => createElement('div', { 'data-testid': 'mca-stub' }, p.server.name) };
 });
+vi.mock('../../../contexts/AuthContext', () => ({ useAuth: () => ({ deviceId: 'dev-1' }) }));
+const postContentNow = vi.fn();
+const pinAsInfoCard = vi.fn();
+vi.mock('../../../utils/channelSeal', () => ({
+    postContentNow: (...a: unknown[]) => postContentNow(...a),
+    pinAsInfoCard: (...a: unknown[]) => pinAsInfoCard(...a),
+}));
 const listInfoCards = vi.fn();
 const loadInfoCardContent = vi.fn();
 vi.mock('../../../utils/infoCards', async (importOriginal) => ({
@@ -107,10 +115,12 @@ const RulesProbe: React.FC = () => {
 };
 
 let servers: unknown[] = [SERVER];
+let hostExtra: Record<string, unknown> = {};
+let chans: unknown[] = CHANNELS;
 async function mount(extra?: React.ReactElement) {
     await act(async () => {
         root.render(React.createElement(React.Fragment, null,
-            React.createElement(ServerPagesHost, { token: 'tok', userId: 'u1', servers: servers as never, channelsOf: () => CHANNELS as never, onOpenChannel }),
+            React.createElement(ServerPagesHost, { token: 'tok', userId: 'u1', servers: servers as never, channelsOf: () => chans as never, onOpenChannel, ...hostExtra }),
             extra ?? null,
         ));
     });
@@ -137,10 +147,10 @@ describe('ServerPagesHost', () => {
         await mount();
         expect(await open({ serverId: SID, page: 'activity' })).toBe(true);
         expect(q('[data-testid=server-page-activity]')).not.toBeNull();
-        expect(q('[data-testid=server-page-title]')?.textContent).toBe('Leaderboard & my activity');
+        expect(q('[data-testid=server-page-title]')?.textContent).toBe('Leaderboard');
         expect(q('.spg-sub')?.textContent).toBe('Game night');
         expect(q('[data-testid=mca-stub]')).not.toBeNull();
-        expect(q('[role=dialog]')?.getAttribute('aria-label')).toBe('Leaderboard & my activity, Game night');
+        expect(q('[role=dialog]')?.getAttribute('aria-label')).toBe('Leaderboard, Game night');
     });
 
     it('Close returns focus to whatever opened the page', async () => {
@@ -149,6 +159,9 @@ describe('ServerPagesHost', () => {
         document.body.appendChild(opener);
         opener.focus();
         await open({ serverId: SID, page: 'roles' });
+        // ClModal moves focus inside a requestAnimationFrame (jsdom: a ~16 ms timer). settle()'s ten zero-delay turns can all
+        // finish before that frame on a fast runner, which failed this line on the public repo's CI; wait out a few frames.
+        await wait(60);
         expect(document.activeElement).not.toBe(opener);
         await click(btn(/^Close$/));
         await wait(320);
@@ -308,6 +321,168 @@ describe('Server guide (screen 08)', () => {
         expect(q('[data-testid=server-page-roles]')).not.toBeNull();
         expect(qa('.spg-role-menu').map(m => m.dataset.menuId)).toEqual([M2, M1]);
         expect(q('[data-testid=card-role-menu]')).toBeNull(); // the page, not the old card dialog
+    });
+});
+
+describe('Edit guide (owner 2026-12-06)', () => {
+    const W = 'a1111111-1111-4111-8111-111111111111';
+    const RU = 'a2222222-2222-4222-8222-222222222222';
+    const IN = 'a3333333-3333-4333-8333-333333333333';
+    const GEN = 'a4444444-4444-4444-8444-444444444444';
+    const NEW_MSG = 'b5555555-5555-4555-8555-555555555555';
+    const onOpenSettings = vi.fn();
+    beforeEach(() => {
+        servers = [{ ...SERVER, system_channel_id: W }];
+        chans = [
+            { channel_id: W, name: 'welcome', kind: 'text', position: 0 }, { channel_id: RU, name: 'rules', kind: 'text', position: 1 },
+            { channel_id: IN, name: 'introductions', kind: 'text', position: 2 }, { channel_id: GEN, name: 'general', kind: 'text', position: 3 },
+        ];
+        listInfoCards.mockResolvedValue({ pending_migration: false, cards: [{ channel_id: W, message_id: 'm1', position: 'bottom' }] });
+        postContentNow.mockReset().mockResolvedValue(NEW_MSG);
+        pinAsInfoCard.mockReset().mockResolvedValue(undefined);
+        onOpenSettings.mockReset();
+        hostExtra = { permsOf: () => 1n << 1n, canOpenSettings: () => true, onOpenSettings }; // MANAGE_SERVER
+    });
+    afterEach(() => { hostExtra = {}; chans = CHANNELS; });
+
+    it('members without Manage Server never see Edit guide', async () => {
+        hostExtra = { permsOf: () => 0n };
+        await mount();
+        await open({ serverId: SID, page: 'guide' });
+        expect(q('[data-testid=guide-editbar]')).toBeNull();
+        expect(btn(/Edit guide/)).toBeUndefined();
+    });
+
+    it('opens on the card\'s own words and the list members see now', async () => {
+        await mount();
+        await open({ serverId: SID, page: 'guide' });
+        await click(btn(/Edit guide/));
+        expect(q('[data-testid=server-guide-editor]')).not.toBeNull();
+        expect(q<HTMLInputElement>('[data-testid=guide-edit-title]')?.value).toBe('Welcome to Game night');
+        expect(q<HTMLTextAreaElement>('[data-testid=guide-edit-body]')?.value).toBe('Read #rules, then say hi in #introductions.');
+        expect(qa('[data-testid=guide-edit-start] li').map(li => li.textContent)).toEqual(['rules', 'introductions']);
+        expect(q('[data-testid=server-guide-editor]')?.textContent).toContain('#welcome');
+    });
+
+    it('save: posts the new card in the same channel, pins it in the old place, keeps its buttons, and shows the picked order', async () => {
+        await mount();
+        await open({ serverId: SID, page: 'guide' });
+        await click(btn(/Edit guide/));
+        const title = q<HTMLInputElement>('[data-testid=guide-edit-title]')!;
+        await act(async () => {
+            const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+            set.call(title, 'Hi there');
+            title.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        await click(btn(/Move #introductions up/));
+        await click(btn(/Remove #rules/));
+        expect(qa('[data-testid=guide-edit-start] li').map(li => li.textContent)).toEqual(['introductions']);
+        // The saved card now reads back with the new list.
+        loadInfoCardContent.mockImplementation(async () => ({ kind: 'ok', content: postContentNow.mock.calls[0]?.[0] ?? WELCOME }));
+        listInfoCards.mockResolvedValue({ pending_migration: false, cards: [{ channel_id: W, message_id: NEW_MSG, position: 'bottom' }] });
+        await click(btn(/Save guide/));
+        expect(postContentNow).toHaveBeenCalledTimes(1);
+        const [content, channelId, token, ctx] = postContentNow.mock.calls[0];
+        expect(channelId).toBe(W);
+        expect(token).toBe('tok');
+        expect(ctx).toEqual({ userId: 'u1', deviceId: 'dev-1' });
+        expect(content.card.title).toBe('Hi there');
+        expect(content.card.buttons).toEqual(WELCOME.card.buttons);
+        expect(content.guide).toEqual({ start: [IN] });
+        expect(pinAsInfoCard).toHaveBeenCalledWith(SID, W, NEW_MSG, 'bottom', 'tok');
+        expect(push).toHaveBeenCalledWith({ kind: 'success', message: 'Server guide saved.' });
+        expect(q('[data-testid=server-guide-editor]')).toBeNull();
+        expect(qa('[data-testid=guide-start-channel]').map(b => b.textContent)).toEqual(['introductions']);
+    });
+
+    it('a blank title stops the save and says why; nothing is posted', async () => {
+        await mount();
+        await open({ serverId: SID, page: 'guide' });
+        await click(btn(/Edit guide/));
+        const title = q<HTMLInputElement>('[data-testid=guide-edit-title]')!;
+        await act(async () => {
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(title, '  ');
+            title.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        await click(btn(/Save guide/));
+        expect(q('[data-testid=guide-edit-problems]')?.textContent).toContain('Give the welcome a title.');
+        expect(postContentNow).not.toHaveBeenCalled();
+    });
+
+    it('a refused pin says the card was posted but not pinned, and stays in the editor', async () => {
+        pinAsInfoCard.mockRejectedValue({ response: { status: 403, data: {} } });
+        await mount();
+        await open({ serverId: SID, page: 'guide' });
+        await click(btn(/Edit guide/));
+        await click(btn(/Remove #rules/));
+        await click(btn(/Save guide/));
+        expect(q('[data-testid=guide-edit-error]')?.textContent).toContain('pinning it failed');
+        expect(q('[data-testid=server-guide-editor]')).not.toBeNull();
+    });
+
+    it('no welcome card yet: starts from the server name and description and posts in the system channel at the top', async () => {
+        listInfoCards.mockResolvedValue({ pending_migration: false, cards: [] });
+        await mount();
+        await open({ serverId: SID, page: 'guide' });
+        await click(btn(/Edit guide/));
+        expect(q<HTMLInputElement>('[data-testid=guide-edit-title]')?.value).toBe('Welcome to Game night');
+        expect(q<HTMLTextAreaElement>('[data-testid=guide-edit-body]')?.value).toBe('Board games on Fridays.');
+        await click(btn(/Save guide/));
+        expect(postContentNow.mock.calls[0][1]).toBe(W);
+        expect(postContentNow.mock.calls[0][0].guide).toEqual({ start: [W] });
+        expect(pinAsInfoCard).toHaveBeenCalledWith(SID, W, NEW_MSG, 'top', 'tok');
+    });
+
+    it('Cancel goes back to the guide without posting; the rules shortcut opens Server Settings on Rules', async () => {
+        await mount();
+        await open({ serverId: SID, page: 'guide' });
+        await click(btn(/Edit guide/));
+        await click(btn(/^Cancel$/));
+        expect(q('[data-testid=server-guide]')).not.toBeNull();
+        await click(btn(/Edit guide/));
+        await click(q('[data-testid=guide-edit-rules]'));
+        expect(onOpenSettings).toHaveBeenCalledWith(SID, 'rules');
+        expect(postContentNow).not.toHaveBeenCalled();
+    });
+
+    it('on/off: the switch in the editor turns the guide off at once (PATCH guide_enabled), and back on', async () => {
+        patch.mockReset().mockResolvedValue({ data: { ok: true } });
+        await mount();
+        await open({ serverId: SID, page: 'guide' });
+        await click(btn(/Edit guide/));
+        const sw = () => q<HTMLButtonElement>('[data-testid=guide-switch] button')!;
+        expect(sw().getAttribute('aria-checked')).toBe('true');
+        await click(sw());
+        expect(patch).toHaveBeenCalledWith(expect.stringContaining(`/servers/${SID}`), { guide_enabled: false }, expect.anything());
+        expect(sw().getAttribute('aria-checked')).toBe('false');
+        expect(q('[data-testid=guide-switch]')?.textContent).toContain('Nothing is deleted');
+        await click(sw());
+        expect(patch).toHaveBeenLastCalledWith(expect.stringContaining(`/servers/${SID}`), { guide_enabled: true }, expect.anything());
+        expect(postContentNow).not.toHaveBeenCalled();
+    });
+
+    it('on/off: a refused switch flips back and says so', async () => {
+        patch.mockReset().mockRejectedValue({ response: { status: 403, data: { message: 'You lack the required permission for this action' } } });
+        await mount();
+        await open({ serverId: SID, page: 'guide' });
+        await click(btn(/Edit guide/));
+        await click(q('[data-testid=guide-switch] button'));
+        expect(q('[data-testid=guide-switch]')?.textContent).toContain('Members find it in the server menu.');
+        expect(push).toHaveBeenCalledWith({ kind: 'error', message: 'You lack the required permission for this action' });
+    });
+
+    it('on/off: while the guide is off, managers are told so on the guide page', async () => {
+        servers = [{ ...SERVER, system_channel_id: W, guide_enabled: false }];
+        await mount();
+        await open({ serverId: SID, page: 'guide' });
+        expect(q('[data-testid=guide-off-note]')?.textContent).toContain('Members don’t see the guide in the server menu');
+    });
+
+    it('a card this device cannot read cannot be edited (saving would drop its buttons)', async () => {
+        loadInfoCardContent.mockResolvedValue({ kind: 'locked' });
+        await mount();
+        await open({ serverId: SID, page: 'guide' });
+        expect((btn(/Edit guide/) as HTMLButtonElement | undefined)?.disabled).toBe(true);
     });
 });
 

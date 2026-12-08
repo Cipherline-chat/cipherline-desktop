@@ -31,6 +31,7 @@ import { RolePickerList } from './RolePickerList';
 import { actorHighestPosition, assignableRoles, flyoutListHeight, hasManageRolesPermission } from './rolePickerModel';
 import { roleToggleErrorMessage, setMemberRole, useMemberRoleIds } from './memberRoleMutation';
 import '../../../styles/role-picker.css';
+import * as i18n from '../../../i18n';
 
 const WIDTH = 264;
 const MARGIN = 8;
@@ -58,7 +59,7 @@ export const MemberRolePickerBody: React.FC<MemberRolePickerBodyProps> = ({
     const [pending, setPending] = useState<ReadonlySet<string>>(() => new Set());
 
     const fetchRoster = useCallback(() => {
-        refreshRoster(serverId, token).catch(() => setLoadError('Could not load roles.'));
+        refreshRoster(serverId, token).catch(() => setLoadError(i18n.t('Could not load roles.')));
     }, [serverId, token]);
     // Revalidate on open (a no-op when the cached copy is fresh).
     useEffect(() => { fetchRoster(); }, [fetchRoster]);
@@ -80,7 +81,7 @@ export const MemberRolePickerBody: React.FC<MemberRolePickerBodyProps> = ({
         setPending(prev => new Set(prev).add(roleId));
         setMemberRole({ serverId, userId, roleId, assign: nextAssigned, token, fallbackIds: fallbackRoleIds })
             .catch(err => {
-                toast.push({ kind: 'error', title: nextAssigned ? 'Could not add role' : 'Could not remove role', message: roleToggleErrorMessage(err) });
+                toast.push({ kind: 'error', title: nextAssigned ? i18n.t('Could not add role') : i18n.t('Could not remove role'), message: roleToggleErrorMessage(err) });
             })
             .finally(() => {
                 setPending(prev => { const n = new Set(prev); n.delete(roleId); return n; });
@@ -88,10 +89,10 @@ export const MemberRolePickerBody: React.FC<MemberRolePickerBodyProps> = ({
     }, [serverId, userId, token, fallbackRoleIds, toast]);
 
     if (!allowed) {
-        return <div className="rpk-state" role="status">You don’t have permission to manage roles in this server.</div>;
+        return <div className="rpk-state" role="status">{i18n.t('You don’t have permission to manage roles in this server.')}</div>;
     }
     if (!isMember) {
-        return <div className="rpk-state" role="status">They’re no longer a member of this server.</div>;
+        return <div className="rpk-state" role="status">{i18n.t('They’re no longer a member of this server.')}</div>;
     }
     return (
         <RolePickerList
@@ -105,7 +106,7 @@ export const MemberRolePickerBody: React.FC<MemberRolePickerBodyProps> = ({
             onRetry={retry}
             autoFocus={autoFocus}
             maxListHeight={maxListHeight}
-            label={displayName ? `Roles for ${displayName}` : 'Roles'}
+            label={displayName ? i18n.t('Roles for {displayName}', { displayName }) : i18n.t('Roles')}
         />
     );
 };
@@ -129,7 +130,7 @@ export const MemberRolesFlyout: React.FC<MemberRolesFlyoutProps> = ({
     const picker = useRolePicker();
     const session = picker?.session(serverId) ?? null;
     if (!session) {
-        return <div className="rpk-state" role="status">Roles are unavailable right now.</div>;
+        return <div className="rpk-state" role="status">{i18n.t('Roles are unavailable right now.')}</div>;
     }
     return (
         <div className="rpk-flyout" data-testid="member-roles-flyout">
@@ -214,7 +215,7 @@ export const MemberRolePicker: React.FC<MemberRolePickerProps> = ({ args, token,
             <div
                 ref={rootRef}
                 role="dialog"
-                aria-label={displayName ? `Edit roles for ${displayName}` : 'Edit roles'}
+                aria-label={displayName ? i18n.t('Edit roles for {displayName}', { displayName }) : i18n.t('Edit roles')}
                 className="ctxm rpk-pop"
                 style={{ left: pos.left, top: pos.top, zIndex: Z }}
                 onContextMenu={e => e.preventDefault()}
@@ -222,8 +223,8 @@ export const MemberRolePicker: React.FC<MemberRolePickerProps> = ({ args, token,
                 data-testid="member-role-picker"
             >
                 <div className="rpk-head">
-                    <span>{displayName ? `Roles · ${displayName}` : 'Roles'}</span>
-                    <button type="button" className="rpk-close" onClick={close} aria-label="Close" title="Close">
+                    <span>{(displayName ? i18n.t('Roles · {displayName}', { displayName }) : i18n.t('Roles'))}</span>
+                    <button type="button" className="rpk-close" onClick={close} aria-label={i18n.t('Close')} title={i18n.t('Close')}>
                         <X size={13} aria-hidden="true" />
                     </button>
                 </div>

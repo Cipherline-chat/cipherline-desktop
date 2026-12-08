@@ -20,6 +20,7 @@ import {
     pendingSwitchLine, switchActionLabel, switchConfirmCopy, switchResultMessage, targetInterval,
     type PlanIntervalView, type SwitchConfirmCopy,
 } from './planInterval';
+import { t } from '../../i18n';
 
 type Confirm =
     | { kind: 'loading'; target: BillingInterval }
@@ -43,13 +44,13 @@ export const IntervalSwitch: React.FC<{
         setConfirm({ kind: 'loading', target });
         const r = await previewIntervalChange(target);
         if (!r.ok || !r.preview) {
-            setConfirm({ kind: 'error', target, message: r.message ?? 'Could not work out that change. Please try again.' });
+            setConfirm({ kind: 'error', target, message: r.message ?? t('Could not work out that change. Please try again.') });
             return;
         }
         const copy = switchConfirmCopy({ from: current, preview: r.preview, isFounder });
         setConfirm(copy
             ? { kind: 'ready', target, copy }
-            : { kind: 'error', target, message: 'Could not work out the exact amount and date for that change. Please try again in a moment.' });
+            : { kind: 'error', target, message: t('Could not work out the exact amount and date for that change. Please try again in a moment.') });
     }, [current, previewIntervalChange, isFounder]);
 
     /** Send a change: the confirmed target, or (Undo) the interval we are already on. */
@@ -65,7 +66,7 @@ export const IntervalSwitch: React.FC<{
                 });
                 setConfirm(null);
             } else {
-                pushToast({ kind: 'error', title: 'Billing interval', message: r.message ?? 'That didn’t work. Please try again.' });
+                pushToast({ kind: 'error', title: t('Billing interval'), message: r.message ?? t('That didn’t work. Please try again.') });
             }
         } finally {
             setBusy(false);
@@ -81,8 +82,7 @@ export const IntervalSwitch: React.FC<{
                     </span>
                     <span data-testid="interval-undo">
                         <ClButton type="button" variant="ghost" size="sm" onClick={() => { void send(current, 'undo'); }} loading={busy}>
-                            Undo
-                        </ClButton>
+                            {t('Undo')}</ClButton>
                     </span>
                 </div>
             ) : !confirm ? (
@@ -98,12 +98,12 @@ export const IntervalSwitch: React.FC<{
                     style={{ background: 'var(--cl-surface)', border: '1px solid var(--cl-border)' }}
                 >
                     {confirm.kind === 'loading' && (
-                        <p className="text-[13px] m-0" style={{ color: 'var(--cl-muted)' }} role="status">Working out the details…</p>
+                        <p className="text-[13px] m-0" style={{ color: 'var(--cl-muted)' }} role="status">{t('Working out the details…')}</p>
                     )}
                     {confirm.kind === 'error' && (
                         <>
                             <p className="text-[13px] leading-relaxed m-0 mb-3" style={{ color: 'var(--cl-flash-text)' }} role="alert" data-testid="interval-confirm-error">{confirm.message}</p>
-                            <ClButton type="button" variant="ghost" onClick={() => setConfirm(null)}>Close</ClButton>
+                            <ClButton type="button" variant="ghost" onClick={() => setConfirm(null)}>{t('Close')}</ClButton>
                         </>
                     )}
                     {confirm.kind === 'ready' && (
@@ -119,8 +119,7 @@ export const IntervalSwitch: React.FC<{
                                     </ClButton>
                                 </span>
                                 <ClButton type="button" variant="ghost" onClick={() => setConfirm(null)} disabled={busy}>
-                                    Never mind
-                                </ClButton>
+                                    {t('Never mind')}</ClButton>
                             </div>
                         </>
                     )}

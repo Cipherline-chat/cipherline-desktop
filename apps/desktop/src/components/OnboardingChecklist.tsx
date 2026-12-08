@@ -15,6 +15,7 @@ import { writeToClipboard } from '../utils/clipboard';
 import { nudges } from '../utils/firstWeekNudgeStore';
 import type { PaneId } from './settings/SettingsScreen';
 import { Keys } from './mascot/Keys';
+import * as i18n from '../i18n';
 
 /**
  * "Finish setting up" — the dismissible Dashboard checklist for optional
@@ -144,9 +145,9 @@ export const OnboardingChecklist: React.FC<Props> = ({ onOpenSettings, refreshSi
         if (!code) return;
         writeToClipboard(code).then(() => {
             setCopied('code');
-            pushToast({ kind: 'success', message: 'Referral code copied!' });
+            pushToast({ kind: 'success', message: i18n.t('Referral code copied!') });
             setTimeout(() => setCopied(null), 2000);
-        }).catch(() => pushToast({ kind: 'error', message: 'Could not copy — try selecting and copying manually.' }));
+        }).catch(() => pushToast({ kind: 'error', message: i18n.t('Could not copy — try selecting and copying manually.') }));
     }, [referral?.referral_code, pushToast]);
 
     const handleCopyLink = useCallback(() => {
@@ -154,10 +155,10 @@ export const OnboardingChecklist: React.FC<Props> = ({ onOpenSettings, refreshSi
         if (!code) return;
         writeToClipboard(`https://cipherline.chat/ref/${code}`).then(() => {
             setCopied('link');
-            pushToast({ kind: 'success', message: 'Referral link copied!' });
+            pushToast({ kind: 'success', message: i18n.t('Referral link copied!') });
             nudges.notify({ kind: 'invite_sent' });
             setTimeout(() => setCopied(null), 2000);
-        }).catch(() => pushToast({ kind: 'error', message: 'Could not copy — try selecting and copying manually.' }));
+        }).catch(() => pushToast({ kind: 'error', message: i18n.t('Could not copy — try selecting and copying manually.') }));
     }, [referral?.referral_code, pushToast]);
 
     const refCount = referral?.referrals_count ?? 0;
@@ -236,11 +237,9 @@ export const OnboardingChecklist: React.FC<Props> = ({ onOpenSettings, refreshSi
                                 className="relative z-10 text-center px-6"
                             >
                                 <p className="text-cl-text font-bold text-[16px]" style={{ fontFamily: 'var(--cl-font-display)' }}>
-                                    You're all set!
-                                </p>
+                                    {i18n.t('You\'re all set!')}</p>
                                 <p className="text-cl-faint text-[12px] mt-1">
-                                    Account secured, backups running, friends invited.
-                                </p>
+                                    {i18n.t('Account secured, backups running, friends invited.')}</p>
                             </motion.div>
                         </motion.div>
                     )}
@@ -250,15 +249,13 @@ export const OnboardingChecklist: React.FC<Props> = ({ onOpenSettings, refreshSi
                 <div className="flex items-start gap-3 px-4 pt-4 pb-3">
                     <div className="flex-1 min-w-0">
                         <h3 className="text-cl-text font-semibold text-[15px] leading-tight" style={{ fontFamily: 'var(--cl-font-display)' }}>
-                            Finish setting up
-                        </h3>
+                            {i18n.t('Finish setting up')}</h3>
                         <p className="text-cl-faint text-[12px] mt-0.5">
-                            A few optional steps to keep your account safe.
-                        </p>
+                            {i18n.t('A few optional steps to keep your account safe.')}</p>
                     </div>
                     <button
                         onClick={handleDismiss}
-                        aria-label="Dismiss"
+                        aria-label={i18n.t('Dismiss')}
                         className="shrink-0 grid place-items-center rounded-lg text-cl-faint hover:text-cl-text hover:bg-white/[0.06] transition-colors"
                         style={{ width: 28, height: 28 }}
                     >
@@ -276,9 +273,9 @@ export const OnboardingChecklist: React.FC<Props> = ({ onOpenSettings, refreshSi
                     >
                         <StatusDot status={backupDone ? 'done' : 'todo'} icon={<HardDriveDownload size={16} />} />
                         <span className="flex-1 min-w-0">
-                            <span className="block text-cl-text text-[13.5px] font-medium">Turn on automatic backups</span>
+                            <span className="block text-cl-text text-[13.5px] font-medium">{i18n.t('Turn on automatic backups')}</span>
                             <span className="block text-cl-faint text-[11.5px]">
-                                {backupDone ? 'Backups are on.' : 'Encrypted, on a schedule you control.'}
+                                {(backupDone ? i18n.t('Backups are on.') : i18n.t('Encrypted, on a schedule you control.'))}
                             </span>
                         </span>
                         {!backupDone && <ChevronRight size={16} className="text-cl-faint shrink-0" />}
@@ -293,9 +290,9 @@ export const OnboardingChecklist: React.FC<Props> = ({ onOpenSettings, refreshSi
                     >
                         <StatusDot status={twoFaDone ? 'done' : 'todo'} icon={<ShieldCheck size={16} />} />
                         <span className="flex-1 min-w-0">
-                            <span className="block text-cl-text text-[13.5px] font-medium">Add two-factor authentication</span>
+                            <span className="block text-cl-text text-[13.5px] font-medium">{i18n.t('Add two-factor authentication')}</span>
                             <span className="block text-cl-faint text-[11.5px]">
-                                {twoFaDone ? '2FA is on.' : 'Protect sign-in with an authenticator app.'}
+                                {(twoFaDone ? i18n.t('2FA is on.') : i18n.t('Protect sign-in with an authenticator app.'))}
                             </span>
                         </span>
                         {!twoFaDone && <ChevronRight size={16} className="text-cl-faint shrink-0" />}
@@ -309,11 +306,9 @@ export const OnboardingChecklist: React.FC<Props> = ({ onOpenSettings, refreshSi
                         >
                             <StatusDot status={refAnyDone ? 'done' : 'todo'} icon={<Gift size={16} />} />
                             <span className="flex-1 min-w-0">
-                                <span className="block text-cl-text text-[13.5px] font-medium">Refer a friend</span>
+                                <span className="block text-cl-text text-[13.5px] font-medium">{i18n.t('Refer a friend')}</span>
                                 <span className="block text-cl-faint text-[11.5px]">
-                                    {refAllDone
-                                        ? `${maxRef} referrals done — +${daysEarned} free trial days earned!`
-                                        : `+7 free trial days for you and your friend. Up to ${maxRef} friends.`}
+                                    {(refAllDone ? i18n.t('{maxRef} referrals done — +{daysEarned} free trial days earned!', { maxRef, daysEarned }) : i18n.t('+7 free trial days for you and your friend. Up to {maxRef} friends.', { maxRef }))}
                                 </span>
                             </span>
                             <ChevronRight size={16} className="text-cl-faint shrink-0" />
@@ -335,11 +330,11 @@ export const OnboardingChecklist: React.FC<Props> = ({ onOpenSettings, refreshSi
                                     </span>
                                     <button
                                         onClick={(e) => { e.stopPropagation(); handleCopyCode(); }}
-                                        title="Copy referral code"
+                                        title={i18n.t('Copy referral code')}
                                         className="shrink-0 flex items-center gap-1 rounded px-1.5 text-[11px] font-medium transition-colors"
                                         style={{ color: copied === 'code' ? 'var(--cl-ok)' : 'var(--cl-muted)', height: 28 }}
                                     >
-                                        {copied === 'code' ? <><Check size={12} />Copied!</> : <><Copy size={12} />Copy</>}
+                                        {copied === 'code' ? <><Check size={12} />{i18n.t('Copied!')}</> : <><Copy size={12} />{i18n.t('Copy')}</>}
                                     </button>
                                 </div>
 
@@ -351,10 +346,10 @@ export const OnboardingChecklist: React.FC<Props> = ({ onOpenSettings, refreshSi
                                 >
                                     <Link2 size={13} className="text-cl-muted shrink-0" />
                                     <span className="flex-1 text-cl-muted text-[12px] truncate">
-                                        cipherline.chat/ref/{referral.referral_code}
+                                        {i18n.t('cipherline.chat/ref/{referral_code}', { referral_code: referral.referral_code })}
                                     </span>
                                     <span className="shrink-0 text-[11px] font-medium" style={{ color: copied === 'link' ? 'var(--cl-ok)' : 'var(--cl-lume)' }}>
-                                        {copied === 'link' ? 'Copied!' : 'Copy link'}
+                                        {(copied === 'link' ? i18n.t('Copied!') : i18n.t('Copy link'))}
                                     </span>
                                 </button>
 
@@ -362,12 +357,10 @@ export const OnboardingChecklist: React.FC<Props> = ({ onOpenSettings, refreshSi
                                 <div className="flex flex-col gap-1">
                                     <div className="flex justify-between items-center">
                                         <span className="text-cl-faint text-[11px]">
-                                            {refCount}/{maxRef} referrals
-                                        </span>
+                                            {i18n.t('{refCount}/{maxRef} referrals', { refCount, maxRef })}</span>
                                         {daysEarned > 0 && (
                                             <span className="text-cl-ok-text text-[11px] font-medium">
-                                                +{daysEarned} free trial days earned
-                                            </span>
+                                                {i18n.t('+{daysEarned} free trial days earned', { daysEarned })}</span>
                                         )}
                                     </div>
                                     <div

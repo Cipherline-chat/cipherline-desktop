@@ -20,6 +20,7 @@
 import type { UserStatus } from './userStatusModel';
 import { STATUS_CONFIG } from './userStatusModel';
 import { resolveActiveStatus, type StatusMap, type PresenceMap } from './activeNow';
+import * as i18n from '../i18n';
 
 /** A friend row as the picker receives it (the `/friends` `accepted` shape, plus the self row). */
 export interface PickerFriend {
@@ -217,7 +218,7 @@ export function buildPickerSections(people: readonly PickerPerson[], search: str
             if (pa !== pb) return pa - pb;
             return byName(a, b);
         });
-        return ranked.length ? [{ key: 'results', label: 'Results', people: ranked }] : [];
+        return ranked.length ? [{ key: 'results', label: i18n.t('Results'), people: ranked }] : [];
     }
     const recent = people
         .filter(p => p.hasChat && p.lastActivityAt !== null && !p.isSelf)
@@ -228,9 +229,9 @@ export function buildPickerSections(people: readonly PickerPerson[], search: str
     const online = rest.filter(p => p.status !== 'offline').sort(byName);
     const offline = rest.filter(p => p.status === 'offline').sort(byName);
     const out: PickerSection[] = [];
-    if (recent.length) out.push({ key: 'recent', label: 'Recent', people: recent });
-    if (online.length) out.push({ key: 'online', label: 'Online', people: online });
-    if (offline.length) out.push({ key: 'offline', label: 'Offline', people: offline });
+    if (recent.length) out.push({ key: 'recent', label: i18n.t('Recent'), people: recent });
+    if (online.length) out.push({ key: 'online', label: i18n.t('Online'), people: online });
+    if (offline.length) out.push({ key: 'offline', label: i18n.t('Offline'), people: offline });
     return out;
 }
 
@@ -326,12 +327,12 @@ export type PrimaryAction =
  * (name + photo) rather than creating anything here.
  */
 export function primaryActionFor(selected: readonly PickerPerson[]): PrimaryAction {
-    if (selected.length === 0) return { kind: 'none', label: 'Start chat' };
+    if (selected.length === 0) return { kind: 'none', label: i18n.t('Start chat') };
     if (selected.length === 1) {
         const person = selected[0];
-        return { kind: 'open', label: person.hasChat ? 'Open chat' : 'Start chat', person };
+        return { kind: 'open', label: person.hasChat ? i18n.t('Open chat') : i18n.t('Start chat'), person };
     }
-    return { kind: 'group', label: 'Start group chat', people: [...selected] };
+    return { kind: 'group', label: i18n.t('Start group chat'), people: [...selected] };
 }
 
 /** Toggle `id` in an ordered selection, never past `max`. Returns the same array when nothing changes. */

@@ -23,6 +23,7 @@
 import secureLocalStore from '../secureLocalStore';
 import { isTyping, isUserActive } from '../firstWeekNudges';
 import { resetListeningPrefsCache } from './listeningPrefs';
+import { t } from '../../i18n';
 
 /** How often to look while the person is here. Each look is one short-lived process on Windows: see music-detect.ts. */
 export const LISTENING_ASK_CHECK_MS = 5 * 60_000;
@@ -32,12 +33,12 @@ export const LISTENING_ASK_GRACE_MS = 2 * 60_000;
 export const LISTENING_ASK_AUTO_HIDE_MS = 45_000;
 
 export const LISTENING_ASK_COPY = {
-    title: 'Show what you’re listening to?',
-    body: 'Friends will see the song and artist.',
-    note: 'You can change this anytime in Settings.',
-    enable: 'Enable',
-    decline: 'No thanks',
-    enabled: 'Friends can now see what you’re listening to. Change it in Settings → Activity & Style.',
+    get title() { return t('Show what you’re listening to?'); },
+    get body() { return t('Friends will see the song and artist.'); },
+    get note() { return t('You can change this anytime in Settings.'); },
+    get enable() { return t('Enable'); },
+    get decline() { return t('No thanks'); },
+    get enabled() { return t('Friends can now see what you’re listening to. Change it in Settings → Activity & Style.'); },
 } as const;
 
 export type ListeningAskGate = 'no_account' | 'store_cold' | 'asked' | 'setting_on' | 'setting_off' | 'eligible';

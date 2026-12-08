@@ -22,6 +22,7 @@
  * React state for the button.
  */
 
+import { t } from '../i18n';
 export type ShareStartPhase = 'idle' | 'starting' | 'live';
 export interface ShareStartState { phase: ShareStartPhase; attempt: number }
 export type ShareStartOutcome = 'published' | 'cancelled' | 'failed';
@@ -100,18 +101,18 @@ export function describeShareStartError(
         if (platform === 'mac') {
             return {
                 kind: 'failed',
-                text: 'macOS blocked the capture. Turn on Cipherline under Privacy & Security → Screen Recording, then quit and reopen Cipherline.',
+                text: t('macOS blocked the capture. Turn on Cipherline under Privacy & Security → Screen Recording, then quit and reopen Cipherline.'),
             };
         }
-        return { kind: 'failed', text: 'Screen share didn’t start: capture was refused. Pick the screen or window again.' };
+        return { kind: 'failed', text: t('Screen share didn’t start: capture was refused. Pick the screen or window again.') };
     }
     if (name === 'NotReadableError' || name === 'AbortError' || name === 'NotFoundError') {
         return {
             kind: 'failed',
             text: opts.stillSharing
-                ? 'Couldn’t capture that screen or window — it may have closed. Your share is still running.'
-                : 'Couldn’t capture that screen or window — it may have closed. Pick it again.',
+                ? t('Couldn’t capture that screen or window — it may have closed. Your share is still running.')
+                : t('Couldn’t capture that screen or window — it may have closed. Pick it again.'),
         };
     }
-    return { kind: 'failed', text: 'Screen share couldn’t start. Try again.' };
+    return { kind: 'failed', text: t('Screen share couldn’t start. Try again.') };
 }

@@ -1,5 +1,6 @@
 import React from 'react';
 import { nativePreviewHub, type PreviewPicture } from '../../utils/nativeSharePreview';
+import { t } from '../../i18n';
 
 /**
  * Your own NATIVE (Linux hardware) share, drawn: the helper's thumbnail of the frames it is encoding (utils/nativeSharePreview.ts).
@@ -30,7 +31,7 @@ export const NativeSharePreview = ({ fillsParent, isFilled }: { fillsParent: boo
             } ${isFilled ? '' : 'rounded-xl ring-inset ring-1 ring-white/5'}`}
         >
             <canvas ref={canvasRef} className={`w-full h-full object-contain ${have ? '' : 'hidden'}`} />
-            {!have && <span className="text-[11px] font-semibold text-cl-text/35 text-center px-4 leading-snug">Sharing your screen</span>}
+            {!have && <span className="text-[11px] font-semibold text-cl-text/35 text-center px-4 leading-snug">{t('Sharing your screen')}</span>}
         </div>
     );
 };

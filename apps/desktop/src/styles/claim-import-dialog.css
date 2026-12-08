@@ -1,0 +1,77 @@
+/* ============================================================================
+   Discord import claim dialog (components/server/discordImport/ClaimImportDialog.tsx).
+
+   Sits on the house dialog frame (dialog-frame.css + dialog-extras.css): the
+   card is `.mcard.dlg-card.claim-dlg`, so the header, body and footer own all
+   the spacing and the footer band runs edge to edge.
+
+   What lives here:
+     .claim-grants / .claim-facts   "You now have": one label / value list, every
+                                    value starting on the same edge
+     .claim-role                    a role chip (colour dot + name + Admin shield),
+                                    the same chip shape as Server Settings → Members
+     .claim-footnote                the quiet unboxed line about Report / Settings
+     .claim-notyours                "Not yours?  Report  Unclaim" on the footer's left
+
+   UNSCOPED like dialog-frame.css; selectors are namespaced by class so they
+   never meet a kit rule. Motion: none (colour fades only, inherited from
+   .dlg-foot-link, which already drops them under prefers-reduced-motion).
+   ============================================================================ */
+
+/* A long role list should not scroll on a tall screen: a little more room than
+   the frame's 680px cap, still never taller than the window. */
+.mcard.dlg-card.claim-dlg{max-height:min(800px, calc(100vh - 48px))}
+
+.claim-grants{display:flex;flex-direction:column;gap:10px;min-width:0}
+
+.claim-grants-label{
+  font-size:11.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;
+  color:var(--cl-faint, var(--cl-faint));
+}
+
+/* Label column + value column. The label column is wide enough for the
+   longest label ("Member since") so every value starts on the same edge,
+   whichever rows are shown; each row baseline-aligns its label with the
+   first line of its value (text or role chips). */
+.claim-facts{margin:0;display:flex;flex-direction:column}
+.claim-fact{
+  display:grid;grid-template-columns:6.75rem minmax(0,1fr);column-gap:14px;align-items:baseline;
+  padding:9px 0;border-top:1px solid var(--cl-border, var(--cl-border));
+}
+.claim-fact:first-child{border-top:0;padding-top:0}
+.claim-fact > dt,
+.claim-fact > dd{margin:0;font-size:13px;line-height:1.45}
+.claim-fact > dt{font-weight:700;color:var(--cl-faint, var(--cl-faint))}
+.claim-fact > dd{font-weight:600;color:var(--cl-muted, var(--cl-muted));min-width:0;overflow-wrap:anywhere}
+.claim-fact > dd b{color:var(--cl-text, var(--cl-text));font-weight:800}
+.claim-fact-note{display:block;font-size:12px;font-weight:600;color:var(--cl-faint, var(--cl-faint))}
+
+/* Role chips: wrap freely; a very long role name truncates inside its chip. */
+.claim-roles{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}
+.claim-role{
+  display:inline-flex;align-items:center;gap:6px;max-width:100%;
+  height:24px;padding:0 9px 0 8px;border-radius:99px;
+  border:1px solid var(--cl-border, var(--cl-border));
+  background:rgb(var(--cl-bright-rgb) / .03);
+  font-size:12.5px;font-weight:700;color:var(--cl-text, var(--cl-text));
+}
+.claim-role-dot{flex:none;width:9px;height:9px;border-radius:50%}
+.claim-role-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.claim-role-admin{flex:none;color:var(--cl-glow, var(--cl-glow-text))}
+
+.claim-grants-later{font-size:12.5px;font-weight:600;color:var(--cl-faint, var(--cl-faint))}
+
+/* The one quiet line after everything: no box, same left edge as the text. */
+.claim-footnote{
+  font-size:12.5px;line-height:1.5;font-weight:600;color:var(--cl-faint, var(--cl-faint));
+}
+.claim-footnote b{color:var(--cl-muted, var(--cl-muted));font-weight:800}
+
+/* Footer left: "Not yours?" + two quiet text actions. The hint slot clips by
+   default (it is built for a one-line status); here it must not, or the
+   links' focus rings would be cut off. */
+.claim-dlg .dlg-foot-hint{overflow:visible}
+.claim-notyours{display:inline-flex;align-items:center;gap:2px;min-width:0}
+.claim-notyours > span{margin-right:4px}
+.claim-notyours .dlg-foot-link{margin-left:0}
+.claim-notyours .dlg-foot-link:hover:not(:disabled){color:var(--cl-text, var(--cl-text));background:rgb(var(--cl-bright-rgb) / .06)}

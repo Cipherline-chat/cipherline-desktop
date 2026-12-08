@@ -47,6 +47,12 @@ axios.defaults.adapter = async (config: any) => {
     ]);
     if (url.startsWith('/auth/2fa/totp/status')) return reply(config, { enabled: false, backup_codes_remaining: 0 });
     if (url.startsWith('/auth/me')) return reply(config, { user_id: 'u-me', username: 'Dawson', discriminator: 4821, display_name: 'Dawson', bio: 'Building the quiet internet.' });
+    // Imported Discord messages (Activity & Style, owner 2026-12-07): linked, one claimed author with a long server name.
+    if (url === '/discord/link') return reply(config, { available: true, linked: true, auto_claim: true, verified_at: iso(3), moved_away_at: null });
+    if (url === '/discord/claims') return reply(config, { authors: [
+        { author_id: 'a1', server_id: 's1', server_name: 'Retro Club: the very long server name that has to wrap somewhere sensible', claimed: true, claim_source: 'auto', claimed_at: iso(2), message_count: 1287, imports: [], member: true, grants: null },
+        { author_id: 'a2', server_id: 's2', server_name: 'Pixel Pals', claimed: false, claim_source: null, claimed_at: null, message_count: 1, imports: [], member: true, grants: null },
+    ] });
     if (url.startsWith('/integrations/me')) return reply(config, { available: { steam_data: true, spotify_showcase: true }, spotify: [] });
     if (url.startsWith('/users/u-me/steam')) return reply(config, {
         steam_id: '76561197960287930', persona_name: 'dawson_k', avatar: null, stats_hidden: false,

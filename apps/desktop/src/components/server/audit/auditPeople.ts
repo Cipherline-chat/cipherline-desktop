@@ -4,6 +4,7 @@ import { useServerRoster } from '../../../hooks/useServerRoster';
 import { refreshRoster } from '../../../utils/serverRosterCache';
 import { getTopColoredRole, roleColorHexFromInt } from '../../../utils/roleColor';
 import type { AuditRow } from './auditModel';
+import { t } from '../../../i18n';
 
 /** People known to this server (from the cached roster): avatar and role-colour for names in the log. */
 export interface Person { id: string; name: string; avatar: string | null; color: string | null; roleName: string | null }
@@ -25,8 +26,8 @@ export function useAuditPeople(serverId: string, token: string | null) {
 }
 
 
-export const categoryLabel = (action: string) => AUDIT_CATEGORIES.find(c => c.id === auditCategoryOf(action))?.label ?? 'Server settings';
+export const categoryLabel = (action: string) => AUDIT_CATEGORIES.find(c => c.id === auditCategoryOf(action))?.label ?? t('Server settings');
 
 export const isFormerModerator = (e: AuditRow): boolean => !!e.actor_label && e.actor_label.startsWith(AUDIT_FORMER_MODERATOR_PREFIX);
-export const actorName = (e: AuditRow): string => e.actor_username || e.actor_label || 'Someone';
+export const actorName = (e: AuditRow): string => e.actor_username || e.actor_label || t('Someone');
 

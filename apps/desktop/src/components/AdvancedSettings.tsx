@@ -15,7 +15,7 @@ import { ClButton, ClToggle, ClModal, ClConfirm } from './cl';
 import { ClBanner } from './ClBanner';
 import { StagingPasswordForm } from './StagingPasswordForm';
 import { ReportProblemCard } from './diagnostics/ReportProblemCard';
-import { AiAssistantSettings } from './settings/AiAssistantSettings';
+import { CloudAiSettings } from './settings/CloudAiSettings';
 import { SettingsDisclosure } from './settings/SettingsDisclosure';
 import { VersionTapEgg } from './settings/VersionTapEgg';
 import { OptionCard } from './settings/OptionCard';
@@ -43,6 +43,7 @@ import {
 } from '../utils/manualUpdateCheck';
 import { formatClock } from '../utils/a11y/timeFormat';
 import { getAttentionDiagnostics, formatAttentionDiagnostics } from '../utils/attentionDiagnostics';
+import { t, tx } from '../i18n';
 
 /**
  * Settings → Advanced
@@ -181,25 +182,25 @@ export const AdvancedSettings: React.FC = () => {
                 <div className="flex items-center gap-3">
                     <span className="sd-tile"><FlaskConical size={16} /></span>
                     <div>
-                        <h3 style={{ margin: 0 }}>Update channel</h3>
-                        <p className="sd-sub" style={{ margin: 0 }}>Which release stream this client follows. Most people belong on Stable.</p>
+                        <h3 style={{ margin: 0 }}>{t('Update channel')}</h3>
+                        <p className="sd-sub" style={{ margin: 0 }}>{t('Which release stream this client follows. Most people belong on Stable.')}</p>
                     </div>
                 </div>
 
-                <div className="sd-opts mt-4" role="radiogroup" aria-label="Update channel">
+                <div className="sd-opts mt-4" role="radiogroup" aria-label={t('Update channel')}>
                     <OptionCard
                         active={channel === 'latest'}
                         disabled={saving}
                         onClick={() => change('latest')}
-                        title="Stable"
-                        description="Default. What real users see. Updated on every push to main."
+                        title={t('Stable')}
+                        description={t('Default. What real users see. Updated on every push to main.')}
                     />
                     <OptionCard
                         active={channel === 'staging'}
                         disabled={saving}
                         onClick={() => change('staging')}
-                        title="Staging"
-                        description="Pre-release builds from the staging branch. Opt in to test before shipping."
+                        title={t('Staging')}
+                        description={t('Pre-release builds from the staging branch. Opt in to test before shipping.')}
                     />
                 </div>
 
@@ -207,38 +208,31 @@ export const AdvancedSettings: React.FC = () => {
                     <div className="mt-4 flex items-start gap-2.5 px-3 py-2.5 rounded-xl" style={{ background: 'rgb(var(--cl-glow-rgb) / .08)', border: '1px solid rgb(var(--cl-glow-rgb) / .2)' }}>
                         <AlertTriangle size={14} className="shrink-0 mt-0.5" style={{ color: 'var(--cl-glow-text)' }} />
                         <p className="text-xs leading-relaxed" style={{ color: 'var(--cl-glow-text)' }}>
-                            You'll receive pre-release builds. To go back to stable updates,
-                            switch to <strong>Stable</strong> here — the next stable release
-                            will replace your staging build automatically.
-                        </p>
+                            {tx('You\'ll receive pre-release builds. To go back to stable updates, switch to <strong>Stable</strong> here — the next stable release will replace your staging build automatically.', undefined, { strong: (chunks) => <strong>{chunks}</strong> })}</p>
                     </div>
                 )}
 
                 {lock?.enforced && lock.unlocked && (
                     <div className="mt-3 flex items-center gap-2" style={{ fontSize: 12, color: 'var(--cl-faint)' }}>
                         <LockOpen size={13} className="shrink-0" />
-                        <span style={{ flex: 1 }}>Staging access unlocked on this device</span>
+                        <span style={{ flex: 1 }}>{t('Staging access unlocked on this device')}</span>
                         <ClButton variant="ghost" size="sm" disabled={relocking} onClick={() => setConfirmRelock(true)}>
-                            Lock again
-                        </ClButton>
+                            {t('Lock again')}</ClButton>
                     </div>
                 )}
             </div>
 
-            <ClModal open={promptOpen} onClose={() => setPromptOpen(false)} width={400} label="Unlock staging builds">
-                <h4>Unlock staging builds</h4>
+            <ClModal open={promptOpen} onClose={() => setPromptOpen(false)} width={400} label={t('Unlock staging builds')}>
+                <h4>{t('Unlock staging builds')}</h4>
                 <p>
-                    Staging builds are for testers. Enter the staging password to switch
-                    this device to Staging. It's remembered here, so the staging build
-                    won't ask again when it installs.
-                </p>
+                    {t('Staging builds are for testers. Enter the staging password to switch this device to Staging. It\'s remembered here, so the staging build won\'t ask again when it installs.')}</p>
                 {promptOpen && (
                     <StagingPasswordForm
                         onUnlocked={() => { void onPromptUnlocked(); }}
                         initialRetryAfterMs={lock?.retryAfterMs ?? 0}
                         submitLabel="Unlock"
                         secondary={
-                            <ClButton variant="ghost" onClick={() => setPromptOpen(false)}>Cancel</ClButton>
+                            <ClButton variant="ghost" onClick={() => setPromptOpen(false)}>{t('Cancel')}</ClButton>
                         }
                     />
                 )}
@@ -249,27 +243,27 @@ export const AdvancedSettings: React.FC = () => {
                 onClose={() => setConfirmRelock(false)}
                 onConfirm={() => { void relock(); }}
                 loading={relocking}
-                title="Lock staging access again?"
+                title={t('Lock staging access again?')}
                 message={
                     lock?.isStagingBuild
-                        ? 'This is a staging build, so it will lock right away and ask for the staging password. Your update channel goes back to Stable.'
+                        ? t('This is a staging build, so it will lock right away and ask for the staging password. Your update channel goes back to Stable.')
                         : channel === 'staging'
-                            ? 'This device will forget the staging password and switch back to the Stable channel.'
-                            : 'This device will forget the staging password. Switching to Staging will ask for it again.'
+                            ? t('This device will forget the staging password and switch back to the Stable channel.')
+                            : t('This device will forget the staging password. Switching to Staging will ask for it again.')
                 }
-                confirmLabel="Lock again"
+                confirmLabel={t('Lock again')}
             />
 
-            <AiAssistantSettings />
+            <CloudAiSettings />
 
             <ReportProblemCard />
 
             <div className="sd-card" data-labels="Build info">
-                <h3>This build</h3>
+                <h3>{t('This build')}</h3>
                 <div className="sd-row" style={{ borderTop: 'none' }}>
                     <div className="sd-rl">
-                        <b>App version</b>
-                        <span>Auto-updates in the background; installs on next quit.</span>
+                        <b>{t('App version')}</b>
+                        <span>{t('Auto-updates in the background; installs on next quit.')}</span>
                     </div>
                     <div className="sd-rc">
                         <BuildVersion />
@@ -284,8 +278,8 @@ export const AdvancedSettings: React.FC = () => {
                     report. */}
                 <div className="sd-row">
                     <div className="sd-rl">
-                        <b>Source commit</b>
-                        <span>The exact code this build was compiled from. Handy in bug reports.</span>
+                        <b>{t('Source commit')}</b>
+                        <span>{t('The exact code this build was compiled from. Handy in bug reports.')}</span>
                     </div>
                     <div className="sd-rc">
                         <BuildCommit />
@@ -302,8 +296,8 @@ export const AdvancedSettings: React.FC = () => {
             <SettingsDisclosure
                 id="advanced.troubleshooting"
                 variant="card"
-                title="Troubleshooting logs"
-                summary="Message delivery failures and app freezes recorded this session, ready to copy into a report."
+                title={t('Troubleshooting logs')}
+                summary={t('Message delivery failures and app freezes recorded this session, ready to copy into a report.')}
                 icon={<Stethoscope size={15} />}
                 labels={['Delivery diagnostics', 'Performance log']}
             >
@@ -315,17 +309,17 @@ export const AdvancedSettings: React.FC = () => {
 };
 
 const CAMERA_CODEC_OPTIONS: { value: CameraCodecPref; title: string; description: string }[] = [
-    { value: 'auto', title: 'Auto', description: 'Recommended. Your GPU’s hardware H.264 encoder when it has one (checked a few seconds in — if it is not really hardware, the camera switches to VP8), otherwise VP8.' },
-    { value: 'h264', title: 'H.264', description: 'Hardware-encoded on NVIDIA, AMD and Intel GPUs. Without a hardware encoder it runs in software.' },
-    { value: 'vp8', title: 'VP8', description: 'Software encoder. Uses more CPU at 1080p and 1440p.' },
-    { value: 'h265', title: 'H.265', description: 'Like Auto, but uses H.265 whenever everyone in the call can decode it — even with the switch below off. Needs a GPU that encodes H.265.' },
+    { value: 'auto', get title() { return t('Auto'); }, get description() { return t('Recommended. Your GPU’s hardware H.264 encoder when it has one (checked a few seconds in — if it is not really hardware, the camera switches to VP8), otherwise VP8.'); } },
+    { value: 'h264', title: 'H.264', get description() { return t('Hardware-encoded on NVIDIA, AMD and Intel GPUs. Without a hardware encoder it runs in software.'); } },
+    { value: 'vp8', title: 'VP8', get description() { return t('Software encoder. Uses more CPU at 1080p and 1440p.'); } },
+    { value: 'h265', title: 'H.265', get description() { return t('Like Auto, but uses H.265 whenever everyone in the call can decode it — even with the switch below off. Needs a GPU that encodes H.265.'); } },
 ];
 
 const CODEC_OPTIONS: { value: ScreenShareCodecPref; title: string; description: string }[] = [
-    { value: 'auto', title: 'Auto', description: 'Recommended. Uses your GPU’s hardware encoder when it has one (H.264 on almost every GPU — High profile on NVIDIA), otherwise the cheapest software encoder.' },
-    { value: 'h264', title: 'H.264', description: 'Hardware-encoded on NVIDIA, AMD and Intel GPUs (in the profile your GPU encodes). Needs more bandwidth for the same picture.' },
-    { value: 'vp9', title: 'VP9', description: 'Best picture per bit, but only Intel GPUs encode it in hardware — elsewhere it is software and CPU-heavy.' },
-    { value: 'vp8', title: 'VP8', description: 'Software encoder that keeps up best without a GPU encoder.' },
+    { value: 'auto', get title() { return t('Auto'); }, get description() { return t('Recommended. Uses your GPU’s hardware encoder when it has one (H.264 on almost every GPU — High profile on NVIDIA), otherwise the cheapest software encoder.'); } },
+    { value: 'h264', title: 'H.264', get description() { return t('Hardware-encoded on NVIDIA, AMD and Intel GPUs (in the profile your GPU encodes). Needs more bandwidth for the same picture.'); } },
+    { value: 'vp9', title: 'VP9', get description() { return t('Best picture per bit, but only Intel GPUs encode it in hardware — elsewhere it is software and CPU-heavy.'); } },
+    { value: 'vp8', title: 'VP8', get description() { return t('Software encoder that keeps up best without a GPU encoder.'); } },
 ];
 
 /**
@@ -347,25 +341,24 @@ const NvidiaVaapiRow: React.FC<{ ready: boolean }> = ({ ready }) => {
         void requestNvidiaVaapiInstall().then(r => { setBusy(false); setOutcome(r.outcome); setStatus(r.status); });
     };
     const line = outcome ? nvidiaVaapiOutcomeText(outcome, status)
-        : status.state === 'none' ? 'Installed and in use this session.'
-        : status.state === 'install' ? 'Not installed. Hardware decoding on your NVIDIA card needs it.'
+        : status.state === 'none' ? t('Installed and in use this session.')
+        : status.state === 'install' ? t('Not installed. Hardware decoding on your NVIDIA card needs it.')
         : status.state === 'modeset' ? (status.modesetNote ?? '')
-        : 'Installed. Restart Cipherline to use it.';
+        : t('Installed. Restart Cipherline to use it.');
     const showCommand = status.state === 'install';
     return (
         <div className="sd-row" data-testid="nvidia-vaapi-row">
             <div className="sd-rl">
-                <b>NVIDIA video driver</b>
+                <b>{t('NVIDIA video driver')}</b>
                 <span>
                     {line}
                     {showCommand && <> <code className="sd-mono">{status.command}</code></>}
                     {status.state === 'install' && status.modesetNote && <> {status.modesetNote}</>}
-                    {' '}A restart of Cipherline is needed after installing, and a reboot after changing the kernel setting.
-                </span>
+                    {' '}{t('A restart of Cipherline is needed after installing, and a reboot after changing the kernel setting.')}</span>
             </div>
             <div className="sd-rc">
                 {status.state === 'install' && status.canInstall && (
-                    <ClButton variant="primary" size="sm" loading={busy} onClick={install}>Install</ClButton>
+                    <ClButton variant="primary" size="sm" loading={busy} onClick={install}>{t('Install')}</ClButton>
                 )}
             </div>
         </div>
@@ -392,23 +385,22 @@ const VideoEncodeDriverRow: React.FC = () => {
     };
     const who = status.vendor === 'amd' ? 'AMD' : 'Intel';
     const line = outcome ? videoEncodeDriverOutcomeText(outcome, status)
-        : status.state === 'install' ? `Not installed. Hardware encoding of screen shares on your ${who} graphics needs it.`
-        : 'Installed. Restart Cipherline to use it.';
+        : status.state === 'install' ? t('Not installed. Hardware encoding of screen shares on your {who} graphics needs it.', { who })
+        : t('Installed. Restart Cipherline to use it.');
     const showCommand = status.state === 'install' && outcome !== 'installed';
     return (
         <div className="sd-row" data-testid="video-encode-driver-row">
             <div className="sd-rl">
-                <b>{who} video encoder driver</b>
+                <b>{t('{who} video encoder driver', { who })}</b>
                 <span>
                     {line}
                     {showCommand && status.repoHint && outcome !== 'not_found' && <> {status.repoHint}</>}
                     {showCommand && <> <code className="sd-mono">{status.command}</code></>}
-                    {' '}A restart of Cipherline is needed after installing.
-                </span>
+                    {' '}{t('A restart of Cipherline is needed after installing.')}</span>
             </div>
             <div className="sd-rc">
                 {status.state === 'install' && status.canInstall && outcome !== 'installed' && (
-                    <ClButton variant="primary" size="sm" loading={busy} onClick={install}>Install</ClButton>
+                    <ClButton variant="primary" size="sm" loading={busy} onClick={install}>{t('Install')}</ClButton>
                 )}
             </div>
         </div>
@@ -434,19 +426,17 @@ const StreamDiagnosticsCard: React.FC = () => {
         <SettingsDisclosure
             id="advanced.stream"
             variant="card"
-            title="Screen share & stream stats"
-            summary="For testing call video quality on this device: encoders, H.265 and a live stats overlay. Not included in backups."
+            title={t('Screen share & stream stats')}
+            summary={t('For testing call video quality on this device: encoders, H.265 and a live stats overlay. Not included in backups.')}
             icon={<MonitorUp size={15} />}
             labels={['Show stream stats', 'Screen share encoder', 'Camera encoder', 'Hardware screen share']}
         >
             <div className="sd-row">
 
                 <div className="sd-rl">
-                    <b>Show stream stats</b>
+                    <b>{t('Show stream stats')}</b>
                     <span>
-                        Live overlay on focused and grid video: capture, encode and decode frame rate and
-                        resolution, encoder (hardware or software), bitrate, and what is limiting quality.
-                    </span>
+                        {t('Live overlay on focused and grid video: capture, encode and decode frame rate and resolution, encoder (hardware or software), bitrate, and what is limiting quality.')}</span>
                 </div>
                 <div className="sd-rc">
                     <ClToggle checked={hud} onChange={setStreamStatsHudEnabled} />
@@ -455,11 +445,11 @@ const StreamDiagnosticsCard: React.FC = () => {
 
             <div className="sd-row">
                 <div className="sd-rl">
-                    <b>Screen share encoder</b>
-                    <span>Applies to the next screen share you start.</span>
+                    <b>{t('Screen share encoder')}</b>
+                    <span>{t('Applies to the next screen share you start.')}</span>
                 </div>
             </div>
-            <div className="sd-opts mt-2" role="radiogroup" aria-label="Screen share encoder">
+            <div className="sd-opts mt-2" role="radiogroup" aria-label={t('Screen share encoder')}>
                 {CODEC_OPTIONS.map(o => (
                     <OptionCard
                         key={o.value}
@@ -474,45 +464,42 @@ const StreamDiagnosticsCard: React.FC = () => {
 
             <div className="sd-row">
                 <div className="sd-rl">
-                    <b>Allow H.265 when everyone supports it</b>
-                    <span>About a quarter less data for the same picture. Used only when your GPU encodes H.265 and every person in the call can decode it — otherwise H.264/VP8, switching back automatically.</span>
+                    <b>{t('Allow H.265 when everyone supports it')}</b>
+                    <span>{t('About a quarter less data for the same picture. Used only when your GPU encodes H.265 and every person in the call can decode it — otherwise H.264/VP8, switching back automatically.')}</span>
                 </div>
                 <ClToggle checked={allowHevc} onChange={setAllowHevc} />
             </div>
             <div className="sd-row">
                 <div className="sd-rl">
-                    <b>Lighter copy for viewers (saves bandwidth)</b>
-                    <span>Also send a 720p copy of your screen share, for viewers watching it small or on a slower connection (so their picture keeps moving instead of freezing). For a 60 fps or 1440p share it runs from the first viewer, otherwise from 2. Only with a hardware encoder, and it switches itself off for the rest of the share if it costs your game anything. On by default.</span>
+                    <b>{t('Lighter copy for viewers (saves bandwidth)')}</b>
+                    <span>{t('Also send a 720p copy of your screen share, for viewers watching it small or on a slower connection (so their picture keeps moving instead of freezing). For a 60 fps or 1440p share it runs from the first viewer, otherwise from 2. Only with a hardware encoder, and it switches itself off for the rest of the share if it costs your game anything. On by default.')}</span>
                 </div>
                 <ClToggle checked={shareLow} onChange={setShareLowLayerEnabled} />
             </div>
             <div className="sd-row">
                 <div className="sd-rl">
-                    <b>Phone-compatible keyframes (H.264)</b>
-                    <span>Re-encrypts the occasional H.264 keyframe so phones (and other WebRTC receivers) can read it instead of dropping it. Turn it off only if a call's video misbehaves; takes effect on your next call. On by default.</span>
+                    <b>{t('Phone-compatible keyframes (H.264)')}</b>
+                    <span>{t('Re-encrypts the occasional H.264 keyframe so phones (and other WebRTC receivers) can read it instead of dropping it. Turn it off only if a call\'s video misbehaves; takes effect on your next call. On by default.')}</span>
                 </div>
                 <ClToggle checked={idrPpsRetry} onChange={setE2eeIdrPpsRetryEnabled} />
             </div>
             {nativeHwAvailable && (
                 <div className="sd-row">
                     <div className="sd-rl">
-                        <b>Hardware screen share (Linux)</b>
+                        <b>{t('Hardware screen share (Linux)')}</b>
                         <span>
-                            Encodes your screen on your graphics card (NVIDIA, AMD or Intel) instead of in software, for smooth high frame rates.
-                            On by default. If this computer has no graphics card that can do it, or anything goes wrong, Cipherline uses the normal
-                            screen share instead. Still end-to-end encrypted. Applies to the next screen share you start.
-                        </span>
+                            {t('Encodes your screen on your graphics card (NVIDIA, AMD or Intel) instead of in software, for smooth high frame rates. On by default. If this computer has no graphics card that can do it, or anything goes wrong, Cipherline uses the normal screen share instead. Still end-to-end encrypted. Applies to the next screen share you start.')}</span>
                     </div>
                     <ClToggle checked={nativeHw} onChange={setNativeShareEnabled} />
                 </div>
             )}
             <div className="sd-row">
                 <div className="sd-rl">
-                    <b>Camera encoder</b>
-                    <span>Applies the next time you turn your camera on.</span>
+                    <b>{t('Camera encoder')}</b>
+                    <span>{t('Applies the next time you turn your camera on.')}</span>
                 </div>
             </div>
-            <div className="sd-opts mt-2" role="radiogroup" aria-label="Camera encoder">
+            <div className="sd-opts mt-2" role="radiogroup" aria-label={t('Camera encoder')}>
                 {CAMERA_CODEC_OPTIONS.map(o => (
                     <OptionCard
                         key={o.value}
@@ -531,9 +518,9 @@ const StreamDiagnosticsCard: React.FC = () => {
 };
 
 const CAPTURER_OPTIONS: { value: ScreenCapturerChoice; title: string; description: string }[] = [
-    { value: 'auto', title: 'Automatic', description: 'Recommended. On Windows 11 24H2 and newer, Desktop Duplication for screen shares (the fastest grab: around 90 fps at 1440p on a gaming PC), with the share picker listing your screens and windows in a separate background process so it never touches Desktop Duplication. Uses Windows Graphics Capture instead on hybrid-GPU laptops, on the first launch, or if that background process cannot start. Older Windows keeps its own default.' },
-    { value: 'dxgi', title: 'DXGI (Desktop Duplication)', description: 'Always Desktop Duplication for screen shares: the highest frame rates for games. The picker lists sources in a separate background process. Window shares use Windows Graphics Capture either way, so share the whole screen for high frame rates.' },
-    { value: 'wgc', title: 'Windows Graphics Capture', description: 'Desktop Duplication switched off entirely. Screen shares top out around 50 fps at 1440p, because each frame takes Windows Graphics Capture about 10 ms to hand over. Pick this if screens flicker or go black when you start a share.' },
+    { value: 'auto', get title() { return t('Automatic'); }, get description() { return t('Recommended. On Windows 11 24H2 and newer, Desktop Duplication for screen shares (the fastest grab: around 90 fps at 1440p on a gaming PC), with the share picker listing your screens and windows in a separate background process so it never touches Desktop Duplication. Uses Windows Graphics Capture instead on hybrid-GPU laptops, on the first launch, or if that background process cannot start. Older Windows keeps its own default.'); } },
+    { value: 'dxgi', get title() { return t('DXGI (Desktop Duplication)'); }, get description() { return t('Always Desktop Duplication for screen shares: the highest frame rates for games. The picker lists sources in a separate background process. Window shares use Windows Graphics Capture either way, so share the whole screen for high frame rates.'); } },
+    { value: 'wgc', get title() { return t('Windows Graphics Capture'); }, get description() { return t('Desktop Duplication switched off entirely. Screen shares top out around 50 fps at 1440p, because each frame takes Windows Graphics Capture about 10 ms to hand over. Pick this if screens flicker or go black when you start a share.'); } },
 ];
 
 const mib = (bytes: number | null): string => (bytes ? `${Math.round(bytes / (1024 * 1024))} MB` : 'a few MB');
@@ -573,7 +560,7 @@ const CaptureStartupSettings: React.FC = () => {
             if (next) setState(next);
         } catch (err) {
             console.warn('[AdvancedSettings] setStartupFlags failed:', err);
-            setError('Could not save this setting.');
+            setError(t('Could not save this setting.'));
         } finally {
             setSaving(false);
         }
@@ -582,7 +569,7 @@ const CaptureStartupSettings: React.FC = () => {
     const restart = async () => {
         const api = window.electronAPI;
         if (!api?.relaunchApp) {
-            setError('Restart isn’t available in this build — quit and reopen Cipherline.');
+            setError(t('Restart isn’t available in this build — quit and reopen Cipherline.'));
             return;
         }
         setRestarting(true);
@@ -592,7 +579,7 @@ const CaptureStartupSettings: React.FC = () => {
         } catch (err) {
             console.warn('[AdvancedSettings] relaunchApp failed:', err);
             setRestarting(false);
-            setError('Could not restart automatically — quit and reopen Cipherline.');
+            setError(t('Could not restart automatically — quit and reopen Cipherline.'));
         }
     };
 
@@ -605,16 +592,15 @@ const CaptureStartupSettings: React.FC = () => {
                 <>
                     <div className="sd-row">
                         <div className="sd-rl">
-                            <b>Screen capture method</b>
+                            <b>{t('Screen capture method')}</b>
                             <span>
-                                How Windows hands your screen to Cipherline when you share it. Takes effect after a restart.
-                                {state.envOverride.screenCapturer && (
-                                    <> This launch is using <code className="sd-mono">CIPHERLINE_SCREEN_CAPTURER={state.active.screenCapturer}</code>, which overrides this setting.</>
+                                {t('How Windows hands your screen to Cipherline when you share it. Takes effect after a restart.')}{state.envOverride.screenCapturer && (
+                                    <> {' '}{t('This launch is using')}{' '}<code className="sd-mono">CIPHERLINE_SCREEN_CAPTURER={state.active.screenCapturer}</code>{t(', which overrides this setting.')}</>
                                 )}
                             </span>
                         </div>
                     </div>
-                    <div className="sd-opts mt-2" role="radiogroup" aria-label="Screen capture method">
+                    <div className="sd-opts mt-2" role="radiogroup" aria-label={t('Screen capture method')}>
                         {CAPTURER_OPTIONS.map(o => (
                             <OptionCard
                                 key={o.value}
@@ -631,14 +617,10 @@ const CaptureStartupSettings: React.FC = () => {
 
             <div className="sd-row">
                 <div className="sd-rl">
-                    <b>Capture timing log (for troubleshooting)</b>
+                    <b>{t('Capture timing log (for troubleshooting)')}</b>
                     <span>
-                        Records how long each screen-capture frame takes, for the stream-stats overlay’s grab row.
-                        Frame timings and sizes only — nothing you share, say or type. Kept in Cipherline’s app data folder
-                        {state.captureLogPath && <> (<code className="sd-mono" style={{ wordBreak: 'break-all' }}>{state.captureLogPath}</code>)</>},
-                        capped at {mib(state.captureLogMaxBytes)}, and deleted when this is off. Takes effect after a restart.
-                        {state.envOverride.captureLog && (
-                            <> This launch is using <code className="sd-mono">CIPHERLINE_CAPTURE_LOG</code>, which overrides this setting.</>
+                        {t('Records how long each screen-capture frame takes, for the stream-stats overlay’s grab row. Frame timings and sizes only — nothing you share, say or type. Kept in Cipherline’s app data folder')}{state.captureLogPath && <> (<code className="sd-mono" style={{ wordBreak: 'break-all' }}>{state.captureLogPath}</code>)</>}{t(', capped at {captureLogMaxBytes}, and deleted when this is off. Takes effect after a restart.', { captureLogMaxBytes: mib(state.captureLogMaxBytes) })}{state.envOverride.captureLog && (
+                            <> {' '}{t('This launch is using')}{' '}<code className="sd-mono">CIPHERLINE_CAPTURE_LOG</code>{t(', which overrides this setting.')}</>
                         )}
                     </span>
                 </div>
@@ -647,7 +629,7 @@ const CaptureStartupSettings: React.FC = () => {
                         checked={state.saved.captureLog}
                         disabled={saving}
                         onChange={v => { void save({ captureLog: v }); }}
-                        aria-label="Capture timing log"
+                        aria-label={t('Capture timing log')}
                     />
                 </div>
             </div>
@@ -655,15 +637,11 @@ const CaptureStartupSettings: React.FC = () => {
             {state.platform === 'linux' && state.linuxHwEncode && (
                 <div className="sd-row">
                     <div className="sd-rl">
-                        <b>Hardware video encoding</b>
+                        <b>{t('Hardware video encoding')}</b>
                         <span>
-                            Lets your graphics card encode screen shares and camera video (VA-API) where this computer supports it, which is
-                            much lighter on the CPU. Where it doesn’t, Cipherline encodes on the CPU exactly as before. If the hardware encoder
-                            fails on this computer, Cipherline switches to the CPU for the rest of the session and, after repeated failures,
-                            stays on the CPU. Takes effect after a restart.
-                            {' '}{linuxHwEncodeStatusLine(state)}
+                            {t('Lets your graphics card encode screen shares and camera video (VA-API) where this computer supports it, which is much lighter on the CPU. Where it doesn’t, Cipherline encodes on the CPU exactly as before. If the hardware encoder fails on this computer, Cipherline switches to the CPU for the rest of the session and, after repeated failures, stays on the CPU. Takes effect after a restart. {state}', { state: linuxHwEncodeStatusLine(state) })}
                             {state.envOverride.linuxHwEncode && (
-                                <> This launch is using <code className="sd-mono">CIPHERLINE_LINUX_HW_ENCODE</code>, which overrides this setting.</>
+                                <> {' '}{t('This launch is using')}{' '}<code className="sd-mono">CIPHERLINE_LINUX_HW_ENCODE</code>{t(', which overrides this setting.')}</>
                             )}
                         </span>
                     </div>
@@ -672,7 +650,7 @@ const CaptureStartupSettings: React.FC = () => {
                             checked={state.saved.linuxHwEncode && (!state.linuxHwEncode.lockedOut || state.linuxHwEncode.lockoutCleared)}
                             disabled={saving}
                             onChange={v => { void save({ linuxHwEncode: v }); }}
-                            aria-label="Hardware video encoding"
+                            aria-label={t('Hardware video encoding')}
                         />
                     </div>
                 </div>
@@ -681,17 +659,14 @@ const CaptureStartupSettings: React.FC = () => {
             {state.platform === 'linux' && state.linuxHwDecode && (
                 <div className="sd-row">
                     <div className="sd-rl">
-                        <b>Hardware video decoding</b>
+                        <b>{t('Hardware video decoding')}</b>
                         <span>
-                            Lets your graphics card decode other people’s screen shares and cameras (VA-API), which keeps the CPU free and
-                            the picture smooth when many videos are on screen. Where this computer can’t, Cipherline decodes on the CPU as
-                            before. If the graphics process crashes repeatedly, it switches itself off. Takes effect after a restart.
-                            {' '}{linuxHwDecodeStatusLine(state)}
+                            {t('Lets your graphics card decode other people’s screen shares and cameras (VA-API), which keeps the CPU free and the picture smooth when many videos are on screen. Where this computer can’t, Cipherline decodes on the CPU as before. If the graphics process crashes repeatedly, it switches itself off. Takes effect after a restart. {state}', { state: linuxHwDecodeStatusLine(state) })}
                             {state.linuxHwDecode.hint?.install && (
                                 <> <code className="sd-mono">{state.linuxHwDecode.hint.install}</code></>
                             )}
                             {state.envOverride.linuxHwDecode && (
-                                <> This launch is using <code className="sd-mono">CIPHERLINE_LINUX_HW_DECODE</code>, which overrides this setting.</>
+                                <> {' '}{t('This launch is using')}{' '}<code className="sd-mono">CIPHERLINE_LINUX_HW_DECODE</code>{t(', which overrides this setting.')}</>
                             )}
                         </span>
                     </div>
@@ -700,7 +675,7 @@ const CaptureStartupSettings: React.FC = () => {
                             checked={state.saved.linuxHwDecode && (!state.linuxHwDecode.lockedOut || state.linuxHwDecode.lockoutCleared)}
                             disabled={saving}
                             onChange={v => { void save({ linuxHwDecode: v }); }}
-                            aria-label="Hardware video decoding"
+                            aria-label={t('Hardware video decoding')}
                         />
                     </div>
                 </div>
@@ -718,8 +693,8 @@ const CaptureStartupSettings: React.FC = () => {
                         inline
                         tone="warning"
                         icon={<RefreshCw size={15} />}
-                        title="Restart Cipherline to apply."
-                        actions={[{ key: 'restart', label: 'Restart', variant: 'primary', loading: restarting, disabled: restarting, onClick: restart }]}
+                        title={t('Restart Cipherline to apply.')}
+                        actions={[{ key: 'restart', label: t('Restart'), variant: 'primary', loading: restarting, disabled: restarting, onClick: restart }]}
                     />
                 </div>
             )}
@@ -822,11 +797,9 @@ const CheckForUpdatesRow: React.FC = () => {
     return (
         <div className="sd-row">
             <div className="sd-rl">
-                <b>Check for updates</b>
+                <b>{t('Check for updates')}</b>
                 <span>
-                    Cipherline checks on its own at startup and every few hours. Ask now if you're
-                    waiting on a specific fix.
-                </span>
+                    {t('Cipherline checks on its own at startup and every few hours. Ask now if you\'re waiting on a specific fix.')}</span>
                 {/* Always mounted so the live region exists before it changes —
                     a region created at the same moment as its content is
                     unreliably announced. */}
@@ -882,7 +855,7 @@ const CopyChip: React.FC<{ text: string; shown: string; title: string; enabled?:
         <button
             type="button"
             onClick={copy}
-            title={enabled ? title : 'This build was compiled without source-control info'}
+            title={enabled ? title : t('This build was compiled without source-control info')}
             aria-label={enabled ? title : undefined}
             className="sd-mono"
             style={{
@@ -897,10 +870,10 @@ const CopyChip: React.FC<{ text: string; shown: string; title: string; enabled?:
                 gap: 6,
             }}
         >
-            {state === 'copied' ? 'Copied' : state === 'failed' ? 'Copy failed' : shown}
+            {state === 'copied' ? t('Copied') : state === 'failed' ? t('Copy failed') : shown}
             {enabled && state === 'idle' && <Copy size={12} aria-hidden />}
             <span role="status" aria-live="polite" className="sr-only">
-                {state === 'copied' ? 'Copied to clipboard' : state === 'failed' ? 'Could not copy' : ''}
+                {state === 'copied' ? t('Copied to clipboard') : state === 'failed' ? t('Could not copy') : ''}
             </span>
         </button>
     );
@@ -915,7 +888,7 @@ const CopyChip: React.FC<{ text: string; shown: string; title: string; enabled?:
  * this is meant to end.
  */
 const BuildCommit: React.FC = () => (
-    <CopyChip text={BUILD_COMMIT} shown={BUILD_COMMIT} title="Copy commit" enabled={BUILD_COMMIT !== 'unknown'} />
+    <CopyChip text={BUILD_COMMIT} shown={BUILD_COMMIT} title={t('Copy commit')} enabled={BUILD_COMMIT !== 'unknown'} />
 );
 
 /** Read-only: how this PC is currently deciding whether the phone gets notified. Local only. */
@@ -930,8 +903,8 @@ const AttentionDiagnosticsRow: React.FC = () => {
     return (
         <div className="sd-row">
             <div className="sd-rl">
-                <b>Phone notifications</b>
-                <span>If “Idle for” never climbs while you are away from the PC, something is resetting its idle clock. Nothing here leaves this device.</span>
+                <b>{t('Phone notifications')}</b>
+                <span>{t('If “Idle for” never climbs while you are away from the PC, something is resetting its idle clock. Nothing here leaves this device.')}</span>
             </div>
             <div className="sd-rc">
                 <span className="mono" style={{ fontSize: 12 }} aria-live="off" data-testid="attention-diagnostics">{line}</span>
@@ -946,8 +919,8 @@ const WhatsNewRow: React.FC = () => {
     return (
         <div className="sd-row">
             <div className="sd-rl">
-                <b>What’s new</b>
-                <span>{has ? `The notes for v${APP_VERSION}, the ones shown after an update.` : `There are no notes for v${APP_VERSION}.`}</span>
+                <b>{t('What’s new')}</b>
+                <span>{(has ? t('The notes for v{APP_VERSION}, the ones shown after an update.', { APP_VERSION }) : t('There are no notes for v{APP_VERSION}.', { APP_VERSION }))}</span>
             </div>
             <div className="sd-rc">
                 <ClButton
@@ -956,8 +929,7 @@ const WhatsNewRow: React.FC = () => {
                     disabled={!has}
                     onClick={() => window.dispatchEvent(new CustomEvent(OPEN_WHATS_NEW_EVENT, { detail: { version: APP_VERSION } }))}
                 >
-                    Show
-                </ClButton>
+                    {t('Show')}</ClButton>
             </div>
         </div>
     );
@@ -966,7 +938,7 @@ const WhatsNewRow: React.FC = () => {
 /** The app version, click-to-copy as "Cipherline v1.0.22 (88a0183)": what a bug report wants. */
 const BuildVersion: React.FC = () => (
     <VersionTapEgg>
-        <CopyChip text={buildVersionText(APP_VERSION, BUILD_COMMIT)} shown={`v${APP_VERSION}`} title="Copy version" />
+        <CopyChip text={buildVersionText(APP_VERSION, BUILD_COMMIT)} shown={`v${APP_VERSION}`} title={t('Copy version')} />
     </VersionTapEgg>
 );
 
@@ -1005,15 +977,14 @@ const DeliveryDiagnosticsCard: React.FC = () => {
             <div className="flex items-center gap-3">
                 <span className="sd-tile"><ClipboardList size={16} /></span>
                 <div>
-                    <h3 style={{ margin: 0 }}>Delivery diagnostics</h3>
+                    <h3 style={{ margin: 0 }}>{t('Delivery diagnostics')}</h3>
                     <p className="sd-sub" style={{ margin: 0 }}>
-                        Message and channel-key delivery failures recorded this session. Not saved to disk.
-                    </p>
+                        {t('Message and channel-key delivery failures recorded this session. Not saved to disk.')}</p>
                 </div>
             </div>
 
             {total === 0 ? (
-                <p className="sd-sub mt-4" style={{ margin: 0 }}>No delivery failures recorded this session.</p>
+                <p className="sd-sub mt-4" style={{ margin: 0 }}>{t('No delivery failures recorded this session.')}</p>
             ) : (
                 <div className="mt-4 flex flex-col gap-1.5">
                     {Object.entries(summary).sort((a, b) => b[1] - a[1]).map(([key, n]) => (
@@ -1027,10 +998,10 @@ const DeliveryDiagnosticsCard: React.FC = () => {
 
             <div className="flex gap-2 mt-4">
                 <button type="button" className="sd-opt" style={{ flex: 1, cursor: total === 0 ? 'default' : 'pointer' }} disabled={total === 0} onClick={copy}>
-                    <span className="sd-opt-head"><Copy size={13} /><b>{copied ? 'Copied' : 'Copy report'}</b></span>
+                    <span className="sd-opt-head"><Copy size={13} /><b>{(copied ? t('Copied') : t('Copy report'))}</b></span>
                 </button>
                 <button type="button" className="sd-opt" style={{ flex: 1, cursor: total === 0 ? 'default' : 'pointer' }} disabled={total === 0} onClick={() => { clearDiagnostics(); setSummary({}); }}>
-                    <span className="sd-opt-head"><Trash2 size={13} /><b>Clear</b></span>
+                    <span className="sd-opt-head"><Trash2 size={13} /><b>{t('Clear')}</b></span>
                 </button>
             </div>
         </div>
@@ -1096,29 +1067,25 @@ const PerformanceLogCard: React.FC = () => {
             <div className="flex items-center gap-3">
                 <span className="sd-tile"><Activity size={16} /></span>
                 <div>
-                    <h3 style={{ margin: 0 }}>Performance log</h3>
+                    <h3 style={{ margin: 0 }}>{t('Performance log')}</h3>
                     <p className="sd-sub" style={{ margin: 0 }}>
-                        Every time the app stopped responding for {LONG_TASK_MS} ms or more this session, and what it was doing.
-                        Times and phase names only — no messages or names. Not saved to disk.
-                    </p>
+                        {t('Every time the app stopped responding for {LONG_TASK_MS} ms or more this session, and what it was doing. Times and phase names only — no messages or names. Not saved to disk.', { LONG_TASK_MS })}</p>
                 </div>
             </div>
 
             {rows.length === 0 ? (
-                <p className="sd-sub mt-4" style={{ margin: 0 }}>No freezes recorded this session.</p>
+                <p className="sd-sub mt-4" style={{ margin: 0 }}>{t('No freezes recorded this session.')}</p>
             ) : (
                 <div className="mt-4 flex flex-col gap-1.5" style={{ maxHeight: 220, overflowY: 'auto' }}>
                     <p className="sd-sub" style={{ margin: 0 }}>
-                        {stalls.length === 0 ? 'No freezes recorded' : `${stalls.length} freezes, longest ${worst} ms`}
-                        {rows.length > stalls.length ? `, plus ${rows.length - stalls.length} window, power and resource rows` : ''}. Newest first.
-                    </p>
+                        {(stalls.length === 0 ? (rows.length > stalls.length ? t('No freezes recorded, plus {value} window, power and resource rows. Newest first.', { value: rows.length - stalls.length }) : t('No freezes recorded. Newest first.')) : (rows.length > stalls.length ? t('{count} freezes, longest {worst} ms, plus {value} window, power and resource rows. Newest first.', { value: rows.length - stalls.length, count: stalls.length, worst }) : t('{count} freezes, longest {worst} ms. Newest first.', { count: stalls.length, worst })))}</p>
                     {rows.slice(0, 60).map((r, i) => (
                         <div key={`${r.at}-${r.source}-${i}`} className="sd-row" style={{ borderTop: 'none', padding: '2px 0', gap: 10, opacity: isStall(r) ? 1 : 0.75 }}>
                             <span className="sd-mono" style={{ fontSize: 12, color: 'var(--cl-muted)', flex: 'none' }}>
                                 {formatClock(new Date(r.at), undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' })} {rowLabel(r)}
                             </span>
                             <span className="sd-mono" style={{ fontSize: 12, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.activity}>{r.activity}</span>
-                            {(isStall(r) || r.ms > 0) && <span className="sd-mono" style={{ fontSize: 12, flex: 'none' }}>{r.ms} ms</span>}
+                            {(isStall(r) || r.ms > 0) && <span className="sd-mono" style={{ fontSize: 12, flex: 'none' }}>{t('{ms} ms', { ms: r.ms })}</span>}
                         </div>
                     ))}
                 </div>
@@ -1127,18 +1094,18 @@ const PerformanceLogCard: React.FC = () => {
             {captureApi && (
                 <div className="flex gap-2 mt-4">
                     <button type="button" className="sd-opt" style={{ flex: 1, cursor: captureLeft > 0 ? 'default' : 'pointer' }} disabled={captureLeft > 0} onClick={startCapture}>
-                        <span className="sd-opt-head"><Activity size={13} /><b>{captureLeft > 0 ? `Capturing… ${captureLeft} s` : 'Run a 60-second freeze capture'}</b></span>
-                        <p>Start it, then do whatever freezes (restore the window, open a channel). Copy the log when it finishes.</p>
+                        <span className="sd-opt-head"><Activity size={13} /><b>{(captureLeft > 0 ? t('Capturing… {captureLeft} s', { captureLeft }) : t('Run a 60-second freeze capture'))}</b></span>
+                        <p>{t('Start it, then do whatever freezes (restore the window, open a channel). Copy the log when it finishes.')}</p>
                     </button>
                 </div>
             )}
 
             <div className="flex gap-2 mt-4">
                 <button type="button" className="sd-opt" style={{ flex: 1, cursor: rows.length === 0 ? 'default' : 'pointer' }} disabled={rows.length === 0} onClick={copy}>
-                    <span className="sd-opt-head"><Copy size={13} /><b>{copied ? 'Copied' : 'Copy log'}</b></span>
+                    <span className="sd-opt-head"><Copy size={13} /><b>{(copied ? t('Copied') : t('Copy log'))}</b></span>
                 </button>
                 <button type="button" className="sd-opt" style={{ flex: 1, cursor: rows.length === 0 ? 'default' : 'pointer' }} disabled={rows.length === 0} onClick={() => { void clearFreezeLog().then(() => setRows([])); }}>
-                    <span className="sd-opt-head"><Trash2 size={13} /><b>Clear</b></span>
+                    <span className="sd-opt-head"><Trash2 size={13} /><b>{t('Clear')}</b></span>
                 </button>
             </div>
         </div>

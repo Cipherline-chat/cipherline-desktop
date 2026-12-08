@@ -27,6 +27,7 @@ import {
     showMacPickerBypassNote,
     type ScreenCaptureAccess,
 } from '../utils/screenCapturePermission';
+import * as i18n from '../i18n';
 
 export interface ScreenShareOptions {
     sourceId: string;
@@ -92,7 +93,7 @@ type Source = { id: string; name: string; thumbnailDataUrl: string };
 type Preset = PresetKey | null;
 
 const RESOLUTION_LABELS: Record<ScreenShareOptions['resolution'], string> = {
-    source: 'Source (Native)',
+    get source() { return i18n.t('Source (Native)'); },
     '1440p': '2560×1440',
     '1080p': '1920×1080',
     '720p':  '1280×720',
@@ -272,34 +273,28 @@ const MacScreenPermissionNotice = ({
             <ShieldAlert className="w-5 h-5 text-amber-400" />
         </div>
         <p className="text-cl-text text-sm font-semibold m-0 text-center">
-            {mode === 'relaunch'
-                ? 'Reopen Cipherline to finish enabling screen sharing'
-                : 'macOS needs permission to share your screen'}
+            {(mode === 'relaunch' ? i18n.t('Reopen Cipherline to finish enabling screen sharing') : i18n.t('macOS needs permission to share your screen'))}
         </p>
         <p className="text-cl-faint text-[13px] m-0 text-center max-w-[400px] leading-snug">
             {mode === 'relaunch'
-                ? <>Screen Recording is switched on for Cipherline, but macOS only hands that permission to an app that was launched <em>after</em> it was granted. Quit Cipherline completely and open it again.</>
+                ? <>{i18n.tx('Screen Recording is switched on for Cipherline, but macOS only hands that permission to an app that was launched <em>after</em> it was granted. Quit Cipherline completely and open it again.', undefined, { em: (chunks) => <em>{chunks}</em> })}</>
                 : mode === 'refused'
-                    ? <>Screen Recording is turned off for Cipherline, so macOS hides every window and display from this picker. Turn it on under <span className="text-cl-muted">Privacy &amp; Security → Screen Recording</span>.</>
-                    : <>Until Cipherline is allowed to record the screen, macOS hides every window and display from this picker. Enable Cipherline under <span className="text-cl-muted">Privacy &amp; Security → Screen Recording</span>.</>}
+                    ? <>{i18n.tx('Screen Recording is turned off for Cipherline, so macOS hides every window and display from this picker. Turn it on under <span>Privacy & Security → Screen Recording</span>.', undefined, { span: (chunks) => <span className="text-cl-muted">{chunks}</span> })}</>
+                    : <>{i18n.tx('Until Cipherline is allowed to record the screen, macOS hides every window and display from this picker. Enable Cipherline under <span>Privacy & Security → Screen Recording</span>.', undefined, { span: (chunks) => <span className="text-cl-muted">{chunks}</span> })}</>}
         </p>
         {mode !== 'relaunch' && (
             <p className="text-cl-faint text-[12px] m-0 text-center max-w-[400px] leading-snug">
-                After switching it on, quit Cipherline completely and open it again —
-                macOS only applies the new permission to a fresh launch.
-            </p>
+                {i18n.t('After switching it on, quit Cipherline completely and open it again — macOS only applies the new permission to a fresh launch.')}</p>
         )}
         <div className="flex items-center gap-2 mt-1">
             {mode !== 'relaunch' && (
                 <ClButton variant="primary" size="sm" onClick={onOpenSettings}>
                     <Settings className="w-3.5 h-3.5" />
-                    Open System Settings
-                </ClButton>
+                    {i18n.t('Open System Settings')}</ClButton>
             )}
             <ClButton variant={mode === 'relaunch' ? 'primary' : 'ghost'} size="sm" onClick={onRecheck}>
                 <RefreshCw className="w-3.5 h-3.5" />
-                Check again
-            </ClButton>
+                {i18n.t('Check again')}</ClButton>
         </div>
     </div>
 );
@@ -332,18 +327,13 @@ const SourceGrid = ({
                         {emptyType === 'screen' && onRetryScreen ? (
                             <>
                                 <p className="text-cl-faint text-sm m-0 text-center max-w-[320px] leading-snug">
-                                    The system's screen picker closed without a selection —
-                                    this is your desktop's own dialog, not Cipherline's, and
-                                    on some Wayland setups it can time out on its own.
-                                </p>
+                                    {i18n.t('The system\'s screen picker closed without a selection — this is your desktop\'s own dialog, not Cipherline\'s, and on some Wayland setups it can time out on its own.')}</p>
                                 <ClButton variant="ghost" onClick={onRetryScreen}>
-                                    Try again
-                                </ClButton>
+                                    {i18n.t('Try again')}</ClButton>
                             </>
                         ) : (
                             <p className="text-cl-faint text-sm m-0">
-                                No {emptyType === 'screen' ? 'screens' : 'windows'} found
-                            </p>
+                                {(emptyType === 'screen' ? i18n.t('No screens found') : i18n.t('No windows found'))}</p>
                         )}
                     </div>
                 )
@@ -447,8 +437,8 @@ const LayoutChooser = ({
     aspect: number | null;
 }) => (
     <div className="mb-3 rounded-xl px-4 py-3 border border-white/[0.08] bg-white/[0.02]" data-testid="share-layout-choice">
-        <div className="text-[12px] font-semibold text-cl-text mb-2.5">Ultra-wide display</div>
-        <div role="group" aria-label="What to share from this display">
+        <div className="text-[12px] font-semibold text-cl-text mb-2.5">{i18n.t('Ultra-wide display')}</div>
+        <div role="group" aria-label={i18n.t('What to share from this display')}>
             <ClSegment
                 options={choices.map((c, i) => ({ value: String(i), label: c.label }))}
                 value={String(Math.max(0, choices.findIndex(c => layoutsEqual(c.layout, value))))}
@@ -456,9 +446,7 @@ const LayoutChooser = ({
             />
         </div>
         <div className="text-[12px] text-cl-muted mt-2.5 leading-[1.45]">
-            {value.kind === 'slice'
-                ? `Shares the ${sliceLabel(value.count, value.index).toLowerCase()} at full size. You can switch screens while sharing.`
-                : `Shares everything${aspect ? ` (${aspect.toFixed(1)}:1)` : ''}, scaled down to fit the video encoder, so text will be small.`}
+            {(value.kind === 'slice' ? i18n.t('Shares the {sliceLabel} at full size. You can switch screens while sharing.', { sliceLabel: sliceLabel(value.count, value.index).toLowerCase() }) : (aspect ? i18n.t('Shares everything ({aspect}:1), scaled down to fit the video encoder, so text will be small.', { aspect: aspect.toFixed(1) }) : i18n.t('Shares everything, scaled down to fit the video encoder, so text will be small.')))}
         </div>
     </div>
 );
@@ -485,7 +473,7 @@ const QualityControls = ({
     <div className="flex items-center gap-4 flex-wrap">
         {/* Preset pills */}
         <div className="flex items-center gap-1.5">
-            <span className="text-[11px] text-cl-faint font-medium mr-1 whitespace-nowrap">Preset</span>
+            <span className="text-[11px] text-cl-faint font-medium mr-1 whitespace-nowrap">{i18n.t('Preset')}</span>
             {(['low', 'default', 'high'] as const).map(key => {
                 const isActive = activePreset === key;
                 return (
@@ -507,13 +495,13 @@ const QualityControls = ({
 
         {/* Resolution */}
         <div className="flex items-center gap-2">
-            <span className="text-[11px] text-cl-faint font-medium whitespace-nowrap">Resolution</span>
+            <span className="text-[11px] text-cl-faint font-medium whitespace-nowrap">{i18n.t('Resolution')}</span>
             <CustomDropdown
                 value={resolution}
                 onChange={v => setResolution(v as ScreenShareOptions['resolution'])}
                 className="w-36"
                 options={[
-                    { value: 'source' as const, label: 'Source (Native)' },
+                    { value: 'source' as const, label: i18n.t('Source (Native)') },
                     ...(has1440p ? [{ value: '1440p' as const, label: '2560×1440' }] : []),
                     { value: '1080p' as const, label: '1920×1080' },
                     { value: '720p' as const, label: '1280×720' },
@@ -524,16 +512,16 @@ const QualityControls = ({
 
         {/* Frame rate */}
         <div className="flex items-center gap-2">
-            <span className="text-[11px] text-cl-faint font-medium whitespace-nowrap">Frame Rate</span>
+            <span className="text-[11px] text-cl-faint font-medium whitespace-nowrap">{i18n.t('Frame Rate')}</span>
             <CustomDropdown
                 value={frameRate}
                 onChange={v => setFrameRate(Number(v) as ScreenShareOptions['frameRate'])}
                 className="w-36"
                 options={[
-                    ...(maxFps >= 90 ? [{ value: 90 as const, label: 'Up to 90 fps' }] : []),
-                    { value: 60 as const, label: '60 fps' },
-                    { value: 30 as const, label: '30 fps' },
-                    { value: 15 as const, label: '15 fps' },
+                    ...(maxFps >= 90 ? [{ value: 90 as const, label: i18n.t('Up to 90 fps') }] : []),
+                    { value: 60 as const, label: i18n.t('60 fps') },
+                    { value: 30 as const, label: i18n.t('30 fps') },
+                    { value: 15 as const, label: i18n.t('15 fps') },
                 ]}
             />
         </div>
@@ -562,7 +550,7 @@ const ShareAudioToggle = ({ audio, setAudio, blockedWhy = null }: { audio: boole
             <ClCheckbox
                 checked={audio && !why}
                 onChange={v => setAudio(v)}
-                label="Share system audio"
+                label={i18n.t('Share system audio')}
                 disabled={!!why}
             />
             {why && <span className="text-[11px] text-cl-faint leading-snug">{why}</span>}
@@ -608,12 +596,12 @@ const AppAudioSelect = ({ apps, pick, onPick, onOpen }: {
     // Two apps with the same display name are told apart by their program name.
     const dup = (n: string) => list.filter(a => a.name === n).length > 1;
     const options: { value: string; label: string }[] = [
-        { value: '', label: 'None' },
+        { value: '', label: i18n.t('None') },
         ...list.map(a => ({ value: a.handle, label: dup(a.name) && a.binary ? `${a.name} (${a.binary})` : a.name })),
     ];
     // The chosen app may have gone quiet since it was picked (its stream ends between songs): keep showing it.
     if (pick && !list.some(a => a.handle === pick.handle)) {
-        options.push({ value: pick.handle, label: `${pick.name} (not playing right now)` });
+        options.push({ value: pick.handle, label: i18n.t('{pickName} (not playing right now)', { pickName: pick.name }) });
     }
     let hint: string | null = null;
     if (apps === null) hint = 'Looking for apps that play audio…';
@@ -622,7 +610,7 @@ const AppAudioSelect = ({ apps, pick, onPick, onOpen }: {
     else if (!pick) hint = 'Pick the app whose audio to share.';
     return (
         <span className="flex items-center gap-2" data-testid="share-audio-app">
-            <span className="text-[11px] text-cl-faint font-medium whitespace-nowrap">Share audio from</span>
+            <span className="text-[11px] text-cl-faint font-medium whitespace-nowrap">{i18n.t('Share audio from')}</span>
             <CustomDropdown
                 value={pick?.handle ?? ''}
                 onChange={v => {
@@ -650,13 +638,13 @@ const PortalAudioChoice = ({ mode, setMode, canPickApp, appSelect }: {
     appSelect: React.ReactNode;
 }) => {
     const options: { value: PortalAudioMode; label: string }[] = [
-        { value: 'none', label: 'None' },
-        { value: 'system', label: 'Everything except Cipherline' },
-        ...(canPickApp ? [{ value: 'app' as const, label: 'One app' }] : []),
+        { value: 'none', label: i18n.t('None') },
+        { value: 'system', label: i18n.t('Everything except Cipherline') },
+        ...(canPickApp ? [{ value: 'app' as const, label: i18n.t('One app') }] : []),
     ];
     return (
         <span className="flex items-center gap-2 flex-wrap" data-testid="share-audio-portal">
-            <span className="text-[11px] text-cl-faint font-medium whitespace-nowrap">Share audio</span>
+            <span className="text-[11px] text-cl-faint font-medium whitespace-nowrap">{i18n.t('Share audio')}</span>
             <CustomDropdown value={mode} onChange={setMode} className="w-56" options={options} groupLabel="Share audio" />
             {mode === 'app' && appSelect}
         </span>
@@ -684,9 +672,7 @@ const QualitySummary = ({
     return (
         <div>
             <div className="text-[10px] leading-snug text-cl-faint mt-2">
-                {RESOLUTION_LABELS[resolution]} · {frameRate} fps
-                {activePreset ? ` · ${PRESETS[activePreset].label} preset` : ' · Custom'}
-                {audio ? ' · Audio on' : ''}
+                {(activePreset ? (audio ? i18n.t('{RESOLUTION_LABELS} · {frameRate} fps · {label} preset · Audio on', { RESOLUTION_LABELS: RESOLUTION_LABELS[resolution], frameRate, label: PRESETS[activePreset].label }) : i18n.t('{RESOLUTION_LABELS} · {frameRate} fps · {label} preset', { RESOLUTION_LABELS: RESOLUTION_LABELS[resolution], frameRate, label: PRESETS[activePreset].label })) : (audio ? i18n.t('{RESOLUTION_LABELS} · {frameRate} fps · Custom · Audio on', { RESOLUTION_LABELS: RESOLUTION_LABELS[resolution], frameRate }) : i18n.t('{RESOLUTION_LABELS} · {frameRate} fps · Custom', { RESOLUTION_LABELS: RESOLUTION_LABELS[resolution], frameRate })))}
             </div>
             <ShareFpsDisclaimer
                 frameRate={frameRate}
@@ -1092,11 +1078,10 @@ export const ScreenSharePickerModal: React.FC<ScreenSharePickerModalProps> = ({ 
     }, [softwarePlan?.overBudget, softwarePlan?.setting.resolution, softwarePlan?.setting.frameRate]); // eslint-disable-line react-hooks/exhaustive-deps
     const softwareNote = softwarePlan?.overBudget && softwarePlan.suggested && qualityTouchedRef.current ? (
         <ClNote tone="warn" className="mt-2" data-testid="share-software-note">
-            <strong className="font-semibold text-cl-text">{shortOption({ resolution, frameRate })} is more than this PC can encode smoothly.</strong>{' '}
-            Without a hardware video encoder it runs on the CPU, and this setting will likely drop frames or get lowered after about 30 seconds.{' '}
+            {i18n.tx('<strong>{shortOption} is more than this PC can encode smoothly.</strong> Without a hardware video encoder it runs on the CPU, and this setting will likely drop frames or get lowered after about 30 seconds.', { shortOption: shortOption({ resolution, frameRate }) }, { strong: (chunks) => <strong className="font-semibold text-cl-text">{chunks}</strong> })}{' '}
             <button type="button" className="underline font-medium" data-testid="share-software-use"
                 onClick={() => { setResolution(softwarePlan.suggested!.resolution); setFrameRate(softwarePlan.suggested!.frameRate as ScreenShareOptions['frameRate']); }}>
-                Use {shortOption(softwarePlan.suggested)}
+                {i18n.t('Use {suggested}', { suggested: shortOption(softwarePlan.suggested) })}
             </button>
         </ClNote>
     ) : null;
@@ -1183,7 +1168,7 @@ export const ScreenSharePickerModal: React.FC<ScreenSharePickerModalProps> = ({ 
         <ClModal
             open={!closing}
             onClose={handleCancel}
-            label="Share Your Screen"
+            label={i18n.t('Share Your Screen')}
             overlayStyle={{ zIndex: 99999, paddingTop: 32 }}
             cardClassName="flex flex-col select-none"
             cardStyle={{ width: 860, maxWidth: '95vw', height: 'min(88vh, 720px)', padding: 0, overflow: 'hidden' }}
@@ -1194,14 +1179,14 @@ export const ScreenSharePickerModal: React.FC<ScreenSharePickerModalProps> = ({ 
                     <div className="w-7 h-7 rounded-lg bg-cl-lume/15 flex items-center justify-center">
                         <Monitor className="w-3.5 h-3.5 text-cl-lume-text" />
                     </div>
-                    <h2 className="m-0 text-cl-text text-lg font-bold tracking-tight">Share Your Screen</h2>
+                    <h2 className="m-0 text-cl-text text-lg font-bold tracking-tight">{i18n.t('Share Your Screen')}</h2>
                 </div>
                 {!isLinux && (
                     <ClButton
                         icon
                         variant="ghost"
                         onClick={() => void fetchSourcesFor(selectedTab)}
-                        tooltip="Refresh sources"
+                        tooltip={i18n.t('Refresh sources')}
                     >
                         <RefreshCw className="w-3.5 h-3.5" />
                     </ClButton>
@@ -1223,7 +1208,7 @@ export const ScreenSharePickerModal: React.FC<ScreenSharePickerModalProps> = ({ 
                                     className="relative pb-2.5 px-1 text-sm font-medium"
                                     style={{ color: active ? 'white' : 'rgba(156,163,175,1)' }}
                                 >
-                                    {tab === 'screen' ? 'Entire Screen' : 'Application Window'}
+                                    {(tab === 'screen' ? i18n.t('Entire Screen') : i18n.t('Application Window'))}
                                     {active && (
                                         <span
                                             className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-cl-lume"
@@ -1241,10 +1226,7 @@ export const ScreenSharePickerModal: React.FC<ScreenSharePickerModalProps> = ({ 
                         notice owns the body — that one comes first. */}
                     {bypassNote && verdict !== 'macos-permission-required' && verdict !== 'macos-relaunch-required' && (
                         <ClNote className="mx-6 mt-3 shrink-0" data-testid="share-mac-bypass-note">
-                            macOS may ask whether Cipherline can <span className="text-cl-text">bypass the system private window picker</span>.
-                            Choose <span className="font-semibold text-cl-text">Allow</span>: Cipherline uses its own picker so it can share
-                            a window&apos;s sound and show annotations over what you share. macOS asks again about once a month.
-                        </ClNote>
+                            {i18n.tx('macOS may ask whether Cipherline can <span>bypass the system private window picker</span>. Choose <span2>Allow</span2>: Cipherline uses its own picker so it can share a window\'s sound and show annotations over what you share. macOS asks again about once a month.', undefined, { span: (chunks) => <span className="text-cl-text">{chunks}</span>, span2: (chunks) => <span className="font-semibold text-cl-text">{chunks}</span> })}</ClNote>
                     )}
 
                     {/* Source grid */}
@@ -1273,7 +1255,7 @@ export const ScreenSharePickerModal: React.FC<ScreenSharePickerModalProps> = ({ 
                             />
                             <div className="flex-1" />
                             <div className="flex items-center gap-2">
-                                <ClButton variant="ghost" size="sm" onClick={handleCancel}>Cancel</ClButton>
+                                <ClButton variant="ghost" size="sm" onClick={handleCancel}>{i18n.t('Cancel')}</ClButton>
                                 <ClButton
                                     variant="primary"
                                     size="sm"
@@ -1281,8 +1263,7 @@ export const ScreenSharePickerModal: React.FC<ScreenSharePickerModalProps> = ({ 
                                     onClick={() => handleShare()}
                                     pressAnim="send"
                                 >
-                                    Share
-                                    <ArrowRight className="w-3 h-3" />
+                                    {i18n.t('Share')}<ArrowRight className="w-3 h-3" />
                                 </ClButton>
                             </div>
                         </div>
@@ -1300,11 +1281,9 @@ export const ScreenSharePickerModal: React.FC<ScreenSharePickerModalProps> = ({ 
                                     </div>
                                     <div className="min-w-0">
                                         {/* <div>s, not <p>s: the kit modal's `.mcard p` rule beats these utilities (see ClNote). */}
-                                        <div className="text-sm font-semibold text-cl-text">Your desktop picks what to share</div>
+                                        <div className="text-sm font-semibold text-cl-text">{i18n.t('Your desktop picks what to share')}</div>
                                         <div className="text-xs text-cl-faint leading-snug mt-0.5">
-                                            On Wayland the choice of window or screen is made in your desktop&apos;s own dialog, once.
-                                            Set the quality and audio here, then choose.
-                                        </div>
+                                            {i18n.t('On Wayland the choice of window or screen is made in your desktop\'s own dialog, once. Set the quality and audio here, then choose.')}</div>
                                     </div>
                                 </div>
                                 <QualityControls
@@ -1329,15 +1308,13 @@ export const ScreenSharePickerModal: React.FC<ScreenSharePickerModalProps> = ({ 
                                 <QualitySummary resolution={resolution} frameRate={frameRate} activePreset={activePreset} audio={portalAudioOn} maxRefreshHz={maxRefreshHz} captureCeiling={captureCeiling} softwareNote={softwareNote} />
                             </div>
                             <div className="shrink-0 border-t border-white/[0.06] bg-cl-abyss rounded-b-2xl px-6 py-3.5 flex items-center justify-end gap-2">
-                                <ClButton variant="ghost" size="sm" onClick={handleCancel}>Cancel</ClButton>
+                                <ClButton variant="ghost" size="sm" onClick={handleCancel}>{i18n.t('Cancel')}</ClButton>
                                 {liveSourceId && (
                                     <ClButton variant="ghost" size="sm" onClick={handleApplyToLive}>
-                                        Apply to current share
-                                    </ClButton>
+                                        {i18n.t('Apply to current share')}</ClButton>
                                 )}
                                 <ClButton variant="primary" size="sm" onClick={handleChoosePortal} pressAnim="send">
-                                    Choose what to share…
-                                    <ArrowRight className="w-3 h-3" />
+                                    {i18n.t('Choose what to share…')}<ArrowRight className="w-3 h-3" />
                                 </ClButton>
                             </div>
                         </>
@@ -1347,9 +1324,8 @@ export const ScreenSharePickerModal: React.FC<ScreenSharePickerModalProps> = ({ 
                         <div className="flex-1 flex flex-col items-center justify-center gap-4 px-6">
                             <Loader2 className="w-8 h-8 text-cl-lume-text animate-spin" />
                             <p className="text-cl-faint text-sm m-0 text-center max-w-[320px] leading-snug">
-                                Looking for windows and screens…
-                            </p>
-                            <ClButton variant="ghost" size="sm" onClick={handleCancel}>Cancel</ClButton>
+                                {i18n.t('Looking for windows and screens…')}</p>
+                            <ClButton variant="ghost" size="sm" onClick={handleCancel}>{i18n.t('Cancel')}</ClButton>
                         </div>
                     )}
 
@@ -1358,23 +1334,16 @@ export const ScreenSharePickerModal: React.FC<ScreenSharePickerModalProps> = ({ 
                             <AlertTriangle className="w-8 h-8 text-amber-400" />
                             <p className="text-cl-faint text-sm m-0 text-center max-w-[340px] leading-snug">
                                 {viaPortal === false ? (
-                                    <>Cipherline couldn&apos;t find a screen or window to share on this display.</>
+                                    <>{i18n.t('Cipherline couldn\'t find a screen or window to share on this display.')}</>
                                 ) : (
                                     <>
-                                        The system's picker closed without a selection —
-                                        that's your desktop's own dialog, not Cipherline's, and on
-                                        some Wayland setups it can close itself before you can act.
-                                        If no dialog appeared at all, Wayland screen sharing needs
-                                        xdg-desktop-portal (with your desktop&apos;s portal backend)
-                                        and PipeWire to be installed and running.
-                                    </>
+                                        {i18n.t('The system\'s picker closed without a selection — that\'s your desktop\'s own dialog, not Cipherline\'s, and on some Wayland setups it can close itself before you can act. If no dialog appeared at all, Wayland screen sharing needs xdg-desktop-portal (with your desktop\'s portal backend) and PipeWire to be installed and running.')}</>
                                 )}
                             </p>
                             <div className="flex items-center gap-2">
-                                <ClButton variant="ghost" size="sm" onClick={handleCancel}>Cancel</ClButton>
+                                <ClButton variant="ghost" size="sm" onClick={handleCancel}>{i18n.t('Cancel')}</ClButton>
                                 <ClButton variant="primary" size="sm" onClick={() => void fetchLinuxSources()}>
-                                    Try again
-                                </ClButton>
+                                    {i18n.t('Try again')}</ClButton>
                             </div>
                         </div>
                     )}
@@ -1382,7 +1351,7 @@ export const ScreenSharePickerModal: React.FC<ScreenSharePickerModalProps> = ({ 
                     {linuxStep === 'grid' && (
                         <>
                             <div className="flex items-center gap-2 px-6 pt-4 shrink-0">
-                                <span className="text-sm font-medium text-cl-text">Choose what to share</span>
+                                <span className="text-sm font-medium text-cl-text">{i18n.t('Choose what to share')}</span>
                             </div>
                             <div className="flex-1 overflow-y-auto custom-scrollbar px-6 py-4">
                                 <SourceGrid
@@ -1395,7 +1364,7 @@ export const ScreenSharePickerModal: React.FC<ScreenSharePickerModalProps> = ({ 
                                 />
                             </div>
                             <div className="shrink-0 border-t border-white/[0.06] bg-cl-abyss rounded-b-2xl px-6 py-3.5 flex items-center justify-end gap-2">
-                                <ClButton variant="ghost" size="sm" onClick={handleCancel}>Cancel</ClButton>
+                                <ClButton variant="ghost" size="sm" onClick={handleCancel}>{i18n.t('Cancel')}</ClButton>
                                 <ClButton
                                     variant="primary"
                                     size="sm"
@@ -1403,8 +1372,7 @@ export const ScreenSharePickerModal: React.FC<ScreenSharePickerModalProps> = ({ 
                                     onClick={() => setLinuxStep('settings')}
                                     pressAnim="send"
                                 >
-                                    Next
-                                    <ArrowRight className="w-3 h-3" />
+                                    {i18n.t('Next')}<ArrowRight className="w-3 h-3" />
                                 </ClButton>
                             </div>
                         </>
@@ -1423,10 +1391,10 @@ export const ScreenSharePickerModal: React.FC<ScreenSharePickerModalProps> = ({ 
                                     <div className="min-w-0">
                                         {/* <div>s, not <p>s: the kit modal's `.mcard p` rule beats these utilities (see ClNote). */}
                                         <div className="text-[10px] uppercase tracking-wide text-cl-faint font-semibold mb-0.5">
-                                            {chosenIsWindow ? 'Application Window' : 'Entire Screen'}
+                                            {(chosenIsWindow ? i18n.t('Application Window') : i18n.t('Entire Screen'))}
                                         </div>
                                         <div className="text-sm font-semibold text-cl-text truncate">
-                                            {chosenSource?.name ?? 'Selected source'}
+                                            {chosenSource?.name ?? i18n.t('Selected source')}
                                         </div>
                                     </div>
                                 </div>
@@ -1446,10 +1414,9 @@ export const ScreenSharePickerModal: React.FC<ScreenSharePickerModalProps> = ({ 
                                     size="sm"
                                     onClick={() => linuxSources.length > 1 ? setLinuxStep('grid') : void fetchLinuxSources()}
                                 >
-                                    <ArrowLeft className="w-3.5 h-3.5" /> Back
-                                </ClButton>
+                                    <ArrowLeft className="w-3.5 h-3.5" /> {' '}{i18n.t('Back')}</ClButton>
                                 <div className="flex items-center gap-2">
-                                    <ClButton variant="ghost" size="sm" onClick={handleCancel}>Cancel</ClButton>
+                                    <ClButton variant="ghost" size="sm" onClick={handleCancel}>{i18n.t('Cancel')}</ClButton>
                                     <ClButton
                                         variant="primary"
                                         size="sm"
@@ -1457,8 +1424,7 @@ export const ScreenSharePickerModal: React.FC<ScreenSharePickerModalProps> = ({ 
                                         onClick={() => handleShare()}
                                         pressAnim="send"
                                     >
-                                        Share
-                                        <ArrowRight className="w-3 h-3" />
+                                        {i18n.t('Share')}<ArrowRight className="w-3 h-3" />
                                     </ClButton>
                                 </div>
                             </div>

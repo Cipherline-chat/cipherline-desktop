@@ -13,6 +13,7 @@
  * in the Dashboard effect, because it owns the call state setters.
  */
 
+import * as i18n from '../i18n';
 export interface ForceMoveEvent {
     huddle_id: string;
     call_id: string;
@@ -25,7 +26,7 @@ export interface ForceMoveEvent {
 }
 
 /** Fallback when nobody can name the mover. */
-export const UNKNOWN_MOVER_LABEL = 'a moderator';
+export const UNKNOWN_MOVER_LABEL = i18n.msg('a moderator');
 
 /** True when someone ELSE moved us. A self-initiated move (the server
  *  forbids it, but the client does not rely on that) is silent. */
@@ -42,11 +43,11 @@ export function moverLabel(
     const fromServer = typeof ev.moved_by_name === 'string' ? ev.moved_by_name.trim() : '';
     if (fromServer) return fromServer;
     const local = lookup?.(ev.moved_by)?.trim();
-    return local || UNKNOWN_MOVER_LABEL;
+    return local || i18n.tDynamic(UNKNOWN_MOVER_LABEL);
 }
 
 export function movedToastMessage(callName: string, mover: string): string {
-    return `You were moved to ${callName || 'another call'} by ${mover}.`;
+    return i18n.t('You were moved to {value} by {mover}.', { value: callName || 'another call', mover });
 }
 
 export interface AnnounceForceMoveDeps {
@@ -73,7 +74,7 @@ export function announceForceMove(ev: ForceMoveEvent, deps: AnnounceForceMoveDep
     deps.playMovedCue();
     deps.pushToast({
         kind: 'info',
-        title: 'You were moved',
+        title: i18n.t('You were moved'),
         message: movedToastMessage(ev.call_name, moverLabel(ev, deps.lookupName)),
     });
     return true;

@@ -16,6 +16,7 @@ import { BusyLabel } from '../../dialog/BusyLabel';
 import { sizeLabel } from '../../../utils/discordImport/history/convert';
 import type { ChannelReport } from '../../../utils/discordImport/history/runner';
 import type { ImportStorage } from '../../../utils/discordImport/history/host';
+import * as i18n from '../../../i18n';
 
 export interface KeepChannel { channelId: string; name: string; rows: ChannelReport['savable'] }
 
@@ -37,7 +38,7 @@ export const ImportKeepStep: React.FC<ImportKeepStepProps> = ({ channels, loadSt
 
     const refresh = useCallback(async () => {
         setLoading(true); setStorageError(null);
-        try { setStorage(await loadStorage()); } catch { setStorageError('Couldn’t load this server’s storage. Check your connection and try again.'); }
+        try { setStorage(await loadStorage()); } catch { setStorageError(i18n.t('Couldn’t load this server’s storage. Check your connection and try again.')); }
         finally { setLoading(false); }
     }, [loadStorage]);
     useEffect(() => { void refresh(); }, [refresh]);
@@ -53,64 +54,60 @@ export const ImportKeepStep: React.FC<ImportKeepStepProps> = ({ channels, loadSt
             const r = await saveAll(c.channelId, c.rows);
             setState(s => ({ ...s, [c.channelId]: { status: 'saved', ...r } }));
         } catch {
-            setState(s => ({ ...s, [c.channelId]: { status: 'error', message: 'Couldn’t save. Try again.' } }));
+            setState(s => ({ ...s, [c.channelId]: { status: 'error', message: i18n.t('Couldn’t save. Try again.') } }));
         }
         void refresh();
     };
 
     return (
         <>
-            <DialogHeader icon={<Archive size={18} strokeWidth={2.2} />} title="Server save messages you don’t want deleted" subtitle="Imported messages are normal messages" />
+            <DialogHeader icon={<Archive size={18} strokeWidth={2.2} />} title={i18n.t('Server save messages you don’t want deleted')} subtitle={i18n.t('Imported messages are normal messages')} />
             <DialogBody className="dlg-body--scroll">
                 <DialogStack>
                     <div className="text-[13px] leading-[1.55] text-cl-muted" data-testid="keep-copy">
-                        Imported messages delete 30 days after the import (files after 14 days) unless they are saved to the server.
-                        Pinned messages were saved for you. To keep anything else, hover a message, open <b className="text-cl-text">⋯</b> and
-                        choose <b className="text-cl-text">Save to server</b>.
-                    </div>
+                        {i18n.tx('Imported messages delete 30 days after the import (files after 14 days) unless they are saved to the server. Pinned messages were saved for you. To keep anything else, hover a message, open <b>⋯</b> and choose <b2>Save to server</b2>.', undefined, { b: (chunks) => <b className="text-cl-text">{chunks}</b>, b2: (chunks) => <b className="text-cl-text">{chunks}</b> })}</div>
                     <div role="status" aria-live="polite" className="text-[12.5px] text-cl-faint" data-testid="keep-storage">
-                        {loading && !storage ? 'Checking this server’s storage…'
-                            : storage ? <>Saved messages count toward this server’s storage: <b className="text-cl-text">{sizeLabel(storage.used_bytes)} of {sizeLabel(storage.limit_bytes)} used</b>.</>
+                        {loading && !storage ? i18n.t('Checking this server’s storage…')
+                            : storage ? <>{i18n.tx('Saved messages count toward this server’s storage: <b>{sizeLabel} of {sizeLabel2} used</b>.', { sizeLabel: sizeLabel(storage.used_bytes), sizeLabel2: sizeLabel(storage.limit_bytes) }, { b: (chunks) => <b className="text-cl-text">{chunks}</b> })}</>
                             : null}
                     </div>
                     {storageError && (
                         <DialogNote tone="warn" role="alert">
                             {storageError}{' '}
                             <button type="button" className="dlg-linkbtn" onClick={() => { void refresh(); }}>
-                                <RefreshCw size={12} aria-hidden="true" /> Try again
-                            </button>
+                                <RefreshCw size={12} aria-hidden="true" /> {' '}{i18n.t('Try again')}</button>
                         </DialogNote>
                     )}
                     {withRows.length > 0 && (
-                        <ul className="m-0 p-0 list-none flex flex-col gap-1.5" aria-label="Save a whole channel" data-testid="keep-channels">
+                        <ul className="m-0 p-0 list-none flex flex-col gap-1.5" aria-label={i18n.t('Save a whole channel')} data-testid="keep-channels">
                             {withRows.map(c => {
                                 const size = c.rows.reduce((t, r) => t + r.bytes, 0);
                                 const st = state[c.channelId] ?? { status: 'idle' };
                                 const fits = !!storage && size <= free;
-                                const label = `Save all imported messages in #${c.name}`;
+                                const label = i18n.t('Save all imported messages in #{cName}', { cName: c.name });
                                 return (
                                     <li key={c.channelId} className="flex items-center gap-2 min-w-0 rounded-lg border border-cl-border bg-cl-sink/50 px-2.5 py-2">
                                         <Hash size={14} className="shrink-0 text-cl-faint" aria-hidden="true" />
                                         <div className="min-w-0 flex-1">
                                             <div className="text-[13px] text-cl-text font-semibold truncate">{c.name}</div>
                                             <div className="text-[11.5px] text-cl-faint">
-                                                {c.rows.length.toLocaleString()} message{c.rows.length === 1 ? '' : 's'} · about {sizeLabel(size)}
-                                                {st.status === 'saved' && <> · <span className="text-cl-ok-text">saved {st.saved.toLocaleString()}{st.noRoom ? `, ${st.noRoom} did not fit` : ''}</span></>}
+                                                {i18n.t('{count2, plural, one {{count} message · about {sizeLabel}} other {{count} messages · about {sizeLabel}}}', { count: c.rows.length.toLocaleString(), sizeLabel: sizeLabel(size), count2: c.rows.length })}
+                                                {st.status === 'saved' && <> {' '}{(st.noRoom ? i18n.tx('· <span>saved {saved}, {noRoom} did not fit</span>', { saved: st.saved.toLocaleString(), noRoom: st.noRoom }, { span: (chunks) => <span className="text-cl-ok-text">{chunks}</span> }) : i18n.tx('· <span>saved {saved}</span>', { saved: st.saved.toLocaleString() }, { span: (chunks) => <span className="text-cl-ok-text">{chunks}</span> }))}</>}
                                                 {st.status === 'error' && <> · <span role="alert" className="text-cl-flash-text">{st.message}</span></>}
-                                                {st.status !== 'saved' && storage && !fits && <> · not enough storage left</>}
+                                                {st.status !== 'saved' && storage && !fits && <> {' '}{i18n.t('· not enough storage left')}</>}
                                             </div>
                                         </div>
                                         {st.status === 'saved' ? (
-                                            <CheckCircle2 size={16} className="shrink-0 text-cl-ok-text" aria-label="Saved" />
+                                            <CheckCircle2 size={16} className="shrink-0 text-cl-ok-text" aria-label={i18n.t('Saved')} />
                                         ) : (
                                             <ClButton
                                                 type="button" size="sm" variant="ghost"
                                                 className={st.status === 'saving' ? 'dlg-busy' : undefined}
                                                 disabled={!fits || busy}
-                                                ariaLabel={!storage ? 'Checking storage…' : fits ? label : `${label} (not enough storage left)`}
+                                                ariaLabel={!storage ? i18n.t('Checking storage…') : fits ? label : i18n.t('{label} (not enough storage left)', { label })}
                                                 onClick={() => { void save(c); }}
                                             >
-                                                <BusyLabel busy={st.status === 'saving'}>Save all</BusyLabel>
+                                                <BusyLabel busy={st.status === 'saving'}>{i18n.t('Save all')}</BusyLabel>
                                             </ClButton>
                                         )}
                                     </li>
@@ -120,8 +117,8 @@ export const ImportKeepStep: React.FC<ImportKeepStepProps> = ({ channels, loadSt
                     )}
                 </DialogStack>
             </DialogBody>
-            <DialogFooter hint={busy ? 'Saving… keep this window open' : 'You can save single messages any time'}>
-                <ClButton type="button" size="sm" onClick={onDone} disabled={busy} autoFocus>Done</ClButton>
+            <DialogFooter hint={busy ? i18n.t('Saving… keep this window open') : i18n.t('You can save single messages any time')}>
+                <ClButton type="button" size="sm" onClick={onDone} disabled={busy} autoFocus>{i18n.t('Done')}</ClButton>
             </DialogFooter>
         </>
     );

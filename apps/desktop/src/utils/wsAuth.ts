@@ -20,6 +20,8 @@ export function toBase64Url(b64: string): string {
 
 export function buildWsConnect(opts: {
     base: string; token: string; version: string; attest?: string | null; deviceId?: string | null; mode?: WsAuthMode;
+    /** Call cities this build can reach (ids), so the API only sends a call to a city everyone can follow. */
+    callServers?: readonly string[];
 }): WsConnectArgs {
     const mode = opts.mode ?? 'header';
     const q: string[] = [];
@@ -27,6 +29,7 @@ export function buildWsConnect(opts: {
     q.push(`version=${encodeURIComponent(opts.version)}`);
     if (mode === 'query' && opts.attest) q.push(`attest=${encodeURIComponent(opts.attest)}`);
     if (opts.deviceId) q.push(`device_id=${encodeURIComponent(opts.deviceId)}`);
+    if (opts.callServers?.length) q.push(`call_servers=${opts.callServers.map(encodeURIComponent).join(',')}`);
     const url = `${opts.base}?${q.join('&')}`;
     if (mode === 'query') return { url };
     const protocols = ['cipherline.v1', `cl-token.${opts.token}`];

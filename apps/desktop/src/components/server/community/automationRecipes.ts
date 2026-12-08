@@ -5,6 +5,7 @@
  */
 import { AUTOMATION_SCHEMA, isAutomationV2, validateAutomation, type AutomationDoc } from '@cipherline/shared';
 import { codeWords, type AutomationRowView } from './automationsModel';
+import { t } from '../../../i18n';
 
 export type RecipeId = 'welcome_role' | 'rules_role' | 'timed_role' | 'voice_role' | 'report_nudge' | 'lock_overnight' | 'warn_timeout' | 'role_follow' | 'check_in';
 
@@ -24,26 +25,26 @@ const role = (key: string, label: string, scope: 'grant' | 'any' = 'grant', hint
 const num = (key: string, label: string, hint: string, defaultValue: string, min: number, max: number, unit?: string): RecipeNeed => ({ key, label, kind: 'number', hint, defaultValue, min, max, ...(unit ? { unit } : {}) });
 
 export const RECIPES: readonly Recipe[] = [
-    { id: 'welcome_role', title: 'Give new members a role', blurb: 'Everyone who joins gets the role you pick.', category: 'welcome', needs: [role('role', 'Role to give')] },
-    { id: 'rules_role', title: 'Give a role when rules are accepted', blurb: 'Members unlock the role once they accept the rules.', category: 'welcome', needs: [role('role', 'Role to give')] },
-    { id: 'timed_role', title: 'Give a role for a while', blurb: 'A role that goes away by itself after some days.', category: 'roles', needs: [role('role', 'Role to give'), num('days', 'Lasts for', '1 to 365 days', '7', 1, 365, 'days')] },
+    { id: 'welcome_role', get title() { return t('Give new members a role'); }, get blurb() { return t('Everyone who joins gets the role you pick.'); }, category: 'welcome', needs: [role('role', t('Role to give'))] },
+    { id: 'rules_role', get title() { return t('Give a role when rules are accepted'); }, get blurb() { return t('Members unlock the role once they accept the rules.'); }, category: 'welcome', needs: [role('role', t('Role to give'))] },
+    { id: 'timed_role', get title() { return t('Give a role for a while'); }, get blurb() { return t('A role that goes away by itself after some days.'); }, category: 'roles', needs: [role('role', t('Role to give')), num('days', 'Lasts for', '1 to 365 days', '7', 1, 365, 'days')] },
     {
-        id: 'voice_role', title: 'A role while someone is in voice', blurb: 'Given when they join voice, taken back when they leave.', category: 'roles',
-        needs: [role('role', 'Role to give', 'grant', 'Not a role that changes who can see a channel.'), { key: 'channel', label: 'Only in this channel', kind: 'channel', hint: 'Leave empty for any voice channel.', defaultValue: '', optional: true, channelKind: 'voice' }],
+        id: 'voice_role', get title() { return t('A role while someone is in voice'); }, get blurb() { return t('Given when they join voice, taken back when they leave.'); }, category: 'roles',
+        needs: [role('role', t('Role to give'), 'grant', t('Not a role that changes who can see a channel.')), { key: 'channel', get label() { return t('Only in this channel'); }, kind: 'channel', get hint() { return t('Leave empty for any voice channel.'); }, defaultValue: '', optional: true, channelKind: 'voice' }],
     },
-    { id: 'report_nudge', title: 'Nudge the moderators when a report is filed', blurb: 'Adds a note to the moderator inbox the moment a report comes in.', category: 'notify', needs: [] },
+    { id: 'report_nudge', get title() { return t('Nudge the moderators when a report is filed'); }, get blurb() { return t('Adds a note to the moderator inbox the moment a report comes in.'); }, category: 'notify', needs: [] },
     {
-        id: 'lock_overnight', title: 'Pause a channel overnight', blurb: 'Closes a channel at the same time every day and reopens it later.', category: 'schedule',
+        id: 'lock_overnight', get title() { return t('Pause a channel overnight'); }, get blurb() { return t('Closes a channel at the same time every day and reopens it later.'); }, category: 'schedule',
         needs: [
-            { key: 'channel', label: 'Channel to pause', kind: 'channel', hint: '', defaultValue: '', channelKind: 'text' },
-            num('hour', 'Pauses at', 'Every day, in the time zone below.', '22', 0, 23),
+            { key: 'channel', get label() { return t('Channel to pause'); }, kind: 'channel', hint: '', defaultValue: '', channelKind: 'text' },
+            num('hour', 'Pauses at', t('Every day, in the time zone below.'), '22', 0, 23),
             num('hours', 'Reopens after', '1 to 24 hours', '8', 1, 24, 'hours'),
-            { key: 'tz', label: 'Time zone', kind: 'text', hint: '', defaultValue: '' },
+            { key: 'tz', get label() { return t('Time zone'); }, kind: 'text', hint: '', defaultValue: '' },
         ],
     },
-    { id: 'warn_timeout', title: 'Time someone out after a number of warnings', blurb: 'A short break once their warnings add up.', category: 'protect', careful: true, needs: [num('count', 'After this many open warnings', '1 to 50', '3', 1, 50, 'warnings'), num('hours', 'Time out for', '1 to 672 hours (28 days)', '24', 1, 672, 'hours')] },
-    { id: 'role_follow', title: 'Swap one role for another', blurb: 'When someone gets the first role, take the second away.', category: 'roles', needs: [role('role', 'When they get', 'any'), role('role2', 'Take away', 'any')] },
-    { id: 'check_in', title: 'Check in on new members after a day', blurb: 'A gentle notice a day later for anyone who still lacks a role.', category: 'welcome', needs: [role('role', 'They should have', 'any')] },
+    { id: 'warn_timeout', get title() { return t('Time someone out after a number of warnings'); }, get blurb() { return t('A short break once their warnings add up.'); }, category: 'protect', careful: true, needs: [num('count', t('After this many open warnings'), '1 to 50', '3', 1, 50, 'warnings'), num('hours', t('Time out for'), '1 to 672 hours (28 days)', '24', 1, 672, 'hours')] },
+    { id: 'role_follow', get title() { return t('Swap one role for another'); }, get blurb() { return t('When someone gets the first role, take the second away.'); }, category: 'roles', needs: [role('role', t('When they get'), 'any'), role('role2', 'Take away', 'any')] },
+    { id: 'check_in', get title() { return t('Check in on new members after a day'); }, get blurb() { return t('A gentle notice a day later for anyone who still lacks a role.'); }, category: 'welcome', needs: [role('role', t('They should have'), 'any')] },
 ];
 
 export type RecipeAnswers = Record<string, string>;

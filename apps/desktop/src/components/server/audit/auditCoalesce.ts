@@ -8,6 +8,7 @@
  */
 import { humanizeAction } from '../auditLog';
 import type { AuditRow } from './auditModel';
+import { t } from '../../../i18n';
 
 export const BURST_GAP_MS = 3 * 60_000;
 
@@ -90,6 +91,6 @@ export function burstPhrase(entries: readonly AuditRow[]): string {
         case 'sticker.create': return `added ${n} stickers`;
         case 'channel.pin.create': return `pinned ${n} messages`;
         case 'channel.pin.delete': return `unpinned ${n} messages`;
-        default: return `${humanizeAction(entries[0].action).toLowerCase()} (${n} times)`;
+        default: return t('{action} ({n} times)', { action: humanizeAction(entries[0].action).toLowerCase(), n });
     }
 }

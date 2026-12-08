@@ -18,6 +18,7 @@
  * said never. Per device, not backed up (backupRegistry.ts classifies the key).
  */
 import secureLocalStore from './secureLocalStore';
+import { t } from '../i18n';
 
 export const ECHO_PROMPT_STORAGE_KEY = 'cipherline_echo_prompt_v1';
 /** Dismissals after which "Don't ask again" is offered. */
@@ -67,9 +68,9 @@ export function mayPromptForEcho(c: PromptContext): boolean {
 }
 
 export const ECHO_PROMPT_COPY = {
-    title: 'Echo detected',
-    body: 'people may hear themselves. Turn on echo cancellation?',
-    turnOn: 'Turn on',
-    dismiss: 'Dismiss',
-    never: "Don't ask again",
+    get title() { return t('Echo detected'); },
+    get body() { return t('people may hear themselves. Turn on echo cancellation?'); },
+    get turnOn() { return t('Turn on'); },
+    get dismiss() { return t('Dismiss'); },
+    get never() { return t('Don\'t ask again'); },
 } as const;

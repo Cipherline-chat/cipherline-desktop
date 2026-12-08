@@ -23,6 +23,7 @@ import {
     CLEAR_AFTER_OPTIONS, CUSTOM_STATUS_TEXT_MAX, describeExpiry, draftIsEmpty, draftIssue, draftPayload, initialDraft,
     type ClearAfterChoice, type CurrentCustomStatus, type CustomStatusDraft, type CustomStatusPayload,
 } from '../utils/customStatus';
+import { t } from '../i18n';
 
 interface Props {
     /** The active (unexpired) status, or null. */
@@ -69,7 +70,7 @@ export const CustomStatusInline: React.FC<Props> = ({ current, open, onSave, onS
         const base: { value: ClearAfterChoice; label: string }[] = CLEAR_AFTER_OPTIONS.map(o => ({ value: o.id, label: o.label }));
         if (draft.clearAfter === 'keep') {
             const when = describeExpiry(current?.expiresAt);
-            base.unshift({ value: 'keep', label: when ? `Keep (${when.toLowerCase()})` : 'Keep current' });
+            base.unshift({ value: 'keep', label: when ? t('Keep ({when})', { when: when.toLowerCase() }) : t('Keep current') });
         }
         return base;
     }, [draft.clearAfter, current?.expiresAt]);
@@ -92,7 +93,7 @@ export const CustomStatusInline: React.FC<Props> = ({ current, open, onSave, onS
     return (
         <div className="px-3 py-3" data-testid="custom-status-inline">
             <div className="flex items-center justify-between mb-2">
-                <p className="text-[10px] font-bold text-cl-faint uppercase tracking-widest m-0">Custom status</p>
+                <p className="text-[10px] font-bold text-cl-faint uppercase tracking-widest m-0">{t('Custom status')}</p>
                 {draft.text.length >= CUSTOM_STATUS_TEXT_MAX - 20 && (
                     <span className="text-[10.5px] text-cl-faint">{draft.text.length}/{CUSTOM_STATUS_TEXT_MAX}</span>
                 )}
@@ -102,8 +103,8 @@ export const CustomStatusInline: React.FC<Props> = ({ current, open, onSave, onS
                     ref={setEmojiBtn}
                     type="button"
                     onClick={() => setPickerOpen(v => !v)}
-                    aria-label={draft.emoji ? 'Change status emoji' : 'Add a status emoji'}
-                    title={draft.emoji ? 'Change emoji' : 'Add an emoji'}
+                    aria-label={draft.emoji ? t('Change status emoji') : t('Add a status emoji')}
+                    title={draft.emoji ? t('Change emoji') : t('Add an emoji')}
                     className="w-10 h-10 shrink-0 rounded-xl bg-cl-sink border border-white/[0.08] flex items-center justify-center text-lg p-0 cursor-pointer hover:border-white/20 transition-colors"
                 >
                     {draft.emoji
@@ -114,8 +115,8 @@ export const CustomStatusInline: React.FC<Props> = ({ current, open, onSave, onS
                     ref={inputRef}
                     value={draft.text}
                     maxLength={CUSTOM_STATUS_TEXT_MAX}
-                    placeholder="What's happening?"
-                    aria-label="Status text"
+                    placeholder={t('What\'s happening?')}
+                    aria-label={t('Status text')}
                     aria-invalid={issue !== null}
                     error={issue !== null}
                     className="!py-2 !px-3 !text-[13px] min-w-0"
@@ -127,8 +128,8 @@ export const CustomStatusInline: React.FC<Props> = ({ current, open, onSave, onS
                     <button
                         type="button"
                         onClick={clear}
-                        title="Clear status"
-                        aria-label="Clear status"
+                        title={t('Clear status')}
+                        aria-label={t('Clear status')}
                         data-testid="clear-custom-status"
                         className="w-8 h-8 shrink-0 rounded-full border-none bg-transparent p-0 flex items-center justify-center text-cl-faint hover:text-cl-text hover:bg-white/[0.08] cursor-pointer transition-colors"
                     >
@@ -139,17 +140,17 @@ export const CustomStatusInline: React.FC<Props> = ({ current, open, onSave, onS
             {message && <div role="alert" className="text-[12px] text-cl-danger-text mt-2">{message}</div>}
 
             <div className="flex items-center gap-2 mt-2.5">
-                <span className="text-[11.5px] text-cl-faint shrink-0">Clear after</span>
+                <span className="text-[11.5px] text-cl-faint shrink-0">{t('Clear after')}</span>
                 <ClSelect<ClearAfterChoice>
                     options={options}
                     value={draft.clearAfter}
                     onChange={v => setDraft(d => ({ ...d, clearAfter: v }))}
-                    ariaLabel="Clear after"
+                    ariaLabel={t('Clear after')}
                     className="flex-1 min-w-0 [&_.selt]:!py-1.5 [&_.selt]:!px-2.5 [&_.selt]:!text-[12px] [&_.selt]:!rounded-[10px]"
                     style={{ minWidth: 0 }}
                 />
                 {dirty && (
-                    <ClButton size="sm" onClick={save} disabled={!canSave}>Save</ClButton>
+                    <ClButton size="sm" onClick={save} disabled={!canSave}>{t('Save')}</ClButton>
                 )}
             </div>
 

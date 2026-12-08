@@ -9,10 +9,8 @@ vi.mock('./secureLocalStore', () => ({
     },
 }));
 
-import {
-    parseWireGameDetail, parseBridgeDetail, toWireGameDetail, detailLines, detailSummary, partyLine, timeLine, clock,
-    sameDetail, isEmptyDetail, sharedPreviewLines, DETAIL_TS_SKEW_MS, type GameDetail,
-} from './richPresence';
+import { parseWireGameDetail, parseBridgeDetail, toWireGameDetail, clock, sameDetail, isEmptyDetail, DETAIL_TS_SKEW_MS, type GameDetail } from './richPresence';
+import { detailLines, detailSummary, partyLine, timeLine, sharedPreviewLines } from './richPresenceText';
 import { GameActivityReporter, DETAIL_MIN_INTERVAL_MS } from './gameActivityReporter';
 import { toEntry, applyPresenceEvent } from './presenceState';
 import { statusLineModel } from './customStatus';

@@ -13,6 +13,7 @@ import { resolveRingColor, speakingBorderColor, withAlpha } from '../../utils/ca
 import { useParticipantAudio } from '../../hooks/useParticipantAudio';
 import { TileNamePill } from './TileCornerChrome';
 import { tileCornerInsets, tileChromeSlots } from './videoRectChrome';
+import { t } from '../../i18n';
 
 export interface ScreenShareGateProps {
     p: RemoteParticipant;
@@ -202,7 +203,7 @@ export const ScreenShareGate = ({
                         {!cornerChrome && <span className="truncate min-w-0">{displayName}</span>}
                         {!cornerChrome && <AnnotationGrantBadge identity={p.identity} size={11} />}
                         <span className="text-gray-500 font-normal shrink-0">
-                            {cornerChrome ? 'is sharing their screen' : 'is sharing'}
+                            {(cornerChrome ? t('is sharing their screen') : t('is sharing'))}
                         </span>
                         {/* Social proof on the gate itself: "two people are
                             already watching this" is exactly the thing that
@@ -221,14 +222,14 @@ export const ScreenShareGate = ({
                         loading={subscribing}
                     >
                         <Monitor className="w-3 h-3 shrink-0" />
-                        <span className="truncate">{subscribing ? 'Loading...' : 'Watch'}</span>
+                        <span className="truncate">{(subscribing ? t('Loading...') : t('Watch'))}</span>
                     </ClButton>
                     {onHideScreenShare && (
                         <button
                             type="button"
                             onClick={onHideScreenShare}
-                            aria-label="Hide screenshare prompt"
-                            title="Hide screenshare prompt"
+                            aria-label={t('Hide screenshare prompt')}
+                            title={t('Hide screenshare prompt')}
                             className="shrink-0 grid place-items-center w-6 h-6 rounded-md text-white/50 hover:text-white hover:bg-white/10 transition-colors"
                         >
                             <X className="w-3.5 h-3.5" />
@@ -255,14 +256,14 @@ export const ScreenShareGate = ({
                         loading={subscribing}
                     >
                         <Monitor className="w-3 h-3 shrink-0" />
-                        {subscribing ? 'Wait' : 'Watch'}
+                        {(subscribing ? t('Wait') : t('Watch'))}
                     </ClButton>
                     {onHideScreenShare && (
                         <button
                             type="button"
                             onClick={onHideScreenShare}
-                            aria-label="Hide screenshare prompt"
-                            title="Hide screenshare prompt"
+                            aria-label={t('Hide screenshare prompt')}
+                            title={t('Hide screenshare prompt')}
                             className="shrink-0 grid place-items-center w-5 h-5 rounded-md text-white/50 hover:text-white hover:bg-white/10 transition-colors"
                         >
                             <X className="w-3 h-3" />

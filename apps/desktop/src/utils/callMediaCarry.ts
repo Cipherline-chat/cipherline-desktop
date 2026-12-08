@@ -43,6 +43,7 @@
  */
 
 import type { ScreenShareOptions } from '../components/ScreenSharePickerModal';
+import * as i18n from '../i18n';
 
 /** What the in-call UI is publishing, as handed to the next call. */
 export interface LiveMediaSnapshot {
@@ -201,7 +202,7 @@ export type CarryKind = 'share' | 'camera';
 export function carryStoppedToast(kind: CarryKind, reason: CarryStopReason | 'failed', callName: string): { kind: 'warning'; title: string; message: string } {
     const where = callName.trim() || 'the new call';
     const what = kind === 'share' ? 'share your screen' : 'use your camera';
-    const title = kind === 'share' ? 'Screen share stopped' : 'Camera turned off';
+    const title = kind === 'share' ? i18n.t('Screen share stopped') : i18n.t('Camera turned off');
     const message = (() => {
         switch (reason) {
             case 'permission': return `You were moved to ${where}, where you don't have permission to ${what}.`;

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { readEn } from '../test-support/enSource';
 
 /**
  * Owner report (staging 1.0.22-staging.163): in a Calls channel with "End call
@@ -27,7 +28,7 @@ import { join, relative } from 'node:path';
  * utils/endCallOnLeave.test.ts.
  */
 const SRC = join(__dirname, '..');
-const read = (...p: string[]) => readFileSync(join(SRC, ...p), 'utf8');
+const read = (...p: string[]) => readEn(join(SRC, ...p));
 const dash = read('components', 'Dashboard.tsx');
 const conf = read('components', 'SidebarConference.tsx');
 const pane = read('components', 'CallPane.tsx');
@@ -51,7 +52,7 @@ const walk = (dir: string, out: string[] = []): string[] => {
     }
     return out;
 };
-const sources = walk(SRC).map(f => ({ file: relative(SRC, f), text: readFileSync(f, 'utf8') }));
+const sources = walk(SRC).map(f => ({ file: relative(SRC, f), text: readEn(f) }));
 
 // ── The predicates the scans use (exported to the negative control below) ────
 
@@ -166,7 +167,7 @@ describe('inventory: every leave entry point and what it sends', () => {
         }
         const electron = readdirSync(join(SRC, '..', 'electron')).filter(f => f.endsWith('.ts') && !f.endsWith('.test.ts'));
         for (const f of electron) {
-            expect(readFileSync(join(SRC, '..', 'electron', f), 'utf8'), f).not.toMatch(/huddles\/calls\/[^`'"]*leave/);
+            expect(readEn(join(SRC, '..', 'electron', f)), f).not.toMatch(/huddles\/calls\/[^`'"]*leave/);
         }
     });
 

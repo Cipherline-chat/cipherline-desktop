@@ -6,6 +6,7 @@ import {
     dismissNvidiaVaapiCard, fetchNvidiaVaapiStatus, isNvidiaVaapiCardDismissed, nvidiaVaapiOutcomeText,
     requestNvidiaVaapiInstall, shouldShowNvidiaVaapiCard, type NvidiaVaapiOutcome, type NvidiaVaapiStatus,
 } from '../utils/nvidiaVaapi';
+import { t } from '../i18n';
 
 /**
  * Linux + NVIDIA (proprietary driver) with the VA-API video driver missing: a one-time, dismissible card offering to
@@ -37,7 +38,7 @@ export const NvidiaVaapiBanner: React.FC = () => {
     // The command is printed in the card, so a failed copy still leaves it selectable.
     const copy = () => { void copyText(status.command).then(ok => { if (!ok) return; setCopied(true); setTimeout(() => setCopied(false), 1800); }); };
 
-    const title = status.state === 'restart' ? 'Restart Cipherline to use the NVIDIA video driver' : 'Install the NVIDIA video driver for smoother viewing of shares and cameras';
+    const title = status.state === 'restart' ? t('Restart Cipherline to use the NVIDIA video driver') : t('Install the NVIDIA video driver for smoother viewing of shares and cameras');
     const note = outcome ? nvidiaVaapiOutcomeText(outcome, status) : (status.state === 'modeset' ? status.modesetNote : null);
     const showCommand = status.state === 'install' && (outcome === null || outcome === 'not_found' || outcome === 'unavailable' || outcome === 'failed' || outcome === 'denied');
 
@@ -50,13 +51,13 @@ export const NvidiaVaapiBanner: React.FC = () => {
             icon={<Cpu size={15} />}
             title={title}
             description={<>
-                {note ?? (status.state === 'install' ? 'Your NVIDIA card can decode other people’s video, but the driver for it isn’t installed.' : null)}
+                {note ?? (status.state === 'install' ? t('Your NVIDIA card can decode other people’s video, but the driver for it isn’t installed.') : null)}
                 {showCommand && <> <code className="sd-mono">{status.command}</code></>}
             </>}
             actions={[
-                ...(status.state === 'install' && status.canInstall ? [{ key: 'install', label: 'Install', onClick: install, loading: busy }] : []),
-                ...(showCommand ? [{ key: 'copy', label: copied ? 'Copied' : 'Copy command', onClick: copy, variant: 'ghost' as const }] : []),
-                ...(status.state === 'restart' ? [{ key: 'restart', label: 'Restart', onClick: () => { void window.electronAPI?.relaunchApp?.(); } }] : []),
+                ...(status.state === 'install' && status.canInstall ? [{ key: 'install', label: t('Install'), onClick: install, loading: busy }] : []),
+                ...(showCommand ? [{ key: 'copy', label: copied ? t('Copied') : t('Copy command'), onClick: copy, variant: 'ghost' as const }] : []),
+                ...(status.state === 'restart' ? [{ key: 'restart', label: t('Restart'), onClick: () => { void window.electronAPI?.relaunchApp?.(); } }] : []),
             ]}
             dismissLabel="Not now"
             onDismiss={close}

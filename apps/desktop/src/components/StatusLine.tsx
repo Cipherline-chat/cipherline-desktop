@@ -4,6 +4,7 @@ import type { FriendStatusEntry } from '../utils/userStatusModel';
 import { personalStatusEmoji } from './personalStatusEmoji';
 import { ActivitySourceIcon } from './integrations/PlatformLogo';
 import { ACTIVITY_LABEL, activityTip, useListening } from '../utils/integrations/listening';
+import { t } from '../i18n';
 
 /**
  * The status emoji slot. A unicode emoji renders as text. A personal custom
@@ -79,7 +80,7 @@ export const StatusLine: React.FC<StatusLineProps> = ({ entry, className, style,
         // member list). `block` because overflow/text-overflow do nothing on an inline box;
         // `min-w-0 max-w-full` so a flex/grid parent lets it shrink instead of growing the row.
         // The full title stays on the tooltip.
-        return <span className={['block truncate min-w-0 max-w-full', className ?? ''].filter(Boolean).join(' ')} style={style} title={m.gameTooltip ?? undefined}>{renderGame ? renderGame(m.game!) : `Playing ${m.game}`}</span>;
+        return <span className={['block truncate min-w-0 max-w-full', className ?? ''].filter(Boolean).join(' ')} style={style} title={m.gameTooltip ?? undefined}>{renderGame ? renderGame(m.game!) : t('Playing {game}', { game: m.game })}</span>;
     }
     const label = customStatusLabel(m);
     // custom+game: the game rides on the tooltip, under the status text.

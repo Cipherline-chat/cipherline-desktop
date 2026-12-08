@@ -111,8 +111,10 @@ button.ppo-hl:focus-visible { outline: 2px solid var(--cl-lume, #25E0C8); outlin
 .ppo-skel i { display: block; height: 12px; border-radius: 6px; background: rgba(255, 255, 255, .07); }
 
 /* actions: the main one stretches; High five and Open sit beside it */
-.ppo-actions { position: relative; z-index: 2; display: flex; align-items: stretch; gap: 8px; padding: 14px var(--ppo-pad) var(--ppo-pad); }
-.ppo-actions > :first-child { flex: 1; min-width: 0; }
+/* The primary button shares the row with High five and the open-profile button while its label fits;
+   a longer label (another language) gives it a row of its own instead of cutting it off (i18n 2026-11-29). */
+.ppo-actions { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; padding: 14px var(--ppo-pad) var(--ppo-pad); }
+.ppo-actions > :first-child { flex: 1 1 0; min-width: fit-content; max-width: 100%; }
 .ppo-open, .ppo-icon-btn {
   flex: none; width: 40px; min-height: 40px; padding: 0; border: 0; border-radius: 12px; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center;

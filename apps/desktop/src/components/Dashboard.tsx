@@ -23,6 +23,8 @@ import { OPEN_IMPORTED_MESSAGE_EVENT } from '../utils/discordClaims';
 import { noteImportAuthorClaim } from '../utils/importedReactions';
 import { memberGroupsCollapsedKey } from '../utils/memberGroupCollapse';
 import { toPlainText } from '../utils/messagePreviewText';
+import { voiceNoteOf, voiceNotifText } from '../utils/voiceNote/surfaces';
+import { VoiceNoteLabel } from './voice/VoiceNoteLabel';
 import { withEditFont } from '../utils/formatting/messageFont';
 import { RowErrorBoundary } from './RowErrorBoundary';
 import { stripBidiControls } from '../utils/fileSafety';
@@ -53,7 +55,7 @@ import {
 import { useGuestCallRoster } from '../hooks/useGuestCallRoster';
 import { useNightDiveTitleBarSync } from '../hooks/useNightDive';
 import { resolveCallKeyGate, CALL_KEY_STALL_MS, CALL_KEY_DEGRADED_GRACE_MS } from '../utils/callKeyGate';
-import { createJoinAttemptTracker, deriveCallJoinPhase, isJoinPending, describeCallJoinFailure, isSameJoinInFlight, type CallJoinKind, type JoinAttempt } from '../utils/callJoinFlow';
+import { createJoinAttemptTracker, deriveCallJoinPhase, isJoinPending, describeCallJoinFailure, isSameJoinInFlight, type CallJoinKind, type JoinAttempt, isCallServerUnsupported } from '../utils/callJoinFlow';
 import { canStartCallsIn, START_CALLS_DENIED_MESSAGE } from '../utils/startCallsGate';
 import { canJoinVoice, VOICE_JOIN_DENIED_MESSAGE } from '../utils/voiceJoinGate';
 import { startCallJoinTrace, markCallJoinTrace, finishCallJoinTrace } from '../utils/callJoinTrace';
@@ -65,7 +67,7 @@ import { JoiningControlBar } from './call/JoiningControlBar';
 import { JoiningCallView } from './call/JoiningCallView';
 import { announceForceMove } from '../utils/callMove';
 import {
-    callTransitions, runForceMove, runForceDisconnect, buildHuddleSelection,
+    callTransitions, runForceMove, runForceDisconnect, runCallDestroyed, buildHuddleSelection,
     shouldActOnPaneDisconnect, failureTitleFor, type HuddleSelection,
 } from '../utils/callTransition';
 import { displayHuddleCalls, voiceJoinPeers, PENDING_CALL_KEY_PREFIX, type JoinView, type JoinPeer } from '../utils/joinView';
@@ -157,12 +159,14 @@ import { HandshakeBackoff, Pacer, DeliveryLedger, KeyedMutex, SingleFlight, Resu
 import { KeySweepLedger, RecheckBackoff } from '../utils/keySweepGate';
 import { serveKeyRequestsPass, runMemberJoinDistribution, joinCheckRows, pickServeJitterMs, walkOffsetFor, type PendingKeyRequest, type DeviceBundle } from '../utils/keyServePass';
 import { KeyReaskScheduler, ReaskBudget, ReaskTargets, runReaskTick, type ReaskTickResult } from '../utils/keyReask';
-import { planKeyPrefetch, PrefetchLedger, KeyAskLimiter, KeyAskQueue, noteKeyRequestError, requestEpochList, askableEpochRange, refineQueuedAsk, PREFETCH_TICK_MS, type KeyAskOutcome, type QueuedAsk } from '../utils/channelKeyPrefetch';
-import { computeUnmintedChannels, splitMissingKeyChannels, canMintChannelKey, decideChannelEntryAction, shouldMintAfterKeyRequest, buildChannelKeyContent, pickJitterMs, resolveEpochClaim, resolveEpochDivergence, computeMissingEpochsForChannel, rowAskEpochs, epochPastHolderBound, decideGapReask, type GapAsk, coalesceKeyRequestEvents, coalesceEnvelopesReadyEvents, decideEnvelopesReadyAction, computeCoolOffUntil, coolingOffEpochs, stripCooledEpochs, channelEpochKey, planFallbackRotations, channelCarriesSenderKeys, coalesceRotationEvents, epochReasonForRotationSignal, decideRotationAction, resolveHiddenKeyedChannelKind, withoutHandledEvents, decideRotationScheduling, computeRotationEpoch, mergeEpochAtSignal, rotationAlreadyDone, decideStandDownCheck, isRetryableEpochRecordError, RefusedKeyLedger, resolveRotationClaim, shouldDiscardLosingRotationKey, loserStillNeedsWinnerKey, ROTATION_LOSER_ASK_DELAY_MS, normalizeRotationReason, isEpochDueForPeriodicRotation, shouldVerifyAfterStandDown, PERIODIC_ROTATION_SWEEP_MS, PERIODIC_ROTATION_FIRST_SWEEP_MS, PERIODIC_ROTATION_MAX_PER_SWEEP, type ServerEpochInfo, decideYoungEpochHold, noteNewestSeen, estimateDeviceCount, standDownTiming, type NewestSeen, type YoungEpochHold, decideUnregisteredMintFate, isExplicitEpochRefusal } from '../utils/channelKeyDistribution';
+import { planKeyPrefetch, PrefetchLedger, KeyAskLimiter, KeyAskQueue, noteKeyRequestError, requestEpochList, askableEpochRange, refineQueuedAsk, PREFETCH_TICK_MS, type KeyAskOutcome, type QueuedAsk, undistributedSkip } from '../utils/channelKeyPrefetch';
+import { computeUnmintedChannels, splitMissingKeyChannels, canMintChannelKey, decideChannelEntryAction, shouldMintAfterKeyRequest, buildChannelKeyContent, pickJitterMs, resolveEpochClaim, runLoserRearbitration, LOSER_REARBITRATE_AFTER_MS, resolveEpochDivergence, computeMissingEpochsForChannel, rowAskEpochs, epochPastHolderBound, decideGapReask, type GapAsk, coalesceKeyRequestEvents, coalesceEnvelopesReadyEvents, decideEnvelopesReadyAction, computeCoolOffUntil, coolingOffEpochs, stripCooledEpochs, channelEpochKey, planFallbackRotations, channelCarriesSenderKeys, coalesceRotationEvents, epochReasonForRotationSignal, decideRotationAction, resolveHiddenKeyedChannelKind, withoutHandledEvents, decideRotationScheduling, computeRotationEpoch, mergeEpochAtSignal, rotationAlreadyDone, decideStandDownCheck, isRetryableEpochRecordError, RefusedKeyLedger, resolveRotationClaim, shouldDiscardLosingRotationKey, loserStillNeedsWinnerKey, ROTATION_LOSER_ASK_DELAY_MS, normalizeRotationReason, isEpochDueForPeriodicRotation, shouldVerifyAfterStandDown, PERIODIC_ROTATION_SWEEP_MS, PERIODIC_ROTATION_FIRST_SWEEP_MS, PERIODIC_ROTATION_MAX_PER_SWEEP, type ServerEpochInfo, decideYoungEpochHold, noteNewestSeen, estimateDeviceCount, standDownTiming, type NewestSeen, type YoungEpochHold, decideUnregisteredMintFate, isExplicitEpochRefusal } from '../utils/channelKeyDistribution';
 import { DeviceApprovalHost } from './DeviceApprovalHost';
 import { StaleDevicesHost } from './StaleDevicesHost';
 import { ShortcutsSheetHost } from './ShortcutsSheet';
 import { WhatsNewHost } from './WhatsNewDialog';
+import { MonthOneHost } from './monthOne/MonthOneHost';
+import { useSpotlightBusy } from '../utils/spotlight';
 import { NearTransferHost } from './near/NearTransferHost';
 import { SignInHistoryPrompt } from './near/SignInHistoryPrompt';
 import { FirstFriendCelebration } from './FirstFriendCelebration';
@@ -269,10 +273,11 @@ import { RemovedServerPage } from './modstate/MemberStateViews';
 import { RailGhostTiles, WaitingRoomPage } from './modstate/WaitingRoom';
 import { useWaitingFor } from '../hooks/useWaiting';
 import { waitingStore, visibleWaitingEntry } from '../utils/modState/waitingStore';
+import { rememberSeenDenial } from '../utils/modState/deniedSeen';
 import { useRemovedInfo } from '../hooks/useMemberState';
 import { memberStateStore as modStateStore, clearRemoved as clearRemovedState, reduceMyMessagesRemoved } from '../utils/modState/memberStateStore';
 import { RulesHost } from './server/RulesHost';
-import { AiAssistantHost } from './mcp/AiAssistantHost';
+import { CloudReviewHost } from './mcp/CloudReviewHost';
 const NO_RULES_CHANNELS: readonly string[] = [];
 import { checkTextForSend, markRulesChecked, peekRuntime, serverOfChannel, setPolicyKeyEnsurer } from '../utils/rules/rulesRegistry';
 import { mentionsToDisplayText } from '../utils/mentionTokens';
@@ -369,7 +374,7 @@ import { FirewallOverlay } from './FirewallOverlay';
 import { railGameRefusal } from '../utils/railKeysGame';
 import { writeToClipboard } from '../utils/clipboard';
 import { parseConversationReadStates, mergeReadCursors, isReadByCursor, messageServerMs, reconcileDmUnread, cursorsFromSelfReads, type ReadCursors } from '../utils/conversationReadSync';
-import { dmGroupRailBadges, serverChannelBadges, resolveBadge, trayBadgeCount, hasUnreadMention, effectiveChannelMode, type BadgeState, type CountMap } from '../utils/unreadBadges';
+import { dmGroupRailBadges, serverChannelBadges, serverRailBadgeStates, trayBadgeCount, hasUnreadMention, effectiveChannelMode, type BadgeState, type CountMap } from '../utils/unreadBadges';
 import { clearCounts, reconcileChannelUnread, shouldAdvanceChannelCursor, channelsToMarkReadOnServer } from '../utils/channelReadSync';
 import { getInputIdleMs, hasRecentInput } from '../utils/inputRecency';
 import { useOnInputReturn } from '../hooks/useRecentInput';
@@ -443,7 +448,8 @@ import { canOfferFriendGatedAction, type FriendRelationship } from '../utils/fri
 /** Forget an unpinned message's timestamp after this long. Long enough that
  *  a device offline for a fortnight can't resurrect a pin with a stale op. */
 const PIN_LEDGER_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-import { applyIncomingDmMessages, bindSenderDeviceId, commitPulledBatch, conversationBindingMismatch, decryptFailureOutcome, deletedDmTargets, persistIncomingDms, placeholderText, undecryptablePlaceholder, UNDECRYPTABLE_KIND, type PulledForStore } from '../utils/dmInbound';
+import { judgeConversationBinding, noteSenderDeviceBound } from '../utils/conversationBinding';
+import { applyIncomingDmMessages, bindSenderDeviceId, commitPulledBatch, decryptFailureOutcome, deletedDmTargets, persistIncomingDms, placeholderText, undecryptablePlaceholder, UNDECRYPTABLE_KIND, type PulledForStore } from '../utils/dmInbound';
 import { contentProblem, sanitizeStoredThreads, unshowablePlaceholderContent } from '../utils/contentValidation';
 import { recordUnshowable, unshowableDisposition } from '../utils/unshowableContent';
 import { buildGroupMemberList, canAddGroupMembers, mergeAddedGroupMembers } from '../utils/groupAddMembers';
@@ -453,6 +459,7 @@ import { ReportModal } from './ReportModal';
 import { SharedContentModal, type SharedTab } from './SharedContentModal';
 import { APP_SUSPENDED_EVENT } from '../utils/clientControl';
 import { emitKeysBeat } from '../utils/keysBeats';
+import * as i18n from '../i18n';
 
 /** How many `channel:decrypt-message` invokes may be in flight at once from
  *  one history read. See decryptChannelRows for why this is bounded. */
@@ -622,9 +629,9 @@ const WindowControls: React.FC = () => {
     });
     return (
         <div className="no-drag flex items-center gap-0.5 shrink-0">
-            <button title="Minimize" style={base} onClick={() => window.electronAPI?.minimizeWindow?.()} {...hover('var(--cl-surface)', 'var(--cl-text)')}><Minus size={14} /></button>
-            <button title={maximized ? 'Restore' : 'Maximize'} style={base} onClick={() => window.electronAPI?.maximizeWindow?.()} {...hover('var(--cl-surface)', 'var(--cl-text)')}><Square size={11} /></button>
-            <button title="Close" style={base} onClick={() => window.electronAPI?.closeWindow?.()} {...hover('var(--cl-flash)', 'var(--cl-on-flash)')}><X size={14} /></button>
+            <button title={i18n.t('Minimize')} style={base} onClick={() => window.electronAPI?.minimizeWindow?.()} {...hover('var(--cl-surface)', 'var(--cl-text)')}><Minus size={14} /></button>
+            <button title={maximized ? i18n.t('Restore') : i18n.t('Maximize')} style={base} onClick={() => window.electronAPI?.maximizeWindow?.()} {...hover('var(--cl-surface)', 'var(--cl-text)')}><Square size={11} /></button>
+            <button title={i18n.t('Close')} style={base} onClick={() => window.electronAPI?.closeWindow?.()} {...hover('var(--cl-flash)', 'var(--cl-on-flash)')}><X size={14} /></button>
         </div>
     );
 };
@@ -721,11 +728,9 @@ const ReferralWelcomeBanner: React.FC<{ days: number; onDismiss: () => void }> =
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ color: '#fff', fontWeight: 700, fontSize: 14, fontFamily: 'var(--cl-font-body)' }}>
-                        Referral applied!
-                    </div>
+                        {i18n.t('Referral applied!')}</div>
                     <div style={{ color: 'var(--cl-lume-text)', fontWeight: 600, fontSize: 13, marginTop: 1 }}>
-                        +{days} free trial days added to your account
-                    </div>
+                        {i18n.t('+{days} free trial days added to your account', { days })}</div>
                 </div>
                 {/* Auto-dismiss progress bar */}
                 <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 3, borderRadius: '0 0 16px 16px', overflow: 'hidden' }}>
@@ -2006,7 +2011,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 ).send;
                 if (callDevices.length > 0) {
                     // RC-2: address exactly the devices that got wrapped.
-                    const { ciphertext_b64, recipient_device_ids } = await encryptAndAddress(JSON.stringify(content), userId!, callDevices, deviceId ?? undefined);
+                    const { ciphertext_b64, recipient_device_ids } = await encryptAndAddress(JSON.stringify(content), userId!, callDevices, deviceId ?? undefined, convId);
 
                     await axios.post(`${API_BASE}/messages/send`, {
                         conversation_id: convId,
@@ -2166,7 +2171,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         const moved = railLayout.moveBy(key, e.key === 'ArrowDown' ? 1 : -1);
         if (moved && before >= 0) {
             const after = e.key === 'ArrowDown' ? Math.min(railItemKeys.length - 1, before + 1) : Math.max(0, before - 1);
-            setRailMoveAnnouncement(`Moved ${label} to position ${after + 1} of ${railItemKeys.length}.`);
+            setRailMoveAnnouncement(i18n.t('Moved {label} to position {count} of {count2}.', { label, count: after + 1, count2: railItemKeys.length }));
         }
     }, [railItemKeys, railLayout, setRailMoveAnnouncement]);
 
@@ -2296,6 +2301,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 userId!,
                 recipientDevices,
                 deviceId ?? undefined,
+                conversationId,
             );
             await axios.post(
                 `${API_BASE}/messages/send`,
@@ -2506,7 +2512,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                     c => c.type === 'dm' && c.other_user_id === targetUserId,
                 );
                 let convId: string | null = existing?.conversation_id ?? null;
-                let convTitle: string = existing?.title ?? 'Chat';
+                let convTitle: string = existing?.title ?? i18n.t('Chat');
                 let convAvatar: string | undefined = existing?.avatar_url;
 
                 if (!convId) {
@@ -2521,7 +2527,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                         convAvatar = res.data.avatar_url ?? convAvatar;
                     } catch (e) {
                         console.error('[Dashboard] buildInviteToServerItems: could not open DM:', e);
-                        toast.push({ kind: 'error', title: 'Invite Failed', message: "Couldn't start a conversation to send the invite." });
+                        toast.push({ kind: 'error', title: i18n.t('Invite Failed'), message: i18n.t('Couldn\'t start a conversation to send the invite.') });
                         return;
                     }
                 }
@@ -2558,7 +2564,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                     // sendInviteMessage already logged the cause; the DM opened
                     // fine (we're past step 1) but the invite itself never went
                     // out, which used to be entirely silent.
-                    toast.push({ kind: 'error', title: 'Invite Failed', message: 'The conversation opened, but the invite could not be sent. Try again.' });
+                    toast.push({ kind: 'error', title: i18n.t('Invite Failed'), message: i18n.t('The conversation opened, but the invite could not be sent. Try again.') });
                 }
 
                 // ── 4. Refresh conversations to move this DM to the top ────────
@@ -2886,7 +2892,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
             return {};
         } catch { return {}; }
     });
-    const [channelNotifPrefs] = useState<Record<string, NotifMode>>(() => {
+    const [channelNotifPrefs, setChannelNotifPrefs] = useState<Record<string, NotifMode>>(() => {
         try {
             const saved = secureLocalStore.getItem(`cipherline_channel_notif_prefs_${userId}`);
             return saved ? JSON.parse(saved) : {};
@@ -2918,6 +2924,17 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
             serverOfChannel: id => srvOf.get(id),
         }, channelMute.now);
     }, [channelMute.mutes, channelMute.now, serverChannels, serverCategories]);
+    /** This user's own level for one channel (the channel list's right-click
+     *  "Notifications"); null clears it back to the server's level. Per device,
+     *  like the server level (persisted below, included in backups). */
+    const setChannelNotifLevel = useCallback((channelId: string, mode: NotifMode | null) => {
+        setChannelNotifPrefs(prev => {
+            if ((prev[channelId] ?? null) === mode) return prev;
+            const next = { ...prev };
+            if (mode) next[channelId] = mode; else delete next[channelId];
+            return next;
+        });
+    }, []);
     const effChannelNotifPrefs = useMemo<Record<string, NotifMode>>(() => {
         if (effMutedChannelIds.size === 0) return channelNotifPrefs;
         const out = { ...channelNotifPrefs };
@@ -3278,8 +3295,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         } catch (err: any) {
             console.error(kind === 'block' ? 'Block failed' : 'Remove friend failed', err);
             toast.push(kind === 'block'
-                ? { kind: 'error', title: 'Block Failed', message: err?.response?.data?.message || 'Failed to block user' }
-                : { kind: 'error', title: 'Remove Failed', message: err?.response?.data?.message || 'Failed to remove friend' });
+                ? { kind: 'error', title: i18n.t('Block Failed'), message: err?.response?.data?.message || i18n.t('Failed to block user') }
+                : { kind: 'error', title: i18n.t('Remove Failed'), message: err?.response?.data?.message || i18n.t('Failed to remove friend') });
         }
     };
 
@@ -3454,10 +3471,12 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
             // Not an error from this device's perspective, just "too slow."
             // (426 = below the call version floor: the global upgrade overlay
             // already says so.)
-            if (failCallJoin(attempt, e, 'dm-join', true) && e?.response?.status !== 426) {
+            if (isCallServerUnsupported(e)) {
+                failCallJoin(attempt, e, 'dm-join');
+            } else if (failCallJoin(attempt, e, 'dm-join', true) && e?.response?.status !== 426) {
                 toast.push(e?.response?.status === 409
-                    ? { kind: 'info', title: 'Answered elsewhere', message: 'This call was already answered on your other device.' }
-                    : { kind: 'error', title: 'Call Failed', message: 'Cannot connect. The call might have ended.' });
+                    ? { kind: 'info', title: i18n.t('Answered elsewhere'), message: i18n.t('This call was already answered on your other device.') }
+                    : { kind: 'error', title: i18n.t('Call Failed'), message: i18n.t('Cannot connect. The call might have ended.') });
             }
         }
     };
@@ -4044,9 +4063,18 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                         // C-06: a phone seals the conversation id into the signed wrapper.
                         // An envelope delivered under ANOTHER conversation is a relabelled
                         // one: never shown. Envelopes without `cv` (desktop, older phones)
-                        // are unaffected.
-                        if (conversationBindingMismatch(decryptResult.boundConversationId, env.conversation_id)) {
-                            recordDelivery('message_process', new Error('[E2EE:CONVERSATION_MISMATCH]'), { envelope_id: env.envelope_id, conversation_id: env.conversation_id });
+                        // are accepted ONLY from a device that has never sent a bound one
+                        // (utils/conversationBinding.ts): once a device binds, a later unbound
+                        // envelope from it is a stripped `cv` and is refused too.
+                        const bindingVerdict = judgeConversationBinding({
+                            myUserId: userId!,
+                            bound: decryptResult.boundConversationId,
+                            deliveredConversationId: env.conversation_id,
+                            senderUserId: decryptResult.senderUserId,
+                            senderDeviceId: decryptResult.senderDeviceId,
+                        });
+                        if (bindingVerdict !== 'ok') {
+                            recordDelivery('message_process', new Error(bindingVerdict === 'mismatch' ? '[E2EE:CONVERSATION_MISMATCH]' : '[E2EE:CONVERSATION_UNBOUND]'), { envelope_id: env.envelope_id, conversation_id: env.conversation_id });
                             settleUnshowable(env, 'conversation_mismatch', rawContent);
                             continue;
                         }
@@ -4167,6 +4195,12 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                             // own; a message is.
                             settleUnshowable(env, 'unverified_own_device', content);
                             continue;
+                        }
+
+                        // The sender is now attributed and bound to this conversation: only
+                        // now remember that this device seals `cv` (never on a bare claim).
+                        if (decryptResult.boundConversationId && envelopeSenderUserId && envelopeSenderDeviceId) {
+                            noteSenderDeviceBound(userId!, envelopeSenderUserId, envelopeSenderDeviceId);
                         }
 
                         // Sealed sender: resolve who sent this from inside the decrypted envelope (v:3).
@@ -4450,7 +4484,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                         // means "this person is calling").
                                         sender_user_id: resolvedSenderUserId,
                                         sender_avatar_id: isGroup ? null : callerAvatarId,
-                                        text: isGroup ? `Group call · ${callerName}` : `${callerName} is calling…`,
+                                        text: isGroup ? i18n.t('Group call · {callerName}', { callerName }) : i18n.t('{callerName} is calling…', { callerName }),
                                         is_mention: true,
                                         mode: 'all',
                                         active_conv_id: null,  // calls always notify
@@ -4508,8 +4542,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                     if (persistFailureRef.current.failed()) {
                         toast.push({
                             kind: 'error',
-                            title: "Can't save new messages",
-                            message: 'Cipherline keeps failing to save messages on this device. Check that there is free disk space.',
+                            title: i18n.t('Can\'t save new messages'),
+                            message: i18n.t('Cipherline keeps failing to save messages on this device. Check that there is free disk space.'),
                             durationMs: 0,
                         });
                     }
@@ -4635,17 +4669,17 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                 const mode: NotifMode = effNotifPrefs[cId] ?? 'all';
                                 const text = isPlaceholder ? `🔒 ${placeholderText(m.content.data?.reason)}`
                                     : m.content.type === 'text' ? (m.content.text ?? '')
-                                    : m.content.type === 'attachment' ? '📎 Attachment'
+                                    : m.content.type === 'attachment' ? (voiceNotifText(m.content) ?? i18n.t('📎 Attachment'))
                                     : m.content.type === 'klipy_gif' ? 'GIF'
                                     // Worth surfacing rather than dropping silently: a contact
                                     // sharing their safety code is an invitation to do the
                                     // verification ceremony, and it is time-sensitive in the
                                     // one case that matters (they are on a call with you).
-                                    : m.content.type === 'safety_number' ? '🔐 Shared their safety code'
+                                    : m.content.type === 'safety_number' ? i18n.t('🔐 Shared their safety code')
                                     // Says only that a gift arrived, never what it is: the
                                     // card itself fetches that from the API.
-                                    : m.content.type === 'pro_gift' ? '🎁 Sent you a gift'
-                                    : 'New message';
+                                    : m.content.type === 'pro_gift' ? i18n.t('🎁 Sent you a gift')
+                                    : i18n.t('New message');
                                 const decision = resolveNotification({
                                     text,
                                     directMention: !!(userId && m.content.type === 'text'
@@ -4677,7 +4711,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                     for (const [cId, cand] of Object.entries(notifCandidates)) {
                         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt
                         const conv = conversationsRef.current.find((c: any) => c.id === cId || c.conversation_id === cId);
-                        const title = conv?.title || conv?.name || 'New message';
+                        const title = conv?.title || conv?.name || i18n.t('New message');
                         notify({
                             category: cand.decision.isMention ? 'mention' : 'message',
                             conv_id: cId,
@@ -5042,7 +5076,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         // nothing would listen. Say so instead of leaving the press looking like it did nothing.
         'toggle-camera':      () => {
             if (!activeCall) {
-                toast.push({ kind: 'info', title: 'Camera key', message: 'The camera key turns your camera on and off during a call. Join a call first.' });
+                toast.push({ kind: 'info', title: i18n.t('Camera key'), message: i18n.t('The camera key turns your camera on and off during a call. Join a call first.') });
                 return;
             }
             window.dispatchEvent(new Event('keybind:toggle-camera'));
@@ -5236,6 +5270,21 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         () => serverChannelBadges(withoutMuted(channelUnreadCounts, effMutedChannelIds), channelMentionCounts, id => channelToServerId[id]),
         [channelUnreadCounts, channelMentionCounts, channelToServerId, effMutedChannelIds],
     );
+    /** What each server's rail tile draws. Every channel's plain unread is
+     *  weighed in THAT channel's effective level (own override → server level
+     *  → server default → 'all'; a muted channel is 'none' via
+     *  effChannelNotifPrefs), so the tile is red exactly when one of its
+     *  channels would ping — not the whole server sum read in the server's
+     *  level alone. Same bucket rule as the DM/Group tiles (loudQuietBadge). */
+    const serverRailTileBadges = useMemo(() => {
+        const serverMode = (sid: string): NotifMode | undefined =>
+            effServerNotifPrefs[sid] ?? serverById.get(sid)?.default_notification_level ?? undefined;
+        return serverRailBadgeStates(
+            channelUnreadCounts, channelMentionCounts,
+            id => channelToServerId[id],
+            id => effectiveChannelMode(id, effChannelNotifPrefs, cid => channelToServerId[cid], serverMode),
+        );
+    }, [channelUnreadCounts, channelMentionCounts, channelToServerId, effChannelNotifPrefs, effServerNotifPrefs, serverById]);
     /** serverId → who is in a voice call there right now. Drives the rail's
      *  speaker badge and its hover roster. Both inputs are already
      *  permission-filtered server-side, so a call in a channel this user cannot
@@ -5247,14 +5296,9 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
 
     // ── Rail tile helpers (servers + folders) ─────────────────────────────────
     /** One server's resolved rail badge — exactly what its own tile draws
-     *  (resolveBadge applies mute / @mentions-only per server). Folder badges
-     *  aggregate these (rail/serverFolders.aggregateFolderBadge). */
-    const railServerBadge = (serverId: string): BadgeState | null => {
-        const srv = serverById.get(serverId);
-        const mode: NotifMode = effServerNotifPrefs[serverId] ?? (srv?.default_notification_level ?? 'all');
-        const t = serverRailBadges.byServer[serverId];
-        return resolveBadge(t?.unread ?? 0, t?.mentions ?? 0, mode);
-    };
+     *  (serverRailTileBadges applies mute / @mentions-only per channel).
+     *  Folder badges aggregate these (rail/serverFolders.aggregateFolderBadge). */
+    const railServerBadge = (serverId: string): BadgeState | null => serverRailTileBadges[serverId] ?? null;
     const railServerCallCount = (serverId: string): number => serverCallPresence.get(serverId)?.userIds.length ?? 0;
     /** Open a server from the rail or from a folder popover. */
     const openRailServer = (srv: ServerInfo) => {
@@ -5314,17 +5358,17 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         const nextServer = nextItem?.kind === 'server' ? serverById.get(nextItem.id) : undefined;
         const folders = railItems.flatMap(it => it.kind === 'folder' ? [it.folder] : []);
         const folderItems: import('./primitives/ContextMenu').ContextMenuItem[] = inFolder
-            ? [{ icon: <FolderMinus />, label: `Remove from ${inFolder.name}`, onSelect: () => { railLayout.removeFromFolder(srv.server_id); } }]
+            ? [{ icon: <FolderMinus />, label: i18n.t('Remove from {inFolderName}', { inFolderName: inFolder.name }), onSelect: () => { railLayout.removeFromFolder(srv.server_id); } }]
             : (folders.length || nextServer)
                 ? [{
                     icon: <FolderInput />,
-                    label: 'Add to folder',
+                    label: i18n.t('Add to folder'),
                     onSelect: () => {},
                     submenu: [
                         ...folders.map(f => ({ icon: <FolderIcon />, label: f.name, onSelect: () => { railLayout.addToFolder(f.id, srv.server_id); } })),
                         ...(nextServer ? [
                             ...(folders.length ? [{ divider: true as const }] : []),
-                            { icon: <FolderIcon />, label: `New folder with ${nextServer.name}`, onSelect: () => { railLayout.createFolder(srv.server_id, nextServer.server_id); } },
+                            { icon: <FolderIcon />, label: i18n.t('New folder with {nextServerName}', { nextServerName: nextServer.name }), onSelect: () => { railLayout.createFolder(srv.server_id, nextServer.server_id); } },
                         ] : []),
                     ],
                 }]
@@ -5340,24 +5384,24 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
             return [
                 {
                     icon: <Bell />,
-                    label: 'Notifications',
+                    label: i18n.t('Notifications'),
                     onSelect: () => {},
                     submenu: [
                         {
                             icon: <Bell />,
-                            label: 'All Messages',
+                            label: i18n.t('All Messages'),
                             checked: currentMode === 'all',
                             onSelect: () => setAndRefresh('all'),
                         },
                         {
                             icon: <BellDot />,
-                            label: '@Mentions Only',
+                            label: i18n.t('@Mentions Only'),
                             checked: currentMode === 'mentions',
                             onSelect: () => setAndRefresh('mentions'),
                         },
                         {
                             icon: <BellOff />,
-                            label: 'Mute',
+                            label: i18n.t('Mute'),
                             checked: currentMode === 'none',
                             onSelect: () => setAndRefresh('none'),
                         },
@@ -5366,7 +5410,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 ...buildMuteItems(channelMute, srv.server_id, 'Server'),
                 {
                     icon: <CheckCheck />,
-                    label: 'Mark as Read',
+                    label: i18n.t('Mark as Read'),
                     // Raw unread, not srvTotalUnread: the latter is
                     // forced to 0 for a muted server (whose badge is
                     // hidden), which would leave the only way to clear
@@ -5378,14 +5422,14 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 { divider: true as const },
                 ...(canInviteSrv ? [{
                     icon: <UserPlus />,
-                    label: 'Invite people',
+                    label: i18n.t('Invite people'),
                     // Opens the same Invite People dialog as the channel-list
                     // header button, for THIS server (no need to open it first).
                     onSelect: () => { setInviteServerId(srv.server_id); setShowInviteModal(true); },
                 }] : []),
                 ...(canManageSrv || isOwner ? [{
                     icon: <Settings />,
-                    label: 'Server Settings',
+                    label: i18n.t('Server Settings'),
                     onSelect: () => {
                         setActiveTab('servers');
                         setActiveServerView({ serverId: srv.server_id, serverName: srv.name });
@@ -5396,7 +5440,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 // approved); it now opens the "Leaderboard & my activity" page of the server menu, which left Server settings.
                 ...(!(canManageSrv || isOwner) ? [{
                     icon: <Settings />,
-                    label: 'My activity',
+                    label: i18n.t('My activity'),
                     onSelect: () => { openServerPage({ serverId: srv.server_id, page: 'activity' }); },
                 }] : []),
                 // Fill an existing server's channels with Discord messages (e.g. channels an import left
@@ -5404,18 +5448,18 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 // IMPORT_HISTORY; desktop app only (the bot token lives in Electron main).
                 ...(getDiscordImportApi()?.history && (isOwner || hasPermission(myPermissions[srv.server_id] ?? 0n, Permissions.IMPORT_HISTORY)) ? [{
                     icon: <DownloadIcon />,
-                    label: 'Copy messages from Discord',
+                    label: i18n.t('Copy messages from Discord'),
                     onSelect: () => { setCopyDiscordTarget({ serverId: srv.server_id, serverName: srv.name }); },
                 }] : []),
                 {
                     icon: <LinkIcon />,
-                    label: 'Copy Server ID',
-                    onSelect: () => writeToClipboard(srv.server_id).catch(() => toast.push({ kind: 'error', message: 'Could not copy — try selecting and copying manually.' })),
+                    label: i18n.t('Copy Server ID'),
+                    onSelect: () => writeToClipboard(srv.server_id).catch(() => toast.push({ kind: 'error', message: i18n.t('Could not copy — try selecting and copying manually.') })),
                 },
                 { divider: true as const },
                 {
                     icon: <LogOut />,
-                    label: isOwner ? 'Owner — cannot leave' : 'Leave Server',
+                    label: isOwner ? i18n.t('Owner — cannot leave') : i18n.t('Leave Server'),
                     danger: !isOwner,
                     disabled: isOwner,
                     onSelect: () => {
@@ -5443,13 +5487,13 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
             const f = f0;
             const color = colorNow;
             return [
-                { icon: <Pencil />, label: 'Rename', onSelect: () => setOpenRailFolder({ id: folderId, rename: true }) },
+                { icon: <Pencil />, label: i18n.t('Rename'), onSelect: () => setOpenRailFolder({ id: folderId, rename: true }) },
                 {
                     icon: <Palette />,
-                    label: 'Change color',
+                    label: i18n.t('Change color'),
                     onSelect: () => {},
                     submenu: [
-                        { label: 'Default', checked: color === null, onSelect: () => pickColor(null) },
+                        { label: i18n.t('Default'), checked: color === null, onSelect: () => pickColor(null) },
                         ...FOLDER_COLORS.map(c => ({
                             icon: <span aria-hidden style={{ display: 'inline-block', width: 12, height: 12, borderRadius: 99, background: FOLDER_COLOR_VAR[c] }} />,
                             label: FOLDER_COLOR_LABEL[c],
@@ -5460,7 +5504,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 },
                 {
                     icon: <CheckCheck />,
-                    label: 'Mark folder as read',
+                    label: i18n.t('Mark folder as read'),
                     onSelect: () => markChannelsReadNow(
                         (f?.serverIds ?? []).flatMap(sid => (serverChannels[sid] || []).map(c => c.channel_id)),
                     ),
@@ -5468,7 +5512,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 { divider: true as const },
                 // Ungroups — every server returns to the rail where the folder
                 // was. Never removes a server, so no confirm is needed.
-                { icon: <FolderX />, label: 'Remove folder', danger: true, onSelect: () => { closeRailFolder(); railLayout.ungroup(folderId); } },
+                { icon: <FolderX />, label: i18n.t('Remove folder'), danger: true, onSelect: () => { closeRailFolder(); railLayout.ungroup(folderId); } },
             ];
         };
         serverRailMenu.open(e, build(), findFolder(railLayout.layout, folderId)?.name ?? 'Folder');
@@ -6188,7 +6232,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                     // on. The SAME function decides a late-key replay (below).
                     const textBody = content?.type === 'text' ? (content.text ?? '') : '';
                     // A card's notification line is its title (or its plain fallback text when the card is refused), never the raw object.
-                    const notifyBody = textBody || (content?.type === 'card' ? cardPreviewText(content) : '');
+                    // A voice note says so ("🎤 Voice message (0:12)", utils/voiceNote/surfaces.ts).
+                    const notifyBody = textBody || (content?.type === 'card' ? cardPreviewText(content) : '') || voiceNotifText(content) || '';
                     const gPrefs = notifGlobalPrefsRef.current;
                     // The focus / active-channel test now lives inside the shared
                     // decision instead of wrapping this whole block — wrapping it
@@ -6243,7 +6288,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                         conv_id: evt.channel_id,
                         sender_name: `${chanName}${srvName}`,
                         sender_user_id: evt.sender_user_id ?? null,
-                        text: notifyBody || 'New message',
+                        text: notifyBody || i18n.t('New message'),
                         is_mention: decision.isMention,
                         mode: effectiveMode,
                         active_conv_id: activeChannelRef.current?.channel_id ?? null,
@@ -6606,7 +6651,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     // can review it (and delete it). The reporter is never named.
     useEffect(() => {
         if (!importReportedEvent) return;
-        toast.push({ kind: 'info', title: 'An imported message was reported', message: 'Someone reported a message you imported. Staff will review it; you can open the channel and delete it if it should not be there.' });
+        toast.push({ kind: 'info', title: i18n.t('An imported message was reported'), message: i18n.t('Someone reported a message you imported. Staff will review it; you can open the channel and delete it if it should not be there.') });
     }, [importReportedEvent]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // Kicked from call due to being alone for 15 minutes.
@@ -6663,7 +6708,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         if (!answeredElsewhereEvent || !globalIncomingCall) return;
         if (answeredElsewhereEvent.session_id === globalIncomingCall.session_id) {
             setGlobalIncomingCall(null);
-            toast.push({ kind: 'info', title: 'Answered elsewhere', message: 'This call was answered on your other device.' });
+            toast.push({ kind: 'info', title: i18n.t('Answered elsewhere'), message: i18n.t('This call was answered on your other device.') });
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- event-driven: must fire once per answeredElsewhereEvent; toast is the provider value object, re-created each provider render (push/dismiss inside are stable); adding it would re-run this on every toast
     }, [answeredElsewhereEvent]);
@@ -6945,6 +6990,32 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     // Flipping to DND mid-ring cuts the running ring/ringback loop immediately.
     // (myStatusRef is synced by the effect above, which runs first.)
     useEffect(() => { silenceActiveCallLoopsIfDnd(); }, [myStatus, notifGlobalPrefs?.dnd_manual]);
+    // Owner 2026-12-07 ("like Discord"): the manual Do Not Disturb switch (tray or Notifications tab) is stored on THIS PC only, so no
+    // phone could follow it. Switching it on now also sets the ACCOUNT status to Do Not Disturb (which every device, the phone included,
+    // follows); switching it off puts the status back, but only if this switch set it (a DND the person chose in the status picker stays).
+    // Edge-triggered: the first value after load is only recorded, never acted on.
+    const manualDndSeenRef = useRef<boolean | null>(null);
+    const manualDndPrevStatusRef = useRef<string | null>(null);
+    useEffect(() => {
+        const manual = notifGlobalPrefs ? !!notifGlobalPrefs.dnd_manual : null;
+        if (manual === null) return;
+        const before = manualDndSeenRef.current;
+        manualDndSeenRef.current = manual;
+        if (before === null || before === manual) return;
+        if (manual) {
+            if (myStatusRef.current !== 'dnd' && myStatusRef.current !== 'offline') {
+                manualDndPrevStatusRef.current = myStatusRef.current;
+                setStatus('dnd', myCustomText, myCustomEmoji, myCustomExpiresAt);
+            }
+        } else {
+            const prev = manualDndPrevStatusRef.current;
+            manualDndPrevStatusRef.current = null;
+            if (prev && myStatusRef.current === 'dnd') setStatus(prev as UserStatus, myCustomText, myCustomEmoji, myCustomExpiresAt);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [notifGlobalPrefs?.dnd_manual]);
+    // Someone changed the status themselves meanwhile: the switch no longer owns it, so turning the switch off leaves it alone.
+    useEffect(() => { if (myStatus !== 'dnd') manualDndPrevStatusRef.current = null; }, [myStatus]);
 
     // Keep the notification DND-context ref current (status / in-call / game).
     // Note: local-screenshare state isn't observable here — <CallProvider> is a
@@ -7067,7 +7138,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
 
             if (shouldTeardownForCallStatus(status)) {
                 console.warn(`[hydrate] call ${callId} ended while asleep — tearing down locally`);
-                toast.push({ kind: 'info', title: 'Call ended', message: 'This call ended while your device was asleep.' });
+                toast.push({ kind: 'info', title: i18n.t('Call ended'), message: i18n.t('This call ended while your device was asleep.') });
                 handleDisconnectCallRef.current?.(true);
                 return;
             }
@@ -8992,7 +9063,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 at: op.at,
             };
             const { ciphertext_b64, recipient_device_ids } = await encryptAndAddress(
-                JSON.stringify(content), userId, myDevices, deviceId ?? undefined,
+                JSON.stringify(content), userId, myDevices, deviceId ?? undefined, op.container_id,
             );
             if (recipient_device_ids.length === 0) return;
             await axios.post(
@@ -9097,7 +9168,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
 
     const toastQuotaExceeded = React.useCallback((data: { limit_bytes?: number; storage_plan?: string } | undefined) => {
         console.warn('[ServerSave] Quota exceeded:', data);
-        toast.push({ kind: 'error', title: 'Storage Limit', message: quotaExceededMessage(data) });
+        toast.push({ kind: 'error', title: i18n.t('Storage Limit'), message: quotaExceededMessage(data) });
     }, [toast]);
 
     /**
@@ -9169,7 +9240,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
             if (code === 'ALREADY_SAVED') return;
             setChannelServerSaves(prev => ({ ...prev, [channelId]: withoutId(prev[channelId], msgId) }));
             if (code === 'STORAGE_QUOTA_EXCEEDED') toastQuotaExceeded(res?.data);
-            else if (res?.status === 403) toast.push({ kind: 'error', message: "You don't have permission to save messages to the server in this channel." });
+            else if (res?.status === 403) toast.push({ kind: 'error', message: i18n.t('You don\'t have permission to save messages to the server in this channel.') });
             else console.error('[ServerSave] save failed:', err);
         }
     }, [token, channelAttachmentIdsOf, toastQuotaExceeded, toast]);
@@ -10386,7 +10457,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 // everyone else and hears nothing. Every call-join path runs
                 // through here with a FRESH latest_epoch.
                 if (existingEpoch != null && latestEpoch !== undefined && existingEpoch < latestEpoch) {
-                    void channelKeyOpsRef.current.maybeFileKeyRequest(channel.server_id, channel.channel_id, askableEpochRange(existingEpoch, latestEpoch));
+                    void channelKeyOpsRef.current.maybeFileKeyRequest(channel.server_id, channel.channel_id, askableEpochRange(existingEpoch, latestEpoch, undistributedSkip(epochRegistryRef.current.get(channel.channel_id))));
                 }
             }
         } catch (err) {
@@ -10694,6 +10765,15 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     useEffect(() => {
         if (!huddleDestroyEvent) return;
         applyHuddleDestroy(huddleDestroyEvent.huddle_id, huddleDestroyEvent.call_id);
+        // The call we are IN is gone: leave it, don't just drop its card
+        // (CallPane used to stay mounted and connected; see runCallDestroyed).
+        runCallDestroyed(huddleDestroyEvent, {
+            activeCallId: () => activeCallRef.current?.id ?? null,
+            leave: () => { void handleDisconnectCallRef.current?.(false); },
+            toast: t => toast.push(t),
+            playLeaveCue: () => playSound('leave', notifGlobalPrefsRef.current),
+        });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [huddleDestroyEvent, applyHuddleDestroy]);
     useEffect(() => {
         if (!huddleRenameEvent) return;
@@ -11236,6 +11316,9 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     // without this guard a second concurrent call mints a needless epoch 2
     // on top of the first mint's still-in-flight epoch 1.
     const bootstrapInFlightRef = useRef<Set<string>>(new Set());
+    // Claim losses per channel whose winner has not handed the key over yet (re-arbitration, utils/channelKeyDistribution), and the latest bootstrap callback for the timer.
+    const claimLossAttemptsRef = useRef<Map<string, number>>(new Map());
+    const bootstrapChannelKeyRef = useRef<((serverId: string, channelId: string) => Promise<void>) | null>(null);
 
     // ── Key-handshake flow control (2026-10-09 storm) ─────────────────────
     // One instance of each per signed-in session, shared by EVERY path that
@@ -11552,8 +11635,20 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 await window.electronAPI?.discardChannelKey(channelId, epoch);
                 setAwaitingChannelKeys(prev => ({ ...prev, [channelId]: true }));
                 await channelKeyOpsRef.current.fileKeyRequest(serverId, channelId);
+                // A winner that never hands the key over (a claim made without a key) would leave us waiting forever: past the
+                // server's settle window, mint and claim again (the server lets an unsettled claim be superseded).
+                const attempt = claimLossAttemptsRef.current.get(channelId) ?? 0;
+                claimLossAttemptsRef.current.set(channelId, attempt + 1);
+                keyResumeTimers.schedule(`claim-rearb:${channelId}`, LOSER_REARBITRATE_AFTER_MS, () => {
+                    void runLoserRearbitration({
+                        attempt,
+                        getHeldFingerprint: async () => (await window.electronAPI?.getChannelKeyFingerprint(channelId, epoch)) ?? null,
+                        remint: async () => { await bootstrapChannelKeyRef.current?.(serverId, channelId); },
+                    }).then(d => { if (d !== 'rearbitrate') claimLossAttemptsRef.current.delete(channelId); }).catch(() => { /* the repair sweep still covers it */ });
+                });
                 return;
             }
+            claimLossAttemptsRef.current.delete(channelId);
 
             try {
                 const res = await axios.get(
@@ -11568,6 +11663,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
             bootstrapInFlightRef.current.delete(channelId);
         }
     }, [token, deviceId, distributeChannelKeys, mayMintChannelKey]);
+    bootstrapChannelKeyRef.current = bootstrapAndDistributeChannelKey;
 
     /**
      * Mint the never-keyed channels of a server THIS device just created (scratch, template, Discord import), one at a time in the
@@ -11948,6 +12044,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 isQueued: (cid) => keyAskQueue.has(cid),
                 now: Date.now(),
                 mode: opts?.background ? 'tick' : 'event',
+                // The last key-epochs read: never-handed-out epochs below one that reached someone are not asked for.
+                epochRegistry: (cid) => epochRegistryRef.current.get(cid),
             });
             for (const cid of plan.satisfied) keyPrefetchLedger.delete(cid);
             for (const a of plan.asks) {
@@ -13079,7 +13177,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
      */
     const sendQuickReply = useCallback(async (convId: string, rawText: string) => {
         if (!token || !deviceId || !userId) {
-            toast.push({ kind: 'error', title: 'Reply not sent', message: 'Open Cipherline and sign in to reply.' });
+            toast.push({ kind: 'error', title: i18n.t('Reply not sent'), message: i18n.t('Open Cipherline and sign in to reply.') });
             return;
         }
 
@@ -13089,8 +13187,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
             if (normalized.reason === 'too_long') {
                 toast.push({
                     kind: 'error',
-                    title: 'Reply not sent',
-                    message: `Messages are capped at ${normalized.limit.toLocaleString()} characters.`,
+                    title: i18n.t('Reply not sent'),
+                    message: i18n.t('Messages are capped at {limit} characters.', { limit: normalized.limit.toLocaleString() }),
                 });
             }
             return;
@@ -13133,7 +13231,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 // Message franking (utils/franking.ts): a quick reply is a text message like any other.
                 const franked = await frankForSend(JSON.stringify(content), { contextKind: 'dm', contextId: convId, senderUserId: userId, senderDeviceId: deviceId });
                 const { ciphertext_b64, recipient_device_ids } = await encryptAndAddress(
-                    franked.contentJson, userId, recipientDevices, deviceId,
+                    franked.contentJson, userId, recipientDevices, deviceId, convId,
                 );
                 await axios.post(
                     `${API_BASE}/messages/send`,
@@ -13172,7 +13270,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                     const shown = mentionsToDisplayText(text);
                     if (r && !r.note && shown !== text) r = await checkTextForSend(rulesServerId, channelId, shown, undefined, author);
                     if (r?.note) {
-                        toast.push({ kind: 'warning', title: 'Reply not sent', message: r.note.text });
+                        toast.push({ kind: 'warning', title: i18n.t('Reply not sent'), message: r.note.text });
                         return;
                     }
                     rulesVersion = r?.version;
@@ -13198,7 +13296,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
             // (4) Never silent: a dropped reply is indistinguishable from a sent
             //     one otherwise, which is exactly the reported bug.
             console.warn('[Notif] quick reply failed:', e);
-            toast.push({ kind: 'error', title: 'Reply not sent', message: describeQuickReplyError(e) });
+            toast.push({ kind: 'error', title: i18n.t('Reply not sent'), message: describeQuickReplyError(e) });
         }
     }, [token, deviceId, userId, toast, handleOptimisticMessage]);
 
@@ -13559,7 +13657,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
             const d = (ev as CustomEvent<ModReportDetail>).detail;
             if (!d?.server_id) return;
             const name = serversForModToastRef.current?.find(sv => sv.server_id === d.server_id)?.name ?? 'a server';
-            toast.push({ kind: 'info', title: 'New report', message: `A member reported something in ${name}. Open the Moderation inbox (the shield at the top of the channel list).` });
+            toast.push({ kind: 'info', title: i18n.t('New report'), message: i18n.t('A member reported something in {name}. Open the Moderation inbox (the shield at the top of the channel list).', { name }) });
         };
         window.addEventListener(MOD_REPORT_EVENT, onReport);
         return () => window.removeEventListener(MOD_REPORT_EVENT, onReport);
@@ -13721,7 +13819,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         // deck, pinned card, friends panel, rejoin offer) funnels through here.
         // A channel without loaded permissions is optimistic (server decides).
         if (!canJoinVoice(channel)) {
-            toast.push({ kind: 'error', message: VOICE_JOIN_DENIED_MESSAGE });
+            toast.push({ kind: 'error', message: i18n.tDynamic(VOICE_JOIN_DENIED_MESSAGE) });
             return;
         }
 
@@ -13938,8 +14036,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         if (!canStartCallsIn(huddle)) {
             toast.push({
                 kind: 'error',
-                title: "Can't start a call",
-                message: `${START_CALLS_DENIED_MESSAGE}. You can still join a call someone else has started.`,
+                title: i18n.t('Can\'t start a call'),
+                message: i18n.t('{START_CALLS_DENIED_MESSAGE}. You can still join a call someone else has started.', { START_CALLS_DENIED_MESSAGE }),
             });
             return;
         }
@@ -14041,7 +14139,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 .find(([, calls]) => calls.some(c => c.call_id === callId))?.[0];
             const hch = hid ? allServerChannels.find(c => c.channel_id === hid) : undefined;
             if (!canJoinVoice(hch)) {
-                toast.push({ kind: 'error', message: VOICE_JOIN_DENIED_MESSAGE });
+                toast.push({ kind: 'error', message: i18n.tDynamic(VOICE_JOIN_DENIED_MESSAGE) });
                 return;
             }
         }
@@ -14342,13 +14440,14 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                     const status = (e as { response?: { status?: number } } | null)?.response?.status;
                     // Rejoin keeps its own wording (and 426 stays with the
                     // upgrade overlay); the join itself rolls back like any other.
+                    if (isCallServerUnsupported(e)) { failCallJoin(attempt, e, 'dm-join'); return; }
                     if (!failCallJoin(attempt, e, 'dm-join', true) || status === 426) {
                         if (status === 404 || status === 403) clearRejoinDescriptor(userId ?? '');
                         return;
                     }
                     toast.push(status === 409
-                        ? { kind: 'info', title: 'Answered elsewhere', message: 'This call was already joined from your other device.' }
-                        : { kind: 'error', title: "Couldn't rejoin", message: status === 404 ? 'That call has ended.' : 'Check your connection and try again from the chat.' });
+                        ? { kind: 'info', title: i18n.t('Answered elsewhere'), message: i18n.t('This call was already joined from your other device.') }
+                        : { kind: 'error', title: i18n.t('Couldn\'t rejoin'), message: status === 404 ? i18n.t('That call has ended.') : i18n.t('Check your connection and try again from the chat.') });
                     if (status === 404 || status === 403) clearRejoinDescriptor(userId ?? '');
                 }
             } else if (d.kind === 'voice') {
@@ -14395,6 +14494,10 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         if (kind === 'channel') setChannelMessages(update);
         else setMessagesState(update);
     }, []);
+
+    /** A conversation's rows right now, for work that outlives its ChatPane (a late link preview). */
+    const readThread = useCallback((kind: 'dm' | 'channel', conversationId: string) =>
+        (kind === 'channel' ? channelMessagesRef.current : messagesStateRef.current)[conversationId] ?? [], []);
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt
     const handleChannelMessageSent = useCallback((msg: any) => {
@@ -14623,7 +14726,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
             const avatars = srvId ? (serverMemberAvatarMaps[srvId] ?? {}) : {};
             const peers: JoinPeer[] = voiceJoinPeers(voiceParticipants[liveJoinView.channelId], userId, uid => ({
                 // LiveKit's participant name for a server call: nickname ?? username.
-                name: serverMemberNicknames[uid] || voiceUserNames[uid] || 'Unknown',
+                name: serverMemberNicknames[uid] || voiceUserNames[uid] || i18n.t('Unknown'),
                 avatarId: avatars[uid] ?? voiceUserAvatarIds[uid] ?? null,
                 roleColor: roleColors[uid] ?? undefined,
             }));
@@ -14632,7 +14735,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 token,
                 self: {
                     userId,
-                    name: serverMemberNicknames[userId] || user?.username || 'You',
+                    name: serverMemberNicknames[userId] || user?.username || i18n.t('You'),
                     avatarId: user?.avatar_url ?? null,
                     muted: joinIntent.muted,
                     deafened: joinIntent.deafened,
@@ -14645,7 +14748,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
             return {
                 layout: 'tiles' as const,
                 token,
-                self: { userId, name: user?.username || 'You', avatarId: user?.avatar_url ?? null, muted: joinIntent.muted, deafened: joinIntent.deafened },
+                self: { userId, name: user?.username || i18n.t('You'), avatarId: user?.avatar_url ?? null, muted: joinIntent.muted, deafened: joinIntent.deafened },
                 peers: liveJoinView.peers,
                 ringing: liveJoinView.ringing,
             };
@@ -14956,7 +15059,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                         style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--cl-lume-text)' }}
                                     >
                                         <PhoneIncoming size={15} />
-                                        {globalIncomingCall.isGroup ? 'Incoming group call' : 'Incoming call'}
+                                        {(globalIncomingCall.isGroup ? i18n.t('Incoming group call') : i18n.t('Incoming call'))}
                                     </span>
                                     {globalIncomingCall.callerTrust && (
                                         <TrustBadge
@@ -14972,22 +15075,22 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                             type="button"
                                             className="cl-incall-btn cl-incall-btn--decline"
                                             onClick={declineGlobalCall}
-                                            aria-label="Decline call"
+                                            aria-label={i18n.t('Decline call')}
                                         >
                                             <PhoneOff size={24} />
                                         </button>
-                                        <span className="cl-incall-btnlabel">Decline</span>
+                                        <span className="cl-incall-btnlabel">{i18n.t('Decline')}</span>
                                     </div>
                                     <div className="flex flex-col items-center">
                                         <button
                                             type="button"
                                             className="cl-incall-btn cl-incall-btn--answer"
                                             onClick={acceptGlobalCall}
-                                            aria-label={activeCall ? 'Leave current call and answer' : 'Answer call'}
+                                            aria-label={activeCall ? i18n.t('Leave current call and answer') : i18n.t('Answer call')}
                                         >
                                             <Phone size={24} />
                                         </button>
-                                        <span className="cl-incall-btnlabel">{activeCall ? 'Leave & Answer' : 'Answer'}</span>
+                                        <span className="cl-incall-btnlabel">{(activeCall ? i18n.t('Leave & Answer') : i18n.t('Answer'))}</span>
                                     </div>
                                 </div>
                             </div>
@@ -15383,7 +15486,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                 icon={<Search size={15} />}
                                                 className="text-[13px]"
                                                 style={{ paddingTop: 8, paddingBottom: 8, borderRadius: 11 }}
-                                                placeholder={pinnedSidebarExpanded ? 'Search pinned messages' : 'Search in chat'}
+                                                placeholder={pinnedSidebarExpanded ? i18n.t('Search pinned messages') : i18n.t('Search in chat')}
                                                 type="text"
                                                 value={chatSearch}
                                                 onChange={e => setChatSearch(e.target.value)}
@@ -15413,7 +15516,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                 {/* Group card: name + member count over the group picture
                                                     (blurred + darkened); plain card without one. */}
                                                 <GroupContextHeader
-                                                    title={activeChat.title || 'Unknown'}
+                                                    title={activeChat.title || i18n.t('Unknown')}
                                                     memberCount={groupMembers.length}
                                                     avatarUrl={activeChat.avatar_url ?? null}
                                                     token={token ?? null}
@@ -15449,20 +15552,20 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                         }
                                     }
                                     const tiles: { icon: React.ReactNode; n: number; label: string; tab: SharedTab }[] = [
-                                        { icon: <ImageIcon size={17} />, n: media, label: 'Media', tab: 'media' },
-                                        { icon: <FolderOpen size={17} />, n: files, label: 'Files', tab: 'files' },
-                                        { icon: <LinkIcon size={17} />, n: links, label: 'Links', tab: 'links' },
+                                        { icon: <ImageIcon size={17} />, n: media, label: i18n.t('Media'), tab: 'media' },
+                                        { icon: <FolderOpen size={17} />, n: files, label: i18n.t('Files'), tab: 'files' },
+                                        { icon: <LinkIcon size={17} />, n: links, label: i18n.t('Links'), tab: 'links' },
                                     ];
                                     return (
                                         <div className="px-2 pt-1">
-                                            <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--cl-faint)', padding: '2px 2px 8px' }}>Shared</div>
+                                            <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--cl-faint)', padding: '2px 2px 8px' }}>{i18n.t('Shared')}</div>
                                             <div className="flex" style={{ gap: 8, marginBottom: 14 }}>
                                                 {tiles.map(t => (
                                                     <button
                                                         key={t.label}
                                                         type="button"
                                                         onClick={() => setSharedContentTab(t.tab)}
-                                                        title={`Browse shared ${t.label.toLowerCase()}`}
+                                                        title={i18n.t('Browse shared {tLabel}', { tLabel: t.label.toLowerCase() })}
                                                         className="flex flex-col items-center transition-all hover:-translate-y-0.5 cursor-pointer"
                                                         style={{ flex: 1, gap: 5, background: 'var(--cl-surface)', border: '1px solid var(--cl-border)', borderRadius: 14, padding: '11px 8px' }}
                                                         onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--cl-lume)')}
@@ -15518,8 +15621,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                     <PhoneCall className="w-4 h-4" style={{ color: 'var(--cl-ok-text)' }} />
                                                 </div>
                                                 <div className="flex-1 min-w-0">
-                                                    <div className="text-[13px] font-semibold leading-tight" style={{ color: 'var(--cl-text)' }}>Active Call</div>
-                                                    <div className="text-[11px] leading-tight mt-0.5" style={{ color: 'var(--cl-ok-text)', opacity: 0.8 }}>{activeChatCallStatus?.participants || 0} in call</div>
+                                                    <div className="text-[13px] font-semibold leading-tight" style={{ color: 'var(--cl-text)' }}>{i18n.t('Active Call')}</div>
+                                                    <div className="text-[11px] leading-tight mt-0.5" style={{ color: 'var(--cl-ok-text)', opacity: 0.8 }}>{activeChatCallStatus?.participants || 0} {' '}{i18n.t('in call')}</div>
                                                 </div>
                                                 <div className="flex items-center shrink-0">
                                                     {/* eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt */}
@@ -15554,7 +15657,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                             // Everyone the call status says is in it already.
                                                             peers: ((status.participant_users || []) as Array<{ user_id: string; username?: string; avatar_url?: string | null }>)
                                                                 .filter(u => u.user_id !== userId)
-                                                                .map(u => ({ userId: u.user_id, name: u.username || 'Unknown', avatarId: u.avatar_url ?? null })),
+                                                                .map(u => ({ userId: u.user_id, name: u.username || i18n.t('Unknown'), avatarId: u.avatar_url ?? null })),
                                                             ringing: null,
                                                         });
                                                         try {
@@ -15575,8 +15678,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                         }
                                                     }}
                                                 >
-                                                    Join Call
-                                                </ClButton>
+                                                    {i18n.t('Join Call')}</ClButton>
                                             </div>
                                         </div>
                                     </motion.div>
@@ -15602,11 +15704,9 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                     <Pin className="w-4 h-4" />
                                                 </div>
                                                 <div className="flex-1 min-w-0 text-left">
-                                                    <div className="text-[13px] font-semibold leading-tight" style={{ color: 'var(--cl-text)' }}>Pinned Messages</div>
+                                                    <div className="text-[13px] font-semibold leading-tight" style={{ color: 'var(--cl-text)' }}>{i18n.t('Pinned Messages')}</div>
                                                     <div className="text-[11px] leading-tight mt-0.5" style={{ color: 'var(--cl-faint)' }}>
-                                                        {pinCount > 0
-                                                            ? `${pinCount} ${pinCount === 1 ? 'message' : 'messages'} pinned`
-                                                            : 'None pinned yet'}
+                                                        {(pinCount > 0 ? i18n.t('{pinCount, plural, one {# message pinned} other {# messages pinned}}', { pinCount }) : i18n.t('None pinned yet'))}
                                                     </div>
                                                 </div>
                                                 <ChevronDown className={`w-4 h-4 shrink-0 transition-transform duration-200 ${pinnedSidebarExpanded ? 'rotate-180' : ''}`} style={{ color: 'var(--cl-muted)' }} />
@@ -15638,7 +15738,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                 <div className="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center mb-3 ring-1 ring-white/10">
                                                     <Pin className="w-5 h-5 text-cl-faint" />
                                                 </div>
-                                                <p className="text-[13px] text-cl-muted font-semibold">No pinned messages</p>
+                                                <p className="text-[13px] text-cl-muted font-semibold">{i18n.t('No pinned messages')}</p>
                                             </div>
                                         )}
                                     </motion.div>
@@ -15676,7 +15776,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                 onAdd={() => setAddPeopleForChatId(activeChat.id)}
                                             />
                                             {groupMembersLoading ? (
-                                                <div className="text-xs text-center py-4" style={{ color: 'var(--cl-faint)' }}>Loading...</div>
+                                                <div className="text-xs text-center py-4" style={{ color: 'var(--cl-faint)' }}>{i18n.t('Loading...')}</div>
                                             ) : (
                                                 <div className="flex flex-col gap-0.5">
                                                     {groupMembers.map(m => {
@@ -15695,22 +15795,22 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                             onContextMenu={(e) => {
                                                                 if (isMe) return;
                                                                 const _items: import('./primitives/ContextMenu').ContextMenuItem[] = isFriend ? [
-                                                                    { icon: <User size={14} />, label: 'View Profile', onSelect: () => openProfileAt(m.user_id, { x: window.innerWidth / 2, y: window.innerHeight / 2 }) },
-                                                                    { icon: <MessageSquare size={14} />, label: 'Message', onSelect: () => { openDMWithUser(m.user_id, m.username, m.avatar_url); } },
-                                                                    { icon: <PhoneCall size={14} />, label: 'Call', onSelect: () => startGlobalCall(m.user_id) },
-                                                                    ...(servers.length > 0 ? [{ divider: true as const }, { icon: <UserPlus size={14} />, label: 'Invite to Server', onSelect: () => {}, submenu: buildInviteToServerItems(m.user_id) }] : []),
+                                                                    { icon: <User size={14} />, label: i18n.t('View Profile'), onSelect: () => openProfileAt(m.user_id, { x: window.innerWidth / 2, y: window.innerHeight / 2 }) },
+                                                                    { icon: <MessageSquare size={14} />, label: i18n.t('Message'), onSelect: () => { openDMWithUser(m.user_id, m.username, m.avatar_url); } },
+                                                                    { icon: <PhoneCall size={14} />, label: i18n.t('Call'), onSelect: () => startGlobalCall(m.user_id) },
+                                                                    ...(servers.length > 0 ? [{ divider: true as const }, { icon: <UserPlus size={14} />, label: i18n.t('Invite to Server'), onSelect: () => {}, submenu: buildInviteToServerItems(m.user_id) }] : []),
                                                                     { divider: true as const },
-                                                                    { icon: <UserX size={14} />, label: 'Remove friend', danger: true, onSelect: async () => { try { await axios.delete(apiUrl`/friends/${m.user_id}`, { headers: { Authorization: `Bearer ${token}` } }); void fetchFriendsRef.current?.(); } catch { toast.push({ kind: 'error', title: 'Remove Failed', message: 'Failed to remove friend' }); } } },
-                                                                    { icon: <UserX size={14} />, label: 'Block', danger: true, onSelect: () => handleSidebarBlock(m.user_id, m.username) },
-                                                                    { icon: <Flag size={14} />, label: 'Report User', danger: true, onSelect: () => setReportTarget({ id: m.user_id, username: m.username }) },
+                                                                    { icon: <UserX size={14} />, label: i18n.t('Remove friend'), danger: true, onSelect: async () => { try { await axios.delete(apiUrl`/friends/${m.user_id}`, { headers: { Authorization: `Bearer ${token}` } }); void fetchFriendsRef.current?.(); } catch { toast.push({ kind: 'error', title: i18n.t('Remove Failed'), message: i18n.t('Failed to remove friend') }); } } },
+                                                                    { icon: <UserX size={14} />, label: i18n.t('Block'), danger: true, onSelect: () => handleSidebarBlock(m.user_id, m.username) },
+                                                                    { icon: <Flag size={14} />, label: i18n.t('Report User'), danger: true, onSelect: () => setReportTarget({ id: m.user_id, username: m.username }) },
                                                                 ] : [
-                                                                    { icon: <User size={14} />, label: 'View Profile', onSelect: () => openProfileAt(m.user_id, { x: window.innerWidth / 2, y: window.innerHeight / 2 }) },
+                                                                    { icon: <User size={14} />, label: i18n.t('View Profile'), onSelect: () => openProfileAt(m.user_id, { x: window.innerWidth / 2, y: window.innerHeight / 2 }) },
                                                                     ...(sentFriendRequests.has(m.user_id)
-                                                                        ? [{ icon: <UserPlus size={14} />, label: 'Friend Request Sent', disabled: true, onSelect: () => {} }]
-                                                                        : [{ icon: <UserPlus size={14} />, label: 'Add Friend', onSelect: async () => { try { await axios.post(`${API_BASE}/friends/request`, { target_username: m.username }, { headers: { Authorization: `Bearer ${token}` } }); setSentFriendRequests(prev => new Set(prev).add(m.user_id)); nudges.notify({ kind: 'friend_request_sent' }); } catch(_) { /* best-effort; failure is non-fatal and intentionally ignored */ } } }]
+                                                                        ? [{ icon: <UserPlus size={14} />, label: i18n.t('Friend Request Sent'), disabled: true, onSelect: () => {} }]
+                                                                        : [{ icon: <UserPlus size={14} />, label: i18n.t('Add Friend'), onSelect: async () => { try { await axios.post(`${API_BASE}/friends/request`, { target_username: m.username }, { headers: { Authorization: `Bearer ${token}` } }); setSentFriendRequests(prev => new Set(prev).add(m.user_id)); nudges.notify({ kind: 'friend_request_sent' }); } catch(_) { /* best-effort; failure is non-fatal and intentionally ignored */ } } }]
                                                                     ),
-                                                                    { icon: <UserX size={14} />, label: 'Block', danger: true, onSelect: () => handleSidebarBlock(m.user_id, m.username) },
-                                                                    { icon: <Flag size={14} />, label: 'Report User', danger: true, onSelect: () => setReportTarget({ id: m.user_id, username: m.username }) },
+                                                                    { icon: <UserX size={14} />, label: i18n.t('Block'), danger: true, onSelect: () => handleSidebarBlock(m.user_id, m.username) },
+                                                                    { icon: <Flag size={14} />, label: i18n.t('Report User'), danger: true, onSelect: () => setReportTarget({ id: m.user_id, username: m.username }) },
                                                                 ];
                                                                 groupMemberMenu.open(e, _items, m.username);
                                                             }}
@@ -15774,22 +15874,22 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                                     onClick={(e) => {
                                                                         e.stopPropagation();
                                                                         const _items: import('./primitives/ContextMenu').ContextMenuItem[] = isFriend ? [
-                                                                            { icon: <User size={14} />, label: 'View Profile', onSelect: () => openProfileAt(m.user_id, { x: window.innerWidth / 2, y: window.innerHeight / 2 }) },
-                                                                            { icon: <MessageSquare size={14} />, label: 'Message', onSelect: () => { openDMWithUser(m.user_id, m.username, m.avatar_url); } },
-                                                                            { icon: <PhoneCall size={14} />, label: 'Call', onSelect: () => startGlobalCall(m.user_id) },
-                                                                            ...(servers.length > 0 ? [{ divider: true as const }, { icon: <UserPlus size={14} />, label: 'Invite to Server', onSelect: () => {}, submenu: buildInviteToServerItems(m.user_id) }] : []),
+                                                                            { icon: <User size={14} />, label: i18n.t('View Profile'), onSelect: () => openProfileAt(m.user_id, { x: window.innerWidth / 2, y: window.innerHeight / 2 }) },
+                                                                            { icon: <MessageSquare size={14} />, label: i18n.t('Message'), onSelect: () => { openDMWithUser(m.user_id, m.username, m.avatar_url); } },
+                                                                            { icon: <PhoneCall size={14} />, label: i18n.t('Call'), onSelect: () => startGlobalCall(m.user_id) },
+                                                                            ...(servers.length > 0 ? [{ divider: true as const }, { icon: <UserPlus size={14} />, label: i18n.t('Invite to Server'), onSelect: () => {}, submenu: buildInviteToServerItems(m.user_id) }] : []),
                                                                             { divider: true as const },
-                                                                            { icon: <UserX size={14} />, label: 'Remove friend', danger: true, onSelect: async () => { try { await axios.delete(apiUrl`/friends/${m.user_id}`, { headers: { Authorization: `Bearer ${token}` } }); void fetchFriendsRef.current?.(); } catch { toast.push({ kind: 'error', title: 'Remove Failed', message: 'Failed to remove friend' }); } } },
-                                                                            { icon: <UserX size={14} />, label: 'Block', danger: true, onSelect: () => handleSidebarBlock(m.user_id, m.username) },
-                                                                            { icon: <Flag size={14} />, label: 'Report User', danger: true, onSelect: () => setReportTarget({ id: m.user_id, username: m.username }) },
+                                                                            { icon: <UserX size={14} />, label: i18n.t('Remove friend'), danger: true, onSelect: async () => { try { await axios.delete(apiUrl`/friends/${m.user_id}`, { headers: { Authorization: `Bearer ${token}` } }); void fetchFriendsRef.current?.(); } catch { toast.push({ kind: 'error', title: i18n.t('Remove Failed'), message: i18n.t('Failed to remove friend') }); } } },
+                                                                            { icon: <UserX size={14} />, label: i18n.t('Block'), danger: true, onSelect: () => handleSidebarBlock(m.user_id, m.username) },
+                                                                            { icon: <Flag size={14} />, label: i18n.t('Report User'), danger: true, onSelect: () => setReportTarget({ id: m.user_id, username: m.username }) },
                                                                         ] : [
-                                                                            { icon: <User size={14} />, label: 'View Profile', onSelect: () => openProfileAt(m.user_id, { x: window.innerWidth / 2, y: window.innerHeight / 2 }) },
+                                                                            { icon: <User size={14} />, label: i18n.t('View Profile'), onSelect: () => openProfileAt(m.user_id, { x: window.innerWidth / 2, y: window.innerHeight / 2 }) },
                                                                             ...(sentFriendRequests.has(m.user_id)
-                                                                                ? [{ icon: <UserPlus size={14} />, label: 'Friend Request Sent', disabled: true, onSelect: () => {} }]
-                                                                                : [{ icon: <UserPlus size={14} />, label: 'Add Friend', onSelect: async () => { try { await axios.post(`${API_BASE}/friends/request`, { target_username: m.username }, { headers: { Authorization: `Bearer ${token}` } }); setSentFriendRequests(prev => new Set(prev).add(m.user_id)); nudges.notify({ kind: 'friend_request_sent' }); } catch(_) { /* best-effort; failure is non-fatal and intentionally ignored */ } } }]
+                                                                                ? [{ icon: <UserPlus size={14} />, label: i18n.t('Friend Request Sent'), disabled: true, onSelect: () => {} }]
+                                                                                : [{ icon: <UserPlus size={14} />, label: i18n.t('Add Friend'), onSelect: async () => { try { await axios.post(`${API_BASE}/friends/request`, { target_username: m.username }, { headers: { Authorization: `Bearer ${token}` } }); setSentFriendRequests(prev => new Set(prev).add(m.user_id)); nudges.notify({ kind: 'friend_request_sent' }); } catch(_) { /* best-effort; failure is non-fatal and intentionally ignored */ } } }]
                                                                             ),
-                                                                            { icon: <UserX size={14} />, label: 'Block', danger: true, onSelect: () => handleSidebarBlock(m.user_id, m.username) },
-                                                                            { icon: <Flag size={14} />, label: 'Report User', danger: true, onSelect: () => setReportTarget({ id: m.user_id, username: m.username }) },
+                                                                            { icon: <UserX size={14} />, label: i18n.t('Block'), danger: true, onSelect: () => handleSidebarBlock(m.user_id, m.username) },
+                                                                            { icon: <Flag size={14} />, label: i18n.t('Report User'), danger: true, onSelect: () => setReportTarget({ id: m.user_id, username: m.username }) },
                                                                         ];
                                                                         groupMemberMenu.open(e, _items, m.username);
                                                                     }}
@@ -15823,20 +15923,20 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
 
                                     {/* ── Options — DS DesktopContextPanel ghost OptionRows ── */}
                                     <div className="shrink-0 px-2 pt-3 pb-3">
-                                        <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--cl-faint)', padding: '2px 2px 6px' }}>Options</div>
+                                        <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--cl-faint)', padding: '2px 2px 6px' }}>{i18n.t('Options')}</div>
                                         {activeChat.type === 'group' && (
-                                            <OptionRow icon={<Settings size={15} />} label="Group Settings" onClick={() => setManageGroupOpen(true)} />
+                                            <OptionRow icon={<Settings size={15} />} label={i18n.t('Group Settings')} onClick={() => setManageGroupOpen(true)} />
                                         )}
                                         {activeChat.type === 'dm' && (
-                                            <OptionRow icon={<X size={15} />} label="Close conversation" onClick={() => { setDeleteDataChecked(false); setCloseDialogState({ id: activeChat.id, title: activeChat.title || 'Chat', isGroup: false }); }} />
+                                            <OptionRow icon={<X size={15} />} label={i18n.t('Close conversation')} onClick={() => { setDeleteDataChecked(false); setCloseDialogState({ id: activeChat.id, title: activeChat.title || i18n.t('Chat'), isGroup: false }); }} />
                                         )}
                                         {activeChat.type === 'dm' && activeChat.other_user_id ? (
                                             // You cannot block yourself (the server refuses it too).
                                             isSelfDm(activeChat, authUserId) ? null : (
-                                                <OptionRow danger icon={<UserX size={15} />} label="Block contact" onClick={() => handleSidebarBlock(activeChat.other_user_id!, activeChat.title || 'this user')} />
+                                                <OptionRow danger icon={<UserX size={15} />} label={i18n.t('Block contact')} onClick={() => handleSidebarBlock(activeChat.other_user_id!, activeChat.title || 'this user')} />
                                             )
                                         ) : activeChat.type === 'group' ? (
-                                            <OptionRow danger icon={<LogOut size={15} />} label="Leave group" onClick={() => { setDeleteDataChecked(false); setCloseDialogState({ id: activeChat.id, title: activeChat.title || 'Group', isGroup: true }); }} />
+                                            <OptionRow danger icon={<LogOut size={15} />} label={i18n.t('Leave group')} onClick={() => { setDeleteDataChecked(false); setCloseDialogState({ id: activeChat.id, title: activeChat.title || i18n.t('Group'), isGroup: true }); }} />
                                         ) : null}
                                     </div>
                                 </div>
@@ -15848,7 +15948,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                 <div className="flex items-center justify-center mb-4" style={{ width: 56, height: 56, borderRadius: 16, background: 'var(--cl-lume-tint)', border: 'var(--cl-hairline)' }}>
                                     <Info className="w-6 h-6" style={{ color: 'var(--cl-lume-text)' }} />
                                 </div>
-                                <p style={{ fontSize: 13, color: 'var(--cl-faint)', fontFamily: 'var(--cl-font-body)' }}>Details show up here once you open a chat.</p>
+                                <p style={{ fontSize: 13, color: 'var(--cl-faint)', fontFamily: 'var(--cl-font-body)' }}>{i18n.t('Details show up here once you open a chat.')}</p>
                             </div>
                         ))}
                         </div>{/* end per-view content */}
@@ -15974,7 +16074,9 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         return false;
     }, [userId, deviceId]);
     // Anything first-run / modal / celebratory on screen: stay quiet.
-    const nudgeUiBusy = onboarding.active || onboardedThisSession || settingsOpen || !!deepLinkInviteCode || deviceStorage.status !== 'done'
+    // A self-opening celebration (Month One) owns the screen: every other self-opening prompt waits (utils/spotlight.ts).
+    const spotlightBusy = useSpotlightBusy();
+    const nudgeUiBusy = spotlightBusy || onboarding.active || onboardedThisSession || settingsOpen || !!deepLinkInviteCode || deviceStorage.status !== 'done'
         || showStartDMModal || showCreateGroupModal || showCreateServerModal || showJoinServerModal
         || firstFriendCelebration || showReferralWelcome || showProWelcome || !!profileModalUserId;
     // "Show what you're listening to?" (ListeningAskHost): the same corner as the nudges, so one waits for the other.
@@ -16196,7 +16298,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 >
                     <RailTile
                         icon={<MessageSquare size={19} />}
-                        title="Direct messages"
+                        title={i18n.t('Direct messages')}
                         active={activeTab === 'dms'}
                         badge={railBadges.dm}
                         railId={RAIL_DM_KEY}
@@ -16208,7 +16310,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                     />
                     <RailTile
                         icon={<MessagesSquare size={19} />}
-                        title="Group chats"
+                        title={i18n.t('Group chats')}
                         active={activeTab === 'groups'}
                         badge={railBadges.group}
                         railId={RAIL_GROUP_KEY}
@@ -16264,7 +16366,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                             onHover={(r) => {
                                                 if (isOpen) return;
                                                 setRailTooltip({
-                                                    name: `${folder.name} · ${folder.serverIds.length} servers`,
+                                                    name: i18n.t('{folderName} · {count} servers', { folderName: folder.name, count: folder.serverIds.length }),
                                                     anchor: { left: r.left, top: r.top, width: r.width, height: r.height },
                                                     muted: false,
                                                     call: null,
@@ -16281,15 +16383,6 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                             const srvMode: NotifMode = effServerNotifPrefs[srv.server_id] ?? (srv.default_notification_level ?? 'all');
                             const isMuted = srvMode === 'none';
 
-                            // Count-driven (utils/unreadBadges.ts) — was: sum
-                            // channelUnreadCounts/channelMentionCounts over
-                            // serverChannels[srv.server_id]'s channel ids, which
-                            // read 0 for any server whose channel list hadn't
-                            // loaded yet (every unvisited server, before the
-                            // Phase-1 eager-load fix landed).
-                            const srvTotals = serverRailBadges.byServer[srv.server_id];
-                            const srvTotalMentions = srvTotals?.mentions ?? 0;
-                            const srvRawUnread = srvTotals?.unread ?? 0;
                             /** Live call activity in this server, or undefined for
                              *  "nothing visible happening" — the badge predicate. */
                             const srvCall = serverCallPresence.get(srv.server_id);
@@ -16380,14 +16473,14 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                         It used to render `unread + mentions`, which double-counted
                                         every @mention: a mention sets BOTH counters, and outside a
                                         mute the mention count is a subset of the unread count, so one
-                                        @mention drew a badge reading 2. resolveBadge owns the whole
-                                        rule now — mention count wins outright, a mute shows only
-                                        mentions, and @mentions-only draws the count in grey. It is
-                                        handed the RAW unread because applying the mute is
-                                        resolveBadge's decision to make, not this line's. */}
+                                        @mention drew a badge reading 2. railServerBadge (the same
+                                        value folders aggregate) owns the whole rule now: mention
+                                        count wins outright, a muted channel adds only mentions, and
+                                        each channel's plain unread is red or grey by THAT channel's
+                                        own level (utils/unreadBadges.serverRailBadgeStates). */}
                                     {!isActive && (
                                         <RailBadge
-                                            badge={resolveBadge(srvRawUnread, srvTotalMentions, srvMode)}
+                                            badge={railServerBadge(srv.server_id)}
                                             className="z-10 pointer-events-none"
                                         />
                                     )}
@@ -16412,7 +16505,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                     {srvCall && (
                                         <div
                                             role="img"
-                                            aria-label={`${srvCall.userIds.length} in call`}
+                                            aria-label={i18n.t('{count} in call', { count: srvCall.userIds.length })}
                                             className="absolute -bottom-1 -right-1 z-10 pointer-events-none flex items-center justify-center rounded-full bg-cl-lume text-cl-on-lume ring-2 ring-[color:var(--cl-abyss)]"
                                             style={{ width: 16, height: 16 }}
                                         >
@@ -16439,7 +16532,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                     <div ref={addServerMenuRef} style={{ position: 'relative' }}>
                         <RailTile
                             icon={<Plus size={18} />}
-                            title="Create or Join Server"
+                            title={i18n.t('Create or Join Server')}
                             accent
                             onClick={() => {
                                 if (!showAddServerMenu) {
@@ -16470,7 +16563,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                         }}
                                     >
                                         <span className="ci"><Server size={15} /></span>
-                                        <span className="clabel">Create Server</span>
+                                        <span className="clabel">{i18n.t('Create Server')}</span>
                                     </button>
                                     <button
                                         type="button"
@@ -16478,7 +16571,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                         onClick={() => { setShowAddServerMenu(false); setShowJoinServerModal(true); }}
                                     >
                                         <span className="ci"><Plus size={15} /></span>
-                                        <span className="clabel">Join Server</span>
+                                        <span className="clabel">{i18n.t('Join Server')}</span>
                                     </button>
                                 </div>
                             </div>
@@ -16591,7 +16684,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 <RailTrack activeIndex={activeTab === 'friends' ? 0 : settingsOpen ? 1 : -1}>
                     <RailTile
                         icon={<Users size={19} />}
-                        title="Friends"
+                        title={i18n.t('Friends')}
                         active={activeTab === 'friends'}
                         /* Pending friend requests, not messages — always the loud
                            tone: there is no per-conversation mode to quieten and
@@ -16599,7 +16692,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                         badge={unreadFriends > 0 ? { count: unreadFriends, tone: 'alert' } : null}
                         onClick={() => setActiveTab('friends')}
                     />
-                    <RailTile icon={<Settings size={19} />} title="Settings" active={settingsOpen} onClick={() => setSettingsOpen(true)} />
+                    <RailTile icon={<Settings size={19} />} title={i18n.t('Settings')} active={settingsOpen} onClick={() => setSettingsOpen(true)} />
                 </RailTrack>
 
                 <StatusPicker
@@ -16754,12 +16847,13 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                     <div className="view-enter app-pane-solo" style={{ flex: 1, display: 'flex', minWidth: 0, height: '100%', overflow: 'hidden' }} data-testid="waiting-page-host">
                         <WaitingRoomPage entry={waitingHere} busy={withdrawingWait}
                             onHome={() => { setActiveServerView(null); setActiveChannel(null); setActiveTab('home'); }}
+                            onSeen={() => { waitingStore.markSeen(waitingHere.id); rememberSeenDenial(waitingHere.id); setActiveServerView(null); setActiveChannel(null); setActiveTab('home'); }}
                             onWithdraw={() => {
                                 if (!token || withdrawingWait) return;
                                 setWithdrawingWait(true);
                                 axios.delete(apiUrl`/join-requests/${waitingHere.id}`, { headers: { Authorization: `Bearer ${token}` } })
                                     .then(() => { waitingStore.remove(waitingHere.id); setActiveServerView(null); setActiveChannel(null); setActiveTab('home'); })
-                                    .catch(() => toast.push({ kind: 'error', message: 'Couldn’t withdraw that. Nothing changed. Try again in a moment.' }))
+                                    .catch(() => toast.push({ kind: 'error', message: i18n.t('Couldn’t withdraw that. Nothing changed. Try again in a moment.') }))
                                     .finally(() => setWithdrawingWait(false));
                             }} />
                     </div>
@@ -16800,6 +16894,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                             voiceUserNames={voiceUserNames}
                             voiceUserAvatarIds={voiceUserAvatarIds}
                             serverBadges={serverRailBadges.byServer}
+                            serverTileBadges={serverRailTileBadges}
+                            conversationMode={notifMode}
                             serverLastActivityAt={serverLastActivityAt}
                             pinnedItems={pinnedHomeItems}
                             friends={globalFriends}
@@ -16929,7 +17025,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                             icon={<Search size={14} />}
                                             className="text-[13.5px]"
                                             style={{ paddingTop: 9, paddingBottom: 9, borderRadius: 12 }}
-                                            placeholder={activeTab === 'dms' ? 'Search DMs' : 'Search groups'}
+                                            placeholder={activeTab === 'dms' ? i18n.t('Search DMs') : i18n.t('Search groups')}
                                             type="text"
                                             value={listSearch}
                                             onChange={e => setListSearch(e.target.value)}
@@ -16937,7 +17033,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                     </div>
                                     {/* New DM / group — bespoke 38×38 surface tile with lume plus (app.jsx ConvoList). */}
                                     <button
-                                        title={activeTab === 'dms' ? 'New Direct Message' : 'Create Group Chat'}
+                                        title={activeTab === 'dms' ? i18n.t('New Direct Message') : i18n.t('Create Group Chat')}
                                         onClick={() => activeTab === 'dms' ? setShowStartDMModal(true) : setShowCreateGroupModal(true)}
                                         className="shrink-0 flex items-center justify-center transition-colors"
                                         style={{ width: 38, height: 38, background: 'var(--cl-surface)', border: '1.5px solid var(--cl-border)', borderRadius: 12, color: 'var(--cl-lume-text)', cursor: 'pointer' }}
@@ -17006,13 +17102,13 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                     <h4 className="text-[14px]" style={{ fontFamily: 'var(--cl-font-body)', fontWeight: 800, color: 'var(--cl-muted)' }}>
                                                         <span className="truncate min-w-0">{selfConversationTitle(user?.username ?? '')}</span>
                                                     </h4>
-                                                    <p className="text-[12px] truncate" style={{ fontWeight: 600, color: 'var(--cl-faint)' }}>Message yourself</p>
+                                                    <p className="text-[12px] truncate" style={{ fontWeight: 600, color: 'var(--cl-faint)' }}>{i18n.t('Message yourself')}</p>
                                                 </div>
                                             </div>
                                         ) : null;
                                     return sortedAndFiltered.length === 0 && !selfSearchRow ? (
                                         <MascotEmpty
-                                            title={activeTab === 'dms' ? 'No direct messages' : 'No group chats'}
+                                            title={activeTab === 'dms' ? i18n.t('No direct messages') : i18n.t('No group chats')}
                                             sub={activeTab === 'dms' ? 'Add a friend to start messaging. It’s all encrypted before it leaves this machine.' : 'Create or join a group from Friends.'}
                                         >
                                             {/* FriendsPane's MascotEmpty has always passed an action; this
@@ -17022,14 +17118,14 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                 size="sm"
                                                 onClick={() => activeTab === 'dms' ? setShowStartDMModal(true) : setShowCreateGroupModal(true)}
                                             >
-                                                {activeTab === 'dms' ? 'New message' : 'New group'}
+                                                {(activeTab === 'dms' ? i18n.t('New message') : i18n.t('New group'))}
                                             </ClButton>
                                         </MascotEmpty>
                                     ) : (
                                         <>
                                         {selfSearchRow}
                                         {sortedAndFiltered.map(({ conv, ts }, i, arr) => {
-                                            let prevText: React.ReactNode = conv.type === 'dm' ? 'Direct Message' : 'Group Chat';
+                                            let prevText: React.ReactNode = conv.type === 'dm' ? i18n.t('Direct Message') : i18n.t('Group Chat');
                                             const lastMsg = (messagesState[conv.conversation_id] || []).slice(-1)[0];
                                             if (lastMsg?.content) {
                                                 // Mention tokens (`<@u:USER_ID:username>`, etc. — see
@@ -17050,6 +17146,9 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                         />
                                                     );
                                                 }
+                                                else if (lastMsg.content.type === 'attachment' && voiceNoteOf(lastMsg.content)) {
+                                                    prevText = <VoiceNoteLabel durationMs={voiceNoteOf(lastMsg.content)!.durationMs} prefix={youPrefix} iconSize={12} />;
+                                                }
                                                 else if (lastMsg.content.type === 'attachment') prevText = 'Sent an attachment';
                                                 else if (lastMsg.content.type === 'call_key') prevText = 'Started a call';
                                                 else if (lastMsg.content.type === 'call_end') prevText = 'Call ended';
@@ -17057,7 +17156,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                 else if (lastMsg.content.type === 'klipy_gif') prevText = 'Sent a GIF';
                                                 else if (lastMsg.content.type === 'pro_gift') prevText = 'Sent a gift';
                                                 else prevText = 'Sent a message';
-                                                if (youPrefix && lastMsg.content.type !== 'text') prevText = `${youPrefix}${prevText as string}`;
+                                                if (youPrefix && lastMsg.content.type !== 'text' && typeof prevText === 'string') prevText = `${youPrefix}${prevText}`;
                                             }
 
                                             // Time-bucket divider — rendered whenever this row's bucket
@@ -17073,7 +17172,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                             return (
                                                 <React.Fragment key={conv.conversation_id}>
                                                 {/* One bad row (content another user chose) costs that row, not the app. */}
-                                                <RowErrorBoundary resetKeys={[lastMsg, conv]} label="conversation row">
+                                                <RowErrorBoundary resetKeys={[lastMsg, conv]} label={i18n.t('conversation row')}>
                                                 {dividerLabel && (
                                                     <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--cl-faint)', padding: '10px 6px 4px', userSelect: 'none' }}>
                                                         {dividerLabel}
@@ -17099,7 +17198,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                             };
                                                             return [
                                                                 ...(isDm && conv.other_user_id ? [{
-                                                                    icon: <User />, label: 'View Profile',
+                                                                    icon: <User />, label: i18n.t('View Profile'),
                                                                     onSelect: () => openProfileAt(conv.other_user_id!, { x: e.clientX, y: e.clientY }),
                                                                 }] : []),
                                                                 // dmFriend gates this: buildInviteToServerItems works by DMing
@@ -17109,12 +17208,12 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                                 // see ChatPane's Remove Friend flow), so `isDm` alone is not
                                                                 // enough here the way it is for View Profile / Copy ID.
                                                                 ...(dmFriend && servers.length > 0 ? [{
-                                                                    icon: <UserPlus />, label: 'Invite to Server',
+                                                                    icon: <UserPlus />, label: i18n.t('Invite to Server'),
                                                                     onSelect: () => {},
                                                                     submenu: buildInviteToServerItems(conv.other_user_id!),
                                                                 }] : []),
                                                                 {
-                                                                    icon: <CheckCheck />, label: 'Mark as Read',
+                                                                    icon: <CheckCheck />, label: i18n.t('Mark as Read'),
                                                                     disabled: !hasUnread,
                                                                     // Same path as the rail's "Mark all as read" and as opening
                                                                     // the chat: clears unread + mentions, sends message:read
@@ -17122,36 +17221,36 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                                     onSelect: () => { void markConversationsReadNow([convId]); },
                                                                 },
                                                                 {
-                                                                    icon: <LinkIcon />, label: 'Copy ID',
-                                                                    onSelect: () => writeToClipboard(convId).catch(() => toast.push({ kind: 'error', message: 'Could not copy — try selecting and copying manually.' })),
+                                                                    icon: <LinkIcon />, label: i18n.t('Copy ID'),
+                                                                    onSelect: () => writeToClipboard(convId).catch(() => toast.push({ kind: 'error', message: i18n.t('Could not copy — try selecting and copying manually.') })),
                                                                 },
                                                                 ...(conv.type === 'group' ? [{
-                                                                    icon: <Settings />, label: 'Manage Group',
+                                                                    icon: <Settings />, label: i18n.t('Manage Group'),
                                                                     onSelect: () => { handleStartChat({ id: convId, title: conv.title, type: conv.type }); setManageGroupOpen(true); },
                                                                 }] : []),
                                                                 // Same dmFriend reasoning as Invite to Server above:
                                                                 // inviteMember requires mutual friendship too, and this DM
                                                                 // may belong to someone who is no longer a friend.
                                                                 ...(dmFriend ? [{
-                                                                    icon: <Users />, label: 'Add to Group Chat',
+                                                                    icon: <Users />, label: i18n.t('Add to Group Chat'),
                                                                     onSelect: () => setAddToGroupTarget({ user_id: conv.other_user_id!, username: conv.title || '', avatar_url: conv.avatar_url ?? undefined }),
                                                                 }] : []),
                                                                 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped cast across a dynamic boundary (REST/WS payload, DOM, or third-party type gap)
                                                                 pinnedHomeItems.some(p => p.type === 'conversation' && (p as any).id === convId)
-                                                                    ? { icon: <Pin />, label: 'Unpin from Home', onSelect: () => handleUnpinFromHome({ type: 'conversation', id: convId }) }
-                                                                    : { icon: <Pin />, label: 'Pin to Home', onSelect: () => handlePinToHome({ type: 'conversation', id: convId }) },
+                                                                    ? { icon: <Pin />, label: i18n.t('Unpin from Home'), onSelect: () => handleUnpinFromHome({ type: 'conversation', id: convId }) }
+                                                                    : { icon: <Pin />, label: i18n.t('Pin to Home'), onSelect: () => handlePinToHome({ type: 'conversation', id: convId }) },
                                                                 // Your own messages never notify, so there is nothing to tune.
                                                                 ...(conv.is_self ? [] : [{
-                                                                    icon: <Bell />, label: 'Notifications',
+                                                                    icon: <Bell />, label: i18n.t('Notifications'),
                                                                     onSelect: () => {},
                                                                     submenu: [
                                                                         {
-                                                                            icon: <Bell />, label: 'All Messages',
+                                                                            icon: <Bell />, label: i18n.t('All Messages'),
                                                                             checked: currentMode === 'all',
                                                                             onSelect: () => setAndRefresh('all'),
                                                                         },
                                                                         {
-                                                                            icon: <BellDot />, label: '@Mentions Only',
+                                                                            icon: <BellDot />, label: i18n.t('@Mentions Only'),
                                                                             checked: currentMode === 'mentions',
                                                                             onSelect: () => setAndRefresh('mentions'),
                                                                         },
@@ -17163,25 +17262,25 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                                 }]),
                                                                 { divider: true as const },
                                                                 ...(dmFriend ? [{
-                                                                    icon: <UserMinus />, label: 'Remove Friend',
+                                                                    icon: <UserMinus />, label: i18n.t('Remove Friend'),
                                                                     danger: true,
                                                                     onSelect: () => handleSidebarRemoveFriend(conv.other_user_id!, conv.title || ''),
                                                                 }] : []),
                                                                 ...(isDm && conv.other_user_id && !conv.is_self ? [{
-                                                                    icon: <UserX />, label: 'Block',
+                                                                    icon: <UserX />, label: i18n.t('Block'),
                                                                     danger: true,
                                                                     onSelect: () => handleSidebarBlock(conv.other_user_id!, conv.title || ''),
                                                                 }] : []),
                                                                 ...(isDm && conv.other_user_id && !conv.is_self ? [{
-                                                                    icon: <Flag />, label: 'Report User',
+                                                                    icon: <Flag />, label: i18n.t('Report User'),
                                                                     danger: true,
                                                                     onSelect: () => setReportTarget({ id: conv.other_user_id!, username: conv.title || '' }),
                                                                 }] : []),
                                                                 {
                                                                     icon: conv.type === 'group' ? <LogOut /> : <Trash2 />,
-                                                                    label: conv.type === 'group' ? 'Leave Group' : 'Close / Delete',
+                                                                    label: conv.type === 'group' ? i18n.t('Leave Group') : i18n.t('Close / Delete'),
                                                                     danger: true,
-                                                                    onSelect: () => { setDeleteDataChecked(false); setCloseDialogState({ id: convId, title: conv.title || 'Chat', isGroup: conv.type === 'group' }); },
+                                                                    onSelect: () => { setDeleteDataChecked(false); setCloseDialogState({ id: convId, title: conv.title || i18n.t('Chat'), isGroup: conv.type === 'group' }); },
                                                                 },
                                                             ];
                                                         };
@@ -17263,20 +17362,20 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                                         {showUnverifiedMarker && (
                                                                             <span
                                                                                 className="inline-flex items-center shrink-0"
-                                                                                title={`${conv.title || 'This contact'}'s identity key is unverified — open the chat and hover the shield for details.`}
+                                                                                title={i18n.t('{count}\'s identity key is unverified — open the chat and hover the shield for details.', { count: conv.title || 'This contact' })}
                                                                             >
                                                                                 <AlertTriangle
                                                                                     size={11}
                                                                                     strokeWidth={2.5}
                                                                                     className="text-cl-flash-text"
-                                                                                    aria-label="Unverified device"
+                                                                                    aria-label={i18n.t('Unverified device')}
                                                                                 />
                                                                             </span>
                                                                         )}
                                                                     </h4>
                                                                     <p className="text-[12px] truncate" style={{ fontWeight: 600, color: (hasUnread && cMode !== 'none') || hasMention ? 'var(--cl-muted)' : 'var(--cl-faint)' }}>
                                                                         {typingUsers[conv.conversation_id]?.size > 0 ? (
-                                                                            <span className="text-cl-lume-text italic animate-pulse font-medium">Typing...</span>
+                                                                            <span className="text-cl-lume-text italic animate-pulse font-medium">{i18n.t('Typing...')}</span>
                                                                         ) : (
                                                                             <ConversationPreviewLine
                                                                                 userId={userId}
@@ -17305,8 +17404,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                                         actions={[
                                                                             {
                                                                                 icon: <X strokeWidth={2.5} />,
-                                                                                label: conv.type === 'group' ? 'Leave Group' : 'Close / Delete DM',
-                                                                                onClick: () => { setCloseDialogState({ id: conv.conversation_id, title: conv.title || 'Chat', isGroup: conv.type === 'group' }); setDeleteDataChecked(false); },
+                                                                                label: conv.type === 'group' ? i18n.t('Leave Group') : i18n.t('Close / Delete DM'),
+                                                                                onClick: () => { setCloseDialogState({ id: conv.conversation_id, title: conv.title || i18n.t('Chat'), isGroup: conv.type === 'group' }); setDeleteDataChecked(false); },
                                                                             },
                                                                         ]}
                                                                     />
@@ -17331,8 +17430,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                         style={{ background: 'var(--cl-lume-tint)', border: 'var(--cl-hairline)' }}>
                                                         <Server className="w-6 h-6" style={{ color: 'var(--cl-lume-text)' }} />
                                                     </div>
-                                                    <h3 className="text-sm font-medium" style={{ fontFamily: 'var(--cl-font-display)', color: 'var(--cl-text)' }}>select a server</h3>
-                                                    <p className="text-xs mt-1" style={{ color: 'var(--cl-faint)' }}>your communities, encrypted.</p>
+                                                    <h3 className="text-sm font-medium" style={{ fontFamily: 'var(--cl-font-display)', color: 'var(--cl-text)' }}>{i18n.t('select a server')}</h3>
+                                                    <p className="text-xs mt-1" style={{ color: 'var(--cl-faint)' }}>{i18n.t('your communities, encrypted.')}</p>
                                                 </div>
                                             );
                                         }
@@ -17366,6 +17465,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                 unreadCounts={channelUnreadCounts}
                                                 mentionCounts={channelMentionCounts}
                                                 serverNotifMode={effServerNotifPrefs[srv.server_id] ?? (srv.default_notification_level ?? 'all')}
+                                                channelNotifPrefs={channelNotifPrefs}
+                                                onSetChannelNotif={setChannelNotifLevel}
                                                 onMarkChannelRead={(cid) => markChannelsReadNow([cid])}
                                                 // After any inline channel/category mutation lands, reload both
                                                 // the channel list and the category list so the sidebar reflects
@@ -17412,14 +17513,14 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                 ) : activeTab === 'files' ? (
                                     <div className="flex flex-col items-center justify-center h-full opacity-50 px-4 text-center">
                                         <FolderOpen className="w-10 h-10 text-cl-faint mb-3" />
-                                        <h3 className="text-cl-muted text-sm font-semibold">Shared Folders</h3>
-                                        <p className="text-cl-faint text-xs mt-1">Encrypted file sharing — coming soon.</p>
+                                        <h3 className="text-cl-muted text-sm font-semibold">{i18n.t('Shared Folders')}</h3>
+                                        <p className="text-cl-faint text-xs mt-1">{i18n.t('Encrypted file sharing — coming soon.')}</p>
                                     </div>
                                 ) : activeTab === 'calendar' ? (
                                     <div className="flex flex-col items-center justify-center h-full opacity-50 px-4 text-center">
                                         <Calendar className="w-10 h-10 text-cl-faint mb-3" />
-                                        <h3 className="text-cl-muted text-sm font-semibold">Calendar</h3>
-                                        <p className="text-cl-faint text-xs mt-1">Shared calendar & scheduling — coming soon.</p>
+                                        <h3 className="text-cl-muted text-sm font-semibold">{i18n.t('Calendar')}</h3>
+                                        <p className="text-cl-faint text-xs mt-1">{i18n.t('Shared calendar & scheduling — coming soon.')}</p>
                                     </div>
                                 ) : null}
                             </div>
@@ -17462,6 +17563,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                 messages={messagesState[activeChat.id] || []}
                                                 onMessageSent={handleOptimisticMessage}
                                                 onPatchSentMessage={handlePatchSentMessage}
+                                                readThread={readThread}
                                                 typingUsers={typingUsers[activeChat.id] || new Set()}
                                                 sendTypingEvent={privacy.settings.showTypingIndicators ? sendTypingEvent : () => {}}
                                                 readReceipts={readReceipts[activeChat.id] || {}}
@@ -17473,7 +17575,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                 onStartingCallChange={handleChatPaneStartingCall}
                                                 chatSearch={pinnedSidebarExpanded ? '' : chatSearch}
                                                 friendRemovedEvent={friendRemovedEvent}
-                                                onCloseChatRequest={() => { setDeleteDataChecked(false); setCloseDialogState({ id: activeChat.id, title: activeChat.title || 'Chat', isGroup: activeChat.type === 'group' }); }}
+                                                onCloseChatRequest={() => { setDeleteDataChecked(false); setCloseDialogState({ id: activeChat.id, title: activeChat.title || i18n.t('Chat'), isGroup: activeChat.type === 'group' }); }}
                                                 notifPref={notifMode(activeChat.id)}
                                                 onSetNotifMode={(mode) => pickConvNotifMode(activeChat.id, mode)}
                                                 retention={retention}
@@ -17546,6 +17648,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                 onMessageSent={() => {/* channel send handled by onChannelMessageSent */}}
                                                 onChannelMessageSent={handleChannelMessageSent}
                                                 onPatchSentMessage={handlePatchSentMessage}
+                                                readThread={readThread}
                                                 typingUsers={typingUsers[activeChannel.channel_id] || new Set()}
                                                 sendTypingEvent={privacy.settings.showTypingIndicators ? sendTypingEvent : () => {}}
                                                 readReceipts={readReceipts[activeChannel?.channel_id || ''] || {}}
@@ -17645,8 +17748,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                     style={{ background: 'var(--cl-lume-tint)', border: 'var(--cl-hairline)', boxShadow: 'var(--cl-glow-lume)' }}>
                                                     <img src={cipherlineMark} alt="" width={36} height={29} style={{ filter: 'drop-shadow(0 0 8px rgba(37,224,200,0.3))' }} />
                                                 </div>
-                                                <h2 className="text-lg font-medium" style={{ fontFamily: 'var(--cl-font-display)', color: 'var(--cl-text)', letterSpacing: '0.01em' }}>pick up where you left off</h2>
-                                                <p className="text-sm mt-2" style={{ color: 'var(--cl-faint)' }}>encrypted, like everything else.</p>
+                                                <h2 className="text-lg font-medium" style={{ fontFamily: 'var(--cl-font-display)', color: 'var(--cl-text)', letterSpacing: '0.01em' }}>{i18n.t('pick up where you left off')}</h2>
+                                                <p className="text-sm mt-2" style={{ color: 'var(--cl-faint)' }}>{i18n.t('encrypted, like everything else.')}</p>
                                             </div>
                                         )}
                                         </div>
@@ -17721,7 +17824,20 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
             {/* First launch after an update: "What's new in <version>" (CHANGELOG
                 `### What's new`, read at build time). Waits for the loading screen
                 to lift and for a calm moment: not locked, not in or answering a call. */}
-            <WhatsNewHost enabled={appHydrated && !screenLock.isLocked && !activeCall && !globalIncomingCall} />
+            <WhatsNewHost enabled={appHydrated && !screenLock.isLocked && !activeCall && !globalIncomingCall && !spotlightBusy} />
+            {/* Cipherline's one-month birthday (Dec 14 2026, US Central): the one-day
+                "Month One" profile effect claim. Waits for home to settle (longer for a
+                brand-new account), for no other pop-up, and holds the spotlight while open. */}
+            <MonthOneHost
+                userId={userId}
+                token={token}
+                claims={user?.cosmetic_claims}
+                currentEffect={user?.profile_effect}
+                enabled={appHydrated && !screenLock.isLocked && !callPaneActive && !globalIncomingCall && !onboarding.active
+                    && !settingsOpen && deviceStorage.status === 'done' && !showProWelcome && !firstFriendCelebration}
+                freshAccount={onboardedThisSession}
+                refreshProfile={refreshProfile}
+            />
             {/* First-week nudges + the "want a ping?" ask: at most one small in-app
                 card at a time, only while you're actively here. Renders nothing
                 almost always — see FirstWeekNudges.tsx. */}
@@ -17767,7 +17883,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 trial and never twice a day (billing/trialEndingPromptRule.ts). Held back
                 while a call is live, starting or ringing, and while onboarding or the
                 Pro celebration owns the screen. */}
-            <TrialEndingPrompt blocked={callPaneActive || !!globalIncomingCall || onboarding.active || showProWelcome} />
+            <TrialEndingPrompt blocked={callPaneActive || !!globalIncomingCall || onboarding.active || showProWelcome || spotlightBusy} />
             {/* Referral welcome banner — shown once when the new user enters the dashboard
                 having signed up with a valid referral code. */}
             <AnimatePresence>
@@ -17883,7 +17999,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                     onClose={() => setSharedContentTab(null)}
                     messages={messagesState[activeChat.id] || []}
                     token={token}
-                    title={activeChat.title || (activeChat.type === 'dm' ? 'Direct Message' : 'Group Chat')}
+                    title={activeChat.title || (activeChat.type === 'dm' ? i18n.t('Direct Message') : i18n.t('Group Chat'))}
                     onJumpToMessage={(msgId) => {
                         setSharedContentTab(null);
                         // The chat feed is mounted behind the modal — jump immediately;
@@ -18035,9 +18151,12 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 ownerOf={id => servers.find(x => x.server_id === id)?.owner_user_id ?? null}
             />
             {/* The server menu's member pages (Server guide, Roles, Leaderboard & my activity): one host, opened from anywhere via openServerPage. */}
-            <ServerPagesHost token={token} userId={userId} servers={servers} channelsOf={id => serverChannels[id]} onOpenChannel={nudgeOpenChannel} />
-            {/* "Connect an AI assistant" (MCP bridge): answers the ops main asks for, the connection prompt, the review window for proposed changes, the connected pill. Renders nothing unless the user turned it on. */}
-            <AiAssistantHost userId={userId} onServerCreated={handleCreatedFromTemplate} />
+            <ServerPagesHost token={token} userId={userId} servers={servers} channelsOf={id => serverChannels[id]} onOpenChannel={nudgeOpenChannel}
+                permsOf={id => myPermissions[id]}
+                canOpenSettings={id => activeServerView?.serverId === id}
+                onOpenSettings={(id, tab) => { if (activeServerView?.serverId !== id) return; setServerSettingsTabRequest({ tab, nonce: Date.now() }); setShowServerSettings(true); }} />
+            {/* The CLOUD AI connector (ChatGPT / Claude on the web, docs/plans/cloud-mcp.md): the change sets they drafted, in the same review window. Active whenever signed in, independent of the local-bridge switch; nothing applies without the user's Apply click. */}
+            <CloudReviewHost token={token} userId={userId} deviceId={deviceId} onServerCreated={handleCreatedFromTemplate} />
             {/* Server notices drawn from E2EE templates (welcome, level up, call ping) and the onboarding questions card. */}
             <AutomationNoticeHost token={token} userId={userId} username={user?.username ?? null} serverName={id => servers.find(x => x.server_id === id)?.name} />
             <OnboardingPrompt serverId={activeRailServerId} serverName={servers.find(x => x.server_id === activeRailServerId)?.name} token={token} onDone={openLanding} />
@@ -18492,7 +18611,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                         running past it; w-max keeps short names on one line. */}
                     <div className="whitespace-normal [overflow-wrap:anywhere] [text-wrap:balance]">
                         {railTooltip.name}
-                        {railTooltip.muted && <span className="ml-1.5 text-[10px] text-white/35">(muted)</span>}
+                        {railTooltip.muted && <span className="ml-1.5 text-[10px] text-white/35">{i18n.t('(muted)')}</span>}
                     </div>
                     {/* Live-call roster. Measured in the same pass as the name
                         (railTooltipRef runs on the committed node), so
@@ -18503,14 +18622,14 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                         <div className="mt-1.5 pt-1.5 border-t border-white/[0.08]">
                             <div className="flex items-center gap-1.5 text-[10px] text-cl-lume-text">
                                 <Volume2 size={11} strokeWidth={2.5} aria-hidden />
-                                <span>{railTooltip.call.total} in call</span>
+                                <span>{i18n.t('{total} in call', { total: railTooltip.call.total })}</span>
                             </div>
                             <ul className="mt-1 space-y-0.5">
                                 {railTooltip.call.names.map((n, i) => (
                                     <li key={i} className="text-[11px] text-white/65 truncate">{n}</li>
                                 ))}
                                 {railTooltip.call.overflow > 0 && (
-                                    <li className="text-[11px] text-white/35">+{railTooltip.call.overflow} more</li>
+                                    <li className="text-[11px] text-white/35">{i18n.t('+{overflow} more', { overflow: railTooltip.call.overflow })}</li>
                                 )}
                             </ul>
                         </div>
@@ -18533,11 +18652,10 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                     >
                         {/* Click-outside to cancel */}
                         <div className="fixed inset-0 -z-10" onClick={() => setPendingServerJoin(null)} />
-                        <h3 className="text-sm font-bold text-cl-text mb-2 m-0">Leave Current Call?</h3>
+                        <h3 className="text-sm font-bold text-cl-text mb-2 m-0">{i18n.t('Leave Current Call?')}</h3>
                         <p className="text-xs text-cl-faint mb-4 m-0 leading-tight">
-                            You're already in a call. Leave it and join <span className="text-cl-text/80 font-medium">{channelName}</span>?
-                            {leaveEndsCallForOthers(activeHuddleCallInfo, activeHuddleChannel, userId) && (
-                                <> This will also end your current call for everyone, because this channel ends calls when their starter leaves.</>
+                            {i18n.tx('You\'re already in a call. Leave it and join <span>{channelName}</span>?', { channelName }, { span: (chunks) => <span className="text-cl-text/80 font-medium">{chunks}</span> })}{leaveEndsCallForOthers(activeHuddleCallInfo, activeHuddleChannel, userId) && (
+                                <> {' '}{i18n.t('This will also end your current call for everyone, because this channel ends calls when their starter leaves.')}</>
                             )}
                         </p>
                         {/* ClButton's `style` lands on the outer .clb wrapper, not the
@@ -18550,11 +18668,9 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                             other confirm in the app. */}
                         <div className="flex items-center justify-center" style={{ gap: 12 }}>
                             <ClButton size="sm" variant="ghost" onClick={() => setPendingServerJoin(null)}>
-                                Cancel
-                            </ClButton>
+                                {i18n.t('Cancel')}</ClButton>
                             <ClButton size="sm" onClick={() => { setPendingServerJoin(null); fn(); }}>
-                                Leave & Join
-                            </ClButton>
+                                {i18n.t('Leave & Join')}</ClButton>
                         </div>
                     </div>
                 );
@@ -18563,9 +18679,9 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
             {/* Leave-server confirmation dialog */}
             {leaveServerTarget && (
                 <ConfirmDialog
-                    title={`Leave "${leaveServerTarget.name}"?`}
-                    message="You'll need a new invite to rejoin. Your messages will remain visible to other members."
-                    confirmLabel="Leave Server"
+                    title={i18n.t('Leave "{leaveServerTargetName}"?', { leaveServerTargetName: leaveServerTarget.name })}
+                    message={i18n.t('You\'ll need a new invite to rejoin. Your messages will remain visible to other members.')}
+                    confirmLabel={i18n.t('Leave Server')}
                     onConfirm={() => {
                         // Optimistic: the dialog closes and the server leaves the
                         // rail NOW; the POST runs behind it (see
@@ -18617,8 +18733,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                 console.error('[Dashboard] leaveServer failed:', err);
                                 toast.push({
                                     kind: 'error',
-                                    title: 'Could not leave server',
-                                    message: `"${target.name}" is back in your list. ${describeLeaveError(err)}`,
+                                    title: i18n.t('Could not leave server'),
+                                    message: i18n.t('"{targetName}" is back in your list. {err}', { targetName: target.name, err: describeLeaveError(err) }),
                                 });
                             },
                             recordTiming: recordTimingRow,
@@ -18684,7 +18800,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                             setProfileModalUserId(null);
                         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
                         } catch (e: any) {
-                            toast.push({ kind: 'error', title: 'Request Failed', message: e?.response?.data?.message || 'Failed to send friend request' });
+                            toast.push({ kind: 'error', title: i18n.t('Request Failed'), message: e?.response?.data?.message || i18n.t('Failed to send friend request') });
                         }
                     }}
                     onOpenSettings={() => { setProfileModalUserId(null); setSettingsOpen(true); }}

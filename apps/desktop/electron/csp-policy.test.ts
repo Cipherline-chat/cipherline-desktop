@@ -64,8 +64,8 @@ describe('renderer CSP (R-09)', () => {
             expect(d).not.toContain('http:');
         }
         // Inline clip playback adds NO third-party frame origin (every clip host plays as a file); the only
-        // player frames are YouTube and, phase 4, Twitch + TikTok — each an exact origin, never a wildcard.
-        expect(directive('frame-src')).toBe('https://www.youtube-nocookie.com https://clips.twitch.tv https://player.twitch.tv https://www.tiktok.com blob: https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://link.com https://*.link.com https://challenges.cloudflare.com https://cipherline.chat');
+        // player frames are YouTube and, phase 4, Twitch + TikTok, then Instagram and the six music players — each an exact origin, never a wildcard.
+        expect(directive('frame-src')).toBe('https://www.youtube-nocookie.com https://clips.twitch.tv https://player.twitch.tv https://www.tiktok.com https://www.instagram.com https://open.spotify.com https://w.soundcloud.com https://embed.music.apple.com https://bandcamp.com https://widget.deezer.com https://embed.tidal.com blob: https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://link.com https://*.link.com https://challenges.cloudflare.com https://cipherline.chat');
     });
 
     it('clmedia: is declared before ready, streamable, and does NOT bypass CSP or get fetch(); CORS only for the renderer', () => {

@@ -312,6 +312,41 @@ export function resolveEpochClaim(params: {
     return 'lost';
 }
 
+/**
+ * The server lets another claimant replace an epoch claim that was never followed by a hand-over once it is this old
+ * (apps/api servers/epoch-claim-settle.ts EPOCH_CLAIM_SETTLE_S = 120 s; keep the two in step).
+ */
+export const EPOCH_CLAIM_SETTLE_MS = 120_000;
+/** A claim loser waits this long (settle window + slack) for the winner's envelope before it claims again. */
+export const LOSER_REARBITRATE_AFTER_MS = EPOCH_CLAIM_SETTLE_MS + 15_000;
+/** Re-claims per channel after a loss; past this the channel is left to the normal repair/recovery paths. */
+export const LOSER_REARBITRATE_MAX_ATTEMPTS = 3;
+
+/**
+ * After losing an epoch claim and waiting out the settle window: does the loser claim again?
+ * A winner who never hands its key over (a random fingerprint claimed by a member who holds no key) leaves the loser
+ * waiting forever; once the server would accept a superseding claim, mint and claim again. Holding ANY key for the
+ * epoch (the winner's envelope arrived, or something else installed one) ends it.
+ */
+export function decideLoserRearbitration(p: { heldFingerprintB64: string | null; attempt: number }): 'done' | 'rearbitrate' | 'give_up' {
+    if (p.heldFingerprintB64 !== null) return 'done';
+    return p.attempt >= LOSER_REARBITRATE_MAX_ATTEMPTS ? 'give_up' : 'rearbitrate';
+}
+
+/** Runs one re-arbitration step (the caller schedules it LOSER_REARBITRATE_AFTER_MS after the loss). Returns the decision taken. */
+export async function runLoserRearbitration(p: {
+    attempt: number;
+    getHeldFingerprint: () => Promise<string | null>;
+    /** Mint and claim again (the same path that lost). */
+    remint: () => Promise<void>;
+}): Promise<'done' | 'rearbitrate' | 'give_up'> {
+    let held: string | null = null;
+    try { held = await p.getHeldFingerprint(); } catch { /* unknown: treated as not held */ }
+    const d = decideLoserRearbitration({ heldFingerprintB64: held, attempt: p.attempt });
+    if (d === 'rearbitrate') await p.remint();
+    return d;
+}
+
 export interface ServerEpochInfo {
     epoch: number;
     fingerprint_b64: string | null;
