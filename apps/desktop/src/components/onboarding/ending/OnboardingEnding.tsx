@@ -127,7 +127,7 @@ export const OnboardingEnding: React.FC<EndingProps> = ({ deps, flow, reducedMot
         void (async () => {
             try {
                 const off = await deps.fetchOfficialServer();
-                await deps.joinServer(off.invite_code);
+                await deps.joinServer(off.invite_code, off.key_secret);
             } catch { /* the rail simply lacks it */ }
         })();
     // eslint-disable-next-line react-hooks/exhaustive-deps

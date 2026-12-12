@@ -105,7 +105,7 @@ export function settleInstallAttempt(a: InstallAttempt | null, currentVersion: s
 
 export type SkipReason =
     | 'fresh-download' | 'late' | 'in-call' | 'already-attempted' | 'quitting'
-    | 'hidden-briefly' | 'not-ready' | 'guard-unwritable';
+    | 'hidden-briefly' | 'not-ready' | 'guard-unwritable' | 'location';
 
 export interface InstallDecisionInput {
     trigger: InstallTrigger;
@@ -155,6 +155,8 @@ export interface InstallCoordinatorDeps {
     markInstallRequested(): void;
     /** Hide the app window and show the "Installing update…" splash. */
     showInstallingUi(version: string): void;
+    /** macOS: the bundle sits where Squirrel.Mac cannot replace it (mac-install-location.ts). Optional; absent = installable. */
+    installBlocked?(): boolean;
     /** Hand over to the installer (silent, relaunch). Called on a later tick. */
     quitAndInstall(): void;
     /** Run on a later tick (setImmediate). */
@@ -219,6 +221,11 @@ export class UpdateInstallCoordinator {
                 this.d.record('updater:install-skipped', `trigger=${trigger} reason=${decision.reason}`);
             }
             return decision;
+        }
+        if (this.d.installBlocked?.()) {
+            this.d.log(`[Main/Updater] ${trigger} install of ${version} skipped: this copy of the app cannot be replaced where it is — leaving the Restart tile`);
+            this.d.record('updater:install-skipped', `trigger=${trigger} reason=location`);
+            return { install: false, reason: 'location' };
         }
         const wrote = writeInstallAttempt(this.d.fs, this.d.attemptPath(), {
             targetVersion: version!, fromVersion: this.d.appVersion(), trigger, at: this.d.now(),

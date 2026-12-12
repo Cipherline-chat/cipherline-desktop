@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
-import { PLAYER_FRAME_ORIGINS, instagramPlayerFor, playerFrameSrc, playerIdForLink, splitInstagramTitle, trustedPlayer } from './players';
+import { PLAYER_FRAME_ORIGINS, instagramAspect, instagramCrop, instagramPlayerFor, playerFrameSrc, playerIdForLink, splitInstagramTitle, trustedPlayer } from './players';
 import { instagramRefOf } from './providerLinks';
 import { FULLSCREEN_EMBED_ORIGINS } from '../../../electron/permission-policy';
 import { postTextParts, compactCount } from './postText';
@@ -126,5 +126,52 @@ describe('post text', () => {
         expect(compactCount(151032)).toBe('151K');
         expect(compactCount(1_500_000)).toBe('1.5M');
         expect(compactCount(-3)).toBe('-3');
+    });
+});
+
+describe('Instagram crop (2026-12-11): only the media shows, never Instagram\'s card', () => {
+    // Measured live: header 54 px; a video's media box is width × 1.25 with the video contained in it.
+    // Where the media lands inside the visible box, for a frame from instagramCrop.
+    const mediaRect = (kind: 'p' | 'reel', w: number, a: number) => {
+        const c = instagramCrop(kind, w, a);
+        const boxH = kind === 'reel' ? c.frameW * 1.25 : c.frameW / instagramAspect('p', a);
+        const vh = kind === 'reel' ? Math.min(boxH, c.frameW / a) : boxH;
+        const vw = kind === 'reel' ? vh * a : c.frameW;
+        const x = c.left + (c.frameW - vw) / 2, y = c.top + 54 + (boxH - vh) / 2;
+        return { c, x, y, right: x + vw, bottom: y + vh };
+    };
+    const covers = (kind: 'p' | 'reel', w: number, a: number) => {
+        const m = mediaRect(kind, w, a);
+        // The media covers the whole box, overshooting by up to a couple of px (the bleed), never more.
+        expect(m.x).toBeLessThanOrEqual(-0.5); expect(m.x).toBeGreaterThan(-3);
+        expect(m.y).toBeLessThanOrEqual(-0.5); expect(m.y).toBeGreaterThan(-3);
+        expect(m.right).toBeGreaterThanOrEqual(w + 0.5); expect(m.right).toBeLessThan(w + 3);
+        expect(m.bottom).toBeGreaterThanOrEqual(m.c.boxH + 0.5); expect(m.bottom).toBeLessThan(m.c.boxH + 5);
+        return m.c;
+    };
+    it('a 9:16 reel: the frame is widened so the video alone fills the box, bars and header outside', () => {
+        const c = covers('reel', 252, 9 / 16);
+        expect(c.boxH).toBeCloseTo(448, 0);
+        expect(c.frameW).toBeGreaterThan(252 / (1.25 * 9 / 16));
+        // The whole page fits in the frame (no inner scroll bar): header + media + footer.
+        expect(c.frameH).toBeGreaterThan(54 + c.frameW * 1.25 + 160);
+    });
+    it('a square reel: full width, shifted past the header and the top bar', () => {
+        const c = covers('reel', 336, 1);
+        expect(c.boxH).toBe(336);
+    });
+    it('a photo post: the photo\'s own box, past the header', () => {
+        const c = covers('p', 400, 1.5);
+        expect(c.boxH).toBeCloseTo(266.67, 1);
+        covers('p', 391, 0.8);
+        covers('reel', 180, 0.6);
+    });
+    it('shapes: a reel keeps its cover\'s shape (9:16 unknown); a post stays in 4:5..1.91:1', () => {
+        expect(instagramAspect('reel', undefined)).toBeCloseTo(9 / 16);
+        expect(instagramAspect('reel', 361 / 640)).toBeCloseTo(361 / 640);
+        expect(instagramAspect('p', undefined)).toBe(0.8);
+        expect(instagramAspect('p', 0.5)).toBe(0.8);
+        expect(instagramAspect('p', 3)).toBe(1.91);
+        expect(instagramAspect('p', Number.NaN)).toBe(0.8);
     });
 });

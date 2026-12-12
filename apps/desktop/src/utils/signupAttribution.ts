@@ -268,11 +268,15 @@ export function officialServerDefault(): OfficialServerConfig {
  * re-point it without a client release) and falling back to the shared
  * constant on any failure or malformed answer. Never throws.
  */
-export async function fetchOfficialServer(): Promise<OfficialServerConfig> {
+export async function fetchOfficialServer(): Promise<OfficialServerConfig & { key_secret?: string }> {
     try {
         const res = await axios.get(`${API_BASE}/config`, { timeout: 5000 });
         const code = normalizeInviteCode(res.data?.official_server?.invite_code);
-        if (code) return { invite_code: code, invite_url: `https://cipherline.chat/invite/${code}` };
+        // The secret that opens the official invite's channel-key copies
+        // (utils/keyFastPaths.ts). Absent = the join works as before.
+        const secret: unknown = res.data?.official_server?.key_secret;
+        const key_secret = typeof secret === 'string' && /^[A-Za-z0-9_-]{43}$/.test(secret) ? secret : undefined;
+        if (code) return { invite_code: code, invite_url: `https://cipherline.chat/invite/${code}`, ...(key_secret ? { key_secret } : {}) };
     } catch { /* fall through */ }
     return officialServerDefault();
 }

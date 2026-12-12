@@ -184,6 +184,7 @@ import { setXdgAutostart, reconcileXdgAutostart } from './linux-autostart';
 import { ensureMainDesktopEntry, MAIN_DESKTOP_FILE } from './linux-identity';
 import { encryptForDevices, validateConversationId, decryptWithRetainedSpks, encryptChannelMessage, decryptChannelMessage, flushReplayCache, type DevicePub } from './e2ee-engine';
 import { setChannelKey, getChannelKey, getLatestEpoch, getLatestEpochRotatesAt, isValidChannelId, listChannelEpochs, rotateChannelKey, pruneOldKeys, getChannelKeyFingerprint, listChannelEpochFingerprints, discardChannelKey, discardChannelKeyIfFingerprint, setProtectedEpochs } from './channel-keys';
+import { makeHistoryLink, openHistoryLink, makeInviteCopy, openInviteCopy } from './key-links';
 import { installerSplashHtml } from './installer-splash';
 import { shouldGiveUpOnCrashLoop } from './crashLoopPolicy';
 import { CrashStrikeStore } from './crash-strike';
@@ -225,6 +226,7 @@ import {
 import { UpdateCheckScheduler, type CheckReason } from './update-check-scheduler';
 import { UpdateInstallCoordinator, INSTALL_ATTEMPT_FILE, INSTALL_WATCHDOG_MS } from './update-install';
 import { UpdateQuitGate, canStartInstall, closeMayBeVetoed } from './update-quit';
+import { checkMacInstallLocation, macInstallProblemText } from './mac-install-location';
 import { ApplyingUpdatePopup } from './update-applying';
 import { isNextHandoverUpdate, runHandover, clearLeftoverExport, feedChannelFor, releaseChannelOf, EXPORT_FILE as NEXT_HANDOVER_FILE, ATTEMPTS_FILE as NEXT_HANDOVER_ATTEMPTS_FILE } from './next-handover';
 import { openApplyingUpdateWindow } from './applying-update-window';
@@ -4287,6 +4289,56 @@ app.whenReady().then(async () => {
     return buf.toString('base64');
   });
 
+  // Key fast paths (electron/key-links.ts, docs/plans/invite-keys-pilot.md).
+  // Locking and opening happen here so the renderer handles only locked
+  // bytes; every opened key must match the server's fingerprint before it is
+  // installed, and an install never overwrites a different key (setChannelKey).
+  const kfpDate = (iso: unknown): Date => {
+    const t = typeof iso === 'string' ? Date.parse(iso) : NaN;
+    return Number.isFinite(t) ? new Date(t) : new Date(Date.now() + 7 * 86_400_000);
+  };
+  const kfpEpoch = (e: unknown): e is number => typeof e === 'number' && Number.isSafeInteger(e) && e >= 1 && e <= 1_000_000;
+
+  /** The link to store on `olderEpoch + 1`, or null when this device lacks either key. */
+  ipcMain.handle('keylinks:make-history-link', (_event, channelId: unknown, olderEpoch: unknown) => {
+    if (!isValidChannelId(channelId) || !kfpEpoch(olderEpoch)) return null;
+    const older = getChannelKey(channelId, olderEpoch);
+    const newer = getChannelKey(channelId, olderEpoch + 1);
+    if (!older || !newer) return null;
+    try { return makeHistoryLink(channelId, olderEpoch, older, newer); } catch { return null; }
+  });
+
+  /** Open the link stored on `olderEpoch + 1` and install `olderEpoch`. 'failed' = did not open or did not match. */
+  ipcMain.handle('keylinks:open-history-link', async (_event, channelId: unknown, olderEpoch: unknown, linkB64: unknown, olderFingerprintB64: unknown, rotatesAtIso: unknown) => {
+    if (!isValidChannelId(channelId) || !kfpEpoch(olderEpoch) || typeof linkB64 !== 'string' || typeof olderFingerprintB64 !== 'string') return 'failed';
+    const newer = getChannelKey(channelId, olderEpoch + 1);
+    if (!newer) return 'failed';
+    const older = openHistoryLink(channelId, olderEpoch, newer, linkB64, olderFingerprintB64);
+    if (!older) return 'failed';
+    const r = setChannelKey(channelId, olderEpoch, older.toString('base64'), kfpDate(rotatesAtIso));
+    older.fill(0);
+    await secureStore.whenDurable();
+    return r;
+  });
+
+  ipcMain.handle('keylinks:make-invite-copy', (_event, secret: unknown, code: unknown, channelId: unknown, epoch: unknown) => {
+    if (typeof secret !== 'string' || typeof code !== 'string' || !isValidChannelId(channelId) || !kfpEpoch(epoch)) return null;
+    const key = getChannelKey(channelId, epoch);
+    if (!key) return null;
+    try { return makeInviteCopy(secret, code, channelId, epoch, key); } catch { return null; }
+  });
+
+  ipcMain.handle('keylinks:open-invite-copy', async (_event, secret: unknown, code: unknown, channelId: unknown, epoch: unknown, copyB64: unknown, fingerprintB64: unknown, rotatesAtIso: unknown) => {
+    if (typeof secret !== 'string' || typeof code !== 'string' || !isValidChannelId(channelId) || !kfpEpoch(epoch)
+        || typeof copyB64 !== 'string' || typeof fingerprintB64 !== 'string') return 'failed';
+    const key = openInviteCopy(secret, code, channelId, epoch, copyB64, fingerprintB64);
+    if (!key) return 'failed';
+    const r = setChannelKey(channelId, epoch, key.toString('base64'), kfpDate(rotatesAtIso));
+    key.fill(0);
+    await secureStore.whenDurable();
+    return r;
+  });
+
   // Prune stale channel keys on startup (keys older than 30 days).
   //
   // Deferred behind storeReady, same fire-and-forget shape as
@@ -7576,6 +7628,39 @@ app.whenReady().then(async () => {
     };
     nextHandoverTimer = setTimeout(() => { void attempt(); }, 5_000);
   };
+  /**
+   * macOS: Squirrel.Mac cannot replace a bundle that runs from a disk image, a
+   * translocated copy or a read-only folder; it fails AFTER the quit and the old
+   * app relaunches, so the same update is offered again (owner 2026-12-12).
+   * True = do not hand over; the user is told once per session and offered the move.
+   */
+  let macLocationPromptShown = false;
+  const macInstallBlocked = (): boolean => {
+    if (process.platform !== 'darwin') return false;
+    const v = checkMacInstallLocation({
+      exePath: app.getPath('exe'),
+      isWritable: (p) => { try { fs.accessSync(p, fs.constants.W_OK); return true; } catch { return false; } },
+    });
+    if (v.ok) return false;
+    console.warn(`[Main/Updater] install blocked: macOS cannot replace the app here (${v.problem})`);
+    freezeMonitor.event('updater:install-blocked', 0, toDiagnosticDetail(`problem=${v.problem}`));
+    if (!macLocationPromptShown) {
+      macLocationPromptShown = true;
+      const t = macInstallProblemText(v.problem);
+      const opts: Electron.MessageBoxOptions = {
+        type: 'info', title: t.title, message: t.title, detail: t.detail,
+        buttons: ['Move to Applications', 'Not now'], defaultId: 0, cancelId: 1, noLink: true,
+      };
+      const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
+      void (parent ? dialog.showMessageBox(parent, opts) : dialog.showMessageBox(opts)).then((r) => {
+        if (r.response !== 0) return;
+        try { app.moveToApplicationsFolder(); } catch (err) {
+          console.warn('[Main/Updater] moveToApplicationsFolder failed:', err instanceof Error ? err.message : String(err));
+        }
+      });
+    }
+    return true;
+  };
   const installCoordinator = new UpdateInstallCoordinator({
     appVersion: () => app.getVersion(),
     now: () => Date.now(),
@@ -7593,6 +7678,7 @@ app.whenReady().then(async () => {
     showInstallingUi: () => {
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.hide();
     },
+    installBlocked: () => macInstallBlocked(),
     quitAndInstall: () => autoUpdater.quitAndInstall(true, true),
     // Next tick (never held back).
     defer: (fn) => applyingUpdate.install(fn),
@@ -7998,6 +8084,8 @@ app.whenReady().then(async () => {
       console.warn(`[Main/Updater] quit-and-install ignored: no downloaded update (phase=${updateState.phase})`);
       return;
     }
+    // macOS: never hand over from a place Squirrel.Mac cannot replace (it would loop).
+    if (macInstallBlocked()) return;
     // Explicit "quitting for update": no close handler may hide / veto it.
     updateQuit.begin();
     // Mark quitting so window-all-closed lets the app fully exit on macOS

@@ -9,7 +9,8 @@
 // per-scenario summary with pass/fail against the acceptance criteria.
 import { fork } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { appendFileSync, openSync, mkdirSync } from 'node:fs';
+import { appendFileSync, openSync, mkdirSync, existsSync, readFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -279,7 +280,54 @@ async function joinServer(j, s) {
     await j.call('join', { code: s.code, viewChannelId: s.viewChannelId, viewRows: s.viewRows });
 }
 
+/** Key fast paths SQL (one column, one table) on this mode's database; harmless for a tree without the routes. */
+async function applyFastPathsSql() {
+    const f = join(here, '../../../api/src/migrations/sql/20261210-key-fast-paths.sql');
+    if (existsSync(f)) await db.query(readFileSync(f, 'utf8'));
+}
+
 const SCENARIOS = {
+    /**
+     * Key fast paths (docs/plans/invite-keys-pilot.md): the official-server
+     * join with EVERY holder offline. Today the joiner can get nothing until
+     * someone comes online; with the fast paths on (run the `after` API with
+     * KEY_FAST_PATHS_CONFIG) it opens the invite copies and walks the history
+     * links by itself. One holder writes copies and some links through the
+     * real routes first; the remaining links are a setup shortcut.
+     */
+    async 'fast-nobody-online'(tag) {
+        const s = await setup(tag);
+        await applyFastPathsSql();
+        const secret = randomBytes(32).toString('base64url');
+        for (const h of s.holders) await h.call('setOfficial', { code: s.code, secret });
+        const holderRun = await s.holders[0].call('fastPathsRun', { serverId: s.sid });
+        const links = await s.holders[0].call('mintLinks', { channelIds: s.chans }).catch(() => null);
+        let shortcutLinks = 0;
+        for (const l of links ?? []) {
+            const r = await db.query(`UPDATE server_sender_key_meta SET prev_link_b64 = $1 WHERE channel_id = $2 AND epoch = $3 AND prev_link_b64 IS NULL`, [l.link, l.cid, l.epoch]).catch(() => ({ rowCount: 0 }));
+            shortcutLinks += r.rowCount ?? 0;
+        }
+        for (const h of s.holders) { await h.call('disconnect'); h.offline = true; }
+        await sleep(2_000);
+        const j = await newJoiner('J1', tag);
+        j.joinedAt = Date.now();
+        await j.call('join', { code: s.code, secret, viewChannelId: s.viewChannelId, viewRows: s.viewRows });
+        const joinCallMs = Date.now() - j.joinedAt;
+        await sleep(Math.min(OBSERVE_MS, 20_000));
+        const r = await measure(s, [j], { holderRun, shortcutLinks, joinCallMs });
+        const st = await j.call('status', { channelIds: s.chans });
+        const byFrom = {};
+        for (const k of j.keys) if (k.stored === 'stored') byFrom[k.from ?? 'member'] = (byFrom[k.from ?? 'member'] ?? 0) + 1;
+        const lastAt = Math.max(0, ...j.keys.filter(k => k.stored === 'stored').map(k => k.t));
+        Object.assign(r, {
+            joinerHeld: Object.values(st).reduce((a, l) => a + l.length, 0),
+            totalEpochs: s.chans.length * N_EPOCHS,
+            byFrom,
+            allInstalledMs: lastAt ? lastAt - j.joinedAt : null,
+        });
+        console.log(`[${mode}] ${tag}: joiner holds ${r.joinerHeld}/${r.totalEpochs} keys with nobody online; from ${JSON.stringify(byFrom)}; last key at ${r.allInstalledMs} ms; join call ${joinCallMs} ms; holder run ${JSON.stringify(holderRun)}; shortcut links ${shortcutLinks}`);
+        return r;
+    },
     async 'one-joiner'(tag) {
         const s = await setup(tag);
         const j = await newJoiner('J1', tag);
@@ -510,7 +558,7 @@ function summarize(name, runs) {
 }
 
 // `all` leaves out the scenarios that need one mode at a time (see their comments).
-const BY_NAME_ONLY = new Set(['asker-offline']);
+const BY_NAME_ONLY = new Set(['asker-offline', 'fast-nobody-online']);
 const names = which === 'all' ? Object.keys(SCENARIOS).filter(n => !BY_NAME_ONLY.has(n)) : which.split(',');
 for (const name of names) {
     const runsByMode = Object.fromEntries(MODES.map(m => [m, []]));

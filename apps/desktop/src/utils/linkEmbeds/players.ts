@@ -117,15 +117,83 @@ export function playerFrameSrc(player: { provider: FramePlayerProvider; id: stri
 }
 
 /**
- * Instagram's embed page at its 326 px minimum width: header, the post (up to 1.25 × the width tall), "View
- * more", the likes row and the comment row end ~615 px down (measured live 2026-12-05), so the frame is
- * 326 × 628 and nothing scrolls inside it.
+ * Instagram's embed page (`/<p|reel>/<code>/embed/`), measured live 2026-12-11 at frame widths 240-800:
+ *   - a 54 px header (avatar, name, "View profile") at the top, whatever the width;
+ *   - then the media box, exactly as wide as the frame. For a VIDEO (every reel) it is always 4:5
+ *     (width × 1.25) and the video sits in it `object-fit: contain`, so a 9:16 reel has black bars at
+ *     both sides; for a PHOTO it has the photo's own shape;
+ *   - then "View more on Instagram", the like / comment / share row, the like count and the comment box.
+ * Shown whole, that is a white Instagram card inside our card (owner 2026-12-11: "looks badddd").
+ * So the frame is drawn LARGER than the box and offset so only the media shows: for a reel, exactly
+ * the video, no header, no bars, no footer (instagramCrop). Clicks on the visible part still reach
+ * Instagram's own player (play / pause in place).
  */
-export const INSTAGRAM_FRAME_ASPECT = 326 / 628;
+export const INSTAGRAM_HEADER_PX = 54;
+/** How far the media runs past each edge of the visible box (CSS px). */
+export const INSTAGRAM_BLEED = 1;
+/** A video's media box on Instagram's embed page: height = width × this (4:5). */
+export const INSTAGRAM_VIDEO_BOX = 1.25;
+/** Instagram's photo shapes: 4:5 portrait to 1.91:1 landscape. */
+const INSTAGRAM_PHOTO_MIN = 0.8;
+const INSTAGRAM_PHOTO_MAX = 1.91;
 
-/** The player's natural shape: TikTok is a vertical 9:16 video; Instagram is its embed page (above). */
-export function playerAspect(provider: FramePlayerProvider): number {
-    if (provider === 'instagram') return INSTAGRAM_FRAME_ASPECT;
+/**
+ * The shape an Instagram embed is drawn in: a reel is its video's shape (the sender's thumbnail is the
+ * reel's cover, at the video's own size; 9:16 when unknown); a post is its photo's shape inside
+ * Instagram's own range (4:5 when unknown).
+ */
+export function instagramAspect(kind: 'p' | 'reel', known: number | null | undefined): number {
+    const a = typeof known === 'number' && Number.isFinite(known) && known > 0 ? known : null;
+    if (kind === 'reel') return a ?? 9 / 16;
+    return Math.min(INSTAGRAM_PHOTO_MAX, Math.max(INSTAGRAM_PHOTO_MIN, a ?? INSTAGRAM_PHOTO_MIN));
+}
+
+export interface InstagramCrop {
+    /** The embed page's frame size. */
+    frameW: number;
+    frameH: number;
+    /** Where the frame sits inside the visible box (≤ 0: shifted up / left). */
+    left: number;
+    top: number;
+    /** The visible box's height for the given width. */
+    boxH: number;
+}
+
+/**
+ * How to frame Instagram's embed page so a box `width` wide shows only the media of shape `aspect`.
+ *   reel, aspect ≤ 4:5   the video fills the 4:5 box's height and is centred: the frame is widened so the
+ *                        video alone is `width` wide, and shifted left by half the bars.
+ *   reel, aspect > 4:5   the video fills the box's width and is centred vertically: shift up past the
+ *                        header and the top bar.
+ *   post (photo)         the box is the photo itself: shift up past the header.
+ * The frame is tall enough that the whole page fits without an inner scroll bar.
+ */
+export function instagramCrop(kind: 'p' | 'reel', boxW: number, aspect: number): InstagramCrop {
+    const r = (n: number) => Math.round(n * 100) / 100;
+    const a = instagramAspect(kind, aspect);
+    // The media is laid out INSTAGRAM_BLEED px past every edge of the box, so a rounding seam at a fractional device
+    // scale can never show a line of Instagram's white page (seen at 1.5×, 2026-12-11).
+    const width = Math.max(boxW + 2 * INSTAGRAM_BLEED, (boxW / a + 2 * INSTAGRAM_BLEED) * a);
+    const boxH = width / a;
+    const padX = (width - boxW) / 2, padY = (boxH - boxW / a) / 2;
+    let frameW = width;
+    let left = 0;
+    let top = -INSTAGRAM_HEADER_PX;
+    if (kind === 'reel') {
+        if (a <= 1 / INSTAGRAM_VIDEO_BOX) {
+            frameW = width / (INSTAGRAM_VIDEO_BOX * a);
+            left = -(frameW - width) / 2;
+        } else {
+            top -= (frameW * INSTAGRAM_VIDEO_BOX - boxH) / 2;
+        }
+    }
+    // Header + the tallest media box (4:5) + "View more", likes and the comment box (~160 px) + slack.
+    const frameH = INSTAGRAM_HEADER_PX + frameW * INSTAGRAM_VIDEO_BOX + 240;
+    return { frameW: r(frameW), frameH: r(frameH), left: r(left - padX), top: r(top - padY), boxH: r(boxW / a) };
+}
+
+/** The player's natural shape: TikTok is a vertical 9:16 video; Instagram depends on the post (instagramAspect). */
+export function playerAspect(provider: Exclude<FramePlayerProvider, 'instagram'>): number {
     return provider === 'tiktok' ? 9 / 16 : 16 / 9;
 }
 

@@ -7,6 +7,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { existsSync } from 'node:fs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = process.env.CKH_ROOT;
@@ -36,6 +37,12 @@ await build({
             b.onResolve({ filter: /(^|\/)secureLocalStore$/ }, (args) =>
                 args.importer.includes('/apps/desktop/src/') ? { path: join(here, 'secure-local-store-stub.ts') } : undefined);
             b.onResolve({ filter: /^electron$/ }, () => ({ path: 'electron', external: true }));
+            // Optional modules (key fast paths): a tree without them gets an empty module.
+            b.onResolve({ filter: /^ckh-optional:/ }, (args) => {
+                const rel = args.path.slice('ckh-optional:'.length);
+                const p = rel.startsWith('desk/') ? join(root, 'apps/desktop/src', rel.slice(5)) : join(root, 'apps/desktop/electron', rel.slice(5));
+                return existsSync(`${p}.ts`) ? { path: `${p}.ts` } : { path: join(here, 'empty-module.ts') };
+            });
         },
     }],
 });

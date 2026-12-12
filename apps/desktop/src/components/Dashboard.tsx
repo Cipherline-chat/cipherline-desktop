@@ -164,6 +164,7 @@ import { KeyReaskScheduler, ReaskBudget, ReaskTargets, runReaskTick, type ReaskT
 import { planKeyPrefetch, PrefetchLedger, KeyAskLimiter, KeyAskQueue, noteKeyRequestError, requestEpochList, askableEpochRange, refineQueuedAsk, PREFETCH_TICK_MS, type KeyAskOutcome, type QueuedAsk, undistributedSkip } from '../utils/channelKeyPrefetch';
 import { computeUnmintedChannels, splitMissingKeyChannels, canMintChannelKey, decideChannelEntryAction, shouldMintAfterKeyRequest, buildChannelKeyContent, pickJitterMs, resolveEpochClaim, runLoserRearbitration, LOSER_REARBITRATE_AFTER_MS, resolveEpochDivergence, computeMissingEpochsForChannel, rowAskEpochs, epochPastHolderBound, decideGapReask, type GapAsk, coalesceKeyRequestEvents, coalesceEnvelopesReadyEvents, decideEnvelopesReadyAction, computeCoolOffUntil, coolingOffEpochs, stripCooledEpochs, channelEpochKey, planFallbackRotations, channelCarriesSenderKeys, coalesceRotationEvents, epochReasonForRotationSignal, decideRotationAction, resolveHiddenKeyedChannelKind, withoutHandledEvents, decideRotationScheduling, computeRotationEpoch, mergeEpochAtSignal, rotationAlreadyDone, decideStandDownCheck, isRetryableEpochRecordError, RefusedKeyLedger, resolveRotationClaim, shouldDiscardLosingRotationKey, loserStillNeedsWinnerKey, ROTATION_LOSER_ASK_DELAY_MS, normalizeRotationReason, isEpochDueForPeriodicRotation, shouldVerifyAfterStandDown, PERIODIC_ROTATION_SWEEP_MS, PERIODIC_ROTATION_FIRST_SWEEP_MS, PERIODIC_ROTATION_MAX_PER_SWEEP, type ServerEpochInfo, decideYoungEpochHold, noteNewestSeen, estimateDeviceCount, standDownTiming, type NewestSeen, type YoungEpochHold, decideUnregisteredMintFate, isExplicitEpochRefusal } from '../utils/channelKeyDistribution';
 import { DeviceApprovalHost } from './DeviceApprovalHost';
+import { keyFastPathsFor } from '../utils/keyFastPathsInstance';
 import { StaleDevicesHost } from './StaleDevicesHost';
 import { ShortcutsSheetHost } from './ShortcutsSheet';
 import { WhatsNewHost } from './WhatsNewDialog';
@@ -12100,6 +12101,10 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 // Pulls in the next moments resolve epoch conflicts from this answer.
                 epochArbitration.noteRead(serverId, serverEpochs);
                 const serverByChannel = new Map(serverEpochs.map(e => [e.channel_id, e.epochs]));
+                // Key fast paths (utils/keyFastPaths.ts): open history links and keep the official
+                // invite's key copies current. Mode `first` gives them up to 3 s here so the asks
+                // below skip whatever they installed; `side` runs alongside; `off` does nothing.
+                if (token) await keyFastPathsFor(token).beforeAsks(serverId, serverEpochs);
 
                 for (const c of channels) {
                     if (!channelCarriesSenderKeys(c.kind)) continue;

@@ -45,34 +45,70 @@
 .cl-mu-open { border: 0; background: rgb(var(--cl-bright-rgb) / 0.08); color: var(--cl-muted); padding: 0 12px 0 10px; }
 .cl-mu-open:hover { background: rgb(var(--cl-bright-rgb) / 0.14); color: var(--cl-text); }
 .cl-mu-open svg { width: 13px; height: 13px; }
-.cl-mu-play:focus-visible, .cl-mu-open:focus-visible, .cl-mu-icon-btn:focus-visible, .cl-mu-bar-title:focus-visible {
+.cl-mu-play:focus-visible, .cl-mu-open:focus-visible, .cl-mu-icon-btn:focus-visible {
   outline: none; box-shadow: 0 0 0 2px var(--cl-deep), 0 0 0 4px var(--cl-lume-ui);
 }
 .cl-mu-err { margin: 2px 0 0; font-size: 12px; line-height: 16px; color: var(--cl-danger-text, var(--cl-muted)); }
 
-/* ── playing: the service's own player ─────────────────────────────────── */
-.cl-mu--playing { width: min(100%, 460px); }
+/* ── playing: our card wraps the service's own player (2026-12-09) ─────────
+   The card keeps its own identity while the service's player runs: the cover, title and artist stay in
+   our row (smaller), Open and Close sit at its end, and the service's compact player sits below in a
+   recessed deck. The deck shows "Opening Spotify…" until the player's page has loaded, then the player
+   fades in over it, so there is no white flash. Same width as before play: nothing jumps. */
 .cl-mu-player { display: flex; flex-direction: column; }
-.cl-mu-bar { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 8px 6px 10px; }
-.cl-mu-bar-title {
-  flex: 1; min-width: 0; font-size: 13px; font-weight: 800; color: var(--cl-text); text-decoration: none;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 4px;
-}
-.cl-mu-bar-title:hover { color: var(--cl-lume-text); }
+.cl-mu-row--now { align-items: center; gap: 12px; padding: 10px 10px 10px 10px; }
+.cl-mu-cover--now { width: 56px; border-radius: 10px; box-shadow: 0 4px 12px rgb(var(--cl-shade-rgb) / .28); }
+.cl-mu-cover--now.cl-mu-cover--none svg { width: 24px; height: 24px; }
+.cl-mu-meta--now { gap: 3px; padding-top: 0; }
+.cl-mu-now-title { font-size: 15px; line-height: 19px; max-width: 100%; }
+.cl-mu-meta--now .cl-mu-sub { font-size: 12.5px; line-height: 16px; }
+.cl-mu-tools { flex: none; align-self: flex-start; display: flex; gap: 6px; }
 .cl-mu-icon-btn {
-  flex: none; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 8px; cursor: pointer;
-  display: grid; place-items: center; background: rgb(var(--cl-bright-rgb) / 0.08); color: var(--cl-muted);
+  flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 9px; cursor: pointer; box-sizing: border-box;
+  display: grid; place-items: center; text-decoration: none;
+  background: rgb(var(--cl-bright-rgb) / 0.08); color: var(--cl-muted);
+  transition: background-color 120ms ease, color 120ms ease;
 }
 .cl-mu-icon-btn:hover { background: rgb(var(--cl-bright-rgb) / 0.16); color: var(--cl-text); }
 .cl-mu-icon-btn svg { width: 15px; height: 15px; }
-.cl-mu-frame { margin: 0 8px 8px; border-radius: var(--cl-r-sm); overflow: hidden; background: rgb(var(--cl-shade-rgb) / 0.2); }
-.cl-mu-frame iframe { display: block; width: 100%; height: 100%; border: 0; }
-.cl-mu-wait { height: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--cl-muted); }
 
-/* the close button sits in the bar while playing, so the remove button steps to the card's other corner */
-.cl-mu--playing > .cl-se-remove { top: auto; bottom: 14px; right: 14px; }
+.cl-mu-deck {
+  position: relative; margin: 0 8px 8px; border-radius: var(--cl-r-md, 12px); overflow: hidden;
+  background: rgb(var(--cl-shade-rgb) / 0.28);
+  box-shadow: inset 0 0 0 1px rgb(var(--cl-bright-rgb) / 0.06);
+}
+.cl-mu-deck iframe {
+  position: absolute; inset: 0; display: block; width: 100%; height: 100%; border: 0;
+  opacity: 0; transition: opacity 220ms ease;
+}
+.cl-mu-deck[data-loaded="true"] iframe { opacity: 1; }
+.cl-mu-wait {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px;
+  font-size: 13px; font-weight: 700; color: var(--cl-muted);
+}
+.cl-mu-deck[data-loaded="true"] .cl-mu-wait { visibility: hidden; }
 
-:root[data-scheme="light"] .cl-mu-frame { background: rgb(var(--cl-shade-rgb) / 0.06); }
+/* what the player reports (Spotify, SoundCloud): "Playing" with moving bars, the time, a progress line */
+.cl-mu-now-top { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+.cl-mu-state {
+  display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: var(--cl-r-pill);
+  font-size: 11.5px; font-weight: 800; line-height: 1; white-space: nowrap;
+  background: rgb(var(--cl-bright-rgb) / 0.08); color: var(--cl-muted);
+}
+.cl-mu-state[data-state="playing"] { background: color-mix(in srgb, var(--cl-lume-ui) 18%, transparent); color: var(--cl-lume-text, var(--cl-text)); }
+.cl-mu-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 10px; }
+.cl-mu-eq i { width: 2.5px; height: 100%; border-radius: 1px; background: currentColor; transform-origin: bottom; animation: cl-mu-eq 900ms ease-in-out infinite; }
+.cl-mu-eq i:nth-child(2) { animation-delay: -300ms; }
+.cl-mu-eq i:nth-child(3) { animation-delay: -600ms; }
+@keyframes cl-mu-eq { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+
+.cl-mu-progress { display: flex; align-items: center; gap: 10px; padding: 0 12px 10px; margin-top: -2px; }
+.cl-mu-track { position: relative; flex: 1; height: 4px; border-radius: var(--cl-r-pill); overflow: hidden; background: rgb(var(--cl-bright-rgb) / 0.10); }
+.cl-mu-track > span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--cl-lume-ui); transition: width 900ms linear; }
+.cl-mu-time { flex: none; font-size: 11.5px; font-weight: 700; color: var(--cl-muted); font-variant-numeric: tabular-nums; }
+
+:root[data-scheme="light"] .cl-mu-deck { background: rgb(var(--cl-shade-rgb) / 0.06); box-shadow: none; }
+:root[data-scheme="light"] .cl-mu-track { background: rgb(var(--cl-shade-rgb) / 0.10); }
 
 /* narrow chat (the 1000x720 window) */
 @container (max-width: 420px) {
@@ -80,11 +116,13 @@
   .cl-mu-row { gap: 11px; padding: 10px; }
 }
 @container (max-width: 300px) {
-  .cl-mu-row { flex-direction: column; }
+  .cl-mu-row:not(.cl-mu-row--now) { flex-direction: column; }
+  .cl-mu-cover--now { width: 44px; }
   .cl-mu-cover { width: 100%; max-width: 160px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .cl-mu-cover[data-loading="true"] { animation: none; }
-  .cl-mu-play, .cl-mu-open { transition: none; }
+  .cl-mu-play, .cl-mu-open, .cl-mu-icon-btn, .cl-mu-deck iframe, .cl-mu-track > span { transition: none; }
+  .cl-mu-eq i { animation: none; transform: scaleY(.7); }
 }

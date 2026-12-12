@@ -52,6 +52,10 @@ import * as KV from '@desk/utils/keyVerification';
 import * as DCHK from '@desk/utils/channelKeyDistributorCheck';
 import * as CKW from '@desk/utils/channelKeyWait';
 import { channelPlaceholderContent } from '@desk/utils/channelDecryptFailure';
+// Key fast paths (history links + invite copies). Absent in older trees: bundle.mjs
+// resolves a missing file to an empty module and `features.fastPaths` is false.
+import * as KFPM from 'ckh-optional:desk/utils/keyFastPaths';
+import * as KLM from 'ckh-optional:elec/key-links';
 
 const A = KDT as any; const S = KSP as any; const D = CKD as any; const E = CKE as any; const W = CKW as any;
 
@@ -64,7 +68,50 @@ const features = {
     batchHandshake: typeof A.chunkBatchItems === 'function',
     manyChannels: typeof A.runKeyDistributionMany === 'function',
     batchAsk: typeof (CKP as any).KEY_ASK_BATCH_MAX === 'number',
+    fastPaths: typeof (KFPM as any).KeyFastPaths === 'function' && typeof (KLM as any).makeHistoryLink === 'function',
 };
+const KL = KLM as any;
+let officialInvite: { invite_code: string; key_secret?: string } | null = null;
+let kfpInstance: any = null;
+/** Mirrors utils/keyFastPathsInstance.ts + the keylinks:* IPC handlers in electron/main.ts. */
+function fastPaths(): any {
+    if (kfpInstance || !features.fastPaths) return kfpInstance;
+    const rotates = (iso?: string) => { const t = iso ? Date.parse(iso) : NaN; return Number.isFinite(t) ? new Date(t) : new Date(Date.now() + 7 * 864e5); };
+    const install = (cid: string, epoch: number, key: Buffer | null, iso: string | undefined, from: string) => {
+        if (!key) return 'failed';
+        const stored = setChannelKey(cid, epoch, key.toString('base64'), rotates(iso));
+        emit({ event: 'key', channel: cid, epoch, t: Date.now(), stored, from });
+        return stored;
+    };
+    kfpInstance = new (KFPM as any).KeyFastPaths({
+        get: async (p: string) => (await http('GET', p, undefined, false)).data,
+        put: async (p: string, b: unknown) => (await http('PUT', p, b, false)).data,
+        keys: {
+            listFingerprints: async (cid: string) => {
+                const out: Record<number, string> = {};
+                for (const e of listChannelEpochs(cid)) { const fp = getChannelKeyFingerprint(cid, e); if (fp) out[e] = fp; }
+                return out;
+            },
+            makeHistoryLink: async (cid: string, older: number) => {
+                const a = getChannelKey(cid, older); const b = getChannelKey(cid, older + 1);
+                return a && b ? KL.makeHistoryLink(cid, older, a, b) : null;
+            },
+            openHistoryLink: async (cid: string, older: number, link: string, fp: string, iso?: string) => {
+                const newer = getChannelKey(cid, older + 1);
+                return newer ? install(cid, older, KL.openHistoryLink(cid, older, newer, link, fp), iso, 'link') : 'failed';
+            },
+            makeInviteCopy: async (secret: string, code: string, cid: string, epoch: number) => {
+                const k = getChannelKey(cid, epoch);
+                return k ? KL.makeInviteCopy(secret, code, cid, epoch, k) : null;
+            },
+            openInviteCopy: async (secret: string, code: string, cid: string, epoch: number, ct: string, fp: string, iso?: string) =>
+                install(cid, epoch, KL.openInviteCopy(secret, code, cid, epoch, ct, fp), iso, 'invite'),
+        },
+        official: async () => officialInvite,
+        log: (m: string) => log(m),
+    });
+    return kfpInstance;
+}
 const batchSupport = { unsupported: false };
 
 const API = process.env.CKH_API ?? 'http://127.0.0.1:3197/v1';
@@ -525,6 +572,8 @@ async function requestMissingChannelKeys(serverId: string, opts: { background?: 
         for (const a of plan.asks) askQueue.enqueue({ serverId, channelId: a.channelId, priority: a.keyless ? 'keyless' : 'stale', targetEpoch: a.targetEpoch, ...(a.epochs ? { epochs: a.epochs } : {}) });
         try {
             const er = await http('GET', `/servers/${serverId}/key-epochs`, undefined, false);
+            // Dashboard: key fast paths run before the asks (utils/keyFastPaths.ts).
+            if (fastPaths()) await fastPaths().beforeAsks(serverId, er.data ?? []);
             const byChannel = new Map<string, any[]>((er.data ?? []).map((e: any) => [e.channel_id, e.epochs]));
             for (const c of channels) {
                 if (!D.channelCarriesSenderKeys(c.kind)) continue;
@@ -816,6 +865,10 @@ const commands: Record<string, (a: any) => Promise<any>> = {
         const r = await http('POST', `/invites/${a.code}/accept`, {});
         const sid = r.data.server_id ?? r.data?.server?.server_id;
         await loadServers();
+        // OnboardingHost.joinServer: the official invite's copies are opened before the asks (bounded 5 s).
+        if (a.secret && fastPaths()) {
+            await Promise.race([fastPaths().afterJoin(sid, a.code, a.secret), new Promise((res) => setTimeout(res, 5000))]);
+        }
         await fetchRoster(sid);
         if (a.viewChannelId) {
             view = { serverId: sid, channelId: a.viewChannelId, rows: a.viewRows, mountedAt: Date.now() };
@@ -824,6 +877,24 @@ const commands: Record<string, (a: any) => Promise<any>> = {
         later(3000, () => { void requestMissingChannelKeys(sid); });
         later(D.pickJitterMs(), () => { void connectSweep(); });
         return sid;
+    },
+    async setOfficial(a) { officialInvite = { invite_code: a.code, key_secret: a.secret }; return features.fastPaths; },
+    /** One key sweep's fast-path step for a holder (what Dashboard runs before its asks). */
+    async fastPathsRun(a) {
+        if (!fastPaths()) return null;
+        const er = await http('GET', `/servers/${a.serverId}/key-epochs`, undefined, false);
+        return fastPaths().run(a.serverId, er.data ?? []);
+    },
+    /** Setup shortcut (not under test): every history link between the epochs this device holds. */
+    async mintLinks(a) {
+        const out: { cid: string; epoch: number; link: string }[] = [];
+        for (const cid of a.channelIds as string[]) {
+            for (const e of listChannelEpochs(cid)) {
+                const older = getChannelKey(cid, e - 1); const newer = getChannelKey(cid, e);
+                if (older && newer) out.push({ cid, epoch: e, link: KL.makeHistoryLink(cid, e - 1, older, newer) });
+            }
+        }
+        return out;
     },
     async appendViewRows(a) { if (view) view.rows.push(...a.rows); return true; },
     async leave(a) { await http('POST', `/servers/${a.serverId}/leave`, {}); return true; },

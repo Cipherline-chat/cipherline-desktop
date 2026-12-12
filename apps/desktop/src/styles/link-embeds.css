@@ -227,6 +227,20 @@
   display: block;
   background: rgb(var(--cl-ve-void));
 }
+/* Instagram's embed page, cropped to the media (FramePlayerEmbed InstagramFrame): the frame is larger
+   than the box and offset inline, so Instagram's header, bars and footer fall outside it. */
+.cl-ve-igcrop {
+  position: absolute; inset: 0;
+  overflow: hidden;
+  background: rgb(var(--cl-ve-black));
+}
+.cl-ve-igcrop > iframe {
+  position: absolute;
+  max-width: none;
+  border: 0;
+  display: block;
+  background: rgb(var(--cl-ve-black));
+}
 .cl-ve--reel .cl-ve-play { width: 58px; height: 58px; }
 /* over the picture: site pill + duration on top, title + byline on a gradient at the bottom */
 .cl-ve-top {

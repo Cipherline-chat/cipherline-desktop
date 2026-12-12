@@ -172,7 +172,7 @@
  },
  "(muted)": {
   "files": [
-   "src/components/Dashboard.tsx"
+   "src/components/rail/RailHoverTip.tsx"
   ]
  },
  "(new key)": {
@@ -349,7 +349,7 @@
  },
  "+{overflow} more": {
   "files": [
-   "src/components/Dashboard.tsx"
+   "src/components/rail/RailHoverTip.tsx"
   ]
  },
  "+{o}{unc}ms {what}": {
@@ -8939,9 +8939,9 @@
  "Close": {
   "files": [
    "src/components/Dashboard.tsx",
+   "src/components/ImageLightbox.tsx",
    "src/components/LongMessage.tsx",
-   "src/components/PurgeControls.tsx",
-   "src/components/SafetyVerificationModal.tsx"
+   "src/components/PurgeControls.tsx"
   ]
  },
  "Close (Esc)": {
@@ -28044,6 +28044,7 @@
  },
  "Open on {site}": {
   "files": [
+   "src/components/embeds/MusicEmbed.tsx",
    "src/components/embeds/PostEmbedCard.tsx"
   ]
  },
@@ -28859,10 +28860,10 @@
  },
  "Paused": {
   "files": [
+   "src/components/embeds/MusicEmbed.tsx",
    "src/components/server/community/RoleMenuBuilder.tsx",
    "src/components/server/community/activityModel.ts",
-   "src/components/server/community/automationsModel.ts",
-   "src/utils/mcpAssistant/directOps.ts"
+   "src/components/server/community/automationsModel.ts"
   ]
  },
  "Paused because it ran too many actions in a minute.": {
@@ -29850,6 +29851,11 @@
    "src/components/voice/VoiceNotePlayer.tsx"
   ]
  },
+ "Played": {
+  "files": [
+   "src/components/embeds/MusicEmbed.tsx"
+  ]
+ },
  "Played on your selected speakers.": {
   "files": [
    "src/utils/speakerTestSummary.ts"
@@ -29863,6 +29869,7 @@
  "Playing": {
   "files": [
    "src/components/FriendsActivityPanel.tsx",
+   "src/components/embeds/MusicEmbed.tsx",
    "src/components/integrations/SteamShowcase.tsx",
    "src/components/profile/ProfileActivityRow.tsx"
   ]
@@ -56633,7 +56640,7 @@
  },
  "{total} in call": {
   "files": [
-   "src/components/Dashboard.tsx"
+   "src/components/rail/RailHoverTip.tsx"
   ]
  },
  "{total} of {limit} automations used.": {

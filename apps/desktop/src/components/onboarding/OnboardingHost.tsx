@@ -16,6 +16,7 @@ import type { OnboardingMarker, OnboardingStepId } from '../../utils/onboardingP
 import type { ToastInput } from '../../contexts/ToastContext';
 import { OnboardingFlow } from '../lazyScreens';
 import { writeToClipboard } from '../../utils/clipboard';
+import { keyFastPathsFor } from '../../utils/keyFastPathsInstance';
 import type { FriendRequestResult, OnboardingDeps, OnboardingUser } from './types';
 
 export interface OnboardingHostProps {
@@ -94,16 +95,25 @@ export const OnboardingHost: React.FC<OnboardingHostProps> = (p) => {
         }
     }, [authHeaders]);
 
-    const joinServer = useCallback(async (code: string) => {
+    const joinServer = useCallback(async (code: string, keySecret?: string) => {
         const res = await joinServerByCode(code);
         const serverId = res?.server_id;
+        if (serverId && keySecret && token) {
+            // The invite's locked copies of the public channels' keys: opened
+            // here, so the new member can read and talk at once. Bounded; the
+            // requests below ask members for anything this did not install.
+            await Promise.race([
+                keyFastPathsFor(token).afterJoin(serverId, code, keySecret),
+                new Promise((r) => window.setTimeout(r, 5000)),
+            ]);
+        }
         if (serverId) {
             // Pull channel keys distributed by existing members, and file key
             // requests for anything still missing — same as the invite prompt.
             void requestMissingChannelKeys(serverId);
             window.setTimeout(() => void requestMissingChannelKeys(serverId), 3000);
         }
-    }, [joinServerByCode, requestMissingChannelKeys]);
+    }, [joinServerByCode, requestMissingChannelKeys, token]);
 
     const writeClipboard = useCallback(async (text: string) => {
         await writeToClipboard(text);

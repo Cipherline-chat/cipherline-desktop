@@ -418,6 +418,10 @@ declare global {
         listChannelEpochs: (channelId: string) => Promise<number[]>;
         setProtectedEpochs: (channelId: string, epochs: number[]) => Promise<void>;
         getChannelKey: (channelId: string, epoch: number) => Promise<string | null>;
+        makeHistoryLink?: (channelId: string, olderEpoch: number) => Promise<string | null>;
+        openHistoryLink?: (channelId: string, olderEpoch: number, linkB64: string, olderFingerprintB64: string, rotatesAtIso?: string) => Promise<'stored' | 'duplicate' | 'conflict' | 'failed'>;
+        makeInviteCopy?: (secret: string, code: string, channelId: string, epoch: number) => Promise<string | null>;
+        openInviteCopy?: (secret: string, code: string, channelId: string, epoch: number, copyB64: string, fingerprintB64: string, rotatesAtIso?: string) => Promise<'stored' | 'duplicate' | 'conflict' | 'failed'>;
         getChannelKeyFingerprint: (channelId: string, epoch: number) => Promise<string | null>;
         listChannelEpochFingerprints: (channelId: string) => Promise<Record<number, string>>;
         discardChannelKey: (channelId: string, epoch: number) => Promise<void>;

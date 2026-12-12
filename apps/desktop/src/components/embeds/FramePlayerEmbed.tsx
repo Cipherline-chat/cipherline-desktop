@@ -19,8 +19,8 @@ import { useExclusivePlayback } from './embedPlayback';
 import { useEmbedThumb } from './useEmbedThumb';
 import { ClipCard } from './ClipCard';
 import { useEmbedLayout } from '../../utils/embedPrefs';
-import { embeddingHost, playerAspect, playerFrameSrc, splitInstagramTitle, type FramePlayerProvider } from '../../utils/linkEmbeds/players';
-import { TIKTOK_MIN_WIDTH, pickAspect } from './mediaSize';
+import { embeddingHost, instagramAspect, instagramCrop, playerAspect, playerFrameSrc, splitInstagramTitle, type FramePlayerProvider } from '../../utils/linkEmbeds/players';
+import { TIKTOK_MIN_WIDTH, aspectOf, pickAspect } from './mediaSize';
 import { t } from '../../i18n';
 
 const SITE: Record<FramePlayerProvider, { site: string; host: string; noun: string }> = {
@@ -29,8 +29,45 @@ const SITE: Record<FramePlayerProvider, { site: string; host: string; noun: stri
     instagram: { site: 'Instagram', host: 'instagram.com', get noun() { return t('Instagram post'); } },
 };
 
-/** Instagram's embed page needs this width for its header and footer (its documented minimum). */
-const INSTAGRAM_MIN_WIDTH = 326;
+/**
+ * Instagram's embed page, cropped to the post's media (players.ts instagramCrop): the frame is drawn
+ * larger than the box and offset, so Instagram's header, the black bars beside a reel, "View more",
+ * the likes row and the comment box all fall outside the box. Its width is the box's real width
+ * (the chat column may cap it), so it is measured.
+ */
+const InstagramFrame: React.FC<{ src: string; kind: 'p' | 'reel'; aspect: number; title: string }> = ({ src, kind, aspect, title }) => {
+    const ref = React.useRef<HTMLDivElement>(null);
+    const [width, setWidth] = React.useState(0);
+    React.useLayoutEffect(() => {
+        const el = ref.current;
+        if (!el) return;
+        const read = () => setWidth(Math.round(el.getBoundingClientRect().width));
+        read();
+        if (typeof ResizeObserver === 'undefined') return;
+        const ro = new ResizeObserver(read);
+        ro.observe(el);
+        return () => ro.disconnect();
+    }, []);
+    const crop = width > 0 ? instagramCrop(kind, width, aspect) : null;
+    return (
+        <div ref={ref} className="cl-ve-igcrop" data-ig-kind={kind}>
+            {crop && (
+                <iframe
+                    src={src}
+                    style={{ width: crop.frameW, height: crop.frameH, left: crop.left, top: crop.top }}
+                    // Scheme + host only, as for YouTube (the page itself is 'no-referrer').
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+                    allowFullScreen
+                    scrolling="no"
+                    // The frame may run its own scripts in its own origin; it may not navigate us or open popups unasked.
+                    sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation"
+                    title={title}
+                />
+            )}
+        </div>
+    );
+};
 
 export const FramePlayerEmbed: React.FC<{ embed: LinkEmbed; player: { provider: FramePlayerProvider; id: string } }> = ({ embed, player }) => {
     const [playing, claim, release] = useExclusivePlayback();
@@ -51,8 +88,13 @@ export const FramePlayerEmbed: React.FC<{ embed: LinkEmbed; player: { provider: 
     // The box's shape (§11): a TikTok or a Twitch clip has the video's own shape (the sender's
     // media size, else its thumbnail's; TikTok is usually 9:16). A Twitch video / channel is
     // Twitch's 16:9 player whatever the picture (a channel's picture is its avatar).
-    // Instagram's frame is its embed page (header, post, footer): always 9:16, whatever the picture.
-    const shape = player.provider === 'instagram' ? pickAspect({ provider: playerAspect('instagram') })
+    // Instagram is cropped to the post's own media (InstagramFrame): a reel is its cover's shape (9:16
+    // when unknown), a post its photo's, inside Instagram's 4:5 to 1.91:1.
+    const igKind = player.provider === 'instagram' ? (player.id.startsWith('reel:') ? 'reel' : 'p') : null;
+    const igAspect = igKind
+        ? instagramAspect(igKind, aspectOf(embed.media?.width, embed.media?.height) ?? (embed.thumb && !embed.thumb.designed ? aspectOf(embed.thumb.width, embed.thumb.height) : null))
+        : 0;
+    const shape = player.provider === 'instagram' ? pickAspect({ provider: igAspect })
         : player.provider === 'tiktok' || twitchKind === 'clip'
         ? pickAspect({ media: embed.media, thumb: embed.thumb, providerDefault: playerAspect(player.provider) })
         : pickAspect({ provider: playerAspect(player.provider) });
@@ -75,10 +117,12 @@ export const FramePlayerEmbed: React.FC<{ embed: LinkEmbed; player: { provider: 
             aspect={shape.aspect}
             aspectKnown={shape.known}
             // TikTok's own player needs 252 px for its control bar (mediaSize.ts).
-            minWidth={player.provider === 'tiktok' ? TIKTOK_MIN_WIDTH : player.provider === 'instagram' ? INSTAGRAM_MIN_WIDTH : undefined}
+            minWidth={player.provider === 'tiktok' ? TIKTOK_MIN_WIDTH : undefined}
             onCollapse={release}
             error={playing && !src ? t('This {site} player can\'t open here.', { site: meta.site }) : null}
-            player={src ? (
+            player={src && igKind ? (
+                <InstagramFrame src={src} kind={igKind} aspect={igAspect} title={`${meta.site}: ${title}`} />
+            ) : src ? (
                 <iframe
                     src={src}
                     // Scheme + host only, as for YouTube (the page itself is 'no-referrer').

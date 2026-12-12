@@ -16,7 +16,7 @@
  * One player at a time per chat (useExclusivePlayback): another embed starting unmounts this frame and the
  * card comes back. A frame cannot be paused from outside, so unmounting is how it stops.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ExternalLink, Music2, Play, X } from 'lucide-react';
 import type { LinkEmbed } from '@cipherline/shared';
 import { useExclusivePlayback } from './embedPlayback';
@@ -25,8 +25,8 @@ import { EmbedPictureViewer } from './EmbedPictureViewer';
 import { isLocalPicture, pictureFilename, pictureOpenProps } from './embedPicture';
 import { openExternalLink } from '../../utils/openExternalLink';
 import {
-    MUSIC_SITE, musicCardText, musicFrameHeight, musicFrameSrc, musicNoun, musicTitleFromLink,
-    type BandcampPlayerId, type MusicRef,
+    MUSIC_SITE, SOUNDCLOUD_SUBSCRIBE, formatPlayTime, musicCardText, musicFrameHeight, musicFrameSrc, musicNoun,
+    musicTitleFromLink, readPlayerMessage, type BandcampPlayerId, type MusicRef, type PlayerState,
 } from '../../utils/linkEmbeds/musicLinks';
 import '../../styles/sender-embeds.css';
 import '../../styles/music-embeds.css';
@@ -37,6 +37,16 @@ const PREVIEW_ONLY = new Set<MusicRef['provider']>(['spotify', 'applemusic', 'de
 
 const schemeNow = (): 'dark' | 'light' =>
     typeof document !== 'undefined' && document.documentElement.dataset.scheme === 'light' ? 'light' : 'dark';
+
+/** The app's accent as #rrggbb, for players that take a colour (SoundCloud); null when it can't be read. */
+const accentNow = (): string | null => {
+    if (typeof document === 'undefined') return null;
+    const v = getComputedStyle(document.documentElement).getPropertyValue('--cl-lume-ui').trim();
+    const hex = /^#([0-9a-f]{6})$/i.exec(v);
+    if (hex) return `#${hex[1].toLowerCase()}`;
+    const rgb = /^rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})/i.exec(v);
+    return rgb ? `#${rgb.slice(1, 4).map((n) => Math.min(255, Number(n)).toString(16).padStart(2, '0')).join('')}` : null;
+};
 
 export interface MusicEmbedProps {
     /** The link as it appears in the message. */
@@ -77,7 +87,41 @@ export const MusicEmbed: React.FC<MusicEmbedProps> = ({ url, ref_, embed, onRemo
         return () => { live = false; };
     }, [needsBandcamp, url, attempt]);
 
-    const src = playing ? musicFrameSrc(ref_, { scheme: schemeNow(), bandcamp: bandcamp.id ?? null }) : null;
+    const src = playing ? musicFrameSrc(ref_, { scheme: schemeNow(), bandcamp: bandcamp.id ?? null, accent: accentNow() }) : null;
+    // The player fades in over the deck's placeholder once its page has loaded, so no white flash.
+    const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+
+    // What the player reports about its playback (Spotify, SoundCloud), for the card's "Playing" mark, time
+    // and progress line. Read only from OUR frame on that service's player origin; display only.
+    const frameRef = useRef<HTMLIFrameElement>(null);
+    const [reported, setReported] = useState<PlayerState & { src?: string }>({});
+    const live: PlayerState = reported.src === src ? reported : {};
+    useEffect(() => {
+        if (!src) return;
+        const origin = new URL(src).origin;
+        const onMessage = (e: MessageEvent) => {
+            const frame = frameRef.current?.contentWindow;
+            if (!frame || e.source !== frame || e.origin !== origin) return;
+            const st = readPlayerMessage(ref_.provider, e.data);
+            if (!st) return;
+            if (st.ready && ref_.provider === 'soundcloud') for (const m of SOUNDCLOUD_SUBSCRIBE) frame.postMessage(m, origin);
+            setReported((old) => {
+                const prev = old.src === src ? old : {};
+                const next = {
+                    src,
+                    playing: st.playing ?? prev.playing,
+                    pos: st.pos !== undefined ? Math.floor(st.pos) : prev.pos,
+                    dur: st.dur !== undefined ? Math.round(st.dur) : prev.dur,
+                };
+                return old.src === src && next.playing === prev.playing && next.pos === prev.pos && next.dur === prev.dur ? old : next;
+            });
+        };
+        window.addEventListener('message', onMessage);
+        return () => window.removeEventListener('message', onMessage);
+    }, [src, ref_.provider]);
+    // SoundCloud's mini player already draws its waveform and time, so our line would only repeat them.
+    const showsOwnProgress = ref_.provider === 'soundcloud' && musicFrameHeight(ref_) <= 40;
+    const progress = !showsOwnProgress && live.dur && live.pos !== undefined ? Math.min(1, live.pos / live.dur) : null;
     const waiting = needsBandcamp && bandcamp.failedAt !== attempt;
     const failed = playing && !src && !waiting;
     const height = musicFrameHeight(ref_);
@@ -111,18 +155,53 @@ export const MusicEmbed: React.FC<MusicEmbedProps> = ({ url, ref_, embed, onRemo
             <div className="cl-se-veil" aria-hidden="true" />
             {playing && (src || waiting) ? (
                 <div className="cl-mu-player">
-                    <div className="cl-mu-bar">
-                        {sitePill}
-                        <a className="cl-mu-bar-title" href={url} onClick={open} title={url}>{title}</a>
-                        <button type="button" className="cl-mu-icon-btn" onClick={(e) => { e.stopPropagation(); release(); }}
-                            aria-label={t('Close the {site} player', { site: site.site })} title={t('Close player')}>
-                            <X />
-                        </button>
+                    <div className="cl-mu-row cl-mu-row--now">
+                        <div className={`cl-mu-cover cl-mu-cover--now${cover ? '' : ' cl-mu-cover--none'}`} {...pictureProps}>
+                            {cover ? <img src={cover} alt="" draggable={false} decoding="async" /> : <Music2 aria-hidden="true" />}
+                        </div>
+                        <div className="cl-mu-meta cl-mu-meta--now">
+                            <div className="cl-mu-now-top">
+                                {sitePill}
+                                {live.playing !== undefined && (
+                                    <span className="cl-mu-state" data-state={live.playing ? 'playing' : 'paused'} role="status">
+                                        {live.playing && <span className="cl-mu-eq" aria-hidden="true"><i /><i /><i /></span>}
+                                        {live.playing ? t('Playing') : t('Paused')}
+                                    </span>
+                                )}
+                            </div>
+                            <a className="cl-se-title cl-mu-now-title cl-se-clamp-1" href={url} onClick={open} title={url}>{title}</a>
+                            {subtitle && <p className="cl-mu-sub cl-se-clamp-1">{subtitle}</p>}
+                        </div>
+                        <div className="cl-mu-tools">
+                            <a className="cl-mu-icon-btn" href={url} onClick={open}
+                                aria-label={t('Open on {site}', { site: site.site })} title={t('Open on {site}', { site: site.site })}>
+                                <ExternalLink />
+                            </a>
+                            <button type="button" className="cl-mu-icon-btn cl-mu-close" onClick={(e) => { e.stopPropagation(); release(); }}
+                                aria-label={t('Close the {site} player', { site: site.site })} title={t('Close player')}>
+                                <X />
+                            </button>
+                        </div>
                     </div>
-                    <div className="cl-mu-frame" style={{ height }}>
-                        {src ? (
+                    {progress !== null && (
+                        <div className="cl-mu-progress">
+                            <div className="cl-mu-track" role="progressbar" aria-label={t('Played')} aria-valuemin={0}
+                                aria-valuemax={live.dur} aria-valuenow={live.pos}>
+                                <span style={{ width: `${(progress * 100).toFixed(2)}%` }} />
+                            </div>
+                            <span className="cl-mu-time">{formatPlayTime(live.pos ?? 0)} / {formatPlayTime(live.dur ?? 0)}</span>
+                        </div>
+                    )}
+                    <div className="cl-mu-deck" data-provider={ref_.provider} style={{ height }} data-loaded={src && loadedSrc === src ? 'true' : undefined}>
+                        <div className="cl-mu-wait" role="status" aria-hidden={src && loadedSrc === src ? true : undefined}>
+                            <span className="cl-cep-spin" aria-hidden="true" />{t('Opening {site}…', { site: site.site })}
+                        </div>
+                        {src && (
                             <iframe
+                                key={src}
+                                ref={frameRef}
                                 src={src}
+                                onLoad={() => setLoadedSrc(src)}
                                 // Scheme + host only, as for the video players (the page itself is 'no-referrer').
                                 referrerPolicy="strict-origin-when-cross-origin"
                                 allow="autoplay; encrypted-media; clipboard-write"
@@ -131,8 +210,6 @@ export const MusicEmbed: React.FC<MusicEmbedProps> = ({ url, ref_, embed, onRemo
                                 title={t('{site} player: {title}', { site: site.site, title })}
                                 loading="eager"
                             />
-                        ) : (
-                            <div className="cl-mu-wait" role="status"><span className="cl-cep-spin" aria-hidden="true" />{t('Opening {site}…', { site: site.site })}</div>
                         )}
                     </div>
                 </div>
@@ -162,7 +239,7 @@ export const MusicEmbed: React.FC<MusicEmbedProps> = ({ url, ref_, embed, onRemo
                     </div>
                 </div>
             )}
-            {onRemove && (
+            {onRemove && !(playing && (src || waiting)) && (
                 <button type="button" className="cl-se-remove" aria-label={t('Remove embed')} title={t('Remove embed')}
                     onClick={(e) => { e.stopPropagation(); onRemove(); }}>
                     <X />

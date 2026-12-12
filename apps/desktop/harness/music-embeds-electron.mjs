@@ -208,11 +208,19 @@ if (PHASES.includes('play')) {
             }
             const log = await takeLog(app);
             const key = `${providers[i]}-${theme}`;
-            results.play[key] = { src, frames: win.frames().length - 1, media, hosts: hostsIn(log).filter((h) => h !== '127.0.0.1'), problems: await layoutProblems(win) };
-            await card.scrollIntoViewIfNeeded();
-            await sleep(300);
-            await win.screenshot({ path: path.join(OUT, `play-${providers[i]}-${theme}-1366x768@${SCALE}.png`) });
-            await card.locator('.cl-mu-icon-btn').click({ timeout: 2000 }).catch(() => {});
+            results.play[key] = { src, frames: win.frames().length - 1, media, hosts: hostsIn(log).filter((h) => h !== '127.0.0.1'), problems: {} };
+            // the playing card at every window size (2026-12-09: our card wraps the service's player)
+            for (const [w, h] of (process.env.PLAY_SIZES ? SIZES : [[1366, 768]])) {
+                await setSize(app, w, h);
+                await sleep(700);
+                await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+                await sleep(400);
+                results.play[key].problems[`${w}x${h}`] = await layoutProblems(win);
+                results.play[key].loaded = await card.evaluate((el) => el.querySelector('.cl-mu-deck')?.getAttribute('data-loaded') ?? null);
+                await win.screenshot({ path: path.join(OUT, `play-${providers[i]}-${theme}-${w}x${h}@${SCALE}.png`) });
+            }
+            await setSize(app, 1366, 768);
+            await card.locator('.cl-mu-close').click({ timeout: 2000 }).catch(() => {});
             await sleep(500);
             results.play[key].framesAfterClose = await win.evaluate(() => document.querySelectorAll('[data-embed="music"] iframe').length);
             fs.writeFileSync(path.join(OUT, `results-scale${SCALE}.json`), JSON.stringify(results, null, 2));
@@ -248,7 +256,7 @@ const PLAY_BUTTON = {
 };
 if (PHASES.includes('press')) {
     results.press = {};
-    const { app, win } = await openReceiver('theme=dark&layout=expanded');
+    const { app, win } = await openReceiver(`theme=${process.env.PRESS_THEME ?? 'dark'}&layout=expanded`);
     await setSize(app, 1366, 768);
     await sleep(800);
     const providers = await win.evaluate(() => [...document.querySelectorAll('[data-embed="music"]')].map((c) => `${c.getAttribute('data-music-provider')}-${c.getAttribute('data-music-kind')}`));
@@ -257,6 +265,7 @@ if (PHASES.includes('press')) {
         if (process.env.PRESS_ONLY && !process.env.PRESS_ONLY.split(',').includes(prov)) continue;
         const card = win.locator('[data-embed="music"]').nth(i);
         await card.locator('.cl-mu-play').scrollIntoViewIfNeeded();
+        await win.evaluate(() => { const w = window; w.__msgs = []; if (!w.__msgHooked) { w.__msgHooked = true; window.addEventListener('message', (e) => { let d = e.data; try { d = typeof d === 'string' ? d : JSON.stringify(d); } catch { d = String(d); } w.__msgs.push(`${e.origin} ${String(d).slice(0, 200)}`); }); } });
         await card.locator('.cl-mu-play').click();
         await card.locator('iframe').waitFor({ timeout: 20000 }).catch(() => {});
         await sleep(6000);
@@ -284,8 +293,11 @@ if (PHASES.includes('press')) {
         }
         await card.scrollIntoViewIfNeeded();
         await win.screenshot({ path: path.join(OUT, `press-${providers[i]}-dark-1366x768@${SCALE}.png`) });
+        r.messages = await win.evaluate(() => { const m = window.__msgs ?? []; const seen = new Map(); for (const x of m) { const k = x.slice(0, 90); seen.set(k, (seen.get(k) ?? 0) + 1); } return [...seen].map(([k, n]) => `${n}x ${k}`).slice(0, 40); });
+        if (process.env.PRESS_SIZES) for (const [w, h] of SIZES) { await setSize(app, w, h); await sleep(600); await card.evaluate((el) => el.scrollIntoView({ block: 'center' })); await sleep(300); (r.problems ??= {})[`${w}x${h}`] = await layoutProblems(win); await win.screenshot({ path: path.join(OUT, `playing-${process.env.TAG ?? ''}${providers[i]}-${process.env.PRESS_THEME ?? 'dark'}-${w}x${h}@${SCALE}.png`) }); }
+        await setSize(app, 1366, 768);
         results.press[providers[i]] = r;
-        await card.locator('.cl-mu-icon-btn').click({ timeout: 2000 }).catch(() => {});
+        await card.locator('.cl-mu-close').click({ timeout: 2000 }).catch(() => {});
         await sleep(600);
         fs.writeFileSync(path.join(OUT, `results-scale${SCALE}.json`), JSON.stringify(results, null, 2));
     }

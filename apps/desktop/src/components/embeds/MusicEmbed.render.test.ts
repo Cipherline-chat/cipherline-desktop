@@ -146,11 +146,41 @@ describe('play', () => {
         expect(f.getAttribute('src')).toBe('https://open.spotify.com/embed/track/4PTG3Z6ehGkBFwjybzWkR8?theme=0');
         expect(f.getAttribute('sandbox')).toBe('allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation');
         expect(f.getAttribute('referrerpolicy')).toBe('strict-origin-when-cross-origin');
-        expect((f.parentElement as HTMLElement).style.height).toBe('152px');
+        expect((f.parentElement as HTMLElement).style.height).toBe('80px');
+        // our card stays around the player: cover, title and the site, with Open and Close
+        const c = card('spotify');
+        expect(c.querySelector('.cl-mu-row--now .cl-se-title')!.textContent).toBe('Never Gonna Give You Up');
+        expect(c.querySelector('.cl-mu-row--now .cl-mu-site')!.textContent).toContain('Spotify');
+        expect(c.querySelector('.cl-mu-deck iframe')).toBe(f);
+        expect(c.querySelector('.cl-mu-deck')!.getAttribute('data-loaded')).toBeNull(); // placeholder until the page loads
+        f.dispatchEvent(new Event('load'));
+        await flush();
+        expect(c.querySelector('.cl-mu-deck')!.getAttribute('data-loaded')).toBe('true');
         expect(netFetch).not.toHaveBeenCalled();
-        click(host.querySelector('.cl-mu-icon-btn'));
+        click(host.querySelector('.cl-mu-close'));
         expect(host.querySelector('iframe')).toBeNull();
         expect(card('spotify').querySelector('.cl-mu-play')).not.toBeNull();
+    });
+
+    it("shows what the player reports (Playing, time, progress), only from its own frame and origin", async () => {
+        render([h(SenderEmbed, { key: 1, embed: SPOTIFY })]);
+        await flush();
+        click(card('spotify').querySelector('.cl-mu-play'));
+        await flush();
+        const f = host.querySelector('iframe')!;
+        const update = { type: 'playback_update', payload: { isPaused: false, isBuffering: false, position: 5000, duration: 30000 } };
+        // POSITIVE CONTROL: the same message from the wrong origin, or not from our frame, changes nothing
+        window.dispatchEvent(new MessageEvent('message', { data: update, origin: 'https://evil.example', source: f.contentWindow }));
+        window.dispatchEvent(new MessageEvent('message', { data: update, origin: 'https://open.spotify.com', source: window }));
+        await flush();
+        expect(card('spotify').querySelector('.cl-mu-state')).toBeNull();
+        window.dispatchEvent(new MessageEvent('message', { data: update, origin: 'https://open.spotify.com', source: f.contentWindow }));
+        await flush();
+        expect(card('spotify').querySelector('.cl-mu-state')!.getAttribute('data-state')).toBe('playing');
+        expect(card('spotify').querySelector('.cl-mu-time')!.textContent).toBe('0:05 / 0:30');
+        window.dispatchEvent(new MessageEvent('message', { data: { ...update, payload: { ...update.payload, isPaused: true } }, origin: 'https://open.spotify.com', source: f.contentWindow }));
+        await flush();
+        expect(card('spotify').querySelector('.cl-mu-state')!.getAttribute('data-state')).toBe('paused');
     });
 
     it('one player at a time: the second play unmounts the first', async () => {

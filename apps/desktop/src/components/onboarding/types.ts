@@ -62,9 +62,10 @@ export interface OnboardingDeps {
     /** GET /billing/referral (null when unavailable). */
     fetchMyReferral: () => Promise<MyReferral | null>;
     /** GET /config official_server (falls back to the shared constant, never throws). */
-    fetchOfficialServer: () => Promise<OfficialServerConfig>;
+    fetchOfficialServer: () => Promise<OfficialServerConfig & { key_secret?: string }>;
     /** POST /invites/:code/accept + reload servers + request channel keys. */
-    joinServer: (code: string) => Promise<void>;
+    /** `keySecret` opens the invite's channel-key copies (official server), when the API gave one. */
+    joinServer: (code: string, keySecret?: string) => Promise<void>;
     pushToast: (t: ToastInput) => void;
     writeClipboard: (text: string) => Promise<void>;
     /** Subscribe to `referral:redeemed` (utils/referralEvents). Returns unsubscribe. */

@@ -191,10 +191,15 @@ export interface BandcampPlayerId { kind: 'album' | 'track'; id: string }
 export function musicFrameHeight(ref: MusicRef): number {
     const single = ref.kind === 'track' || ref.kind === 'episode';
     switch (ref.provider) {
-        case 'spotify': return single ? 152 : 352;
-        case 'soundcloud': return single ? 166 : 400;
+        // Inside our card (2026-12-09) the card carries the cover, title and artist, so a single track uses
+        // the services' compact players: Spotify's 80 px bar, SoundCloud's mini player.
+        case 'spotify': return single ? 80 : 352;
+        //   For a single SoundCloud track, its 20 px mini player (play button, waveform, its logo): our card shows
+        //   the cover, title, "Playing" and the time, so the big white classic player only repeated them. Tried
+        //   2026-12-09 against the 166 px classic, a 120 px classic and the artwork "visual" player.
+        case 'soundcloud': return single ? 20 : 400;
         case 'applemusic': return single ? 175 : 450;
-        // Artwork small, no track list: one row whatever it is (an album plays through).
+        // No artwork (the card shows it), no track list: one row whatever it is (an album plays through).
         case 'bandcamp': return 120;
         case 'deezer': return single ? 152 : 300;
         case 'tidal': return single ? 120 : 400;
@@ -208,7 +213,10 @@ const enc = encodeURIComponent;
  * be (a Bandcamp page whose id main has not read, a malformed id). `scheme` follows the app's theme where
  * the player has one.
  */
-export function musicFrameSrc(ref: MusicRef, opts: { scheme?: 'dark' | 'light'; bandcamp?: BandcampPlayerId | null } = {}): string | null {
+export function musicFrameSrc(
+    ref: MusicRef,
+    opts: { scheme?: 'dark' | 'light'; bandcamp?: BandcampPlayerId | null; accent?: string | null } = {},
+): string | null {
     const dark = opts.scheme !== 'light';
     let src: string;
     switch (ref.provider) {
@@ -222,7 +230,9 @@ export function musicFrameSrc(ref: MusicRef, opts: { scheme?: 'dark' | 'light'; 
             const q = new URLSearchParams({
                 url: `https://soundcloud.com/${ref.id}`,
                 auto_play: 'true', visual: 'false', show_comments: 'false', hide_related: 'true',
-                show_reposts: 'false', show_teaser: 'false', color: '#ff5500',
+                show_reposts: 'false', show_teaser: 'false', show_artwork: 'false',
+                // The play button and the played part of the waveform in the app's accent (the card shows the cover).
+                color: opts.accent && /^#[0-9a-f]{6}$/i.test(opts.accent) ? opts.accent.toLowerCase() : '#ff5500',
             });
             src = `https://w.soundcloud.com/player/?${q}`;
             break;
@@ -239,7 +249,7 @@ export function musicFrameSrc(ref: MusicRef, opts: { scheme?: 'dark' | 'light'; 
             const b = opts.bandcamp;
             if (!b || (b.kind !== 'album' && b.kind !== 'track') || !/^\d{1,15}$/.test(b.id)) return null;
             const [bg, link] = dark ? ['333333', '0f91ff'] : ['ffffff', '0687f5'];
-            src = `https://bandcamp.com/EmbeddedPlayer/v=2/${b.kind}=${b.id}/size=large/bgcol=${bg}/linkcol=${link}/tracklist=false/artwork=small/transparent=true/`;
+            src = `https://bandcamp.com/EmbeddedPlayer/v=2/${b.kind}=${b.id}/size=large/bgcol=${bg}/linkcol=${link}/tracklist=false/artwork=none/transparent=true/`;
             break;
         }
         case 'deezer':
@@ -349,4 +359,61 @@ export function musicCardText(ref: MusicRef, title: string | undefined, descript
         if (m) { t = m[2]; d = d ? `${m[1]} · ${d}` : m[1]; }
     }
     return { ...(t ? { title: t } : {}), ...(d ? { subtitle: d } : {}) };
+}
+
+/**
+ * What a service's own player says about its playback, read from the messages it posts to the page
+ * (2026-12-09), so our card can show "playing", the time and a progress line. Display only: nothing here
+ * controls the player, and a message is read only when it comes from our own frame on that service's player
+ * origin (MusicEmbed checks `event.source` and `event.origin` before calling this). Numbers are checked and
+ * clamped; anything else is ignored.
+ *   - Spotify posts `{type:'playback_update', payload:{isPaused, position, duration}}` (ms) by itself.
+ *   - SoundCloud's widget answers only what it is asked (its documented Widget API): on `ready` we subscribe
+ *     to play / pause / finish / playProgress and ask for the duration (`soundcloudSubscribe`).
+ */
+export interface PlayerState { playing?: boolean; pos?: number; dur?: number; ready?: boolean }
+
+const secs = (ms: unknown): number | undefined =>
+    typeof ms === 'number' && Number.isFinite(ms) && ms >= 0 && ms < 24 * 3600 * 1000 ? ms / 1000 : undefined;
+
+export function readPlayerMessage(provider: MusicRef['provider'], data: unknown): PlayerState | null {
+    let d: unknown = data;
+    if (typeof d === 'string') {
+        if (d.length > 4000) return null;
+        try { d = JSON.parse(d); } catch { return null; }
+    }
+    if (!d || typeof d !== 'object') return null;
+    const o = d as Record<string, unknown>;
+    if (provider === 'spotify') {
+        const p = (o.payload && typeof o.payload === 'object' ? o.payload : {}) as Record<string, unknown>;
+        if (o.type === 'playback_started') return { playing: true };
+        if (o.type !== 'playback_update' || typeof p.isPaused !== 'boolean') return null;
+        return { playing: !p.isPaused, pos: secs(p.position), dur: secs(p.duration) };
+    }
+    if (provider === 'soundcloud') {
+        const v = (o.value && typeof o.value === 'object' ? o.value : {}) as Record<string, unknown>;
+        switch (o.method) {
+            case 'ready': return { ready: true };
+            case 'play': return { playing: true };
+            case 'pause': case 'finish': return { playing: false };
+            case 'playProgress': return { playing: true, pos: secs(v.currentPosition) };
+            case 'getDuration': return { dur: secs(o.value) };
+            default: return null;
+        }
+    }
+    return null;
+}
+
+/** The SoundCloud Widget API messages that ask its player to report playback to us (sent on its `ready`). */
+export const SOUNDCLOUD_SUBSCRIBE: readonly string[] = [
+    ...['play', 'pause', 'finish', 'playProgress'].map((value) => JSON.stringify({ method: 'addEventListener', value })),
+    JSON.stringify({ method: 'getDuration' }),
+];
+
+/** 0:07, 3:33, 1:02:05 */
+export function formatPlayTime(s: number): string {
+    const t = Math.max(0, Math.floor(s));
+    const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
+    const mm = h ? String(m).padStart(2, '0') : String(m);
+    return `${h ? `${h}:` : ''}${mm}:${String(sec).padStart(2, '0')}`;
 }

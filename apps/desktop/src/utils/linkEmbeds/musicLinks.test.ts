@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
-import { MUSIC_FRAME_ORIGINS, musicCardText, musicFrameHeight, musicFrameSrc, musicNoun, musicRefOf, musicTitleFromLink, plainMusicText } from './musicLinks';
+import { MUSIC_FRAME_ORIGINS, musicCardText, musicFrameHeight, musicFrameSrc, readPlayerMessage, SOUNDCLOUD_SUBSCRIBE, formatPlayTime, musicNoun, musicRefOf, musicTitleFromLink, plainMusicText } from './musicLinks';
 import { FULLSCREEN_EMBED_ORIGINS } from '../../../electron/permission-policy';
 
 describe('musicRefOf: every shape each service shares', () => {
@@ -85,6 +85,11 @@ describe('musicFrameSrc: built here, on each service’s own player origin', () 
         expect(sc.origin).toBe('https://w.soundcloud.com');
         expect(sc.searchParams.get('url')).toBe('https://soundcloud.com/forss/flickermood');
         expect(sc.searchParams.get('visual')).toBe('false');
+        expect(sc.searchParams.get('show_artwork')).toBe('false'); // the card shows the cover
+        expect(sc.searchParams.get('color')).toBe('#ff5500'); // no accent given: SoundCloud's own
+        expect(new URL(f('https://soundcloud.com/forss/flickermood', { accent: '#2DD4BF' })!).searchParams.get('color')).toBe('#2dd4bf');
+        // POSITIVE CONTROL: anything but #rrggbb is not passed on
+        expect(new URL(f('https://soundcloud.com/forss/flickermood', { accent: 'red&url=https://evil' })!).searchParams.get('color')).toBe('#ff5500');
         expect(f('https://music.apple.com/us/album/never-gonna-give-you-up/1559523357?i=1559523359')).toBe('https://embed.music.apple.com/us/album/never-gonna-give-you-up/1559523357?theme=dark&i=1559523359');
         expect(f('https://music.apple.com/us/album/1559523357')).toBe('https://embed.music.apple.com/us/album/x/1559523357?theme=dark');
         expect(f('https://www.deezer.com/track/3135556', { scheme: 'light' })).toBe('https://widget.deezer.com/widget/light/track/3135556?autoplay=true');
@@ -92,7 +97,7 @@ describe('musicFrameSrc: built here, on each service’s own player origin', () 
         expect(f('https://listen.tidal.com/album/1781800')).toBe('https://embed.tidal.com/albums/1781800');
         const bc = musicRefOf('https://c418.bandcamp.com/track/sweden')!;
         expect(musicFrameSrc(bc)).toBeNull(); // no id yet: nothing to frame
-        expect(musicFrameSrc(bc, { bandcamp: { kind: 'track', id: '890894942' } })).toBe('https://bandcamp.com/EmbeddedPlayer/v=2/track=890894942/size=large/bgcol=333333/linkcol=0f91ff/tracklist=false/artwork=small/transparent=true/');
+        expect(musicFrameSrc(bc, { bandcamp: { kind: 'track', id: '890894942' } })).toBe('https://bandcamp.com/EmbeddedPlayer/v=2/track=890894942/size=large/bgcol=333333/linkcol=0f91ff/tracklist=false/artwork=none/transparent=true/');
     });
     it('POSITIVE CONTROL: a forged ref or Bandcamp id builds nothing', () => {
         expect(musicFrameSrc({ provider: 'spotify', kind: 'track', id: '../../evil' })).toBeNull();
@@ -118,9 +123,9 @@ describe('musicFrameSrc: built here, on each service’s own player origin', () 
         expect(frameSrc.some((s) => s.includes('*') && /spotify|soundcloud|apple|bandcamp|deezer|tidal/.test(s))).toBe(false);
     });
     it('a single track is the compact player, a list the tall one', () => {
-        expect(musicFrameHeight(musicRefOf('https://open.spotify.com/track/4PTG3Z6ehGkBFwjybzWkR8')!)).toBe(152);
+        expect(musicFrameHeight(musicRefOf('https://open.spotify.com/track/4PTG3Z6ehGkBFwjybzWkR8')!)).toBe(80);
         expect(musicFrameHeight(musicRefOf('https://open.spotify.com/album/6N9PS4QXF1D0OWPk0Sxtb4')!)).toBe(352);
-        expect(musicFrameHeight(musicRefOf('https://soundcloud.com/forss/flickermood')!)).toBe(166);
+        expect(musicFrameHeight(musicRefOf('https://soundcloud.com/forss/flickermood')!)).toBe(20);
         expect(musicFrameHeight(musicRefOf('https://tidal.com/browse/track/1781887')!)).toBe(120);
     });
 });
@@ -154,5 +159,35 @@ describe('card words', () => {
         expect(musicTitleFromLink(musicRefOf('https://soundcloud.com/forss/flickermood')!)).toEqual({ title: 'flickermood', author: 'forss' });
         expect(musicTitleFromLink(musicRefOf('https://c418.bandcamp.com/album/minecraft-volume-alpha')!)).toEqual({ title: 'minecraft volume alpha', author: 'c418' });
         expect(musicTitleFromLink(musicRefOf('https://open.spotify.com/track/4PTG3Z6ehGkBFwjybzWkR8')!)).toEqual({});
+    });
+});
+
+describe('readPlayerMessage: what a player reports, for display only', () => {
+    it('Spotify playback_update (ms → s), started', () => {
+        expect(readPlayerMessage('spotify', { type: 'playback_update', payload: { isPaused: false, isBuffering: false, position: 4800, duration: 30000 } }))
+            .toEqual({ playing: true, pos: 4.8, dur: 30 });
+        expect(readPlayerMessage('spotify', { type: 'playback_update', payload: { isPaused: true, position: 0, duration: 30000 } })!.playing).toBe(false);
+        expect(readPlayerMessage('spotify', { type: 'playback_started', payload: {} })).toEqual({ playing: true });
+        expect(readPlayerMessage('spotify', { type: 'ready' })).toBeNull();
+    });
+    it('SoundCloud widget events (JSON strings)', () => {
+        expect(readPlayerMessage('soundcloud', JSON.stringify({ widgetId: 'w', method: 'ready', value: null }))).toEqual({ ready: true });
+        expect(readPlayerMessage('soundcloud', JSON.stringify({ method: 'playProgress', value: { currentPosition: 7300, relativePosition: 0.03 } }))).toEqual({ playing: true, pos: 7.3 });
+        expect(readPlayerMessage('soundcloud', JSON.stringify({ method: 'getDuration', value: 213000 }))).toEqual({ dur: 213 });
+        expect(readPlayerMessage('soundcloud', JSON.stringify({ method: 'pause', value: null }))).toEqual({ playing: false });
+        expect(SOUNDCLOUD_SUBSCRIBE.map((m) => JSON.parse(m).value ?? JSON.parse(m).method)).toEqual(['play', 'pause', 'finish', 'playProgress', 'getDuration']);
+    });
+    it('POSITIVE CONTROL: junk, wrong types, absurd numbers and other services are ignored', () => {
+        expect(readPlayerMessage('spotify', 'not json')).toBeNull();
+        expect(readPlayerMessage('spotify', { type: 'playback_update', payload: { isPaused: 'no' } })).toBeNull();
+        expect(readPlayerMessage('spotify', { type: 'playback_update', payload: { isPaused: false, position: -5, duration: 1e15 } })).toEqual({ playing: true, pos: undefined, dur: undefined });
+        expect(readPlayerMessage('soundcloud', 'x'.repeat(5000))).toBeNull();
+        expect(readPlayerMessage('soundcloud', JSON.stringify({ method: 'eval', value: 'alert(1)' }))).toBeNull();
+        expect(readPlayerMessage('deezer', { type: 'playback_update', payload: { isPaused: false } })).toBeNull();
+    });
+    it('formatPlayTime', () => {
+        expect(formatPlayTime(7.9)).toBe('0:07');
+        expect(formatPlayTime(213)).toBe('3:33');
+        expect(formatPlayTime(3725)).toBe('1:02:05');
     });
 });

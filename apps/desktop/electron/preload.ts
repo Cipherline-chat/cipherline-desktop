@@ -1136,6 +1136,16 @@ contextBridge.exposeInMainWorld('electronAPI', {
     getChannelKey: (channelId: string, epoch: number): Promise<string | null> =>
         ipcRenderer.invoke('channel:get-key', channelId, epoch),
 
+    /** Key fast paths (electron/key-links.ts): locked bytes in and out, keys stay in main. */
+    makeHistoryLink: (channelId: string, olderEpoch: number): Promise<string | null> =>
+        ipcRenderer.invoke('keylinks:make-history-link', channelId, olderEpoch),
+    openHistoryLink: (channelId: string, olderEpoch: number, linkB64: string, olderFingerprintB64: string, rotatesAtIso?: string): Promise<'stored' | 'duplicate' | 'conflict' | 'failed'> =>
+        ipcRenderer.invoke('keylinks:open-history-link', channelId, olderEpoch, linkB64, olderFingerprintB64, rotatesAtIso),
+    makeInviteCopy: (secret: string, code: string, channelId: string, epoch: number): Promise<string | null> =>
+        ipcRenderer.invoke('keylinks:make-invite-copy', secret, code, channelId, epoch),
+    openInviteCopy: (secret: string, code: string, channelId: string, epoch: number, copyB64: string, fingerprintB64: string, rotatesAtIso?: string): Promise<'stored' | 'duplicate' | 'conflict' | 'failed'> =>
+        ipcRenderer.invoke('keylinks:open-invite-copy', secret, code, channelId, epoch, copyB64, fingerprintB64, rotatesAtIso),
+
     /**
      * SHA-256 fingerprint (base64) of the key held for this epoch, or null.
      * Compared against the server's arbitrated fingerprint to detect a
