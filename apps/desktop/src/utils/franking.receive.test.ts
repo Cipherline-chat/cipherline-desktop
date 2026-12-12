@@ -74,10 +74,10 @@ describe('wiring', () => {
     const count = (src: string, needle: string) => src.split(needle).length - 1;
 
     it('ChatPane franks all eight reportable send paths and sends the header on each', () => {
-        // attachments (DM + channel), sendClientContent (DM + channel), queued text (DM + channel), text with files (DM + channel)
-        expect(count(chat, 'await frankForSend(')).toBe(8);
-        // 6 inline (...frankingHeaders(franked)) + the two queued paths, which Object.assign them onto their job's headers.
-        expect(count(chat, 'frankingHeaders(franked)')).toBe(8);
+        // sendClientContent (DM + channel), the delivery queue (DM + channel: text, attachments, voice notes), the awaited send (DM + channel)
+        expect(count(chat, 'await frankForSend(')).toBe(6);
+        // 4 inline (...frankingHeaders(franked)) + the two queued paths, which Object.assign them onto their job's headers.
+        expect(count(chat, 'frankingHeaders(franked)')).toBe(6);
     });
 
     it('nothing in ChatPane encrypts reportable content without going through frankForSend', () => {
@@ -99,8 +99,8 @@ describe('wiring', () => {
         expect(count(dash, 'buildStoredFranking({')).toBe(3);
     });
 
-    it('attachments carry the plaintext hash on both upload paths', () => {
-        expect(count(chat, 'await hashFileForCommitment(file)')).toBe(2);
-        expect(count(chat, 'content_sha256_b64: fileSha256')).toBe(2);
+    it('attachments carry the plaintext hash (one instant-send path for DM and channel; library GIFs in utils/gifSend.ts)', () => {
+        expect(count(chat, 'const sha = await hashFileForCommitment(file);')).toBe(1);
+        expect(count(chat, '...(sha ? { content_sha256_b64: sha } : {}),')).toBe(1);
     });
 });

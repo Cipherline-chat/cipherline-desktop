@@ -194,6 +194,7 @@ export const KV_RULES: KvRule[] = [
     { pattern: 'cipherline_egg_progress_{uid}',        match: 'exact',  include: true,  why: 'Easter eggs FOUND (distinct ids, utils/eggProgress.ts) for the Egg hunter badge: account progress, so a restore on a new machine keeps it (the server also holds it; the union can only grow)' },
     { pattern: 'cipherline_calls_connected_{uid}',  match: 'exact',  include: true,  why: 'Count of calls that connected (an integer; utils/milestones.ts) — account progress toward the 100th-call moment, so a restore on a new machine neither resets it nor replays the 100th. Never who, when or how long' },
     { pattern: 'cipherline_egg_seen',                  match: 'exact',  include: false, why: 'Easter-egg ledger (which fired, how often, when — utils/easterEggs.ts): device-local rate-limit bookkeeping, a restore onto a new machine may happily re-tease you' },
+    { pattern: 'cipherline_egg_ledger_credited',       match: 'exact',  include: false, why: 'One-shot marker: the device-wide egg ledger was credited to an account on this device (utils/eggProgress.ts); device-local like the ledger' },
     { pattern: 'cipherline_loading_game_best',          match: 'exact',  include: false, why: 'Firewall mini-game best score on the loading/offline screens — device-local, shown before sign-in' },
     { pattern: 'cipherline_stream_stats_hud',           match: 'exact',  include: false, why: 'Stream-stats overlay toggle — device-local testing aid' },
     // Settings → which "Advanced audio" / "Troubleshooting" … rows were left

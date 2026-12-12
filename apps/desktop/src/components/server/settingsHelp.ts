@@ -25,5 +25,10 @@ export const SETTINGS_HELP: Partial<Record<ServerSettingsTab, { title: string; l
         'The leaderboard is hidden until you show it. Members open it from the server name menu. Level roles hand out a role when someone reaches a number; roles with powerful permissions are never offered.',
         'You see the half your role allows: the activity chart needs View audit log, the leaderboard and levels need Manage server.',
     ]},
+    discovery: { get title() { return t('Discovery'); }, lines: [
+        'Discover is where people find public servers to join. Cipherline checks every server by hand before it is listed, and checks the list of requirements again before each listing is shown.',
+        'A listed server is still end-to-end encrypted. Discover and the public page show only the name, icon, banner, member count and what you write in your listing; never messages or who is a member.',
+        'Only the owner can apply or change the listing. Take it out of Discover any time; members stay.',
+    ]},
     automations: { get title() { return t('Automations'); }, lines: ['Recipes are ready-made automations. New ones start in Test only, so you can see what they would do before they act.', 'Automations run on Cipherline\'s servers and only see metadata (who joined, when), never message text.'] },
 };

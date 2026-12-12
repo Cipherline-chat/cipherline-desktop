@@ -477,9 +477,9 @@ function setupGl(canvas: OffscreenCanvas, power: PowerPreference): Gl | null {
 let renderDpr = 1;
 function sizeCanvas() {
     if (!G) return;
-    // Draw at the display's own resolution (up to DPR 2), so Keys' edges are
-    // as crisp as the DOM's; only a huge window (> ~6.5 MP of backing store)
-    // drops below that, and then only as far as it must.
+    // Draw at the DPR the host sends (up to 2); only a huge window (> ~6.5 MP
+    // of backing store) drops below that, and then only as far as it must.
+    // The app's screens send 1 since 2026-12-11 (memory; AppLoadingScreen.tsx).
     let d = Math.min(2, dpr);
     const cap = 6_500_000;
     if (W * H * d * d > cap) d = Math.sqrt(cap / (W * H));

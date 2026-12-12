@@ -10,7 +10,7 @@
 //!   recipients: { "<device_id>": { wrap: "<b64: IV(12) ‖ tag(16) ‖ wrapped content key>",
 //!                                  otp_id: 42 } },   // otp_id only when one was mixed in
 //!   iv:  "<b64: 12-byte content IV>",
-//!   ct:  "<b64: AES-256-GCM({sp,su,sd,c}) ‖ tag(16)>",
+//!   ct:  "<b64: AES-256-GCM({sp,su,sd,cv?,c}) ‖ tag(16)>",
 //!   sig: "<b64: Ed25519 over SHA-256(eph ‖ iv ‖ ct ‖ sortedDeviceIdsCsv)>"
 //! }))
 //! ```
@@ -136,6 +136,19 @@ pub fn encrypt_for_devices(
     devices: &[RecipientDevice],
     randomness: Option<&EncryptRandomness>,
 ) -> Result<Encrypted, EnvelopeError> {
+    encrypt_for_devices_bound(content_json, sender, devices, randomness, None)
+}
+
+/// [`encrypt_for_devices`] that also seals `conversation_id` into the signed wrapper as `cv`
+/// (C-06), the way the desktop's `encryptForDevices(..., conversationId)` does. `None` (or an
+/// empty string) emits the old wrapper byte for byte. The caller validates the id.
+pub fn encrypt_for_devices_bound(
+    content_json: &str,
+    sender: &SenderIdentity<'_>,
+    devices: &[RecipientDevice],
+    randomness: Option<&EncryptRandomness>,
+    conversation_id: Option<&str>,
+) -> Result<Encrypted, EnvelopeError> {
     let content: Value =
         serde_json::from_str(content_json).map_err(|e| EnvelopeError::Malformed(format!("content JSON: {e}")))?;
 
@@ -231,6 +244,9 @@ pub fn encrypt_for_devices(
     if let Some(sd) = sender.device_id {
         wrapper.insert("sd".into(), Value::String(sd.to_owned()));
     }
+    if let Some(cv) = conversation_id.filter(|c| !c.is_empty()) {
+        wrapper.insert("cv".into(), Value::String(cv.to_owned()));
+    }
     wrapper.insert("c".into(), content);
     let wrapper_json = Zeroizing::new(serde_json::to_vec(&Value::Object(wrapper)).expect("serialisable"));
 
@@ -269,6 +285,9 @@ pub struct Decrypted {
     pub eph_key_b64: String,
     /// The one-time prekey this envelope used. The caller burns it once the message is stored.
     pub otp_consumed: Option<u32>,
+    /// C-06: the conversation id the SENDER sealed into the wrapper (`cv`), if it sent a non-empty string (phones do).
+    /// Surfaced for the caller to compare, never required.
+    pub bound_conversation_id: Option<String>,
 }
 
 /// Open a v:3 envelope addressed to `my_device_id`.
@@ -366,6 +385,7 @@ pub fn decrypt_v3(
         sender_device_id: wrapper.get("sd").and_then(Value::as_str).map(str::to_owned),
         eph_key_b64: b64(&eph_pub),
         otp_consumed,
+        bound_conversation_id: wrapper.get("cv").and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_owned),
     })
 }
 

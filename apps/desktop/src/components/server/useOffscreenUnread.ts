@@ -70,7 +70,11 @@ export function useOffscreenUnread({ scroller, model, reducedMotion, onExpandCat
     const focusedPillRef = useRef<HTMLElement | null>(null);
 
     const measure = useCallback(() => {
-        if (!scroller) {
+        // No scroller, or nothing unread in this list: nothing to place, so no
+        // geometry is read. (Reading it forces a synchronous style + layout of
+        // the whole document, and this ran after every commit of the channel
+        // list: ~10 forced layouts per server switch, measured 2026-12-11.)
+        if (!scroller || modelRef.current.size === 0) {
             anchorsRef.current = [];
             if (stateKeyRef.current !== '-|-') { stateKeyRef.current = '-|-'; setState(EMPTY); }
             return;
@@ -102,6 +106,11 @@ export function useOffscreenUnread({ scroller, model, reducedMotion, onExpandCat
 
     // (a) model changed → the DOM has just been committed with the new badges.
     // Also completes a jump that had to expand a category first.
+    // The re-measure waits for the next frame: the model is rebuilt on most
+    // commits of the list (its inputs are new objects), and a burst of commits
+    // (a server switch is ~15) now costs one measurement, read when the
+    // browser lays the frame out anyway, instead of one forced layout each.
+    const modelRafRef = useRef(0);
     useLayoutEffect(() => {
         modelRef.current = model;
         const pending = pendingRevealRef.current;
@@ -110,8 +119,10 @@ export function useOffscreenUnread({ scroller, model, reducedMotion, onExpandCat
             // Not (yet) rendered → leave it pending; a stale one is dropped by the next jump.
             if (el) { pendingRevealRef.current = null; scrollToAnchorElement(el); }
         }
-        measure();
+        if (model.size === 0 || typeof requestAnimationFrame !== 'function') { measure(); return; }
+        if (!modelRafRef.current) modelRafRef.current = requestAnimationFrame(() => { modelRafRef.current = 0; measure(); });
     }, [model, measure, scroller, scrollToAnchorElement]);
+    useEffect(() => () => { if (modelRafRef.current) cancelAnimationFrame(modelRafRef.current); }, []);
 
     // (b) scroll, (c) resize.
     useEffect(() => {

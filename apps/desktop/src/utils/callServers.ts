@@ -5,7 +5,7 @@
  *    (`x-call-servers`) and which one measured nearest (`x-call-region`). The API decides; an older build sends
  *    neither and always gets St. Louis. The server switch (CALL_SERVERS_ENABLED) is OFF until the owner turns it on,
  *    and ships AFTER this build is out, so shipping this changes nothing by itself.
- *  - `startCallServerProbe()`: while idle, measures round-trip time to each city and remembers the nearest.
+ *  - `ensureFreshRegionForStart(url)`: when a call is STARTED, measures round-trip time to each city (max 2 s) and remembers the nearest. Nothing runs in the background.
  *    Only the city NAME ever leaves the device; no address, no timings.
  */
 
@@ -63,19 +63,23 @@ export function describeCallServer(url: string | null | undefined): CallServerLa
 }
 
 /** St. Louis wins unless a city is clearly closer: staying on the proven server beats a few ms. */
-export const DEFAULT_PREFERENCE_MS = 12;
-const SAMPLES = 3;
+/** Owner 2026-12-10: always the nearest city, no head start for the core. */
+export const DEFAULT_PREFERENCE_MS = 0;
+const SAMPLES = 2;
 const PROBE_TIMEOUT_MS = 2500;
-const REMEASURE_MS = 10 * 60_000;
-/** After the network changes (Wi-Fi, cable, many VPNs), wait for it to settle before measuring. */
-const NETWORK_CHANGE_DELAY_MS = 5_000;
-const FIRST_PROBE_DELAY_MS = 60_000;
+/** Owner 2026-12-10: measure exactly when a call is started, never in the background. Two starts within this window
+ *  (a retry, a double click) share one measurement. */
+const FRESH_FOR_START_MS = 5_000;
+/** Never hold a call start back longer than this; past it the call uses the last answer (or the core). */
+const START_MEASURE_WAIT_MS = 2_000;
+let measuredAt = 0;
+let inFlight: Promise<string | undefined> | null = null;
 
 let nearest: string | undefined;
 
 export function getNearestCallRegion(): string | undefined { return nearest; }
 /** Test seam. */
-export function _setNearestCallRegion(id: string | undefined): void { nearest = id; }
+export function _setNearestCallRegion(id: string | undefined, at = Date.now()): void { nearest = id; measuredAt = id ? at : 0; }
 
 /** Pure: pick the nearest city from measured RTTs (ms; missing/NaN = unreachable). */
 export function pickNearest(rtt: Record<string, number | undefined>): string | undefined {
@@ -92,6 +96,8 @@ export function pickNearest(rtt: Record<string, number | undefined>): string | u
 const START_OR_JOIN = /(\/calls\/(start|[0-9a-f-]{8,64}\/(join|fallback_sfu))|\/huddles\/[0-9a-f-]{8,64}\/calls)(\?.*)?$/i;
 
 /** Headers to add to a request to `url` (empty for anything that is not a call start / join). */
+const START_ONLY = /(\/calls\/start|\/huddles\/[0-9a-f-]{8,64}\/calls)(\?.*)?$/i;
+
 export function callServerHeaders(url: string | undefined): Record<string, string> {
     if (!url || !START_OR_JOIN.test(url)) return {};
     const h: Record<string, string> = { 'x-call-servers': Object.keys(CALL_SERVER_HOSTS).join(',') };
@@ -113,29 +119,30 @@ async function timeOne(host: string): Promise<number | undefined> {
     return best.length > 1 ? Math.min(...best.slice(1)) : best[0];
 }
 
-export async function measureCallRegions(): Promise<string | undefined> {
+export function measureCallRegions(): Promise<string | undefined> {
+    // One measurement at a time: a call start during a periodic probe shares it.
+    if (!inFlight) inFlight = measureNow().finally(() => { inFlight = null; });
+    return inFlight;
+}
+
+/** For the request interceptor: before STARTING a call, make sure the nearest city is fresh (bounded wait). */
+export async function ensureFreshRegionForStart(url: string | undefined): Promise<void> {
+    if (!url || !START_ONLY.test(url) || Date.now() - measuredAt < FRESH_FOR_START_MS) return;
+    await Promise.race([measureCallRegions().catch(() => undefined), new Promise(r => setTimeout(r, START_MEASURE_WAIT_MS))]);
+}
+
+async function measureNow(): Promise<string | undefined> {
     const hosts: Record<string, string> = { [DEFAULT_ID]: DEFAULT_HOST, ...CALL_SERVER_HOSTS };
     const rtt: Record<string, number | undefined> = {};
     await Promise.all(Object.entries(hosts).map(async ([id, host]) => { rtt[id] = await timeOne(host); }));
     const pick = pickNearest(rtt);
     // A failed measurement (offline) keeps the previous answer rather than forgetting it.
-    if (pick) nearest = pick;
+    if (pick) { nearest = pick; measuredAt = Date.now(); }
     return nearest;
 }
 
-let started = false;
-/** Idempotent. Measures shortly after boot, then every 10 min (skipping while hidden) and after a network change. */
+/** No-op since 2026-12-10 (measured at call start instead); kept so existing callers need no change. */
 export function startCallServerProbe(): void {
-    if (started || typeof window === 'undefined') return;
-    started = true;
-    const run = () => { if (!document.hidden) void measureCallRegions().catch(() => undefined); };
-    setTimeout(() => { run(); setInterval(run, REMEASURE_MS); }, FIRST_PROBE_DELAY_MS);
-    let pending: ReturnType<typeof setTimeout> | undefined;
-    const networkChanged = () => {
-        clearTimeout(pending);
-        // Measured even while hidden: the next thing this device does may be answering or starting a call.
-        pending = setTimeout(() => { void measureCallRegions().catch(() => undefined); }, NETWORK_CHANGE_DELAY_MS);
-    };
-    window.addEventListener('online', networkChanged);
-    (navigator as Navigator & { connection?: EventTarget }).connection?.addEventListener('change', networkChanged);
+    // Kept for callers; nothing runs in the background any more (owner 2026-12-10): the nearest city is measured
+    // when a call starts (ensureFreshRegionForStart), which also covers VPN switches and moved laptops.
 }

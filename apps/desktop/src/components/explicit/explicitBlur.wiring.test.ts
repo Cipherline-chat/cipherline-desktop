@@ -91,10 +91,11 @@ describe('viewers act on the sender\'s label', () => {
 });
 
 describe('the sender classifies once, before sending', () => {
-    it('chat attachments carry the label (DM and channel), computed before the content is built', () => {
+    it('chat attachments carry the label (DM and channel, one instant-send path), computed before the content is built', () => {
         const c = read('components/ChatPane.tsx');
-        expect((c.match(/await explicitLabelField\(file\)/g) ?? []).length).toBe(2);
-        expect((c.match(/\.\.\.labelField,/g) ?? []).length).toBe(2);
+        // Library GIFs and every other attachment: labelled from the bytes in hand, inside the delivery job.
+        expect((c.match(/const labelP = explicitLabelField\(file\);/g) ?? []).length).toBe(2);
+        expect(c).toMatch(/\.\.\.\(await labelP\),\n {16}\} as ClientContent;/);
     });
 
     it('stickers and KLIPY GIFs are labelled by the sender too, and a Block server refuses an explicit one', () => {
@@ -102,16 +103,20 @@ describe('the sender classifies once, before sending', () => {
         expect(c).toContain("explicitLabelForKey(`sticker:${ref.source}:${ref.id}`");
         expect(c).toContain("explicitLabelForKey(`klipy:${clean.slug}`");
         expect((c.match(/=== 'explicit' && explicitSendBlocked\(\)/g) ?? []).length).toBe(2);
+        // A GIF from the device library is refused before its bytes are uploaded.
+        expect(c).toContain("if (explicitSendBlocked() && (await labelP).explicit === 'explicit') return refused();");
         expect(c).toMatch(/\.\.\.\(stickerLabel \? \{ explicit: stickerLabel \} : \{\}\)/);
         // Unlabelled returns the very same object, so the instantly-shown row is only patched when a label was added.
         expect(c).toMatch(/return stickerLabel \? \{ \.\.\.content, .*\} as ClientContent : content;/);
-        expect(c).toMatch(/\.\.\.\(label \? \{ explicit: label \} : \{\}\)/);
+        expect(c).toMatch(/return label \? \{ \.\.\.content, explicit: label \} as ClientContent : content;/);
     });
 
     it('a Block server refuses a picture the sender\'s device labels explicit, before anything else in the send runs; there is no "Use anyway"', () => {
         const c = read('components/ChatPane.tsx');
-        before(c, 'gateBlockedUploads(stagedFiles, true,', 'composerRules.check(inputText)');
-        before(c, 'gateBlockedUploads(stagedFiles, true,', 'for (const file of stagedFiles) {');
+        // Instant send: the check runs inside the file's own delivery job, BEFORE its encrypt + upload (nothing leaves the device).
+        const fn = c.slice(c.indexOf('const sendAttachmentInstant = '), c.indexOf('     * Send a sticker (utils/stickers/wire.ts)'));
+        before(fn, "if (explicitSendBlocked() && (await labelP).explicit === 'explicit') {", 'encryptAndUploadFile(file, target');
+        expect(fn).toContain('return null;'); // refused: the shown row is taken back, nothing is sent
         expect(c).not.toMatch(/useExplicitUploadCheck|gateForcedUploads|checkBeforeUpload|uploadWarning/);
         expect(c).toMatch(/serverBlocksExplicit\?\.\(activeChannel\.server_id, activeChannel\.channel_id\)/);
     });

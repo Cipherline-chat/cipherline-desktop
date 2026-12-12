@@ -43,6 +43,16 @@ const MACOS_MAJOR: number | null = (() => {
 // is the SAME blink object (contextBridge hands VideoFrame references across
 // worlds), so ownership moves with it: the page closes it (writing it into a
 // MediaStreamTrackGenerator does), never this side.
+// Electron → Next hand-over (electron/next-handover.ts): main asks for the page's
+// sealed kv_enc rows with a nonce; the page's collector (utils/kvHandover.ts)
+// answers. One collector at a time; none registered = an empty reply (main retries).
+let handoverCollector: (() => Promise<unknown>) | null = null;
+ipcRenderer.on('handover:collect', (_e, nonce: unknown) => {
+    if (typeof nonce !== 'string') return;
+    const run = handoverCollector;
+    if (!run) return;
+    run().then((rows) => ipcRenderer.send('handover:rows', nonce, rows), () => ipcRenderer.send('handover:rows', nonce, null));
+});
 let hdrFrameReceiver: ((frame: VideoFrame, session: number) => void) | null = null;
 try {
     sharedTexture?.setSharedTextureReceiver(async (data, ...args) => {
@@ -596,6 +606,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
         ipcRenderer.invoke('screen-share:window-geometry', sourceId, windowOnly === true),
     // HDR screen shares (Windows): our own tone-mapped capture of a screen in
     // HDR mode (electron/hdr-share.ts, src/utils/hdrSharePipeline.ts).
+    /** Electron → Next hand-over: the page's row collector (see `handoverCollector`). */
+    setHandoverCollector: (fn: (() => Promise<unknown>) | null): void => {
+        handoverCollector = typeof fn === 'function' ? fn : null;
+    },
     hdrShare: {
         probe: (sourceId: string): Promise<unknown> => ipcRenderer.invoke('share:hdr-probe', sourceId),
         start: (sourceId: string, grantToken: string | undefined, opts: { width: number; height: number; maxFps: number }): Promise<unknown> =>
@@ -1277,6 +1291,16 @@ contextBridge.exposeInMainWorld('electronAPI', {
     },
     getPendingDeepLinkTheme: (): Promise<string | null> =>
         ipcRenderer.invoke('deep-link:get-pending-theme'),
+
+    // ── Discover deep-link (cipherline://discover/<name>) ────────────────────
+    // The website /s/<name> page's "Open in Cipherline". Main checks the shape; the renderer opens the preview.
+    onDeepLinkDiscover: (cb: (slug: string) => void): (() => void) => {
+        const listener = (_event: Electron.IpcRendererEvent, slug: string) => cb(slug);
+        ipcRenderer.on('deep-link:discover', listener);
+        return () => ipcRenderer.removeListener('deep-link:discover', listener);
+    },
+    getPendingDeepLinkDiscover: (): Promise<string | null> =>
+        ipcRenderer.invoke('deep-link:get-pending-discover'),
 
     // ── Install hand-off (first launch only) ─────────────────────────────────
     // Resolves to `{ kind: 'ref' | 'invite', code }` when the clipboard holds

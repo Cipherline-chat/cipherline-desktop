@@ -34,17 +34,12 @@ export const STRIPE_APPEARANCE: Appearance = {
 };
 
 /**
- * Nunito for the Elements iframe.
- *
- * The DESKTOP loads this from Google Fonts (its CSP allows fonts.googleapis.com
- * and the renderer already pulls Nunito the same way). The WEBSITE deliberately
- * self-hosts every font for CSP + GDPR reasons and must pass `[]` instead —
- * see the comment on its checkout. Don't "fix" that asymmetry by pointing the
- * website at Google.
+ * No custom fonts for the Elements iframe, same as the website: the iframe
+ * fetches `cssSrc` itself, so naming Google here sent the user's IP to Google
+ * from inside the payment form. Elements uses its own default sans instead.
+ * Don't point this (or the website) back at Google Fonts.
  */
-export const STRIPE_FONTS = [
-    { cssSrc: 'https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&display=swap' },
-];
+export const STRIPE_FONTS: { cssSrc: string }[] = [];
 
 /**
  * `wallets.link` is real in the live Elements runtime but missing from the

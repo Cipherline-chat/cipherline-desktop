@@ -125,9 +125,12 @@ describe('dialog styles', () => {
 describe('call sites', () => {
     const dash = read('..', 'Dashboard.tsx');
     it('Dashboard mounts Create a Server, Invite People and ONE join dialog', () => {
-        expect(dash).toContain("import { CreateServerModal } from './server/CreateServerModal'");
-        expect(dash).toContain("import { InvitePreviewModal } from './server/JoinServerModal'");
-        expect(dash).toContain("import { ServerInviteModal } from './server/ServerInviteModal'");
+        expect(dash).toContain("import { CreateServerModal } from './lazyScreens'");
+        expect(read('..', 'lazyScreens.tsx')).toContain("import('./server/CreateServerModal').then(m => m.CreateServerModal)");
+        expect(dash).toContain("import { InvitePreviewModal } from './lazyScreens'");
+        expect(read('..', 'lazyScreens.tsx')).toContain("import('./server/JoinServerModal').then(m => m.InvitePreviewModal)");
+        expect(dash).toContain("import { ServerInviteModal } from './lazyScreens'");
+        expect(read('..', 'lazyScreens.tsx')).toContain("import('./server/ServerInviteModal').then(m => m.ServerInviteModal)");
         expect(dash).toMatch(/<CreateServerModal\s/);
         expect(dash.match(/<InvitePreviewModal\s/g)).toHaveLength(1);
     });

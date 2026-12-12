@@ -21,6 +21,14 @@ describe('registerSenderPostMedia', () => {
         expect(r.ok && r.src.startsWith('clmedia://')).toBe(true);
     });
 
+    it("an older Reddit post's extensionless fallback file (DASH_9_6_M, CMAF_480) is a video too", () => {
+        const registry = new MediaRegistry();
+        for (const f of ['https://v.redd.it/gyh95hiqc0b11/DASH_9_6_M?source=fallback', 'https://v.redd.it/gyh95hiqc0b11/DASH_720', 'https://v.redd.it/gyh95hiqc0b11/CMAF_480']) {
+            const r = registerSenderPostMedia(R_PAGE, f, { registry });
+            expect(r.ok && r.src.startsWith('clmedia://'), f).toBe(true);
+        }
+    });
+
     it('POSITIVE CONTROL: a file on another host, the other provider\'s host, a non-post page, http, a non-video path: refused', () => {
         const registry = new MediaRegistry();
         const cases: [unknown, unknown][] = [
@@ -33,6 +41,11 @@ describe('registerSenderPostMedia', () => {
             [X_PAGE, 'https://video.twimg.com/ext_tw_video/1/pu/img/poster.jpg'],
             [X_PAGE, 'https://video.twimg.com.evil.example/a.mp4'],
             [X_PAGE, 'https://user:pw@video.twimg.com/a.mp4'],
+            [X_PAGE, 'https://video.twimg.com/ext_tw_video/1/DASH_720'], // extensionless only on v.redd.it
+            [R_PAGE, 'https://v.redd.it/gyh95hiqc0b11/HLSPlaylist'],
+            [R_PAGE, 'https://v.redd.it/gyh95hiqc0b11/DASH_9_6_M/x'],
+            [R_PAGE, 'https://v.redd.it/DASH_720'],
+            [R_PAGE, 'https://v.redd.it/gyh95hiqc0b11/DASH_720.m3u8'],
             [X_PAGE, 5],
             [7, X_FILE],
         ];

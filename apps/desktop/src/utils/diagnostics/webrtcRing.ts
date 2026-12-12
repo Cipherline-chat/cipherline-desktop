@@ -28,7 +28,7 @@ import {
     type StatsEntry, type SenderSnapshot, type ReceiverSnapshot,
 } from '../streamStatsHud';
 import type {
-    InboundTrackStats, OutboundTrackStats, QualityLimitation, WebrtcSample, WebrtcSummary,
+    InboundTrackStats, OutboundLayerStats, OutboundTrackStats, QualityLimitation, WebrtcSample, WebrtcSummary,
 } from './reportTypes';
 import { DIAGNOSTIC_LIMITS } from './reportTypes';
 
@@ -118,6 +118,52 @@ function layerCounts(entries: Map<string, StatsEntry>): { layers?: number; activ
     return layers && known ? { layers, active_layers: active } : {};
 }
 
+interface LayerSnap { at: number; bytes?: number; frames?: number; qpSum?: number; encoded?: number }
+
+/** Max encodings reported per sender (LiveKit publishes at most 3). */
+const MAX_LAYERS = 4;
+
+/**
+ * Per-encoding rows (smallest first) with deltas against the previous sample. `prev` is keyed by
+ * outbound-rtp id and is updated in place; ids that vanished are dropped.
+ */
+export function perLayerStats(entries: Map<string, StatsEntry>, prev: Map<string, LayerSnap>, at: number): OutboundLayerStats[] | undefined {
+    const rows: { area: number; row: OutboundLayerStats }[] = [];
+    const seen = new Set<string>();
+    for (const s of entries.values()) {
+        if (s.type !== 'outbound-rtp' || s.kind !== 'video') continue;
+        const id = String(s.id);
+        seen.add(id);
+        const snap: LayerSnap = { at, bytes: num(s.bytesSent), frames: num(s.framesSent), qpSum: num(s.qpSum), encoded: num(s.framesEncoded) };
+        const p = prev.get(id);
+        prev.set(id, snap);
+        const dt = p ? (at - p.at) / 1000 : 0;
+        const d = (a?: number, b?: number) => (a !== undefined && b !== undefined && a >= b ? a - b : undefined);
+        const dBytes = p && dt > 0 ? d(snap.bytes, p.bytes) : undefined;
+        const dFrames = p && dt > 0 ? d(snap.frames, p.frames) : undefined;
+        const dEnc = p ? d(snap.encoded, p.encoded) : undefined;
+        const dQp = p ? d(snap.qpSum, p.qpSum) : undefined;
+        const impl = typeof s.encoderImplementation === 'string' ? s.encoderImplementation : undefined;
+        const w = num(s.frameWidth);
+        const h = num(s.frameHeight);
+        rows.push({
+            area: (w ?? 0) * (h ?? 0),
+            row: prune({
+                width: r0(w), height: r0(h),
+                fps: dFrames !== undefined ? r1(dFrames / dt) : r1(num(s.framesPerSecond)),
+                kbps: dBytes !== undefined ? r0((dBytes * 8) / dt / 1000) : undefined,
+                qp: dQp !== undefined && dEnc ? r1(dQp / dEnc) : undefined,
+                active: typeof s.active === 'boolean' ? s.active : undefined,
+                hardware: typeof s.powerEfficientEncoder === 'boolean' ? s.powerEfficientEncoder
+                    : impl ? !/openh264|libvpx|libaom|software/i.test(impl) : undefined,
+            }),
+        });
+    }
+    for (const id of [...prev.keys()]) if (!seen.has(id)) prev.delete(id);
+    if (rows.length < 2) return undefined;
+    return rows.sort((a, b) => a.area - b.area).slice(0, MAX_LAYERS).map(r => r.row);
+}
+
 function topOutboundVideo(entries: Map<string, StatsEntry>): StatsEntry | undefined {
     let top: StatsEntry | undefined;
     for (const s of entries.values()) {
@@ -182,6 +228,7 @@ export class WebrtcRing {
     private prevReceiver = new WeakMap<object, ReceiverSnapshot | null>();
     private prevAudio = new WeakMap<object, AudioSnap>();
     private sentPrev = new WeakMap<object, { at: number; frames: number }>();
+    private prevLayers = new WeakMap<object, Map<string, LayerSnap>>();
     private readonly size: number;
 
     constructor(size: number = WEBRTC_RING_SIZE) {
@@ -202,6 +249,13 @@ export class WebrtcRing {
         this.prevReceiver = new WeakMap();
         this.prevAudio = new WeakMap();
         this.sentPrev = new WeakMap();
+        this.prevLayers = new WeakMap();
+    }
+
+    private newLayerMap(ref: object): Map<string, LayerSnap> {
+        const m = new Map<string, LayerSnap>();
+        this.prevLayers.set(ref, m);
+        return m;
     }
 
     /** The call ended: keep the buffer, stop accepting samples. */
@@ -277,6 +331,7 @@ export class WebrtcRing {
                         : num(t.maxBitrateBps) !== undefined ? r0(t.maxBitrateBps! / 1000) : undefined,
                     nack_count: r0(s.nacks), pli_count: r0(s.plis),
                     ...layerCounts(entries),
+                    per_layer: perLayerStats(entries, this.prevLayers.get(t.ref) ?? this.newLayerMap(t.ref), at),
                 };
                 outbound.push(prune(o));
             } else if (t.direction === 'outbound') {

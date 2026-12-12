@@ -35,11 +35,13 @@ describe('StatusLine', () => {
         expect(el.querySelector('svg[data-icon="watching"]')).not.toBeNull();
     });
 
-    it('a friend listening: unchanged ("Listening to", the note)', () => {
+    it('a friend listening: "Listening to <artist>", the note; the song is never on the line or its tooltip (owner, 2026-12-09)', () => {
         listeningStore.set(U, rec({ kind: 'listening', source: 'spotify', track: 'Teardrop', artist: 'Massive Attack', album: 'Mezzanine' }));
         act(() => root.render(h(StatusLine, { entry, userId: U })));
         const el = host.querySelector('[data-testid="status-line-listening"]')!;
-        expect(el.textContent).toBe('Listening to Teardrop');
+        expect(el.textContent).toBe('Listening to Massive Attack');
+        expect(el.getAttribute('title')).toBe('Listening to Massive Attack');
+        expect(host.innerHTML).not.toContain('Teardrop');
         expect(el.querySelector('svg[data-icon="watching"]')).toBeNull();
     });
 });

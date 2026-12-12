@@ -173,6 +173,7 @@ export const EncryptedAvatar: React.FC<EncryptedAvatarProps> = ({
             <img
                 ref={imgRef as React.RefObject<HTMLImageElement>}
                 src={avatarUrl}
+                decoding="async"
                 // Deliberately empty. A decorative avatar sits next to the
                 // name it belongs to in every caller, so the word "Avatar" adds
                 // nothing a screen reader wants — and when the image fails to

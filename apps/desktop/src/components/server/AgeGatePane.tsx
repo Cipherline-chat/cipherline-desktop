@@ -23,9 +23,12 @@ interface Props {
      *  message is shown (and the button offers a retry). */
     onConfirm: () => Promise<void>;
     onBack: () => void;
+    /** The account told us it is under 18 (`age_status: 'minor'` on /auth/me). There is nothing to confirm:
+     *  the pane explains and only offers "Go back". The API refuses the confirmation anyway. */
+    underAge?: boolean;
 }
 
-export const AgeGatePane: React.FC<Props> = ({ channelName, onConfirm, onBack }) => {
+export const AgeGatePane: React.FC<Props> = ({ channelName, onConfirm, onBack, underAge = false }) => {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -59,19 +62,26 @@ export const AgeGatePane: React.FC<Props> = ({ channelName, onConfirm, onBack })
                         {t('This channel is age-restricted')}</h2>
                     <p className="mt-1 mb-0 text-[12px] text-cl-faint truncate" title={`#${channelName}`}>#{channelName}</p>
                 </div>
+                {underAge ? (
+                <p className="m-0 text-[13px] leading-relaxed text-cl-muted" data-testid="age-gate-under-age">
+                    {t('This channel is only for adults, so it is not available on your account.')}</p>
+                ) : (
                 <p className="m-0 text-[13px] leading-relaxed text-cl-muted">
                     {t('You must be 18 or older to view it. We only remember that you confirmed, on your account, so this is asked once. Messages here stay hidden until you do.')}</p>
+                )}
                 {error && (
                     <div role="alert" className="w-full text-[12px] text-cl-flash-text rounded-lg border border-cl-flash/30 bg-cl-flash/10 px-3 py-2" data-testid="age-gate-error">
                         {error}
                     </div>
                 )}
                 <div className="flex flex-col sm:flex-row-reverse gap-2 w-full justify-center items-center pt-1">
+                    {!underAge && (
                     <span data-testid="age-gate-confirm">
                         <ClButton variant="primary" onClick={() => { void confirm(); }} loading={busy}>
                             {busy ? t('Saving…') : error ? t('Try again') : t('I\'m 18 or older, continue')}
                         </ClButton>
                     </span>
+                    )}
                     <span data-testid="age-gate-back">
                         <ClButton variant="ghost" onClick={onBack} disabled={busy} autoFocus>
                             {t('Go back')}</ClButton>

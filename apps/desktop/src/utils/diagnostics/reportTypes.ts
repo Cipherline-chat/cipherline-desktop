@@ -299,6 +299,25 @@ export interface OutboundTrackStats {
      */
     layers?: number;
     active_layers?: number;
+    /**
+     * Video with simulcast: one row per encoding, smallest first. What a viewer on that layer
+     * actually got: its size, frame rate, bitrate and average QP over the last interval
+     * (H.264: ~20-30 crisp, 35+ visibly blocky; a high QP at a low bitrate = the encoder is
+     * starving, not the network), whether it is active, and whether its encoder is hardware.
+     * Added 2026-12-11 for "my bitrate is junk" (report b6d20f13), which the aggregate could not
+     * tell from "the viewer was on the lighter copy". Numbers only.
+     */
+    per_layer?: OutboundLayerStats[];
+}
+
+export interface OutboundLayerStats {
+    width?: number;
+    height?: number;
+    fps?: number;
+    kbps?: number;
+    qp?: number;
+    active?: boolean;
+    hardware?: boolean | null;
 }
 
 export interface InboundTrackStats {

@@ -2,7 +2,8 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { readFileSync, writeFileSync, unlinkSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { escapeNonAsciiJs, isAscii } from './asciiJsSource';
+import { escapeNonAsciiJs, escapeRegexLiterals, isAscii } from './asciiJsSource';
+import { parseAst } from 'rollup/parseAst';
 import { RNNOISE_INLINE_WORKLET_SOURCE } from './rnnoiseInWorkletSource';
 import rnnoiseGlueRaw from '@shiguredo/rnnoise-wasm?raw';
 
@@ -111,4 +112,43 @@ describe('escaped RNNoise inline worklet source still evaluates as a real ES mod
         const Ctor = registered['rnnoise-inline-worklet'] as new () => unknown;
         expect(() => new Ctor()).not.toThrow();
     }, 60_000);
+});
+
+describe('escapeRegexLiterals (build step: keep chunks one-byte)', () => {
+    const fix = (code: string) => escapeRegexLiterals(code, parseAst(code));
+    // Same matches before and after, on inputs that exercise each escaped character.
+    const cases: Array<[string, string[]]> = [
+        ['/[\\s\u2010-\u2015\u2212\ufe58\uff0d-]+/g', ['a\u2014b', 'x\u2212y', 'plain', 'a-b c']],
+        ['/[\u1d00\u0299]/g', ['\u1d00\u0299 x', 'none']],
+        ['/^\ud83d\ude00+$/u', ['\ud83d\ude00\ud83d\ude00', 'x']],
+        ['/[\ud83d\ude00-\ud83d\ude4f]/u', ['\ud83d\ude03', 'a']],
+        ['/[\ud83d\ude00]/', ['\ud83d', '\ude00', 'a']],
+        ['/\u00e9t\u00e9/i', ['\u00c9T\u00c9', 'ete']],
+    ];
+    for (const [lit, inputs] of cases) {
+        it(`keeps ${lit} matching the same`, () => {
+            const src = JSON.parse(`"${lit.replace(/\\/g, '\\\\')}"`) as string; // the literal as real source text
+            // eslint-disable-next-line no-control-regex
+            expect(/[^\x00-\x7f]/.test(src)).toBe(true); // not vacuous: the source really holds the characters
+            const before = run(src) as RegExp;
+            const out = fix(`const r = ${src};`);
+            // eslint-disable-next-line no-control-regex
+            expect(/[^\x00-\xff]/.test(out)).toBe(false);
+            const after = run(out.slice('const r = '.length, -1)) as RegExp;
+            expect(after.flags).toBe(before.flags);
+            for (const raw of inputs) {
+                const input = JSON.parse(`"${raw}"`) as string;
+                expect(input.replace(after, '_')).toBe(input.replace(before, '_'));
+            }
+        });
+    }
+    it('leaves strings, templates and comments alone', () => {
+        const code = 'const a = "\u2014"; const b = `\u2014`; /* \u2014 */ const r = /\u2014/;';
+        const out = fix(code);
+        expect(out).toBe('const a = "\u2014"; const b = `\u2014`; /* \u2014 */ const r = /\\u2014/;');
+    });
+    it('keeps an identity escape verbatim (cannot be rewritten safely)', () => {
+        const code = 'const r = /\\\u00e9/;';
+        expect(fix(code)).toBe(code);
+    });
 });

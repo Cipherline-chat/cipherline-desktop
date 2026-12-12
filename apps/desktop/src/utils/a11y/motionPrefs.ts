@@ -128,11 +128,20 @@ export interface MotionSnapshot extends StoredMotionPrefs {
 /** The browser's own matchMedia, set once ours wraps it (before that, window.matchMedia IS the real one). */
 let realMatchMedia: ((q: string) => MediaQueryList) | null = null;
 
+// The OS query object, reused for the rest of the current task: `current()`
+// runs on every render of every motion-aware component, and each matchMedia()
+// call builds a new MediaQueryList, so one render pass made hundreds (a
+// visible part of a server switch, measured 2026-12-11). Dropped at the next
+// microtask, so a fresh one is asked for each time the app is idle again.
+let osMql: MediaQueryList | null | undefined;
 const osQuery = (): MediaQueryList | null => {
+    if (osMql !== undefined) return osMql;
     try {
         const mm = realMatchMedia ?? (typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia.bind(window) : null);
-        return mm ? mm('(prefers-reduced-motion: reduce)') : null;
-    } catch { return null; }
+        osMql = mm ? mm('(prefers-reduced-motion: reduce)') : null;
+    } catch { osMql = null; }
+    queueMicrotask(() => { osMql = undefined; });
+    return osMql;
 };
 /** Held so the OS 'change' listener's target is not garbage collected. */
 const osHold: MediaQueryList[] = [];

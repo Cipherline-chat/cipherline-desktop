@@ -25,7 +25,7 @@ import { Permissions, hasPermission } from '@cipherline/shared';
 
 export type ServerSettingsTab =
     | 'overview' | 'storage' | 'roles' | 'members' | 'invites' | 'audit' | 'emojis' | 'stickers' | 'moderation' | 'safety' | 'rules'
-    | 'welcome' | 'automations' | 'insights';
+    | 'welcome' | 'automations' | 'insights' | 'discovery';
 
 /**
  * Which tabs this permission set can act in.
@@ -94,6 +94,9 @@ export function serverSettingsTabVisibility(
             || has(Permissions.BAN_MEMBERS)
             || has(Permissions.MANAGE_MESSAGES),
         // (No "My activity" tab: every member's own counts, milestones and the leaderboard are the server menu's "Leaderboard" page, not a settings page. UX round 2026-12-02.)
+        // Discovery (listing the server in Discover). The owner applies; MANAGE_SERVER sees the page read-only, which is the
+        // API's own rule (DiscoveryService.requireViewer: viewer = owner or MANAGE_SERVER, writer = owner only).
+        discovery: all || has(Permissions.MANAGE_SERVER),
         emojis:   all || has(Permissions.MANAGE_EMOJIS),
         // Stickers share the emoji permission ("Manage emojis & stickers").
         stickers: all || has(Permissions.MANAGE_EMOJIS),

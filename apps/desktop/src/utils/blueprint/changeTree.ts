@@ -645,14 +645,19 @@ export function totalsLine(c: Counts): string {
 }
 
 /** The one-line warning above everything when something is deleted. Null when nothing is. */
-export function deletionSummary(d: Deletions): string | null {
+/** "2 categories and 5 channels": what a delete list holds, in words, so a count never says 7 above two rows.  */
+export function deletionLabel(d: Deletions): string | null {
     const parts: string[] = [];
     if (d.channels.length) parts.push(t('{count, plural, one {# channel} other {# channels}}', { count: d.channels.length }));
     if (d.categories.length) parts.push(t('{count, plural, one {# category} other {# categories}}', { count: d.categories.length }));
     if (d.roles.length) parts.push(t('{count, plural, one {# role} other {# roles}}', { count: d.roles.length }));
     if (d.other.length) parts.push(t('{count, plural, one {# other item} other {# other items}}', { count: d.other.length }));
     if (!parts.length) return null;
-    const what = parts.length > 1 ? t('{list} and {last}', { list: parts.slice(0, -1).join(', '), last: parts[parts.length - 1] }) : parts[0];
+    return parts.length > 1 ? t('{list} and {last}', { list: parts.slice(0, -1).join(', '), last: parts[parts.length - 1] }) : parts[0];
+}
+export function deletionSummary(d: Deletions): string | null {
+    const what = deletionLabel(d);
+    if (!what) return null;
     return d.channels.length
         ? t('This deletes {what}. Deleted channels lose all their messages, and this can’t be undone.', { what })
         : t('This deletes {what}, and this can’t be undone.', { what });

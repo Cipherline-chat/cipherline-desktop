@@ -22,15 +22,22 @@ afterEach(() => { act(() => root.unmount()); host.remove(); document.body.innerH
 const flush = async () => { await act(async () => { await new Promise(r => setTimeout(r, 0)); }); };
 const btn = (label: RegExp) => [...document.querySelectorAll('button')].find(b => label.test(b.textContent ?? '')) as HTMLButtonElement;
 
-async function mount(over: Partial<{ onConfirm: () => Promise<void>; onBack: () => void }> = {}) {
+async function mount(over: Partial<{ onConfirm: () => Promise<void>; onBack: () => void; underAge: boolean }> = {}) {
     const onConfirm = over.onConfirm ?? vi.fn(async () => undefined);
     const onBack = over.onBack ?? vi.fn();
-    await act(async () => { root.render(React.createElement(AgeGatePane, { channelName: 'spicy', onConfirm, onBack })); });
+    await act(async () => { root.render(React.createElement(AgeGatePane, { channelName: 'spicy', onConfirm, onBack, underAge: over.underAge })); });
     await flush();
     return { onConfirm, onBack };
 }
 
 describe('AgeGatePane', () => {
+    it('an account that said it is under 18 gets no confirm button, only Go back', async () => {
+        await mount({ underAge: true });
+        expect(document.querySelector('[data-testid="age-gate-under-age"]')).toBeTruthy();
+        expect(btn(/I'm 18 or older/)).toBeUndefined();
+        expect(btn(/Go back/)).toBeTruthy();
+    });
+
     it('says what it is, and shows nothing of the channel but its name', async () => {
         await mount();
         const t = document.body.textContent ?? '';

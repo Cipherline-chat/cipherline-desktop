@@ -37,15 +37,15 @@ import { MessageEmbed } from './embeds/MessageEmbed';
 import { SenderEmbed } from './embeds/SenderEmbed';
 import { senderEmbedsFor } from './embeds/senderEmbeds';
 import { ComposerEmbedPreviews } from './embeds/ComposerEmbedPreviews';
-import { useComposerEmbeds, awaitFinalPreview, SEND_DEADLINE_MS } from '../hooks/useComposerEmbeds';
+import { useComposerEmbeds, awaitFinalPreview, SEND_DEADLINE_MS, HELD_SEND_DEADLINE_MS } from '../hooks/useComposerEmbeds';
 import { runLateAttach, sentRowIn, type LateAttachJob } from '../utils/linkEmbeds/lateAttach';
 import { linkPreviewsEnabled } from '../hooks/usePrivacySettings';
 import { finalizeEmbeds, takeAndFinalize } from '../utils/linkEmbeds/prepare';
 import { createThumbUploader } from '../utils/linkEmbeds/uploadThumb';
 import { useExplicitView } from './explicit/ExplicitContext';
 import { ExplicitGuard } from './explicit/ExplicitMedia';
-import { blockedUploadMessage, gateBlockedUploads, sendIsBlocked } from '../utils/explicitBlur/uploadGate';
-import { explicitLabelField, explicitLabelForKey, explicitLabelForSend, warmSendClassifier } from '../utils/explicitBlur/sharedAssetGate';
+import { blockedUploadMessage, sendIsBlocked } from '../utils/explicitBlur/uploadGate';
+import { explicitLabelField, explicitLabelForKey, warmSendClassifier } from '../utils/explicitBlur/sharedAssetGate';
 import { sanitizeLinkEmbeds, type LinkEmbed } from '@cipherline/shared';
 import { EmbedPlaybackContext, PlaybackScope } from './embeds/embedPlayback';
 import { safeDisplayFilename } from '../utils/fileSafety';
@@ -87,7 +87,8 @@ import { messageRetentionMs, attachmentRetentionMs, UNSAVE_EXPIRY_MS, getEffecti
 import { isDeleteTargetAlreadyGone } from '../utils/deleteAlreadyGone';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
-import { noteMessageForRules, useComposerRules, useRulesState } from '../hooks/useServerRules';
+import { noteMessageForRules, useChannelRulesHold, useComposerRules, useRulesState } from '../hooks/useServerRules';
+import { HOLD_ACCEPT } from '../utils/rules/rulesCopy';
 import { useReceiverRules, ruleMentionsFromContent } from '../hooks/useReceiverRules';
 import { buildWireText } from '../utils/composerWireText';
 import { useRulesAcceptance } from '../hooks/useRulesAcceptance';
@@ -181,7 +182,7 @@ import { useUndeliveredSends } from '../hooks/useUndeliveredSends';
 import { UndeliveredIndicator } from './UndeliveredIndicator';
 import { recipientBundles, recipientBundleKey, type RecipientDevice } from '../utils/recipientBundles';
 import { clampFutureTimestamp, CONTROL_TYPES } from '../utils/retentionSweeper';
-import { GroupSettingsModal } from './GroupSettingsModal';
+import { GroupSettingsModal } from './lazyScreens';
 import FileViewer from './FileViewer';
 // The light wrapper — the picker itself (emoji-mart + dataset) loads on demand.
 import EmojiPickerPopover from './emojiPickerLazy';
@@ -318,6 +319,9 @@ import { useMessageColumnWidth } from './messageCard/messageColumn';
 import { useMessageStylesMode, useCardStyleLibrary, isShownPlain, setShownPlain, useShownPlainVersion } from '../hooks/useCardStylePrefs';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 import { buildAttachmentInitiateBody } from '../utils/attachmentInitiate';
+import { UploadProgressOverlay } from './UploadProgressOverlay';
+import { isLocalAttachmentId, pendingGifContent, pendingGifUploads, uploadGif } from '../utils/gifSend';
+import { setUploadProgress as setRowUploadProgress, clearUploadProgress, uploadProgressOf, uploadHoldsLane, useUploadProgressVersion, runUploadInTurn } from '../utils/attachmentSend';
 import { writeToClipboard } from '../utils/clipboard';
 import { copyImageWithToast, copyImageSourceFor, embedImageUrlOf } from '../utils/copyImage';
 import {
@@ -353,6 +357,9 @@ const NO_ROLE_SECONDARY: Record<string, string> = Object.freeze({}) as Record<st
 /** Files larger than this threshold use chunk-based IPC encryption instead of
  *  in-renderer WebCrypto when no disk path is available. */
 const LARGE_FILE_THRESHOLD = 1.5 * 1024 * 1024 * 1024; // 1.5 GB
+/** An instant attachment's upload runs inside its chat's send lane, so neither step may hang forever. */
+const ATTACHMENT_INITIATE_TIMEOUT_MS = 20_000;
+const ATTACHMENT_STALL_TIMEOUT_MS = 60_000;
 const CHUNK_ENCRYPT_SIZE   = 16  * 1024 * 1024;          // 16 MB per round-trip
 
 /**
@@ -1768,9 +1775,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     // ── Composer touches (docs/personality.md → "Composer touches (2026-10-20)") ──
     // Big-room @everyone / @here waits for this dialog; the draft stays put.
     const [everyoneAsk, setEveryoneAsk] = useState<{ kind: 'everyone' | 'here'; count: number } | null>(null);
-    // Server-asked explicit-image blur: the sender's pre-check (see handleSendAll). `explicitView` says whether THIS channel is covered.
+    // Server-asked explicit-image blur: the sender's check (see sendAttachmentInstant). `explicitView` says whether THIS channel is covered.
     const explicitView = useExplicitView();
-    const explicitGateBusy = useRef(false);
     // Row key (`c:<client_msg_id>`, utils/messageEntrance.ts) of the one own
     // message that lands with an impact. Consumed when its entrance finishes.
     const [impactSlot] = useState(createImpactSlot);
@@ -1988,11 +1994,11 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     // mid-upload, and the streak count would have broken that guarantee.
     const [uploadLabels, setUploadLabels] = useState<Record<string, string>>({});
     const uploadStreak = useRef(0);
-    /** Called at each upload's pct-0 seed, in both the DM and channel paths. */
-    const beginUploadLabel = (name: string) => {
+    /** Called once per instant attachment send; the row's "encrypting" line, keyed by its client_msg_id. */
+    const beginUploadLabel = (key: string, name: string) => {
         const label = uploadLabel(name, uploadStreak.current);
         uploadStreak.current++;
-        setUploadLabels(prev => ({ ...prev, [name]: label }));
+        setUploadLabels(prev => ({ ...prev, [key]: label }));
     };
 
     // ── Rate limiter: max 5 messages per 5 s (sliding window) ────────────────
@@ -2254,7 +2260,6 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         // switch would quip about files the user sent somewhere else.
         uploadStreak.current = 0;
     }, [entrance, activeChat?.id, activeChannel?.channel_id]);
-    const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({}); // filename → 0-100
 
     // Blob-URL cache for staged-file preview thumbnails.
     // Keyed by File object identity so the same URL is returned on every re-render
@@ -2631,15 +2636,42 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [composerReplaced]);
+    // (Hoisted above the send gates: the rules hold below needs this member's roles for staff exemptions.)
+    const mentionView = useMentionRoster(activeChannel?.server_id, user?.user_id);
+    // Server rules that cannot run here yet (a custom list waiting for its key, or a rule this app is too old for) hold EVERY way of
+    // posting in the channel, not just the text box: stickers, GIFs, files, voice notes and reactions never went through the text check,
+    // so they used to slip past "Getting this server's rules…" (owner report 2026-12-11).
+    const rulesHold = useChannelRulesHold(rulesServerId, activeChannel?.channel_id ?? null, user?.user_id ?? null, mentionView.myRoleIds, isServerChannel && !!activeChannel);
+    /**
+     * Why NOTHING may be posted or reacted in this channel right now, or null. Covers the accept-the-rules gate (the server refuses
+     * posts, edits and reactions until accepted), a rules hold, and every state that replaces the message box (timeout, hold, lockdown...).
+     * Read by every non-text send path as a backstop, through a ref so an async path sees the current value.
+     */
+    const postBlockReason: string | null = !isServerChannel ? null
+        : rulesAccept.needsAccept ? i18n.tDynamic(HOLD_ACCEPT)
+        : rulesHold.text ? rulesHold.text
+        : composerReplaced ? i18n.t('You can’t post in this channel right now.')
+        : null;
+    const postBlockRef = useRef<string | null>(null);
+    postBlockRef.current = postBlockReason;
+    /** Backstop for a send path: true (and a toast) when the post must not go. */
+    const refusePost = (what: 'post' | 'react' = 'post'): boolean => {
+        const why = postBlockRef.current;
+        if (!why) return false;
+        toast.push({ kind: 'info', title: what === 'react' ? i18n.t('Can’t react here yet') : i18n.t('Not sent'), message: why });
+        return true;
+    };
     /** User can post text messages in this channel. */
     const canSend        = (!isServerChannel || channelPermissions === undefined
                            || !!(channelPermissions & Permissions.SEND_MESSAGES)) && !keyMissing && !rulesAccept.needsAccept && !composerReplaced;
     /** User can attach files / GIFs in this channel. */
-    const canAttach      = !isServerChannel || channelPermissions === undefined
-                           || !!(channelPermissions & Permissions.ATTACH_FILES);
+    const canAttach      = (!isServerChannel || channelPermissions === undefined
+                           || !!(channelPermissions & Permissions.ATTACH_FILES)) && !postBlockReason;
     /** User can add emoji reactions in this channel. */
-    const canReactServer = !isServerChannel || channelPermissions === undefined
-                           || !!(channelPermissions & Permissions.ADD_REACTIONS);
+    const canReactServer = (!isServerChannel || channelPermissions === undefined
+                           || !!(channelPermissions & Permissions.ADD_REACTIONS))
+                           // Rules not accepted / rules held: no reactions. A timeout or hold keeps its own aria-disabled buttons (modPause).
+                           && !(isServerChannel && (rulesAccept.needsAccept || !!rulesHold.text));
     /** User can delete others' messages and server-save messages in this channel.
      *  Defaults false (strict) when channelPermissions hasn't loaded — this is a
      *  privilege bit, not a basic right, so we don't show the controls speculatively. */
@@ -2847,7 +2879,6 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     // someone joined / left / was banned or a role changed while the server was
     // open, so the picker (and the @name -> wire-token map) missed them until
     // the server was closed and reopened.
-    const mentionView = useMentionRoster(activeChannel?.server_id, user?.user_id);
     const mentionMembers = mentionView.members;
     /** Who can see the open server channel (the member sidebar's filter): the
      *  @everyone / @here confirm counts only them, never the whole server. */
@@ -4019,6 +4050,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                     queueObjectUrl(msgId, cachedUrl);
                     return;
                 }
+                if (isLocalAttachmentId(content.attachment_id)) return; // not uploaded yet: nothing to fetch
                 const isLarge = content.byte_size >= LARGE_FILE_BYTES;
                 if (isLarge) {
                     const seenBefore = getSeenSet().has(content.attachment_id);
@@ -4549,7 +4581,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         // Permission gate — server enforces too (P8a), but blocking client-side
         // gives a clean toast instead of a 403 mid-upload.
         if (!canAttach) {
-            toast.push({
+            toast.push(postBlockRef.current ? { kind: 'info', title: i18n.t('Not sent'), message: postBlockRef.current } : {
                 kind: 'warning',
                 title: i18n.t('No permission'),
                 message: i18n.t('You don\'t have permission to attach files in this channel.'),
@@ -4606,7 +4638,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         const raw = Array.from(e.clipboardData.files);
         if (raw.length > 0) {
             if (!canAttach) {
-                toast.push({
+                toast.push(postBlockRef.current ? { kind: 'info', title: i18n.t('Not sent'), message: postBlockRef.current } : {
                     kind: 'warning',
                     title: i18n.t('No permission'),
                     message: i18n.t('You don\'t have permission to attach files in this channel.'),
@@ -4638,12 +4670,15 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
 
     /**
      * After a text paste went in (as literal text): offer to format it —
+     * a web page / Word / Excel paste with its formatting or as a table,
      * Markdown from elsewhere (ChatGPT, GitHub…) or our own syntax shown
      * formatted, or code as a code block (utils/formatting/composerPaste).
      * Only when the whole paste went in: a cut paste is not that text any more.
      */
-    const handlePasted = (start: number, inserted: string, original: string) => {
-        const offer = inserted === original.replace(/\r\n?/g, '\n') ? composerPastePrompt(original) : null;
+    const handlePasted = (start: number, inserted: string, original: string, html: string | null) => {
+        let offer = inserted === original.replace(/\r\n?/g, '\n') ? composerPastePrompt(original, html) : null;
+        // The formatted version must still fit the message cap (it can be longer than the plain paste).
+        if (offer && offer.kind !== 'code' && inputText.length - inserted.length + offer.wire.length > MAX_TEXT_MESSAGE_LENGTH) offer = null;
         if (offer) setMdPaste({ start, inserted, source: original, offer, landed: true });
         else setMdPaste(null);
     };
@@ -4667,12 +4702,19 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         }
     };
 
-    /** `extra.voice`: a voice note's duration + waveform, carried inside the encrypted content (packages/shared/voice-note.ts). */
-    const uploadFile = async (file: File, devices: { device_id: string; spk_pub_b64: string }[], extra?: { voice?: VoiceNoteMeta }): Promise<void> => {
-        // Show "Encrypting…" state immediately (progress = 0).
-        setUploadProgress(prev => ({ ...prev, [file.name]: 0 }));
-        beginUploadLabel(file.name);
-
+    /**
+     * Encrypt one file and upload the ciphertext; resolves what its message
+     * needs (the attachment id and the file key). Nothing is posted here: the
+     * message itself goes through the delivery lane (sendAttachmentInstant).
+     * `onPct`: 0 = encrypting, 1-45 encrypt progress (when the main process
+     * reports it), then the upload up to 100.
+     */
+    const encryptAndUploadFile = async (
+        file: File,
+        target: { channelId: string } | { conversationId: string },
+        onPct: (pct: number) => void,
+    ): Promise<{ attachmentId: string; keyB64: string; ivB64: string }> => {
+        onPct(0);
         let keyB64: string;
         let ivB64: string;
         let encryptedSize: number;
@@ -4684,7 +4726,6 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         // webUtils.getPathForFile returns '' for in-memory / clipboard files.
         let filePath = '';
         try { filePath = window.electronAPI?.getPathForFile?.(file) ?? ''; } catch { /* ignore */ }
-        console.log('[Upload/DM] file:', file.name, 'size:', file.size, 'path:', filePath || '(none — using WebCrypto)');
 
         // Track whether we got live encryption-progress events so the upload bar
         // can continue from 46 % instead of jumping from 0.
@@ -4695,12 +4736,10 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             // file.arrayBuffer() / file.slice().arrayBuffer() both go through Chromium's
             // sandboxed Blob reader which throws NotReadableError above ~2 GB.
             // Node.js reads directly via the OS and has no such limit.
-            let unsubEncrypt: (() => void) | null = null;
-            unsubEncrypt = window.electronAPI!.onEncryptProgress(({ encrypted, total }) => {
+            const unsubEncrypt = window.electronAPI!.onEncryptProgress(({ encrypted, total }) => {
                 encryptProgressReceived = true;
                 // Map encryption progress to 1–45 % (> 0 switches the UI to show the bar).
-                const pct = Math.max(1, Math.round((encrypted / total) * 45));
-                setUploadProgress(prev => prev[file.name] === pct ? prev : { ...prev, [file.name]: pct });
+                onPct(Math.max(1, Math.round((encrypted / total) * 45)));
             });
             try {
                 const enc = await window.electronAPI!.encryptFileToTemp(filePath);
@@ -4718,8 +4757,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             // of file size. Returns a temp path, so the upload uses streamUpload.
             const enc = await chunkEncryptFile(file, (encrypted, total) => {
                 encryptProgressReceived = true;
-                const pct = Math.max(1, Math.round((encrypted / total) * 45));
-                setUploadProgress(prev => prev[file.name] === pct ? prev : { ...prev, [file.name]: pct });
+                onPct(Math.max(1, Math.round((encrypted / total) * 45)));
             });
             keyB64        = enc.keyB64;
             ivB64         = enc.ivB64;
@@ -4744,21 +4782,19 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                 ? Math.round(46 + fraction * 54)
                 : Math.max(1, Math.round(fraction * 100));
 
-        const initRes = await axios.post(`${API_BASE}/attachments/initiate`, buildAttachmentInitiateBody({
-            conversationId: activeChat.id,
-            sizeBytes: encryptedSize,
-            mimeType: file.type || 'application/octet-stream',
-        }), { headers: { Authorization: `Bearer ${token}` } });
-
         try {
+            // channel_id tells the service this is a server-channel attachment (it
+            // verifies membership and stores it under channels/<channelId>/<id>).
+            const initRes = await axios.post(`${API_BASE}/attachments/initiate`, buildAttachmentInitiateBody({
+                ...target,
+                sizeBytes: encryptedSize,
+                mimeType: file.type || 'application/octet-stream',
+            }), { headers: { Authorization: `Bearer ${token}` }, timeout: ATTACHMENT_INITIATE_TIMEOUT_MS });
+
             if (tempPath) {
                 // Stream the encrypted temp file through the main process.
                 // The ciphertext never enters the V8 heap.
-                let unsubProgress: (() => void) | null = null;
-                unsubProgress = window.electronAPI!.onUploadProgress(({ uploaded, total }) => {
-                    const pct = uploadPct(uploaded / total);
-                    setUploadProgress(prev => prev[file.name] === pct ? prev : { ...prev, [file.name]: pct });
-                });
+                const unsubProgress = window.electronAPI!.onUploadProgress(({ uploaded, total }) => onPct(uploadPct(uploaded / total)));
                 try {
                     await window.electronAPI!.streamUpload({
                         url: initRes.data.upload_url,
@@ -4766,10 +4802,6 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         contentType: file.type || 'application/octet-stream',
                         size: encryptedSize,
                     });
-                    setUploadProgress(prev => ({ ...prev, [file.name]: 100 }));
-                } catch (err) {
-                    setUploadProgress(prev => { const n = { ...prev }; delete n[file.name]; return n; });
-                    throw err;
                 } finally {
                     unsubProgress?.();
                 }
@@ -4778,266 +4810,36 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                     const xhr = new XMLHttpRequest();
                     xhr.open('PUT', initRes.data.upload_url);
                     xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+                    // A stalled upload holds this chat's send lane: give up once it
+                    // has made no progress for a while (Retry starts it again).
+                    let stall: ReturnType<typeof setTimeout> | null = null;
+                    const armStall = () => {
+                        if (stall) clearTimeout(stall);
+                        stall = setTimeout(() => xhr.abort(), ATTACHMENT_STALL_TIMEOUT_MS);
+                    };
+                    const done = () => { if (stall) clearTimeout(stall); };
                     xhr.upload.onprogress = (e) => {
-                        if (!e.lengthComputable) return;
-                        const pct = uploadPct(e.loaded / e.total);
-                        setUploadProgress(prev => prev[file.name] === pct ? prev : { ...prev, [file.name]: pct });
+                        armStall();
+                        if (e.lengthComputable) onPct(uploadPct(e.loaded / e.total));
                     };
                     xhr.onload = () => {
-                        if (xhr.status < 400) {
-                            setUploadProgress(prev => ({ ...prev, [file.name]: 100 }));
-                            resolve();
-                        } else {
-                            setUploadProgress(prev => { const n = { ...prev }; delete n[file.name]; return n; });
-                            reject(new Error(`Upload failed: HTTP ${xhr.status}`));
-                        }
+                        done();
+                        if (xhr.status < 400) resolve();
+                        else reject(new Error(`Upload failed: HTTP ${xhr.status}`));
                     };
-                    xhr.onerror = () => {
-                        setUploadProgress(prev => { const n = { ...prev }; delete n[file.name]; return n; });
-                        reject(new Error('Upload network error'));
-                    };
+                    xhr.onerror = () => { done(); reject(new Error('Upload network error')); };
+                    xhr.onabort = () => { done(); reject(new Error('Upload stalled')); };
+                    armStall();
                     xhr.send(encryptedBlob!);
                 });
             }
+            onPct(100);
+            return { attachmentId: initRes.data.attachment_id, keyB64, ivB64 };
         } finally {
             if (tempPath) {
                 try { await window.electronAPI!.deleteFile(tempPath); } catch { /* best-effort */ }
             }
         }
-        const safeUUID = crypto.randomUUID();
-        // Message franking: the plaintext file's SHA-256 rides in the (encrypted) content
-        // so a reported copy of the file can be checked against what was sent. Skipped
-        // for very large files (the message is then reportable as unverified only).
-        const fileSha256 = await hashFileForCommitment(file);
-        const labelField = await explicitLabelField(file);
-        const content: ClientContent = {
-            client_msg_id: safeUUID,
-            type: 'attachment',
-            attachment_id: initRes.data.attachment_id,
-            filename: file.name,
-            byte_size: file.size,
-            mime: file.type || 'application/octet-stream',
-            file_key_b64: keyB64,
-            file_nonce_b64: ivB64,
-            enc_alg: 'aes256gcm',
-            chunk_size: 0,
-            ...(fileSha256 ? { content_sha256_b64: fileSha256 } : {}),
-            ...labelField,
-            ...(extra?.voice ? { voice: extra.voice } : {}),
-        };
-        // Message franking (utils/franking.ts): seal kf inside the payload, send c beside it.
-        const franked = await frankForSend(JSON.stringify(content), { contextKind: 'dm', contextId: activeChat.id, senderUserId: user?.user_id, senderDeviceId: deviceId });
-        // RC-2: address exactly the devices that got wrapped.
-        const { ciphertext_b64, recipient_device_ids } = await encryptAndAddress(franked.contentJson, user!.user_id, devices, deviceId ?? undefined, activeChat.id);
-
-        const sendRes = await axios.post(`${API_BASE}/messages/send`, {
-            conversation_id: activeChat.id,
-            recipient_device_ids,
-            envelope_type: 'signal_chat',
-            ciphertext_b64,
-            sent_at_client: new Date().toISOString()
-        }, { headers: { Authorization: `Bearer ${token}`, 'x-device-id': deviceId, ...frankingHeaders(franked) } });
-        // The server's timestamp: this row's position and time, as everyone else sees it.
-        const serverTs = typeof sendRes.data?.received_at_server === 'string' ? sendRes.data.received_at_server as string : undefined;
-        const partialNotice = backlogPartialNotice(sendRes.data);
-        if (partialNotice) toast.push({ kind: 'info', ...partialNotice });
-
-        // The sender shows their own file straight from the picked File (no
-        // re-download, no decrypt) — registered in the shared cache so a later
-        // visit to this chat paints it instantly too.
-        adoptAttachmentUrl(content.client_msg_id!, initRes.data.attachment_id, putDecryptedMediaBlob(initRes.data.attachment_id, file));
-        onMessageSent({
-            id: content.client_msg_id!,
-            content,
-            sender_device_id: deviceId,
-            timestamp: serverTs ? clampFutureTimestamp(serverTs) : new Date().toISOString(),
-            ...(serverTs ? { server_ts: serverTs } : {}),
-            conversation_id: activeChat.id
-        });
-    };
-
-    const uploadFileToChannel = async (file: File, channelId: string, extra?: { voice?: VoiceNoteMeta }): Promise<void> => {
-        // Show "Encrypting…" state immediately (progress = 0).
-        setUploadProgress(prev => ({ ...prev, [file.name]: 0 }));
-        beginUploadLabel(file.name);
-
-        // ── Step 1: Encrypt ──────────────────────────────────────────────────
-        let keyB64: string;
-        let ivB64: string;
-        let encryptedSize: number;
-        let encryptedBlob: Blob | null = null;
-        let tempPath: string | null = null;
-
-        let filePath = '';
-        try { filePath = window.electronAPI?.getPathForFile?.(file) ?? ''; } catch { /* ignore */ }
-        console.log('[Upload/Ch] file:', file.name, 'size:', file.size, 'path:', filePath || '(none — using WebCrypto)');
-
-        let encryptProgressReceived = false;
-
-        if (filePath) {
-            // PRIMARY: Node.js fs stream — see uploadFile for full explanation.
-            let unsubEncrypt: (() => void) | null = null;
-            unsubEncrypt = window.electronAPI!.onEncryptProgress(({ encrypted, total }) => {
-                encryptProgressReceived = true;
-                const pct = Math.max(1, Math.round((encrypted / total) * 45));
-                setUploadProgress(prev => prev[file.name] === pct ? prev : { ...prev, [file.name]: pct });
-            });
-            try {
-                const enc = await window.electronAPI!.encryptFileToTemp(filePath);
-                keyB64        = enc.keyB64;
-                ivB64         = enc.ivB64;
-                encryptedSize = enc.encryptedSize;
-                tempPath      = enc.tempPath;
-            } finally {
-                unsubEncrypt?.();
-            }
-        } else if (file.size > LARGE_FILE_THRESHOLD) {
-            // SECONDARY: chunk-based IPC encryption — same as uploadFile above.
-            const enc = await chunkEncryptFile(file, (encrypted, total) => {
-                encryptProgressReceived = true;
-                const pct = Math.max(1, Math.round((encrypted / total) * 45));
-                setUploadProgress(prev => prev[file.name] === pct ? prev : { ...prev, [file.name]: pct });
-            });
-            keyB64        = enc.keyB64;
-            ivB64         = enc.ivB64;
-            encryptedSize = enc.encryptedSize;
-            tempPath      = enc.tempPath;
-        } else {
-            // FALLBACK: in-renderer WebCrypto via file.arrayBuffer().
-            // Works for File objects up to ~1.5 GB on 64-bit.
-            const key = await generateAesGcmKey();
-            const enc = await encryptBlob(file, key);
-            encryptedBlob = enc.encryptedBlob;
-            ivB64         = enc.ivB64;
-            keyB64        = await exportKeyToBase64(key);
-            encryptedSize = encryptedBlob.size;
-        }
-
-        const uploadPct = (fraction: number) =>
-            encryptProgressReceived
-                ? Math.round(46 + fraction * 54)
-                : Math.max(1, Math.round(fraction * 100));
-
-        // ── Step 2: Initiate S3 upload slot ──────────────────────────────────
-        // channel_id tells the service this is a server-channel attachment (not
-        // an avatar), so it verifies server membership and stores the file under
-        // channels/<channelId>/<id>.
-        const initRes = await axios.post(`${API_BASE}/attachments/initiate`, buildAttachmentInitiateBody({
-            channelId,
-            sizeBytes: encryptedSize,
-            mimeType: file.type || 'application/octet-stream',
-        }), { headers: { Authorization: `Bearer ${token}` } });
-
-        // ── Step 3: Upload to the presigned PUT URL ───────────────────────────
-        try {
-            if (tempPath) {
-                // Stream the encrypted temp file through the main process.
-                // The ciphertext never enters the V8 heap.
-                let unsubProgress: (() => void) | null = null;
-                unsubProgress = window.electronAPI!.onUploadProgress(({ uploaded, total }) => {
-                    const pct = uploadPct(uploaded / total);
-                    setUploadProgress(prev => prev[file.name] === pct ? prev : { ...prev, [file.name]: pct });
-                });
-                try {
-                    await window.electronAPI!.streamUpload({
-                        url: initRes.data.upload_url,
-                        filePath: tempPath,
-                        contentType: file.type || 'application/octet-stream',
-                        size: encryptedSize,
-                    });
-                    // Keep bar at 100% while the message-envelope post is in-flight.
-                    setUploadProgress(prev => ({ ...prev, [file.name]: 100 }));
-                } catch (err) {
-                    setUploadProgress(prev => { const n = { ...prev }; delete n[file.name]; return n; });
-                    throw err;
-                } finally {
-                    unsubProgress?.();
-                }
-            } else {
-                // Standard XHR upload for in-memory files.
-                await new Promise<void>((resolve, reject) => {
-                    const xhr = new XMLHttpRequest();
-                    xhr.open('PUT', initRes.data.upload_url);
-                    xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
-                    xhr.upload.onprogress = (e) => {
-                        if (!e.lengthComputable) return;
-                        const pct = uploadPct(e.loaded / e.total);
-                        setUploadProgress(prev => prev[file.name] === pct ? prev : { ...prev, [file.name]: pct });
-                    };
-                    xhr.onload = () => {
-                        if (xhr.status < 400) {
-                            // Keep bar at 100% while the message-envelope post is in-flight.
-                            setUploadProgress(prev => ({ ...prev, [file.name]: 100 }));
-                            resolve();
-                        } else {
-                            setUploadProgress(prev => { const n = { ...prev }; delete n[file.name]; return n; });
-                            reject(new Error(`Upload failed: HTTP ${xhr.status}`));
-                        }
-                    };
-                    xhr.onerror = () => {
-                        setUploadProgress(prev => { const n = { ...prev }; delete n[file.name]; return n; });
-                        reject(new Error('Upload network error'));
-                    };
-                    xhr.send(encryptedBlob!);
-                });
-            }
-        } finally {
-            // Always clean up the encrypted temp file.
-            if (tempPath) {
-                try { await window.electronAPI!.deleteFile(tempPath); } catch { /* best-effort */ }
-            }
-        }
-
-        // ── Steps 4–7: Build and post the channel message ────────────────────
-        const safeUUID = crypto.randomUUID();
-        // Message franking: the plaintext file's SHA-256 (see the DM upload above).
-        const fileSha256 = await hashFileForCommitment(file);
-        const labelField = await explicitLabelField(file);
-        const contentJson = JSON.stringify({
-            client_msg_id: safeUUID,
-            type: 'attachment',
-            attachment_id: initRes.data.attachment_id,
-            filename: file.name,
-            byte_size: file.size,
-            mime: file.type || 'application/octet-stream',
-            file_key_b64: keyB64,
-            file_nonce_b64: ivB64,
-            enc_alg: 'aes256gcm',
-            chunk_size: 0,
-            ...(fileSha256 ? { content_sha256_b64: fileSha256 } : {}),
-            ...labelField,
-            ...(extra?.voice ? { voice: extra.voice } : {}),
-        });
-        const franked = await frankForSend(contentJson, { contextKind: 'channel', contextId: channelId, senderUserId: user?.user_id, senderDeviceId: deviceId });
-
-        const { epoch, nonce_b64, ciphertext_b64: channelCt, signature_b64 } =
-            await window.electronAPI!.encryptChannelMessage(franked.contentJson, channelId, { user_id: user?.user_id, device_id: deviceId });
-
-        const resp = await axios.post(apiUrl`/channels/${channelId}/messages`, {
-            sender_device_id: deviceId,
-            epoch,
-            nonce_b64,
-            ciphertext_b64: channelCt,
-            signature_b64,
-        }, { headers: { Authorization: `Bearer ${token}`, 'x-device-id': deviceId, ...frankingHeaders(franked) } });
-
-        const content = JSON.parse(contentJson);
-        // Key objectUrls by the SAME id that will become msg.id in the channel
-        // message list (the server-assigned UUID). Using safeUUID here caused the
-        // auto-decrypt effect to miss the local blob URL (it looks up objectUrls[msg.id])
-        // and attempt to re-download and re-decrypt the file that was just uploaded,
-        // triggering a "Couldn't decrypt" error card for the sender.
-        const serverMsgId = resp.data.id ?? safeUUID;
-        adoptAttachmentUrl(serverMsgId, initRes.data.attachment_id, putDecryptedMediaBlob(initRes.data.attachment_id, file));
-        onChannelMessageSent?.({
-            id: serverMsgId,
-            content,
-            sender_device_id: deviceId,
-            sender_user_id: resp.data.sender_user_id ?? null,
-            // The server's time, so it sorts where everyone else sees it.
-            timestamp: resp.data?.created_at ? clampFutureTimestamp(String(resp.data.created_at)) : new Date().toISOString(),
-            conversation_id: channelId,
-        });
     };
 
     /** Resolves true when the action reached the server, false when it did not (callers that follow up on a delete need to know). */
@@ -5106,6 +4908,9 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         // POST to /channels/:id/messages. Server validates action perms
         // (delete-others requires MANAGE_MESSAGES, edit must be self).
         if (activeChannel) {
+            // Backstop for every channel post that is not a delete (a GIF, a poll, a reaction, an edit...): the rules gate / hold refuses
+            // here too, so a path that forgot its own check cannot post. The caller's failure UI shows the reason.
+            if (content.type !== 'delete' && postBlockRef.current) throw new Error(postBlockRef.current);
             const channelId = activeChannel.channel_id;
             const franked = await frankForSend(await serializeForSend(content, personalEmojis().store), { contextKind: 'channel', contextId: channelId, senderUserId: user?.user_id, senderDeviceId: deviceId });
             const { epoch, nonce_b64, ciphertext_b64, signature_b64 } =
@@ -5204,24 +5009,155 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         serverBlocks: explicitView.serverBlocksExplicit?.(activeChannel.server_id, activeChannel.channel_id) ?? false,
     });
 
+    /** Put a GIF or sticker in the feed now, marked 'sending'; the caller then hands it to enqueueDelivery. */
+    const showSendingRow = (content: ClientContent) => {
+        const row = { id: content.client_msg_id!, content, sender_device_id: deviceId, timestamp: new Date().toISOString(), send_state: 'sending' as const };
+        if (activeChannel) onChannelMessageSent?.({ ...row, sender_user_id: user?.user_id ?? null, conversation_id: activeChannel.channel_id });
+        else onMessageSent({ ...row, conversation_id: activeChat.id });
+        sendTimestamps.current.push(Date.now()); // the composer's rate limiter counts it NOW, like an instant text send
+        requestAnimationFrame(() => revealNewMessage());
+    };
+
+    // INSTANT, like a sticker: the GIF is in the feed the moment it is picked. The sender-side explicit label (which can take seconds on a
+    // first send), the encryption and the POST run behind it. All of that used to be awaited with nothing on screen.
     const handleSendKlipyGif = async (ref: KlipyGifRef) => {
+        if (activeChannel && refusePost()) return;
         const clean = parseKlipyGifRef(ref);
         if (!clean) throw new Error('That GIF could not be sent.');
-        // The sender's device labels the GIF once, before it goes out (D3a); receivers never classify. KLIPY media is already loaded by this
-        // client for the picker, so this reads the same rendition. A load that fails sends no label.
-        const label = await explicitLabelForKey(`klipy:${clean.slug}`, async () => (await fetch(clean.media.url)).blob());
-        if (label === 'explicit' && explicitSendBlocked()) {
-            toast.push({ kind: 'warning', title: i18n.t('Not sent'), message: blockedUploadMessage(['That GIF']) });
-            return;
-        }
+        if (!bundleReady) throw new Error('Your encryption keys are still syncing. Try again in a moment.');
         const content: ClientContent = {
+            client_msg_id: crypto.randomUUID(),
             type: 'klipy_gif',
             slug: clean.slug,
             media: clean.media,
             ...(clean.title ? { title: clean.title } : {}),
-            ...(label ? { explicit: label } : {}),
         };
-        await sendClientContent(content);
+        // The sender's device labels the GIF once, before it goes out (D3a); receivers never classify. KLIPY media is already loaded by this
+        // client for the picker, so this reads the same rendition. A load that fails sends no label.
+        const finalize = async (): Promise<ClientContent | null> => {
+            const label = await explicitLabelForKey(`klipy:${clean.slug}`, async () => (await fetch(clean.media.url)).blob());
+            if (label === 'explicit' && explicitSendBlocked()) {
+                toast.push({ kind: 'warning', title: i18n.t('Not sent'), message: blockedUploadMessage(['That GIF']) });
+                return null;
+            }
+            return label ? { ...content, explicit: label } as ClientContent : content;
+        };
+        showSendingRow(content);
+        enqueueDelivery(activeChannel
+            ? { kind: 'channel', conversationId: activeChannel.channel_id, serverId: activeChannel.server_id, content, finalize }
+            : { kind: 'dm', conversationId: activeChat.id, content, finalize });
+    };
+
+    /**
+     * Send a GIF from the device library (utils/gifSend.ts). Instant too: the row is drawn from the bytes in hand under a placeholder
+     * attachment id, and the encrypt + upload run inside the delivery job.
+     */
+    const handleSendLibraryGif = async (file: File) => {
+        if (!bundleReady) throw new Error('Your encryption keys are still syncing. Try again in a moment.');
+        if (!token) throw new Error('Not signed in');
+        const content = pendingGifContent(crypto.randomUUID(), file);
+        const clientMsgId = content.client_msg_id!;
+        const target = activeChannel ? { channelId: activeChannel.channel_id } : { conversationId: activeChat.id };
+        const localId = (content as { attachment_id: string }).attachment_id;
+        adoptAttachmentUrl(clientMsgId, localId, putDecryptedMediaBlob(localId, file));
+        let sentAttachmentId: string | null = null;
+        const refused = () => {
+            toast.push({ kind: 'warning', title: i18n.t('Not sent'), message: blockedUploadMessage(['That GIF']) });
+            pendingGifUploads.delete(clientMsgId);
+            return null;
+        };
+        const finalize = async (): Promise<ClientContent | null> => {
+            const labelP = explicitLabelField(file);
+            // A Block server refuses before the bytes leave this device; elsewhere the label and the upload run together.
+            if (explicitSendBlocked() && (await labelP).explicit === 'explicit') return refused();
+            const uploaded = await uploadGif(content, file, target, { apiBase: API_BASE, token, post: (url, body, config) => axios.post(url, body, config) });
+            sentAttachmentId = (uploaded as { attachment_id: string }).attachment_id;
+            adoptAttachmentUrl(clientMsgId, sentAttachmentId, putDecryptedMediaBlob(sentAttachmentId, file));
+            pendingGifUploads.delete(clientMsgId);
+            return { ...uploaded, ...(await labelP) } as ClientContent;
+        };
+        pendingGifUploads.set(clientMsgId, finalize);
+        // A channel row takes the server's id once posted: hand it the same picture first, so it never flashes a loading box.
+        const onPosted = (rowId: string) => {
+            if (sentAttachmentId) adoptAttachmentUrl(rowId, sentAttachmentId, putDecryptedMediaBlob(sentAttachmentId, file));
+        };
+        showSendingRow(content);
+        enqueueDelivery(activeChannel
+            ? { kind: 'channel', conversationId: activeChannel.channel_id, serverId: activeChannel.server_id, content, finalize, onPosted }
+            : { kind: 'dm', conversationId: activeChat.id, content, finalize });
+    };
+
+    /**
+     * Send a picked / pasted / dropped file, or a voice message, INSTANTLY
+     * (utils/attachmentSend.ts): the row is in the feed at once, drawn from the
+     * bytes in hand under a placeholder attachment id, with its upload progress
+     * on it. The explicit label (Block servers refuse an explicit picture
+     * before any byte leaves this device), the encryption, the upload and the
+     * POST run behind it in this chat's delivery lane, so order is kept. A
+     * failure leaves the row in place with the red "!" and Retry / Delete.
+     */
+    const sendAttachmentInstant = (file: File, extra?: { voice?: VoiceNoteMeta }) => {
+        if (!token) throw new Error('Not signed in');
+        const base = pendingGifContent(crypto.randomUUID(), file);
+        const content = (extra?.voice ? { ...base, voice: extra.voice } : base) as ClientContent;
+        const clientMsgId = content.client_msg_id!;
+        const kind: 'dm' | 'channel' = activeChannel ? 'channel' : 'dm';
+        const conversationId = activeChannel ? activeChannel.channel_id : activeChat.id;
+        const target = activeChannel ? { channelId: activeChannel.channel_id } : { conversationId: activeChat.id };
+        const convKey = deliveryKey(kind, conversationId);
+        const localId = (content as { attachment_id: string }).attachment_id;
+        adoptAttachmentUrl(clientMsgId, localId, putDecryptedMediaBlob(localId, file));
+        beginUploadLabel(clientMsgId, file.name);
+        let sentAttachmentId: string | null = null;
+        const finalize = async (): Promise<ClientContent | null> => {
+            setRowUploadProgress(clientMsgId, convKey, 0);
+            try {
+                const labelP = explicitLabelField(file);
+                // A Block server refuses an explicit picture before the bytes leave this device.
+                if (explicitSendBlocked() && (await labelP).explicit === 'explicit') {
+                    toast.push({ kind: 'warning', title: i18n.t('Not sent'), message: i18n.t('"{name}" can\'t be sent here: this server doesn\'t allow explicit images.', { name: safeDisplayFilename(file.name) }) });
+                    pendingGifUploads.delete(clientMsgId);
+                    return null;
+                }
+                const up = await runUploadInTurn(() => trackActivity('upload:send', () =>
+                    encryptAndUploadFile(file, target, (pct) => setRowUploadProgress(clientMsgId, convKey, pct))));
+                sentAttachmentId = up.attachmentId;
+                adoptAttachmentUrl(clientMsgId, up.attachmentId, putDecryptedMediaBlob(up.attachmentId, file));
+                // Message franking: the plaintext file's SHA-256 rides inside the encrypted content.
+                const sha = await hashFileForCommitment(file);
+                pendingGifUploads.delete(clientMsgId);
+                return {
+                    ...content,
+                    attachment_id: up.attachmentId,
+                    file_key_b64: up.keyB64,
+                    file_nonce_b64: up.ivB64,
+                    ...(sha ? { content_sha256_b64: sha } : {}),
+                    ...(await labelP),
+                } as ClientContent;
+            } catch (err) {
+                // The upload limit and the size cap come with plain words from the server: show them in full
+                // (the row's own reason is short, utils/pendingSend.ts sendFailureReason).
+                const quota = uploadQuotaRefusal(err);
+                const refusal = (err as { response?: { data?: { code?: unknown; message?: unknown } } })?.response?.data;
+                if (quota) toast.push({ kind: 'error', title: quota.title, message: quota.message });
+                else if ((refusal?.code === 'file_too_large' || refusal?.code === 'upgrade_required') && typeof refusal.message === 'string') {
+                    toast.push({ kind: 'error', title: i18n.t('File too large'), message: refusal.message });
+                }
+                throw err;
+            } finally {
+                clearUploadProgress(clientMsgId);
+            }
+        };
+        // Retry runs the whole upload again (memory only: after a restart the file is picked again).
+        pendingGifUploads.set(clientMsgId, finalize);
+        // A channel row takes the server's id once posted: hand it the same picture first, so it never flashes a loading box.
+        const onPosted = (rowId: string) => {
+            if (sentAttachmentId) adoptAttachmentUrl(rowId, sentAttachmentId, putDecryptedMediaBlob(sentAttachmentId, file));
+        };
+        showSendingRow(content);
+        enqueueDelivery(activeChannel
+            ? { kind: 'channel', conversationId, serverId: activeChannel.server_id, content, finalize, onPosted }
+            : { kind: 'dm', conversationId, content, finalize });
     };
 
     /**
@@ -5242,6 +5178,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
      * animated one, all before the upload of the bytes even started.
      */
     const handleSendSticker = async (pick: StickerPick) => {
+        if (activeChannel && refusePost()) return;
         if (!bundleReady) throw new Error('Your encryption keys are still syncing. Try again in a moment.');
         let ref: StickerRef;
         if (pick.kind === 'personal') {
@@ -5846,6 +5783,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
          *  place in the lane. Resolves the content to send (the row is patched to it when it differs),
          *  or null = refused: the row is taken back and nothing is sent. */
         finalize?: () => Promise<ClientContent | null>;
+        /** Channel only: the server's row id, just before the shown row takes it. */
+        onPosted?: (rowId: string) => void;
     };
     /** One delivery lane per conversation, shared by every ChatPane mount. */
     const deliveryKey = (kind: 'dm' | 'channel', conversationId: string) => `${deviceId ?? ''}:${kind}:${conversationId}`;
@@ -5924,6 +5863,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                     }, job.rulesVersion), { headers, timeout: SEND_POST_TIMEOUT_MS })));
                     markDelivered(clientMsgId);
                     if (!isSelfChat) noteAchievementMessage(job.serverId ?? null); // achievements: local counters only
+                    if (resp.data?.id) job.onPosted?.(resp.data.id);
                     onPatchSentMessage?.('channel', job.conversationId, clientMsgId, {
                         send_state: null,
                         id: resp.data?.id,
@@ -5984,6 +5924,15 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         if (!content || !clientMsgId) return;
         const kind: 'dm' | 'channel' = activeChannel ? 'channel' : 'dm';
         const conversationId = activeChannel ? activeChannel.channel_id : activeChat.id;
+        // An attachment (or library GIF) whose upload never finished still names its placeholder: run the upload again, never send the placeholder.
+        const unfinished = isLocalAttachmentId((content as { attachment_id?: unknown }).attachment_id);
+        const reupload = unfinished ? pendingGifUploads.get(clientMsgId) : undefined;
+        if (unfinished && !reupload) {
+            // The bytes are gone (the app was restarted): only the user can pick the file again.
+            if ((content as { mime?: unknown }).mime === 'image/gif') toast.push({ kind: 'warning', title: i18n.t('Couldn\'t send GIF'), message: i18n.t('Please pick the GIF again.') });
+            else toast.push({ kind: 'warning', title: i18n.t('Couldn\'t send file'), message: i18n.t('Please attach the file again.') });
+            return;
+        }
         // Back to pending: the "!" hides and the 10 s clock starts over.
         clearCancelled(clientMsgId);
         sendClock.restart(clientMsgId);
@@ -5991,7 +5940,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         // A cross-channel reply's own copy carries its source (set when it was sent), so a retry declares it again.
         const replyChannelId = kind === 'channel' ? replyWireFields(msg as { reply_to_channel_id?: unknown }).reply_to_channel_id : undefined;
         const send = (rulesVersion?: number) =>
-            enqueueDelivery({ kind, conversationId, serverId: activeChannel?.server_id, content, ...(replyChannelId ? { replyChannelId } : {}), ...(rulesVersion !== undefined ? { rulesVersion } : {}) });
+            enqueueDelivery({ kind, conversationId, serverId: activeChannel?.server_id, content, ...(reupload ? { finalize: reupload } : {}), ...(replyChannelId ? { replyChannelId } : {}), ...(rulesVersion !== undefined ? { rulesVersion } : {}) });
         // The server rules may have changed since it was first checked (a 409 RULESET_STALE is exactly that): a retried text message is
         // checked again, the way the composer checks it, and declares the version that checked it (see markRulesChecked).
         const c = content as { type?: unknown; text?: unknown; mentions?: unknown; sticker?: unknown };
@@ -6028,20 +5977,20 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     /**
      * The `embeds` for a message about to be sent / saved (packages/shared
      * link-embeds.ts): the composer's ready previews (waiting at most
-     * SEND_DEADLINE_MS for ones still building), thumbnails inline or uploaded
+     * `deadlineMs` for ones still building), thumbnails inline or uploaded
      * as encrypted attachments, checked with the reader's own validator. An
      * EDIT keeps the original's preview for a link whose new one is not ready
      * (or when previews are off), and drops the ones whose link is gone or that
      * were removed with ×. Never throws: a failure sends no preview.
      */
-    const outgoingLinkEmbeds = async (wireText: string, editTargetId: string | null, onLate?: (urls: string[]) => void): Promise<LinkEmbed[]> => {
+    const outgoingLinkEmbeds = async (wireText: string, editTargetId: string | null, onLate?: (urls: string[]) => void, deadlineMs: number = SEND_DEADLINE_MS): Promise<LinkEmbed[]> => {
         try {
             const urls = embedUrlsOf(wireText);
             if (urls.length === 0) return [];
             const upload = token
                 ? createThumbUploader({ token, apiBase: API_BASE, ...(activeChannel ? { channelId: activeChannel.channel_id } : { conversationId: activeChat.id }) })
                 : null;
-            const built = await takeAndFinalize(wireText, linkPreviews.take, upload, SEND_DEADLINE_MS, editTargetId ? undefined : onLate);
+            const built = await takeAndFinalize(wireText, linkPreviews.take, upload, deadlineMs, editTargetId ? undefined : onLate);
             if (!editTargetId) return built;
             const original = messages.find(m => m.id === editTargetId)?.content;
             const kept = sanitizeLinkEmbeds(original?.embeds, urls);
@@ -6142,28 +6091,9 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             return;
         }
 
-        // Explicit-image handling happens HERE, on the sender's device, once (D3a). In a server whose rule is Block, a staged picture the model
-        // labels 'explicit' is refused (no "Use anyway"; the draft and the other files stay exactly as they were). Everywhere else the picture
-        // is sent WITH its label (see `labelField`), and viewers blur or block by their own setting. Skipped for edits and for non-images.
-        if (!editingId && stagedFiles.length > 0 && !explicitGateBusy.current && activeChannel) {
-            const blocks = sendIsBlocked({
-                scope: 'server',
-                serverForcesBlur: explicitView.serverForcesBlur?.(activeChannel.server_id, activeChannel.channel_id) ?? false,
-                serverBlocks: explicitView.serverBlocksExplicit?.(activeChannel.server_id, activeChannel.channel_id) ?? false,
-            });
-            if (blocks) {
-                explicitGateBusy.current = true;
-                let refused: File[] = [];
-                try { refused = (await gateBlockedUploads(stagedFiles, true, async (b) => (await explicitLabelForSend(b)) === 'explicit')).refused; }
-                catch { /* a failed check never blocks a send */ }
-                finally { explicitGateBusy.current = false; }
-                if (refused.length) {
-                    toast.push({ kind: 'warning', title: i18n.t('Not sent'), message: blockedUploadMessage(refused.map(f => f.name)) });
-                    setStagedFiles(prev => prev.filter(f => !refused.includes(f)));
-                    return;
-                }
-            }
-        }
+        // Explicit-image handling happens on the sender's device, once (D3a), inside each file's instant send (sendAttachmentInstant):
+        // in a server whose rule is Block, a picture the model labels 'explicit' is taken back before any byte leaves this device;
+        // everywhere else it is sent WITH its label, and viewers blur or block by their own setting.
 
         // Server rules (moderation Phase 3b): re-check at the moment of sending, never trusting the debounced hint. A blocked message
         // is never sent and its text stays in the composer.
@@ -6187,7 +6117,12 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         }
 
         // ── Rate-limit check ────────────────────────────────────────────────
-        const delay = getRateLimitDelay();
+        // Plain text is NOT refused here: it goes into the per-conversation delivery queue, which sends in order and
+        // waits out the server's `message` window on a 429 (withRateLimitRetry), so a quick burst just lands a moment
+        // later. Refusing it locally (5 per 5 s - stricter than the server's 5 per 3 s) only showed "That was a lot at
+        // once" in ordinary fast chatting. Files and edits are sent directly and awaited, so they keep the local limit.
+        const queuedText = !editingId && stagedFiles.length === 0 && inputText.trim().length > 0;
+        const delay = queuedText ? 0 : getRateLimitDelay();
         if (delay > 0) {
             startCooldown(delay);
             return;
@@ -6263,18 +6198,23 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         // fetch → encrypt → POST happens behind it, in order, through
         // enqueueDelivery. A failure never takes the message back: it stays in
         // the feed marked "Not delivered" with Retry / Delete
-        // (utils/pendingSend.ts). Edits and anything with files keep the
-        // original, awaited flow.
+        // (utils/pendingSend.ts). Files are instant the same way
+        // (sendAttachmentInstant): each is in the feed at once with its upload
+        // progress, and the text typed with them follows them in the lane.
+        // Only an edit keeps the original, awaited flow.
+        const filesToSend = stagedFiles;
+        for (const file of filesToSend) sendAttachmentInstant(file);
+        if (filesToSend.length > 0) setStagedFiles([]);
         // The card style this message carries (validated, under the byte cap),
         // captured before the composer resets the one-message override.
         const outgoingCard = cardGate.allowed ? cardOverride : null;
-        const textOnly = !editingId && stagedFiles.length === 0 && inputText.trim().length > 0;
+        const textOnly = !editingId && inputText.trim().length > 0;
         // `as` cast: assigned inside a closure, which TypeScript's flow analysis
         // does not see, so it would narrow it to false in the finally.
         let earlyReleased = false as boolean;
-        const releaseComposerEarly = () => {
+        const releaseComposerEarly = (countsAsSend = true) => {
             earlyReleased = true;
-            sendTimestamps.current.push(Date.now()); // the rate limiter counts it NOW, not after the round trip
+            if (countsAsSend) sendTimestamps.current.push(Date.now()); // the rate limiter counts it NOW, not after the round trip
             emojiTokenMapRef.current = {}; // picks belong to the message just sent
             setInputText('');
             // Left the chat while the preview was being waited for: the pane is gone and
@@ -6300,8 +6240,10 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                 requestAnimationFrame(() => revealNewMessage());
             }
         };
+        // Files only: they are already in the feed and on their way.
+        if (!editingId && !inputText.trim()) { releaseComposerEarly(false); return; }
         try {
-            // An awaited send (files, an edit) first lets every message already
+            // An awaited send (an edit) first lets every message already
             // queued for this conversation go out: it must not overtake them,
             // or an edit could reach people before the message it edits.
             if (!textOnly) {
@@ -6315,19 +6257,6 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             // undecryptable for every recipient. Channel sends use the Sender
             // Key and need no recipient list.
 
-            // Upload each staged file sequentially
-            for (const file of stagedFiles) {
-                // Labelled for the Performance log (encrypt + upload + post).
-                if (activeChannel) {
-                    await trackActivity('upload:send', () => uploadFileToChannel(file, activeChannel.channel_id));
-                } else {
-                    const fileRecipients = await takeRecipients(activeChat.id);
-                    await trackActivity('upload:send', () => uploadFile(file, fileRecipients));
-                }
-            }
-            setStagedFiles([]);
-            setUploadProgress({}); // clear all bars now that all uploads are done
-
             // Send or Edit text if present
             if (inputText.trim()) {
                 // Transform display text (@label) → wire tokens (<@type:id:label>) before sending.
@@ -6337,13 +6266,37 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                 // #channel links: server channels only, and only the picked /
                 // seeded names still present in the final text.
                 const channelRefs = activeChannel ? collectChannelRefs(wireText, channelRefMapRef.current) : [];
-                // Sender-built link previews (bounded wait; see outgoingLinkEmbeds).
-                // A preview still coming (late) is attached after the send (attachLateEmbeds).
+                // Sender-built link previews (see outgoingLinkEmbeds). Plain text is
+                // shown at once and held back from DELIVERY until its preview is ready
+                // (heldPreview, below); an edit or a send with files waits here, briefly.
+                // A preview still coming after that is attached later (attachLateEmbeds).
                 let lateUrls: string[] = [];
-                const linkEmbeds = await outgoingLinkEmbeds(wireText, editingId, (u) => { lateUrls = u; });
+                const holdForPreview = textOnly && embedUrlsOf(wireText).length > 0 && !extractInviteCode(wireText.trim());
+                // Started before linkPreviews.reset() below, which forgets the × dismissals.
+                const heldEmbedsP = holdForPreview ? outgoingLinkEmbeds(wireText, null, (u) => { lateUrls = u; }, HELD_SEND_DEADLINE_MS) : null;
+                const linkEmbeds = holdForPreview ? [] : await outgoingLinkEmbeds(wireText, editingId, (u) => { lateUrls = u; });
                 let sentTextClientId: string | null = null;
                 const embedsField = linkEmbeds.length > 0 ? { embeds: linkEmbeds } : {};
                 linkPreviews.reset();
+                const attachLate = (clientMsgId: string, sentEmbeds: LinkEmbed[]) => {
+                    if (lateUrls.length === 0) return;
+                    void attachLateEmbeds({
+                        convKey: activeChannel ? `c:${activeChannel.channel_id}` : `d:${activeChat.id}`,
+                        clientMsgId,
+                        text: wireText,
+                        sent: sentEmbeds,
+                        late: lateUrls,
+                        upload: token ? createThumbUploader({ token, apiBase: API_BASE, ...(activeChannel ? { channelId: activeChannel.channel_id } : { conversationId: activeChat.id }) }) : null,
+                    });
+                };
+                /** The delivery's `finalize`: the row already in the feed gets its preview before it is encrypted. */
+                const heldPreview = (content: ClientContent) => heldEmbedsP
+                    ? async (): Promise<ClientContent> => {
+                        const embeds = await heldEmbedsP;
+                        attachLate(content.client_msg_id!, embeds);
+                        return embeds.length > 0 ? { ...content, embeds } as ClientContent : content;
+                    }
+                    : undefined;
                 if (editingId) {
                     // Edit path is the same regardless of conversation type —
                     // dispatchAction internally branches on `activeChannel`
@@ -6423,7 +6376,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                             ...replyChannelField,
                         });
                         releaseComposerEarly();
-                        enqueueDelivery({ kind: 'channel', conversationId: activeChannel.channel_id, serverId: activeChannel.server_id, content: msgContent, replyChannelId: crossReply?.channelId, rulesVersion: checkedRulesVersion });
+                        enqueueDelivery({ kind: 'channel', conversationId: activeChannel.channel_id, serverId: activeChannel.server_id, content: msgContent, replyChannelId: crossReply?.channelId, rulesVersion: checkedRulesVersion, finalize: heldPreview(msgContent) });
                     } else {
                     const franked = await frankForSend(await serializeForSend(msgContent, personalEmojis().store), { contextKind: 'channel', contextId: activeChannel.channel_id, senderUserId: user?.user_id, senderDeviceId: deviceId });
                     const { epoch, nonce_b64, ciphertext_b64: channelCt, signature_b64 } =
@@ -6478,7 +6431,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         // post-send append always used, so nothing is swapped when it lands.
                         onMessageSent({ ...sentMsg, send_state: 'sending' });
                         releaseComposerEarly();
-                        enqueueDelivery({ kind: 'dm', conversationId: activeChat.id, content });
+                        enqueueDelivery({ kind: 'dm', conversationId: activeChat.id, content, finalize: heldPreview(content) });
                     } else {
                         // Its own recipients — never the files' (see takeRecipients above).
                         const devices = await takeRecipients(activeChat.id);
@@ -6496,16 +6449,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         onMessageSent(serverTs ? { ...sentMsg, server_ts: serverTs, timestamp: clampFutureTimestamp(serverTs) } : sentMsg);
                     }
                 }
-                if (!editingId && sentTextClientId && lateUrls.length > 0) {
-                    void attachLateEmbeds({
-                        convKey: activeChannel ? `c:${activeChannel.channel_id}` : `d:${activeChat.id}`,
-                        clientMsgId: sentTextClientId,
-                        text: wireText,
-                        sent: linkEmbeds,
-                        late: lateUrls,
-                        upload: token ? createThumbUploader({ token, apiBase: API_BASE, ...(activeChannel ? { channelId: activeChannel.channel_id } : { conversationId: activeChat.id }) }) : null,
-                    });
-                }
+                // A held send attaches its own late preview, from heldPreview.
+                if (!editingId && !heldEmbedsP && sentTextClientId) attachLate(sentTextClientId, linkEmbeds);
 
                 if (!earlyReleased) {
                     // A finished EDIT hands the box back to the draft that was in
@@ -6647,37 +6592,11 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     // Off while this device is in any call (DM call, voice channel, huddle): two
     // mic captures would fight over echo cancelling.
     const [voiceOpen, setVoiceOpen] = useState(false);
-    const [voiceFileName, setVoiceFileName] = useState<string | null>(null);
     const inAnyCall = useSyncExternalStore(subscribeActiveCall, getHasActiveCall) || !!activeCall;
     const closeVoice = useCallback(() => {
         setVoiceOpen(false);
         setTimeout(() => inputRef.current?.focus(), 0);
     }, []);
-    /** Plain words for a failed voice-note send; the take stays in the composer with a Retry. */
-    const voiceSendErrorText = (err: unknown): string => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
-        const resp = (err as any)?.response;
-        const status = resp?.status as number | undefined;
-        const serverMsg = typeof resp?.data?.message === 'string' ? resp.data.message as string : null;
-        const msg = err instanceof Error ? err.message : String(err);
-        if (isSlowmodeError(err)) return i18n.t('Slowmode is on. You can send again in {countdown}.', { countdown: formatCountdown(slowmodeRetryMs(err) ?? 0) });
-        if (status === 429) {
-            const retry = parseInt(String(resp?.headers?.['retry-after'] ?? '3'), 10) || 3;
-            startCooldown(retry * 1000);
-            return i18n.t('Too many messages at once. Try again in {retry} s.', { retry });
-        }
-        if (/No channel key|Channel key for epoch/.test(msg) || isStaleEpochError(err)) {
-            if (activeChannel) onChannelKeyMissing?.(activeChannel.server_id, activeChannel.channel_id);
-            return i18n.t('This channel’s encryption key hasn’t reached this device yet. Try again in a moment.');
-        }
-        const quota = uploadQuotaRefusal(err);
-        if (quota) return quota.message;
-        if (status === 403) return serverMsg || i18n.t('You don’t have permission to send files here.');
-        // upgrade_required / file_too_large (POST /attachments/initiate) carry their own plain words.
-        if (serverMsg) return serverMsg;
-        if (typeof navigator !== 'undefined' && navigator.onLine === false) return i18n.t('You’re offline. Your recording is kept: retry when you’re back online.');
-        return i18n.t('Couldn’t send your voice message. Your recording is kept: try again.');
-    };
     const sendVoiceNote = async (take: VoiceTake): Promise<void> => {
         if (!bundleReady) throw new Error('Establishing a secure session. Try again in a moment.');
         if (!canSend || !canAttach) throw new Error('You can’t send voice messages here.');
@@ -6702,30 +6621,12 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             if (note) throw new Error(note.text || 'A server rule stops this message.');
         }
         const voice = voiceMetaOf(take);
-        setVoiceFileName(file.name);
+        // INSTANT, like any attachment: the voice message is in the feed at once with its upload
+        // progress; a failure stays on it (red "!", Retry / Delete) instead of holding the recorder.
         followBottomRef.current = true;
-        try {
-            if (activeChannel) {
-                await deliveryQueue.idle(deliveryKey('channel', activeChannel.channel_id));
-                noteSlowmodeSend();
-                await trackActivity('upload:send', () => uploadFileToChannel(file, activeChannel.channel_id, { voice }));
-            } else {
-                await deliveryQueue.idle(deliveryKey('dm', activeChat.id));
-                const recipients = await takeRecipients(activeChat.id);
-                await trackActivity('upload:send', () => uploadFile(file, recipients, { voice }));
-            }
-            sendTimestamps.current.push(Date.now());
-            hasSentOnce.current = true;
-            requestAnimationFrame(() => revealNewMessage());
-        } catch (err) {
-            if (activeChannel) syncSlowmodeFromError(err, activeChannel.channel_id);
-            console.error('[voice-note] send failed:', err instanceof Error ? `${err.name}: ${err.message}` : err);
-            reportStaleEpochRefused(err, 'send_awaited');
-            throw new Error(voiceSendErrorText(err));
-        } finally {
-            setUploadProgress(prev => { const n = { ...prev }; delete n[file.name]; return n; });
-            setVoiceFileName(null);
-        }
+        if (activeChannel) noteSlowmodeSend();
+        sendAttachmentInstant(file, { voice });
+        hasSentOnce.current = true;
     };
 
     const handleStartCall = async (videoEnabled: boolean, _e?: React.MouseEvent<HTMLButtonElement>) => {
@@ -7581,6 +7482,9 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     // The red "!" on a message that has not been delivered (10 s unconfirmed, or
     // the queue reported a failure). Pending messages otherwise look sent.
     const isUndelivered = useUndeliveredSends(messages);
+    // Instant attachments: re-render as uploads move (utils/attachmentSend.ts).
+    useUploadProgressVersion();
+    const laneKeyHere = deliveryKey(activeChannel ? 'channel' : 'dm', activeChannel ? activeChannel.channel_id : activeChat.id);
     const replyLookup = useMemo(() => {
         const byId = new Map<string, (typeof messages)[number]>();
         const byClientId = new Map<string, (typeof messages)[number]>();
@@ -8349,7 +8253,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         const crossOpening = replySrc.kind === 'cross' && !!crossReplies?.opening.has(`${replySrc.channelId}:${replyToId}`);
                         const callId: string | undefined = msg.content?.type === 'call_key' ? msg.content.call_id : undefined;
                         const rowCall = callId ? callDurations[callId] : undefined;
-                        const undelivered = isUndelivered(msg);
+                        // A 'sending' row waiting on an upload that is still moving is not stuck: no red "!" yet.
+                        const undelivered = isUndelivered(msg) && !(msg.send_state === 'sending' && uploadHoldsLane(laneKeyHere));
                         // This message's pending / failed reactions: the array's
                         // identity changes only when one of THEM does.
                         const pendingRx = reactionStore.forMessage(reactionConvKey, msg.id);
@@ -9524,19 +9429,30 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                     <ClButton fullWidth size="sm" onClick={() => decryptManual(msg)}>
                                                         {i18n.t('Decrypt & View')}</ClButton>
                                                 </div>
-                                            ) : (
-                                                <FileViewer
-                                                    objectUrl={objectUrls[msg.id] ?? null}
-                                                    filename={msg.content.filename}
-                                                    mime={msg.content.mime}
-                                                    explicitLabel={explicitLabelOf(msg.content)}
-                                                    explicitKey={msg.id}
-                                                    voice={voiceNoteOf(msg.content)}
-                                                    voiceKey={msg.id}
-                                                    voiceOwn={isMe}
-                                                    voiceNextKey={nextVoiceKey[msg.id] ?? null}
-                                                />
-                                            )}
+                                            ) : (() => {
+                                                const viewer = (
+                                                    <FileViewer
+                                                        objectUrl={objectUrls[msg.id] ?? null}
+                                                        filename={msg.content.filename}
+                                                        mime={msg.content.mime}
+                                                        explicitLabel={explicitLabelOf(msg.content)}
+                                                        explicitKey={msg.id}
+                                                        voice={voiceNoteOf(msg.content)}
+                                                        voiceKey={msg.id}
+                                                        voiceOwn={isMe}
+                                                        voiceNextKey={nextVoiceKey[msg.id] ?? null}
+                                                    />
+                                                );
+                                                // Instant send: still uploading → its progress over it (utils/attachmentSend.ts).
+                                                const upPct = msg.send_state === 'sending' ? uploadProgressOf(msg.content.client_msg_id) : null;
+                                                if (upPct === null) return viewer;
+                                                return (
+                                                    <div className="relative max-w-full" data-uploading="">
+                                                        {viewer}
+                                                        <UploadProgressOverlay pct={upPct} label={uploadLabels[msg.content.client_msg_id ?? ''] ?? i18n.tDynamic(ENCRYPTING_POOL[0])} />
+                                                    </div>
+                                                );
+                                            })()}
                                         </div>
                                     ) : msg.content?.type === 'call_key' ? (
                                         <div className="inline-flex items-center gap-2 py-2 px-3 bg-white/5 rounded-xl text-[12px] opacity-80 border border-white/5 w-fit">
@@ -10054,10 +9970,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                         const objUrl = getOrCreateStagedUrl(f);
                                         // Local object URL of a File the user picked; validated explicitly so only a blob: URL reaches the element.
                                         const stagedSrc = safeBlobUrl(objUrl);
-                                        const pct = uploadProgress[f.name];
-                                        const uploading = pct !== undefined;
-
-                                        const closeBtn = !uploading && (
+                                        const closeBtn = (
                                             <button
                                                 type="button"
                                                 onClick={(e: React.MouseEvent) => { e.preventDefault(); removeStagedFile(i); }}
@@ -10069,21 +9982,6 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                             </button>
                                         );
 
-                                        const uploadOverlay = uploading && (
-                                            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-1.5 bg-pure-black/55" style={{ backdropFilter: 'blur(2px)' }}>
-                                                {pct === 0 ? (
-                                                    <span className="text-[10px] font-medium text-white/80 tracking-wide animate-pulse">{uploadLabels[f.name] ?? i18n.tDynamic(ENCRYPTING_POOL[0])}</span>
-                                                ) : (
-                                                    <>
-                                                        <span className="text-[12px] font-bold text-cl-lume-text tabular-nums">{pct}%</span>
-                                                        <div className="w-14 h-1 rounded-full overflow-hidden bg-white/15">
-                                                            <div className="h-full bg-cl-lume rounded-full transition-[width] duration-300 ease-out" style={{ width: `${pct}%` }} />
-                                                        </div>
-                                                    </>
-                                                )}
-                                            </div>
-                                        );
-
                                         if (isMedia) {
                                             return (
                                                 <div key={i} className="group relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] shadow-[0_2px_8px_rgba(0,0,0,.25)]" style={{ width: 100, height: 100 }}>
@@ -10092,7 +9990,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                     ) : (
                                                         <img src={stagedSrc} alt={f.name} className="w-full h-full object-cover" />
                                                     )}
-                                                    {isVideo && !uploading && (
+                                                    {isVideo && (
                                                         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                                                             <div className="flex items-center justify-center w-9 h-9 rounded-full bg-pure-black/45" style={{ backdropFilter: 'blur(6px)' }}>
                                                                 <Play className="w-4 h-4 text-white fill-white ml-[1px]" />
@@ -10100,14 +9998,9 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                         </div>
                                                     )}
                                                     {/* bottom scrim + size */}
-                                                    {!uploading && (
-                                                        <>
-                                                            <div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-black/65 to-transparent pointer-events-none" />
-                                                            <span className="absolute bottom-1.5 left-2 text-[9.5px] font-semibold tracking-wide text-white/85 pointer-events-none">{formatStagedSize(f.size)}</span>
-                                                        </>
-                                                    )}
+                                                    <div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-black/65 to-transparent pointer-events-none" />
+                                                    <span className="absolute bottom-1.5 left-2 text-[9.5px] font-semibold tracking-wide text-white/85 pointer-events-none">{formatStagedSize(f.size)}</span>
                                                     {closeBtn}
-                                                    {uploadOverlay}
                                                 </div>
                                             );
                                         }
@@ -10122,7 +10015,6 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                     <p className="text-[10px] text-white/40 mt-0.5">{formatStagedSize(f.size)}</p>
                                                 </div>
                                                 {closeBtn}
-                                                {uploadOverlay}
                                             </div>
                                         );
                                     })}
@@ -10147,7 +10039,13 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                 a failure, and removing the URL clears it. */}
                             {/* A blocked draft: a Wait-toned hint; the text stays in the box (utils/modState). */}
                             {composerRules.note?.kind === 'blocked' && <BlockedHint text={composerRules.note.text} />}
-                            {composerRules.note && composerRules.note.kind !== 'blocked' && <ComposerRulesNote note={composerRules.note} />}
+                            {composerRules.note && composerRules.note.kind !== 'blocked' && (
+                                <ComposerRulesNote
+                                    note={composerRules.note.kind === 'lists' && rulesHold.slow && rulesHold.text ? { ...composerRules.note, slow: true, text: rulesHold.text } : composerRules.note}
+                                    onRetry={rulesHold.retry}
+                                    retrying={rulesHold.retrying}
+                                />
+                            )}
                             {blockedByEmbed && (
                                 <div className="mx-2 mb-1 px-3 py-2 rounded-xl bg-cl-glow/[0.08] border border-cl-glow/20 flex items-center gap-2.5">
                                     <Lock className="w-3.5 h-3.5 text-cl-glow-text/80 shrink-0" />
@@ -10216,7 +10114,6 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                     <VoiceRecorderBar
                                         onSend={sendVoiceNote}
                                         onClose={closeVoice}
-                                        sendProgress={voiceFileName ? (uploadProgress[voiceFileName] ?? null) : null}
                                         onNotice={(text) => toast.push({ kind: 'info', message: text })}
                                         inCall={inAnyCall}
                                     />
@@ -10576,7 +10473,10 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                             type="button"
                                             className="cmp-ico"
                                             onClick={() => {
-                                                if (!showGifPicker) setGifAnchorRect(gifButtonRef.current?.getBoundingClientRect() ?? null);
+                                                if (!showGifPicker) {
+                                                    setGifAnchorRect(gifButtonRef.current?.getBoundingClientRect() ?? null);
+                                                    warmSendClassifier(); // so the first GIF's label does not start with a cold model load
+                                                }
                                                 setShowGifPicker(v => !v);
                                                 setShowInputEmojiPicker(false);
                                             }}
@@ -10592,14 +10492,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                 setShowGifPicker(false);
                                                 followBottomRef.current = true;
                                                 try {
-                                                    if (activeChannel) {
-                                                        await uploadFileToChannel(file, activeChannel.channel_id);
-                                                    } else {
-                                                        // claim_otp=1: consume a one-time prekey per recipient device (per-message forward secrecy)
-                                                        const devicesRes = await axios.get(apiUrl`/conversations/${activeChat.id}/devices?claim_otp=1`, { headers: { Authorization: `Bearer ${token}`, 'x-device-id': deviceId } });
-                                                        const devices = devicesRes.data as { device_id: string; spk_pub_b64: string }[];
-                                                        await uploadFile(file, devices);
-                                                    }
+                                                    await handleSendLibraryGif(file);
                                                 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
                                                 } catch (err: any) {
                                                     // This used to be a bare console.error, so every failure mode
@@ -10633,7 +10526,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                             onClose={() => { pickerJustClosedRef.current = true; setShowGifPicker(false); }}
                                         />
                                     )}
-                                    {canSend && (
+                                    {canSend && !postBlockReason && (
                                         <button
                                             ref={stickerButtonRef}
                                             type="button"

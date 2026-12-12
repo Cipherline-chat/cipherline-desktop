@@ -23,7 +23,8 @@ describe('applyScreenShareSenderParams - holds the encode to the codec\'s limits
         expect(enc.scaleResolutionDownBy).toBe(2);
         expect(enc.maxFramerate).toBe(90);
         expect(enc.maxBitrate).toBe(40_000_000);
-        expect(applied().degradationPreference).toBe('maintain-framerate');
+        // Hardware H.264: libwebrtc's own resolution / frame-rate steps are off (shareDegradation).
+        expect(applied().degradationPreference).toBe('maintain-framerate-and-resolution');
     });
 
     it('a capture already inside the limits gets no scale at all (1440p90 is left exactly as it was)', async () => {
@@ -53,7 +54,9 @@ describe('applyScreenShareSenderParams - holds the encode to the codec\'s limits
         const { s, applied } = sender([{}]);
         // one 2560x1440 screen of a Surround display, picker box 1080p -> scaled to fit it
         await applyScreenShareSenderParams(s, 90, 1, { codec: 'h264', sourceSize: { width: 2560, height: 1440 }, box: { width: 1920, height: 1080 } });
-        expect(applied().encodings![0].scaleResolutionDownBy).toBeCloseTo(2560 / 1920, 5);
+        // 2560x1440 -> exactly 1920x1080 (even sides: evenLayerScale), whatever float the scale is.
+        const sc = applied().encodings![0].scaleResolutionDownBy!;
+        expect([Math.floor(2560 / sc), Math.floor(1440 / sc)]).toEqual([1920, 1080]);
         // native: no scale
         const native = sender([{}]);
         await applyScreenShareSenderParams(native.s, 90, 1, { codec: 'h264', sourceSize: { width: 2560, height: 1440 }, box: { width: 3840, height: 2160 } });
@@ -69,7 +72,8 @@ describe('applyScreenShareSenderParams - holds the encode to the codec\'s limits
     it('fallback step cuts the pixel budget on top of the clamp', async () => {
         const { s, applied } = sender([{}], { width: 2560, height: 1440 });
         await applyScreenShareSenderParams(s, 60, 1, { codec: 'h264', step: 1 });
-        expect(applied().encodings![0].scaleResolutionDownBy).toBeCloseTo(2560 / 1920, 3);
+        const sc = applied().encodings![0].scaleResolutionDownBy!;
+        expect([Math.floor(2560 / sc), Math.floor(1440 / sc)]).toEqual([1920, 1080]);
         const s2 = sender([{}], { width: 2560, height: 1440 });
         await applyScreenShareSenderParams(s2.s, 60, 1, { codec: 'h264', step: 2 });
         expect(s2.applied().encodings![0].scaleResolutionDownBy).toBeCloseTo(2560 / 1280, 3);
@@ -104,11 +108,12 @@ describe('the 90 fps request reaches the capturer and the encoder', () => {
         expect(captureFrameRateFor(60, c)).toBe(75);
     });
 
-    it('publish options: maxFramerate = the request, maintain-framerate, a ceiling that scales with fps', () => {
+    it('publish options: maxFramerate = the request, the codec degradation, a ceiling that scales with fps', () => {
         for (const codec of ['h264', 'vp8', 'vp9', 'h265'] as const) {
             const o = buildScreenSharePublishOptions('source', 90, codec);
             expect(o.screenShareEncoding.maxFramerate).toBe(90);
-            expect(o.degradationPreference).toBe('maintain-framerate');
+            // HW-capable codecs hold resolution too (shareDegradation); VP8/VP9 keep maintain-framerate.
+            expect(o.degradationPreference).toBe(codec === 'h264' || codec === 'h265' ? 'maintain-framerate-and-resolution' : 'maintain-framerate');
             expect(o.screenShareEncoding.maxBitrate).toBe(computeSSBitrate('source', 90, codec));
             // 'source' at 60 and 90 both sit on the absolute cap now
             // (SS_MAX_BITRATE_VP9_EQUIV); below the cap the ceiling still rises with fps.

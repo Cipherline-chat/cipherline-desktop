@@ -19,11 +19,24 @@
  * these functions — `bundleBoot.test.ts` enforces that.
  */
 
+import { registerBuiltWorkletUrl } from './workletModuleUrl';
+
 let inlineSource: Promise<string> | null = null;
 let workerFedSource: Promise<string> | null = null;
+let builtInlineUrl: Promise<string | null> | null = null;
+
+/**
+ * What the loader returns when the build ships the processor as its own file: the caller passes it on to
+ * workletModuleUrl like any source, and gets that file's URL back (registered just before). Empty on purpose: the
+ * main thread then never holds the ~4.8 MB text, and nothing keeps it after a call (next-ram-diet, 2026-12-10).
+ */
+export const BUILT_WORKLET_FILE = '';
 
 /** In-worklet synchronous RNNoise ('rnnoise-inline-worklet'). */
-export function loadInlineRnnoiseWorkletSource(): Promise<string> {
+export async function loadInlineRnnoiseWorkletSource(): Promise<string> {
+    builtInlineUrl ??= import('virtual:rnnoise-inline-worklet-url').then(m => m.default, () => null);
+    const url = await builtInlineUrl;
+    if (url && registerBuiltWorkletUrl('rnnoise-inline-worklet', url)) return BUILT_WORKLET_FILE;
     if (!inlineSource) {
         inlineSource = import('./rnnoiseInWorkletSource').then(m => m.RNNOISE_INLINE_WORKLET_SOURCE);
         // A failed chunk load must not be cached forever — the next call retries.

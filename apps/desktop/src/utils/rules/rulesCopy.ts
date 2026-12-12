@@ -10,11 +10,18 @@ import { msg, t, tDynamic } from '../../i18n';
 
 export const UPDATE_TO_CHAT = msg('This channel uses a newer server rule. Update Cipherline to chat here.');
 export const GETTING_RULES = msg("Getting this server's rules…");
+/** After this long waiting for the lists, "Getting…" becomes an error with a Retry (the wait itself goes on in the background). */
+export const LISTS_SLOW_MS = 20_000;
+export const RULES_STUCK = msg("Couldn't get this server's rules yet. This device is waiting for a key from another member's device, so sending is paused here.");
+/** What a held channel says when something other than the message box tries to post (a sticker, a GIF, a file, a reaction). */
+export const HOLD_ACCEPT = msg('Accept this server’s rules to chat, react or send anything here.');
 
 export type ComposerNoteKind = 'blocked' | 'update' | 'lists';
 
 export interface ComposerNote {
     kind: ComposerNoteKind;
+    /** 'lists' only: the wait has gone on long enough to say so plainly and offer a Retry. */
+    slow?: boolean;
     /** One sentence, ready for an `aria-live="polite"` region and the Send button's tooltip. */
     text: string;
     /** UTF-16 [start, end) ranges in the draft to underline (dotted); empty for whole-message rules. */

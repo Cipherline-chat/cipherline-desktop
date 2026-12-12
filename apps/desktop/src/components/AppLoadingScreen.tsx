@@ -238,7 +238,12 @@ export const AppLoadingScreen: React.FC<Props> = ({ phase = 'loading', onSurface
             }
         };
         w.onerror = (e: ErrorEvent) => { e.preventDefault?.(); fail(); };
-        const size = () => ({ w: window.innerWidth || 1, h: window.innerHeight || 1, dpr: window.devicePixelRatio || 1 });
+        // Drawn at 1x whatever the display (relined-ports 2026-12-11, after Relined, Apache-2.0, Ben Daws): the scene is on
+        // screen exactly during the startup memory peak (and for as long as the offline screen stays up), and its frame
+        // buffers at native resolution cost more of it: measured 1920x1080 window, -84 MB at 200 % scaling, -31 MB at
+        // 150 % (Chromium, docs/worklog/entries/2026-12-11-relined-ports-2026-12-11.md). CSS stretches the canvas, so
+        // Keys' edges are a little softer on a scaled display.
+        const size = () => ({ w: window.innerWidth || 1, h: window.innerHeight || 1, dpr: 1 });
         try {
             if (got.resumed) {
                 w.postMessage({ type: 'resume' });

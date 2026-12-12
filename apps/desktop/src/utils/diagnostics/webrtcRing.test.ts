@@ -27,6 +27,28 @@ function inVideo(i: number, sid: string): StatsEntry[] {
 }
 
 describe('WebrtcRing', () => {
+    it('per_layer: each simulcast encoding with its own fps, kbps, QP and encoder kind (report b6d20f13)', () => {
+        const ring = new WebrtcRing();
+        ring.beginCall();
+        const scr = {};
+        const two = (i: number, lowImpl: string): StatsEntry[] => [
+            ...outVideo(i, 'TR_screenTrack77', { active: true, frameWidth: 2560, frameHeight: 1440, framesSent: 60 * 5 * i, framesEncoded: 60 * 5 * i,
+                bytesSent: 1_250_000 * i, qpSum: 300 * 30 * i, encoderImplementation: 'D3D12VideoEncodeAccelerator' }),
+            { id: 'OUT_low', type: 'outbound-rtp', kind: 'video', rid: 'q', ssrc: 98, active: true, frameWidth: 532, frameHeight: 468,
+              framesSent: 30 * 5 * i, framesEncoded: 30 * 5 * i, bytesSent: 312_500 * i, qpSum: 150 * 40 * i, encoderImplementation: lowImpl },
+        ];
+        ring.record(0, [{ ref: scr, direction: 'outbound', kind: 'video', source: 'screen_share', report: two(1, 'OpenH264') }]);
+        ring.record(5000, [{ ref: scr, direction: 'outbound', kind: 'video', source: 'screen_share', report: two(2, 'OpenH264') }]);
+        const rows = ring.summary(5000).samples[1].outbound[0].per_layer!;
+        expect(rows).toHaveLength(2);
+        // Smallest first.
+        expect(rows[0]).toEqual({ width: 532, height: 468, fps: 30, kbps: 500, qp: 40, active: true, hardware: false });
+        expect(rows[1]).toEqual({ width: 2560, height: 1440, fps: 60, kbps: 2000, qp: 30, active: true, hardware: true });
+        // A single-encoding sender carries no per_layer (the aggregate already is the layer).
+        const cam = {};
+        ring.record(10_000, [{ ref: cam, direction: 'outbound', kind: 'video', source: 'camera', report: outVideo(1, 'TR_cameraTrack99') }]);
+        expect(ring.summary(10_000).samples[2].outbound.find(o => o.source === 'camera')!.per_layer).toBeUndefined();
+    });
     it('records how many encodings are active, so a dynacast pause reads differently from a dead encoder', () => {
         const ring = new WebrtcRing();
         ring.beginCall();

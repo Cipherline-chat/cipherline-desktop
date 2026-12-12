@@ -298,6 +298,7 @@ The following packages are distributed under the Apache License, Version 2.0:
 - **rxjs** — Copyright (c) Google LLC (Ben Lesh)
 - **reflect-metadata** — Copyright (c) Ron Buckton
 - **typescript** — Copyright (c) Microsoft Corporation
+- **Relined** (https://github.com/bendaws/relined, Apache-2.0), a community fork of this app by Ben Daws — four changes were adapted from it on 2026-12-11: the image viewer's guaranteed close (`ImageLightbox.tsx`), the startup/lock scenes drawn at 1x (`AppLoadingScreen.tsx`, `LockScreenField.tsx`), the voice engine's WASM loaded from its file (`clAudioSources.ts`) and the further split popups (`lazyScreens.tsx`). Each file says so where the change is.
 
 Fonts bundled with the app (message fonts, `src/assets/fonts`, latin-subset woff2
 files as published by Google Fonts / Fontsource, unmodified):
@@ -329,6 +330,9 @@ Approved by the owner on 2026-11-16 (OFL is not on the default allow-list).
 - **Caveat** — Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat)
 - **Atkinson Hyperlegible** — Copyright 2020 Braille Institute of America, Inc.
 - **Lexend** — Copyright 2019 The Lexend Project Authors (https://github.com/googlefonts/lexend). UI / message font choice in Settings → Accessibility (latin subset, regular + bold)
+- **Fredoka** — Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One). Brand display font, self-hosted (src/styles/brand-fonts.css)
+- **Nunito** — Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito). Brand body font, self-hosted
+- **JetBrains Mono** — Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono). Brand code font, self-hosted
 - **OpenDyslexic** — Copyright (c) 2019-07-29, Abbie Gonzalez (https://abbiecod.es), with Reserved Font Name OpenDyslexic. UI / message font choice in Settings → Accessibility (latin subset, regular + bold). The OFL-1.1 release (3.0); the older Bitstream Vera-licensed OpenDyslexic is not used
 
 Full license text: https://openfontlicense.org (SIL Open Font License, Version 1.1)

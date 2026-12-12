@@ -69,13 +69,15 @@ describe('ChatPane render path', () => {
         // ChatPane's only direct createObjectURL is the staged-file preview, which is not a decrypted attachment.
         expect([...chat.matchAll(/URL\.createObjectURL\(/g)].length).toBe(1);
         expect(chat).toMatch(/stagedFileUrlCacheRef\.current\.set\(f, URL\.createObjectURL\(f\)\)/);
-        // auto-decrypt, manual decrypt and both own-upload paths register through putDecryptedMediaBlob.
-        expect([...chat.matchAll(/putDecryptedMediaBlob\(/g)].length).toBe(4);
+        // auto-decrypt and manual decrypt register through putDecryptedMediaBlob. A library GIF and an instant attachment add three each: the placeholder row, the uploaded id, the server row id.
+        expect([...chat.matchAll(/putDecryptedMediaBlob\(/g)].length).toBe(8);
     });
 
-    it('the sender shows their own upload straight from the local File (both the DM and the channel path)', () => {
-        expect(chat).toMatch(/adoptAttachmentUrl\(content\.client_msg_id!, initRes\.data\.attachment_id, putDecryptedMediaBlob\(initRes\.data\.attachment_id, file\)\)/);
-        expect(chat).toMatch(/adoptAttachmentUrl\(serverMsgId, initRes\.data\.attachment_id, putDecryptedMediaBlob\(initRes\.data\.attachment_id, file\)\)/);
+    it('the sender shows their own upload straight from the local File (placeholder row, uploaded id, server row; DM and channel share the path)', () => {
+        const fn = chat.slice(chat.indexOf('const sendAttachmentInstant = '), chat.indexOf('     * Send a sticker (utils/stickers/wire.ts)'));
+        expect(fn).toContain('adoptAttachmentUrl(clientMsgId, localId, putDecryptedMediaBlob(localId, file));');
+        expect(fn).toContain('adoptAttachmentUrl(clientMsgId, up.attachmentId, putDecryptedMediaBlob(up.attachmentId, file));');
+        expect(fn).toContain('adoptAttachmentUrl(rowId, sentAttachmentId, putDecryptedMediaBlob(sentAttachmentId, file));');
     });
 
     it('linked images decode base64 natively and are cached per URL', () => {

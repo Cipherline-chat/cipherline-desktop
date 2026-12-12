@@ -105,9 +105,17 @@ function subscribeToBreakpoint(onChange: () => void): () => void {
     return () => mql.removeListener(onChange);
 }
 
+// The answer is reused for the rest of the current task: React reads the
+// snapshot on every Dashboard render (twice: render + commit check), and each
+// matchMedia() call builds a new MediaQueryList. Dropped at the next microtask.
+let breakpointSnap: boolean | undefined;
 function getBreakpointSnapshot(): boolean {
     if (!hasMatchMedia()) return false;
-    return window.matchMedia(FOCUS_SPANS_SIDEBAR_QUERY).matches;
+    if (breakpointSnap === undefined) {
+        breakpointSnap = window.matchMedia(FOCUS_SPANS_SIDEBAR_QUERY).matches;
+        queueMicrotask(() => { breakpointSnap = undefined; });
+    }
+    return breakpointSnap;
 }
 
 /** No window during SSR / the vitest node environment — assume the wide layout. */

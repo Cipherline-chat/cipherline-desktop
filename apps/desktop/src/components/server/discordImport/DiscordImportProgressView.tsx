@@ -10,6 +10,7 @@ import {
 } from '../../../utils/discordImport/backgroundImport';
 import { filesSkippedSummary } from '../../../utils/discordImport/importIssuesText';
 import { ImportKeepStep } from './ImportKeepStep';
+import { BringMembersCard } from './BringMembersCard';
 import * as i18n from '../../../i18n';
 
 /**
@@ -185,6 +186,9 @@ export const DiscordImportProgressView: React.FC<DiscordImportProgressViewProps>
                             {report.moderation && report.moderation.filtersPublished > 0 && <li data-testid="done-moderation">{i18n.t('{filtersPublished, plural, one {# message filter copied from AutoMod} other {# message filters copied from AutoMod}}', { filtersPublished: report.moderation.filtersPublished })}</li>}
                             {report.moderation && report.moderation.safety === 'done' && <li data-testid="done-moderation-settings">{i18n.t('Join, raid and moderator settings copied')}</li>}
                         </ul>
+                        )}
+                        {!copy && !report.cancelled && (
+                            <BringMembersCard serverId={report.serverId} discordPeople={job.counts.people} discordPeopleCapped={job.counts.peopleCapped} />
                         )}
                         {report.notes.length > 0 && (
                             <ul className="m-0 pl-4 text-[12px] leading-snug text-cl-faint space-y-0.5">

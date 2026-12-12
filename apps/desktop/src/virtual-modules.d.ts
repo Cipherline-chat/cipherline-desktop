@@ -8,3 +8,9 @@ declare module 'virtual:whats-new' {
     const data: import('./utils/changelogParse').WhatsNewData;
     export default data;
 }
+
+// vite-plugin-rnnoise-worklet.ts: URL of the in-worklet RNNoise processor built as its own file; null in dev and tests.
+declare module 'virtual:rnnoise-inline-worklet-url' {
+    const url: string | null;
+    export default url;
+}

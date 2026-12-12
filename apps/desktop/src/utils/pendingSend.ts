@@ -182,6 +182,10 @@ export function sendFailureReason(err: unknown): string {
     if (refusal === 'RULES_NOT_ACCEPTED') return t('Accept this server\'s rules to chat');
     if (refusal === 'RULESET_STALE') return t('The server rules just changed. Retry to check it again');
     if (refusal === 'RULESET_ENGINE_TOO_OLD') return t('Update Cipherline to chat in this channel');
+    // An attachment's upload was refused (POST /attachments/initiate); the full words come as a toast.
+    if (refusal === 'upload_quota_exceeded') return t('Upload limit reached');
+    if (refusal === 'file_too_large' || refusal === 'upgrade_required') return t('File too large');
+    if (!status && /Upload stalled/.test(msg)) return t('Upload stalled');
     if (status === 429) return t('Sending too fast');
     if (status === 403) return t('You don\'t have permission to send here');
     if (status === 413) return t('Message too large');

@@ -17,10 +17,14 @@
  * wants it any more: its link left every composer's draft (deleted, or × on
  * its preview) and no sent message is waiting for it.
  *
+ * A plain text message is shown in the feed at once and DELIVERED when its
+ * preview is ready (HELD_SEND_DEADLINE_MS at most); an edit, or text sent
+ * with files, waits only SEND_DEADLINE_MS before the composer lets go.
+ *
  * At send, `take(deadlineMs)` hands back the ready previews in link order,
  * waiting for ones still building only until the deadline: a slow site is
  * sent with the MINIMAL card (its site; prepare.ts minimalPrepared) instead of
- * its preview (sending never waits more than ~1.5 s). A preview that was not
+ * its preview. A preview that was not
  * ready, or whose snapshot was still coming, is marked `late`: the message is
  * sent without it and the chat attaches it afterwards with an embeds-only
  * edit (awaitFinalPreview + utils/linkEmbeds/lateAttach.ts). `reset()` clears
@@ -47,7 +51,15 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { cancelFrameGrab, completePicture, isPrepareFailed, minimalPrepared, prepareLinkOutcome, previewableUrls, type PrepareOutcome, type PreparedEmbed } from '../utils/linkEmbeds/prepare';
 
 export const DEBOUNCE_MS = 450;
+/** The longest an edit, or the text sent after files, waits for a preview. */
 export const SEND_DEADLINE_MS = 1500;
+/**
+ * The longest a TEXT message already shown in the feed is held back from
+ * delivery for its preview, so it goes out WITH it (2026-12-08; owner: "if
+ * they don't give it time to embed before sending it, it sends without a
+ * preview"). Covers a page read of one 4 s try and most of its retry.
+ */
+export const HELD_SEND_DEADLINE_MS = 8000;
 /** A late preview is held (not cancelled) this long after the send that wanted it. */
 export const LATE_HOLD_MS = 15_000;
 /** A preview left by a transient failure is built again on its next use after this long (Retry: at once). */
@@ -303,6 +315,9 @@ export function useComposerEmbeds(text: string, enabled: boolean, prepare: Prepa
         const wanted = previewableUrls(sendText).filter((u) => !dismissedRef.current.has(u));
         if (wanted.length === 0) return [];
         const timeout = new Promise<null>((ok) => setTimeout(() => ok(null), Math.max(0, deadlineMs)));
+        // Wanted from NOW: the composer may clear while this waits, and a snapshot must still start.
+        const heldBefore = new Map(wanted.map((u) => [u, lateHolds.get(u)]));
+        for (const u of wanted) lateHolds.set(u, snapshotApi.now() + deadlineMs + LATE_HOLD_MS);
         const got = await Promise.all(wanted.map(async (u): Promise<PreparedEmbed | null> => {
             const p = await Promise.race([start(u, prepare), timeout]);
             const e = cache.get(u);
@@ -318,6 +333,8 @@ export function useComposerEmbeds(text: string, enabled: boolean, prepare: Prepa
                 if (!out) { onLateOnly?.(u); return null; }
                 return { ...out, late: true };
             }
+            const before = heldBefore.get(u);
+            if (before === undefined) lateHolds.delete(u); else lateHolds.set(u, before);
             return out;
         }));
         return got.filter((p): p is PreparedEmbed => !!p);

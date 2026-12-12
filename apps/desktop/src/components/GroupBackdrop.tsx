@@ -40,6 +40,7 @@ export const GroupBackdrop: React.FC<GroupBackdropProps> = ({ attachmentId, toke
                 <img
                     className="cl-group-backdrop-img"
                     src={src}
+                    decoding="async"
                     alt=""
                     draggable={false}
                     onLoad={() => setLoadedSrc(src)}

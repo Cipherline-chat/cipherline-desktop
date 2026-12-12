@@ -23,6 +23,7 @@ import {
     GROUP_OF_TWO_INSISTED, GROUP_OF_TWO_SHOWN, groupOfTwoCopy, groupOfTwoTarget, type GroupOfTwoPerson,
 } from '../utils/groupOfTwo';
 import { startDirectMessage, type StartedDm } from '../utils/startDirectMessage';
+import { uiRandom } from '../utils/composerFun';
 import { msg, t, tDynamic, tx } from '../i18n';
 
 interface CreateGroupModalProps {
@@ -71,7 +72,7 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ onClose, onG
     const [isCreating, setIsCreating] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [egg, setEgg] = useState<string | null>(null);
-    const placeholderIdx = useRef(Math.floor(Math.random() * PLACEHOLDERS.length));
+    const placeholderIdx = useRef(Math.floor(uiRandom() * PLACEHOLDERS.length));
 
     // ── Egg: a "group" of you + one person ───────────────────────────────────
     // Hooked into handleCreate (the one submit path), so it fires whichever

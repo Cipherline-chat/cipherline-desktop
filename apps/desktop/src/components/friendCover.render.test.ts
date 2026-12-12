@@ -59,7 +59,7 @@ describe('list surfaces: the platform logo, never a cover, and no cover request'
         expect(host.querySelector('img')).toBeNull();
         expect(host.querySelector('[data-testid="status-line-cover"]')).toBeNull();
         expect(host.querySelector('svg[data-logo="Spotify"]')).not.toBeNull();
-        expect(host.textContent).toBe('Listening to Teardrop');
+        expect(host.textContent).toBe('Listening to Massive Attack');
         expect(coverRequests()).toHaveLength(0);
     });
 
@@ -106,7 +106,7 @@ describe('friends\' lines update live with the app in the background (nothing wa
             expect(host.textContent).toBe('Watching A video');
             act(() => applyWatchingEvent({ user_id: U, now, watching: null }, null));
             act(() => applyListeningEvent({ user_id: U, now, listening: { source: 'spotify', track: 'Teardrop', artist: 'Massive Attack', album: null, started_at: now, duration_ms: null, ends_at: now + 60_000 } }, null));
-            expect(host.textContent).toBe('Listening to Teardrop');
+            expect(host.textContent).toBe('Listening to Massive Attack');
         } finally {
             focus.mockRestore();
             vis.mockRestore();

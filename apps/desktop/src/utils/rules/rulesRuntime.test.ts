@@ -269,13 +269,13 @@ describe('RulesRuntime: fail closed per channel, custom lists', () => {
     });
 
     const withList = async (entries: string[]) => {
-        const { rt, server, mod } = setup();
+        const { rt, server, mod, make, cache } = setup();
         const lists = { 'custom.words': entries };
         const doc = signDoc(engine, bodyOf(1, null, mod,
             [{ id: 'preset.custom_words', kind: 'keywords', params: { lists: ['custom.words'], leet: true }, actions: [{ type: 'block' }] }],
             { lists: [{ id: 'custom.words', kind: 'keywords', source: 'client_part', content_hash: engine.listHash(entries) }], client_part: { channel_id: 'policy-1', message_id: 'm1', epoch: 1, hash: 'h' } }), mod);
         server.publish(engine, doc);
-        return { rt, server, lists };
+        return { rt, server, lists, make, cache };
     };
 
     it('keys still syncing: sending is held with "Getting this server’s rules..." and receivers skip the rule', async () => {
@@ -298,6 +298,34 @@ describe('RulesRuntime: fail closed per channel, custom lists', () => {
         expect(rt.getState().listsPending).toBe(false);
         expect(send(rt, 'what the d4rn')!.outcome).toBe('block');
         expect(send(rt, 'a clean message')!.outcome).toBe('allow');
+    });
+
+    it('restart while the lists were still waiting: the wait survives, is retried on the 304 and clears when the key arrives', async () => {
+        // The bug behind "stuck on Getting this server's rules...": the cached set had no lists, the pending flag lived only in memory and
+        // the restarted app's fetch was a 304, so nothing ever retried and every send in the channel stayed held.
+        const { rt, server, lists, make, cache } = await withList(['darn']);
+        server.lists = { kind: 'unavailable' };
+        await rt.refresh();
+        expect(cache.value!.lists).toEqual({});
+        const restarted = make();
+        restarted.init();
+        expect(restarted.getState()).toMatchObject({ version: 1, listsPending: true });
+        expect(restarted.getState().listsPendingSince).toEqual(expect.any(Number));
+        expect(restarted.getPolicyChannelId()).toBe('policy-1'); // from the signed document: a 304 carries no body
+        expect(restarted.channelHold('c1')).toBe('lists');
+        server.lists = { kind: 'ok', lists };
+        await restarted.refresh(); // 304
+        expect(restarted.getState()).toMatchObject({ listsPending: false, listsPendingSince: null });
+        expect(restarted.channelHold('c1')).toBeNull();
+        expect(send(restarted, 'what the darn')!.outcome).toBe('block');
+    });
+
+    it('channelHold: a hold covers the whole channel (stickers, GIFs, reactions), a Block match does not', async () => {
+        const { rt, server, mod } = setup();
+        server.publish(engine, signDoc(engine, bodyOf(1, null, mod, [{ id: 'future', kind: 'sentiment', requires: 'sent@2', scope: { channels: 'include', channel_ids: ['c9'] }, actions: [{ type: 'block' }] }, BLOCK_INVITES], { min_engine: 3 }), mod));
+        await rt.refresh();
+        expect(rt.channelHold('c9')).toBe('update');
+        expect(rt.channelHold('c1')).toBeNull();
     });
 
     it('lists that do not match the signed hash are NEVER used (a swapped list)', async () => {

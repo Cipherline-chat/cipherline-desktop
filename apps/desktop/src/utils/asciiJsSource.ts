@@ -46,3 +46,39 @@ export function isAscii(s: string): boolean {
     // eslint-disable-next-line no-control-regex
     return !/[^\x00-\x7f]/.test(s);
 }
+
+/** The parts of an ESTree node this needs (rollup's `this.parse` output). */
+interface RegexNode { type?: string; start?: number; end?: number; regex?: unknown }
+
+/**
+ * `code` with every regular-expression LITERAL that holds a non-Latin-1
+ * character rewritten through escapeNonAsciiJs (see there for why that keeps
+ * its meaning). `ast` is the parse of exactly this `code` (positions are
+ * offsets into it). Nothing outside regex literals is touched, so strings,
+ * templates and comments keep their values; esbuild's ascii charset already
+ * escapes those, and cannot escape inside a regex, which is the gap this fills.
+ */
+export function escapeRegexLiterals(code: string, ast: unknown): string {
+    const spans: Array<[number, number]> = [];
+    const stack: unknown[] = [ast];
+    while (stack.length) {
+        const n = stack.pop();
+        if (!n || typeof n !== 'object') continue;
+        if (Array.isArray(n)) { for (const c of n) stack.push(c); continue; }
+        const node = n as RegexNode;
+        if (node.type === 'Literal' && node.regex && typeof node.start === 'number' && typeof node.end === 'number') {
+            spans.push([node.start, node.end]);
+            continue;
+        }
+        for (const v of Object.values(n)) if (v && typeof v === 'object') stack.push(v);
+    }
+    spans.sort((a, b) => b[0] - a[0]);
+    let out = code;
+    for (const [start, end] of spans) {
+        const text = out.slice(start, end);
+        // eslint-disable-next-line no-control-regex
+        if (!/[^\x00-\xff]/.test(text)) continue;
+        out = out.slice(0, start) + escapeNonAsciiJs(text) + out.slice(end);
+    }
+    return out;
+}

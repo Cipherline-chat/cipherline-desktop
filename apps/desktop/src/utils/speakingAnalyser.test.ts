@@ -57,6 +57,20 @@ describe('speakingAnalyser', () => {
         expect(sa.speakingAnalyserStats()).toEqual({ entries: 8, contextOpen: true, polling: true });
     });
 
+    it('does not analyse while the window is hidden and resumes on the first tick after it is shown', async () => {
+        const doc = { visibilityState: 'hidden' };
+        vi.stubGlobal('document', doc);
+        const sa = await load();
+        const seen: boolean[] = [];
+        sa.acquireSpeakingAnalyser('a', track('t'), (s) => seen.push(s));
+        level = 0.5;
+        vi.advanceTimersByTime(sa.POLL_MS * 10);
+        expect(seen).toEqual([false]);
+        doc.visibilityState = 'visible';
+        vi.advanceTimersByTime(sa.POLL_MS);
+        expect(seen).toEqual([false, true]);
+    });
+
     it('reports speaking within one poll and releases after 300 ms of silence', async () => {
         const sa = await load();
         const seen: boolean[] = [];

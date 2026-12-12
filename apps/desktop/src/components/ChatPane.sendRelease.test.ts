@@ -15,14 +15,20 @@ const send = src.slice(src.indexOf('const handleSendAll = async'), src.indexOf('
 const deliver = src.slice(src.indexOf('const enqueueDelivery = (job: DeliveryJob)'), src.indexOf('const handleSendAll = async'));
 
 describe('handleSendAll — plain text is instant', () => {
-    it('only for plain text: not edits, not anything with files', () => {
-        expect(send).toContain('const textOnly = !editingId && stagedFiles.length === 0 && inputText.trim().length > 0;');
+    it('for plain text and the text typed with files (each file is its own instant send first); never for an edit', () => {
+        expect(send).toContain('const textOnly = !editingId && inputText.trim().length > 0;');
+        const files = send.indexOf('for (const file of filesToSend) sendAttachmentInstant(file);');
+        expect(files).toBeGreaterThan(-1);
+        expect(files).toBeLessThan(send.indexOf('const textOnly = '));
+        // Files only: nothing is awaited, the composer is handed back at once.
+        expect(send).toContain('if (!editingId && !inputText.trim()) { releaseComposerEarly(false); return; }');
+        expect(send).not.toMatch(/uploadFile(ToChannel)?\(/);
     });
 
     it('a DM/group message is shown as sending, the composer freed, THEN delivery is queued — nothing awaited', () => {
         const shown = send.indexOf("onMessageSent({ ...sentMsg, send_state: 'sending' });");
         const freed = send.indexOf('releaseComposerEarly();', shown);
-        const queued = send.indexOf("enqueueDelivery({ kind: 'dm', conversationId: activeChat.id, content });", freed);
+        const queued = send.indexOf("enqueueDelivery({ kind: 'dm', conversationId: activeChat.id, content, finalize: heldPreview(content) });", freed);
         expect(shown).toBeGreaterThan(-1);
         expect(freed).toBeGreaterThan(shown);
         expect(queued).toBeGreaterThan(freed);
@@ -119,8 +125,9 @@ describe('enqueueDelivery — delivery behind the feed', () => {
         // Each claim is one one-time prekey per device, deleted by the recipient
         // after its first use: a second message on the same claim is undecryptable.
         expect(send).not.toMatch(/const devices[^=]*=\s*activeChannel \|\| textOnly/);
-        expect(send).toContain('const fileRecipients = await takeRecipients(activeChat.id);');
-        expect(send).toContain('uploadFile(file, fileRecipients)');
+        // A file is delivered through the lane like any message (enqueueDelivery's DM prepare claims its own recipients).
+        const lane = src.slice(src.indexOf('const enqueueDelivery = '), src.indexOf('const retrySend = '));
+        expect(lane).toContain('const devices = await takeRecipients(job.conversationId);');
         expect(send).toMatch(/const devices = await takeRecipients\(activeChat\.id\);\s*\/\/ RC-2/);
     });
 
@@ -129,7 +136,7 @@ describe('enqueueDelivery — delivery behind the feed', () => {
         expect(retry).toContain("{ send_state: 'sending' }");
         // Same content; a cross-channel reply also re-declares its source (read off its own copy, never the content). A channel text message
         // is checked against the rules again first and declares the version that checked it (rulesVersion); the content is never rebuilt.
-        expect(retry).toContain('enqueueDelivery({ kind, conversationId, serverId: activeChannel?.server_id, content, ...(replyChannelId ? { replyChannelId } : {}), ...(rulesVersion !== undefined ? { rulesVersion } : {}) });');
+        expect(retry).toContain('enqueueDelivery({ kind, conversationId, serverId: activeChannel?.server_id, content, ...(reupload ? { finalize: reupload } : {}), ...(replyChannelId ? { replyChannelId } : {}), ...(rulesVersion !== undefined ? { rulesVersion } : {}) });');
         expect(retry).not.toMatch(/content\s*=\s*\{/);
     });
 

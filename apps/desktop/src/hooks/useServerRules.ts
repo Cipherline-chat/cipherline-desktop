@@ -6,9 +6,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { RuleEvalAuthor, RuleEvalMessage, RuleSetDocument } from '@cipherline/shared';
 import { countMentions } from '../utils/rules/mentionCount';
-import { onRuntimeCreated, peekRuntime } from '../utils/rules/rulesRegistry';
+import { onRuntimeCreated, peekRuntime, retryRulesNow } from '../utils/rules/rulesRegistry';
 import type { RulesRuntime, RulesState } from '../utils/rules/rulesRuntime';
-import { composerNote, summariseRules, type ComposerNote, type RuleSummaryLine } from '../utils/rules/rulesCopy';
+import { GETTING_RULES, LISTS_SLOW_MS, RULES_STUCK, UPDATE_TO_CHAT, composerNote, summariseRules, type ComposerNote, type RuleSummaryLine } from '../utils/rules/rulesCopy';
+import { tDynamic } from '../i18n';
 
 const IDLE: RulesState = { phase: 'idle', version: 0, unverified: null, listsPending: false, engineTooOld: false };
 const noopSubscribe = () => () => undefined;
@@ -126,4 +127,51 @@ export function useComposerRules(args: {
 export function noteMessageForRules(serverId: string | null, channelId: string, authorId: string, text: string, mentions: RuleEvalMessage['mentions'] = undefined): void {
     if (!serverId) return;
     peekRuntime(serverId)?.noteMessage(channelId, authorId, text, undefined, countMentions(mentions));
+}
+
+export interface ChannelRulesHold {
+    /** 'lists' = a custom list is waiting for its key; 'update' = a rule needs a newer app; null = nothing held. */
+    hold: 'lists' | 'update' | null;
+    /** The sentence to show (and to put in a refusal toast) while held, or null. */
+    text: string | null;
+    /** The 'lists' wait has gone on for LISTS_SLOW_MS: say so and offer Retry. */
+    slow: boolean;
+    retrying: boolean;
+    retry: () => void;
+}
+
+/**
+ * Is posting ANYTHING in this channel on hold because the server's rules cannot run here yet? The message box already refuses text in
+ * that state; this is for every other way to post (stickers, GIFs, files, voice notes, polls, reactions), which never went through the
+ * text check and so slipped past it. Re-evaluated whenever the running set, its lists or the channel change, and once more when the wait
+ * turns "slow".
+ */
+export function useChannelRulesHold(serverId: string | null, channelId: string | null, userId: string | null, roleIds?: readonly string[], enabled = true): ChannelRulesHold {
+    const { state, runtime } = useRulesState(serverId);
+    const [now, setNow] = useState(() => Date.now());
+    const [retrying, setRetrying] = useState(false);
+    const roleKey = roleIds ? roleIds.join(',') : '';
+    const hold = useMemo(() => {
+        if (!enabled || !runtime || !channelId || state.version === 0) return null;
+        const author: RuleEvalAuthor = { user_id: userId ?? undefined, ...(roleIds ? { roles: [...roleIds] } : {}) };
+        return runtime.channelHold(channelId, author);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- roleKey stands in for roleIds
+    }, [enabled, runtime, channelId, userId, roleKey, state.version, state.listsPending]);
+    const since = state.listsPendingSince ?? null;
+    useEffect(() => {
+        if (hold !== 'lists' || since == null) return;
+        const left = since + LISTS_SLOW_MS - Date.now();
+        if (left <= 0) { setNow(Date.now()); return; }
+        const id = setTimeout(() => setNow(Date.now()), left + 50);
+        return () => clearTimeout(id);
+    }, [hold, since]);
+    // A hold with no wait stamp (a list that failed its hash check) is "slow" from the start: nothing will arrive by itself.
+    const slow = hold === 'lists' && (since == null || now - since >= LISTS_SLOW_MS);
+    const retry = useCallback(() => {
+        if (!serverId || retrying) return;
+        setRetrying(true);
+        void retryRulesNow(serverId).finally(() => { setRetrying(false); setNow(Date.now()); });
+    }, [serverId, retrying]);
+    const text = hold === 'update' ? tDynamic(UPDATE_TO_CHAT) : hold === 'lists' ? tDynamic(slow ? RULES_STUCK : GETTING_RULES) : null;
+    return { hold, text, slow, retrying, retry };
 }

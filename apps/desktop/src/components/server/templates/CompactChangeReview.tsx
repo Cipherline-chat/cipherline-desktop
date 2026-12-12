@@ -8,7 +8,7 @@ import { ChannelDividerVisual } from '../ChannelDividerRow';
 import { ChannelIconRenderer } from '../ChannelIconPicker';
 import { ClCheckbox } from '../../cl';
 import {
-    compactReview, decisionCopy, deletionCount, deletionSummary, type Area, type AreaId, type ChangeTree, type Counts, type Decision, type DeleteRow, type ItemKind, type PreviewRow, type PreviewTag, type TreeItem,
+    compactReview, decisionCopy, deletionLabel, deletionSummary, type Area, type AreaId, type ChangeTree, type Counts, type Decision, type DeleteRow, type ItemKind, type PreviewRow, type PreviewTag, type TreeItem,
 } from '../../../utils/blueprint/changeTree';
 import '../../../styles/change-review.css';
 import { t } from '../../../i18n';
@@ -328,7 +328,7 @@ export const CompactChangeReview: React.FC<CompactChangeReviewProps> = ({
                     {c.deletes.length > 0 && (
                         <Drop
                             id="deletes" tone="red" icon={<AreaIcon id="deletes" />}
-                            title={t('Delete {count}', { count: deletionCount(tree.deletions) })}
+                            title={t('Delete {what}', { what: deletionLabel(tree.deletions) ?? '' })}
                             summary={<span className="ccr-sum-red">{summaryOf(c.deletes.map(deleteLabel), 4)}</span>}
                             right={deleteTicks.length > 0 ? (
                                 <span data-testid="ccr-delete-all"><ClCheckbox checked={allDeletesTicked} onChange={(on) => approvals!.onTick(deleteTicks, on)} label={<span className="ccr-tick-label ccr-tick-label--sm">{t('Select all')}</span>} /></span>

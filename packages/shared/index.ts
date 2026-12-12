@@ -37,6 +37,7 @@ export * from './channel-icons';
 export * from './card-style';
 export * from './import-history';
 export * from './channel-settings';
+export * from './age-status';
 export * from './stickers';
 export * from './link-embeds';
 export * from './moderation/rules';

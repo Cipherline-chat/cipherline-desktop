@@ -4,6 +4,7 @@ import { computeCanvasBackingSize } from '../../utils/canvasSizing';
 import { useTheme } from '../../theme/engine';
 import { ambientCount, ambientPaletteFor, drawMote } from '../../utils/ambientPalette';
 import { useAmbientActive } from '../../hooks/useAmbientMotion';
+import { createFramePacer } from '../../utils/framePacer';
 
 /**
  * The water column behind the Descent settings: one tall gradient that pans
@@ -29,6 +30,8 @@ interface Mote {
 
 const MOTE_COUNT = [26, 20, 12, 6];
 const MOTE_SPEED = [1, 0.8, 0.55, 0.35];
+/** Drawings per second (utils/framePacer.ts). */
+export const SEA_FPS = 30;
 
 export const SeaBackdrop: React.FC<SeaBackdropProps> = ({ zone }) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -120,30 +123,25 @@ export const SeaBackdrop: React.FC<SeaBackdropProps> = ({ zone }) => {
         const motes: Mote[] = [];
         for (let i = 0; i < targetRef.current; i++) motes.push(spawn());
 
-        let raf = 0;
-        let running = false;
-        let last = 0;
-
         // Draw at ~30fps, not at the display's refresh rate.
         //
         // Every frame clears and repaints the whole settings surface, so this
         // loop is the single largest main-thread cost while the Descent is
         // open — measured at ~410 ms/sec (about 40% of one core) at DPR 1 on a
-        // 1920x1080 surface. Halving the draw rate halves that.
+        // 1920x1080 surface at 60 fps. Halving the draw rate halves that.
+        //
+        // The pacer (utils/framePacer.ts) sleeps between drawings instead of
+        // asking for every display frame and skipping most: a requested frame
+        // runs the page's whole frame pipeline even when nothing is drawn, which
+        // on the owner's 165 Hz screen was 165 frames a second for this 30 fps
+        // ambience (2026-12-11 performance log).
         //
         // Nothing visible is lost: the motes rise at 0.12–0.42 px per 60Hz
         // frame, so even at 30fps the largest step is well under one pixel.
         // Motion is scaled by ELAPSED time below rather than assumed per
         // frame, so the drift speed on screen is unchanged — this is the same
-        // ambience running at half the redraw cost, not a slower one.
-        const FRAME_MS = 1000 / 30;
-
-        const tick = (now: number) => {
-            raf = requestAnimationFrame(tick);
-            if (!last) last = now;
-            const dt = now - last;
-            if (dt < FRAME_MS) return;
-            last = now;
+        // ambience running at a fraction of the redraw cost, not a slower one.
+        const pacer = createFramePacer((_now, dt) => {
             // Steps per 60Hz-frame-equivalent, so the visual speed is the same
             // whatever rate we actually end up drawing at (and a long stall
             // can't teleport the field).
@@ -161,7 +159,7 @@ export const SeaBackdrop: React.FC<SeaBackdropProps> = ({ zone }) => {
                 const x = m.x + Math.sin(m.p) * 14;
                 drawMote(cx, pal, x, m.y, m.r, m.a, m.warm);
             }
-        };
+        }, SEA_FPS);
 
         // Focus/visibility/on-screen gate. The CSS decorative loops stop when
         // the window is blurred or hidden (utils/idleMotion.ts); this canvas
@@ -175,20 +173,8 @@ export const SeaBackdrop: React.FC<SeaBackdropProps> = ({ zone }) => {
         let intersecting = true;
         let io: IntersectionObserver | undefined;
 
-        const start = () => {
-            if (running) return;
-            running = true;
-            // Drop the stale timestamp so the first frame after a resume is a
-            // normal step rather than one scaled by the whole idle period.
-            last = 0;
-            raf = requestAnimationFrame(tick);
-        };
-        const stop = () => {
-            if (!running) return;
-            running = false;
-            cancelAnimationFrame(raf);
-            raf = 0;
-        };
+        const start = () => pacer.start();
+        const stop = () => pacer.stop();
         const sync = () => {
             // isMotionActive: the shared gate, which also hears the main
             // process's minimise / hide-to-tray (utils/idleMotion.ts).

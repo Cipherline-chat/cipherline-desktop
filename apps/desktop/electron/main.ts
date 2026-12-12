@@ -14,7 +14,7 @@ import { assertPublicHttpUrl, assertRemoteImageUrlShape, pinnedLookup } from './
 import { appOriginsFor, decidePermissionCheck, decidePermissionRequest } from './permission-policy';
 import { isPathInside } from './path-containment';
 import { writePrivatePage } from './private-page-file';
-import { parseInviteUrl, parseReferralUrl, parseThemeDeepLink, extractDeepLinkFromArgv, externalUrlToOpen } from './deep-link';
+import { parseInviteUrl, parseReferralUrl, parseThemeDeepLink, parseDiscoverUrl, extractDeepLinkFromArgv, externalUrlToOpen } from './deep-link';
 import { decideSmokeTestMode } from './smoke-mode';
 import { stripDebugSwitches } from './debug-switches';
 import { installSmokeReporter } from './smoke-report';
@@ -226,6 +226,7 @@ import { UpdateCheckScheduler, type CheckReason } from './update-check-scheduler
 import { UpdateInstallCoordinator, INSTALL_ATTEMPT_FILE, INSTALL_WATCHDOG_MS } from './update-install';
 import { UpdateQuitGate, canStartInstall, closeMayBeVetoed } from './update-quit';
 import { ApplyingUpdatePopup } from './update-applying';
+import { isNextHandoverUpdate, runHandover, clearLeftoverExport, feedChannelFor, releaseChannelOf, EXPORT_FILE as NEXT_HANDOVER_FILE, ATTEMPTS_FILE as NEXT_HANDOVER_ATTEMPTS_FILE } from './next-handover';
 import { openApplyingUpdateWindow } from './applying-update-window';
 import { createAuthenticodeVerifier } from './authenticode-verify';
 import { UPDATE_MANIFEST_PUBLIC_KEYS, REQUIRE_MANIFEST_SIG, type ManifestChannel } from './update-manifest-keys';
@@ -1977,7 +1978,9 @@ async function createWindow(csp: string, startHidden = false, unmapped = false) 
           showAndFocusWindow(mainWindow);
           const deepLink = decodeHandoffBody(body);
           const themeCode = deepLink ? parseThemeDeepLink(deepLink) : null;
+          const discoverSlug = deepLink ? parseDiscoverUrl(deepLink) : null;
           if (themeCode) sendDeepLinkTheme(themeCode);
+          else if (discoverSlug) sendDeepLinkDiscover(discoverSlug);
           else if (deepLink) {
             const inviteCode = parseInviteUrl(deepLink);
             if (inviteCode) sendDeepLinkInvite(inviteCode);
@@ -2381,6 +2384,13 @@ let pendingDeepLinkCode: string | null = null;
 let pendingDeepLinkRef: string | null = null;
 /** A `cipherline://theme#clth1.…` share code (shape-checked only), parked like the invite code. */
 let pendingDeepLinkTheme: string | null = null;
+let pendingDeepLinkDiscover: string | null = null;
+
+/** Send a Discover page name to the renderer (opens that server's preview). Parked for the mount race, like themes. */
+function sendDeepLinkDiscover(slug: string) {
+  pendingDeepLinkDiscover = slug;
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('deep-link:discover', slug);
+}
 
 /**
  * Send a theme share code to the renderer (the import preview; nothing is
@@ -2738,6 +2748,12 @@ ipcMain.handle('deep-link:get-pending-theme', () => {
   return code;
 });
 
+ipcMain.handle('deep-link:get-pending-discover', () => {
+  const slug = pendingDeepLinkDiscover;
+  pendingDeepLinkDiscover = null;
+  return slug;
+});
+
 ipcMain.handle('deep-link:get-pending-ref', () => {
   const code = pendingDeepLinkRef;
   pendingDeepLinkRef = null;
@@ -2800,6 +2816,8 @@ app.on('open-url', (event, url) => {
   event.preventDefault();
   const themeCode = parseThemeDeepLink(url);
   if (themeCode) { sendDeepLinkTheme(themeCode); return; }
+  const discoverSlug = parseDiscoverUrl(url);
+  if (discoverSlug) { sendDeepLinkDiscover(discoverSlug); return; }
   const inviteCode = parseInviteUrl(url);
   if (inviteCode) { sendDeepLinkInvite(inviteCode); return; }
   const refCode = parseReferralUrl(url);
@@ -2842,6 +2860,8 @@ if (!gotInstanceLock) {
     if (url) {
       const themeCode = parseThemeDeepLink(url);
       if (themeCode) { sendDeepLinkTheme(themeCode); return; }
+      const discoverSlug = parseDiscoverUrl(url);
+      if (discoverSlug) { sendDeepLinkDiscover(discoverSlug); return; }
       const inviteCode = parseInviteUrl(url);
       if (inviteCode) { sendDeepLinkInvite(inviteCode); return; }
       const refCode = parseReferralUrl(url);
@@ -3317,8 +3337,8 @@ app.whenReady().then(async () => {
     // https://challenges.cloudflare.com — Turnstile widget script.
     `script-src 'self' blob: 'wasm-unsafe-eval' https://js.stripe.com https://*.js.stripe.com https://challenges.cloudflare.com${scriptExtra}`,
     // Tailwind + emoji-mart inject inline styles at runtime.
-    // Google Fonts CSS (loaded via @import in index.css) counts as a stylesheet load — must be in style-src.
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    // The brand fonts are bundled (src/styles/brand-fonts.css): no third-party style host.
+    "style-src 'self' 'unsafe-inline'",
     // Prod endpoints: api (HTTPS + WSS), media (HTTPS), rtc (WSS + HTTPS).
     // rtc needs BOTH schemes: the WSS is the actual room connection, but
     // livekit-client's retry/reconnect path does an HTTP GET to
@@ -3346,7 +3366,7 @@ app.whenReady().then(async () => {
     // link.com / *.link.com — Link (card + Link is the desktop checkout's method
     // set): its authentication UI and API are served from Stripe-owned link.com
     // subdomains (Stripe's CSP guide, "Link").
-    `connect-src 'self' blob: https://api.cipherline.chat wss://api.cipherline.chat https://api-staging.cipherline.chat wss://api-staging.cipherline.chat https://media.cipherline.chat https://rtc.cipherline.chat wss://rtc.cipherline.chat ${CALL_SERVER_CSP_CONNECT} https://api.stripe.com https://m.stripe.network https://link.com https://*.link.com https://challenges.cloudflare.com ${KLIPY_CSP_CONNECT}${connectExtra}`,
+    `connect-src 'self' blob: https://api.cipherline.chat wss://api.cipherline.chat https://api-staging.cipherline.chat wss://api-staging.cipherline.chat https://media.cipherline.chat https://ce156e0ba2f49f1b43f48866493871f5.r2.cloudflarestorage.com https://rtc.cipherline.chat wss://rtc.cipherline.chat ${CALL_SERVER_CSP_CONNECT} https://api.stripe.com https://m.stripe.network https://link.com https://*.link.com https://challenges.cloudflare.com ${KLIPY_CSP_CONNECT}${connectExtra}`,
     // Images: own attachments via media subdomain + Stripe brand glyphs.
     // No Google image hosts: they were for the Google Picker widget, which is
     // gone, and *.googleusercontent.com would let an <img> beacon reach
@@ -3376,9 +3396,9 @@ app.whenReady().then(async () => {
     // serves only URLs the renderer registered over validated IPC, each one
     // SSRF-checked, cookie-less and type/size-capped, so listing it here does
     // not open img-src/media-src to arbitrary hosts.
-    `img-src 'self' data: blob: clmedia: https://media.cipherline.chat https://*.stripe.com https://*.link.com ${KLIPY_CSP_IMG}`,
+    `img-src 'self' data: blob: clmedia: https://media.cipherline.chat https://ce156e0ba2f49f1b43f48866493871f5.r2.cloudflarestorage.com https://*.stripe.com https://*.link.com ${KLIPY_CSP_IMG}`,
     "media-src 'self' blob: clmedia:",
-    "font-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com data:",
+    "font-src 'self' data:",
     // Inline PDF preview uses <embed type="application/pdf" src="blob:…"> in
     // FileViewer.tsx. object-src governs <embed>/<object>; without blob: here
     // Chromium blocks the PDF plugin with a generic "blocked by CSP" error.
@@ -7365,7 +7385,7 @@ app.whenReady().then(async () => {
   // signature is REQUIRED on this platform refuses to check at all rather
   // than fall back to electron-updater's unverified provider.
   let manifestCheckInstalled = false;
-  const manifestChannel = (): ManifestChannel => (autoUpdater.channel === 'staging' ? 'staging' : 'latest');
+  const manifestChannel = (): ManifestChannel => releaseChannelOf(autoUpdater.channel);
 
   /**
    * checkForUpdates() with the auto-download it starts HANDLED. With
@@ -7495,6 +7515,67 @@ app.whenReady().then(async () => {
     log: (line) => console.log(`[Main/Updater] ${line}`),
     record: (reason, result) => freezeMonitor.event('updater:check', 0, toDiagnosticDetail(`reason=${reason} result=${result} phase=${updateState.phase}`)),
   });
+  // ── Electron → Cipherline Next hand-over (electron/next-handover.ts) ──
+  let nextHandoverTimer: ReturnType<typeof setTimeout> | null = null;
+  {
+    const leftover = path.join(app.getPath('userData'), NEXT_HANDOVER_FILE);
+    clearLeftoverExport({
+      exists: () => fs.existsSync(leftover),
+      remove: () => fs.rmSync(leftover, { force: true }),
+      log: (m) => console.log(`[Main/Handover] ${m}`),
+    });
+  }
+  const collectHandoverRows = (): Promise<unknown> => new Promise((resolve, reject) => {
+    const win = mainWindow;
+    if (!win || win.isDestroyed()) { reject(new Error('no window')); return; }
+    const nonce = nodeCrypto.randomUUID();
+    const onRows = (event: Electron.IpcMainEvent, n: unknown, rows: unknown) => {
+      if (n !== nonce || event.sender !== win.webContents) return;
+      clearTimeout(t);
+      ipcMain.removeListener('handover:rows', onRows);
+      resolve(rows);
+    };
+    const t = setTimeout(() => { ipcMain.removeListener('handover:rows', onRows); reject(new Error('timeout')); }, 20_000);
+    ipcMain.on('handover:rows', onRows);
+    win.webContents.send('handover:collect', nonce);
+  });
+  const startNextHandover = (downloaded: unknown) => {
+    autoUpdater.autoInstallOnAppQuit = false;
+    const file = typeof downloaded === 'string' ? downloaded : '';
+    if (!file || !path.isAbsolute(file) || !fs.existsSync(file)) {
+      console.warn('[Main/Handover] Next installer missing after download; not handing over');
+      return;
+    }
+    if (nextHandoverTimer) return;
+    const userData = app.getPath('userData');
+    const attempt = async () => {
+      nextHandoverTimer = null;
+      const r = await runHandover(file, {
+        isBusy: () => callMediaActive || sharingActive || cameraLiveActive,
+        collectRows: collectHandoverRows,
+        destroyWindows: () => { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.destroy(); },
+        flushVaultSync: () => secureStore.flush(),
+        readVaultSync: () => { try { return fs.readFileSync(path.join(userData, 'secure-store.json')); } catch { return null; } },
+        readAttemptsSync: () => { try { return fs.readFileSync(path.join(userData, NEXT_HANDOVER_ATTEMPTS_FILE), 'utf8'); } catch { return null; } },
+        writeAttemptsSync: (body) => fs.writeFileSync(path.join(userData, NEXT_HANDOVER_ATTEMPTS_FILE), body, { mode: 0o600 }),
+        writeExportSync: (body) => {
+          const dst = path.join(userData, NEXT_HANDOVER_FILE);
+          fs.writeFileSync(dst + '.tmp', body, { mode: 0o600 });
+          fs.renameSync(dst + '.tmp', dst);
+        },
+        removeExportSync: () => fs.rmSync(path.join(userData, NEXT_HANDOVER_FILE), { force: true }),
+        spawnInstaller: (exe, args) => { spawnChild(exe, args, { detached: true, stdio: 'ignore', windowsHide: false }).unref(); },
+        exit: () => app.exit(0),
+        now: () => Date.now(),
+        log: (m) => console.log(`[Main/Handover] ${m}`),
+      });
+      freezeMonitor.event('handover:attempt', 0, toDiagnosticDetail(`result=${r}`));
+      if (r === 'busy' || r === 'no_rows') nextHandoverTimer = setTimeout(() => { void attempt(); }, 60_000);
+      // The windows are already gone: come back as a normal Electron session.
+      if (r === 'failed') { app.relaunch(); app.exit(0); }
+    };
+    nextHandoverTimer = setTimeout(() => { void attempt(); }, 5_000);
+  };
   const installCoordinator = new UpdateInstallCoordinator({
     appVersion: () => app.getVersion(),
     now: () => Date.now(),
@@ -7546,7 +7627,8 @@ app.whenReady().then(async () => {
     if (!UPDATER_ENABLED || updaterConfigured) return;
     updaterConfigured = true;
     const initialChannel = readChannel();
-    autoUpdater.channel = initialChannel;
+    // Windows: `<channel>-next.yml`, the feed that may deliver Cipherline Next (next-handover.ts feedChannelFor).
+    autoUpdater.channel = feedChannelFor(initialChannel, process.platform);
     autoUpdater.allowPrerelease = initialChannel === 'staging';
     autoUpdater.autoDownload = true;
     autoUpdater.autoInstallOnAppQuit = true;
@@ -7704,6 +7786,13 @@ app.whenReady().then(async () => {
       cancelScheduledRetry();
       freezeMonitor.event('updater:downloaded', 0, toDiagnosticDetail(`version=${info.version} after=${updateFailures} failures`));
       updateFailures = 0;
+      // The feed is delivering Cipherline Next: hand this profile over instead of
+      // installing it on quit (electron/next-handover.ts). No "restart to update"
+      // tile either: its click would run the installer without the export.
+      if (isNextHandoverUpdate(info, process.platform)) {
+        startNextHandover((info as { downloadedFile?: unknown }).downloadedFile);
+        return;
+      }
       pushUpdateState(onUpdateDownloaded(info));
       // No progress events = it was already on disk from an earlier session
       // (and has just been re-verified). Install it now if this is the start
@@ -8014,7 +8103,7 @@ app.whenReady().then(async () => {
     secureStore.set('updateChannel', ch);
     if (UPDATER_ENABLED) {
       configureUpdater();
-      autoUpdater.channel = ch;
+      autoUpdater.channel = feedChannelFor(ch, process.platform);
       // electron-updater's `channel` SETTER flips allowDowngrade to true (see
       // its AppUpdater.ts doc). configureUpdater pins it false, but every
       // switch after that silently undid the pin — so a replayed OLDER (even
@@ -8197,7 +8286,9 @@ app.whenReady().then(async () => {
   if (coldStartUrl) {
     const inviteCode = parseInviteUrl(coldStartUrl);
     const themeCode = parseThemeDeepLink(coldStartUrl);
+    const discoverSlug = parseDiscoverUrl(coldStartUrl);
     if (themeCode) { pendingDeepLinkTheme = themeCode; }
+    else if (discoverSlug) { pendingDeepLinkDiscover = discoverSlug; }
     else if (inviteCode) { pendingDeepLinkCode = inviteCode; }
     else {
       const refCode = parseReferralUrl(coldStartUrl);

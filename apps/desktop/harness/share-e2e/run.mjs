@@ -114,10 +114,22 @@ function netem(spec) {
     sh(`tc qdisc replace dev ${iface} root netem ${spec}`);
 }
 
+let pubIface = '';
+function policeUplink(rate) {
+    if (SIDE === 'none') return;
+    if (!pubIface) pubIface = sh(`ip -o -4 addr show | awk '$4 ~ /^${PUB_IP.replace(/[\\.]/g, '\\$&')}\\// {print $2}'`);
+    try { sh(`tc qdisc del dev ${pubIface} ingress`); } catch { /* none */ }
+    if (!rate) return;
+    sh(`tc qdisc add dev ${pubIface} handle ffff: ingress && tc filter add dev ${pubIface} parent ffff: protocol ip u32 match u32 0 0 police rate ${rate} burst 64k drop flowid :1`);
+}
+
 // Phases: [name, seconds, netem spec | null | {burst:[bad, good, badSecs, goodSecs]}]
 const RATE = args.rate ?? '8mbit';
 const MODES = {
     probe: [['clean', Number(args.secs ?? 40), null]],
+    // The SHARER's uplink policed (ingress on the SFU's publisher-side interface): what the
+    // sender's own adaptation does when its link cannot carry the layer.
+    uplink: [['clean', 30, null], ['uplink', 60, { uplink: args['up-rate'] ?? '4mbit' }], ['recover', 40, null]],
     quick: [['clean', 40, null], ['throttle', 60, `rate ${RATE} delay 15ms limit 150`], ['recover', 70, null]],
     baseline: [['baseline', Number(args.secs ?? 600), null]],
     // shareRxStallRecovery.ts, one rung per stall (see the page's fakeDecoderStall). --stall-kind stuck: the pause does not drain it.
@@ -216,7 +228,11 @@ for (const [name, secs, spec] of phases) {
     phase = name; phaseStart = Date.now();
     write({ t: phaseStart, role: 'phase', phase: name, secs, spec });
     console.log(`[${new Date().toISOString()}] phase ${name} ${secs}s ${JSON.stringify(spec)}`);
-    if (spec && typeof spec === 'object' && spec.stall) {
+    if (spec && typeof spec === 'object' && spec.uplink) {
+        policeUplink(spec.uplink);
+        await new Promise(r => setTimeout(r, secs * 1000));
+        policeUplink(null);
+    } else if (spec && typeof spec === 'object' && spec.stall) {
         await view.page.evaluate(k => window.H.fakeDecoderStall(k), spec.stall);
         await new Promise(r => setTimeout(r, secs * 1000));
     } else if (spec && typeof spec === 'object' && spec.burst) {

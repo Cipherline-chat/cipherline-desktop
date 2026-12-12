@@ -16,7 +16,7 @@
  *   - setext headings (`Title` over `===` / `---`)       -> `#` / `##`
  *   - `+ item`, `1) item`, task lists `- [ ] / - [x]`     -> `- item`, `1. item`, ☐ / ☑
  *   - horizontal rules                                   -> a blank line
- *   - tables                                             -> an aligned code block
+ *   - tables                                             -> a ```table block (table.ts)
  *   - images `![alt](url)`                               -> a link
  *   - `~~~` fences                                       -> ``` fences
  *   - a few inline HTML tags (<b>, <i>, <u>, <s>, <code>, <br>)
@@ -29,13 +29,14 @@
  * overlap their own terminators.
  */
 
+import { TABLE_MAX_ROWS, parseSeparator, splitTableRow, tableWire } from './table';
+
 const FENCE_RE = /^(\s*)(`{3,}|~{3,})(.*)$/;
 const ATX_RE = /^(#{1,6})[ \t]+(\S.*)$/;
 const LIST_RE = /^(\s*)([-*+]|\d{1,9}[.)])[ \t]+(.*)$/;
 const TASK_RE = /^\[([ xX])\][ \t]+/;
 const HR_RE = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 const SETEXT_RE = /^ {0,3}(=+|-+)[ \t]*$/;
-const TABLE_SEP_RE = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
 const QUOTE_RE = /^ {0,3}>/;
 
 /** `Title ##` -> `Title` (an ATX heading's optional closing hashes), without a backtracking regex. */
@@ -49,73 +50,14 @@ function stripClosingHashes(s: string): string {
     return s.slice(0, end) || s;
 }
 
-/** Split a table row on unescaped pipes outside inline code. */
-function splitRow(line: string): string[] {
-    let s = line.trim();
-    if (s.startsWith('|')) s = s.slice(1);
-    if (s.endsWith('|') && !s.endsWith('\\|')) s = s.slice(0, -1);
-    const cells: string[] = [];
-    let cur = '';
-    let inCode = false;
-    for (let i = 0; i < s.length; i++) {
-        const c = s[i];
-        if (c === '\\' && s[i + 1] === '|') { cur += '|'; i++; continue; }
-        if (c === '`') inCode = !inCode;
-        if (c === '|' && !inCode) { cells.push(cur.trim()); cur = ''; continue; }
-        cur += c;
-    }
-    cells.push(cur.trim());
-    return cells;
-}
-
 function isTableStart(lines: string[], i: number): boolean {
     const head = lines[i];
     const sep = lines[i + 1];
     if (sep === undefined || !head.includes('|')) return false;
-    if (sep.length > 4000 || !TABLE_SEP_RE.test(sep) || !sep.includes('-')) return false;
-    const cols = splitRow(head).length;
-    return cols >= 2 && splitRow(sep).length === cols;
-}
-
-/** Inline Markdown reduced to plain text for a table cell (a code block shows text literally). */
-function cellPlain(cell: string): string {
-    return cell
-        .replace(/!?\[([^[\]\n]*)\]\(([^)\s]*)\)/g, '$1')
-        .replace(/`([^`\n]*)`/g, '$1')
-        .replace(/(\*\*|__)([^*_\n]+)\1/g, '$2')
-        .replace(/(^|[^\w*])[*_]([^*_\n]+)[*_](?!\w)/g, '$1$2')
-        .replace(/~~([^~\n]+)~~/g, '$1')
-        .replace(/<br\s*\/?>/gi, ' ')
-        .replace(/\\([\\`*_{}[\]()#+\-.!|~])/g, '$1');
-}
-
-/** Display width: wide (CJK / emoji) code points count as 2 so columns line up in a monospace font. */
-function width(s: string): number {
-    let w = 0;
-    for (const ch of s) {
-        const cp = ch.codePointAt(0) ?? 0;
-        w += (cp >= 0x1100 && (cp <= 0x115f || (cp >= 0x2e80 && cp <= 0xa4cf) || (cp >= 0xac00 && cp <= 0xd7a3)
-            || (cp >= 0xf900 && cp <= 0xfaff) || (cp >= 0xfe30 && cp <= 0xfe4f) || (cp >= 0xff00 && cp <= 0xff60)
-            || (cp >= 0xffe0 && cp <= 0xffe6) || (cp >= 0x1f300 && cp <= 0x1faff))) ? 2 : 1;
-    }
-    return w;
-}
-
-function pad(s: string, w: number, align: 'l' | 'c' | 'r'): string {
-    const gap = Math.max(0, w - width(s));
-    if (align === 'r') return ' '.repeat(gap) + s;
-    if (align === 'c') return ' '.repeat(Math.floor(gap / 2)) + s + ' '.repeat(Math.ceil(gap / 2));
-    return s + ' '.repeat(gap);
-}
-
-/** A GFM table as the lines of an aligned ``` block. */
-function tableToCodeBlock(rows: string[][], aligns: ('l' | 'c' | 'r')[]): string[] {
-    const cols = aligns.length;
-    const cells = rows.map(r => Array.from({ length: cols }, (_, i) => cellPlain(r[i] ?? '')));
-    const widths = Array.from({ length: cols }, (_, i) => Math.max(1, ...cells.map(r => width(r[i]))));
-    const fmt = (r: string[]) => r.map((c, i) => pad(c, widths[i], aligns[i])).join(' │ ').replace(/\s+$/, '');
-    const rule = widths.map(w => '─'.repeat(w)).join('─┼─');
-    return ['```', fmt(cells[0]), rule, ...cells.slice(1).map(fmt), '```'];
+    const aligns = parseSeparator(sep);
+    if (!aligns) return false;
+    const cols = splitTableRow(head).length;
+    return cols >= 2 && aligns.length === cols;
 }
 
 /** Inline rewrites on one line of NON-code text (code spans are passed through). */
@@ -144,6 +86,11 @@ function convertInline(line: string): string {
     }).join('');
 }
 
+/** One table cell: inline rewrites, `<br>` as a space (a cell is one line). */
+function convertCell(cell: string): string {
+    return convertInline(cell.replace(/<br\s*\/?>/gi, ' ')).replace(/\n/g, ' ');
+}
+
 /** Convert pasted CommonMark / GFM to our syntax (see the file comment). */
 export function convertMarkdown(text: string): string {
     const lines = text.replace(/\r\n?/g, '\n').split('\n');
@@ -167,18 +114,15 @@ export function convertMarkdown(text: string): string {
             continue;
         }
         if (isTableStart(lines, i)) {
-            const aligns = splitRow(lines[i + 1]).map(c => {
-                const l = c.startsWith(':');
-                const r = c.endsWith(':');
-                return (l && r ? 'c' : r ? 'r' : 'l') as 'l' | 'c' | 'r';
-            });
-            const rows = [splitRow(line)];
+            const aligns = parseSeparator(lines[i + 1]) ?? [];
+            const head = splitTableRow(line).map(convertCell);
+            const rows: string[][] = [];
             let j = i + 2;
             while (j < lines.length && lines[j].includes('|') && lines[j].trim() !== '') {
-                rows.push(splitRow(lines[j]));
+                rows.push(splitTableRow(lines[j]).map(convertCell));
                 j++;
             }
-            out.push(...tableToCodeBlock(rows, aligns));
+            out.push(...tableWire(head, rows.slice(0, TABLE_MAX_ROWS), aligns).split('\n'));
             i = j - 1;
             continue;
         }

@@ -87,14 +87,14 @@ describe('convertMarkdown', () => {
         expect(convertMarkdown('> > nested\n>tight')).toBe('> nested\n> tight');
     });
 
-    it('a table becomes an aligned code block', () => {
-        const out = convertMarkdown('| Name | Qty |\n|:--|--:|\n| **apple** | 3 |\n| kiwi | 12 |');
+    it('a table becomes a ```table block, aligned, keeping cell formatting', () => {
+        const out = convertMarkdown('| Name | Qty |\n|:--|--:|\n| __apple__ | 3 |\n| kiwi \\| x | 12 |');
         expect(out).toBe([
-            '```',
-            'Name  │ Qty',
-            '──────┼────',
-            'apple │   3',
-            'kiwi  │  12',
+            '```table',
+            '| Name      | Qty |',
+            '| --------- | --: |',
+            '| **apple** |   3 |',
+            '| kiwi \\| x |  12 |',
             '```',
         ].join('\n'));
     });

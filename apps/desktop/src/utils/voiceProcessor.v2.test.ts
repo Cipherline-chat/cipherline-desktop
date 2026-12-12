@@ -7,9 +7,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 vi.mock('./rnnoiseInWorkletSource', () => ({ RNNOISE_INLINE_WORKLET_SOURCE: 'registerProcessor("rnnoise-inline-worklet", class {})' }));
 vi.mock('./speexLightWorkletSource', () => ({ SPEEX_LIGHT_WORKLET_SOURCE: 'registerProcessor("speex-light-worklet", class {})' }));
 vi.mock('./workletModuleUrl', () => ({ workletModuleUrl: (name: string) => name, forgetWorkletModuleUrl: () => {} }));
+const FAKE_WASM_MODULE = vi.hoisted(() => ({ fake: 'module' }));
 vi.mock('./clAudioSources', () => ({
     loadClAudioWorkletSource: async () => 'registerProcessor("cl-audio-worklet", class {})',
     loadClAudioWasmBytes: async () => new ArrayBuffer(16),
+    loadClAudioWasmModule: async () => FAKE_WASM_MODULE,
 }));
 vi.mock('./secureLocalStore', () => {
     const mem = new Map<string, string>();
@@ -134,11 +136,12 @@ describe('v2 graph', () => {
         await vp.destroy();
     });
 
-    it('hands the worklet the wasm bytes, the mapped settings and (when known) the remembered gain in processorOptions', async () => {
+    it('hands the worklet the shared compiled wasm Module, the mapped settings and (when known) the remembered gain in processorOptions', async () => {
         saveMicDeviceGain('dev-1', 14.5);
         const { vp } = await build({ noiseSuppression: true, volumeNormalization: false, micVolume: 200 });
         const o = clNode()!.options!.processorOptions as Record<string, unknown>;
-        expect(o.wasmBytes).toBeInstanceOf(ArrayBuffer);
+        expect(o.wasmModule).toBe(FAKE_WASM_MODULE);
+        expect('wasmBytes' in o).toBe(false);
         expect(o.settings).toMatchObject({ noise: 1, autoGain: false, originalSound: false });
         expect((o.settings as { manualGainDb: number }).manualGainDb).toBeCloseTo(7.5, 1);
         expect(o.initialDeviceGainDb).toBe(14.5);

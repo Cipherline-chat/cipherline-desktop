@@ -3,7 +3,12 @@ import { clNativeStrongLatencySamples, clNativeStrongLatencyMs, CL_NATIVE_JITTER
 
 // the page hands the worker the engine's wasm bytes; the real loader decodes 3.9 MB of base64, a stand-in is enough here
 const WASM = new ArrayBuffer(8);
-vi.mock('./clAudioSources', () => ({ loadClAudioWasmBytes: async () => WASM.slice(0) }));
+const MODULE = vi.hoisted(() => ({ mod: true }));
+const sources = vi.hoisted(() => ({ moduleFails: false }));
+vi.mock('./clAudioSources', () => ({
+    loadClAudioWasmBytes: async () => WASM.slice(0),
+    loadClAudioWasmModule: async () => { if (sources.moduleFails) throw new Error('no compile'); return MODULE; },
+}));
 
 /** A stand-in Worker: records what it is sent; the test answers through `onmessage` / `onerror`. */
 class FakeWorker {
@@ -27,7 +32,7 @@ function stubPlatform() {
 async function load() { vi.resetModules(); return import('./clAudioNative'); }
 const tick = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
 
-beforeEach(() => { FakeWorker.last = null; FakeWorker.made = 0; });
+beforeEach(() => { FakeWorker.last = null; FakeWorker.made = 0; sources.moduleFails = false; });
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe('page side of Strong (worker): every failure is "keep the engine\'s own Strong"', () => {
@@ -48,27 +53,76 @@ describe('page side of Strong (worker): every failure is "keep the engine\'s own
         expect(FakeWorker.made).toBe(0);
     });
 
-    it('open: starts the worker, hands it the engine bytes (transferred), waits for ready, gives it one end of a channel and returns the other', async () => {
+    it('open: starts the worker, hands it the compiled engine Module, waits for ready, gives it one end of a channel and returns the other', async () => {
         stubPlatform();
         const m = await load();
         const p = m.openNativeEngine(1000);
         await tick();
         const w = FakeWorker.last!;
-        const init = w.sent[0].data as { type: string; wasm: ArrayBuffer };
+        const init = w.sent[0].data as { type: string; module: unknown };
         expect(init.type).toBe('init');
-        expect(init.wasm).toBeInstanceOf(ArrayBuffer);
-        expect(init.wasm.byteLength).toBe(WASM.byteLength);
-        expect(w.sent[0].transfer).toEqual([init.wasm]);
-        expect(Object.keys(init).sort()).toEqual(['type', 'wasm']);   // no model URL, no engine URL: nothing to fetch
+        expect(init.module).toBe(MODULE);                              // the page-wide compiled Module, cloned (not transferred)
+        expect(w.sent[0].transfer).toBeUndefined();
+        expect(Object.keys(init).sort()).toEqual(['module', 'type']);   // no model URL, no engine URL: nothing to fetch
         w.onmessage!({ data: { type: 'ready', delaySamples: CL_STRONG_ENGINE_DELAY_SAMPLES } });
         expect((await p)!.port).toEqual({ id: 'worklet-end' });
         expect(w.sent[1]).toEqual({ data: { type: 'open' }, transfer: [{ id: 'worker-end' }] });
         expect(FakeWorker.made).toBe(1);
     });
 
+    it('falls back to the bytes (transferred) when the Module cannot be had or cannot be posted', async () => {
+        stubPlatform();
+        sources.moduleFails = true;
+        const m = await load();
+        const p = m.openNativeEngine(1000);
+        await tick();
+        const w = FakeWorker.last!;
+        const init = w.sent[0].data as { type: string; wasm: ArrayBuffer };
+        expect(init.wasm).toBeInstanceOf(ArrayBuffer);
+        expect(w.sent[0].transfer).toEqual([init.wasm]);
+        expect(Object.keys(init).sort()).toEqual(['type', 'wasm']);
+        w.onmessage!({ data: { type: 'ready' } });
+        expect(await p).not.toBeNull();
+
+        // posting the Module throws (DataCloneError): bytes instead, same worker
+        sources.moduleFails = false;
+        const origPost = FakeWorker.prototype.postMessage;
+        FakeWorker.prototype.postMessage = function (this: FakeWorker, data: unknown, transfer?: unknown[]) {
+            if ((data as { module?: unknown }).module) throw new Error('DataCloneError');
+            return origPost.call(this, data, transfer);
+        };
+        try {
+            const p2 = m.openNativeEngine(1000);
+            await tick();
+            const w2 = FakeWorker.last!;
+            expect((w2.sent[0].data as { wasm?: unknown }).wasm).toBeInstanceOf(ArrayBuffer);
+            w2.onmessage!({ data: { type: 'ready' } });
+            expect(await p2).not.toBeNull();
+        } finally { FakeWorker.prototype.postMessage = origPost; }
+    });
+
     // Report 348d6f9b (2026-11-25): the Settings page's mic preview builds its own voice processor with the call's settings. It used to be
     // handed the call's (one, shared) worker, whose open closes the previous port: the call's Strong went silent (paused, Light), the
     // preview's close terminated the worker under the call, and the next settings change on the call timed out into "Switched to Light".
+    it('a worker that cannot read the cloned Module asks for the bytes, and gets them exactly once', async () => {
+        stubPlatform();
+        const m = await load();
+        const p = m.openNativeEngine(1000);
+        await tick();
+        const w = FakeWorker.last!;
+        expect((w.sent[0].data as { module?: unknown }).module).toBe(MODULE);
+        w.onmessage!({ data: { type: 'needBytes' } });
+        w.onmessage!({ data: { type: 'needBytes' } });
+        await tick();
+        const inits = w.sent.filter((s) => (s.data as { type?: string }).type === 'init');
+        expect(inits).toHaveLength(2);
+        const bytes = inits[1].data as { wasm: ArrayBuffer };
+        expect(bytes.wasm).toBeInstanceOf(ArrayBuffer);
+        expect(inits[1].transfer).toEqual([bytes.wasm]);
+        w.onmessage!({ data: { type: 'ready', delaySamples: CL_STRONG_ENGINE_DELAY_SAMPLES } });
+        expect((await p)!.port).toEqual({ id: 'worklet-end' });
+    });
+
     it('two owners (a call and the Settings preview) get two workers: one owner\'s open, close or failure never touches the other', async () => {
         stubPlatform();
         const m = await load();

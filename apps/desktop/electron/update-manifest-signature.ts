@@ -34,8 +34,11 @@ import type { ManifestChannel, ManifestSignatureEnforcement } from './update-man
 
 export const MANIFEST_SIGNATURE_DOMAIN = 'cipherline-update-manifest:v1';
 
-/** Every manifest name electron-updater's GenericProvider can ask for, for our two channels. */
-const MANIFEST_FILE_RE = /^(latest|staging)(?:-mac|-linux(?:-[a-z0-9]{1,16})?)?\.yml$/;
+/** Every manifest name electron-updater's GenericProvider can ask for, for our two channels.
+ *  `-next`: the Windows feed of Electron builds that can move to Cipherline Next (next-handover.ts
+ *  `feedChannelFor`). The file name is inside the signed message, so a `latest.yml` signature never
+ *  verifies a `latest-next.yml` body or the other way round. */
+const MANIFEST_FILE_RE = /^(latest|staging)(?:-next|-mac|-linux(?:-[a-z0-9]{1,16})?)?\.yml$/;
 
 /** The channel a manifest file belongs to (`latest-linux.yml` → `latest`), or null for any other name. */
 export function manifestChannelOf(fileName: string): ManifestChannel | null {

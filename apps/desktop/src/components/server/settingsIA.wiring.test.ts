@@ -14,7 +14,7 @@ describe('Server Settings information architecture (moderation UX build 2, decis
         expect(block).toContain("name: 'Safety & moderation'");
         expect(block).toContain("ids: ['safety', 'rules', 'moderation', 'audit']");
         expect(block).toContain("name: 'Community'");
-        expect(block).toContain("ids: ['welcome', 'automations', 'insights']");
+        expect(block).toContain("ids: ['welcome', 'automations', 'insights', 'discovery']");
         expect(block).not.toContain("'bans'");
         expect(modal).not.toContain("activeTab === 'bans'");
     });

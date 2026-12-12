@@ -59,7 +59,10 @@ export const LockScreenField: React.FC<{ onLive?: (live: boolean) => void }> = (
             else if (e.data.type === 'nogl') fail();
         };
         w.onerror = (e: ErrorEvent) => { e.preventDefault?.(); fail(); };
-        const size = () => ({ w: window.innerWidth || 1, h: window.innerHeight || 1, dpr: window.devicePixelRatio || 1 });
+        // 1x, like the loading screen (AppLoadingScreen.tsx): the lock backdrop stays up for as long as the app is
+        // locked, and at native resolution its frame buffers cost 40-64 MB more at 150 % scaling (measured, see
+        // docs/worklog/entries/2026-12-11-relined-ports-2026-12-11.md). The dot field looks the same.
+        const size = () => ({ w: window.innerWidth || 1, h: window.innerHeight || 1, dpr: 1 });
         try {
             const off = canvas.transferControlToOffscreen();
             // mode 'lock': the worker draws the dot field and nothing else (no

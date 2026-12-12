@@ -81,7 +81,13 @@ export interface GuildSnapshot {
     /** Discord's AutoMod rules and guild-level moderation settings. Absent from an older main process. */
     automod?: SnapshotAutomod;
     moderation?: SnapshotModeration;
-    counts: { roles: number; categories: number; channels: number; emojis: number; members?: number; bans?: number };
+    counts: {
+        roles: number; categories: number; channels: number; emojis: number; members?: number; bans?: number;
+        /** Non-bot people in the Discord member list. Absent from an older main process. */
+        people?: number;
+        /** `people` hit the member-list read cap, so it is a floor. */
+        peopleCapped?: boolean;
+    };
     notMapped: NotMappedItem[];
 }
 

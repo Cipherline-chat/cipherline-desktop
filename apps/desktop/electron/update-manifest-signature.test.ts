@@ -56,8 +56,9 @@ describe('manifest names and the signed message', () => {
         for (const [f, ch] of [
             ['latest.yml', 'latest'], ['latest-mac.yml', 'latest'], ['latest-linux.yml', 'latest'], ['latest-linux-arm64.yml', 'latest'],
             ['staging.yml', 'staging'], ['staging-mac.yml', 'staging'], ['staging-linux.yml', 'staging'],
+            ['latest-next.yml', 'latest'], ['staging-next.yml', 'staging'],
         ] as const) expect(manifestChannelOf(f)).toBe(ch);
-        for (const f of ['beta.yml', 'latest.yaml', '../latest.yml', 'latest-win.yml', 'latest.yml.sig', 'LATEST.yml', '']) {
+        for (const f of ['latest-next-mac.yml', 'next.yml', 'latest-next-linux.yml', 'beta.yml', 'latest.yaml', '../latest.yml', 'latest-win.yml', 'latest.yml.sig', 'LATEST.yml', '']) {
             expect(manifestChannelOf(f)).toBeNull();
         }
     });

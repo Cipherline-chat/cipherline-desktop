@@ -132,3 +132,19 @@ describe('loadAvatarToCache', () => {
         expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1);
     });
 });
+
+import { peekAvatarUrl } from './useEncryptedAvatar';
+import { dropSessionMedia } from '../utils/sessionMedia';
+
+describe('clearAvatarMemoryCache', () => {
+    it('revokes every cached avatar URL and empties the cache', async () => {
+        decryptBlob.mockResolvedValue(new Blob(['x'], { type: 'image/png' }));
+        const u = await loadAvatarToCache('att-clear', TOKEN);
+        expect(u).toBeTruthy();
+        expect(peekAvatarUrl('att-clear')).toBe(u);
+        (URL.revokeObjectURL as ReturnType<typeof vi.fn>).mockClear();
+        dropSessionMedia(); // sign-out path
+        expect(URL.revokeObjectURL).toHaveBeenCalledWith(u);
+        expect(peekAvatarUrl('att-clear')).toBeNull();
+    });
+});

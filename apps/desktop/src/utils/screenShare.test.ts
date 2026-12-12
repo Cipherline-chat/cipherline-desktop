@@ -11,6 +11,7 @@ import {
     buildScreenSharePublishOptions,
     shareHasLowerLayer,
     shareLowEncoding,
+    evenLayerScale,
     probeHardwareEncoders,
     asScreenShareCodec,
     LIVEKIT_H264_CONTENT_TYPE,
@@ -23,6 +24,9 @@ import {
     type HardwareEncoderSupport,
     type ScreenShareCodecPref,
     type RtpCodecLike,
+    shareDegradation,
+    noteShareEncoder,
+    encoderHasSoftware,
 } from './screenShare';
 import type { ScreenShareOptions } from '../components/ScreenSharePickerModal';
 
@@ -257,6 +261,37 @@ describe('applyScreenShareSenderParams', () => {
         await applyScreenShareSenderParams(sender, 30, 6_000_000);
         const applied = setParameters.mock.calls[0]![0] as RTCRtpSendParameters;
         expect(applied.degradationPreference).toBe('maintain-framerate');
+    });
+
+    it('hardware H.264 / H.265: no resolution or frame-rate steps (maintain-framerate-and-resolution); software codecs keep maintain-framerate', async () => {
+        for (const [codec, hold, want] of [
+            ['h264', undefined, 'maintain-framerate-and-resolution'],
+            ['h265', undefined, 'maintain-framerate-and-resolution'],
+            ['vp8', undefined, 'maintain-framerate'],
+            ['vp9', undefined, 'maintain-framerate'],
+            ['h264', 40_000_000, 'maintain-framerate'], // held after an involuntary software fallback
+        ] as const) {
+            const seen: string[] = [];
+            const { sender, setParameters } = makeFakeSender({ encodings: [{}] } as RTCRtpSendParameters);
+            setParameters.mockImplementation(async (p: RTCRtpSendParameters) => { seen.push(String(p.degradationPreference)); });
+            await applyScreenShareSenderParams(sender, 90, 18_000_000, { codec, pixelRateBudget: hold });
+            expect(seen).toEqual([want]);
+        }
+    });
+
+    it('a Chromium that rejects maintain-framerate-and-resolution falls back to maintain-framerate', async () => {
+        const seen: string[] = [];
+        const { sender, setParameters } = makeFakeSender({ encodings: [{}] } as RTCRtpSendParameters);
+        setParameters.mockImplementation(async (p: RTCRtpSendParameters) => {
+            seen.push(String(p.degradationPreference));
+            if (p.degradationPreference !== 'maintain-framerate') throw new TypeError('unknown enum value');
+        });
+        await applyScreenShareSenderParams(sender, 60, 12_000_000, { codec: 'h264' });
+        expect(seen).toEqual(['maintain-framerate-and-resolution', 'maintain-framerate']);
+        // A rejection of the OLD value is still an error (nothing to fall back to).
+        const { sender: s2, setParameters: set2 } = makeFakeSender({ encodings: [{}] } as RTCRtpSendParameters);
+        set2.mockRejectedValue(new Error('closed'));
+        await expect(applyScreenShareSenderParams(s2, 60, 12_000_000, { codec: 'vp8' })).rejects.toThrow('closed');
     });
 
     it('with the lighter copy: only the LAST encoding is the full layer; the first gets ≤30 fps / its own ceiling / scale from the capture', async () => {
@@ -817,6 +852,53 @@ describe('the lighter copy (lower layer) — off unless asked for', () => {
         expect(shareLowEncoding(1280, 720, 30, 'h265').maxBitrate).toBe(Math.max(300_000, Math.round((full720 * 0.25) / 10_000) * 10_000));
         expect(shareLowEncoding(2560, 1440, 90, 'h264').maxBitrate).toBe(3_000_000);
     });
+    it('evenLayerScale: every layer the sender asks for has even sides (odd = software encoder)', () => {
+        const dims = (w: number, h: number, s: number) => [Math.floor(w / s), Math.floor(h / s)];
+        // Next report c21292db: a 1066x936 window's lighter copy at /2 was 533x468 -> OpenH264 on the CPU.
+        const s = shareLowEncoding(1066, 936, 60, 'h264').scaleResolutionDownBy;
+        const [w, h] = dims(1066, 936, s);
+        expect(w % 2).toBe(0);
+        expect(h % 2).toBe(0);
+        expect(s).toBeGreaterThanOrEqual(2);
+        expect(s).toBeLessThan(2.05);
+        // A scale ceil-ed a hair up for safety still lands on the size it meant (1920x1080, not 1916x1078).
+        const c = evenLayerScale(2560, 1440, Math.ceil((2560 / 1920) * 1e6) / 1e6);
+        expect(dims(2560, 1440, c)).toEqual([1920, 1080]);
+        // Already even: unchanged.
+        expect(evenLayerScale(2560, 1440, 2)).toBe(2);
+        expect(evenLayerScale(1920, 1080, 1.5)).toBe(1.5);
+        // Unknown size / no downscale: passed through.
+        expect(evenLayerScale(undefined, 600, 2)).toBe(2);
+        expect(evenLayerScale(1001, 601, 1)).toBe(1);
+        // A nearly square 940x936 at /3: the two sides truncate ~1.3 px apart at every scale near 3, so
+        // no single scale makes both even. Best effort: the scale is left as asked, not made worse.
+        expect(evenLayerScale(940, 936, 3)).toBe(3);
+        // A sweep of awkward window sizes: never a bigger picture, at most +10 %, and even whenever a
+        // scale can do it (most can: counted below).
+        let fixed = 0;
+        let stuck = 0;
+        for (let ww = 600; ww <= 2600; ww += 34) {
+            for (const hh of [402, 468, 571, 936, 1037, 1390]) {
+                for (const want of [1.5, 2, 2.37, 3]) {
+                    const got = evenLayerScale(ww, hh, want);
+                    expect(got).toBeLessThanOrEqual(want * 1.1 + 0.001);
+                    const [a, b] = dims(ww, hh, got);
+                    const [ma, mb] = dims(ww, hh, want);
+                    // Never a bigger picture than asked for (within the whole-number snap).
+                    expect(a).toBeLessThanOrEqual(Math.round(ww / want));
+                    expect(b).toBeLessThanOrEqual(Math.round(hh / want));
+                    if (got !== want) {
+                        expect(a % 2).toBe(0);
+                        expect(b % 2).toBe(0);
+                        fixed++;
+                    } else if (ma % 2 || mb % 2) {
+                        stuck++;
+                    }
+                }
+            }
+        }
+        expect(fixed).toBeGreaterThan(5 * stuck);
+    });
     it('H.265 ceiling is ~27 % under H.264', () => {
         // At 1080p30 (under the cap; 10 kbps rounding allows ~3 decimals); the absolute caps keep the same ratio exactly.
         expect(computeSSBitrate('1080p', 30, 'h265') / computeSSBitrate('1080p', 30, 'h264')).toBeCloseTo(1.1 / 1.5, 2);
@@ -829,13 +911,13 @@ describe('the lighter copy (lower layer) — off unless asked for', () => {
 describe('buildScreenSharePublishOptions', () => {
     // These exact objects are what the measurement harness published as "new"
     // (see the branch commit message) — keep them in step.
-    it('1440p @ 90 fps, H.264: single layer, 90 fps encoding, H.264 ceiling, maintain-framerate', () => {
+    it('1440p @ 90 fps, H.264: single layer, 90 fps encoding, H.264 ceiling, holds frame rate AND resolution', () => {
         expect(buildScreenSharePublishOptions('1440p', 90, 'h264')).toEqual({
             simulcast: false,
             videoCodec: 'h264',
             backupCodec: false,
             screenShareEncoding: { maxBitrate: 24_600_000, maxFramerate: 90, priority: 'high' },
-            degradationPreference: 'maintain-framerate',
+            degradationPreference: 'maintain-framerate-and-resolution',
         });
     });
 
@@ -860,7 +942,7 @@ describe('buildScreenSharePublishOptions', () => {
                     expect(o.screenShareEncoding.maxFramerate).toBe(fps);
                     expect(o.screenShareEncoding.maxBitrate).toBe(computeSSBitrate(res, fps, codec));
                     expect(o.simulcast).toBe(false);
-                    expect(o.degradationPreference).toBe('maintain-framerate');
+                    expect(o.degradationPreference).toBe(shareDegradation(codec, false));
                 }
             });
         }
@@ -922,5 +1004,40 @@ describe('probeHardwareEncoders', () => {
     it('treats a rejecting query as "no hardware" rather than failing the share', async () => {
         const info = vi.fn(async () => { throw new TypeError('bad config'); });
         expect(await probeHardwareEncoders(1920, 1080, 60, info)).toEqual({ h264: false, vp9: false, vp8: false, h264High: false });
+    });
+});
+
+describe('noteShareEncoder: a software encoder keeps libwebrtc CPU adaptation', () => {
+    const mk = (pref: string) => {
+        let params: Record<string, unknown> = { encodings: [{}], degradationPreference: pref };
+        const sender = {
+            getParameters: () => ({ ...params }),
+            setParameters: vi.fn(async (p: Record<string, unknown>) => { params = p; }),
+            track: { getSettings: () => ({ width: 1920, height: 1080 }) },
+        };
+        return { sender: sender as unknown as RTCRtpSender, get: () => params, set: sender.setParameters };
+    };
+    it('flags OpenH264 / libvpx / powerEfficientEncoder false, not D3D12 / NVENC', () => {
+        expect(encoderHasSoftware('SimulcastEncoderAdapter (OpenH264, D3D12VideoEncodeAccelerator)')).toBe(true);
+        expect(encoderHasSoftware('libvpx')).toBe(true);
+        expect(encoderHasSoftware('SimulcastEncoderAdapter (D3D12VideoEncodeAccelerator, D3D12VideoEncodeAccelerator)')).toBe(false);
+        expect(encoderHasSoftware('ExternalEncoder (MediaFoundationVideoEncodeAccelerator)')).toBe(false);
+        expect(encoderHasSoftware(undefined)).toBe(false);
+    });
+    it('a software encoder turns the hold off now and on every later apply; hardware leaves it', async () => {
+        const hw = mk('maintain-framerate-and-resolution');
+        expect(await noteShareEncoder(hw.sender, { hardware: true, encoder: 'D3D12VideoEncodeAccelerator' })).toBe(false);
+        expect(hw.set).not.toHaveBeenCalled();
+
+        const sw = mk('maintain-framerate-and-resolution');
+        expect(await noteShareEncoder(sw.sender, { hardware: false, encoder: 'OpenH264' })).toBe(true);
+        expect(sw.get().degradationPreference).toBe('maintain-framerate');
+        // A later re-apply (republish, retune) must not put the hold back on this sender.
+        await applyScreenShareSenderParams(sw.sender, 60, 8_000_000, { codec: 'h264' });
+        expect(sw.get().degradationPreference).toBe('maintain-framerate');
+        // Back on hardware (the encoder re-opened on the GPU): the next apply holds resolution again.
+        await noteShareEncoder(sw.sender, { hardware: true, encoder: 'D3D12VideoEncodeAccelerator' });
+        await applyScreenShareSenderParams(sw.sender, 60, 8_000_000, { codec: 'h264' });
+        expect(sw.get().degradationPreference).toBe('maintain-framerate-and-resolution');
     });
 });

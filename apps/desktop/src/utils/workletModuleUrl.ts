@@ -15,7 +15,24 @@
  */
 const urls = new Map<string, string>();
 
+/**
+ * Processors whose module the build ships as a real file (vite-plugin-rnnoise-worklet.ts): `addModule` loads it by URL,
+ * so the main thread never holds or wraps its text (next-ram-diet, 2026-12-10). A file that failed to load is not
+ * offered again; the caller's loader then hands over the source text instead.
+ */
+const builtUrls = new Map<string, string>();
+const failedBuilt = new Set<string>();
+
+/** Use `url` for `processorName` from now on. False (and nothing changes) if that file already failed to load. */
+export function registerBuiltWorkletUrl(processorName: string, url: string): boolean {
+    if (failedBuilt.has(processorName)) return false;
+    builtUrls.set(processorName, url);
+    return true;
+}
+
 export function workletModuleUrl(processorName: string, source: string): string {
+    const built = builtUrls.get(processorName);
+    if (built) return built;
     let url = urls.get(processorName);
     if (!url) {
         url = URL.createObjectURL(new Blob([source], { type: 'application/javascript' }));
@@ -27,8 +44,20 @@ export function workletModuleUrl(processorName: string, source: string): string 
 /** Drop a cached URL (e.g. the module failed to load from it), so the next
  *  attempt rebuilds it from source. */
 export function forgetWorkletModuleUrl(processorName: string): void {
+    if (builtUrls.delete(processorName)) {
+        failedBuilt.add(processorName);
+        return;
+    }
     const url = urls.get(processorName);
     if (!url) return;
     urls.delete(processorName);
     try { URL.revokeObjectURL(url); } catch { /* already gone */ }
+}
+
+/** Test hook. */
+export function resetWorkletModuleUrlsForTests(): void {
+    for (const u of urls.values()) { try { URL.revokeObjectURL(u); } catch { /* gone */ } }
+    urls.clear();
+    builtUrls.clear();
+    failedBuilt.clear();
 }

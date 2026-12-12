@@ -97,6 +97,7 @@
 .ms-page__lead { margin: -6px 0 0; color: var(--cl-muted); font-size: 14px; line-height: 1.5; }
 .ms-facts { margin: 0; border: 1.5px solid var(--cl-border); border-radius: 14px; background: var(--cl-deep); display: grid; }
 .ms-facts > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 10px 14px; border-top: 1px solid var(--cl-border); font-size: 13px; }
+.ms-rules li > div { min-width: 0; }
 .ms-facts > div:first-child { border-top: 0; }
 .ms-facts dt { color: var(--cl-faint); font-weight: 800; font-size: 12px; padding-top: 1px; }
 .ms-facts dd { margin: 0; font-weight: 700; min-width: 0; overflow-wrap: anywhere; color: var(--cl-text); }
@@ -106,9 +107,9 @@
 .ms-status { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 99px; background: var(--t-tint); color: var(--t-text); font-weight: 800; font-size: 12.5px; width: max-content; max-width: 100%; }
 .ms-pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--t); animation: ms-pulse 2.4s ease-out infinite; }
 @keyframes ms-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--t) 55%, transparent); } 70% { box-shadow: 0 0 0 8px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
-.ms-rules { border: 1.5px solid var(--cl-border); border-radius: 14px; background: var(--cl-deep); padding: 4px 0; }
+.ms-rules { min-width: 0; max-width: 100%; border: 1.5px solid var(--cl-border); border-radius: 14px; background: var(--cl-deep); padding: 4px 0; }
 .ms-rules ol { margin: 0; padding: 0; list-style: none; counter-reset: r; }
-.ms-rules li { counter-increment: r; display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; padding: 9px 14px; border-top: 1px solid var(--cl-border); font-size: 13px; }
+.ms-rules li { counter-increment: r; display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; padding: 9px 14px; border-top: 1px solid var(--cl-border); font-size: 13px; overflow-wrap: anywhere; }
 .ms-rules li:first-child { border-top: 0; }
 .ms-rules li::before { content: counter(r); width: 22px; height: 22px; border-radius: 7px; background: var(--cl-surface); color: var(--cl-muted); font-weight: 800; font-size: 11.5px; display: grid; place-items: center; }
 .ms-rules li b { display: block; color: var(--cl-text); }

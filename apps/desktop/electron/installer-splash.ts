@@ -29,6 +29,7 @@
 // The top title bar is `-webkit-app-region: drag` so the frameless window can
 // be moved around the screen.
 
+import { SPLASH_FONTS_CSS } from './installer-splash-fonts';
 import {
   SPLASH_TOKENS_CSS, SPLASH_KEYFRAMES_CSS, SPLASH_CARD_CSS, SPLASH_MARK_CSS, SPLASH_FOOTER_CSS,
   SPLASH_HEADLINE_CSS, SPLASH_TITLEBAR_MARK_SVG, SPLASH_WORKING_MARK_HTML,
@@ -54,9 +55,9 @@ export function installerSplashHtml(version: string, isUpdate = false): string {
 <html>
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:; script-src 'unsafe-inline'">
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+${SPLASH_FONTS_CSS}
 
 ${SPLASH_TOKENS_CSS}
 

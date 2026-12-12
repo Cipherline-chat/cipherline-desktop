@@ -34,6 +34,11 @@
    "src/components/server/community/roleMenuModel.ts"
   ]
  },
+ "\"{name}\" can't be sent here: this server doesn't allow explicit images.": {
+  "files": [
+   "src/components/ChatPane.tsx"
+  ]
+ },
  "\"{targetName}\" is back in your list. {err}": {
   "files": [
    "src/components/Dashboard.tsx"
@@ -135,6 +140,11 @@
    "src/components/call/StreamStatsHud.tsx"
   ]
  },
+ "(done)": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "(empty document)": {
   "files": [
    "src/components/FileViewer.tsx"
@@ -178,6 +188,11 @@
  "(no message)": {
   "files": [
    "src/utils/diagnostics/recentErrors.ts"
+  ]
+ },
+ "(not done yet)": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "(older messages beyond {windowDays} days and the last {messagesPerChannelWindow} were left on Discord)": {
@@ -1926,6 +1941,11 @@
    "src/components/server/community/automationBuilderModel.ts"
   ]
  },
+ "A requirement below slipped, so your server is hidden from Discover and Google until it is fixed. Nothing else changed.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "A restart of Cipherline is needed after installing, and a reboot after changing the kernel setting.": {
   "files": [
    "src/components/AdvancedSettings.tsx"
@@ -2354,6 +2374,11 @@
  "Accept this server's rules to chat": {
   "files": [
    "src/utils/pendingSend.ts"
+  ]
+ },
+ "Accept this server’s rules to chat, react or send anything here.": {
+  "files": [
+   "src/utils/rules/rulesCopy.ts"
   ]
  },
  "Accepted": {
@@ -3495,6 +3520,7 @@
  },
  "All": {
   "files": [
+   "src/components/discover/DiscoverPane.tsx",
    "src/components/server/DiscordGuildImport.tsx",
    "src/components/server/discordImport/CopyMapStep.tsx"
   ]
@@ -3581,6 +3607,11 @@
  "All read": {
   "files": [
    "src/components/modinbox/ModInboxParts.tsx"
+  ]
+ },
+ "All saved.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "All servers you manage": {
@@ -4210,6 +4241,11 @@
    "src/components/server/community/automationBuilderModel.ts"
   ]
  },
+ "Any language": {
+  "files": [
+   "src/components/discover/DiscoverPane.tsx"
+  ]
+ },
  "Any letters, emoji and punctuation": {
   "files": [
    "src/components/server/ServerTextPromptDialogs.tsx"
@@ -4427,6 +4463,11 @@
    "src/components/ScreenSharePickerModal.tsx"
   ]
  },
+ "Application withdrawn.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "Applied": {
   "files": [
    "src/components/onboarding/steps/InviteStep.tsx"
@@ -4613,6 +4654,11 @@
  "Are we still on for tonight? I put the plan in <a>this doc</a>.": {
   "files": [
    "src/components/settings/panes/ReadabilityCards.tsx"
+  ]
+ },
+ "Art": {
+  "files": [
+   "src/components/discover/discoveryApi.ts"
   ]
  },
  "As a member with no special roles, in": {
@@ -5279,6 +5325,11 @@
  "Back online!": {
   "files": [
    "src/components/OfflineScreen.tsx"
+  ]
+ },
+ "Back to Discovery": {
+  "files": [
+   "src/components/server/ServerSettingsModal.tsx"
   ]
  },
  "Back to Home": {
@@ -6206,6 +6257,11 @@
    "src/components/server/templates/galleryCopy.ts"
   ]
  },
+ "Bring your members": {
+  "files": [
+   "src/components/server/discordImport/BringMembersCard.tsx"
+  ]
+ },
  "Bring your people": {
   "files": [
    "src/components/onboarding/steps/InviteStep.tsx"
@@ -6914,6 +6970,11 @@
    "src/components/StorageUnreachableHost.tsx"
   ]
  },
+ "Can’t react here yet": {
+  "files": [
+   "src/components/ChatPane.tsx"
+  ]
+ },
  "Can’t scan? Enter this secret manually:": {
   "files": [
    "src/components/auth/TotpSetupModal.tsx"
@@ -7086,10 +7147,10 @@
  },
  "Category": {
   "files": [
+   "src/components/discover/DiscoverPane.tsx",
    "src/components/server/CategoryFormDialog.tsx",
    "src/components/server/ChannelSettingsDialog.tsx",
-   "src/components/server/ServerChannelList.tsx",
-   "src/components/server/audit/AuditLogTab.tsx"
+   "src/components/server/ServerChannelList.tsx"
   ]
  },
  "Category created": {
@@ -7491,6 +7552,11 @@
    "src/components/call/ShareHoldPlaceholder.tsx"
   ]
  },
+ "Changing these sends your listing back for review.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "Changing where the log goes needs the Manage Server permission. The audit log tab shows everything it already holds.": {
   "files": [
    "src/components/server/audit/LogsPanels.tsx"
@@ -7638,9 +7704,9 @@
  "Channels": {
   "files": [
    "src/components/HomePanel.tsx",
+   "src/components/discover/ServerPreviewDialog.tsx",
    "src/components/server/CategoryFormDialog.tsx",
-   "src/components/server/DiscordGuildImport.tsx",
-   "src/components/server/DiscordTemplateImport.tsx"
+   "src/components/server/DiscordGuildImport.tsx"
   ]
  },
  "Channels & voice": {
@@ -7656,6 +7722,11 @@
  "Channels deleted": {
   "files": [
    "src/components/server/safety/knobRows.tsx"
+  ]
+ },
+ "Channels everyone can see": {
+  "files": [
+   "src/components/discover/ServerPreviewDialog.tsx"
   ]
  },
  "Channels in this category follow these settings unless they set their own.": {
@@ -8285,6 +8356,11 @@
    "src/components/PrivacySettings.tsx"
   ]
  },
+ "Cipherline asked for changes": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "Cipherline backup codes — keep these safe!\nEach code can be used once to sign in if you lose your authenticator.\n\n{backupCodes}": {
   "files": [
    "src/components/auth/TotpSetupModal.tsx"
@@ -8308,6 +8384,11 @@
  "Cipherline can’t read part of what’s stored here.": {
   "files": [
    "src/components/DamagedItemsModal.tsx"
+  ]
+ },
+ "Cipherline can’t read this server’s messages, so what you write here is what the team goes on. Say what you saw and where.": {
+  "files": [
+   "src/components/discover/ReportServerDialog.tsx"
   ]
  },
  "Cipherline can’t save anything new until it’s back.": {
@@ -8475,6 +8556,11 @@
    "src/components/onboarding/steps/InviteStep.tsx"
   ]
  },
+ "Cipherline is checking your server. This usually takes a few days. Staff may join to look around.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "Cipherline is locked": {
   "files": [
    "src/components/ScreenLockOverlay.tsx"
@@ -8520,9 +8606,24 @@
    "src/components/SidebarConference.tsx"
   ]
  },
+ "Cipherline never kept the date of birth you entered when you signed up, so we need to ask once more whether you're 18 or older. We're asking to meet EU and UK rules that protect younger users.": {
+  "files": [
+   "src/components/AgeDeclarePrompt.tsx"
+  ]
+ },
  "Cipherline now alerts you when a device is added to your account.": {
   "files": [
    "src/components/OwnDeviceAlert.tsx"
+  ]
+ },
+ "Cipherline removed it until {date}. Staff decide then whether it comes back.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
+ "Cipherline removed it. Contact support if you think this is a mistake.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "Cipherline restarted while you were in {offer}.": {
@@ -8548,6 +8649,11 @@
  "Cipherline stopped responding last time": {
   "files": [
    "src/components/diagnostics/CrashPrompt.tsx"
+  ]
+ },
+ "Cipherline stops reviewing it. You can send it again any time.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "Cipherline theme": {
@@ -8603,6 +8709,11 @@
  "Cipherline’s filters block or flag a message but do not time a member out by themselves. The message is still blocked and flagged, and your moderators’ default timeout was set to {duration}, so timing the member out from the alert starts at Discord’s length": {
   "files": [
    "src/utils/discordImport/moderationPlan.ts"
+  ]
+ },
+ "Cipherline’s safety team reviews every report.": {
+  "files": [
+   "src/components/discover/ReportServerDialog.tsx"
   ]
  },
  "Circlet": {
@@ -8704,10 +8815,10 @@
  },
  "Clear filters": {
   "files": [
+   "src/components/discover/DiscoverPane.tsx",
    "src/components/server/audit/AuditLogTab.tsx",
    "src/components/server/cases/CasesTab.tsx",
-   "src/components/server/community/automationBuilder/RunLog.tsx",
-   "src/components/server/members/ServerMembersPage.tsx"
+   "src/components/server/community/automationBuilder/RunLog.tsx"
   ]
  },
  "Clear history": {
@@ -9240,6 +9351,11 @@
    "src/components/ScreenLockSettings.tsx"
   ]
  },
+ "Confirm your date of birth": {
+  "files": [
+   "src/components/AgeDeclarePrompt.tsx"
+  ]
+ },
  "Confirm {prepared}": {
   "files": [
    "src/components/billing/InAppCheckout.tsx"
@@ -9322,10 +9438,10 @@
  },
  "Continue": {
   "files": [
+   "src/components/AgeDeclarePrompt.tsx",
    "src/components/AuthScreen.tsx",
    "src/components/ScreenLockSettings.tsx",
-   "src/components/StorageCorruptedScreen.tsx",
-   "src/components/auth/TotpSetupModal.tsx"
+   "src/components/StorageCorruptedScreen.tsx"
   ]
  },
  "Continue anyway": {
@@ -9517,6 +9633,11 @@
    "src/components/server/DiscordGuildImport.tsx"
   ]
  },
+ "Copy announcement": {
+  "files": [
+   "src/components/server/discordImport/BringMembersCard.tsx"
+  ]
+ },
  "Copy call log": {
   "files": [
    "src/components/call/StreamStatsHud.tsx"
@@ -9642,6 +9763,11 @@
  "Copy report": {
   "files": [
    "src/components/AdvancedSettings.tsx"
+  ]
+ },
+ "Copy table": {
+  "files": [
+   "src/components/formatting/FormatParts.tsx"
   ]
  },
  "Copy text": {
@@ -10565,6 +10691,11 @@
    "src/components/embeds/VideoLinkEmbed.tsx"
   ]
  },
+ "Couldn't get this server's rules yet. This device is waiting for a key from another member's device, so sending is paused here.": {
+  "files": [
+   "src/utils/rules/rulesCopy.ts"
+  ]
+ },
  "Couldn't install channel key": {
   "files": [
    "src/components/ChatPane.tsx"
@@ -10735,7 +10866,8 @@
  },
  "Couldn't save that. Check your connection and try again.": {
   "files": [
-   "src/components/server/AgeGatePane.tsx"
+   "src/components/server/AgeGatePane.tsx",
+   "src/utils/ageDeclare.ts"
   ]
  },
  "Couldn't save the passphrase securely.": {
@@ -10744,6 +10876,11 @@
   ]
  },
  "Couldn't send GIF": {
+  "files": [
+   "src/components/ChatPane.tsx"
+  ]
+ },
+ "Couldn't send file": {
   "files": [
    "src/components/ChatPane.tsx"
   ]
@@ -10818,6 +10955,11 @@
    "src/utils/screenShareStartState.ts"
   ]
  },
+ "Couldn’t change that. Try again.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "Couldn’t check that folder. Try again.": {
   "files": [
    "src/components/settings/StorageLocationCard.tsx"
@@ -10838,6 +10980,11 @@
    "src/utils/channelDecryptFailure.ts"
   ]
  },
+ "Couldn’t do that. Try again.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "Couldn’t gather the diagnostics.": {
   "files": [
    "src/components/diagnostics/ReportProblemModal.tsx"
@@ -10853,6 +11000,16 @@
    "src/components/diagnostics/CallRatingCard.tsx"
   ]
  },
+ "Couldn’t load Discover. Check your connection and try again.": {
+  "files": [
+   "src/components/discover/DiscoverPane.tsx"
+  ]
+ },
+ "Couldn’t load Discovery. Check your connection and try again.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "Couldn’t load achievements right now.": {
   "files": [
    "src/components/profile/AchievementsPanel.tsx"
@@ -10861,6 +11018,11 @@
  "Couldn’t load gift prices.": {
   "files": [
    "src/components/billing/gifts/GiftProModal.tsx"
+  ]
+ },
+ "Couldn’t load more servers. Try again.": {
+  "files": [
+   "src/components/discover/DiscoverPane.tsx"
   ]
  },
  "Couldn’t load more.": {
@@ -10896,6 +11058,11 @@
  "Couldn’t load this invite": {
   "files": [
    "src/components/server/ServerInviteEmbed.tsx"
+  ]
+ },
+ "Couldn’t load this server. Check your connection and try again.": {
+  "files": [
+   "src/components/discover/ServerPreviewDialog.tsx"
   ]
  },
  "Couldn’t load this server’s channels. Close this and try again.": {
@@ -10948,9 +11115,19 @@
    "src/utils/refLinkLookup.ts"
   ]
  },
+ "Couldn’t make a link. Use Invite People in the server’s menu.": {
+  "files": [
+   "src/components/server/discordImport/BringMembersCard.tsx"
+  ]
+ },
  "Couldn’t make that picture small enough (the limit is {round} KB). Try a smaller or simpler picture.": {
   "files": [
    "src/components/messageCard/cardPicture.ts"
+  ]
+ },
+ "Couldn’t open the join screen. Try again.": {
+  "files": [
+   "src/components/discover/ServerPreviewDialog.tsx"
   ]
  },
  "Couldn’t reach Cipherline.": {
@@ -11089,6 +11266,11 @@
    "src/utils/rules/rulesPublish.ts"
   ]
  },
+ "Couldn’t save your listing. Try again.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "Couldn’t save your name. Check your connection and try again.": {
   "files": [
    "src/components/onboarding/steps/ProfileStep.tsx"
@@ -11120,19 +11302,24 @@
    "src/components/server/discordImport/ImportKeepStep.tsx"
   ]
  },
+ "Couldn’t send it for review. Try again.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "Couldn’t send that one": {
   "files": [
    "src/components/onboarding/steps/InviteStep.tsx"
   ]
  },
+ "Couldn’t send the report. Try again.": {
+  "files": [
+   "src/components/discover/ReportServerDialog.tsx"
+  ]
+ },
  "Couldn’t send your voice message.": {
   "files": [
    "src/components/voice/VoiceRecorderBar.tsx"
-  ]
- },
- "Couldn’t send your voice message. Your recording is kept: try again.": {
-  "files": [
-   "src/components/ChatPane.tsx"
   ]
  },
  "Couldn’t send — try again": {
@@ -11253,6 +11440,11 @@
  "Counting on. Only you can use the totals (for example to give a role).": {
   "files": [
    "src/components/server/community/welcomeModel.ts"
+  ]
+ },
+ "Counting who has joined…": {
+  "files": [
+   "src/components/server/discordImport/bringMembersModel.ts"
   ]
  },
  "Counting…": {
@@ -11530,7 +11722,8 @@
  },
  "Creating a link…": {
   "files": [
-   "src/components/server/ServerInviteModal.tsx"
+   "src/components/server/ServerInviteModal.tsx",
+   "src/components/server/discordImport/BringMembersCard.tsx"
   ]
  },
  "Creating account…": {
@@ -11565,6 +11758,11 @@
  "Creative": {
   "files": [
    "src/components/server/ChannelIconPicker.tsx"
+  ]
+ },
+ "Creators": {
+  "files": [
+   "src/components/discover/discoveryApi.ts"
   ]
  },
  "Cron schedule: minute hour day-of-month month day-of-week": {
@@ -11893,11 +12091,13 @@
  },
  "Date of birth": {
   "files": [
+   "src/components/AgeDeclarePrompt.tsx",
    "src/components/AuthScreen.tsx"
   ]
  },
  "Date of birth (MM/DD/YYYY)": {
   "files": [
+   "src/components/AgeDeclarePrompt.tsx",
    "src/components/AuthScreen.tsx"
   ]
  },
@@ -12576,8 +12776,7 @@
   "files": [
    "src/components/PurgeControls.tsx",
    "src/components/modinbox/ModInboxParts.tsx",
-   "src/components/modmode/RaidUserCard.tsx",
-   "src/components/server/templates/CompactChangeReview.tsx"
+   "src/components/modmode/RaidUserCard.tsx"
   ]
  },
  "Delete {count}?": {
@@ -12621,6 +12820,11 @@
  "Delete {tName}": {
   "files": [
    "src/components/settings/panes/CustomThemes.tsx"
+  ]
+ },
+ "Delete {what}": {
+  "files": [
+   "src/components/server/templates/CompactChangeReview.tsx"
   ]
  },
  "Delete — Shift to skip prompt": {
@@ -13150,6 +13354,54 @@
    "src/utils/discordImport/moderationPlan.ts"
   ]
  },
+ "Discover": {
+  "files": [
+   "src/components/discover/DiscoverPane.tsx"
+  ]
+ },
+ "Discover didn’t load": {
+  "files": [
+   "src/components/discover/DiscoverPane.tsx"
+  ]
+ },
+ "Discover is almost here": {
+  "files": [
+   "src/components/discover/DiscoverPane.tsx"
+  ]
+ },
+ "Discover isn’t switched on yet. Try again later.": {
+  "files": [
+   "src/components/discover/discoveryApi.ts"
+  ]
+ },
+ "Discover opens soon": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
+ "Discover servers": {
+  "files": [
+   "src/components/Dashboard.tsx"
+  ]
+ },
+ "Discovery": {
+  "files": [
+   "src/components/server/ServerSettingsModal.tsx",
+   "src/components/server/discovery/DiscoveryTab.tsx",
+   "src/components/server/settingsHelp.ts",
+   "src/components/server/settingsSearch.ts"
+  ]
+ },
+ "Discovery application": {
+  "files": [
+   "src/components/server/ServerSettingsModal.tsx"
+  ]
+ },
+ "Discovery didn’t load": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "Dismiss": {
   "files": [
    "src/components/ConvRetentionSection.tsx",
@@ -13315,6 +13567,11 @@
  "Do nothing yet: count what it would have caught": {
   "files": [
    "src/components/server/rules/FiltersPanel.tsx"
+  ]
+ },
+ "Do the requirements below, fill in your listing, then send it for review. Cipherline approves every server by hand.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "Doesn’t": {
@@ -14050,6 +14307,11 @@
    "src/components/OnboardingChecklist.tsx"
   ]
  },
+ "Encrypted. Anyone can join.": {
+  "files": [
+   "src/components/discover/DiscoverParts.tsx"
+  ]
+ },
  "Encrypting. Again.": {
   "files": [
    "src/utils/eggPools.ts"
@@ -14163,6 +14425,11 @@
    "src/components/server/community/RoleMenuBuilder.tsx"
   ]
  },
+ "English": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "English only": {
   "files": [
    "src/utils/safety.ts"
@@ -14202,6 +14469,11 @@
  "Enter a code from your authenticator app, or a backup code, to show {subject}.": {
   "files": [
    "src/components/StepUpModal.tsx"
+  ]
+ },
+ "Enter a real date of birth.": {
+  "files": [
+   "src/utils/ageDeclare.ts"
   ]
  },
  "Enter a whole number.": {
@@ -14696,6 +14968,11 @@
  "Everything about {aboutName}": {
   "files": [
    "src/components/server/audit/AuditDetailPanel.tsx"
+  ]
+ },
+ "Everything below is done. Fill in your listing and send it for review.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "Everything below just switched on.": {
@@ -15260,6 +15537,11 @@
    "src/utils/profileExtras.ts"
   ]
  },
+ "Featured": {
+  "files": [
+   "src/components/discover/DiscoverPane.tsx"
+  ]
+ },
  "Featured achievements": {
   "files": [
    "src/components/settings/panes/ProfileExtrasSection.tsx"
@@ -15326,6 +15608,12 @@
  "File name to test": {
   "files": [
    "src/components/server/rules/TestPanel.tsx"
+  ]
+ },
+ "File too large": {
+  "files": [
+   "src/components/ChatPane.tsx",
+   "src/utils/pendingSend.ts"
   ]
  },
  "File too large for the free plan": {
@@ -15657,6 +15945,11 @@
  "Fix {count} to upload": {
   "files": [
    "src/components/emoji/BulkEmojiDialog.tsx"
+  ]
+ },
+ "Fixing a Discovery requirement": {
+  "files": [
+   "src/components/server/ServerSettingsModal.tsx"
   ]
  },
  "Flash": {
@@ -16185,6 +16478,11 @@
    "src/components/server/community/automationBuilderModel.ts"
   ]
  },
+ "From Cipherline:": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "From Discord server": {
   "files": [
    "src/components/server/DiscordGuildImport.tsx",
@@ -16440,6 +16738,11 @@
    "src/utils/profileVisibility.ts"
   ]
  },
+ "Gaming": {
+  "files": [
+   "src/components/discover/discoveryApi.ts"
+  ]
+ },
  "Gate threshold (dB)": {
   "files": [
    "src/components/diagnostics/ReportPreview.tsx"
@@ -16500,6 +16803,11 @@
  "Get their code <strong>outside Cipherline</strong>: in person, or on a call. A code sent through the app proves nothing.": {
   "files": [
    "src/components/SafetyVerificationModal.tsx"
+  ]
+ },
+ "Get your server listed in Discover": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "Getting things ready": {
@@ -16935,6 +17243,11 @@
    "src/utils/reportCategories.ts"
   ]
  },
+ "Grooming or targeting children": {
+  "files": [
+   "src/components/discover/discoveryApi.ts"
+  ]
+ },
  "Group": {
   "files": [
    "src/components/Dashboard.tsx",
@@ -17146,6 +17459,7 @@
  },
  "Harassment or bullying": {
   "files": [
+   "src/components/discover/discoveryApi.ts",
    "src/utils/reportCategories.ts"
   ]
  },
@@ -17197,6 +17511,11 @@
  "Has a role at or above yours": {
   "files": [
    "src/components/server/channelPerms/editorGuard.ts"
+  ]
+ },
+ "Hate or harassment of a group": {
+  "files": [
+   "src/components/discover/discoveryApi.ts"
   ]
  },
  "Hate speech or discrimination": {
@@ -17329,6 +17648,7 @@
   "files": [
    "src/components/BackupSection.tsx",
    "src/components/RecoveryKeyCard.tsx",
+   "src/components/server/ServerSettingsModal.tsx",
    "src/components/server/safety/HomeParts.tsx"
   ]
  },
@@ -17609,6 +17929,11 @@
    "src/components/server/cases/CaseDetail.tsx"
   ]
  },
+ "How it looks in Discover": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "How it runs": {
   "files": [
    "src/components/server/community/automationBuilder/AutomationBuilder.tsx"
@@ -17807,6 +18132,11 @@
    "src/components/settings/SettingsScreen.tsx"
   ]
  },
+ "How your card looks in Discover": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "Hulu": {
   "files": [
    "src/utils/integrations/listening.ts"
@@ -17815,6 +18145,11 @@
  "Human check": {
   "files": [
    "src/components/TurnstileFrame.tsx"
+  ]
+ },
+ "Human trafficking": {
+  "files": [
+   "src/components/discover/discoveryApi.ts"
   ]
  },
  "Human trafficking or exploitation": {
@@ -18639,6 +18974,7 @@
  },
  "Intimate images shared without consent": {
   "files": [
+   "src/components/discover/discoveryApi.ts",
    "src/utils/reportCategories.ts"
   ]
  },
@@ -18706,7 +19042,8 @@
  "Invite link": {
   "files": [
    "src/components/server/DiscordGuildImport.tsx",
-   "src/components/server/ServerInviteModal.tsx"
+   "src/components/server/ServerInviteModal.tsx",
+   "src/components/server/discordImport/BringMembersCard.tsx"
   ]
  },
  "Invite link copied": {
@@ -18848,6 +19185,11 @@
  "It disappears for every member. This cannot be undone.": {
   "files": [
    "src/components/modinbox/ModInbox.tsx"
+  ]
+ },
+ "It disappears from Discover and Google, and its Discover link stops working. Members stay. To come back, you apply again.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "It disappears from your picker and your other devices. Messages that already used it keep showing it for the people who got them.": {
@@ -19063,6 +19405,11 @@
  "Its conditions and every step inside it go too.": {
   "files": [
    "src/components/server/community/automationBuilder/BuilderTree.tsx"
+  ]
+ },
+ "Its owner may have taken it out, or it was removed. Nothing about it is shown once it leaves.": {
+  "files": [
+   "src/components/discover/ServerPreviewDialog.tsx"
   ]
  },
  "Its roles, categories, channels, permissions, emojis and stickers are copied from <b>{guildName}</b>.": {
@@ -19325,6 +19672,7 @@
  },
  "Join server": {
   "files": [
+   "src/components/discover/ServerPreviewDialog.tsx",
    "src/components/server/JoinServerModal.tsx"
   ]
  },
@@ -19673,6 +20021,11 @@
  "Keep the first {slotsAtOpen}": {
   "files": [
    "src/components/emoji/BulkEmojiDialog.tsx"
+  ]
+ },
+ "Keep the formatting?": {
+  "files": [
+   "src/components/composer/MarkdownPastePrompt.tsx"
   ]
  },
  "Keep the text under {body} characters.": {
@@ -20061,7 +20414,13 @@
  },
  "Language": {
   "files": [
+   "src/components/discover/DiscoverPane.tsx",
    "src/components/settings/panes/LanguageCard.tsx"
+  ]
+ },
+ "Languages": {
+  "files": [
+   "src/components/discover/discoveryApi.ts"
   ]
  },
  "Languages other than English were machine-translated and may contain mistakes.": {
@@ -20470,6 +20829,11 @@
    "src/components/mcp/AiChangeReview.tsx"
   ]
  },
+ "Left out because this server cannot run them yet: {list}. Everything else is applied. Ask the assistant to add them again once they are available.": {
+  "files": [
+   "src/utils/mcpAssistant/batchOps.ts"
+  ]
+ },
  "Left screen": {
   "files": [
    "src/utils/shareLayout.ts"
@@ -20565,6 +20929,11 @@
  "Lets members give up a role. It never adds one.": {
   "files": [
    "src/components/server/community/roleMenuModel.ts"
+  ]
+ },
+ "Lets search engines list your public page. Off: the page still works for anyone with the link, and Discover is unchanged.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "Lets your graphics card decode other people’s screen shares and cameras (VA-API), which keeps the CPU free and the picture smooth when many videos are on screen. Where this computer can’t, Cipherline decodes on the CPU as before. If the graphics process crashes repeatedly, it switches itself off. Takes effect after a restart. {state}": {
@@ -20927,6 +21296,26 @@
    "src/components/server/rules/ListsPanel.tsx"
   ]
  },
+ "List your server in Discover": {
+  "files": [
+   "src/components/server/ServerSettingsModal.tsx"
+  ]
+ },
+ "List your server in Discover so people can find it and join. Every listing is checked by Cipherline first.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
+ "Listed in Discover": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
+ "Listed, but hidden right now": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "Listen to mic": {
   "files": [
    "src/components/VoiceVideoSettings.tsx"
@@ -20959,14 +21348,14 @@
    "src/utils/integrations/listening.ts"
   ]
  },
- "Listening to {track}": {
-  "files": [
-   "src/components/FriendsActivityPanel.tsx"
-  ]
- },
  "Listening…": {
   "files": [
    "src/components/VoiceVideoSettings.tsx"
+  ]
+ },
+ "Listing saved.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "Lit: friends can see it": {
@@ -21225,6 +21614,11 @@
  "Loading server stickers…": {
   "files": [
    "src/components/stickers/StickerPicker.tsx"
+  ]
+ },
+ "Loading servers": {
+  "files": [
+   "src/components/discover/DiscoverPane.tsx"
   ]
  },
  "Loading stickers": {
@@ -21777,6 +22171,11 @@
    "src/utils/performanceOffer.ts"
   ]
  },
+ "Lower-case letters, numbers and dashes. Your page is cipherline.chat/s/{slug}": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "Lowers others' volume while you speak.": {
   "files": [
    "src/components/server/roles/permissions.ts"
@@ -21845,6 +22244,11 @@
  "Main Character": {
   "files": [
    "src/utils/achievements/catalog.ts"
+  ]
+ },
+ "Main language": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "Make Cipherline easier to read. Interface size scales everything; message text size changes only conversations.": {
@@ -21917,6 +22321,11 @@
  "Make sure it’s really them": {
   "files": [
    "src/utils/safetyVerifyHint.ts"
+  ]
+ },
+ "Make the changes, then send it again.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "Make the group anyway": {
@@ -22925,6 +23334,11 @@
    "src/components/server/discordImport/DiscordImportHost.tsx"
   ]
  },
+ "Messages here are end-to-end encrypted, like everywhere in Cipherline. You read them after you join; Cipherline can’t read them at all.": {
+  "files": [
+   "src/components/discover/ServerPreviewDialog.tsx"
+  ]
+ },
  "Messages in this chat delete themselves after a while. Save the ones you want to keep and they stay.": {
   "files": [
    "src/utils/saveCoachMark.ts"
@@ -23632,6 +24046,11 @@
  "Muscle memory, formalized.": {
   "files": [
    "src/components/settings/SettingsScreen.tsx"
+  ]
+ },
+ "Music": {
+  "files": [
+   "src/components/discover/discoveryApi.ts"
   ]
  },
  "Music in web players such as YouTube Music, Spotify or SoundCloud, and videos too if you share what you watch.": {
@@ -25405,6 +25824,16 @@
    "src/components/profile/ProfileFullView.tsx"
   ]
  },
+ "No servers listed yet": {
+  "files": [
+   "src/components/discover/DiscoverPane.tsx"
+  ]
+ },
+ "No servers match": {
+  "files": [
+   "src/components/discover/DiscoverPane.tsx"
+  ]
+ },
  "No similar accounts found.": {
   "files": [
    "src/components/modmode/RaidUserCard.tsx"
@@ -25636,6 +26065,11 @@
  "Nobody is in voice.": {
   "files": [
    "src/components/modmode/RaidPanels.tsx"
+  ]
+ },
+ "Nobody is moved over automatically. Post this in your Discord server so people know where to go.": {
+  "files": [
+   "src/components/server/discordImport/BringMembersCard.tsx"
   ]
  },
  "Nobody is on it yet. It fills in as people chat and join voice.": {
@@ -25879,6 +26313,11 @@
    "src/components/server/moderate/banByIdModel.ts"
   ]
  },
+ "Not approved": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "Not available": {
   "files": [
    "src/components/modinbox/ModInbox.tsx",
@@ -25996,6 +26435,11 @@
    "src/components/settings/panes/ProfileDiscordSection.tsx"
   ]
  },
+ "Not listed": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "Not me — remove it": {
   "files": [
    "src/components/OwnDeviceAlert.tsx"
@@ -26008,10 +26452,10 @@
  },
  "Not now": {
   "files": [
+   "src/components/AgeDeclarePrompt.tsx",
    "src/components/DeviceApprovalModal.tsx",
    "src/components/GifPicker.tsx",
-   "src/components/billing/InAppCheckout.tsx",
-   "src/components/call/ScreenChoiceDialog.tsx"
+   "src/components/billing/InAppCheckout.tsx"
   ]
  },
  "Not on Cipherline yet": {
@@ -26943,6 +27387,11 @@
    "src/components/server/DiscordGuildImport.tsx"
   ]
  },
+ "One line about your server": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "One minute left in your timeout": {
   "files": [
    "src/utils/modState/copy.ts"
@@ -27277,6 +27726,11 @@
    "src/components/server/SafetyRecovery.tsx"
   ]
  },
+ "Only the server owner can change the listing.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "Only the server owner can change this list. Trusted admins are never stopped by the limits above and can restore snapshots.": {
   "files": [
    "src/components/server/SafetyRecovery.tsx"
@@ -27380,6 +27834,7 @@
  },
  "Only you see this": {
   "files": [
+   "src/components/AgeDeclarePrompt.tsx",
    "src/components/modstate/MemberStateViews.tsx"
   ]
  },
@@ -27619,6 +28074,7 @@
  },
  "Open server": {
   "files": [
+   "src/components/discover/ServerPreviewDialog.tsx",
    "src/components/server/discordImport/DiscordImportProgressView.tsx"
   ]
  },
@@ -27700,6 +28156,11 @@
  "Open your email app?": {
   "files": [
    "src/components/LeavingCipherlineDialog.tsx"
+  ]
+ },
+ "Open your page": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "Open {aTitle} in your browser": {
@@ -27886,6 +28347,11 @@
    "src/utils/profileCosmetics.ts"
   ]
  },
+ "Other": {
+  "files": [
+   "src/components/discover/discoveryApi.ts"
+  ]
+ },
  "Other alert channels": {
   "files": [
    "src/utils/discordImport/moderationPlan.ts"
@@ -28047,6 +28513,11 @@
  "Padding": {
   "files": [
    "src/components/messageCard/CardStyleEditor.tsx"
+  ]
+ },
+ "Page name": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "Panels": {
@@ -28300,6 +28771,11 @@
    "src/components/composer/MarkdownPastePrompt.tsx"
   ]
  },
+ "Pasted formatted text": {
+  "files": [
+   "src/components/composer/MarkdownPastePrompt.tsx"
+  ]
+ },
  "Patience is the one feature this screen exists to test.": {
   "files": [
    "src/utils/loadingTips.ts"
@@ -28507,6 +28983,11 @@
    "src/components/server/ChannelIconPicker.tsx",
    "src/components/server/ServerSettingsModal.tsx",
    "src/components/server/audit/AuditLogTab.tsx"
+  ]
+ },
+ "People can find your server in Discover and join it.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "People here have not joined yet and can see nothing in the server. You see their name and how old their account is, nothing more.": {
@@ -28835,6 +29316,16 @@
  "Pick a number of warnings from 1 to 50.": {
   "files": [
    "src/components/server/community/automationsModel.ts"
+  ]
+ },
+ "Pick a reason": {
+  "files": [
+   "src/components/discover/ReportServerDialog.tsx"
+  ]
+ },
+ "Pick a reason.": {
+  "files": [
+   "src/components/discover/ReportServerDialog.tsx"
   ]
  },
  "Pick a recipe and turn it on. Want to see it first? Choose <strong>Check first</strong>, or add it as <strong2>Test only</strong2> and look at the Run log.": {
@@ -29448,6 +29939,11 @@
    "src/components/server/community/OnboardingFlow.tsx"
   ]
  },
+ "Please attach the file again.": {
+  "files": [
+   "src/components/ChatPane.tsx"
+  ]
+ },
  "Please describe what happened, paste what you saw, or add a screenshot.": {
   "files": [
    "src/components/ReportModal.tsx"
@@ -29466,6 +29962,11 @@
  "Please fill in all fields.": {
   "files": [
    "src/components/AuthScreen.tsx"
+  ]
+ },
+ "Please pick the GIF again.": {
+  "files": [
+   "src/components/ChatPane.tsx"
   ]
  },
  "Please remain seated. You are already seated. Good.": {
@@ -29530,6 +30031,11 @@
   "files": [
    "src/components/settings/panes/ReadabilityCards.tsx",
    "src/components/settings/settingsSearchIndex.ts"
+  ]
+ },
+ "Popular": {
+  "files": [
+   "src/components/discover/DiscoverPane.tsx"
   ]
  },
  "Population: 1.": {
@@ -29815,6 +30321,11 @@
  "Pretend a file is attached": {
   "files": [
    "src/components/server/rules/TestPanel.tsx"
+  ]
+ },
+ "Pretending to be someone else": {
+  "files": [
+   "src/components/discover/discoveryApi.ts"
   ]
  },
  "Preview": {
@@ -30287,6 +30798,16 @@
  "Public channels": {
   "files": [
    "src/components/server/audit/LogsPanels.tsx"
+  ]
+ },
+ "Public servers anyone can join. Every one is checked by Cipherline and stays end-to-end encrypted.": {
+  "files": [
+   "src/components/discover/DiscoverPane.tsx"
+  ]
+ },
+ "Public servers will show up here soon. Server owners can already get ready in Server settings, Discovery.": {
+  "files": [
+   "src/components/discover/DiscoverPane.tsx"
   ]
  },
  "Publish": {
@@ -31445,6 +31966,11 @@
    "src/components/messageCard/CardStyleDialog.tsx"
   ]
  },
+ "Remove tag {tag}": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "Remove the URL to send.": {
   "files": [
    "src/components/ChatPane.tsx"
@@ -31620,6 +32146,11 @@
  "Removed :{entryName}: from My Emojis.": {
   "files": [
    "src/components/useMyEmojiContextMenu.tsx"
+  ]
+ },
+ "Removed from Discover": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "Removed from call": {
@@ -31971,6 +32502,11 @@
    "src/components/diagnostics/ReportProblemModal.tsx"
   ]
  },
+ "Report server": {
+  "files": [
+   "src/components/discover/ServerPreviewDialog.tsx"
+  ]
+ },
  "Report this cover": {
   "files": [
    "src/components/profile/ProfileActivityRow.tsx"
@@ -31984,6 +32520,11 @@
  "Report x{count}": {
   "files": [
    "src/components/modinbox/modInboxModel.ts"
+  ]
+ },
+ "Report {name}": {
+  "files": [
+   "src/components/discover/ReportServerDialog.tsx"
   ]
  },
  "Report {targetUsername}": {
@@ -33013,10 +33554,10 @@
  },
  "Rules": {
   "files": [
+   "src/components/discover/ServerPreviewDialog.tsx",
    "src/components/modstate/MemberStateViews.tsx",
    "src/components/server/ServerRulesTab.tsx",
-   "src/components/server/menu/ServerGuidePage.tsx",
-   "src/components/server/safety/safetyLogic.ts"
+   "src/components/server/menu/ServerGuidePage.tsx"
   ]
  },
  "Rules & filters": {
@@ -33350,6 +33891,11 @@
    "src/components/settings/panes/CustomThemeEditor.tsx"
   ]
  },
+ "Save and send for review": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "Save and use": {
   "files": [
    "src/components/settings/panes/CustomThemeShareDialog.tsx",
@@ -33406,6 +33952,11 @@
  "Save level": {
   "files": [
    "src/components/server/community/ActivityPanel.tsx"
+  ]
+ },
+ "Save listing": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "Save messages to server — keep a message permanently instead of deleting it after 30 days. Saved messages count toward the server's storage.": {
@@ -33616,6 +34167,11 @@
  "Saved. Everyone gets it in a few seconds.": {
   "files": [
    "src/components/server/ServerRulesTab.tsx"
+  ]
+ },
+ "Saved. It’s back in the queue for review.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "Saved. This one stays until you remove it.": {
@@ -34083,6 +34639,11 @@
    "src/components/server/roles/RolePickerList.tsx"
   ]
  },
+ "Search servers": {
+  "files": [
+   "src/components/discover/DiscoverPane.tsx"
+  ]
+ },
  "Search servers, chats & channels…": {
   "files": [
    "src/components/HomePanel.tsx"
@@ -34538,6 +35099,11 @@
    "src/components/AddFriendModal.tsx"
   ]
  },
+ "Send again": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "Send another": {
   "files": [
    "src/components/suggestions/SuggestionModal.tsx"
@@ -34556,6 +35122,11 @@
  "Send failed": {
   "files": [
    "src/components/ChatPane.tsx"
+  ]
+ },
+ "Send for review": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "Send friend request": {
@@ -34607,7 +35178,8 @@
  },
  "Send report": {
   "files": [
-   "src/components/diagnostics/CallRatingCard.tsx"
+   "src/components/diagnostics/CallRatingCard.tsx",
+   "src/components/discover/ReportServerDialog.tsx"
   ]
  },
  "Send request": {
@@ -34673,6 +35245,11 @@
  "Send voice message": {
   "files": [
    "src/components/voice/VoiceRecorderBar.tsx"
+  ]
+ },
+ "Send your listing back for review?": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "Send {defName} to a friend": {
@@ -34843,6 +35420,11 @@
    "src/utils/composerFun.ts"
   ]
  },
+ "Sent. Cipherline will review it, usually within a few days.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "Sep": {
   "files": [
    "src/utils/achievements/format.ts",
@@ -34864,9 +35446,9 @@
  "Server": {
   "files": [
    "src/components/HomePanel.tsx",
+   "src/components/discover/ServerPreviewDialog.tsx",
    "src/components/server/ServerSettingsModal.tsx",
-   "src/components/server/discordImport/DiscordImportProgressView.tsx",
-   "src/utils/blueprint/changeTree.ts"
+   "src/components/server/discordImport/DiscordImportProgressView.tsx"
   ]
  },
  "Server Channels": {
@@ -35196,6 +35778,11 @@
    "src/components/rail/ServerFolderPopover.tsx"
   ]
  },
+ "Servers show up here once Cipherline has checked them. Own a server? Apply in Server settings, Discovery.": {
+  "files": [
+   "src/components/discover/DiscoverPane.tsx"
+  ]
+ },
  "Servers sometimes hold an account for a moment while a moderator has a look. You can still read every channel, and you don’t need to do anything.": {
   "files": [
    "src/utils/modState/copy.ts"
@@ -35379,6 +35966,11 @@
  "Sexual content (imported)": {
   "files": [
    "src/utils/discordImport/moderationPlan.ts"
+  ]
+ },
+ "Sexual content involving a child": {
+  "files": [
+   "src/components/discover/discoveryApi.ts"
   ]
  },
  "Shaded against this server's own busiest hours. Quiet = fewer than 10.": {
@@ -35884,6 +36476,11 @@
    "src/components/server/audit/AuditDetailPanel.tsx"
   ]
  },
+ "Show more servers": {
+  "files": [
+   "src/components/discover/DiscoverPane.tsx"
+  ]
+ },
  "Show my imported Discord messages as me automatically": {
   "files": [
    "src/components/settings/panes/ProfileDiscordSection.tsx",
@@ -35994,6 +36591,11 @@
  "Show these messages as you?": {
   "files": [
    "src/components/server/discordImport/ClaimImportDialog.tsx"
+  ]
+ },
+ "Show this server on Google": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "Show this sheet": {
@@ -36570,11 +37172,6 @@
    "src/utils/pendingSend.ts"
   ]
  },
- "Slowmode is on. You can send again in {countdown}.": {
-  "files": [
-   "src/components/ChatPane.tsx"
-  ]
- },
  "Slowmode: wait {ms}": {
   "files": [
    "src/utils/pendingSend.ts"
@@ -36845,6 +37442,7 @@
   "files": [
    "src/components/diagnostics/CallRatingCard.tsx",
    "src/components/diagnostics/ReportProblemModal.tsx",
+   "src/components/discover/discoveryApi.ts",
    "src/components/suggestions/SuggestionModal.tsx"
   ]
  },
@@ -37029,6 +37627,11 @@
    "src/components/server/settingsSearch.ts"
   ]
  },
+ "Spam or scams": {
+  "files": [
+   "src/components/discover/discoveryApi.ts"
+  ]
+ },
  "Spam or unsolicited messages": {
   "files": [
    "src/utils/reportCategories.ts"
@@ -37155,6 +37758,11 @@
  "Spoiler: show the media": {
   "files": [
    "src/components/embeds/PostEmbedCard.tsx"
+  ]
+ },
+ "Sports": {
+  "files": [
+   "src/components/discover/discoveryApi.ts"
   ]
  },
  "Spotify link {value}": {
@@ -38084,6 +38692,11 @@
    "src/components/CallPane.tsx"
   ]
  },
+ "Study": {
+  "files": [
+   "src/components/discover/discoveryApi.ts"
+  ]
+ },
  "Style": {
   "files": [
    "src/components/composer/FormatToolbar.tsx",
@@ -38423,6 +39036,16 @@
    "src/components/auth/TotpSetupModal.tsx"
   ]
  },
+ "Table": {
+  "files": [
+   "src/components/formatting/FormatParts.tsx"
+  ]
+ },
+ "Tags": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "Tags may only use letters, numbers and underscores: {bad}": {
   "files": [
    "src/components/stickers/ServerStickersTab.tsx"
@@ -38436,6 +39059,21 @@
  "Take a role away": {
   "files": [
    "src/components/server/community/automationBuilderModel.ts"
+  ]
+ },
+ "Take it out": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
+ "Take it out of Discover": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
+ "Take me there": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "Take over": {
@@ -38452,6 +39090,11 @@
  "Take the role {role} from {member}.": {
   "files": [
    "src/utils/mcpAssistant/directOps.ts"
+  ]
+ },
+ "Take your server out of Discover?": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "Taken back when they leave that channel.": {
@@ -38482,6 +39125,11 @@
  "Target": {
   "files": [
    "src/components/diagnostics/ReportPreview.tsx"
+  ]
+ },
+ "Tech": {
+  "files": [
+   "src/components/discover/discoveryApi.ts"
   ]
  },
  "Tell everyone with this role": {
@@ -38523,6 +39171,11 @@
  "Tell us a little about yourself…": {
   "files": [
    "src/components/settings/panes/ProfilePane.tsx"
+  ]
+ },
+ "Tell us more": {
+  "files": [
+   "src/components/discover/ReportServerDialog.tsx"
   ]
  },
  "Tell us more <span>Optional</span>": {
@@ -38610,6 +39263,7 @@
  },
  "Terrorism or violent extremism": {
   "files": [
+   "src/components/discover/discoveryApi.ts",
    "src/utils/reportCategories.ts"
   ]
  },
@@ -38791,6 +39445,11 @@
    "src/components/server/community/onboardingModel.ts"
   ]
  },
+ "Thanks. Your report went to Cipherline’s safety team.": {
+  "files": [
+   "src/components/discover/DiscoverPane.tsx"
+  ]
+ },
  "That Discord server is too large to import in one go.": {
   "files": [
    "src/utils/discordImport/steps.ts"
@@ -38811,6 +39470,11 @@
   "files": [
    "src/components/Dashboard.tsx",
    "src/utils/callJoinFlow.ts"
+  ]
+ },
+ "That came from a web page or document. Format keeps its headings, lists, links and tables.": {
+  "files": [
+   "src/components/composer/MarkdownPastePrompt.tsx"
   ]
  },
  "That card is not valid: {p}.": {
@@ -39392,6 +40056,11 @@
    "src/components/ChatPane.tsx"
   ]
  },
+ "That was a lot of clicks. Wait a moment and try again.": {
+  "files": [
+   "src/components/discover/discoveryApi.ts"
+  ]
+ },
  "That was decaf anyway.": {
   "files": [
    "src/utils/keysPlay.ts"
@@ -39435,6 +40104,11 @@
  "That’s on our side, not your card. It unlocks by itself, usually within a few minutes.": {
   "files": [
    "src/components/billing/InAppCheckout.tsx"
+  ]
+ },
+ "That’s the most tags": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "That’s today’s first.": {
@@ -40397,6 +41071,11 @@
    "src/components/modinbox/ModInboxDetail.tsx"
   ]
  },
+ "The server won’t know who reported it.": {
+  "files": [
+   "src/components/discover/ReportServerDialog.tsx"
+  ]
+ },
  "The server writes one line per moderation event (who warned, timed out or banned whom). It never writes message text.": {
   "files": [
    "src/components/server/SafetyWizard.tsx"
@@ -40777,6 +41456,11 @@
  "These colours cannot be used.": {
   "files": [
    "src/components/settings/panes/CustomThemeEditor.tsx"
+  ]
+ },
+ "These keep Discover safe for everyone who joins from it. Cipherline checks them again before every listing is shown, so a server that slips is hidden until it is fixed.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "These messages were copied over when this server moved to Cipherline. This person has no Cipherline account linked to them, so they can't be messaged, mentioned or added here.": {
@@ -41270,6 +41954,11 @@
    "src/utils/channelKeyWait.ts"
   ]
  },
+ "This channel is only for adults, so it is not available on your account.": {
+  "files": [
+   "src/components/server/AgeGatePane.tsx"
+  ]
+ },
  "This channel uses a newer server rule.": {
   "files": [
    "src/components/server/RulesHost.tsx"
@@ -41294,11 +41983,6 @@
  "This channel's newest key hasn't arrived yet": {
   "files": [
    "src/utils/pendingSend.ts"
-  ]
- },
- "This channel’s encryption key hasn’t reached this device yet. Try again in a moment.": {
-  "files": [
-   "src/components/ChatPane.tsx"
   ]
  },
  "This channel’s newest encryption key hasn’t reached this device yet. Try again in a moment.": {
@@ -41554,6 +42238,11 @@
    "src/components/billing/gifts/giftsApi.ts"
   ]
  },
+ "This goes to the safety team first, at once. If a child is in danger right now, also call your local emergency number.": {
+  "files": [
+   "src/components/discover/ReportServerDialog.tsx"
+  ]
+ },
  "This group is full ({GROUP_MAX_MEMBERS} members).": {
   "files": [
    "src/components/AddGroupMembersPicker.tsx"
@@ -41602,6 +42291,11 @@
  "This is a staging build, so it will lock right away and ask for the staging password. Your update channel goes back to Stable.": {
   "files": [
    "src/components/AdvancedSettings.tsx"
+  ]
+ },
+ "This is all Discover and the public page show: your server’s name, icon, banner and member count, plus what you write here. Never messages, channels’ content or who is a member.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "This is for this device only: it doesn’t sync and isn’t in backups. Change it any time in <b>Settings → Storage</b>. “Forever” keeps things here until you delete them.": {
@@ -41707,6 +42401,11 @@
  "This line has been read by more people than most documentation.": {
   "files": [
    "src/utils/loadingTips.ts"
+  ]
+ },
+ "This link doesn’t expire. You can turn it off in Server Settings → Invites.": {
+  "files": [
+   "src/components/server/discordImport/BringMembersCard.tsx"
   ]
  },
  "This link opens in your browser. Check it goes where you expect:": {
@@ -42042,6 +42741,11 @@
    "src/components/server/RulesHost.tsx"
   ]
  },
+ "This server isn’t in Discover any more": {
+  "files": [
+   "src/components/discover/ServerPreviewDialog.tsx"
+  ]
+ },
  "This server keeps its leaderboard private.": {
   "files": [
    "src/components/server/community/activityModel.ts"
@@ -42287,6 +42991,11 @@
  "Threats or incitement to violence": {
   "files": [
    "src/utils/reportCategories.ts"
+  ]
+ },
+ "Threats or violence": {
+  "files": [
+   "src/components/discover/discoveryApi.ts"
   ]
  },
  "Three hours in. Maybe stretch?": {
@@ -42557,6 +43266,11 @@
    "src/components/settings/StorageLocationCard.tsx"
   ]
  },
+ "To change this, contact support@cipherline.chat.": {
+  "files": [
+   "src/utils/ageDeclare.ts"
+  ]
+ },
  "To free space, open the channel and right-click messages to remove server saves individually.": {
   "files": [
    "src/components/server/ServerStoragePanel.tsx"
@@ -42746,11 +43460,6 @@
    "src/utils/profileCache.ts"
   ]
  },
- "Too many messages at once. Try again in {retry} s.": {
-  "files": [
-   "src/components/ChatPane.tsx"
-  ]
- },
  "Too many requests. Wait a minute, then try again.": {
   "files": [
    "src/components/server/insights/heatmapModel.ts"
@@ -42764,6 +43473,11 @@
  "Too many tries. Wait a few seconds and try again.": {
   "files": [
    "src/utils/discordClaims.ts"
+  ]
+ },
+ "Too many tries. Wait a minute and try again.": {
+  "files": [
+   "src/utils/ageDeclare.ts"
   ]
  },
  "Too many tries. Wait a minute, then try again.": {
@@ -43025,6 +43739,11 @@
    "src/utils/modState/copy.ts"
   ]
  },
+ "Try another word, another category or any language.": {
+  "files": [
+   "src/components/discover/DiscoverPane.tsx"
+  ]
+ },
  "Try fewer filters.": {
   "files": [
    "src/components/server/cases/CasesTab.tsx"
@@ -43079,6 +43798,11 @@
  "Trying it did not work. Try again.": {
   "files": [
    "src/components/server/community/automationBuilder/TryPanel.tsx"
+  ]
+ },
+ "Trying…": {
+  "files": [
+   "src/components/server/ComposerRulesNote.tsx"
   ]
  },
  "Tu": {
@@ -43169,6 +43893,11 @@
  "Turn off voice gate": {
   "files": [
    "src/utils/gateCutPrompt.ts"
+  ]
+ },
+ "Turn off “Age-restricted” in: {names}": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "Turn on": {
@@ -44016,6 +44745,11 @@
    "src/utils/diagnostics/bundle.ts"
   ]
  },
+ "Up to {n} words people might search for. Press Enter after each.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "Up to {stepsPerList} steps in one list.": {
   "files": [
    "src/components/server/community/automationTree.ts"
@@ -44214,12 +44948,18 @@
  },
  "Upload limit reached": {
   "files": [
+   "src/utils/pendingSend.ts",
    "src/utils/uploadQuotaRefusal.ts"
   ]
  },
  "Upload server banner": {
   "files": [
    "src/components/server/ServerSettingsModal.tsx"
+  ]
+ },
+ "Upload stalled": {
+  "files": [
+   "src/utils/pendingSend.ts"
   ]
  },
  "Upload stickers": {
@@ -45067,6 +45807,11 @@
    "src/components/ChatPane.tsx"
   ]
  },
+ "Waiting for review": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "Waiting for someone with the keys to come online": {
   "files": [
    "src/utils/channelKeyWait.ts"
@@ -45399,6 +46144,16 @@
    "src/components/AuthScreen.tsx"
   ]
  },
+ "We still don't keep it. We use it to check your age, then discard it. If you're under 18, we keep only the month you turn 18.": {
+  "files": [
+   "src/components/AgeDeclarePrompt.tsx"
+  ]
+ },
+ "We use your date of birth to check your age, then discard it. If you're under 18, we keep only the month you turn 18, so a few features stay off until then.": {
+  "files": [
+   "src/components/AuthScreen.tsx"
+  ]
+ },
  "We won't show these again": {
   "files": [
    "src/components/auth/TotpSettingsCard.tsx"
@@ -45447,6 +46202,11 @@
  "Weekdays": {
   "files": [
    "src/components/server/community/scheduleModel.ts"
+  ]
+ },
+ "Weekly retro game nights and speedrun tips": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "Welcome": {
@@ -45610,6 +46370,11 @@
    "src/components/AppSuspendedScreen.tsx"
   ]
  },
+ "We’re setting up a home on Cipherline, a community chat where our messages, files and calls are end-to-end encrypted, so they can’t end up in search results. Our channels and roles are already there.\n\nJoin with this invite: {link}\n\nWorks on Windows, Mac, Linux, iPhone and Android, and there’s no ID or face scan.": {
+  "files": [
+   "src/components/server/discordImport/bringMembersModel.ts"
+  ]
+ },
  "We’ve paused the app for a moment. This screen will clear by itself as soon as we’re back.": {
   "files": [
    "src/utils/clientControl.ts"
@@ -45623,6 +46388,11 @@
  "What a call is called when someone starts it.": {
   "files": [
    "src/components/server/CallNamingSection.tsx"
+  ]
+ },
+ "What a listed server needs": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "What a member sees": {
@@ -45777,6 +46547,11 @@
  "What others see": {
   "files": [
    "src/components/PrivacySettings.tsx"
+  ]
+ },
+ "What people do there, in plain words. At least {n} characters.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "What runs this server for you, and what it did.": {
@@ -45963,6 +46738,11 @@
  "What’s set up for you": {
   "files": [
    "src/components/server/templates/TemplatePreview.tsx"
+  ]
+ },
+ "What’s wrong?": {
+  "files": [
+   "src/components/discover/ReportServerDialog.tsx"
   ]
  },
  "When": {
@@ -46542,6 +47322,11 @@
    "src/components/server/channelPerms/ChannelPermissionEditor.tsx"
   ]
  },
+ "Withdraw": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "Withdraw and refund": {
   "files": [
    "src/components/billing/WithdrawContract.tsx"
@@ -46560,6 +47345,11 @@
  "Withdraw now? Pro ends immediately and we refund the unused part of your payment to the card you paid with. Your account, messages and the free plan are not affected.": {
   "files": [
    "src/components/billing/WithdrawContract.tsx"
+  ]
+ },
+ "Withdraw your application?": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "Withdrawing…": {
@@ -47065,6 +47855,16 @@
    "src/utils/blueprint/clientSteps.ts"
   ]
  },
+ "You can fix what the note says and send it again.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
+ "You can get ready now: the list below is what a listed server needs. Applying opens when Discover does.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "You can have {PERSONAL_EMOJI_LIBRARY_MAX} emojis. Remove one first.": {
   "files": [
    "src/components/settings/panes/AddEmojiDialog.tsx",
@@ -47303,9 +48103,19 @@
    "src/utils/lockdownPlan.ts"
   ]
  },
+ "You can’t post in this channel right now.": {
+  "files": [
+   "src/components/ChatPane.tsx"
+  ]
+ },
  "You can’t send {who} a request just yet.": {
   "files": [
    "src/utils/modState/joinStates.ts"
+  ]
+ },
+ "You changed what people see in Discover. Your server leaves Discover until Cipherline approves the new version.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "You changed your #number recently. Try again later.": {
@@ -47488,11 +48298,6 @@
    "src/components/server/roles/MemberRolePicker.tsx"
   ]
  },
- "You don’t have permission to send files here.": {
-  "files": [
-   "src/components/ChatPane.tsx"
-  ]
- },
  "You don’t have this permission here, so you can’t change it": {
   "files": [
    "src/components/server/channelPerms/ChannelPermissionEditor.tsx"
@@ -47631,6 +48436,11 @@
  "You must be 18 or older to view it. We only remember that you confirmed, on your account, so this is asked once. Messages here stay hidden until you do.": {
   "files": [
    "src/components/server/AgeGatePane.tsx"
+  ]
+ },
+ "You must be at least 13 years old to use Cipherline.": {
+  "files": [
+   "src/utils/ageDeclare.ts"
   ]
  },
  "You must be friends to call": {
@@ -48556,6 +49366,11 @@
    "src/utils/rules/rulePresets.ts"
   ]
  },
+ "Your listing": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "Your local key predates your keyring": {
   "files": [
    "src/utils/keyProtectionNotice.ts"
@@ -48868,6 +49683,11 @@
    "src/components/server/ServerSettingsModal.tsx"
   ]
  },
+ "Your server is out of Discover. Its Discover link stopped working.": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "Your server is ready": {
   "files": [
    "src/components/server/templates/TemplateCreate.tsx"
@@ -49090,6 +49910,11 @@
    "src/components/diagnostics/ReportProblemModal.tsx"
   ]
  },
+ "You’re a member": {
+  "files": [
+   "src/components/discover/DiscoverParts.tsx"
+  ]
+ },
  "You’re all set": {
   "files": [
    "src/components/server/safety/safetyLogic.ts"
@@ -49190,11 +50015,6 @@
    "src/utils/diagnostics/sendPolicy.ts"
   ]
  },
- "You’re offline. Your recording is kept: retry when you’re back online.": {
-  "files": [
-   "src/components/ChatPane.tsx"
-  ]
- },
  "You’re on hold during the lockdown": {
   "files": [
    "src/utils/modState/copy.ts"
@@ -49250,6 +50070,11 @@
  "Z": {
   "files": [
    "src/components/mascot/KeysGear.tsx"
+  ]
+ },
+ "[invite link]": {
+  "files": [
+   "src/components/server/discordImport/BringMembersCard.tsx"
   ]
  },
  "[unserializable]": {
@@ -49855,6 +50680,11 @@
    "src/components/OnboardingChecklist.tsx"
   ]
  },
+ "cipherline.chat/s/": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "cleared": {
   "files": [
    "src/utils/mcpAssistant/directOps.ts"
@@ -50344,6 +51174,11 @@
  "idc {idc}": {
   "files": [
    "src/utils/streamStatsHud.ts"
+  ]
+ },
+ "idle · nobody is watching": {
+  "files": [
+   "src/components/call/StreamStatsHud.tsx"
   ]
  },
  "if they fail a check": {
@@ -51231,6 +52066,11 @@
  "spam wave": {
   "files": [
    "src/components/server/community/automationBuilder/StepFields.tsx"
+  ]
+ },
+ "speedrunning": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
   ]
  },
  "started a call.": {
@@ -52347,6 +53187,11 @@
    "src/components/server/roles/RoleMembersEditor.tsx"
   ]
  },
+ "{count, plural, one {# member} other {# members}}": {
+  "files": [
+   "src/components/discover/DiscoverParts.tsx"
+  ]
+ },
  "{count, plural, one {# message this session · kept in memory on this device only, cleared when you close this view} other {# messages this session · kept in memory on this device only, cleared when you close this view}}": {
   "files": [
    "src/components/modmode/RaidFeed.tsx"
@@ -52392,6 +53237,11 @@
    "src/utils/blueprint/changeTree.ts"
   ]
  },
+ "{count, plural, one {# requirement below is not done yet.} other {# requirements below are not done yet.}}": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "{count, plural, one {# role} other {# roles}}": {
   "files": [
    "src/components/server/DiscordGuildImport.tsx",
@@ -52406,6 +53256,11 @@
  "{count, plural, one {# second} other {# seconds}}": {
   "files": [
    "src/utils/mcpAssistant/directOps.ts"
+  ]
+ },
+ "{count, plural, one {# server} other {# servers}}": {
+  "files": [
+   "src/components/discover/DiscoverPane.tsx"
   ]
  },
  "{count, plural, one {# sub-category} other {# sub-categories}}": {
@@ -52743,6 +53598,16 @@
  "{count, plural, one {Your AutoMod rules become # message filter that run on each member’s device (your word lists stay encrypted).} other {Your AutoMod rules become # message filters that run on each member’s device (your word lists stay encrypted).}}": {
   "files": [
    "src/components/server/DiscordGuildImport.tsx"
+  ]
+ },
+ "{count, plural, one {and # more rule} other {and # more rules}}": {
+  "files": [
+   "src/components/discover/ServerPreviewDialog.tsx"
+  ]
+ },
+ "{count, plural, one {and # more} other {and # more}}": {
+  "files": [
+   "src/components/discover/ServerPreviewDialog.tsx"
   ]
  },
  "{count, plural, one {more row} other {more rows}}": {
@@ -53933,6 +54798,16 @@
    "src/components/diagnostics/ReportPreview.tsx"
   ]
  },
+ "{joined, plural, =0 {Nobody has joined yet} one {# person has joined} other {# people have joined}}": {
+  "files": [
+   "src/components/server/discordImport/bringMembersModel.ts"
+  ]
+ },
+ "{joined} of your {total}+ Discord members have joined": {
+  "files": [
+   "src/components/server/discordImport/bringMembersModel.ts"
+  ]
+ },
  "{joinsPerMin} joins in the last minute (busy line {elevJ})": {
   "files": [
    "src/components/modmode/raidSignals.ts"
@@ -53993,7 +54868,7 @@
    "src/components/server/discordImport/ImportKeepStep.tsx"
   ]
  },
- "{label} and delete {count}": {
+ "{label} and delete {what}": {
   "files": [
    "src/components/mcp/AiChangeReview.tsx"
   ]
@@ -54006,6 +54881,11 @@
  "{label} is back to {value}": {
   "files": [
    "src/components/server/safety/SafetyRoot.tsx"
+  ]
+ },
+ "{label} members": {
+  "files": [
+   "src/components/discover/DiscoverParts.tsx"
   ]
  },
  "{label} opacity": {
@@ -54414,6 +55294,11 @@
    "src/components/server/discordImport/DiscordImportProgressView.tsx"
   ]
  },
+ "{met} of {total} done": {
+  "files": [
+   "src/components/server/discovery/DiscoveryTab.tsx"
+  ]
+ },
  "{mins, plural, one {Expires in # minute} other {Expires in # minutes}}": {
   "files": [
    "src/utils/moderationOptions.ts"
@@ -54766,6 +55651,11 @@
  "{name}, locked. {full}. Select to preview it.": {
   "files": [
    "src/components/settings/panes/ProfileCosmeticsSection.tsx"
+  ]
+ },
+ "{name}, {members} members. Open the preview": {
+  "files": [
+   "src/components/discover/DiscoverParts.tsx"
   ]
  },
  "{name}, {name2} and {count, plural, one {# more want to be friends} other {# more want to be friends}}": {
@@ -55338,6 +56228,11 @@
    "src/components/FileViewer.tsx"
   ]
  },
+ "{rows, plural, one {Table · # row} other {Table · # rows}}": {
+  "files": [
+   "src/components/formatting/FormatParts.tsx"
+  ]
+ },
  "{rtt} ms": {
   "files": [
    "src/components/diagnostics/ReportPreview.tsx"
@@ -55693,6 +56588,11 @@
  "{total, plural, one {{ago}–{ago2} ago: # join ({map})} other {{ago}–{ago2} ago: # joins ({map})}}": {
   "files": [
    "src/components/modmode/RaidPanels.tsx"
+  ]
+ },
+ "{total2, plural, one {{joined} of your {total} Discord member has joined} other {{joined} of your {total} Discord members have joined}}": {
+  "files": [
+   "src/components/server/discordImport/bringMembersModel.ts"
   ]
  },
  "{totalBytes} used": {

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import {
     EGG_FOUND_EVENT, EGG_ID_RE, RETIRED_EGG_IDS, EGG_IDS, EGG_TIER_COLORS, EGG_TIER_EVENT, EGG_TIERS, MAX_EGG_IDS,
     SYNC_DEBOUNCE_MS, SYNC_RETRY_MS, BOOT_SYNC_DELAY_MS,
-    costumeEggFor, createEggProgress, creditLedgerFinds, eggProgressKey, eggTierByNumber, eggTierFor,
+    costumeEggFor, createEggProgress, creditLedgerFinds, EGG_LEDGER_CREDITED_KEY, eggProgressKey, eggTierByNumber, eggTierFor,
     legacyEggsFoundKey, parseEggTierIcon, parseLegacyFound, parseProgress,
     type EggProgressController, type EggSender, type EggSyncResult,
 } from './eggProgress';
@@ -501,7 +501,7 @@ describe('credit for eggs found before this feature', () => {
             konami: { count: 3, last: 1 }, 'dev-mode': { count: 1, last: 1 }, 'group-of-two-anyway': { count: 2, last: 1 },
             'status-flap': { count: 0, last: 1 },
         });
-        creditLedgerFinds({ getItem: () => ledger, setItem: () => undefined }, (id) => recorded.push(id));
+        creditLedgerFinds({ getItem: (k: string) => (k === EGG_LEDGER_KEY ? ledger : null), setItem: () => undefined }, (id) => recorded.push(id));
         expect(recorded.sort()).toEqual(['dev-mode', 'konami']);          // zero-count and non-egg ids ignored
     });
 
@@ -511,8 +511,20 @@ describe('credit for eggs found before this feature', () => {
             [ledgerId('self-friend')]: { count: 1, last: 1 }, [ledgerId('wish')]: { count: 0, last: 1 },
             'keys-coffee': { count: 4, last: 1 },                       // a ledger id, not a registry egg
         });
-        creditLedgerFinds({ getItem: () => ledger, setItem: () => undefined }, (id) => recorded.push(id));
+        creditLedgerFinds({ getItem: (k: string) => (k === EGG_LEDGER_KEY ? ledger : null), setItem: () => undefined }, (id) => recorded.push(id));
         expect(recorded).toEqual(['self-friend']);
+    });
+
+    it('credits the device ledger ONCE per device: a second account signing in here gets none of it', () => {
+        const map = new Map<string, string>([[EGG_LEDGER_KEY, JSON.stringify({ konami: { count: 1, last: 1 }, 'dev-mode': { count: 2, last: 1 } })]]);
+        const st = { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => { map.set(k, v); } };
+        const first: string[] = [];
+        creditLedgerFinds(st, (id) => first.push(id));
+        expect(first.sort()).toEqual(['dev-mode', 'konami']);
+        const second: string[] = [];
+        creditLedgerFinds(st, (id) => second.push(id));              // account B binds on the same device
+        expect(second).toEqual([]);
+        expect(map.get(EGG_LEDGER_CREDITED_KEY)).toBe('1');
     });
 
     it('survives a broken store', () => {

@@ -32,6 +32,9 @@ export function useCallStats(): CallStats {
 
     useEffect(() => {
         const poll = async () => {
+            // Nobody can read the ping while the window is minimised / in the tray; getStats() on the subscriber walks
+            // every inbound stream. One poll on return (below) refreshes it.
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
             try {
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped cast across a dynamic boundary (REST/WS payload, DOM, or third-party type gap)
                 const pcManager = (room as any).engine?.pcManager;
@@ -105,7 +108,9 @@ export function useCallStats(): CallStats {
         // Short initial delay to let ICE negotiate before the first poll
         const first = setTimeout(poll, 2000);
         const iv    = setInterval(poll, POLL_INTERVAL_MS);
-        return () => { clearTimeout(first); clearInterval(iv); };
+        const onVisible = () => { if (document.visibilityState === 'visible') void poll(); };
+        document.addEventListener('visibilitychange', onVisible);
+        return () => { clearTimeout(first); clearInterval(iv); document.removeEventListener('visibilitychange', onVisible); };
     }, [room]);
 
     return stats;

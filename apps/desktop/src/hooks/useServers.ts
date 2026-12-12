@@ -228,6 +228,9 @@ export function useServers(token: string | null, userId?: string | null, deviceI
     /** Channel-list dividers per server (already filtered server-side to the
      *  containers this member can see). */
     const [dividers, setDividers] = useState<Record<string, DividerInfo[]>>({});
+    // What loadChannels last saw in state, so a revalidation of a list already on screen can run silently (see loadChannels).
+    const channelListsRef = useRef({ channels, categories, dividers });
+    channelListsRef.current = { channels, categories, dividers };
     /** Active Huddle calls keyed by huddle (channel) id. Updated reactively
      *  via the four `huddle:*` WS events; see useRealtime. */
     const [huddleCalls, setHuddleCalls] = useState<Record<string, HuddleCallInfo[]>>({});
@@ -325,7 +328,7 @@ export function useServers(token: string | null, userId?: string | null, deviceI
                 headers: { Authorization: `Bearer ${token}` },
             });
             const bits = BigInt(res.data?.permissions ?? '0');
-            setMyPermissions(prev => ({ ...prev, [serverId]: bits }));
+            setMyPermissions(prev => (prev[serverId] === bits ? prev : { ...prev, [serverId]: bits }));
         } catch (err) {
             console.error('[useServers] Failed to load permissions for', serverId, err);
         }
@@ -365,8 +368,12 @@ export function useServers(token: string | null, userId?: string | null, deviceI
                 }
             } catch { /* corrupt cache — the fetch below is the source of truth */ }
         }
+        // A list already in state is revalidated silently: the loading flag only drives an empty-list skeleton (ServerChannelList) and
+        // the leave-the-open-channel guard, which fires on the fresh list anyway, so flipping it true then false cost two full
+        // Dashboard commits per server click for nothing. Likewise a refetch that returns the same lists replaces nothing (no commit).
+        const hadList = !!channelListsRef.current.channels[serverId];
         // P2-REND-18: flag per serverId to avoid clearing another server's spinner.
-        setChannelsLoading(prev => ({ ...prev, [serverId]: true }));
+        if (!hadList) setChannelsLoading(prev => ({ ...prev, [serverId]: true }));
         try {
             // Load channels, categories, and own permissions in parallel.
             const [chRes, catRes, divRes] = await Promise.all([
@@ -385,9 +392,10 @@ export function useServers(token: string | null, userId?: string | null, deviceI
             ]);
             const fetchedChannels: ChannelInfo[] = chRes.data ?? [];
             const fetchedCategories: CategoryInfo[] = catRes.data ?? [];
-            setChannels(prev => ({ ...prev, [serverId]: fetchedChannels }));
-            setCategories(prev => ({ ...prev, [serverId]: fetchedCategories }));
-            if (divRes) setDividers(prev => ({ ...prev, [serverId]: divRes }));
+            const same = (a: unknown, b: unknown) => { try { return JSON.stringify(a) === JSON.stringify(b); } catch { return false; } };
+            setChannels(prev => (same(prev[serverId], fetchedChannels) ? prev : { ...prev, [serverId]: fetchedChannels }));
+            setCategories(prev => (same(prev[serverId], fetchedCategories) ? prev : { ...prev, [serverId]: fetchedCategories }));
+            if (divRes) setDividers(prev => (same(prev[serverId], divRes) ? prev : { ...prev, [serverId]: divRes }));
             const fetchedDividers: DividerInfo[] = divRes ?? [];
             if (userId) {
                 try {
@@ -406,7 +414,7 @@ export function useServers(token: string | null, userId?: string | null, deviceI
             console.error('[useServers] Failed to load channels for', serverId, err);
             return null;
         } finally {
-            setChannelsLoading(prev => ({ ...prev, [serverId]: false }));
+            if (!hadList) setChannelsLoading(prev => (prev[serverId] ? { ...prev, [serverId]: false } : prev));
         }
     }, [token, userId, loadMyPermissions, fetchDividers]);
 

@@ -72,7 +72,8 @@ declare global {
         cameraHwCrashStrike?: () => Promise<boolean>;
         /** Lower main's stall threshold to 100 ms and sample per-process
          *  CPU/memory every 2 s for `ms` (default 60 s). */
-        perfStartCapture?: (ms?: number) => Promise<void>;
+        /** `frames: false` = no call is up, so Next's frame meter stays off (it would add the frames it measures). */
+        perfStartCapture?: (ms?: number, opts?: { frames?: boolean }) => Promise<void>;
         /** Crash / issue reporter (electron/diagnostics.ts). `unknown` replies
          *  are narrowed by src/utils/diagnostics/ipc.ts. Optional: an older
          *  main process does not have them. */
@@ -101,6 +102,11 @@ declare global {
          *  it field by field (parseMainDiagnostics), so an older/newer main
          *  process can never feed the overlay a shape it trusts blindly. */
         getScreenShareDiagnostics?: (sourceId: string, sharedRect?: { x: number; y: number; width: number; height: number } | null) => Promise<unknown>;
+        /** Electron → Next hand-over (utils/kvHandover.ts). Electron registers the
+         *  row collector; Next's host offers the moved rows once, then hears back. */
+        setHandoverCollector?: (fn: (() => Promise<unknown>) | null) => void;
+        handoverTake?: () => Promise<unknown>;
+        handoverDone?: (ok: boolean) => Promise<unknown>;
         /** Windows: where a shared window is and which screens hold it (geometry + booleans, never a
          *  title), for the window-capture fallback. `unknown`: windowShareFallback.parseWindowGeometry narrows it. */
         getWindowShareGeometry?: (sourceId: string, windowOnly?: boolean) => Promise<unknown>;
@@ -494,6 +500,8 @@ declare global {
         getPendingDeepLinkRef: () => Promise<string | null>;
         /** `cipherline://theme#clth1.…` (the website's "Open in Cipherline"): the share code, shape-checked in main only. */
         onDeepLinkTheme?: (cb: (code: string) => void) => (() => void);
+        onDeepLinkDiscover?: (cb: (slug: string) => void) => (() => void);
+        getPendingDeepLinkDiscover?: () => Promise<string | null>;
         getPendingDeepLinkTheme?: () => Promise<string | null>;
         /** First-launch install hand-off: one of OUR landing-page links on the
          *  clipboard (`{kind, code}`), else null. Never raw clipboard text. */

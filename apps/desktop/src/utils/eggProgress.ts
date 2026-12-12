@@ -412,19 +412,37 @@ export function recordEggFound(id: string): void {
 }
 
 /**
+ * Device-wide marker: the seen-ledger has already been credited to an account
+ * on this device. Not in the backup (backupRegistry), like the ledger itself.
+ */
+export const EGG_LEDGER_CREDITED_KEY = 'cipherline_egg_ledger_credited';
+
+/**
  * Eggs that fired BEFORE this feature shipped are in the device-local seen
  * ledger under the same ids (konami, alone-echo, group-of-two, status-flap,
  * dev-mode), and full-screen moments under `moment:<id>` (utils/moments.ts
- * ledgerId). Credit them once an account is bound so existing testers don't
- * start from zero. Pure addition: `record` dedupes.
+ * ledgerId). Credit them once so existing testers don't start from zero.
+ * Pure addition: `record` dedupes.
+ *
+ * ONCE PER DEVICE, not once per sign-in. The ledger is device-wide (it has no
+ * account in it), so crediting it on every bind handed every account that
+ * ever signed in on this machine all the eggs ANY account had found here,
+ * which is how "Shell Shocked" (50 eggs) could unlock on an account that never
+ * found 50 (security inbox, 2026-12-10). Only the first account to bind after
+ * this change gets the one-time credit; finds after that are recorded per
+ * account by `recordEggFound` as they happen.
  */
 export function creditLedgerFinds(st: EggStore = store, rec: (id: string) => void = recordEggFound): void {
     let ledger: ReturnType<typeof parseLedger>;
-    try { ledger = parseLedger(st.getItem(EGG_LEDGER_KEY)); } catch { return; }
+    try {
+        if (st.getItem(EGG_LEDGER_CREDITED_KEY)) return;
+        ledger = parseLedger(st.getItem(EGG_LEDGER_KEY));
+    } catch { return; }
     const seen = (key: string) => (ledger[key]?.count ?? 0) > 0;
     for (const id of EGG_IDS) {
         if (seen(id) || (isMomentId(id) && seen(ledgerId(id)))) rec(id);
     }
+    try { st.setItem(EGG_LEDGER_CREDITED_KEY, '1'); } catch { /* a failed write only means one more credit later */ }
 }
 
 export const bindEggAccount = (userId: string, send: EggSender): void => controller.bind(userId, send);

@@ -3,6 +3,7 @@ import { isMotionActive, onMotionChange } from '../../utils/idleMotion';
 import { useTheme } from '../../theme/engine';
 import { ambientCount, ambientPaletteFor, drawMote } from '../../utils/ambientPalette';
 import { useAmbientActive } from '../../hooks/useAmbientMotion';
+import { createFramePacer } from '../../utils/framePacer';
 
 /**
  * Server Settings' ambient light — real motes drifting through the water,
@@ -35,6 +36,8 @@ interface Mote {
 
 const MOTE_COUNT = 22;
 const MOTE_SPEED = 0.6;
+/** Drawings per second (utils/framePacer.ts). */
+export const DOCK_FPS = 30;
 
 export const DockBackdrop: React.FC = () => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -78,36 +81,39 @@ export const DockBackdrop: React.FC = () => {
         // size and drawn up to this many, so a theme switch never re-seeds it.
         const shown = () => ambientCount(palRef.current, MOTE_COUNT);
 
-        let raf = 0;
-        let running = false;
-        const tick = () => {
+        // ~30 drawings a second through the pacer (utils/framePacer.ts), not one
+        // per display frame: it used to redraw at the monitor's rate (165 a second
+        // on the owner's screen, 2026-12-11 performance log) and the motes moved a
+        // fixed step per frame, so they also drifted faster on a fast monitor.
+        // Motion is now scaled by elapsed time (one step = one 60 Hz frame).
+        const pacer = createFramePacer((_now, dt) => {
+            const step = Math.min(dt / 16.667, 4);
             cx.clearRect(0, 0, cv.width, cv.height);
             const pal = palRef.current;
             const n = shown();
             for (let i = 0; i < motes.length; i++) {
                 const m = motes[i];
-                m.y -= m.v * MOTE_SPEED;
-                m.p += 0.012;
+                m.y -= m.v * MOTE_SPEED * step;
+                m.p += 0.012 * step;
                 if (m.y < -10) Object.assign(m, spawn(cv.height + 8));
                 if (i >= n) continue;
                 const x = m.x + Math.sin(m.p) * 14;
                 drawMote(cx, pal, x, m.y, m.r, m.a, m.warm);
             }
-            raf = requestAnimationFrame(tick);
-        };
+        }, DOCK_FPS);
         // Same idle-motion gate as SeaBackdrop: purely decorative, so it stops
         // while the window is blurred, minimised or hidden to the tray instead
-        // of drawing 60 frames a second nobody sees.
+        // of drawing frames nobody sees.
         const sync = () => {
-            if (isMotionActive() && !running) { running = true; raf = requestAnimationFrame(tick); }
-            else if (!isMotionActive() && running) { running = false; cancelAnimationFrame(raf); raf = 0; }
+            if (isMotionActive()) pacer.start();
+            else pacer.stop();
         };
         const offMotion = onMotionChange(sync);
         sync();
 
         return () => {
             offMotion();
-            cancelAnimationFrame(raf);
+            pacer.stop();
             ro.disconnect();
         };
     }, [active]);

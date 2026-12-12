@@ -13,8 +13,9 @@
  * prod AND staging (deploy/k8s/configmap.yaml, apps/api/.env.example) and in
  * the dev compose default (docker-compose.yml). So:
  *
- *   packaged build:   https only, host exactly media.cipherline.chat, default
- *                     port (443), no userinfo.
+ *   packaged build:   https only, host exactly media.cipherline.chat or the
+ *                     R2 account endpoint (R2_MEDIA_HOST), default port
+ *                     (443), no userinfo.
  *   unpackaged + a dev server (the Tier-1 Windows setup): the same, plus the
  *                     dev box. In dev the API can fall back to
  *                     `http://<request host>:9000`, where the host is the dev
@@ -27,8 +28,17 @@
  * Free of any `electron` import so it is unit-testable.
  */
 
-/** The media/attachments upload host(s). One host today; a list so adding a region is one line. */
-export const MEDIA_UPLOAD_HOSTS: readonly string[] = ['media.cipherline.chat'];
+/**
+ * Cloudflare R2's S3 endpoint for our account. After the storage move the API
+ * signs presigned URLs against this host (R2 presigned URLs only work on the
+ * account endpoint, not on a custom domain; docs/infra/06-storage-and-backups.md).
+ * The account id is not a secret. Keep in step with TRUSTED_IMAGE_HTTPS_HOSTS
+ * (src/utils/safeMediaUrl.ts) and the CSP in main.ts; a test checks all three.
+ */
+export const R2_MEDIA_HOST = 'ce156e0ba2f49f1b43f48866493871f5.r2.cloudflarestorage.com';
+
+/** The media/attachments upload hosts: our own media host (until the R2 move) and R2. */
+export const MEDIA_UPLOAD_HOSTS: readonly string[] = ['media.cipherline.chat', R2_MEDIA_HOST];
 
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 const MAX_URL_LENGTH = 4096;

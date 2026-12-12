@@ -25,7 +25,7 @@ describe('the joining view mirrors SidebarConference exactly (drift guard)', () 
     // hand-over would jump.
     const shared = [
         'call-no-select w-full flex flex-col relative',
-        "'pt-0 pb-0 px-0 gap-0' : 'pt-3 pb-1 px-0 gap-3'",
+        "'pt-0 pb-0 px-0 gap-0' : 'pt-5 pb-1 px-0 gap-3'",
         "scrollbarGutter: 'stable both-edges'",
         'className="flex flex-col gap-3"',
         "height: 1, marginTop: -13, flexShrink: 0, pointerEvents: 'none', visibility: 'hidden'",
@@ -52,8 +52,8 @@ describe('the joining view mirrors SidebarConference exactly (drift guard)', () 
     });
 
     it('positive control: the drift guard notices a difference', () => {
-        expect(conf).not.toContain('pt-3 pb-2 px-0 gap-3');
-        expect(view).not.toContain('pt-3 pb-2 px-0 gap-3');
+        expect(conf).not.toContain('pt-3 pb-1 px-0 gap-3');
+        expect(view).not.toContain('pt-3 pb-1 px-0 gap-3');
     });
 });
 

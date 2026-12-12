@@ -43,7 +43,7 @@ import {
     Camera, Image as ImageIcon,
     ChevronDown, ChevronUp, Clock,
     Smile, Sticker as StickerIcon, Upload, Pencil, HardDrive,
-    ShieldAlert, ShieldCheck, Search, Inbox, Bot, HandHeart, CalendarClock,
+    ShieldAlert, ShieldCheck, Search, Inbox, Bot, HandHeart, CalendarClock, Compass, ArrowLeft,
 } from 'lucide-react';
 import type { ServerInfo } from '../../hooks/useServers';
 import { useAttachments } from '../../hooks/useAttachments';
@@ -76,6 +76,11 @@ import { ServerModerationTab } from './ServerModerationTab';
 import { ServerMembersPage } from './members/ServerMembersPage';
 import type { FriendStatusEntry } from '../../utils/userStatusModel';
 import { ServerSafetyTab } from './ServerSafetyTab';
+import { DiscoveryTab } from './discovery/DiscoveryTab';
+import { useDiscoveryVisible } from '../discover/useDiscoveryVisible';
+import { discoveryJump, spotlight } from './discovery/discoveryJump';
+import type { ReadinessTarget } from '../discover/discoveryApi';
+import { requestOpenSettings } from '../../utils/openSettingsRequest';
 import { ServerTemplatesSection } from './templates/TemplatesBackupCard';
 import { ServerRulesTab, type RulesPage } from './ServerRulesTab';
 import { openServerPage } from './menu/serverPages';
@@ -190,11 +195,11 @@ const TAB_SECTIONS: { name: string; ids: Tab[] }[] = [
     // Moderation UX (SPEC 1.1): five moderation destinations, not nine. Bans are a Members filter chip (UX-1).
     { get name() { return i18n.t('Safety & moderation'); },   ids: ['safety', 'rules', 'moderation', 'audit'] },
     // (No "My activity": a member's own page, it moved to the server menu as "Leaderboard & my activity", UX round 2026-12-02.)
-    { get name() { return i18n.t('Community'); },             ids: ['welcome', 'automations', 'insights'] },
+    { get name() { return i18n.t('Community'); },             ids: ['welcome', 'automations', 'insights', 'discovery'] },
 ];
 
 /** Tabs that render their own page header (ModKit PageHeader) instead of the dock's. */
-const OWN_HEADER_TABS: ReadonlySet<ServerSettingsTab> = new Set<ServerSettingsTab>(['audit', 'safety', 'rules', 'moderation', 'welcome', 'automations']);
+const OWN_HEADER_TABS: ReadonlySet<ServerSettingsTab> = new Set<ServerSettingsTab>(['audit', 'safety', 'rules', 'moderation', 'welcome', 'automations', 'discovery']);
 
 const TABS: { id: Tab; label: string; icon: React.ReactNode; description?: string }[] = [
     { id: 'overview',  get label() { return i18n.t('Overview'); },   icon: <Server size={18} />,        get description() { return i18n.t('Server identity, icon & banner'); } },
@@ -211,6 +216,7 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode; description?: strin
     { id: 'welcome',   get label() { return i18n.t('Welcome & roles'); }, icon: <HandHeart size={18} />, get description() { return i18n.t('Starting roles, sticky roles & role menus'); } },
     { id: 'automations', get label() { return i18n.t('Automations'); }, icon: <Bot size={18} />,        get description() { return i18n.t('Recipes, your automations & their run log'); } },
     { id: 'insights',  get label() { return i18n.t('Insights & activity'); }, icon: <CalendarClock size={18} />, get description() { return i18n.t('When people are active, the leaderboard & level roles'); } },
+    { id: 'discovery', get label() { return i18n.t('Discovery'); }, icon: <Compass size={18} />,       get description() { return i18n.t('List your server in Discover'); } },
 ];
 
 // ── Overview Tab ─────────────────────────────────────────────────────────────
@@ -466,6 +472,7 @@ function OverviewTab({ server, token, userId, onServerUpdated, canManageServer, 
                                     keyB64={bannerKeyB64}
                                     nonceB64={bannerNonceB64}
                                     token={token}
+                                    banner
                                     className="w-full h-full"
                                     animate
                                 />
@@ -1537,7 +1544,9 @@ export const ServerSettingsModal: React.FC<Props> = ({
      *  disagree — they used to, and the mismatch is what let ordinary members
      *  reach the Overview form. Server-side enforces every individual write, so
      *  this is purely UX. */
-    const tabVisibility = serverSettingsTabVisibility(myPermissions, isOwner);
+    // Discovery: testers only until Discover is public (the API enforces it; this hides the tab for everyone else).
+    const discoveryVisible = useDiscoveryVisible(token);
+    const tabVisibility = { ...serverSettingsTabVisibility(myPermissions, isOwner), ...(discoveryVisible ? {} : { discovery: false }) };
     // Insights & activity: which halves this viewer may use, and which one is showing (search and the Welcome note pick one).
     const insightsAccess = insightsSections(myPermissions, isOwner);
     const [insightsView, setInsightsView] = useState<InsightsView>('activity');
@@ -1591,6 +1600,25 @@ export const ServerSettingsModal: React.FC<Props> = ({
         if (r.rulesPage) setRulesPageReq({ page: r.rulesPage, nonce: Date.now() });
         if (r.safetyTarget) setSafetyTargetReq({ to: r.safetyTarget, nonce: Date.now() });
         selectTab(r.tab);
+    };
+
+    // Discovery's "Take me there": open the page that fixes a requirement and outline its control. While the owner is
+    // there, a small bar offers the way back to their application (`fromDiscovery`).
+    const [fromDiscovery, setFromDiscovery] = useState(false);
+    const spotCancel = useRef<(() => void) | null>(null);
+    useEffect(() => () => spotCancel.current?.(), []);
+    const goToRequirement = (target: ReadinessTarget) => {
+        const j = discoveryJump(target);
+        if (!j) return;
+        if (j.userSettings) { unsaved.guard(() => { onClose(); requestOpenSettings(j.userSettings!); }); return; }
+        if (!j.tab || !tabVisibility[j.tab]) return;
+        const nonce = Date.now(); // eslint-disable-line react-hooks/purity -- a click handler, not render
+        if (j.rulesPage) setRulesPageReq({ page: j.rulesPage, nonce });
+        if (j.safetyTarget) setSafetyTargetReq({ to: j.safetyTarget, nonce });
+        setFromDiscovery(true);
+        selectTab(j.tab);
+        spotCancel.current?.();
+        if (j.selector) spotCancel.current = spotlight(j.selector, { timeoutMs: 4000, reducedMotion: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches });
     };
 
     // ── Storage grace ──
@@ -1732,6 +1760,7 @@ export const ServerSettingsModal: React.FC<Props> = ({
                                 keyB64={server.banner_key_b64}
                                 nonceB64={server.banner_nonce_b64}
                                 token={token}
+                                banner
                                 className="absolute inset-0 w-full h-full object-cover"
                                 animate
                             />
@@ -1995,6 +2024,7 @@ export const ServerSettingsModal: React.FC<Props> = ({
                                                 </>} />}
                                             {activeTab === 'welcome'    && <WelcomeRolesTab     server={server} token={token} userId={userId} myPermissions={myPermissions} onOpenAutomations={() => selectTab('automations')} onOpenLeaderboard={insightsAccess.leaderboard ? () => { setInsightsView('leaderboard'); selectTab('insights'); } : undefined} />}
                                             {activeTab === 'automations' && <AutomationsTab     server={server} token={token} userId={userId} myPermissions={myPermissions} onOpenAudit={tabVisibility.audit ? () => selectTab('audit') : undefined} />}
+                                            {activeTab === 'discovery'  && <DiscoveryTab server={server} token={token} onGoTo={t => goToRequirement(t)} />}
                                             {activeTab === 'insights'   && <InsightsActivityTab server={server} token={token} myPermissions={myPermissions} sections={insightsAccess} view={insightsView} onViewChange={setInsightsView} />}
                                                                                     </div>
                                     </motion.div>
@@ -2006,6 +2036,15 @@ export const ServerSettingsModal: React.FC<Props> = ({
             </motion.div>
             </UnsavedChangesContext.Provider>
             {unsaved.dialog}
+            {fromDiscovery && activeTab !== 'discovery' && (
+                <div className="dsy-back" role="region" aria-label={i18n.t('Discovery application')} data-testid="dsy-back">
+                    <span>{i18n.t('Fixing a Discovery requirement')}</span>
+                    <ClButton size="sm" variant="ghost" onClick={() => { setFromDiscovery(false); selectTab('discovery'); }}>
+                        <ArrowLeft size={14} />{i18n.t('Back to Discovery')}
+                    </ClButton>
+                    <button type="button" className="mk-iconbtn" aria-label={i18n.t('Hide')} onClick={() => setFromDiscovery(false)}><X size={14} /></button>
+                </div>
+            )}
         </div>
     );
 };

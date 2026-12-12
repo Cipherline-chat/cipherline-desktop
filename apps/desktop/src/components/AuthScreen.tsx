@@ -1729,7 +1729,12 @@ const AuthScreen: React.FC = () => {
                 )}
                 <form onSubmit={handleRegisterSubmit} className="flex flex-col gap-3">
                     <Field icon={<Mail size={15} />} placeholder={i18n.t('Email')} value={email} onChange={setEmail} disabled={loading} />
-                    <DatePicker icon={<Calendar size={15} />} placeholder={i18n.t('Date of birth (MM/DD/YYYY)')} ariaLabel={i18n.t('Date of birth')} value={dob} onChange={setDob} disabled={loading} />
+                    <div>
+                        <DatePicker icon={<Calendar size={15} />} placeholder={i18n.t('Date of birth (MM/DD/YYYY)')} ariaLabel={i18n.t('Date of birth')} value={dob} onChange={setDob} disabled={loading} />
+                        {/* Under-18 flag wording, identical on every client (docs/specs/under18-flag-contract.md). */}
+                        <p className="mt-1.5 mb-0 text-[11.5px] leading-snug text-cl-faint" data-testid="dob-privacy-note">
+                            {i18n.t('We use your date of birth to check your age, then discard it. If you\'re under 18, we keep only the month you turn 18, so a few features stay off until then.')}</p>
+                    </div>
                     <div>
                         <Field
                             icon={<Lock size={15} />}

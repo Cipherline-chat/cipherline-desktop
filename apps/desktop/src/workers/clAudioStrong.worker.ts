@@ -22,7 +22,7 @@
  * The wire protocol is the one the retired utility-process host spoke (electron/audio-engine-protocol.ts): the
  * worklet does not know or care which kind of peer it has. Nothing here logs or stores audio.
  *
- * From the page:  { type: 'init', wasm: ArrayBuffer }   ->  { type: 'ready', delaySamples } | { type: 'failed', error }
+ * From the page:  { type: 'init', module: WebAssembly.Module } (or { type: 'init', wasm: ArrayBuffer }) ->  { type: 'ready', delaySamples } | { type: 'failed', error }
  *                 { type: 'open' } + one MessagePort     (the other end goes to the worklet)
  *                 { type: 'close' }
  */
@@ -42,6 +42,7 @@ interface Engine {
 }
 interface Scope {
     onmessage: ((e: MessageEvent) => void) | null;
+    onmessageerror?: ((e: MessageEvent) => void) | null;
     postMessage(m: unknown): void;
 }
 const scope = self as unknown as Scope;
@@ -69,9 +70,15 @@ function effectiveNoise(): number {
     return new Uint32Array(x.memory.buffer, statsPtr, 16)[7];
 }
 
-async function init(wasm: ArrayBuffer): Promise<void> {
+/** A compiled Module instantiates to an Instance; bytes to { module, instance }. */
+async function instantiate(src: ArrayBuffer | WebAssembly.Module): Promise<WebAssembly.Instance> {
+    if (src instanceof WebAssembly.Module) return WebAssembly.instantiate(src, {});
+    return (await WebAssembly.instantiate(src, {})).instance;
+}
+
+async function init(wasm: ArrayBuffer | WebAssembly.Module): Promise<void> {
     try {
-        const [{ instance }, r] = await Promise.all([WebAssembly.instantiate(wasm, {}), Rnnoise.load()]);
+        const [instance, r] = await Promise.all([instantiate(wasm), Rnnoise.load()]);
         if (r.frameSize !== NATIVE_FRAME) throw new Error('RNNoise frame size ' + r.frameSize);
         rn = r; freshModel();
         const e = instance.exports as unknown as Engine;
@@ -170,9 +177,14 @@ function openPort(p: MessagePort): void {
 }
 
 scope.onmessage = (e: MessageEvent) => {
-    const d = e.data as { type?: unknown; wasm?: unknown } | null;
+    const d = e.data as { type?: unknown; wasm?: unknown; module?: unknown } | null;
     if (!d || typeof d !== 'object') return;
-    if (d.type === 'init' && d.wasm instanceof ArrayBuffer) void init(d.wasm);
+    if (d.type === 'init' && d.module instanceof WebAssembly.Module) void init(d.module);
+    else if (d.type === 'init' && d.wasm instanceof ArrayBuffer) void init(d.wasm);
     else if (d.type === 'open' && e.ports && e.ports[0]) openPort(e.ports[0]);
     else if (d.type === 'close') closePort();
 };
+
+// A message this worker cannot deserialise (in practice: a compiled Module the platform will not clone here) asks the page for
+// the plain bytes instead, so Strong still starts. The page sends them at most once.
+scope.onmessageerror = () => { if (!x) tell({ type: 'needBytes' }); };

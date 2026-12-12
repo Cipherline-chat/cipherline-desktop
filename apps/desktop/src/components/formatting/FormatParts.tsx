@@ -43,7 +43,7 @@ export function CodeBlock({ lang, code, clipped }: { lang: string | null; code: 
     };
     return (
         <div className={clipped ? 'cl-fmt-pre cl-fmt-pre--clipped' : 'cl-fmt-pre'} data-lang={lang ?? undefined} data-clipped={clipped ? '' : undefined}>
-            <div className="cl-fmt-pre-head">
+            <div className="cl-fmt-pre-head" data-paste-skip="">
                 <span className="cl-fmt-pre-lang">{lang ?? 'code'}</span>
                 {/* A collapsed preview holds only the first lines: copy from the full view. */}
                 {!clipped && <button type="button" className="cl-fmt-pre-copy" onClick={copy} aria-label={copied ? t('Copied') : t('Copy code')} title={copied ? t('Copied') : t('Copy code')}>
@@ -51,6 +51,36 @@ export function CodeBlock({ lang, code, clipped }: { lang: string | null; code: 
                 </button>}
             </div>
             <pre><code>{segs.map((s, i) => (s.kind ? <span key={i} className={`cl-hl-${s.kind}`}>{s.text}</span> : <React.Fragment key={i}>{s.text}</React.Fragment>))}</code></pre>
+        </div>
+    );
+}
+
+/**
+ * The frame around a message table (FormattedText renders the cells): a
+ * small strip with the row count and a Copy button that copies the table as
+ * tab-separated text (pastes straight into a spreadsheet), and a
+ * horizontally scrollable body so a wide table never widens the chat pane.
+ */
+export function TableFrame({ rows, tsv, clipped, children }: { rows: number; tsv: string; clipped?: boolean; children: React.ReactNode }) {
+    const [copied, setCopied] = useState(false);
+    const copy = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        writeToClipboard(tsv).then(() => {
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 1400);
+        }, () => { /* the button just doesn't flip; the cells are still selectable */ });
+    };
+    return (
+        <div className="cl-fmt-table" data-clipped={clipped ? '' : undefined}>
+            <div className="cl-fmt-pre-head" data-paste-skip="">
+                <span className="cl-fmt-pre-lang">{t('{rows, plural, one {Table · # row} other {Table · # rows}}', { rows })}</span>
+                {!clipped && <button type="button" className="cl-fmt-pre-copy" onClick={copy} aria-label={copied ? t('Copied') : t('Copy table')} title={copied ? t('Copied') : t('Copy table')}>
+                    {copied ? <Check size={13} strokeWidth={2.4} /> : <Copy size={13} strokeWidth={2.2} />}
+                </button>}
+            </div>
+            <div className="cl-fmt-table-scroll" tabIndex={0} role="region" aria-label={t('Table')}>
+                {children}
+            </div>
         </div>
     );
 }

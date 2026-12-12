@@ -98,7 +98,14 @@ export interface GuildSnapshot {
      */
     automod?: SnapshotAutomod;
     moderation?: SnapshotModeration;
-    counts: { roles: number; categories: number; channels: number; emojis: number; members: number; bans: number };
+    counts: {
+        roles: number; categories: number; channels: number; emojis: number; members: number; bans: number;
+        /** Everyone in the Discord server's member list who isn't a bot (the "Bring your members" counter's
+         *  denominator). Read from the member list the import already fetches; no extra request. */
+        people?: number;
+        /** The member list was read to its page cap (MEMBER_PAGES × 1,000), so `people` is a floor. */
+        peopleCapped?: boolean;
+    };
     /** Things Cipherline has no counterpart for, or that later phases cover. */
     notMapped: NotMappedItem[];
 }
@@ -181,6 +188,13 @@ export function stickerTagsOf(raw: unknown): string[] {
 }
 /** A CDN asset hash (role icon / guild icon): letters, digits, `_` (animated ones start `a_`). */
 const ASSET_HASH = /^[A-Za-z0-9_]{1,64}$/;
+
+/** Distinct non-bot user ids in a raw member list. */
+export function countPeople(rows: readonly RawMember[]): number {
+    const ids = new Set<string>();
+    for (const m of rows) if (m?.user && m.user.bot !== true && isSnowflake(m.user.id)) ids.add(m.user.id);
+    return ids.size;
+}
 
 export function buildSnapshot(
     guild: RawGuild, channels: RawChannel[],
@@ -434,6 +448,7 @@ export function buildSnapshot(
             counts: {
                 roles: rolesKept.length, categories, channels: chanSorted.length - categories, emojis: emojis.length,
                 members: members.length, bans: bans.length,
+                ...(people.members ? { people: countPeople(people.members), peopleCapped: people.members.length >= MEMBER_PAGES * 1000 } : {}),
             },
             notMapped,
         },

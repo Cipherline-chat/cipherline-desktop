@@ -1,8 +1,6 @@
 /* ── Cipherline "glow in the deep" design system fonts ──────────────── */
-/* Loaded from script (src/utils/webFonts.ts), NOT with an @import here: an
-   @import'd remote stylesheet blocks first paint AND the app's scripts until
-   Google answers — a blank window for as long as the network takes to come
-   back after the PC wakes. Never re-add a remote @import (bundleBoot.test.ts). */
+/* The faces are bundled: src/styles/brand-fonts.css (imported by main.tsx). Never add a remote @import
+   here: it would block first paint AND the app's scripts until that host answers (bundleBoot.test.ts). */
 
 @tailwind base;
 @tailwind components;

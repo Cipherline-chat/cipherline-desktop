@@ -16,16 +16,15 @@ describe('voice-note wiring', () => {
     const chat = read('components/ChatPane.tsx');
 
     it('both attachment paths (DM/group and channel) take the voice field and put it in the encrypted content', () => {
-        expect(chat).toMatch(/const uploadFile = async \(file: File, devices: [^)]*extra\?: \{ voice\?: VoiceNoteMeta \}\)/);
-        expect(chat).toMatch(/const uploadFileToChannel = async \(file: File, channelId: string, extra\?: \{ voice\?: VoiceNoteMeta \}\)/);
-        expect(count(chat, '...(extra?.voice ? { voice: extra.voice } : {}),')).toBe(2);
+        // One instant path for DM/group and channel (sendAttachmentInstant): the voice field rides in the content that gets encrypted.
+        expect(chat).toContain('const sendAttachmentInstant = (file: File, extra?: { voice?: VoiceNoteMeta }) => {');
+        expect(chat).toContain('const content = (extra?.voice ? { ...base, voice: extra.voice } : base) as ClientContent;');
     });
 
     it('a recorded take is sent through those same paths, with the contract filename and meta', () => {
         expect(chat).toContain('const file = voiceTakeFile(take);');
         expect(chat).toContain('const voice = voiceMetaOf(take);');
-        expect(chat).toContain('uploadFileToChannel(file, activeChannel.channel_id, { voice })');
-        expect(chat).toContain('uploadFile(file, recipients, { voice })');
+        expect(chat).toContain('sendAttachmentInstant(file, { voice });');
     });
 
     it('the composer has the mic button and the recording bar', () => {

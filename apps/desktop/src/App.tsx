@@ -37,6 +37,7 @@ import { useNetworkStatus } from './hooks/useNetworkStatus';
 import { useOfflineGrace } from './hooks/useOfflineGrace';
 import { ClKitGallery } from './components/cl/ClKitGallery';
 import { OnboardingHarness } from './components/onboarding/dev/OnboardingHarness';
+import { AgeDeclarePromptHarness } from './components/AgeDeclarePromptHarness';
 import { useEscape } from './hooks/useEscape';
 import {
     clearPendingInvite, getPendingInvite, onPendingInviteChange, setPendingInvite,
@@ -165,6 +166,10 @@ function AppInner() {
   // import.meta.env.DEV so it is dead-code-eliminated from production builds.
   if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('ob-harness')) {
     return <OnboardingHarness />;
+  }
+  // Dev-only: the under-18 date-of-birth prompt on its own, for window-size screenshots (?age-harness).
+  if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('age-harness')) {
+    return <AgeDeclarePromptHarness />;
   }
 
   // Show a skeleton while the auth context reads localStorage.

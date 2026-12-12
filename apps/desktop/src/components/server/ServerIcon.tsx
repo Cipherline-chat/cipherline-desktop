@@ -45,12 +45,26 @@ interface Props {
     /** A PARENT says "play now" (e.g. the pointer is over the rail tile around
      *  this icon). Transient, unlike `animate`. */
     playing?: boolean;
+    /** This is the server's BANNER, drawn wide (masthead, settings preview),
+     *  not its icon. Tells the image cache to keep the full picture: without it
+     *  the cache treats the image like an avatar, and a build that shrinks
+     *  avatars to display size (Cipherline Next's RAM work) turned a 1200 px
+     *  banner into a ~200 px copy stretched across the channel list. */
+    banner?: boolean;
 }
 
-export const ServerIcon: React.FC<Props> = ({ serverId, name, attachmentId, keyB64, nonceB64, token, className, animate = false, playing = false }) => {
+const BANNER_KIND = { kind: 'banner' } as const;
+
+// Memoised: every prop is a primitive, and the rail re-renders all its tiles on
+// each Dashboard commit (a server switch is ~15 commits); without it each icon
+// re-ran its hooks every time (~40 ms of a switch with 7 servers, measured 2026-12-11).
+export const ServerIcon = React.memo(ServerIconImpl);
+ServerIcon.displayName = 'ServerIcon';
+
+function ServerIconImpl({ serverId, name, attachmentId, keyB64, nonceB64, token, className, animate = false, playing = false, banner = false }: Props) {
     const inlineKey = (attachmentId && keyB64 && nonceB64) ? { keyB64, nonceB64 } : null;
     // Only a validated image URL (blob:, data:image/*, trusted https) ever reaches <img src>.
-    const fullUrl = safeImageSrc(useEncryptedAvatar(attachmentId, token, inlineKey)) ?? null;
+    const fullUrl = safeImageSrc(useEncryptedAvatar(attachmentId, token, inlineKey, banner ? BANNER_KIND : undefined)) ?? null;
     const mime = avatarUrlMime(fullUrl);
     const [hovered, setHovered] = useState(false);
     const url = useStillGate(fullUrl, mime, animate || hovered || playing);
@@ -63,7 +77,7 @@ export const ServerIcon: React.FC<Props> = ({ serverId, name, attachmentId, keyB
 
 
     if (url) {
-        return <img src={url} alt={name} className={`object-cover ${className ?? ''}`} {...hover} />;
+        return <img src={url} alt={name} decoding="async" className={`object-cover ${className ?? ''}`} {...hover} />;
     }
 
     const bg = userColor(serverId);
@@ -77,4 +91,4 @@ export const ServerIcon: React.FC<Props> = ({ serverId, name, attachmentId, keyB
             {serverAbbreviation(name)}
         </div>
     );
-};
+}

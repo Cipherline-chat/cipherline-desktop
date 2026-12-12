@@ -70,7 +70,13 @@ describe('retuneScreenShareInPlace through the portal', () => {
         expect(scales['1440p']).toBeCloseTo(3840 / 2560, 5);
         expect(scales['1080p']).toBeCloseTo(2, 5);
         expect(scales['720p']).toBeCloseTo(3, 5);
-        expect(scales['480p']).toBeCloseTo(Math.max(3840 / 854, 2160 / 480), 5); // the height binds: 4.5
+        // The height binds (4.5), but 3840 / 4.5 = 853 is odd, which a hardware encoder refuses:
+        // evenLayerScale nudges it up to the first scale with even sides (852x478).
+        const s480 = scales['480p']!;
+        expect(s480).toBeGreaterThanOrEqual(4.5);
+        expect(s480).toBeLessThan(4.6);
+        expect(Math.floor(3840 / s480) % 2).toBe(0);
+        expect(Math.floor(2160 / s480) % 2).toBe(0);
     });
 
     it('stepping back UP undoes the scale: the capture is still the full size, so nothing stays downscaled', async () => {

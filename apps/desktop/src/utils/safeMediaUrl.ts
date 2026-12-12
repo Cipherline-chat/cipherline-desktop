@@ -28,7 +28,8 @@
 import { isKlipyMediaUrl } from '@cipherline/shared';
 
 /** Exact hosts (besides KLIPY's) an `<img>` may load over https. Must stay within the CSP `img-src`. */
-export const TRUSTED_IMAGE_HTTPS_HOSTS: readonly string[] = ['media.cipherline.chat'];
+/** R2's account endpoint is the media host after the storage move (same value as electron/upload-host-policy.ts R2_MEDIA_HOST). */
+export const TRUSTED_IMAGE_HTTPS_HOSTS: readonly string[] = ['media.cipherline.chat', 'ce156e0ba2f49f1b43f48866493871f5.r2.cloudflarestorage.com'];
 
 // No whitespace, quote, angle bracket or backslash: the string is used as an
 // attribute value and must stay one opaque token. Control characters are
@@ -97,13 +98,17 @@ export function cipherlineMediaUrl(raw: string | null | undefined): string | und
     return TRUSTED_IMAGE_HTTPS_HOSTS.includes(u.hostname) ? u.href : undefined;
 }
 
-const CLMEDIA_RE = /^clmedia:\/\/media\/[0-9a-f]{32}$/;
+// Electron streams through its privileged `clmedia://` scheme. The Rust host (Cipherline Next,
+// apps/desktop-host/src/embeds/registry.rs) serves the same registered tokens from the renderer's own
+// origin at `/__cl/media/<token>`: a path with no scheme, host or query, so it can only ever be this origin.
+const CLMEDIA_RE = /^(?:clmedia:\/\/media|\/__cl\/media)\/[0-9a-f]{32}$/;
 
 /**
- * The URL when `raw` is exactly a main-process media stream URL
- * (`clmedia://media/<32 hex>`, electron/media-embed/media-registry.ts), else
- * `undefined`. For the inline link-video player: the src it sets is the one
- * main handed back for a registered link, never anything else.
+ * The URL when `raw` is exactly a host-process media stream URL
+ * (`clmedia://media/<32 hex>`, electron/media-embed/media-registry.ts, or the
+ * same-origin `/__cl/media/<32 hex>` of the Rust host), else `undefined`. For
+ * the inline link-video player: the src it sets is the one the host handed
+ * back for a registered link, never anything else.
  */
 export function safeClmediaUrl(raw: string | null | undefined): string | undefined {
     return typeof raw === 'string' && CLMEDIA_RE.test(raw) ? raw : undefined;

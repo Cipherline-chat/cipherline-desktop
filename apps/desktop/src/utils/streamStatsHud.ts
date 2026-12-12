@@ -139,6 +139,9 @@ export interface SenderHudStats {
     /** Simulcast layers (camera), smallest first: rid, size, fps, and whether
      *  the encoder is running it (dynacast pauses layers nobody watches). */
     layers?: { rid: string; width?: number; height?: number; fps?: number; active: boolean }[];
+    /** Every outbound layer is switched off (dynacast: nobody is watching this track). Encoded fps 0 / bitrate 0 is then
+     *  expected, and `limitation` is left unset (it would be the stale reason from before the pause). */
+    paused?: boolean;
 }
 
 /** One-line layer summary for the overlay: "320×180 30 · 640×360 30 · 1280×720 off". */
@@ -192,6 +195,9 @@ export function summarizeSender(
     const dt = prev ? (now - prev.at) / 1000 : 0;
     const dFrames = prev ? snapshot.framesEncoded - prev.framesEncoded : 0;
     const encoder = str(top.encoderImplementation);
+    // Report 71cc2679 (a Next share, 0.1.84): capture 105 fps, encoder 0 fps and 0 kbit/s for the last 50 s with the HUD naming
+    // nothing and a stale "limit: bandwidth" - dynacast had switched every layer off because nobody watched the share.
+    const paused = layers.length > 0 && layers.every(l => !l.active);
     const stats: SenderHudStats = {
         captureFps: num(src?.framesPerSecond),
         captureWidth: num(src?.width),
@@ -207,7 +213,8 @@ export function summarizeSender(
         sendMbps: prev && dt > 0 && bytesSent >= prev.bytesSent ? ((bytesSent - prev.bytesSent) * 8) / dt / 1e6 : undefined,
         targetMbps: hasTarget ? target / 1e6 : undefined,
         availableMbps: pair ? (num(pair.availableOutgoingBitrate) ?? 0) / 1e6 || undefined : undefined,
-        limitation: str(top.qualityLimitationReason),
+        limitation: paused ? undefined : str(top.qualityLimitationReason),
+        paused: paused || undefined,
         resolutionChanges: num(top.qualityLimitationResolutionChanges),
         keyFramesEncoded: num(top.keyFramesEncoded),
         encodeMs: prev && dFrames > 0 ? ((snapshot.totalEncodeTime - prev.totalEncodeTime) / dFrames) * 1000 : undefined,

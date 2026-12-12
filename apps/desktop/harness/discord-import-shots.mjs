@@ -107,6 +107,28 @@ for (const theme of THEMES) {
                     check(`${label}: token never in the page`, !html.includes(FAKE_TOKEN));
                 }
                 if (sz.shots) await page.screenshot({ path: `${OUT}/${theme}-${sz.w}x${sz.h}-${String(n).padStart(2, '0')}-${scene}.png` });
+                if (scene === 'done') {
+                    // "Bring your members": the link is made, the counter is in, the announcement carries the link.
+                    const card = page.locator('[data-testid=bring-members]');
+                    await card.scrollIntoViewIfNeeded();
+                    await page.waitForTimeout(600);
+                    const b = await page.evaluate(() => {
+                        const el = document.querySelector('[data-testid=bring-members]');
+                        if (!el) return null;
+                        const r = el.getBoundingClientRect(); const body = el.closest('.dlg-body')?.getBoundingClientRect();
+                        const out = [...el.querySelectorAll('*')].filter(x => { const q = x.getBoundingClientRect(); return q.width && (q.right > r.right + 1 || q.left < r.left - 1); }).length;
+                        return { link: el.querySelector('[data-testid=bring-members-link]')?.textContent ?? '', text: el.querySelector('[data-testid=bring-members-text]')?.textContent ?? '',
+                            count: el.querySelector('[data-testid=bring-members-count]')?.textContent ?? '', out, inBody: body ? r.left >= body.left - 1 && r.right <= body.right + 1 : false };
+                    });
+                    check(`${label}: bring-members card present`, !!b);
+                    if (b) {
+                        check(`${label}: bring-members makes a lasting link (not the 7-day one)`, b.link === 'https://cipherline.chat/invite/Hk7Pq2xV', b.link);
+                        check(`${label}: announcement carries the link`, b.text.includes('https://cipherline.chat/invite/Hk7Pq2xV'));
+                        check(`${label}: counter = 1 of 4 (5 people in the mock list, minus the bot and you)`, b.count.startsWith('1 of your 4 Discord members have joined'), b.count);
+                        check(`${label}: nothing in the card sticks out`, b.out === 0 && b.inBody, `out=${b.out}`);
+                    }
+                    await page.screenshot({ path: `${OUT}/${theme}-${sz.w}x${sz.h}${sz.dsf > 1 ? '@' + sz.dsf : ''}-${String(n).padStart(2, '0')}-done-bring.png` });
+                }
             } catch (e) {
                 failures++;
                 console.log(`FAILED ${theme} ${sz.w}x${sz.h} ${scene}: ${e.message.split('\n')[0]}`);

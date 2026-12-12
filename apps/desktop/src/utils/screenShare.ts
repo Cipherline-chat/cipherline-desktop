@@ -754,6 +754,39 @@ export function portalCaptureFps(frameRate: number, ceiling?: number | null): nu
 export const SHARE_LOW_SHORT_SIDE = 720;
 export const SHARE_LOW_MAX_FPS = 30;
 
+/**
+ * The smallest scaleResolutionDownBy at or above `scale` (3 decimals, as sent) whose layer has EVEN
+ * sides, using libwebrtc's own rounding (truncate width / scale). Hardware H.264 / H.265 encoders
+ * refuse an odd size, and SimulcastEncoderAdapter then encodes that layer in SOFTWARE: a 1066x936
+ * window share's lighter copy came out 533x468 and ran on OpenH264 on the CPU (Next reports
+ * c21292db / 428b7fd5, "SimulcastEncoderAdapter (OpenH264, D3D12VideoEncodeAccelerator)").
+ * Never a larger picture than `scale` meant; unknown sizes and no downscale (scale <= 1) pass through;
+ * at most +10 % is searched, then `scale` stays.
+ */
+export function evenLayerScale(width: number | undefined, height: number | undefined, scale: number): number {
+    const w = width ?? 0;
+    const h = height ?? 0;
+    if (!(w > 0 && h > 0) || !(scale > 1)) return scale;
+    const dims = (s: number) => [Math.floor(w / s), Math.floor(h / s)] as const;
+    const ok = ([lw, lh]: readonly [number, number]) => lw >= 2 && lh >= 2 && lw % 2 === 0 && lh % 2 === 0;
+    if (ok(dims(scale))) return scale;
+    // The size the scale MEANT: a scale ceil-ed a hair up for safety (1.333334 for 2560 -> 1920) truncates
+    // to 1919x1079, so a quotient within 0.01 of a whole number counts as that number.
+    const snap = (q: number) => (Math.abs(q - Math.round(q)) < 0.01 ? Math.round(q) : Math.floor(q));
+    const maxW = snap(w / scale);
+    const maxH = snap(h / scale);
+    // Candidates aim at the MIDDLE of a pixel (w / (even + 0.5)), so float error cannot truncate them
+    // one pixel short; smallest scale (largest picture) first, never larger than meant, at most +10 %.
+    const cands: number[] = [];
+    for (let tw = maxW - (maxW % 2); tw >= 2 && w / (tw + 0.5) <= scale * 1.1; tw -= 2) cands.push(w / (tw + 0.5));
+    for (let th = maxH - (maxH % 2); th >= 2 && h / (th + 0.5) <= scale * 1.1; th -= 2) cands.push(h / (th + 0.5));
+    for (const c of cands.sort((a, b) => a - b)) {
+        const d = dims(c);
+        if (ok(d) && d[0] <= maxW && d[1] <= maxH) return c;
+    }
+    return scale;
+}
+
 /** Does a share of this box and codec get a lower layer? */
 export function shareHasLowerLayer(res: ScreenShareOptions['resolution'], codec: ScreenShareCodec): boolean {
     if (codec === 'vp9') return false;
@@ -794,7 +827,7 @@ export function shareLowEncoding(
     const lowPixels = (short / scale) * (longSide / scale);
     const area = Math.min(1, lowPixels / (1280 * SHARE_LOW_SHORT_SIDE));
     return {
-        scaleResolutionDownBy: Math.round(scale * 1000) / 1000,
+        scaleResolutionDownBy: evenLayerScale(captureWidth, captureHeight, Math.round(scale * 1000) / 1000),
         maxFramerate: base.maxFramerate,
         maxBitrate: Math.max(300_000, Math.round((base.maxBitrate * area) / 10_000) * 10_000),
     };
@@ -846,13 +879,61 @@ export function buildScreenSharePublishOptions(
             priority: 'high',
         },
         ...(layered ? { screenShareSimulcastLayers: [new VideoPreset(1280, 720, low.maxBitrate, low.maxFramerate, 'high')] } : {}),
-        degradationPreference: 'maintain-framerate',
+        // LiveKit stores this and re-applies it to every new sender (republish, reconnect) before
+        // applyScreenShareSenderParams runs again, so it must be the same value that call sets.
+        degradationPreference: shareDegradation(codec, false) as RTCDegradationPreference,
     };
 }
 
 /** Narrow an arbitrary string (a LiveKit track's `codec`) to a screen-share codec. */
 export function asScreenShareCodec(codec: string | undefined): ScreenShareCodec | undefined {
     return codec === 'h264' || codec === 'vp9' || codec === 'vp8' || codec === 'h265' ? codec : undefined;
+}
+
+/**
+ * The share sender's degradationPreference. 'maintain-framerate-and-resolution' (Chromium 144+;
+ * Electron 43 = 150, WebView2 = 158) turns libwebrtc's own adaptation off: no resolution steps (each
+ * one a keyframe + a jump for every viewer) and no frame-rate steps; under pressure the encoder
+ * spends quality instead. Only for the hardware codecs: a SOFTWARE encoder (VP8 / VP9, or any share
+ * already held after an involuntary software fallback) still needs libwebrtc's CPU-overuse
+ * adaptation, so it keeps 'maintain-framerate'.
+ */
+export function shareDegradation(codec: ScreenShareCodec | undefined, softwareHold: boolean): 'maintain-framerate' | 'maintain-framerate-and-resolution' {
+    return !softwareHold && (codec === 'h264' || codec === 'h265') ? 'maintain-framerate-and-resolution' : 'maintain-framerate';
+}
+
+/** Share senders seen running a SOFTWARE encoder on some layer (noteShareEncoder). */
+const softwareShareSenders = new WeakSet<RTCRtpSender>();
+
+/** An encoder implementation string that names a software encoder (any layer of a simulcast adapter). */
+export function encoderHasSoftware(encoder: string | undefined): boolean {
+    return !!encoder && /openh264|libvpx|libaom|dav1d|software/i.test(encoder);
+}
+
+/**
+ * What the share's sender REALLY encodes with, from its stats (ShareCodecDriftWatch onSample). A sender
+ * found on a software encoder (an explicit H.264 setting on a PC with no hardware H.264, or a layer the
+ * GPU refused) goes back to 'maintain-framerate' at once, so libwebrtc's CPU-overuse adaptation can keep
+ * its frame rate up; shareDegradation's resolution hold is for hardware encoders only. Measured on the
+ * real-SFU harness with OpenH264 (2026-12-11): holding resolution there cost frames on a busy CPU.
+ * Returns true when it changed the sender.
+ */
+export async function noteShareEncoder(sender: RTCRtpSender, s: { hardware?: boolean; encoder?: string }): Promise<boolean> {
+    const software = s.hardware === false || encoderHasSoftware(s.encoder);
+    if (!software) {
+        if (s.hardware === true) softwareShareSenders.delete(sender);
+        return false;
+    }
+    softwareShareSenders.add(sender);
+    try {
+        const p = sender.getParameters();
+        if ((p as { degradationPreference?: string }).degradationPreference !== 'maintain-framerate-and-resolution') return false;
+        p.degradationPreference = 'maintain-framerate';
+        await sender.setParameters(p);
+        return true;
+    } catch {
+        return false;
+    }
 }
 
 /**
@@ -929,7 +1010,7 @@ export async function applyScreenShareSenderParams(
         if (low && i < n - 1) {
             // The lighter copy must stay lighter than a clamped full layer.
             enc.scaleResolutionDownBy = plan.scale > 1
-                ? Math.max(low.scaleResolutionDownBy, Math.round(plan.scale * 1.5 * 1000) / 1000)
+                ? evenLayerScale(size.width, size.height, Math.max(low.scaleResolutionDownBy, Math.round(plan.scale * 1.5 * 1000) / 1000))
                 : low.scaleResolutionDownBy;
             // For this one call only (put back right below): see layeredEncoderReopenFps.
             enc.maxFramerate = reopenFps ?? low.maxFramerate;
@@ -937,7 +1018,7 @@ export async function applyScreenShareSenderParams(
         } else {
             enc.maxFramerate = frameRate;
             enc.maxBitrate   = maxBitrate;
-            if (plan.scale > 1) enc.scaleResolutionDownBy = plan.scale;
+            if (plan.scale > 1) enc.scaleResolutionDownBy = evenLayerScale(size.width, size.height, plan.scale);
             // Undo OUR earlier downscale when the capture no longer needs it.
             else if (enc.scaleResolutionDownBy !== undefined && enc.scaleResolutionDownBy > 1) enc.scaleResolutionDownBy = 1;
         }
@@ -955,7 +1036,21 @@ export async function applyScreenShareSenderParams(
     // content is the opposite, which renders games at single-digit fps in
     // exchange for a crisp still image.
     params.degradationPreference = 'maintain-framerate';
-    await sender.setParameters(params);
+    // Better still on a hardware H.264 / H.265 encoder: keep BOTH (shareDegradation). Every
+    // resolution step libwebrtc took was a new keyframe and a visible jump for every viewer
+    // (2560 -> 1920 -> 1280 -> 2560 within a minute of a share starting, Next reports
+    // 2026-12-11); the rate control now spends quality (QP) instead, and the lighter copy still
+    // serves a viewer whose own link cannot take the full layer.
+    const fixed = shareDegradation(opts.codec, !!opts.pixelRateBudget || softwareShareSenders.has(sender));
+    if (fixed !== 'maintain-framerate') (params as { degradationPreference?: string }).degradationPreference = fixed;
+    try {
+        await sender.setParameters(params);
+    } catch (e) {
+        // A Chromium before 144 does not know the value: fall back to the old behaviour.
+        if (fixed === 'maintain-framerate') throw e;
+        params.degradationPreference = 'maintain-framerate';
+        await sender.setParameters(params);
+    }
     if (reopenFps !== null && low) {
         // The re-open happened inside the call above (libwebrtc reconfigures the encoder before
         // setParameters resolves once it has seen a frame), so the lighter copy's own cap goes

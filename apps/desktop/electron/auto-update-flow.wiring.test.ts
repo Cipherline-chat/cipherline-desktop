@@ -89,9 +89,16 @@ describe('automatic update flow wiring', () => {
         expect(rl.indexOf('quitAndInstall(true, true)')).toBeLessThan(rl.indexOf('app.relaunch()'));
     });
 
-    it('app.exit() skips electron-updater\'s quit hook: exactly the four known sites exist (smoke fail, 2nd-instance hand-off x2, fatal init)', () => {
-        // Adding a fifth means deciding whether a downloaded update should install on that path.
-        expect((CODE.match(/app\.exit\(/g) ?? []).length).toBe(4);
+    it('app.exit() skips electron-updater\'s quit hook: exactly the six known sites exist (smoke fail, 2nd-instance hand-off x2, fatal init, Next hand-over x2)', () => {
+        // Adding another means deciding whether a downloaded update should install on that path.
+        expect((CODE.match(/app\.exit\(/g) ?? []).length).toBe(6);
+        // The two hand-over sites live in startNextHandover, which turns the
+        // install-on-quit off FIRST: the download there is the Next installer,
+        // and only runHandover may start it (with /S /R, after the export).
+        const ho = block(CODE, 'const startNextHandover = (downloaded: unknown) =>');
+        expect((ho.match(/app\.exit\(/g) ?? []).length).toBe(2);
+        expect(ho.indexOf('autoUpdater.autoInstallOnAppQuit = false')).toBeGreaterThan(-1);
+        expect(ho.indexOf('autoUpdater.autoInstallOnAppQuit = false')).toBeLessThan(ho.indexOf('app.exit('));
     });
 
     it('every other quit path ends in app.quit() (which emits `quit`, so autoInstallOnAppQuit fires)', () => {

@@ -68,6 +68,9 @@
   pointer-events:none;-webkit-user-select:none;user-select:none;
 }
 .rc-q.rc-code{border-left:3px solid var(--cl-border)}
+/* A ```table block (utils/formatting/table.ts) keeps its rows on one line each so the
+   columns stay lined up; a wide one scrolls sideways. It sends as a real table. */
+.rc-code[data-lang="table"]{white-space:pre;overflow-x:auto;overflow-y:hidden}
 
 /* Text size spans (`[small]` / `[large]`): relative to the box's text, so the
    preview matches the feed's 0.875x / 1.5x; inline code inside scales too.

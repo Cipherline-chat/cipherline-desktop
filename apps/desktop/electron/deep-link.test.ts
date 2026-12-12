@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { parseInviteUrl, parseReferralUrl, parseThemeDeepLink, extractDeepLinkFromArgv, externalUrlToOpen, THEME_DEEP_LINK_CODE_MAX } from './deep-link';
+import { parseInviteUrl, parseReferralUrl, parseThemeDeepLink, parseDiscoverUrl, extractDeepLinkFromArgv, externalUrlToOpen, THEME_DEEP_LINK_CODE_MAX } from './deep-link';
 
 describe('deep links (E-11)', () => {
     it('refuses codes outside the invite charset, oversized links and decorated URLs', () => {
@@ -75,5 +75,16 @@ describe('deep links (E-11)', () => {
         expect(main.match(/parseThemeDeepLink\(/g)?.length).toBeGreaterThanOrEqual(4);
         expect(main).toContain("ipcMain.handle('deep-link:get-pending-theme'");
         expect(main).toContain("webContents.send('deep-link:theme', code)");
+    });
+
+    it('discover links: only a real page name reaches the renderer', () => {
+        expect(parseDiscoverUrl('cipherline://discover/retro-games')).toBe('retro-games');
+        expect(parseDiscoverUrl('cipherline://discover/abc/')).toBe('abc');
+        for (const bad of [
+            'cipherline://discover/', 'cipherline://discover/ab', 'cipherline://discover/Retro', 'cipherline://discover/-abc',
+            'cipherline://discover/abc-', 'cipherline://discover/a_b_c', 'cipherline://discover/abc?x=1', 'cipherline://discover/abc#k=1',
+            'cipherline://discover/abc/def', `cipherline://discover/${'a'.repeat(33)}`, 'cipherline://invite/abcd', 'https://cipherline.chat/s/abc',
+            'cipherline://user:pw@discover/abc', null, 1,
+        ]) expect(parseDiscoverUrl(bad), String(bad)).toBeNull();
     });
 });

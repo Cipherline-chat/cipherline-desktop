@@ -79,6 +79,16 @@ const CLIP_CACHE_TTL_MS = 20 * 60_000;
 const CLIP_CACHE_MAX = 64;
 
 const VIDEO_PATH_RE = /\.(mp4|m4v|webm|mov)$/i;
+/**
+ * A post's video file: a video extension, or on v.redd.it Reddit's extensionless fallback names
+ * (`DASH_720`, `DASH_9_6_M`, `CMAF_480`), which older posts still carry (a 2018 post's
+ * `fallback_url` is `/gyh95hiqc0b11/DASH_9_6_M?source=fallback`; found on Cipherline Next 0.1.61).
+ * The protocol still serves only a real video/* response.
+ */
+const REDDIT_BARE_VIDEO_PATH_RE = /^\/[A-Za-z0-9]{1,32}\/(?:DASH|CMAF)_[A-Za-z0-9_]{1,24}$/;
+function postVideoPath(provider: 'x' | 'reddit', path: string): boolean {
+    return VIDEO_PATH_RE.test(path) || (provider === 'reddit' && REDDIT_BARE_VIDEO_PATH_RE.test(path));
+}
 const IMAGE_PATH_RE = /\.(png|jpe?g|gif|webp|avif)$/i;
 /** The last path segment has an extension. */
 const NO_EXT_RE = /\.[a-z0-9]{1,6}$/i;
@@ -161,7 +171,7 @@ export function registerSenderPostMedia(pageUrl: unknown, mediaUrl: unknown, dep
     let u: URL;
     try { u = new URL(mediaUrl); } catch { return { ok: false }; }
     if (u.protocol !== 'https:' || u.username || u.password || u.port) return { ok: false };
-    if (!postMediaHostAllowed(provider, u.hostname) || !VIDEO_PATH_RE.test(u.pathname)) return { ok: false };
+    if (!postMediaHostAllowed(provider, u.hostname) || !postVideoPath(provider, u.pathname)) return { ok: false };
     try {
         return { ok: true, src: deps.registry.register(u.href, 'video', (h) => postMediaHostAllowed(provider, h)) };
     } catch {
@@ -188,7 +198,7 @@ export function registerThumbMedia(pageUrl: unknown, mediaUrl: unknown, deps: Li
         if (!mediaHostAllowed(clip.provider, u.hostname)) return { ok: false };
         hostAllowed = (h) => mediaHostAllowed(clip.provider, h);
     } else if (post) {
-        if (!postMediaHostAllowed(post, u.hostname) || !VIDEO_PATH_RE.test(u.pathname)) return { ok: false };
+        if (!postMediaHostAllowed(post, u.hostname) || !postVideoPath(post, u.pathname)) return { ok: false };
         hostAllowed = (h) => postMediaHostAllowed(post, h);
     } else if (pageUrl !== mediaUrl || !(VIDEO_PATH_RE.test(u.pathname) || !NO_EXT_RE.test(u.pathname))) {
         // Only a direct video link naming itself: a video extension, or none (decided by its

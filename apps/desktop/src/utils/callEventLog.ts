@@ -77,7 +77,7 @@ export const CALL_EVENT_KINDS = [
     // because the new capture was already dead (shareRepublish.swapShareCodec). Enums,
     // booleans and milliseconds only - never a device id or label.
     'camera_stop', 'camera_track', 'share_end', 'share_swap_abort',
-    'share_codec', 'share_start_check', 'share_fallback', 'share_low_layer', 'share_picker',
+    'share_codec', 'share_degradation', 'share_start_check', 'share_fallback', 'share_low_layer', 'share_picker',
     // A share start: stage timings (codec probe, acquire + publish), or the
     // DOMException type when it failed (SidebarConference.startScreenShareFrom).
     'share_start',

@@ -1,7 +1,7 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { CALL_SERVER_HOSTS, CALL_SERVER_LABELS, _setNearestCallRegion, callServerHeaders, describeCallServer, pickNearest } from './callServers';
+import { CALL_SERVER_HOSTS, CALL_SERVER_LABELS, _setNearestCallRegion, callServerHeaders, ensureFreshRegionForStart, describeCallServer, pickNearest } from './callServers';
 
 describe('callServerHeaders', () => {
     beforeEach(() => _setNearestCallRegion(undefined));
@@ -28,9 +28,9 @@ describe('pickNearest', () => {
     it('picks the lowest round trip', () => {
         expect(pickNearest({ stl: 60, nyc: 20, la: 90, eu: 140 })).toBe('nyc');
     });
-    it('prefers St. Louis unless a city is clearly closer', () => {
-        expect(pickNearest({ stl: 30, nyc: 25 })).toBe('stl');
-        expect(pickNearest({ stl: 40, nyc: 25 })).toBe('nyc');
+    it('always takes the nearest, with no head start for the core (owner 2026-12-10)', () => {
+        expect(pickNearest({ stl: 30, nyc: 25 })).toBe('nyc');
+        expect(pickNearest({ stl: 24, nyc: 25 })).toBe('stl');
     });
     it('ignores unreachable cities and handles nothing measured', () => {
         expect(pickNearest({ stl: 60, nyc: undefined, la: NaN })).toBe('stl');
@@ -78,5 +78,39 @@ describe('describeCallServer (ping hover names)', () => {
         expect(describeCallServer(null)).toBeNull();
         expect(describeCallServer('')).toBeNull();
         expect(describeCallServer('not a url')).toBeNull();
+    });
+});
+
+describe('ensureFreshRegionForStart (a VPN switch fires no network event)', () => {
+    it('does not measure for joins, other routes, or when the last answer is fresh', async () => {
+        const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(''));
+        try {
+            _setNearestCallRegion('nyc', Date.now());
+            await ensureFreshRegionForStart('/v1/calls/start');
+            await ensureFreshRegionForStart('/v1/calls/00000000-0000-0000-0000-000000000000/join');
+            await ensureFreshRegionForStart('/v1/messages/send');
+            expect(fetchSpy).not.toHaveBeenCalled();
+        } finally { fetchSpy.mockRestore(); _setNearestCallRegion(undefined); }
+    });
+    it('re-measures before a call start (DM / group and Calls channel) when the answer is stale', async () => {
+        const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(''));
+        try {
+            _setNearestCallRegion('nyc', Date.now() - 6_000);
+            await ensureFreshRegionForStart('/v1/calls/start');
+            expect(fetchSpy).toHaveBeenCalled();
+            fetchSpy.mockClear();
+            _setNearestCallRegion('nyc', Date.now() - 6_000);
+            await ensureFreshRegionForStart('/v1/huddles/00000000-0000-0000-0000-000000000000/calls');
+            expect(fetchSpy).toHaveBeenCalled();
+        } finally { fetchSpy.mockRestore(); _setNearestCallRegion(undefined); }
+    });
+    it('never holds a call start back longer than about 2 s', async () => {
+        const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => undefined));
+        try {
+            _setNearestCallRegion(undefined);
+            const t0 = Date.now();
+            await ensureFreshRegionForStart('/v1/calls/start');
+            expect(Date.now() - t0).toBeLessThan(3_000);
+        } finally { fetchSpy.mockRestore(); }
     });
 });

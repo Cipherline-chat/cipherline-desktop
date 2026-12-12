@@ -16,10 +16,10 @@ import './utils/clPhysics';
 import { installIdleMotionGate } from './utils/idleMotion';
 // Keeps every Opus m-section of a call's BUNDLE on one fmtp set (see file).
 import { installOpusBundleConsistency } from './utils/sdpOpusBundleConsistency';
-// Brand fonts, requested without blocking paint or this script (webFonts.ts).
-import { loadWebFonts } from './utils/webFonts';
 import { scheduleBootPrefetch } from './utils/bootPrefetch';
 import './index.css';
+// Brand fonts, self-hosted (no request to Google; files load only when a glyph needs them).
+import './styles/brand-fonts.css';
 // Verbatim brand-guide component CSS, scoped under .cl-kit (see cl-kit.css).
 import './styles/cl-kit.css';
 import './styles/modstate.css';
@@ -55,6 +55,7 @@ import { SubscriptionProvider } from './contexts/SubscriptionContext.tsx';
 import { NotificationProvider } from './contexts/NotificationContext.tsx';
 import { createHashRouter, RouterProvider } from 'react-router-dom';
 import { secureLocalStore } from './utils/secureLocalStore';
+import { restoreFromHandover, collectKvRows } from './utils/kvHandover';
 import { applyNightDiveNow } from './hooks/useNightDive';
 import StorageLockedScreen from './components/StorageLockedScreen';
 import StorageCorruptedScreen from './components/StorageCorruptedScreen';
@@ -67,6 +68,7 @@ import StagingLockScreen from './components/StagingLockScreen';
 import { readStagingLockStatus, shouldShowStagingLockScreen } from './utils/stagingLock';
 import { APP_VERSION } from './constants';
 import { installRecentErrorCapture } from './utils/diagnostics/recentErrors';
+import { beginHandoverFreeze } from './utils/handoverFreeze';
 import { bootTheme } from './theme/engine';
 import { bootLanguage, bootLanguageEarly } from './i18n/load';
 import { LocaleRoot } from './i18n/LocaleRoot';
@@ -84,7 +86,6 @@ const languageEarly = bootLanguageEarly().catch(() => {});
 const endBootActivity = startFreezeLog();
 // Issue reporter: remember the last few renderer errors (scrubbed at capture).
 installRecentErrorCapture();
-loadWebFonts();
 
 const router = createHashRouter([
   {
@@ -239,7 +240,13 @@ async function renderUnlockedApp(root: Root, continuedPastReadFailure = false) {
 // swallows its own errors (degrades to an empty in-memory store) and never
 // rejects on data problems, but we guard anyway so a programming error can't
 // leave the user staring at a blank window.
-trackActivity('startup:hydrate', () => secureLocalStore.hydrate())
+// Cipherline Next's first run after adopting Electron's profile puts the
+// moved kv_enc rows in place first (a no-op everywhere else; utils/kvHandover.ts).
+// Electron, when the feed delivers Next: main asks for the sealed rows. Flush
+// first so the last writes are in IndexedDB, then hand them over verbatim.
+// Acks freeze FIRST (utils/handoverFreeze.ts): anything pulled after this stays on the server for Next.
+window.electronAPI?.setHandoverCollector?.(async () => { beginHandoverFreeze(); await secureLocalStore.flushNow(); return collectKvRows(); });
+trackActivity('startup:hydrate', () => restoreFromHandover().then(() => secureLocalStore.hydrate()))
   .catch((e) => console.error('[main] secureLocalStore.hydrate failed — booting anyway', e))
   .finally(offLoadRetry)
   // bootTheme never rejects and gives up on the host after 400 ms; by now it

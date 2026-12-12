@@ -5,14 +5,7 @@
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Cipherline</title>
-    <!--
-      Brand fonts: fetched early but NEVER blocking. src/utils/webFonts.ts
-      applies this stylesheet from script; a preload is not render- or
-      script-blocking, so a slow/unreachable Google (e.g. right after the PC
-      wakes) can no longer hold the window blank. Keep the URL identical to
-      WEB_FONTS_CSS_URL so the preload is reused.
-    -->
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" />
+    <!-- Brand fonts (Fredoka / Nunito / JetBrains Mono) are bundled with the app: src/styles/brand-fonts.css. No third-party request. -->
     <!--
       CSP is set via HTTP response headers by the local HTTP server (production)
       or the onHeadersReceived hook (dev). No meta tag — having both causes

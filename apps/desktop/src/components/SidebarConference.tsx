@@ -49,7 +49,7 @@ import {
     type SenderCreatedSource,
     type ScreenShareCodec,
 } from '../utils/screenShare';
-import { clampShareFps, maxShareFps, shareHasLowerLayer } from '../utils/screenShare';
+import { clampShareFps, maxShareFps, shareHasLowerLayer, noteShareEncoder } from '../utils/screenShare';
 import {
     EncoderOverloadWatch, suggestSetting, suggestionInputs, resolveOption, shortOption, sizeChange, overloadEventDetail, overloadNoteDetail, settingKey,
     type OverloadVerdict,
@@ -165,7 +165,7 @@ import axios from 'axios';
 import { apiUrl } from '../utils/apiPath';
 import { EncryptedAvatar } from './EncryptedAvatar';
 import { CallEncryptionIndicator, type CallEncryptionIndicatorMode } from './server/CallEncryptionIndicator';
-import { ScreenSharePickerModal } from './ScreenSharePickerModal';
+import { ScreenSharePickerModal } from './lazyScreens';
 import { VideoTile, subscribeFastSpeaking } from './call/VideoTile';
 import { AloneEcho } from './call/AloneEcho';
 import { ParticipantCard } from './call/ParticipantCard';
@@ -246,7 +246,7 @@ import { attachFocusedHoldKey, firstTimeThisCall } from '../utils/holdKeyListene
 import { canPublishMicrophone } from '../utils/livekitPublishGrants';
 import { serverMuteGateFor, metadataServerMuted, type ServerMuteContext, type ServerMuteMic } from '../utils/serverMuteGate';
 import { ServerMutedNotice } from './call/ServerMutedNotice';
-import { CallServerLine } from './call/PingReadout';
+import { CallPingCorner } from './call/PingReadout';
 import { useScreenShareAudioSubscriptions } from '../hooks/useScreenShareAudioSubscriptions';
 import { unencryptedDisplayNames } from '../utils/remoteE2EEWatch';
 import * as i18n from '../i18n';
@@ -5870,6 +5870,12 @@ export const SidebarConference = ({
             // changes - a silent hardware -> software swap shows in a report without reading every share_fps row.
             onSample: sent => {
                 if (sent.codecs.length === 0) return;
+                // Every sample, not only on a change: a reconnect hands LiveKit a NEW sender with the same
+                // encoder key, and a software encoder must keep libwebrtc's CPU adaptation on that one too
+                // (screenShare.noteShareEncoder).
+                void noteShareEncoder(sender, { hardware: sent.hardware, encoder: sent.encoder }).then(changed => {
+                    if (changed) logCallEvent('share_degradation', { to: 'maintain-framerate', why: 'software_encoder', enc: sent.encoder ?? '' });
+                });
                 const key = sentEncoderKey(published, sent);
                 if (key === encoderKey) return;
                 encoderKey = key;
@@ -7270,10 +7276,18 @@ export const SidebarConference = ({
                 matching pt-3's 12px above exactly. Live-measured down to
                 the pixel across several rounds — this box being internally
                 symmetric was never the actual goal; matching what renders
-                immediately after it is. */}
+                immediately after it is.
+
+                2026-12-09: pt-3 → pt-5. The extra 8px is the strip your ping
+                sits in (CallPingCorner, top right), so it never overlaps a
+                tile or a video's corner chrome; it replaced the line that
+                used to sit centred above the controls. */}
+            {/* DM / group: your ping in the call's top-right corner, inside the tile area's pt-5 (CallPingCorner).
+                Server calls show it on your own participant row instead (ParticipantCard showLocalPing). */}
+            {!noRinging && !callCtx?.isFullscreen && <CallPingCorner stats={callStats} />}
             <div
                 ref={scrollContainerRef}
-                className={`overflow-x-hidden flex flex-col ${noRinging ? 'pt-0 pb-0 px-0 gap-0' : 'pt-3 pb-1 px-0 gap-3'}`}
+                className={`overflow-x-hidden flex flex-col ${noRinging ? 'pt-0 pb-0 px-0 gap-0' : 'pt-5 pb-1 px-0 gap-3'}`}
                 style={{
                     display: callCtx?.isFullscreen ? 'none' : undefined,
                     ...(noRinging ? null : { scrollbarGutter: 'stable both-edges' }),
@@ -7694,8 +7708,6 @@ export const SidebarConference = ({
                         ) : null}
                         {localServerMutedAudio && <ServerMutedNotice selfMuted={selfMutedChoice} />}
                         {listeningOnlyUntil !== null && <ListeningOnlyPill until={listeningOnlyUntil} />}
-                        {/* Server calls show this on your own participant row instead (ParticipantCard showLocalPing). */}
-                        {!noRinging && <CallServerLine stats={callStats} />}
                         <ControlBar
                             localParticipant={localParticipant}
                             isLocalDeafened={isDeafenedForUi}

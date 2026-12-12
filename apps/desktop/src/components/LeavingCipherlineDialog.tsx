@@ -27,6 +27,15 @@ import { registrableDomain } from '../utils/externalLinks/registrableDomain';
 import '../styles/leaving-dialog.css';
 import * as i18n from '../i18n';
 
+/**
+ * Above every surface a link can be clicked from. The plain `.mod` layer is z 1000, so the
+ * dialog opened BEHIND a profile (preview popover z 10001, full profile z 10000; owner,
+ * 2026-12-09: clicking a song in a profile hid the warning), the image lightbox (10002-10004),
+ * a server context panel dialog (10020), profile badges (10030) and context menus (10009-10010).
+ * Only the update/recovery screens (UpdateRailTile 100000, ScreenSharePicker 99999) sit higher.
+ */
+const LEAVE_OVERLAY_STYLE: React.CSSProperties = { zIndex: 10080 };
+
 function UrlLine({ m }: { m: HttpsLinkModel }) {
     const p = m.parts;
     return (
@@ -111,7 +120,7 @@ function LeavingDialog({ req, open }: { req: LeaveRequest; open: boolean }) {
     const title = mail ? i18n.t('Open your email app?') : i18n.t('You’re leaving Cipherline');
 
     return (
-        <ClModal open={open} onClose={cancel} width={500} cardClassName="dlg-card dlg-card--confirm lcd-card" label={title}>
+        <ClModal open={open} onClose={cancel} width={500} cardClassName="dlg-card dlg-card--confirm lcd-card" label={title} overlayStyle={LEAVE_OVERLAY_STYLE}>
             <DialogHeader
                 tone={warn ? 'danger' : 'default'}
                 icon={warn ? <AlertTriangle size={18} strokeWidth={2.2} /> : mail ? <Mail size={18} strokeWidth={2.2} /> : <ExternalLink size={18} strokeWidth={2.2} />}

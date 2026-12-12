@@ -80,8 +80,10 @@ describe('composer', () => {
 
     it('a paste is offered formatting only through composerPastePrompt, and only when all of it went in', () => {
         const pasted = src.slice(src.indexOf('const handlePasted = '), src.indexOf('const removeStagedFile = '));
-        // ONE offer per paste: composerPastePrompt picks code or Markdown (utils/formatting/composerPaste.ts).
-        expect(pasted).toContain("inserted === original.replace(/\\r\\n?/g, '\\n') ? composerPastePrompt(original) : null");
+        // ONE offer per paste: composerPastePrompt picks table, code, formatting or Markdown (utils/formatting/composerPaste.ts).
+        expect(pasted).toContain("inserted === original.replace(/\\r\\n?/g, '\\n') ? composerPastePrompt(original, html) : null");
+        // ...and only when the formatted version still fits the message cap.
+        expect(pasted).toContain('offer.wire.length > MAX_TEXT_MESSAGE_LENGTH) offer = null');
         const fmt = src.slice(src.indexOf('const formatPastedMarkdown = '), src.indexOf('// The prompt belongs to that exact pasted text'));
         expect(fmt).toContain('ed.replaceWithCodeBlock(p.start, end, p.offer.lang)');
         expect(fmt).toContain('ed.replaceWithWire(p.start, end, p.offer.wire)');

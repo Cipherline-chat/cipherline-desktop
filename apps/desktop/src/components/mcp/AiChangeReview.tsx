@@ -5,7 +5,7 @@ import { DialogHeader, DialogBody, DialogFooter, DialogError } from '../dialog/D
 import type { Resolution } from '@cipherline/shared';
 import { CompactChangeReview, ReviewDrop, type ReviewApprovals } from '../server/templates/CompactChangeReview';
 import { Ban, ListFilter } from 'lucide-react';
-import { decisionsFor, deletionCount, type Decision, type LiveLayout } from '../../utils/blueprint/changeTree';
+import { decisionsFor, deletionCount, deletionLabel, type Decision, type LiveLayout } from '../../utils/blueprint/changeTree';
 import type { McpReview, McpDecideResult } from '../../utils/mcpAssistant/types';
 import {
     APPLY_DELAY_MS, applyBlockedReason, applyCount, applyLabel, effectiveLeftOut, headlineFor, isTrustedClick, leaveOutIds, leaveOutNotes, planModelFor, requiredReds, toggleLeftOut, treeFor,
@@ -219,7 +219,7 @@ export const AiChangeReview: React.FC<{
                     ? <ClButton variant="ghost" size="sm" disabled={busy} onClick={(e) => void decide(e, 'reject')}>{i18n.t('Send rejection')}</ClButton>
                     : <ClButton variant="ghost" size="sm" disabled={busy} onClick={() => setRejecting(true)}>{i18n.t('Reject')}</ClButton>}
                 <span data-testid="ai-review-apply" style={{ display: 'contents' }}>
-                    <ClButton size="sm" variant={deletes > 0 ? 'danger' : undefined} disabled={!!blocked || !!pendingRef} onClick={(e) => void decide(e, 'approve')}>{deletes > 0 ? i18n.t('{label} and delete {count}', { label: applyLabel(v, left), count: deletes }) : applyLabel(v, left)}</ClButton>
+                    <ClButton size="sm" variant={deletes > 0 ? 'danger' : undefined} disabled={!!blocked || !!pendingRef} onClick={(e) => void decide(e, 'approve')}>{deletes > 0 ? i18n.t('{label} and delete {what}', { label: applyLabel(v, left), what: deletionLabel(tree.deletions) ?? '' }) : applyLabel(v, left)}</ClButton>
                 </span>
             </DialogFooter>
         </ClModal>

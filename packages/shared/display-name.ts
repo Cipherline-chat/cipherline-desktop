@@ -118,9 +118,25 @@ export function graphemeLength(s: string): number {
 
 /** The grapheme clusters of `s`. */
 export function graphemesOf(s: string): string[] {
-    const Seg = (Intl as unknown as { Segmenter?: new (l?: string, o?: { granularity: string }) => { segment(s: string): Iterable<{ segment: string }> } }).Segmenter;
-    if (Seg) return Array.from(new Seg(undefined, { granularity: 'grapheme' }).segment(s), x => x.segment);
+    const seg = graphemeSegmenter();
+    if (seg) return Array.from(seg.segment(s), x => x.segment);
     return Array.from(s);
+}
+
+/**
+ * ONE grapheme segmenter, reused: building an `Intl.Segmenter` costs far more
+ * than segmenting a short name with it (it loads the locale's break rules),
+ * and this runs per render for server initials and name counters. A segmenter
+ * holds no per-call state (`segment()` returns a fresh iterable each time).
+ */
+type GraphemeSegmenter = { segment(s: string): Iterable<{ segment: string }> };
+let cachedSegmenter: GraphemeSegmenter | null | undefined;
+function graphemeSegmenter(): GraphemeSegmenter | null {
+    if (cachedSegmenter === undefined) {
+        const Seg = (Intl as unknown as { Segmenter?: new (l?: string, o?: { granularity: string }) => GraphemeSegmenter }).Segmenter;
+        cachedSegmenter = Seg ? new Seg(undefined, { granularity: 'grapheme' }) : null;
+    }
+    return cachedSegmenter;
 }
 
 /**

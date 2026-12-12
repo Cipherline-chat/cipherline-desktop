@@ -44,6 +44,7 @@ import {
 import { formatClock } from '../utils/a11y/timeFormat';
 import { getAttentionDiagnostics, formatAttentionDiagnostics } from '../utils/attentionDiagnostics';
 import { t, tx } from '../i18n';
+import { getActiveCallSummary } from '../utils/betaDiagnostics/callSession';
 
 /**
  * Settings → Advanced
@@ -1043,7 +1044,9 @@ const PerformanceLogCard: React.FC = () => {
     }, [captureLeft]);
     const startCapture = () => {
         if (!captureApi || captureLeft > 0) return;
-        void captureApi(60_000).then(() => setCaptureLeft(60)).catch(() => { /* older build */ });
+        // The frame meter (Next) runs only while a call is up: on an idle app it requested a frame per display
+        // refresh for the whole minute, which was a large share of what the capture then reported.
+        void captureApi(60_000, { frames: getActiveCallSummary() !== null }).then(() => setCaptureLeft(60)).catch(() => { /* older build */ });
     };
     const rowLabel = (r: FreezeEntry) => r.source === 'main' ? 'main' : r.source === 'renderer' ? 'ui' : r.source === 'event' ? 'event' : 'cpu/mem';
 

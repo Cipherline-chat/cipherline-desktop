@@ -86,6 +86,20 @@ describe('Strong worker (clAudioStrong.worker.ts), real engine', () => {
         expect(port.sent.filter(m => m.t === 'o').map(r => r.seq)).toEqual([0, 1, 2]);
     });
 
+    it('init with a compiled Module (the page-wide one) -> the same ready, settings acked and frames answered', async () => {
+        const { scope, told } = await boot();
+        const module = await WebAssembly.compile(clAudioWasmBytes());
+        scope.onmessage!({ data: { type: 'init', module } });
+        await until(() => told.length > 0);
+        expect(told[0]).toEqual({ type: 'ready', delaySamples: CL_STRONG_ENGINE_DELAY_SAMPLES });
+        const port = fakePort();
+        scope.onmessage!({ data: { type: 'open' }, ports: [port] });
+        port.onmessage!({ data: { t: 's', id: 1, noise: 2, autoGain: true, manualGainDb: 0, originalSound: false } });
+        expect(port.sent.at(-1)).toMatchObject({ t: 'ack', id: 1, ok: true, effectiveNoise: 2 });
+        port.onmessage!({ data: { t: 'f', seq: 0, ts: Date.now(), pcm: frame(0) } });
+        expect(port.sent.filter(m => m.t === 'o').map(r => r.seq)).toEqual([0]);
+    });
+
     it('bytes that are not the engine -> failed, and nothing is answered', async () => {
         const { scope, told } = await boot();
         scope.onmessage!({ data: { type: 'init', wasm: new ArrayBuffer(16) } });

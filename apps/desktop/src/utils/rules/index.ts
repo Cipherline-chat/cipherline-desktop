@@ -92,12 +92,32 @@ export function resetRulesEngineForTests(): void {
     memo = null;
 }
 
+/**
+ * The module's bytes. Fetched from the bundled `cl_rules.wasm` file first (next-ram-diet, 2026-12-10): the base64 module
+ * is a 1.9 MB script whose source text AND string literal the renderer then keeps for the rest of the session (measured:
+ * two 1.84 MB strings in every heap snapshot after the engine loaded), where fetched bytes are garbage once compiled.
+ * Same bytes, same origin as the JS chunks; the base64 module stays as the fallback for anything that cannot fetch the
+ * file (tests in Node, an unexpected packaging), so a failed fetch never costs the feature.
+ */
+async function wasmBytes(): Promise<BufferSource> {
+    try {
+        const { default: url } = await import('./cl_rules.wasm?url');
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const buf = await res.arrayBuffer();
+        if (!WebAssembly.validate(buf)) throw new Error('not a wasm module');
+        return buf;
+    } catch {
+        const { CL_RULES_WASM_BASE64 } = await import('./clRulesWasmBase64');
+        const bin = atob(CL_RULES_WASM_BASE64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes;
+    }
+}
+
 async function instantiate(): Promise<RulesEngine> {
-    const { CL_RULES_WASM_BASE64 } = await import('./clRulesWasmBase64');
-    const bin = atob(CL_RULES_WASM_BASE64);
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    return build(bytes);
+    return build(await wasmBytes());
 }
 
 /** Build an engine from raw module bytes (tests use this to run the checked-in .wasm directly). */

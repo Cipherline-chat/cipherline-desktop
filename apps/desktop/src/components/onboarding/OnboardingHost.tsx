@@ -14,7 +14,7 @@ import {
 } from '../../utils/signupAttribution';
 import type { OnboardingMarker, OnboardingStepId } from '../../utils/onboardingProgress';
 import type { ToastInput } from '../../contexts/ToastContext';
-import { OnboardingFlow } from './OnboardingFlow';
+import { OnboardingFlow } from '../lazyScreens';
 import { writeToClipboard } from '../../utils/clipboard';
 import type { FriendRequestResult, OnboardingDeps, OnboardingUser } from './types';
 

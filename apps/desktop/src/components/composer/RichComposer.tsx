@@ -23,8 +23,10 @@
  * shows.
  *
  * ## Safety
- * Nothing is ever written with innerHTML; a paste is read as text/plain only
- * (HTML on the clipboard is ignored), so pasted markup or styles can't get in.
+ * Nothing is ever written with innerHTML; a paste goes in as text/plain only.
+ * The clipboard's HTML is handed to onPasted for the "Keep the formatting?"
+ * offer, which converts it to message text in an inert document
+ * (utils/formatting/htmlPaste.ts); markup or styles never get in.
  * Nothing here talks to the network.
  */
 import React, { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react';
@@ -89,8 +91,12 @@ export interface RichComposerProps {
     onKeyDown?: (e: React.KeyboardEvent<HTMLDivElement>) => void;
     /** Return true to take the paste over (files); text is then not inserted. */
     onPaste?: (e: React.ClipboardEvent<HTMLDivElement>, text: string) => boolean;
-    /** After a text paste went in: where (plain offset) and exactly what. */
-    onPasted?: (start: number, inserted: string, original: string) => void;
+    /**
+     * After a text paste went in: where (plain offset) and exactly what. `html`
+     * is the clipboard's text/html, if any, for the Format offer only
+     * (utils/formatting/htmlPaste.ts); it is never inserted.
+     */
+    onPasted?: (start: number, inserted: string, original: string, html: string | null) => void;
     onFormats?: (f: ActiveFormats) => void;
     /** The box's element once mounted (null on unmount), e.g. for menus to anchor to. */
     onElement?: (el: HTMLDivElement | null) => void;
@@ -926,7 +932,9 @@ export const RichComposer = React.forwardRef<RichComposerHandle, RichComposerPro
         const r = fitInsert(s, end, text, typingMarksRef.current ?? marksAt(docRef.current, s) & ~MARK.c);
         if (!r) return;
         commit(r.doc, r.sel, r.sel, 'push');
-        propsRef.current.onPasted?.(s, r.text, text);
+        let html: string | null = null;
+        try { html = e.clipboardData.getData('text/html') || null; } catch { html = null; }
+        propsRef.current.onPasted?.(s, r.text, text, html);
     };
 
     const onCopy = (e: React.ClipboardEvent<HTMLDivElement>) => {

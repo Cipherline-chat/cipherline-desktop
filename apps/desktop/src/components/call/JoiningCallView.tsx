@@ -1,6 +1,7 @@
 import { MicOff, Headphones } from 'lucide-react';
 import { EncryptedAvatar } from '../EncryptedAvatar';
 import { ParticipantRowShell, ParticipantTileShell, LocalPingReadout } from './ParticipantCard';
+import { CallPingCorner } from './PingReadout';
 import { tileMetrics } from './participantTileMetrics';
 import type { JoinPeer } from '../../utils/joinView';
 import { motion } from 'framer-motion';
@@ -59,8 +60,10 @@ export const JoiningCallView = ({ layout, token, self, peers, ringing }: Joining
     return (
         <PresenceIsolation>
         <div className="call-no-select w-full flex flex-col relative" data-call-joining-view={layout}>
+            {/* Same corner SidebarConference draws for DM / group calls, "—" until connected. */}
+            {!rows && <CallPingCorner stats={null} />}
             <div
-                className={`overflow-x-hidden flex flex-col ${rows ? 'pt-0 pb-0 px-0 gap-0' : 'pt-3 pb-1 px-0 gap-3'}`}
+                className={`overflow-x-hidden flex flex-col ${rows ? 'pt-0 pb-0 px-0 gap-0' : 'pt-5 pb-1 px-0 gap-3'}`}
                 style={rows ? undefined : { scrollbarGutter: 'stable both-edges' }}
             >
                 <div className="flex flex-col gap-3">

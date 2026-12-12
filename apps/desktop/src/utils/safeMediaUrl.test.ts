@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { safeImageSrc, safeBlobUrl, cipherlineMediaUrl } from './safeMediaUrl';
+import { safeImageSrc, safeBlobUrl, cipherlineMediaUrl, safeClmediaUrl } from './safeMediaUrl';
 
 const ALLOWED: string[] = [
   'blob:http://127.0.0.1:41233/5b0c8c3e-7c7a-4b0a-9a35-0f2f8f3d2b11',
@@ -118,5 +118,20 @@ describe('cipherlineMediaUrl (zero-click values from other users, e.g. a legacy 
   it('refuses non-strings', () => {
     expect(cipherlineMediaUrl(null)).toBeUndefined();
     expect(cipherlineMediaUrl(undefined)).toBeUndefined();
+  });
+});
+
+describe('safeClmediaUrl', () => {
+  const T = 'a1'.repeat(16);
+  it('accepts exactly the host-registered stream forms: Electron clmedia:// and the Rust host same-origin path', () => {
+    expect(safeClmediaUrl(`clmedia://media/${T}`)).toBe(`clmedia://media/${T}`);
+    expect(safeClmediaUrl(`/__cl/media/${T}`)).toBe(`/__cl/media/${T}`);
+  });
+  it('refuses everything else', () => {
+    for (const bad of [
+      `/__cl/media/${T.toUpperCase()}`, `/__cl/media/${T.slice(1)}`, `/__cl/media/${T}0`, `/__cl/media/${T}?x=1`, `/__cl/media/${T}/`, `/__cl/media/../${T}`,
+      `//evil.example/__cl/media/${T}`, `https://evil.example/__cl/media/${T}`, `http://127.0.0.1:42937/__cl/media/${T}`, `__cl/media/${T}`,
+      `clmedia://evil/${T}`, `clmedia://media/${T}/x`, 'https://media.tenor.com/x/a.mp4', '', undefined, null,
+    ]) expect(safeClmediaUrl(bad as string)).toBeUndefined();
   });
 });

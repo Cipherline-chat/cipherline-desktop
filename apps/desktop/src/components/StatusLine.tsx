@@ -3,7 +3,7 @@ import { customStatusLabel, parseStatusEmoji, statusLineModel } from '../utils/c
 import type { FriendStatusEntry } from '../utils/userStatusModel';
 import { personalStatusEmoji } from './personalStatusEmoji';
 import { ActivitySourceIcon } from './integrations/PlatformLogo';
-import { ACTIVITY_LABEL, activityTip, useListening } from '../utils/integrations/listening';
+import { activityLine, activityTip, useListening } from '../utils/integrations/listening';
 import { t } from '../i18n';
 
 /**
@@ -55,7 +55,9 @@ export const StatusLine: React.FC<StatusLineProps> = ({ entry, className, style,
     // sits beside it as the controller does. Surfaces that keep the game OFF this
     // line (renderGame returns null) keep the listening text off it too.
     const heard = useListening(entry && entry.status !== 'offline' ? userId : null);
-    const listeningTip = heard ? activityTip(heard) : null;
+    // A song's line and its tooltip name the artist only; the song title is for the profile
+    // (activityLine). A video keeps the full "Watching <title> — <channel>" tooltip.
+    const listeningTip = heard ? (heard.kind === 'listening' ? activityLine(heard) : activityTip(heard)) : null;
     // The platform's logo (Spotify, YouTube, ...; else the note / the TV), never the cover:
     // album art is for profile views only (ProfileActivityRow), and a list of status
     // lines must not fetch a cover per row (utils/integrations/listeningArt.ts).
@@ -68,7 +70,7 @@ export const StatusLine: React.FC<StatusLineProps> = ({ entry, className, style,
                 // ellipsis; as a block it takes the parent's width and the title ellipsizes.
                 <span className={['flex items-center gap-1 min-w-0 max-w-full overflow-hidden', className ?? ''].filter(Boolean).join(' ')} style={style} title={listeningTip ?? undefined} data-testid="status-line-listening">
                     <ActivitySourceIcon kind={heard.kind} source={heard.source} size={iconSize} className="shrink-0 text-cl-ok-text" />
-                    <span className="truncate min-w-0">{ACTIVITY_LABEL[heard.kind]} {heard.track}</span>
+                    <span className="truncate min-w-0">{activityLine(heard)}</span>
                 </span>
             );
         }

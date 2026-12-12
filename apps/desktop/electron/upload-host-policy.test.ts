@@ -1,15 +1,37 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { checkUploadUrl, devUploadHosts, MEDIA_UPLOAD_HOSTS } from './upload-host-policy';
+import { checkUploadUrl, devUploadHosts, MEDIA_UPLOAD_HOSTS, R2_MEDIA_HOST } from './upload-host-policy';
+import { TRUSTED_IMAGE_HTTPS_HOSTS } from '../src/utils/safeMediaUrl';
 
 const PROD = { allowDev: false } as const;
 const DEV = { allowDev: true, devHosts: ['cipherline.chat'] } as const;
 const PRESIGNED = 'https://media.cipherline.chat/cipherline/abc123?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Signature=deadbeef';
 
 describe('net:stream-upload destination policy', () => {
-    it('the media host is the only configured upload host', () => {
-        expect(MEDIA_UPLOAD_HOSTS).toEqual(['media.cipherline.chat']);
+    it('the media host and the R2 account endpoint are the only upload hosts', () => {
+        expect(MEDIA_UPLOAD_HOSTS).toEqual(['media.cipherline.chat', R2_MEDIA_HOST]);
+        expect(R2_MEDIA_HOST).toMatch(/^[0-9a-f]{32}\.r2\.cloudflarestorage\.com$/);
+    });
+
+    it('accepts an R2 presigned URL (path-style, as the API signs it) and refuses R2 lookalikes', () => {
+        const r2 = `https://${R2_MEDIA_HOST}/cipherline/channels/a/b?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Signature=deadbeef`;
+        expect(checkUploadUrl(r2, PROD).ok).toBe(true);
+        for (const bad of [
+            'https://cipherline.' + R2_MEDIA_HOST + '/x',                     // virtual-host style: not what we sign
+            'https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com/x', // another account
+            'https://' + R2_MEDIA_HOST + '.evil.example/x',
+            'http://' + R2_MEDIA_HOST + '/x',
+        ]) expect(checkUploadUrl(bad, PROD).ok).toBe(false);
+    });
+
+    it('the R2 host is in the image allow-list and both CSP lines (connect-src, img-src)', () => {
+        expect(TRUSTED_IMAGE_HTTPS_HOSTS).toContain(R2_MEDIA_HOST);
+        const main = readFileSync(join(__dirname, 'main.ts'), 'utf8');
+        const connect = main.split('\n').find(l => l.includes('`connect-src '));
+        const img = main.split('\n').find(l => l.includes('`img-src '));
+        expect(connect).toContain(`https://${R2_MEDIA_HOST} `);
+        expect(img).toContain(`https://${R2_MEDIA_HOST} `);
     });
 
     it('accepts the presigned media URL (prod, staging and dev compose all sign against it)', () => {

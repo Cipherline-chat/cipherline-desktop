@@ -14,6 +14,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { safeImageSrc } from './safeMediaUrl';
 import { useImageMode } from './a11y/motionPrefs';
+import type { StillFrameRequest, StillFrameResponse } from './stillFrameProtocol';
 
 /** Cap for an animated upload (matches the API's 10 MiB avatar/banner cap). */
 export const ANIMATED_MAX_BYTES = 10 * 1024 * 1024;
@@ -73,6 +74,100 @@ export const peekStill = (url: string): string | null => stills.get(url) ?? null
 
 const failed = new Set<string>();                  // source URLs whose first frame could not be made
 
+/** The page-thread way (tests, a runtime without workers or OffscreenCanvas, or a worker that failed). */
+async function stillOnPage(blob: Blob): Promise<Blob> {
+    const bmp = await createImageBitmap(blob);
+    const canvas = document.createElement('canvas');
+    canvas.width = bmp.width; canvas.height = bmp.height;
+    canvas.getContext('2d')?.drawImage(bmp, 0, 0);
+    bmp.close?.();
+    const out: Blob | null = await new Promise((res) => canvas.toBlob(res, 'image/png'));
+    if (!out) throw new Error('canvas.toBlob returned null');
+    return out;
+}
+
+// ── first frame in a worker ─────────────────────────────────────────────────
+// One worker for all stills, made on first use and ended after STILL_WORKER_IDLE_MS
+// with nothing to do (opening a list makes a burst of them, then nothing for a long while).
+
+type StillWorker = Pick<Worker, 'postMessage' | 'terminate'> & {
+    onmessage: ((e: MessageEvent<StillFrameResponse>) => void) | null;
+    onerror: ((e: ErrorEvent) => void) | null;
+};
+/** Test seam: how the worker is made (null = this runtime has none). */
+type StillWorkerFactory = () => StillWorker | null;
+
+// Spelled EXACTLY `new Worker(new URL('...', import.meta.url), ...)`: the only
+// form Vite bundles into a worker chunk (see utils/workerBundling.test.ts).
+const defaultStillWorker: StillWorkerFactory = () => {
+    if (typeof Worker !== 'function' || typeof OffscreenCanvas !== 'function') return null;
+    return new Worker(new URL('../workers/stillFrame.worker.ts', import.meta.url), { type: 'module', name: 'still-frame' }) as unknown as StillWorker;
+};
+
+export const STILL_WORKER_IDLE_MS = 30_000;
+let makeStillWorker: StillWorkerFactory = defaultStillWorker;
+let stillWorker: StillWorker | null = null;
+/** The worker could not be made or broke: the page path from now on (this session). */
+let stillWorkerOff = false;
+let stillSeq = 0;
+const stillWaiters = new Map<number, (b: Blob | null) => void>();
+let stillIdle: ReturnType<typeof setTimeout> | null = null;
+
+function endStillWorker(): void {
+    if (stillIdle) { clearTimeout(stillIdle); stillIdle = null; }
+    const w = stillWorker;
+    stillWorker = null;
+    if (w) { try { w.terminate(); } catch { /* gone */ } }
+    // Anyone still waiting falls back to the page path.
+    for (const done of [...stillWaiters.values()]) done(null);
+    stillWaiters.clear();
+}
+
+function armStillIdle(): void {
+    if (stillIdle) clearTimeout(stillIdle);
+    stillIdle = setTimeout(() => { stillIdle = null; if (stillWaiters.size === 0) endStillWorker(); }, STILL_WORKER_IDLE_MS);
+}
+
+/** The first frame as a PNG, made in the worker; null = use the page path. Never rejects. */
+function stillInWorker(blob: Blob): Promise<Blob | null> {
+    if (stillWorkerOff) return Promise.resolve(null);
+    if (!stillWorker) {
+        try { stillWorker = makeStillWorker(); } catch { stillWorker = null; }
+        if (!stillWorker) { stillWorkerOff = true; return Promise.resolve(null); }
+        stillWorker.onmessage = (e) => {
+            const m = e.data;
+            const done = stillWaiters.get(m.id);
+            if (!done) return;
+            stillWaiters.delete(m.id);
+            // A file the worker could not read gets one more try on the page (same as before this worker existed).
+            done(m.ok ? m.blob : null);
+            if (stillWaiters.size === 0) armStillIdle();
+        };
+        stillWorker.onerror = () => { stillWorkerOff = true; endStillWorker(); };
+    }
+    const id = ++stillSeq;
+    return new Promise<Blob | null>((resolve) => {
+        stillWaiters.set(id, resolve);
+        if (stillIdle) { clearTimeout(stillIdle); stillIdle = null; }
+        try {
+            stillWorker!.postMessage({ id, blob } satisfies StillFrameRequest);
+        } catch {
+            stillWaiters.delete(id);
+            stillWorkerOff = true;
+            endStillWorker();
+            resolve(null);
+        }
+    });
+}
+
+/** Tests only: swap the worker factory and reset the worker state. */
+export function __setStillWorkerFactoryForTests(f: StillWorkerFactory | null): void {
+    endStillWorker();
+    stillWorkerOff = false;
+    makeStillWorker = f ?? defaultStillWorker;
+}
+
+
 async function extract(url: string, source?: Blob): Promise<string | null> {
     try {
         let blob = source;
@@ -83,13 +178,8 @@ async function extract(url: string, source?: Blob): Promise<string | null> {
             if (!safe) { failed.add(url); return null; }
             blob = await (await fetch(safe)).blob();
         }
-        const bmp = await createImageBitmap(blob);
-        const canvas = document.createElement('canvas');
-        canvas.width = bmp.width; canvas.height = bmp.height;
-        canvas.getContext('2d')?.drawImage(bmp, 0, 0);
-        bmp.close?.();
-        const out: Blob | null = await new Promise((res) => canvas.toBlob(res, 'image/png'));
-        if (!out) throw new Error('canvas.toBlob returned null');
+        // Off the UI thread when the runtime can (workers/stillFrame.worker.ts); the page path only as a fallback.
+        const out = (await stillInWorker(blob)) ?? (await stillOnPage(blob));
         if (stills.size >= MAX_STILLS) {
             const oldest = stills.keys().next().value as string | undefined;
             if (oldest) { try { URL.revokeObjectURL(stills.get(oldest)!); } catch { /* gone */ } stills.delete(oldest); }

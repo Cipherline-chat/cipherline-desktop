@@ -42,6 +42,9 @@
 .dlg-body--flush{padding-left:0;padding-right:0}
 /* A body that ends in a form control: room for its focus ring, which the body's overflow would otherwise clip along the bottom edge. */
 .dlg-body--fields{padding-bottom:6px}
+/* A short dialog whose field opens a popover (the date picker's calendar) that must hang below the card instead of being clipped by it. Only for dialogs that never need to scroll. */
+.mcard.dlg-card.dlg-card--popover{overflow:visible}
+.dlg-card--popover .dlg-body{overflow:visible}
 
 /* ── inline error ── */
 .dlg-error{

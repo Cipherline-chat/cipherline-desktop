@@ -254,6 +254,23 @@ describe('worker', () => {
         expect(el().classList.contains('is-gl')).toBe(true);
     });
 
+    it('draws at 1x on a scaled display, at init and on resize (memory: its buffers at 2x cost ~84 MB more)', () => {
+        const prev = window.devicePixelRatio;
+        Object.defineProperty(window, 'devicePixelRatio', { value: 2, configurable: true });
+        try {
+            enableWorkers();
+            render({ onSurfaced: vi.fn() });
+            const w = lastWorker();
+            const init = w.sent[0];
+            expect(init.type === 'init' && init.dpr).toBe(1);
+            act(() => { window.dispatchEvent(new Event('resize')); });
+            const resize = w.sent.find(m => m.type === 'resize');
+            expect(resize && resize.type === 'resize' && resize.dpr).toBe(1);
+        } finally {
+            Object.defineProperty(window, 'devicePixelRatio', { value: prev, configurable: true });
+        }
+    });
+
     it('sends nothing per frame while nothing happens: no rAF, only sizes and input', () => {
         enableWorkers();
         render({ onSurfaced: vi.fn() });

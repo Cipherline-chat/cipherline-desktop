@@ -66,6 +66,8 @@ export interface RulesState {
     unverified: string | null;
     /** True while a rule that uses a custom list is waiting for that list's keys. */
     listsPending: boolean;
+    /** When (ms epoch) the current wait for the lists began; null when not waiting. The composer turns "Getting…" into an error + Retry after a while. */
+    listsPendingSince?: number | null;
     /** The running set needs a newer engine for at least one rule. */
     engineTooOld: boolean;
 }
@@ -83,6 +85,11 @@ const RECENT_WINDOW_SECS = 15 * 60;
 /** Errors after which the document is simply not used and the cached set keeps running. */
 const REFUSALS = new Set(['too_large', 'malformed', 'bad_schema', 'wrong_server', 'non_canonical', 'future_dated', 'unknown_signer', 'bad_key',
     'bad_signature', 'signer_lacks_permission', 'rollback', 'chain_broken', 'limit']);
+
+/** Does `lists` lack a list that `doc` says lives in the encrypted policy message? (A cached set saved while the keys were still syncing.) */
+export function clientListsMissing(doc: RuleSetDocument, lists: Record<string, string[]>): boolean {
+    return doc.lists.some(l => l.source === 'client_part' && !Array.isArray(lists[l.id]));
+}
 
 export class RulesRuntime {
     private handle: RuleSetHandle | null = null;
@@ -111,7 +118,8 @@ export class RulesRuntime {
     getState(): RulesState { return this.snapshot; }
     subscribe(fn: () => void): () => void { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; }
     getDocument(): RuleSetDocument | null { return this.doc; }
-    getPolicyChannelId(): string | null { return this.policyChannelId; }
+    /** The policy channel. After a restart the server's answer is a bare 304, so fall back to the one the SIGNED document names. */
+    getPolicyChannelId(): string | null { return this.policyChannelId ?? this.doc?.client_part?.channel_id ?? null; }
     /**
      * The verified document's `media` asks (see RuleSetMedia), or null. Honoured only when the signing device belongs to a member the server
      * lists with the safety right: the engine's own permission check looks at rule categories and cannot see this field, so a signer who only
@@ -138,7 +146,11 @@ export class RulesRuntime {
     getLists(): Record<string, string[]> { return this.lists; }
 
     private publish(patch: Partial<RulesState>): void {
-        this.snapshot = { ...this.snapshot, ...patch };
+        const next = { ...this.snapshot, ...patch };
+        // Stamp when a wait for the lists starts (kept while it continues), clear it when it ends.
+        if (!next.listsPending) next.listsPendingSince = null;
+        else if (!this.snapshot.listsPending || next.listsPendingSince == null) next.listsPendingSince = this.snapshot.listsPendingSince ?? Date.now();
+        this.snapshot = next;
         for (const l of this.listeners) { try { l(); } catch { /* a listener must never break the runtime */ } }
     }
 
@@ -175,6 +187,12 @@ export class RulesRuntime {
             this.signers = c.signers;
             this.lists = c.lists;
             this.adopt(c.doc, c.signers, c.lists, /* alreadyAccepted */ true);
+            // A set cached while its lists were still waiting for keys: keep waiting (and retrying) after a restart. Without this the
+            // flag lived only in memory, the next fetch was a 304, and the composer said "Getting this server's rules..." forever.
+            if (clientListsMissing(c.doc, c.lists)) {
+                this.listsPendingFor = c.doc.client_part?.hash ?? '';
+                this.publish({ listsPending: true });
+            }
         } catch (e) {
             this.handle = null; this.doc = null; this.highwater = null; this.etag = null;
             this.o.cache.clear();
@@ -196,7 +214,7 @@ export class RulesRuntime {
         const r = await this.o.api.getRuleSet(force ? null : this.etag);
         if (r.status === 304) {
             // Unchanged document: but lists may still be pending (keys arrived since): retry them.
-            if (this.listsPendingFor && this.doc) await this.retryLists();
+            if ((this.listsPendingFor !== null || this.snapshot.listsPending) && this.doc) await this.retryLists();
             if (!this.handle) this.publish({ phase: this.doc ? 'ready' : 'none' });
             return;
         }
@@ -240,8 +258,9 @@ export class RulesRuntime {
     /** Lists were not readable yet (keys syncing). Try again; on success recompile the SAME verified document. */
     async retryLists(): Promise<void> {
         const doc = this.doc;
-        if (!doc?.client_part || !this.policyChannelId) return;
-        const got = await this.o.api.getLists(this.policyChannelId, doc.client_part);
+        const channelId = this.getPolicyChannelId();
+        if (!doc?.client_part || !channelId) return;
+        const got = await this.o.api.getLists(channelId, doc.client_part);
         if (got.kind !== 'ok') return;
         this.lists = got.lists;
         this.adopt(doc, this.signers, got.lists, true);
@@ -322,6 +341,17 @@ export class RulesRuntime {
      */
     evaluateForVerifier(channelId: string, message: RuleEvalMessage, mode: RuleEvalMode, author: RuleEvalAuthor, allowKickBan: boolean): RuleVerdict | null {
         return this.run(() => ({ channel_id: channelId, now: this.now(), author, recent: [], allow_content_kick_ban: allowKickBan }), message, mode);
+    }
+
+    /**
+     * Is posting ANYTHING in `channelId` on hold because the rules cannot be run here yet? 'lists' = a custom list is still waiting for
+     * its key; 'update' = a rule needs a newer app. Text-independent (a fail-closed rule covers the whole channel), so stickers, GIFs,
+     * files and reactions are held exactly like text. null = nothing held (a Block match is per message and is not a hold).
+     */
+    channelHold(channelId: string, author?: RuleEvalAuthor): 'lists' | 'update' | null {
+        const v = this.evaluate(channelId, { text: '' }, 'pre_send', author);
+        if (!v || v.outcome !== 'fail_closed') return null;
+        return v.fail_closed.some(f => f.reason.startsWith('unsupported')) ? 'update' : 'lists';
     }
 
     /** A rule's name in the running set (for the audit / timeout reason), or null. */

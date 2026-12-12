@@ -393,14 +393,14 @@ describe('loading text: an edit, a draft, a clear after send', () => {
 });
 
 describe('clipboard: in and out as plain text', () => {
-    it('paste reads text/plain only — HTML on the clipboard can never bring markup in', () => {
+    it('paste inserts text/plain only — HTML on the clipboard can never bring markup in (it is only handed to the Format offer)', () => {
         const onPasted = vi.fn();
         const h = mount('', { onPasted });
         focusEnd(h);
         clip(h, 'paste', { 'text/html': '<b style="color:red" onclick="x()">evil</b><img src=x>', 'text/plain': 'evil' });
         expect(text(h)).toBe('evil');
         expect(h.box().querySelector('b, img, [style*="red"], [onclick]')).toBeNull();
-        expect(onPasted).toHaveBeenCalledWith(0, 'evil', 'evil');
+        expect(onPasted).toHaveBeenCalledWith(0, 'evil', 'evil', '<b style="color:red" onclick="x()">evil</b><img src=x>');
         const only = mount();
         focusEnd(only);
         clip(only, 'paste', { 'text/html': '<b>x</b>' });

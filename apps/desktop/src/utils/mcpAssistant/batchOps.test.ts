@@ -178,6 +178,24 @@ describe('batch.plan (the dry run behind the review)', () => {
         expect((await data(run('batch.plan', planArgs([CHANNEL])))).problems.join(' ')).toMatch(/could not read what this server supports/);
     });
 
+    it('sections this server cannot run yet (automations, welcome) are left out of the plan and the apply, with a plain note, instead of blocking the whole review', async () => {
+        bp.caps = { live: BLUEPRINT_FEATURES_DESKTOP.filter((t) => t !== 'automations@1' && t !== 'welcome@1'), not_live: [{ tag: 'automations@1', reason: 'runner_off' }, { tag: 'welcome@1', reason: 'runner_off' }] };
+        const items = [CHANNEL, item('set_welcome', { welcome: { notice: true } }), item('upsert_automation', { ref: 'a:greet', doc: { name: 'Greet' } })];
+        const d = await data(run('batch.plan', planArgs(items)));
+        expect(d.can_apply).toBe(true);
+        expect(d.problems).toEqual([]);
+        expect(d.warnings.join(' ')).toMatch(/Left out because this server cannot run them yet: automations, the welcome message/);
+        const sent = bp.planCalls[0].body;
+        expect(sent.parts).toEqual(['structure']);
+        expect(sent.bundle.welcome).toBeUndefined();
+        expect(sent.bundle.automations).toBeUndefined();
+        expect(sent.bundle.meta.features).not.toContain('automations@1');
+        expect(sent.bundle.meta.features).not.toContain('welcome@1');
+        await data(run('batch.apply', planArgs(items, { plan_fingerprint: 'srv-fp.none', idempotency_key: `cs-${CS}.1`, via: 'mcp' })));
+        expect(bp.applyCalls[0].body.parts).toEqual(['structure']);
+        expect(bp.applyCalls[0].body.bundle.welcome).toBeUndefined();
+    });
+
     it('API refusals become problems the assistant can act on (blocked list, validation errors)', async () => {
         bp.planResult = view({ can_apply: false, blocked: [{ op: 'blocked', ref: null, reason: 'You cannot give a role above your own.' }] }, [{ op: 'blocked', ref: null, reason: 'You cannot give a role above your own.' }]);
         const a = await data(run('batch.plan', planArgs([CHANNEL])));

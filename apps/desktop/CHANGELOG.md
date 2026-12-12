@@ -16,11 +16,30 @@ bakes it in at build time and shows it as the "What's new in X.Y.Z" dialog on th
 
 ## [Unreleased]
 
+## [0.1.12] - 2026-12-11
+
 ### What's new
+
+- **Instant sending.** Pictures, files, voice messages, GIFs and links show in the chat the moment you send them.
+- **Paste with formatting.** Paste from web pages, Word and Excel keeps its formatting, and tables work in messages.
+- **Faster and lighter.** The app starts with less loaded, uses less memory in calls and when minimised, and no longer asks Google for fonts.
+- **Server rules that hold.** No more stuck "Getting this server's rules"; posting and reactions wait until you accept them.
+- **Bring your members.** After a Discord import, a card helps you invite everyone with a lasting link.
+- **Calls.** The call ping sits in the top right of DM and group calls, and calls pick the nearest city when they start.
 
 ### Changes
 
+- Profile pictures appear right after a restart, and server banners are sharp.
+- "Listening to" shows the artist; the leaving dialog opens above profiles.
+- An Easter-egg count no longer carries over to a second account on the same PC.
+- The AI server-build review leaves out sections the server cannot run yet and says what a delete count holds; the rules text wraps properly.
+- A date-of-birth prompt for the under-18 protections (EU and UK rules), with a plain explanation.
+- Windows: groundwork for moving to Cipherline Next (does nothing until a move is started), and updates come from a separate Windows feed file.
+- Thanks to Pablo Tempest for reporting a device-link sign-in issue (fixed on the server).
+
 ### Security
+
+No publicly known vulnerabilities fixed in this release.
 
 ## [0.1.11] - 2026-12-08
 

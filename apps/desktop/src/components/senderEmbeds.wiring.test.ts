@@ -18,7 +18,7 @@ describe('ChatPane: sender-built link previews', () => {
     });
 
     it('both text sends (channel and DM) carry the embeds; an edit always states them', () => {
-        expect(src).toMatch(/const linkEmbeds = await outgoingLinkEmbeds\(wireText, editingId, \(u\) => \{ lateUrls = u; \}\);/);
+        expect(src).toMatch(/const linkEmbeds = holdForPreview \? \[\] : await outgoingLinkEmbeds\(wireText, editingId, \(u\) => \{ lateUrls = u; \}\);/);
         const textBuilders = src.match(/type: 'text', text: wireText,[^\n]*/g) ?? [];
         expect(textBuilders.length).toBe(2);
         for (const b of textBuilders) expect(b).toContain('...embedsField');
@@ -26,7 +26,15 @@ describe('ChatPane: sender-built link previews', () => {
     });
 
     it('the send never waits past the deadline', () => {
-        expect(src).toMatch(/takeAndFinalize\(wireText, linkPreviews\.take, upload, SEND_DEADLINE_MS, editTargetId \? undefined : onLate\)/);
+        expect(src).toMatch(/takeAndFinalize\(wireText, linkPreviews\.take, upload, deadlineMs, editTargetId \? undefined : onLate\)/);
+    });
+
+    it('plain text is shown at once and delivered with its preview (both DM and channel)', () => {
+        expect(src).toMatch(/outgoingLinkEmbeds\(wireText, null, \(u\) => \{ lateUrls = u; \}, HELD_SEND_DEADLINE_MS\)/);
+        expect(src).toContain('finalize: heldPreview(msgContent) });');
+        expect(src).toContain('finalize: heldPreview(content) });');
+        // The previews are taken before the × dismissals are forgotten.
+        expect(src.indexOf('HELD_SEND_DEADLINE_MS) : null;')).toBeLessThan(src.indexOf('linkPreviews.reset();', src.indexOf('const holdForPreview')));
     });
 
     it('renders only validated sender embeds, against the links in the text; others keep the local embed', () => {

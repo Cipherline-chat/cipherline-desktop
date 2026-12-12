@@ -108,6 +108,13 @@ axios.defaults.adapter = async (config: any) => {
         if (config.method === 'post') { emojis.push({ name: JSON.parse(config.data).name }); return ok({}); }
         return ok(emojis);
     }
+    // "Bring your members" card: no lasting invite yet (so it makes one), and one person besides you has joined.
+    if (/\/servers\/[^/]+\/invites$/.test(url)) {
+        if (config.method === 'post') return ok({ code: 'Hk7Pq2xV', created_at: new Date().toISOString(), expires_at: null, max_uses: null, uses: 0 });
+        return ok([{ code: 'week0001', created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 7 * 864e5).toISOString(), max_uses: null, uses: 0 }]);
+    }
+    if (/\/servers\/[^/]+\/members$/.test(url)) return ok([{ user_id: 'me', username: 'you', discriminator: 1, nickname: null, avatar_url: null, status: 'online' }, { user_id: 'u2', username: 'sam', discriminator: 2, nickname: null, avatar_url: null, status: 'online' }]);
+    if (/\/servers\/[^/]+\/roles$/.test(url)) return ok([]);
     return ok({});
 };
 

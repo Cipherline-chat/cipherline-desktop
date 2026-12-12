@@ -30,6 +30,7 @@
  */
 
 import axios from 'axios';
+import { acksFrozen } from './handoverFreeze';
 
 /** A hung ACK must not hold the pull latch; the envelopes are just redelivered. */
 export const ACK_TIMEOUT_MS = 20_000;
@@ -51,6 +52,8 @@ export async function ackMessageEnvelopes(
     token: string,
     deviceId: string,
 ): Promise<AckMessagesResult> {
+    // Moving to Cipherline Next: leave these on the server so Next (this same device) pulls them (utils/handoverFreeze.ts).
+    if (acksFrozen()) return { ok: false, error: 'handover' };
     try {
         await axios.post(`${apiBase}/messages/ack`, { envelope_ids: envelopeIds }, {
             headers: { Authorization: `Bearer ${token}`, 'x-device-id': deviceId },

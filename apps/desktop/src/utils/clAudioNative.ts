@@ -1,7 +1,7 @@
 /**
  * Page side of "Strong" noise suppression: RNNoise's current model (`@shiguredo/rnnoise-wasm`) feeding the engine's Strong chain, in a worker thread of the page (workers/clAudioStrong.worker.ts).
  *
- * The page does two small things: start the worker (handing it the engine's wasm bytes: the same binary the audio worklet
+ * The page does two small things: start the worker (handing it the engine's compiled wasm Module, or the bytes if that cannot be posted: the same binary the audio worklet
  * runs, so there is no second file to ship or to go missing), and give one end of a MessageChannel to the AudioWorklet
  * (`node.port.postMessage({ type: 'nativePort', port }, [port])`) and the other to the worker. From then on audio frames
  * travel worklet <-> worker without touching this thread. Nothing here sees audio.
@@ -12,7 +12,7 @@
  * Everything fails soft: no worker, the engine not loading in time -> `null`, and the call keeps the engine's own Light,
  * which is always running underneath.
  */
-import { loadClAudioWasmBytes } from './clAudioSources';
+import { loadClAudioWasmBytes, loadClAudioWasmModule } from './clAudioSources';
 
 /** The worker compiles a 4 MB engine and builds two networks: a second or two on a normal PC, more on a busy one. */
 export const CL_NATIVE_PORT_TIMEOUT_MS = 25_000;
@@ -79,11 +79,22 @@ export async function openNativeEngine(timeoutMs = CL_NATIVE_PORT_TIMEOUT_MS): P
             const d = ev.data as { type?: string } | null;
             if (d?.type === 'ready') { clearTimeout(timer); resolve(true); }
             else if (d?.type === 'failed') { clearTimeout(timer); resolve(false); stop('engine-failed'); } // mid-call: the worklet is told and plays its own engine
+            else if (d?.type === 'needBytes' && !bytesSent) { bytesSent = true; void sendBytes(); } // the worker could not read the Module
         };
         w.onerror = () => { clearTimeout(timer); resolve(false); stop('worker-error'); };
-        loadClAudioWasmBytes().then(
+        let bytesSent = false;
+        const sendBytes = () => loadClAudioWasmBytes().then(
             (wasm) => { if (alive) w.postMessage({ type: 'init', wasm }, [wasm]); },
             () => { clearTimeout(timer); resolve(false); stop('engine-missing'); },
+        );
+        // The engine is compiled once per page and the compiled Module is cloned to each owner's worker (not transferred: it is shared
+        // by every owner). Any failure to get or post it falls back to the bytes, exactly as before.
+        loadClAudioWasmModule().then(
+            (module) => {
+                if (!alive) return;
+                try { w.postMessage({ type: 'init', module }); } catch { bytesSent = true; void sendBytes(); }
+            },
+            () => { bytesSent = true; void sendBytes(); },
         );
     }).catch(() => false);
     if (!ok || !alive) { stop(null); return null; }

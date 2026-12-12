@@ -129,6 +129,7 @@ export const Banner: React.FC<BannerProps> = ({
             {showImage && (
                 <img
                     src={bannerUrl!}
+                    decoding="async"
                     alt=""
                     className="cipherline-banner-img"
                     style={{

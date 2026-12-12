@@ -234,3 +234,46 @@ describe('masked links', () => {
         expect(openExternal).not.toHaveBeenCalled();
     });
 });
+
+describe('tables (```table)', () => {
+    const TABLE = '```table\n| Item | Qty |\n| ---- | --: |\n| **Apples** \\| red | 3 |\n| <@u:abc:sam> | 12 |\n```';
+
+    it('a valid ```table block renders a real table: header, alignment, inline formatting, leaves', () => {
+        const h = mount(`Totals:\n${TABLE}`);
+        expect(h.querySelector('.cl-fmt-pre')).toBeNull();
+        const table = h.querySelector('.cl-fmt-table table')!;
+        expect(table).not.toBeNull();
+        expect(Array.from(table.querySelectorAll('th')).map(t => t.textContent)).toEqual(['Item', 'Qty']);
+        expect((table.querySelectorAll('th')[1] as HTMLElement).style.textAlign).toBe('right');
+        const cells = table.querySelectorAll('tbody td');
+        expect(cells.length).toBe(4);
+        expect(cells[0].querySelector('strong')?.textContent).toBe('Apples');
+        expect(cells[0].textContent).toBe('Apples | red');
+        // Cell text goes through the caller's leaf renderer (mentions, links, emoji).
+        expect(leafCalls.some(c => c.text.includes('<@u:abc:sam>'))).toBe(true);
+        expect(h.querySelector('.cl-fmt-table .cl-fmt-pre-lang')?.textContent).toBe('Table · 2 rows');
+    });
+
+    it('Copy copies tab-separated text (pastes into a spreadsheet)', async () => {
+        const h = mount(TABLE);
+        click(h.querySelector('.cl-fmt-table .cl-fmt-pre-copy')!);
+        await settle();
+        expect(writeClipboard).toHaveBeenCalledTimes(1);
+        expect((writeClipboard.mock.calls[0] as unknown[])[0]).toBe('Item\tQty\nApples | red\t3\n<@u:abc:sam>\t12');
+    });
+
+    it('sender HTML in a cell stays text', () => {
+        const h = mount('```table\n| a | b |\n| - | - |\n| <img src=x onerror=alert(1)> | <b>x</b> |\n```');
+        expect(h.querySelector('img')).toBeNull();
+        expect(h.querySelector('td b')).toBeNull();
+        expect(h.querySelector('td')?.textContent).toBe('<img src=x onerror=alert(1)>');
+    });
+
+    it('an invalid table body (or another language) stays a plain code block', () => {
+        for (const src of ['```table\nnot | a table\n```', '```table\n| a | b |\n| - |\n```', '```text\n| a | b |\n| - | - |\n```']) {
+            const h = mount(src);
+            expect(h.querySelector('.cl-fmt-table')).toBeNull();
+            expect(h.querySelector('.cl-fmt-pre')).not.toBeNull();
+        }
+    });
+});

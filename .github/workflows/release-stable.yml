@@ -74,6 +74,9 @@ env:
   # The near-helper's compiler on Windows and macOS (rustup ships on the hosted images). Keep it equal to `rustc --version`
   # in the rust:1-bullseye image pinned by digest in apps/desktop/scripts/build-near-helper.sh (the Linux build).
   RUST_TOOLCHAIN: '1.98.0'
+  # The renderer build outgrew Node's default heap on the smaller self-hosted runner ("JavaScript heap out of memory" at ~2 GB,
+  # run 48894025498; the Next line hit the same, 734b3cb68). Only an upper bound: it is not reserved.
+  NODE_OPTIONS: --max-old-space-size=6144
 
 jobs:
   prepare:
@@ -255,6 +258,20 @@ jobs:
           UPDATE_MANIFEST_SIGNING_KEY: ${{ secrets.UPDATE_MANIFEST_SIGNING_KEY_STABLE }}
         run: |
           node apps/desktop/scripts/sign-update-manifest.mjs sign --required --channel latest --manifest apps/desktop/release/latest.yml
+          # Windows builds that can move to Cipherline Next read latest-next.yml instead of latest.yml
+          # (electron/next-handover.ts feedChannelFor). Until the move starts it is a signed copy of this
+          # Electron build's latest.yml. Once release-next-move has pointed it at the Next installer, an
+          # Electron release must NOT take it back, so the live file is checked first. Without this file those
+          # builds would get a 404 and stop updating.
+          if [ "${{ needs.prepare.outputs.publish }}" = "true" ]; then
+            LIVE="$(curl -fsS https://updates.cipherline.chat/latest-next.yml 2>/dev/null || true)"
+            if printf '%s' "$LIVE" | grep -q 'cipherline-next-'; then
+              echo "::notice::latest-next.yml already delivers Cipherline Next; left as it is"
+            else
+              cp apps/desktop/release/latest.yml apps/desktop/release/latest-next.yml
+              node apps/desktop/scripts/sign-update-manifest.mjs sign --required --channel latest --manifest apps/desktop/release/latest-next.yml
+            fi
+          fi
       - name: Attest build provenance
         id: attest
         if: needs.prepare.outputs.publish == 'true'
@@ -284,6 +301,11 @@ jobs:
           for f in apps/desktop/release/*.exe apps/desktop/release/*.exe.blockmap apps/desktop/release/latest.yml.sig apps/desktop/release/latest.yml; do
             if [ -f "$f" ]; then echo "Uploading $(basename "$f")"; "$MC" cp --quiet "$f" cipherline/cipherline-updates/; fi
           done
+          # latest-next.yml (the Windows feed gate's file; only present while it still carries Electron) goes up after
+          # latest.yml, signature first, so a hand-over build never sees a manifest newer than the installer it points at
+          for f in apps/desktop/release/latest-next.yml.sig apps/desktop/release/latest-next.yml; do
+            if [ -f "$f" ]; then echo "Uploading $(basename "$f")"; "$MC" cp --quiet "$f" cipherline/cipherline-updates/; fi
+          done
       - name: Verify the update feed
         if: needs.prepare.outputs.publish == 'true'
         shell: bash
@@ -299,6 +321,13 @@ jobs:
           # against the app's own embedded keys once there are any (the sign step already self-verified)
           if [ -n "$(node apps/desktop/scripts/sign-update-manifest.mjs keys --channel latest)" ]; then
             node apps/desktop/scripts/sign-update-manifest.mjs verify --channel latest --manifest "$RUNNER_TEMP/latest.yml"
+          fi
+          # the Windows feed gate's file must exist and be the one this run signed (when this run wrote it)
+          curl -fsS https://updates.cipherline.chat/latest-next.yml -o "$RUNNER_TEMP/latest-next.yml" || { echo "::error::latest-next.yml not reachable: Windows builds that read it get no updates"; exit 1; }
+          if [ -f apps/desktop/release/latest-next.yml ]; then
+            cmp "$RUNNER_TEMP/latest-next.yml" apps/desktop/release/latest-next.yml || { echo "::error::latest-next.yml on the feed is not the one this run wrote"; exit 1; }
+            curl -fsS https://updates.cipherline.chat/latest-next.yml.sig -o "$RUNNER_TEMP/latest-next.yml.sig"
+            cmp "$RUNNER_TEMP/latest-next.yml.sig" apps/desktop/release/latest-next.yml.sig || { echo "::error::latest-next.yml.sig on the feed is not the one this run signed"; exit 1; }
           fi
       # Hand the github-release job hashes + manifests (+ the provenance bundle on a tag run). NEVER an installer: the
       # staging directory is checked below and the step fails if one is in it. Runs on dry runs too (no bundle then).

@@ -23,6 +23,7 @@ interface ImageLightboxProps {
 
 const ZOOM_SCALE     = 2.5;   // scale applied on click-to-zoom
 const DRAG_THRESHOLD = 4;     // px movement to differentiate click vs drag
+const EXIT_MS        = 260;   // exit fade (220 ms) plus slack; the close happens by then at the latest
 
 export const ImageLightbox: React.FC<ImageLightboxProps> = ({ src, alt, filename, externalUrl, referrerPolicy, onClose }) => {
     const [phase, setPhase]         = useState<'in' | 'idle' | 'out'>('in');
@@ -64,6 +65,22 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({ src, alt, filename
     }, []);
 
     useEscape(dismiss);
+
+    // Close when the exit fade ends, or after EXIT_MS regardless. Waiting on animationend alone left the
+    // viewer stuck open (a full-screen layer eating every click) whenever the fade never ran or never
+    // reported finishing: animations suppressed by reduce motion, a paused or throttled webview, or an
+    // engine that drops the event. onClose runs exactly once. Fix from Relined (Apache-2.0, Ben Daws).
+    const closed = useRef(false);
+    const finishClose = useCallback(() => {
+        if (closed.current) return;
+        closed.current = true;
+        onClose();
+    }, [onClose]);
+    useEffect(() => {
+        if (phase !== 'out') return;
+        const t = setTimeout(finishClose, EXIT_MS);
+        return () => clearTimeout(t);
+    }, [phase, finishClose]);
 
     // Scroll-to-zoom
     const containerRef = useRef<HTMLDivElement>(null);
@@ -168,7 +185,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({ src, alt, filename
                         ? 'lb-bg-out 0.22s ease forwards'
                         : 'lb-bg-in  0.22s ease forwards',
                 }}
-                onAnimationEnd={() => { if (phase === 'out') onClose(); }}
+                onAnimationEnd={(e) => { if (phase === 'out' && e.target === e.currentTarget) finishClose(); }}
                 // Stop both mousedown and click — without this, the closing
                 // click bubbles via the React portal up to the chat row's
                 // onClick (it bubbles through the React tree even though the
@@ -218,6 +235,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({ src, alt, filename
                         variant="ghost"
                         onClick={(e) => { e.stopPropagation(); dismiss(); }}
                         tooltip={i18n.t('Close (Esc)')}
+                        ariaLabel={i18n.t('Close')}
                     >
                         <X size={16} strokeWidth={2.5} />
                     </ClButton>

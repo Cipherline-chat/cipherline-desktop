@@ -24,6 +24,10 @@ interface AuthState {
          *  (the onboarding profile step has not run). Absent until /auth/me
          *  answers, and on an API that predates it. See utils/onboardingProgress.ts. */
         username_pending?: boolean,
+        /** /auth/me, own account only: the under-18 flag (docs/specs/under18-flag-contract.md). `unknown` =
+         *  the date of birth was never asked (AgeDeclarePrompt asks once per launch). Absent on an API that
+         *  predates it (= nothing to ask, nothing hidden). Never shown to anyone else or sent anywhere. */
+        age_status?: 'adult' | 'minor' | 'unknown',
         /** /auth/me, own profile only: the 24 h username-change cooldown.
          *  `next_username_change_at` is null when a change is allowed now.
          *  Absent on an API that predates it (= never locked). See

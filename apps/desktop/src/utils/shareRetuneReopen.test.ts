@@ -174,6 +174,7 @@ describe('a 60 fps pick publishes at 60 from the start (no policy starts it lowe
         expect(o.screenShareEncoding.maxFramerate).toBe(60);
         expect(o.simulcast).toBe(true);
         expect(o.screenShareSimulcastLayers![0].encoding.maxFramerate).toBe(30);
-        expect(o.degradationPreference).toBe('maintain-framerate');
+        // HW H.264/H.265 holds the resolution so libwebrtc's quality scaler cannot flip it (claude/next-share-reports-2026-12-11).
+        expect(o.degradationPreference).toBe('maintain-framerate-and-resolution');
     });
 });

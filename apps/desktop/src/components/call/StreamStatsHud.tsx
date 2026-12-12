@@ -364,6 +364,11 @@ export const StreamStatsHud: React.FC<{
                             {caps.maxFramerate ? <span className="text-white/45"> / {caps.maxFramerate}</span> : null}
                             {' '}<span className="text-white/60">{fmtRes(sender.encodedWidth, sender.encodedHeight)}</span>
                         </Row>
+                        {sender.paused && (
+                            <Row label="encoder">
+                                <span className="text-amber-300">{i18n.t('idle · nobody is watching')}</span>
+                            </Row>
+                        )}
                         <Row label="encoder">
                             {sender.codec ?? '—'}{h264Profile ? ` ${h264Profile}` : ''}{sender.scalabilityMode ? ` ${sender.scalabilityMode}` : ''}{' · '}
                             <HwBadge hw={sender.hardware} />{' '}

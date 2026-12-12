@@ -301,6 +301,22 @@ describe('camera simulcast layers (dynacast)', () => {
         expect(formatLayers(stats.layers)).toBeUndefined();
     });
 
+    it('every layer switched off (nobody watching) is reported as paused, with no stale limitation', () => {
+        const off = (rid: string, w: number, h: number): StatsEntry => ({ ...layer(rid, w, h, 0, false), qualityLimitationReason: 'bandwidth', encoderImplementation: '' });
+        const { stats } = summarizeSender([off('q', 640, 360), off('f', 1920, 1080)], null, 1000);
+        expect(stats.paused).toBe(true);
+        expect(stats.limitation).toBeUndefined();
+        // one layer live = not paused, limitation kept
+        const live = summarizeSender([off('q', 640, 360), { ...layer('f', 1920, 1080, 30, true), qualityLimitationReason: 'bandwidth' }], null, 1000);
+        expect(live.stats.paused).toBeUndefined();
+        expect(live.stats.limitation).toBe('bandwidth');
+    });
+
+    it('a single-layer share that is paused (active:false) is paused too; an unmarked sender is not', () => {
+        expect(summarizeSender([layer('', 1920, 1080, 0, false)], null, 1000).stats.paused).toBe(true);
+        expect(summarizeSender(senderReport(), null, 1000).stats.paused).toBeUndefined();
+    });
+
     it('HW/SW comes from the active top layer', () => {
         const { stats } = summarizeSender([layer('q', 320, 180, 30, true, 'ExternalEncoder'), layer('f', 1280, 720, 30, true, 'ExternalEncoder')], null, 1000);
         expect(stats.hardware).toBe(true);

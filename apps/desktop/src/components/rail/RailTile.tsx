@@ -22,13 +22,15 @@ export const RailTile: React.FC<{
     accent?: boolean;
     badge?: BadgeState | null;
     onClick?: () => void;
+    /** Pointer arrived over the tile: the cue to warm whatever the click opens. */
+    onHoverIntent?: () => void;
     onContextMenu?: (e: React.MouseEvent<HTMLButtonElement>) => void;
     onKeyDown?: (e: React.KeyboardEvent<HTMLButtonElement>) => void;
     'aria-haspopup'?: 'menu';
     /** Written as `data-rail-id` (an attribute, not a wrapper — see above) so
      *  the rail's off-screen ping arrows can find this tile. */
     railId?: string;
-}> = ({ icon, label, title, active, accent, badge, onClick, onContextMenu, onKeyDown, 'aria-haspopup': ariaHasPopup, railId }) => {
+}> = ({ icon, label, title, active, accent, badge, onClick, onHoverIntent, onContextMenu, onKeyDown, 'aria-haspopup': ariaHasPopup, railId }) => {
     // lume-text, not lume: equal in Dark, the readable teal on Light's mint pill and white deck.
     const restColor = active || accent ? 'var(--cl-lume-text)' : 'var(--cl-muted)';
     return (
@@ -48,6 +50,7 @@ export const RailTile: React.FC<{
                 transition: 'color .2s, background .2s', flex: 'none',
             }}
             onMouseEnter={(e) => {
+                onHoverIntent?.();
                 if (!active) {
                     e.currentTarget.style.color = 'var(--cl-text)';
                     e.currentTarget.style.background = 'rgb(var(--cl-bright-rgb) / .06)';

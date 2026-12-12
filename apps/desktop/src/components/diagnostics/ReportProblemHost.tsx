@@ -16,7 +16,7 @@ import { sendDiagnosticReport } from '../../utils/diagnostics/send';
 import {
     appendAutoSendLog, getAutoSendEnabled, planAutoSend, readAutoSendLog, writeAutoSendLog,
 } from '../../utils/diagnostics/autoSend';
-import { ReportProblemModal } from './ReportProblemModal';
+import { ReportProblemModal } from '../lazyScreens';
 import { CrashPrompt } from './CrashPrompt';
 import * as i18n from '../../i18n';
 

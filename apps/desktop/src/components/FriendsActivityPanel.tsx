@@ -10,7 +10,7 @@ import { personalStatusEmoji } from './personalStatusEmoji';
 import { MascotEmpty } from './MascotEmpty';
 import { resolveActiveStatus } from '../utils/activeNow';
 import { anniversaryYears } from '../utils/profileExtras';
-import { listeningStore, SOURCE_LABEL, type ActivitySource } from '../utils/integrations/listening';
+import { activityLine, listeningStore, SOURCE_LABEL, type ActivitySource } from '../utils/integrations/listening';
 import {
     deriveFriendCalls, entryVerb, groupActiveNow, longAgo, selectActiveNow, selectFeed, shortAgo, todaysAnniversaries,
     type ActiveNowCard, type ActiveNowMedia, type FriendActivityEntry, type FriendCall,
@@ -140,7 +140,7 @@ const SoloCard: React.FC<{
     const detail = kind === 'game' ? detailSummary(rich) : [media!.artist, kind === 'listening' ? sourceName(media!.source) : null].filter(Boolean).join(' · ');
     // Playing AND listening: the music as a small second line.
     const also = game && media
-        ? { icon: <ActivitySourceIcon kind={media.kind} source={media.source} size={11} />, text: (media.kind === 'watching' ? i18n.t('Watching {track}', { track: media.track }) : i18n.t('Listening to {track}', { track: media.track })) }
+        ? { icon: <ActivitySourceIcon kind={media.kind} source={media.source} size={11} />, text: (media.kind === 'watching' ? i18n.t('Watching {track}', { track: media.track }) : activityLine(media)) }
         : null;
     const label = (detail ? i18n.t('{username}, {kindLabel} {title}, {detail}. Open profile', { username: friend.username, kindLabel: kindLabel.toLowerCase(), title, detail }) : i18n.t('{username}, {kindLabel} {title}. Open profile', { username: friend.username, kindLabel: kindLabel.toLowerCase(), title }));
     return (

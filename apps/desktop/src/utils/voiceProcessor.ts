@@ -96,7 +96,7 @@ import { micSliderToGain, micSliderToDb } from './micGainLaw';
 import { engineSettingsFor } from './clAudioSettings';
 import { wantsNativeStrong, nativeEngineAvailable, openNativeEngine, type NativeEngine } from './clAudioNative';
 import { CL_NATIVE_JITTER_FRAMES, CL_STRONG_ENGINE_DELAY_SAMPLES } from './clAudioLatency';
-import { loadClAudioWorkletSource, loadClAudioWasmBytes } from './clAudioSources';
+import { loadClAudioWorkletSource, loadClAudioWasmBytes, loadClAudioWasmModule } from './clAudioSources';
 import { CL_AUDIO_PROCESSOR_NAME } from './clAudioWorkletNames';
 import { loadMicDeviceGain, saveMicDeviceGain } from './micDeviceGain';
 
@@ -1244,7 +1244,9 @@ export class CipherlineVoiceProcessor {
         track: MediaStreamTrack,
         addWorkletModule: (source: string, processorName: string) => Promise<void>,
     ) {
-        const [source, wasm] = await Promise.all([loadClAudioWorkletSource(), loadClAudioWasmBytes()]);
+        // The engine is compiled once per page; the worklet gets the shared Module (its own instance, same compiled code). Bytes are the fallback.
+        const [source, wasmModule] = await Promise.all([loadClAudioWorkletSource(), loadClAudioWasmModule().catch(() => null)]);
+        const wasmBytes = wasmModule ? null : await loadClAudioWasmBytes();
         await addWorkletModule(source, CL_AUDIO_PROCESSOR_NAME);
 
         let deviceId: string | undefined;
@@ -1257,17 +1259,22 @@ export class CipherlineVoiceProcessor {
         const native = this._natAvail === true && wantsNativeStrong(this._settings) && !this._natFailed;
         this._natBuilt = native;
 
-        const node = new AudioWorkletNode(ctx, CL_AUDIO_PROCESSOR_NAME, {
+        const makeNode = (wasmOpt: { wasmModule: WebAssembly.Module } | { wasmBytes: ArrayBuffer }) => new AudioWorkletNode(ctx, CL_AUDIO_PROCESSOR_NAME, {
             numberOfInputs: 1,
             numberOfOutputs: 1,
             outputChannelCount: [1],
             processorOptions: {
-                wasmBytes: wasm,
+                ...wasmOpt,
                 settings: engineSettingsFor(this._settings),
                 ...(initialGainDb !== null ? { initialDeviceGainDb: initialGainDb } : {}),
                 ...(native ? { native: true, nativeJitterFrames: CL_NATIVE_JITTER_FRAMES, nativeDelaySamples: CL_STRONG_ENGINE_DELAY_SAMPLES } : {}),
             },
         });
+        let node: AudioWorkletNode;
+        if (wasmModule) {
+            // a Module that cannot be cloned into the worklet scope (DataCloneError) -> the same engine from bytes
+            try { node = makeNode({ wasmModule }); } catch { node = makeNode({ wasmBytes: await loadClAudioWasmBytes() }); }
+        } else node = makeNode({ wasmBytes: wasmBytes! });
         this.clNode = node;
         node.port.onmessage = ({ data }: MessageEvent) => {
             if (data?.type === 'stats') this.onEngineStats(data);

@@ -134,6 +134,19 @@ const CASES = {
         { id: 'console-240', url: 'scene=incall&selflong=1&rw=240&scroll=bottom' },
         { id: 'console-240-share', url: 'scene=incall&selflong=1&rw=240&share=1&scroll=bottom' },
     ],
+    // DM / group call with the ping in the call's top-right corner (2026-12-09). The geometry check for the corner
+    // itself (inside the panel, above the first tile, tooltip on screen) is in the session report; this runs the
+    // generic overflow/clip/overlap check over every layout.
+    dmcall: [
+        { id: 'dm', url: 'scene=dmcall&kind=dm' },
+        { id: 'dm-wide', url: 'scene=dmcall&kind=dm&rw=max' },
+        { id: 'group-long', url: 'scene=dmcall&kind=group&long=1' },
+        { id: 'ringing-long', url: 'scene=dmcall&kind=ringing&long=1' },
+        { id: 'video', url: 'scene=dmcall&kind=video&rw=max' },
+        { id: 'joining', url: 'scene=dmcall&kind=joining' },
+        { id: 'dm-light', url: 'scene=dmcall&kind=dm&theme=light&rw=max' },
+        { id: 'hover', url: 'scene=dmcall&kind=dm&ping=187', prep: async (p) => { await p.locator('[data-testid="call-ping-corner"]:visible [data-testid="ping-readout"]').first().hover(); await settle(p, 500); } },
+    ],
     call: [
         { id: 'gate-cut-pill', url: 'scene=call' },
         { id: 'voice-settings', base: SR, url: 'tab=voice&audio=1', prep: async (p) => { await scrollToGate(p); } },

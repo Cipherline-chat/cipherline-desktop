@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { resolve, join, relative } from 'node:path';
-import { WEB_FONTS_CSS_URL, loadWebFonts } from './webFonts';
+import { existsSync } from 'node:fs';
 
 /**
  * Startup-path guards. Each of these was a measured cause of a slow or hung
@@ -31,32 +31,16 @@ describe('boot bundle: nothing heavy or blocking on the startup path', () => {
         expect(css).not.toMatch(/@import\s+(url\()?\s*['"]?https?:/i);
     });
 
-    it('the brand fonts are still requested, from script, with the same URL as the non-blocking preload', () => {
+    it('the brand fonts are bundled: no Google request at launch, every face file ships — styles/brand-fonts.css', () => {
         const html = readFileSync(resolve(SRC, '..', 'index.html'), 'utf8');
-        expect(html).toContain(`<link rel="preload" as="style" href="${WEB_FONTS_CSS_URL}"`);
-        expect(html).not.toMatch(/<link[^>]+rel="stylesheet"[^>]+fonts\.googleapis/);
-        expect(read('main.tsx')).toMatch(/loadWebFonts\(\)/);
-    });
-
-    it('loadWebFonts inserts exactly one stylesheet link (idempotent)', () => {
-        const appended: Array<Record<string, string>> = [];
-        const head = {
-            querySelector: (sel: string) => (sel.includes('data-cl-webfonts') && appended.length ? appended[0] : null),
-            appendChild: (el: Record<string, string>) => { appended.push(el); },
-        };
-        const doc = {
-            head,
-            createElement: () => {
-                const el: Record<string, string> & { setAttribute?: (k: string, v: string) => void } = {};
-                el.setAttribute = (k: string, v: string) => { el[k] = v; };
-                return el;
-            },
-        } as unknown as Document;
-        loadWebFonts(doc);
-        loadWebFonts(doc);
-        expect(appended).toHaveLength(1);
-        expect(appended[0].rel).toBe('stylesheet');
-        expect(appended[0].href).toBe(WEB_FONTS_CSS_URL);
+        expect(html).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
+        const css = read('styles/brand-fonts.css');
+        expect(css).not.toMatch(/https?:/);
+        const files = [...css.matchAll(/url\('\.\.\/(assets\/fonts\/[^']+\.woff2)'\)/g)].map(m => m[1]);
+        expect(files.length).toBeGreaterThanOrEqual(14);
+        for (const f of files) expect(existsSync(resolve(SRC, f)), f).toBe(true);
+        for (const fam of ['Fredoka', 'Nunito', 'JetBrains Mono']) expect(css).toContain(`font-family:'${fam}'`);
+        expect(read('main.tsx')).toMatch(/import '\.\/styles\/brand-fonts\.css'/);
     });
 
     it('the 4.8 MB RNNoise worklet source is only reachable through the lazy loader — rnnoiseSources.ts', () => {

@@ -44,6 +44,26 @@ export function parseReferralUrl(url: unknown): string | null {
     return code ? code.toUpperCase() : null;
 }
 
+/** Discover page names: lower-case letters, digits and dashes, 3-32, no dash at either end (the API's slug rule). */
+export const DISCOVER_SLUG_RE = /^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$/;
+
+/**
+ * `cipherline://discover/<name>` → the listing's page name, or null. The website's /s/<name> "Open in Cipherline".
+ * Opens that server's Discover preview; joining is still the person's click in the ordinary join dialog.
+ */
+export function parseDiscoverUrl(url: unknown): string | null {
+    if (typeof url !== 'string' || url.length > MAX_DEEP_LINK_LENGTH) return null;
+    try {
+        const u = new URL(url);
+        if (u.protocol !== 'cipherline:' || u.host !== 'discover') return null;
+        if (u.search || u.hash || u.username || u.password || u.port) return null;
+        const slug = u.pathname.replace(/^\/+/, '').replace(/\/+$/, '');
+        return DISCOVER_SLUG_RE.test(slug) ? slug : null;
+    } catch {
+        return null;
+    }
+}
+
 /**
  * Theme links carry a whole (small) theme in the fragment, so they get their
  * own, larger cap. A normalised theme encodes to at most ~520 characters

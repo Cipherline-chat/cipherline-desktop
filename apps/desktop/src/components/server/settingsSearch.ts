@@ -50,6 +50,7 @@ export const SETTINGS_INDEX: readonly SettingsSearchEntry[] = [
     e('welcome', t('Welcome & roles'), t('Welcome & roles'), ['join', 'new members', 'starter role', 'sticky roles', 'role menu', 'welcome', 'onboarding'], { isPage: true }),
     e('insights', t('Insights & activity'), t('Insights & activity'), ['insights', 'activity', 'heatmap', 'busiest', 'quiet hours', 'stats', 'analytics'], { isPage: true, insightsView: 'activity' }),
     e('insights', t('Insights & activity'), t('Leaderboard & levels'), ['leaderboard', 'levels', 'level roles', 'xp', 'ranking', 'most active'], { insightsView: 'leaderboard' }),
+    e('discovery', t('Discovery'), t('Discovery'), ['discover', 'public server', 'list my server', 'listing', 'directory', 'find my server', 'google', 'search engines', 'apply'], { isPage: true }),
     e('automations', 'Automations', 'Automations', ['recipes', 'schedule', 'bots', 'automatic', 'auto reply', 'autoresponder', 'scheduled message', 'timed message', 'triggers'], { isPage: true }),
     // Safety
     e('safety', 'Safety', 'Protection level', ['off', 'relaxed', 'balanced', 'strict', 'preset'], { safetyTarget: 'level' }),

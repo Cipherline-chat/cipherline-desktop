@@ -19,6 +19,7 @@ import e2eeWorkerUrl from '../../src/workers/e2eeWorker?worker&url';
 import { stableE2EEOptions } from '../../src/utils/e2eeRoomOptions';
 import { installE2EESenderCodecPin, type CodecPinRoom } from '../../src/utils/e2eeSenderCodec';
 import { installE2EEKey } from '../../src/utils/e2eeActivation';
+import { installShareStartBitrate } from '../../src/utils/shareStartBitrate';
 import { buildScreenSharePublishOptions, applyScreenShareSenderParams, installH264HighPreference, type ScreenShareCodec } from '../../src/utils/screenShare';
 import { attachAnnexBStatsLog, attachDataPacketErrorLog } from '../../src/utils/e2eeWorkerStats';
 import { installShareLowLayerControl, type ShareTrackLike } from '../../src/utils/shareLowLayer';
@@ -196,6 +197,8 @@ async function startPublisher(o: PubOpts) {
     // Exactly the app's publish path (SidebarConference.handleScreenShareSelect):
     if (o.high) installH264HighPreference(room.localParticipant as never, () => true, log);
     const publishOptions = buildScreenSharePublishOptions(o.resolution, o.fps, o.codec, { lowerLayer: true });
+    // The app's start-bitrate SDP munge (SidebarConference installShareStartBitrate), so a share's first seconds match the app.
+    installShareStartBitrate(room.localParticipant as never, () => publishOptions.screenShareEncoding.maxBitrate, log);
     log(`publish options ${JSON.stringify(publishOptions)}`);
     let lv = new LocalVideoTrack(vtrack, undefined, true);
     const pub = await room.localParticipant.publishTrack(lv, { ...publishOptions, source: Track.Source.ScreenShare, name: 'screen' });

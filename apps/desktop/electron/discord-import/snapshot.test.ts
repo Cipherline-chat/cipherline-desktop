@@ -151,6 +151,9 @@ describe('fetchGuildSnapshot', () => {
         expect(snapshot.counts.channels).toBe(7);
         expect(snapshot.counts.members).toBe(4);
         expect(snapshot.counts.bans).toBe(1);
+        // "Bring your members": everyone in the member list but the bot, read from the list already fetched.
+        expect(snapshot.counts.people).toBe(5);
+        expect(snapshot.counts.peopleCapped).toBe(false);
         expect(log).toHaveLength(6); // + GET /guilds/:id/stickers and /auto-moderation/rules (404 here: reported, not fatal)
         expect(log.every(l => l.endsWith(' auth'))).toBe(true);
     });

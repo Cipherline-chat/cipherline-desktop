@@ -28,9 +28,10 @@
  * (`[small]` / `[large]`), allowlisted and capped at 1.5x.
  */
 import React from 'react';
-import { closeDanglingFence, isPlainParse, parseMessage, type BlockNode, type InlineNode, type ListBlock } from '../../utils/formatting/markdown';
+import { closeDanglingFence, isPlainParse, parseInline, parseMessage, type BlockNode, type InlineNode, type ListBlock } from '../../utils/formatting/markdown';
 import { previewSource, truncateBlocks, PREVIEW_BUDGET, type PreviewBudget } from '../../utils/formatting/truncate';
-import { CodeBlock, MaskedLink, Spoiler } from './FormatParts';
+import { CodeBlock, MaskedLink, Spoiler, TableFrame } from './FormatParts';
+import { TABLE_LANG, parseTableBlock, tableToTsv, type Align, type TableModel } from '../../utils/formatting/table';
 import { sizeScaleFor, spanFontSize } from '../../utils/formatting/messageSize';
 import '../../styles/formatting.css';
 
@@ -84,7 +85,12 @@ function renderInline(nodes: readonly InlineNode[], o: FormatOptions, key: strin
                 );
             }
             case 'code': return <code key={k} className="cl-fmt-code">{codeText(n.v)}</code>;
-            case 'codeBlock': return <CodeBlock key={k} lang={n.lang} code={codeText(n.v)} clipped={n.clipped} />;
+            case 'codeBlock': {
+                // ```table: a real table when the body is a valid one, else the plain code block (utils/formatting/table.ts).
+                const tb = n.lang === TABLE_LANG ? parseTableBlock(n.v) : null;
+                if (tb) return renderTable(tb, o, k, n.clipped);
+                return <CodeBlock key={k} lang={n.lang} code={codeText(n.v)} clipped={n.clipped} />;
+            }
             case 'link':
                 if (n.kind === 'angle') return <React.Fragment key={k}>{o.renderLeaf(n.url, k, { inLink })}</React.Fragment>;
                 return (
@@ -94,6 +100,32 @@ function renderInline(nodes: readonly InlineNode[], o: FormatOptions, key: strin
                 );
         }
     });
+}
+
+const ALIGN_CSS: Record<Align, 'left' | 'center' | 'right'> = { l: 'left', c: 'center', r: 'right' };
+
+/** A ```table block: cells are inline-parsed like any other text (no HTML path). */
+function renderTable(tb: TableModel, o: FormatOptions, key: string, clipped?: boolean): React.ReactNode {
+    const head = tb.head.map(c => parseInline(c));
+    const rows = tb.rows.map(r => r.map(c => parseInline(c)));
+    const tsv = tableToTsv(head.map(nodesText), rows.map(r => r.map(nodesText)));
+    const cell = (nodes: InlineNode[], k: string) => renderInline(nodes, o, k, false);
+    return (
+        <TableFrame key={key} rows={rows.length} tsv={tsv} clipped={clipped}>
+            <table>
+                <thead>
+                    <tr>{head.map((c, ci) => <th key={ci} scope="col" style={{ textAlign: ALIGN_CSS[tb.aligns[ci]] }}>{cell(c, `${key}.h${ci}`)}</th>)}</tr>
+                </thead>
+                {rows.length > 0 && (
+                    <tbody>
+                        {rows.map((r, ri) => (
+                            <tr key={ri}>{r.map((c, ci) => <td key={ci} style={{ textAlign: ALIGN_CSS[tb.aligns[ci]] }}>{cell(c, `${key}.${ri}.${ci}`)}</td>)}</tr>
+                        ))}
+                    </tbody>
+                )}
+            </table>
+        </TableFrame>
+    );
 }
 
 function renderList(list: ListBlock, o: FormatOptions, key: string): React.ReactNode {

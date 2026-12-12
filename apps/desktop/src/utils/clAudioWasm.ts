@@ -13,3 +13,17 @@ export function clAudioWasmBytes(): ArrayBuffer {
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return bytes.buffer;
 }
+
+let modulePromise: Promise<WebAssembly.Module> | null = null;
+/**
+ * The engine compiled ONCE per page (memoised). Every worker and the audio worklet get this Module (structured-cloned, which
+ * shares the compiled code) instead of each decoding the base64 and compiling 4 MB again. The decoded bytes are not kept: once
+ * compile() resolves they are garbage. A failed compile is not cached, so a later call may retry.
+ */
+export function clAudioWasmModule(): Promise<WebAssembly.Module> {
+    if (!modulePromise) {
+        modulePromise = WebAssembly.compile(clAudioWasmBytes());
+        modulePromise.catch(() => { modulePromise = null; });
+    }
+    return modulePromise;
+}

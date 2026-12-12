@@ -101,6 +101,6 @@ describe('vite-plugin-whats-new', () => {
         const cfg = readFileSync(join(__dirname, '..', '..', 'vite.config.ts'), 'utf8');
         const vt = readFileSync(join(__dirname, '..', '..', 'vitest.config.ts'), 'utf8');
         expect(cfg).toMatch(/plugins:\s*\[[^\]]*whatsNewPlugin\(\)/);
-        expect(vt).toMatch(/plugins:\s*\[whatsNewPlugin\(\)\]/);
+        expect(vt).toMatch(/plugins:\s*\[whatsNewPlugin\(\)[,\]]/);
     });
 });

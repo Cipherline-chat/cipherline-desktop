@@ -113,6 +113,29 @@ const EffectThumb: React.FC<{ effect: string | null; tint: string | null; base: 
 
 // ── a tile in the grid ───────────────────────────────────────────────────────
 
+/** Tile thumbnails mount a few frames at a time, in DOM order, instead of all ~180 in the one commit that opens the pane (that commit
+ *  was ~120 ms unthrottled, ~480 ms on a slow PC, before anything painted). The frames, names and lock hints paint at once; the
+ *  pictures fill in over the next few frames, the on-screen tiles first. A tile that is selected or pointed at never waits. */
+const THUMBS_PER_FRAME = 24;
+const thumbQueue: Array<() => void> = [];
+let thumbPump = 0;
+const pumpThumbs = () => {
+    thumbPump = 0;
+    for (let k = 0; k < THUMBS_PER_FRAME && thumbQueue.length; k++) thumbQueue.shift()!();
+    if (thumbQueue.length && typeof requestAnimationFrame === 'function') thumbPump = requestAnimationFrame(pumpThumbs);
+};
+function useQueuedReady(): boolean {
+    const [ready, setReady] = useState(false);
+    useEffect(() => {
+        if (ready) return;
+        const go = () => setReady(true);
+        thumbQueue.push(go);
+        if (!thumbPump && typeof requestAnimationFrame === 'function') thumbPump = requestAnimationFrame(pumpThumbs);
+        return () => { const i = thumbQueue.indexOf(go); if (i >= 0) thumbQueue.splice(i, 1); };
+    }, [ready]);
+    return ready;
+}
+
 const Tile: React.FC<{
     name: string;
     on: boolean;
@@ -125,6 +148,8 @@ const Tile: React.FC<{
     children: (hot: boolean) => React.ReactNode;
 }> = ({ name, on, locked, short, full, disabled, onPick, onPoint, children }) => {
     const [hot, setHot] = useState(false);
+    const queued = useQueuedReady();
+    const showThumb = queued || hot || on;
     return (
         <button
             type="button" data-tile role="radio" aria-checked={on}
@@ -136,7 +161,7 @@ const Tile: React.FC<{
             onFocus={() => { setHot(true); onPoint(true); }} onBlur={() => setHot(false)}
             onClick={() => { if (!disabled) onPick(); }}
         >
-            <span className="pst-tile-prev">{children(hot || on)}</span>
+            <span className="pst-tile-prev">{showThumb ? children(hot || on) : null}</span>
             <span className="pst-tile-name">{name}</span>
             {locked ? <span className="pst-tile-lock"><Lock size={10} aria-hidden="true" />{short}</span>
                 : on ? <span className="pst-tile-on" aria-hidden="true"><Check size={11} strokeWidth={3} /></span> : null}

@@ -69,6 +69,11 @@ export function setPolicyKeyEnsurer(fn: ((serverId: string, channelId: string) =
 }
 
 const auth = (): { headers: { Authorization: string } } => ({ headers: { Authorization: `Bearer ${session?.token ?? ''}` } });
+/**
+ * Every rules READ gives up after this long. axios has no default timeout, so one hung request used to leave the runtime "loading" for
+ * good: the single-flight refresh never settled, every later refresh joined it, and a send waiting on `ready()` waited forever.
+ */
+export const RULES_FETCH_TIMEOUT_MS = 15_000;
 
 // ------------------------------------------------------------------------------------------------ adapters
 
@@ -98,6 +103,7 @@ function apiFor(serverId: string): RulesApi {
         async getRuleSet(etag) {
             const r = await axios.get(apiUrl`/servers/${serverId}/ruleset`, {
                 headers: { ...auth().headers, ...(etag ? { 'If-None-Match': etag } : {}) },
+                timeout: RULES_FETCH_TIMEOUT_MS,
                 validateStatus: s => (s >= 200 && s < 300) || s === 304,
             });
             rulesApiConfirmed = true;
@@ -105,14 +111,14 @@ function apiFor(serverId: string): RulesApi {
             return r.status === 304 ? { status: 304, etag: tag ?? etag } : { status: 200, etag: tag, body: r.data as RuleSetWire };
         },
         async getSigners() {
-            const r = await axios.get(apiUrl`/servers/${serverId}/ruleset/signers`, auth());
+            const r = await axios.get(apiUrl`/servers/${serverId}/ruleset/signers`, { ...auth(), timeout: RULES_FETCH_TIMEOUT_MS });
             return (r.data?.signers ?? []) as RuleTrustedSigner[];
         },
         async getLists(policyChannelId, ref): Promise<ListsFetch> {
             return readLists({
                 crypto: policyCrypto, channelId: policyChannelId, ref, serverId,
                 fetchRow: async (messageId) => {
-                    const r = await axios.get(apiUrl`/channels/${policyChannelId}/messages`, { ...auth(), params: { ids: messageId, limit: 1 } });
+                    const r = await axios.get(apiUrl`/channels/${policyChannelId}/messages`, { ...auth(), params: { ids: messageId, limit: 1 }, timeout: RULES_FETCH_TIMEOUT_MS });
                     const rows = Array.isArray(r.data) ? r.data as PolicyRow[] : [];
                     return rows.find(x => x.id === messageId) ?? null;
                 },
@@ -180,6 +186,18 @@ export async function requestPolicyKey(serverId: string): Promise<void> {
 export async function ensureHiddenChannelKey(serverId: string, channelId: string): Promise<void> {
     if (!keyEnsurer) throw new Error('no key ensurer');
     await keyEnsurer(serverId, channelId);
+}
+
+/**
+ * The composer's Retry while the rules are held: ask for the policy channel's key again, try the lists, then refetch the set.
+ * Resolves either way (the state the composer reads says whether it worked).
+ */
+export async function retryRulesNow(serverId: string): Promise<void> {
+    const rt = runtimes.get(serverId);
+    if (!rt) { await openRulesRuntime(serverId).catch(() => null); return; }
+    await requestPolicyKey(serverId);
+    await rt.retryLists().catch(() => undefined);
+    await rt.refresh(true).catch(() => undefined);
 }
 
 export function closeRulesRuntime(serverId: string): void {
@@ -278,7 +296,13 @@ export function installRulesAxiosInterceptor(): void {
             const m = POST_RE.exec((config.url ?? '').split('?')[0]);
             const data = config.data;
             const action = !data || typeof data !== 'object' || Array.isArray(data) ? undefined : (data as Record<string, unknown>).action_type;
-            if (!m || !data || typeof data !== 'object' || Array.isArray(data) || (action !== undefined && action !== 'edit')) return config;
+            if (!m || !data || typeof data !== 'object' || Array.isArray(data) || (action !== undefined && action !== 'edit' && action !== 'reaction')) return config;
+            if (action === 'reaction') {
+                // A reaction carries no text, so no rule-set version; it declares the engine level so the server's accept-the-rules gate
+                // judges it as coming from a moderation-aware app (a post declaring neither field gets the legacy-app grace).
+                if (rulesApiConfirmed) (data as Record<string, unknown>).engine_level ??= RULES_ENGINE_LEVEL;
+                return config;
+            }
             const channelId = m[1].toLowerCase();
             const sid = channelToServer.get(channelId) ?? [...channelToServer.entries()].find(([c]) => c.toLowerCase() === channelId)?.[1];
             const rt = sid ? runtimes.get(sid) : undefined;

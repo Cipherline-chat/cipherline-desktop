@@ -68,16 +68,17 @@ export const PingReadout: React.FC<{ stats: CallStats | null | undefined; classN
 };
 
 /**
- * DM / group calls have no participant row with a ping on it, so the control bar carries the same readout with the
- * server's name written out next to it.
+ * DM / group calls have no participant row with a ping on it, so the call view carries the readout in its own
+ * top-right corner (owner, 2026-12-09: the old line centred above the call buttons, "20ms CL-Central-01 · Central US",
+ * looked bad there; he marked the top right of the call). Only the bars + ping show; the server's name and city
+ * are in PingReadout's hover / focus tooltip.
+ *
+ * Absolutely placed inside the call view's root (`relative`) and sized to sit wholly inside the tile area's top
+ * padding (SidebarConference / JoiningCallView `pt-5`), so it never overlaps a tile or a video's corner chrome.
+ * Rendered from the first frame of the joining view with `stats` null ("—") so nothing moves at the hand-over.
  */
-export const CallServerLine: React.FC<{ stats: CallStats | null | undefined }> = ({ stats }) => {
-    const server = describeCallServer(stats?.serverUrl ?? null);
-    if (!server) return null;
-    return (
-        <div className="flex items-center justify-center gap-1.5 min-w-0 px-3 pb-1" data-testid="call-server-line">
-            <PingReadout stats={stats} />
-            <span className="truncate text-[10px] text-cl-muted">{server.city ? `${server.name} · ${server.city}` : server.name}</span>
-        </div>
-    );
-};
+export const CallPingCorner: React.FC<{ stats: CallStats | null | undefined }> = ({ stats }) => (
+    <div className="absolute top-[3px] right-3 z-20 flex items-center" data-testid="call-ping-corner">
+        <PingReadout stats={stats} className="px-1 py-px" />
+    </div>
+);

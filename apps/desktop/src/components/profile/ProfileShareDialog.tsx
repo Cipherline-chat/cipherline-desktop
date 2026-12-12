@@ -3,7 +3,7 @@ import axios from 'axios';
 import { Check, Copy, Download, Image as ImageIcon, Link2, X } from 'lucide-react';
 import { padDiscriminator } from '@cipherline/shared';
 import { API_BASE } from '../../constants';
-import { useEncryptedAvatar } from '../../hooks/useEncryptedAvatar';
+import { useEncryptedAvatar, useFullAvatar } from '../../hooks/useEncryptedAvatar';
 import { useEscape } from '../../hooks/useEscape';
 import { writeToClipboard } from '../../utils/clipboard';
 import { copyImageBlob } from '../../utils/copyImage';
@@ -49,7 +49,9 @@ export const ProfileShareDialog: React.FC<{
     const [ready, setReady] = useState(false);
     const [done, setDone] = useState<Done>(null);
     const [err, setErr] = useState<string | null>(null);
-    const avatarUrl = useEncryptedAvatar(avatarId, token);
+    // Drawn onto a 2x canvas: use the original, not the display-size cache copy.
+    useEncryptedAvatar(avatarId, token);
+    const avatarUrl = useFullAvatar(avatarId, true);
     const bannerUrl = useEncryptedAvatar(bannerId, token, null, { kind: 'banner' });
     const link = shareLinkFor(code);
 

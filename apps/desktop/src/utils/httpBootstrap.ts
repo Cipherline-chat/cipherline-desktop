@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { APP_VERSION, API_BASE } from '../constants';
 import { initNetTiming } from './netTiming';
-import { callServerHeaders, startCallServerProbe } from './callServers';
+import { callServerHeaders, ensureFreshRegionForStart, startCallServerProbe } from './callServers';
 import { dispatchSuspended, dispatchUpgradeRequired, isSuspendedResponse, toNotice } from './clientControl';
 
 /**
@@ -50,8 +50,10 @@ axios.interceptors.request.use(async (config) => {
 
 // Multi-city call servers: on call start / join, say which cities this build can reach and which is nearest.
 // Adds nothing to any other request, and an API with the switch off ignores both headers.
-axios.interceptors.request.use((config) => {
+axios.interceptors.request.use(async (config) => {
     try {
+        // A VPN switch or a moved laptop fires no network event: re-measure before a START (at most 1.5 s).
+        await ensureFreshRegionForStart(config.url);
         const extra = callServerHeaders(config.url);
         for (const [k, v] of Object.entries(extra)) config.headers[k] = v;
     } catch { /* best-effort */ }

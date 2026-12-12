@@ -26,7 +26,7 @@ describe('rail overflow — the server BOX is the scroll region', () => {
     const dndClose = nav.indexOf('</DndContext>');
     const scrollTrack = nav.indexOf('<RailTrack\n                    scroll');
     const spacer = nav.indexOf("marginTop: 'auto'");
-    const bottomTrack = nav.indexOf("activeTab === 'friends' ? 0 : settingsOpen ? 1 : -1");
+    const bottomTrack = nav.indexOf("activeTab === 'discover' && discoveryVisible ? 0");
     const statusPicker = nav.indexOf('<StatusPicker');
 
     it('the top RailTrack (DMs/Groups/servers/+) is the `scroll` one, inside the DndContext', () => {

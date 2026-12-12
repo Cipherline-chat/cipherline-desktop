@@ -19,6 +19,11 @@ import { createRoot, type Root } from 'react-dom/client';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+// The finished wizard shows the "Bring your members" card (BringMembersCard), which reads auth and toasts. No token = the card
+// makes no network call; its own behaviour is covered by bringMembersModel.test.ts and the harness shots.
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ token: null, userId: 'me' }) }));
+vi.mock('../../contexts/ToastContext', () => ({ useToast: () => ({ success: () => {}, error: () => {}, info: () => {}, show: () => {} }) }));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 window.matchMedia = ((q: string) => ({
     matches: false, media: q, onchange: null,

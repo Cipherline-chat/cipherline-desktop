@@ -98,7 +98,12 @@ describe('bundled faces (no remote font, ever)', () => {
         + readFileSync(join(desktop, 'src', 'styles', 'readability.css'), 'utf8');
     const faces = [...css.matchAll(/@font-face\{[^}]*\}/g)].map(m => m[0]);
     const fontDir = join(desktop, 'src', 'assets', 'fonts');
-    const files = readdirSync(fontDir).filter(f => f.endsWith('.woff2'));
+    // The brand faces (Fredoka, Nunito, JetBrains Mono) live in brand-fonts.css with Google's per-script unicode-ranges; they are checked in their own test below.
+    const brandRe = /^(fredoka|nunito|jetbrainsmono)-/;
+    const files = readdirSync(fontDir).filter(f => f.endsWith('.woff2') && !brandRe.test(f));
+    const brandFiles = readdirSync(fontDir).filter(f => f.endsWith('.woff2') && brandRe.test(f));
+    const brandCss = readFileSync(join(desktop, 'src', 'styles', 'brand-fonts.css'), 'utf8');
+    const brandFaces = [...brandCss.matchAll(/@font-face\{[^}]*\}/g)].map(m => m[0]);
 
     it('every stack names a bundled face (or a brand / system font) and nothing remote', () => {
         for (const o of FONT_OPTIONS.filter(o => o.id && !['mono'].includes(o.id))) {
@@ -142,7 +147,20 @@ describe('bundled faces (no remote font, ever)', () => {
         const lic = readFileSync(join(desktop, 'LICENSES.md'), 'utf8');
         for (const name of ['Lora', 'Caveat', 'Atkinson Hyperlegible', 'Special Elite', 'Permanent Marker', 'Lexend', 'OpenDyslexic']) expect(lic, name).toContain(name);
         const shipped = readdirSync(join(desktop, 'public', 'licenses', 'fonts'));
-        expect(shipped.sort()).toEqual(['AtkinsonHyperlegible-OFL.license', 'Caveat-OFL.license', 'Lexend-OFL.license', 'Lora-OFL.license', 'OpenDyslexic-OFL.license', 'PermanentMarker-Apache-2.0.license', 'SpecialElite-Apache-2.0.license']);
+        expect(shipped.sort()).toEqual(['AtkinsonHyperlegible-OFL.license', 'Caveat-OFL.license', 'Fredoka-OFL.license', 'JetBrainsMono-OFL.license', 'Lexend-OFL.license', 'Lora-OFL.license', 'Nunito-OFL.license', 'OpenDyslexic-OFL.license', 'PermanentMarker-Apache-2.0.license', 'SpecialElite-Apache-2.0.license']);
+    });
+
+    it('the brand faces are local woff2 files too, every file is used, nothing remote', () => {
+        expect(brandFaces.length).toBe(brandFiles.length);
+        for (const f of brandFaces) {
+            expect(f).toMatch(/src:url\('\.\.\/assets\/fonts\/[a-z0-9-]+\.woff2'\) format\('woff2'\)/);
+            expect(f).toMatch(/font-display:(swap|block)/);
+        }
+        for (const f of brandFiles) {
+            expect(readFileSync(join(fontDir, f)).subarray(0, 4).toString('latin1'), f).toBe('wOF2');
+            expect(brandFaces.some(x => x.includes(`/${f}'`)), f).toBe(true);
+        }
+        expect(brandCss.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/@import|url\(['"]?(?:https?:)?\/\//);
     });
 
     it('code stays monospace and unadjusted whatever the message font', () => {

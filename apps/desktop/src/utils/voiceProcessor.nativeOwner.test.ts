@@ -12,9 +12,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 vi.mock('./rnnoiseInWorkletSource', () => ({ RNNOISE_INLINE_WORKLET_SOURCE: 'registerProcessor("rnnoise-inline-worklet", class {})' }));
 vi.mock('./speexLightWorkletSource', () => ({ SPEEX_LIGHT_WORKLET_SOURCE: 'registerProcessor("speex-light-worklet", class {})' }));
 vi.mock('./workletModuleUrl', () => ({ workletModuleUrl: (name: string) => name, forgetWorkletModuleUrl: () => {} }));
+const FAKE_WASM_MODULE = vi.hoisted(() => ({ fake: 'module' }));
 vi.mock('./clAudioSources', () => ({
     loadClAudioWorkletSource: async () => 'registerProcessor("cl-audio-worklet", class {})',
     loadClAudioWasmBytes: async () => new ArrayBuffer(16),
+    loadClAudioWasmModule: async () => FAKE_WASM_MODULE,
 }));
 vi.mock('./secureLocalStore', () => {
     const mem = new Map<string, string>();

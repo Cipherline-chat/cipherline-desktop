@@ -160,6 +160,15 @@ export const listeningDetail = (l: Pick<Listening, 'artist' | 'album'> & Partial
     return l.album && l.album !== l.artist ? `${l.artist} — ${l.album}` : l.artist;
 };
 
+/**
+ * The short line under a name (status lines, member lists, DM rows): a song shows its ARTIST,
+ * "Listening to Massive Attack"; the song itself is only in the profile (owner, 2026-12-09:
+ * "shows listening to - artist name rather than the song name. then clicking into the profile
+ * shows the song name"). A video keeps its title, "Watching A video".
+ */
+export const activityLine = (l: Pick<Listening, 'kind' | 'track' | 'artist'>): string =>
+    `${ACTIVITY_LABEL[l.kind]} ${l.kind === 'listening' ? l.artist : l.track}`;
+
 /** The tooltip: "Listening to Teardrop — Massive Attack — Mezzanine" / "Watching A video — A channel". */
 export const activityTip = (l: Listening): string => `${ACTIVITY_LABEL[l.kind]} ${l.track} — ${listeningDetail(l)}`;
 

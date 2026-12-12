@@ -14,6 +14,7 @@ import '../src/styles/settings-descent.css';
 import '../src/styles/layout-drift.css';
 import '../src/styles/night-dive.css';
 import '../src/styles/formatting.css';
+import '../src/styles/brand-fonts.css';
 import '../src/styles/theme-light.css';
 import '../src/styles/theme-midnight.css';
 import '../src/styles/role-style.css';

@@ -47,6 +47,8 @@ import { GiftProModal, GiftModalFrame, GiftSuccessPanel } from '../src/component
 import { ClButton } from '../src/components/ClButton';
 import { ControlBar } from '../src/components/call/ControlBar';
 import { JoiningControlBar } from '../src/components/call/JoiningControlBar';
+import { JoiningCallView } from '../src/components/call/JoiningCallView';
+import { CallPingCorner, PingReadout } from '../src/components/call/PingReadout';
 import { CallEncryptionIndicator } from '../src/components/server/CallEncryptionIndicator';
 import { CallProvider } from '../src/contexts/CallContext';
 import { ToastProvider } from '../src/contexts/ToastContext';
@@ -91,6 +93,10 @@ import type { ChannelInfo, CategoryInfo, DividerInfo, ServerInfo } from '../src/
  *               &joining=1 the JoiningControlBar; &enc=mixed the "not encrypted" notice above the bar;
  *               &scroll=bottom scrolls the zone to the end; &legacy=1 the positive control: the console CSS as
  *               it was before the narrow tier.
+ *   dmcall      a DM / group call in Dashboard's pane4 (2026-12-09 ping move): the REAL JoiningCallView tile skeleton
+ *               (pinned to SidebarConference's by joinInPlace.wiring.test.ts) + the REAL CallPingCorner + ControlBar.
+ *               &kind=dm|group|ringing|video|joining, &long=1 long names, &before=1 the old layout (the ping line
+ *               centred above the controls, tile area pt-3), &ping=<ms>.
  * Driven by harness/window-sizes-check.mjs.
  */
 import { applyLanguage } from '../src/i18n/load';
@@ -698,6 +704,76 @@ const InCallScene: React.FC = () => {
     );
 };
 
+
+/** dmcall: see the header. The tile area is JoiningCallView (the same DOM SidebarConference draws for an
+ *  audio-only DM / group call); the connected ping corner is drawn over it the way SidebarConference does. */
+const DmCallScene: React.FC = () => {
+    const kind = q.get('kind') ?? 'dm';
+    const before = q.get('before') === '1';
+    const long = q.get('long') === '1';
+    const ping = Number(q.get('ping') ?? 20);
+    const stats = { pingMs: ping, packetLossPercent: 0, serverUrl: 'wss://rtc.cipherline.chat' };
+    const me = { userId: ME, name: long ? 'Dawson_the_extremely_long_username_of_doom' : 'Dawson', avatarId: null, muted: false, deafened: false };
+    const peers = kind === 'group' || kind === 'video'
+        ? [{ userId: 'u-a', name: long ? 'Maximilian_the_extremely_long_username_42' : 'Shinobi', avatarId: null }, { userId: 'u-b', name: 'Riley', avatarId: null }, { userId: 'u-c', name: 'Sam', avatarId: null }]
+        : kind === 'ringing' ? [] : [{ userId: 'u-a', name: long ? 'Maximilian_the_extremely_long_username_42' : 'Shinobi', avatarId: null }];
+    const ringing = kind === 'ringing' ? { title: long ? 'Maximilian_the_extremely_long_username_42' : 'Shinobi', avatarId: null, userId: 'u-a', isGroup: false } : null;
+    const lp = { isMicrophoneEnabled: true, isCameraEnabled: kind === 'video', isScreenShareEnabled: false };
+    const joining = kind === 'joining';
+    return (
+        <Dash feed={FEED} panelStyle={{ overflowY: 'hidden', position: 'relative', background: 'transparent' }} right={
+            <div className="relative w-full h-full flex flex-col" style={{ overflow: 'hidden' }}>
+                {/* the connected view: the joining view's "—" corner is replaced by the live one (SidebarConference) */}
+                {!joining && <style>{'[data-call-joining-view] > [data-testid="call-ping-corner"]{display:none}'}</style>}
+                {before && <style>{'[data-call-joining-view] > .pt-5{padding-top:12px} [data-testid="call-ping-corner"]{display:none!important}'}</style>}
+                <div data-call-scroll-zone className="flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col isolate bg-cl-deep pb-24">
+                    <div id="call-sidebar-root" className="shrink-0 w-full flex flex-col relative">
+                        {kind === 'video' ? (
+                            /* camera on: a 16:9 tile first, the SidebarConference tile-area classes around it */
+                            <div className="call-no-select w-full flex flex-col relative" data-call-video-mirror>
+                                {!before && <CallPingCorner stats={stats} />}
+                                <div className={`overflow-x-hidden flex flex-col ${before ? 'pt-3' : 'pt-5'} pb-1 px-0 gap-3`} style={{ scrollbarGutter: 'stable both-edges' }}>
+                                    <div data-testid="video-tile" className="relative mx-0 rounded-xl overflow-hidden" style={{ aspectRatio: '16 / 9', background: 'linear-gradient(135deg,#334155,#0f172a)' }}>
+                                        <span className="absolute top-2 right-2 text-[11px] px-2 py-0.5 rounded-full bg-black/55 text-white">{peers[0].name}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        ) : (
+                            <>
+                                <JoiningCallView layout="tiles" token="harness" self={me} peers={peers} ringing={ringing} />
+                                {!joining && !before && <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}><div style={{ pointerEvents: 'auto' }}><CallPingCorner stats={stats} /></div></div>}
+                            </>
+                        )}
+                    </div>
+                    <div className="shrink-0 px-2 py-2"><div className="h-10 rounded-xl border border-white/10 bg-white/[0.03] flex items-center gap-2 px-3 text-cl-muted text-[13px]"><Search className="w-4 h-4" />Search in chat</div></div>
+                </div>
+                <div id="call-controlbar-root" className="absolute bottom-0 left-0 right-0 z-10 px-2 pb-1 pointer-events-none">
+                    {joining ? (
+                        <JoiningControlBar phase="securing" muted={false} deafened={false} canSpeak onToggleMute={noop} onToggleDeafen={noop} onLeave={noop} />
+                    ) : (
+                        <div>
+                            {before && (
+                                /* the 0.1.11 CallServerLine, verbatim */
+                                <div className="flex items-center justify-center gap-1.5 min-w-0 px-3 pb-1" data-testid="call-server-line">
+                                    <PingReadout stats={stats} />
+                                    <span className="truncate text-[10px] text-cl-muted">CL-Central-01 · Central US</span>
+                                </div>
+                            )}
+                            <ControlBar
+                                localParticipant={lp as never} isLocalDeafened={false}
+                                onToggleMic={noop} onToggleDeafen={noop} onToggleCamera={noop} onToggleScreenshare={noop}
+                                onOpenScreenSharePicker={noop} onAdjustScreenShareQuality={noop} onToggleScreenShareAudio={noop}
+                                currentShareResolution="1080p" currentShareFrameRate={30 as never} currentShareAudio={false}
+                                onLeave={noop} showFullscreenButton={kind === 'video'}
+                            />
+                        </div>
+                    )}
+                </div>
+            </div>
+        } />
+    );
+};
+
 /** Fires one real high-five event shortly after mount (and again on window.__hf()). */
 const FireHighFive: React.FC<{ name: string }> = ({ name }) => {
     React.useEffect(() => {
@@ -742,6 +818,7 @@ function Scene() {
         case 'callhover': return <CallHoverScene />;
         case 'callgap': return <CallGapScene />;
         case 'incall': return <CallProvider><InCallScene /></CallProvider>;
+        case 'dmcall': return <CallProvider><DmCallScene /></CallProvider>;
         case 'sysrows': return <Dash feed={<SysRows hover={q.get('hover') === '1'} long={q.get('long') === '1'} />} />;
         case 'broken': return (
             /* The check's positive control: a deliberately broken layout (a fixed-width

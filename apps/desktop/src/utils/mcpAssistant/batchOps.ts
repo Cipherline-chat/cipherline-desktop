@@ -7,7 +7,7 @@
  * Everything is injected (`McpBatchDeps`) so it is unit-tested without a window, axios, WASM or keys.
  */
 import {
-    BLUEPRINT_FEATURES_DESKTOP, TEMPLATES, describeOp, requiredFeatures, summarizeBlueprint, templateAvailability, templateById, validateBlueprint,
+    BLUEPRINT_FEATURES_DESKTOP, BLUEPRINT_FEATURE_TAGS, SECTION_FEATURE, TEMPLATES, describeOp, requiredFeatures, summarizeBlueprint, templateAvailability, templateById, validateBlueprint,
     type BlueprintV1, type Plan, type Resolution,
 } from '@cipherline/shared';
 import type { ApplyResult, BlueprintApi, CreateResult, PlanView } from '../blueprint/blueprintApi';
@@ -178,10 +178,50 @@ const splitComposite = (c: string | null): { api: string | null; rules: string |
     return { api: api === 'none' ? null : api, rules: rules === 'none' ? null : rules, direct: m ? m[1] : null };
 };
 
-interface Built { build: ReturnType<typeof buildBatch>; current: BlueprintV1 | null }
+interface Built { build: ReturnType<typeof buildBatch>; current: BlueprintV1 | null; /** Plain names of the sections taken out because this server cannot run them yet. */ droppedFeatures: string[] }
+
+/** Which blueprint part a top-level section is applied under (a part with none of its sections left has nothing to apply). */
+const SECTION_PART: Record<string, BatchGroup> = { automations: 'automations', role_menus: 'automations', sticky_roles: 'automations', activity: 'automations', welcome: 'welcome', info_cards: 'welcome' };
+const SECTION_NAME: Record<string, string> = { automations: 'automations', role_menus: 'role menus', sticky_roles: 'sticky roles', activity: 'activity counting', welcome: 'the welcome message', info_cards: 'info cards', logs: 'logs' };
+
+/**
+ * A plan that uses a feature this server cannot run yet (for example automations and the welcome message while the API's job runner is off) used to
+ * be refused whole: "Not available here yet", Apply greyed out, nothing the person could tick. Instead the unavailable sections are taken out BEFORE
+ * planning (the same cut in plan and apply, so the fingerprint matches) and the review says plainly what was left out. Nothing is hidden: the
+ * rest is exactly what the person reviews. Fails closed: with no capabilities nothing is cut and the plan reports its own problem.
+ */
+export function withoutUnavailableSections(build: ReturnType<typeof buildBatch>, caps: { live: string[] } | null): { build: ReturnType<typeof buildBatch>; dropped: string[] } {
+    if (!build.bundle || !caps) return { build, dropped: [] };
+    const live = liveDesktop(caps);
+    const known = BLUEPRINT_FEATURE_TAGS as readonly string[];
+    const bundle = { ...build.bundle } as Record<string, unknown> & { meta?: { features?: unknown } };
+    const dropped: string[] = [];
+    for (const [section, tag] of Object.entries(SECTION_FEATURE)) {
+        if (!known.includes(tag) || live.includes(tag) || !(section in SECTION_PART) || bundle[section] === undefined) continue;
+        delete bundle[section];
+        dropped.push(SECTION_NAME[section] ?? section);
+    }
+    const declared = Array.isArray(bundle.meta?.features) ? (bundle.meta!.features as unknown[]) : [];
+    // A declared tag the server cannot run goes too (an unknown tag stays: that is a real "needs a newer Cipherline" error).
+    const keep = declared.filter((t) => typeof t !== 'string' || !known.includes(t) || live.includes(t));
+    if (!dropped.length && keep.length === declared.length) return { build, dropped: [] };
+    if (bundle.meta) bundle.meta = { ...bundle.meta, features: keep } as never;
+    const parts = build.parts.filter((p) => !(p === 'welcome' || p === 'automations') || Object.entries(SECTION_PART).some(([sec, part]) => part === p && bundle[sec] !== undefined));
+    // A red row that belonged to a part that is gone must not stay as something to tick.
+    const gone = new Set<string>(build.parts.filter((p) => !parts.includes(p)));
+    const keepRow = build.dangerousGroups.map((g) => !gone.has(g));
+    return {
+        build: { ...build, bundle: bundle as unknown as BlueprintV1, parts, dangerous: build.dangerous.filter((_, i) => keepRow[i]), dangerousGroups: build.dangerousGroups.filter((_, i) => keepRow[i]) },
+        dropped,
+    };
+}
+
 async function buildFor(api: BlueprintApi, a: BatchArgs): Promise<Built> {
     const current = a.new_server ? null : await api.exportDescribed(String(a.server_id));
-    return { build: buildBatch({ items: a.items, current, template: (id) => templateById(id)?.blueprint ?? null }), current };
+    const raw = buildBatch({ items: a.items, current, template: (id) => templateById(id)?.blueprint ?? null });
+    if (!raw.bundle) return { build: raw, current, droppedFeatures: [] };
+    const cut = withoutUnavailableSections(raw, await api.capabilities());
+    return { build: cut.build, current, droppedFeatures: cut.dropped };
 }
 
 /** The red rows with their group, first occurrence wins, at most 30 (the same cap as before). `dangerous_groups` is parallel to `dangerous`. */
@@ -198,7 +238,7 @@ async function batchPlan(d: McpBatchDeps, raw: Record<string, unknown>): Promise
     if (!a) return { ok: false, status: 400 };
     const api = d.blueprint();
     if (!api) return { ok: false, status: 401 };
-    const { build, current } = await buildFor(api, a);
+    const { build, current, droppedFeatures } = await buildFor(api, a);
     const problems = [...build.problems];
     const dangerous = [...build.dangerous];
     const dangerousGroups: BatchGroup[] = [...build.dangerousGroups];
@@ -217,6 +257,7 @@ async function batchPlan(d: McpBatchDeps, raw: Record<string, unknown>): Promise
         const v = validate(build.bundle, live);
         for (const e of v.errors.slice(0, 20)) problems.push(`${e.path || 'blueprint'}: ${e.message}`);
         warnings = v.warnings.map((w) => w.message).slice(0, 20);
+        if (droppedFeatures.length) warnings.unshift(i18n.t('Left out because this server cannot run them yet: {list}. Everything else is applied. Ask the assistant to add them again once they are available.', { list: droppedFeatures.join(', ') }));
         title = build.bundle.meta?.title ?? title;
         if (v.ok && problems.length === 0) {
             if (a.new_server) {

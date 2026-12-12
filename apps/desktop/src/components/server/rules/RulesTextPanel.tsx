@@ -81,7 +81,7 @@ export function RulesTextPanel({ items, onChange, gate, onGate, reaccept, onReac
                 </div>
 
                 <div className="mr-rows">
-                    <SettingRow label={t('Members accept the rules before chatting')} hint={t('Until they press “I agree” they can read, but not send. The server enforces this.')}>
+                    <SettingRow data-testid="rules-gate" label={t('Members accept the rules before chatting')} hint={t('Until they press “I agree” they can read, but not send. The server enforces this.')}>
                         <ClToggle checked={gate} onChange={onGate} aria-label={t('Members must accept the rules before they can chat')} />
                     </SettingRow>
                     {gate && (

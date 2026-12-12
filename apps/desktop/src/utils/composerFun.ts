@@ -305,13 +305,24 @@ export const RARE_SEND_LINES: readonly string[] = [
     i18n.msg('Gone. Edit still works.'),
 ];
 
+/**
+ * A number in [0, 1) from the Web Crypto generator. Nothing here needs it to be unguessable (it picks a joke line), but
+ * Math.random made CodeQL trace "insecure randomness" from these picks into every password/userId prop in the app
+ * (32 false alerts on the public repo, 2026-12-11), so the app's cosmetic picks use this instead.
+ */
+export function uiRandom(): number {
+    const a = new Uint32Array(1);
+    globalThis.crypto.getRandomValues(a);
+    return a[0] / 0x1_0000_0000;
+}
+
 /** A roll against `chance`. `rand` is injected so tests are not random. */
-export function rollRare(chance: number, rand: () => number = Math.random): boolean {
+export function rollRare(chance: number, rand: () => number = uiRandom): boolean {
     return rand() < chance;
 }
 
 /** A line from `pool`, by `rand`. */
-export function pickLine(pool: readonly string[], rand: () => number = Math.random): string {
+export function pickLine(pool: readonly string[], rand: () => number = uiRandom): string {
     // Pool lines are msg()-marked English: show the picked one in the app language.
     return i18n.tDynamic(pool[Math.min(pool.length - 1, Math.floor(rand() * pool.length))]);
 }

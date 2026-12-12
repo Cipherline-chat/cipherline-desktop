@@ -107,7 +107,16 @@ export function summarizeRingLevel(e: { dN: number; dLit: number; dLitMs: number
     return d;
 }
 
+/** Minimised / in the tray (both hosts disable occlusion tracking, so a merely covered window is not "hidden"). */
+function windowHidden(): boolean {
+    try { return typeof document !== 'undefined' && document.visibilityState === 'hidden'; } catch { return false; }
+}
+
 function tick(): void {
+    // The ring is the only consumer and nobody sees it: skip the 33 Hz read of every participant's 2048-sample buffer
+    // while the window is hidden. The first tick after it is shown re-derives every state (a ring left lit releases
+    // through the normal RELEASE_MS path).
+    if (windowHidden()) return;
     for (const [identity, entry] of entries) {
         entry.analyser.getFloatTimeDomainData(entry.buf);
         let sum = 0;

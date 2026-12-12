@@ -43,6 +43,8 @@ import { declineCallOnServer } from '../utils/callDecline';
 import { setAlonePresenceProbe } from '../utils/aloneLeave';
 import { useAuth } from '../contexts/AuthContext';
 import FriendsPane from './FriendsPane';
+import { DiscoverPane } from './discover/DiscoverPane';
+import { useDiscoveryVisible } from './discover/useDiscoveryVisible';
 import { FriendsActivityPanel } from './FriendsActivityPanel';
 import { useFriendActivityRecorder, useFriendActivityFeed, useNowTick } from '../hooks/useFriendActivity';
 import ChatPane, { messageTextMentionsUser } from './ChatPane';
@@ -174,6 +176,7 @@ import { DeviceStorageSetupModal } from './DeviceStorageSetupModal';
 import { useDeviceStorageSetup } from '../hooks/useDeviceStorageSetup';
 import { TrialBanner } from './billing/TrialBanner';
 import { TrialEndingPrompt } from './billing/TrialEndingPrompt';
+import { AgeDeclarePrompt } from './AgeDeclarePrompt';
 import { ServerStorageBanner } from './server/ServerStorageBanner';
 import type { StorageSettingsTarget } from './server/storageGraceActions';
 import { AnnouncementBanners } from './AnnouncementBanners';
@@ -185,7 +188,7 @@ import { NvidiaVaapiBanner } from './NvidiaVaapiBanner';
 import { VideoEncodeDriverBanner } from './VideoEncodeDriverBanner';
 // “The Descent” full-screen settings (replaced the centered SettingsModal —
 // the old component is kept on disk as a reference/fallback, not rendered).
-import { SettingsScreen } from './settings/SettingsScreen';
+import { SettingsScreen } from './lazyScreens';
 import { OnboardingChecklist } from './OnboardingChecklist';
 import { OnboardingHost } from './onboarding/OnboardingHost';
 import { useOnboardingGate } from './onboarding/useOnboardingGate';
@@ -198,7 +201,7 @@ import { isUserAuthoredContentType } from '../utils/firstWeekNudges';
 import { MascotEmpty } from './MascotEmpty';
 import { ProWelcome } from './ProWelcome';
 import { useSubscription } from '../contexts/SubscriptionContext';
-import { MessageSquare, MessagesSquare, Users, Settings, Search, Server, FolderOpen, Calendar, Plus, PhoneCall, Pin, ChevronDown, Bell, BellOff, BellDot, AtSign, LogOut, User, UserX, UserMinus, CheckCheck, Link as LinkIcon, Trash2, UserPlus, Image as ImageIcon, Gift, Flag, Phone, PhoneOff, PhoneIncoming, AlertTriangle } from 'lucide-react';
+import { MessageSquare, MessagesSquare, Users, Compass, Settings, Search, Server, FolderOpen, Calendar, Plus, PhoneCall, Pin, ChevronDown, Bell, BellOff, BellDot, AtSign, LogOut, User, UserX, UserMinus, CheckCheck, Link as LinkIcon, Trash2, UserPlus, Image as ImageIcon, Gift, Flag, Phone, PhoneOff, PhoneIncoming, AlertTriangle } from 'lucide-react';
 import { HomePanel as HomePanelBase } from './HomePanel';
 import { memoWithStableCallbacks } from '../utils/memoWithStableCallbacks';
 import { moveVisiblePin, pinKey, type PinnedHomeItem } from '../utils/homePins';
@@ -207,7 +210,7 @@ import { isFocusSuspended, stepFocusSuspension } from '../utils/callFocusSuspens
 import { saveAvatarKey } from '../utils/avatarKeyStore';
 import { EncryptedAvatar } from './EncryptedAvatar';
 import { ClButton, ClSearch } from './cl';
-import { CloseChatDialog } from './CloseChatDialog';
+import { CloseChatDialog } from './lazyScreens';
 import { ProfileOpenContext } from '../contexts/ProfileOpenContext';
 import { RolePickerContext } from '../contexts/RolePickerContext';
 import { useRolePickerHost } from './server/roles/useRolePickerHost';
@@ -234,28 +237,28 @@ import { StatusLine } from './StatusLine';
 import cipherlineMark from '../assets/cipherline-mark.svg';
 import { useListeningShare } from '../hooks/useListeningShare';
 import { useClTooltip } from './cl/useClTooltip';
-import { computeTooltipPlacement, type TooltipRect, type TooltipPlacement } from './cl/tooltipPlacement';
-import { CreateGroupModal } from './CreateGroupModal';
-import { StartDMModal } from './StartDMModal';
-import { AddToGroupModal } from './AddToGroupModal';
-import { GroupSettingsModal } from './GroupSettingsModal';
+import { RailHoverTip, railHoverTip } from './rail/RailHoverTip';
+import { CreateGroupModal } from './lazyScreens';
+import { StartDMModal } from './lazyScreens';
+import { AddToGroupModal } from './lazyScreens';
+import { GroupSettingsModal } from './lazyScreens';
 import { AddGroupMembersModal } from './AddGroupMembersModal';
 import { GroupMembersHeading } from './GroupMembersHeading';
 import { HoverPlayRow } from './server/HoverPlayRow';
 import { GroupContextHeader } from './GroupContextHeader';
 import type { AddGroupMembersResult } from './AddGroupMembersPicker';
-import { SoloKickDialog } from './call/SoloKickDialog';
+import { SoloKickDialog } from './lazyScreens';
 import { FloatingHuddleCard } from './call/FloatingHuddleCard';
 import { buildCallIdentityMap, unresolvedCallParticipants } from '../utils/callIdentity';
 import { CallMediaReporterBridge } from './call/CallMediaReporterBridge';
 import { applyCallMediaSeed, callMediaEntriesFromSeed } from '../utils/callMediaPresence';
-import { ProfileModal } from './ProfileModal';
+import { ProfileModal } from './lazyScreens';
 import { ServerChannelList } from './server/ServerChannelList';
 import { ServerIcon } from './server/ServerIcon';
 import { ServerContextPanel } from './server/ServerContextPanel';
 import { DmProfileCard } from './profile/DmProfileCard';
 import type { ProfileFullTab } from './profile/profileCardData';
-import { CreateServerModal } from './server/CreateServerModal';
+import { CreateServerModal } from './lazyScreens';
 import { realBlueprintApi, type CreateResult } from '../utils/blueprint/blueprintApi';
 import { runClientSteps, savePending, type ClientStepsOutcome } from '../utils/blueprint/clientSteps';
 import { deviceClientStepsIo } from '../utils/blueprint/deviceIo';
@@ -284,11 +287,11 @@ import { mentionsToDisplayText } from '../utils/mentionTokens';
 import { useRulesRevision } from '../hooks/useServerRules';
 import { makeServerBlocksExplicit, makeServerForcesBlur } from '../utils/explicitBlur/serverForced';
 import { DiscordImportHost } from './server/discordImport/DiscordImportHost';
-import { CopyFromDiscordModal } from './server/discordImport/CopyFromDiscordModal';
+import { CopyFromDiscordModal } from './lazyScreens';
 import { getDiscordImportApi } from '../utils/discordImport/types';
 import { createDiscordHistoryHost } from '../utils/discordImport/history/host';
-import { ServerSettingsModal } from './server/ServerSettingsModal';
-import { ModerationScreen } from './moderation/ModerationScreen';
+import { ServerSettingsModal } from './lazyScreens';
+import { ModerationScreen } from './lazyScreens';
 import type { ModerationTab } from './moderation/moderationModel';
 import { tapRaidMessage } from './modmode/raidTap';
 import { useModInboxCounts } from './modinbox/useModInboxCounts';
@@ -304,8 +307,8 @@ import { LockdownDialogHost } from './server/lockdown/LockdownDialogHost';
 import { MOD_MODE_OPEN_EVENT, openLiftLockdownDialog, openLockdownDialog, type ModModeOpenDetail } from './server/lockdown/lockdownBus';
 import { RailLockdownMark } from './server/lockdown/RailLockdownMark';
 import { isLockdownActive, useLockdownState } from './server/lockdown/lockdownModStore';
-import { ServerInviteModal } from './server/ServerInviteModal';
-import { InvitePreviewModal } from './server/JoinServerModal';
+import { ServerInviteModal } from './lazyScreens';
+import { InvitePreviewModal } from './lazyScreens';
 import { ServerMemberOptionsModal, computeServerLocalStats, type MemberOptionsTab } from './server/ServerMemberOptionsModal';
 import { ServerPagesHost } from './server/menu/ServerPagesHost';
 import { openServerPage } from './server/menu/serverPages';
@@ -887,7 +890,22 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     const { markSettled, bumpGeneration, ready: appHydrated } = useHydration();
     const toast = useToast();
     useExplicitUnavailableNotice(); // one-time "blur isn't working on this device" (utils/explicitBlur, decision D3)
-    const [activeTab, setActiveTab] = useState<'home' | 'dms' | 'groups' | 'servers' | 'files' | 'calendar' | 'friends'>('home');
+    const [activeTab, setActiveTab] = useState<'home' | 'dms' | 'groups' | 'servers' | 'files' | 'calendar' | 'friends' | 'discover'>('home');
+    // Discover (the rail's compass): a server preview asked for from outside, cipherline://discover/<name>. Nonce so the same link twice reopens it.
+    const [discoverOpen, setDiscoverOpen] = useState<{ slug: string; nonce: number } | null>(null);
+    // Testers only until Discover is public (API decides; this only hides the button).
+    const discoveryVisible = useDiscoveryVisible(token);
+    useEffect(() => {
+        const api = window.electronAPI;
+        const take = (slug: string | null | undefined) => {
+            if (!slug) return;
+            setDiscoverOpen({ slug, nonce: Date.now() });
+            setActiveTab('discover');
+        };
+        void api?.getPendingDeepLinkDiscover?.().then(take).catch(() => {});
+        const off = api?.onDeepLinkDiscover?.((slug) => { take(slug); void api.getPendingDeepLinkDiscover?.().catch(() => {}); });
+        return () => off?.();
+    }, []);
     const [activeChat, setActiveChat] = useState<{ id: string, title?: string, type?: string, other_user_id?: string, avatar_url?: string } | null>(null);
     const activeChatRef = useRef(activeChat);
     useEffect(() => { activeChatRef.current = activeChat; }, [activeChat]);
@@ -2618,6 +2636,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
      *  Driven by the server-icon-click handler in Pane 1. Cleared once an
      *  effect picks the channel. See the effect below for semantics. */
     const [pendingChannelSelect, setPendingChannelSelect] = useState<string | null>(null);
+    /** Set every render to the latest openServerLandingNow (defined after handleSelectChannel); lets earlier handlers call it. */
+    const openServerLandingNowRef = useRef<(serverId: string) => boolean>(() => false);
     /** DM/Group type we want to auto-open a conversation for once one is
      *  available. Driven by the DMs/Groups rail-icon click handlers. The
      *  DM/Group case for the same problem pendingChannelSelect solves above:
@@ -3219,47 +3239,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     /** The server the user has chosen to leave; drives a confirm dialog. */
     const [leaveServerTarget, setLeaveServerTarget] = useState<ServerInfo | null>(null);
 
-    /** Fixed-position tooltip shown when hovering a server icon in the nav rail.
-     *  `anchor` is the hovered icon's getBoundingClientRect() (viewport
-     *  coordinates); actual on-screen placement is resolved by
-     *  computeTooltipPlacement below once the tooltip node is measured, so a
-     *  long name near the bottom (or either horizontal edge) of the rail
-     *  clamps inside the viewport instead of running off-screen. Kept as a
-     *  plain fixed-position node (not migrated to useClTooltip) because this
-     *  is one hook instance shared across every rail item via mouse-driven
-     *  state, not a per-item hover primitive — migrating would mean calling
-     *  useClTooltip inside the rail's .map(), which breaks the rules of
-     *  hooks (see DmAvatarBadge's comment for the same tradeoff done the
-     *  other way, where a component-per-row split was cheap). */
-    const [railTooltip, setRailTooltip] = useState<{
-        name: string;
-        anchor: TooltipRect;
-        muted: boolean;
-        /** Who is in a call in this server, already capped for display, or null
-         *  when nothing visible is happening. Captured at hover time from
-         *  serverCallPresence — see the badge for why an invisible call yields
-         *  nothing here rather than an empty roster. */
-        call: { names: string[]; overflow: number; total: number } | null;
-    } | null>(null);
-    const [railTooltipPlacement, setRailTooltipPlacement] = useState<TooltipPlacement | null>(null);
-    // Callback ref rather than a measure-in-effect: it fires synchronously at
-    // mount/commit time (React re-attaches it whenever `railTooltip` changes,
-    // since that's this callback's useCallback dependency), which is enough
-    // to place the tooltip before the next paint without an extra render
-    // pass — and sidesteps the "don't setState synchronously in an effect"
-    // lint rule that a `useLayoutEffect` doing the same measurement here
-    // would trip.
-    const railTooltipRef = useCallback((node: HTMLDivElement | null) => {
-        if (!node || !railTooltip) { setRailTooltipPlacement(null); return; }
-        const t = node.getBoundingClientRect();
-        setRailTooltipPlacement(computeTooltipPlacement(
-            railTooltip.anchor,
-            { width: t.width, height: t.height },
-            { width: window.innerWidth, height: window.innerHeight },
-            { preferred: 'right' },
-        ));
-    }, [railTooltip]);
-
+    /** The rail's hover tooltip lives in rail/RailHoverTip.tsx (its own store + component): a hover is two state changes (show, then
+     *  place), and as Dashboard state each one re-rendered the whole dashboard (~240 components). */
     // Group members for right-hand panel
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt
     const [groupMembers, setGroupMembers] = useState<any[]>([]);
@@ -5305,7 +5286,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
         setActiveTab('servers');
         setActiveServerView({ serverId: srv.server_id, serverName: srv.name });
         loadChannels(srv.server_id);
-        setPendingChannelSelect(srv.server_id);
+        if (!openServerLandingNowRef.current(srv.server_id)) setPendingChannelSelect(srv.server_id);
         void requestMissingChannelKeys(srv.server_id);
         closeRailFolder();
     };
@@ -5332,7 +5313,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     /** Right-click on a server — on the rail or inside a folder popover. */
     const openServerRailMenu = (e: React.MouseEvent, srv: ServerInfo) => {
         e.preventDefault();
-        setRailTooltip(null);
+        railHoverTip.set(null);
         if (!myPermissions[srv.server_id]) loadMyPermissions(srv.server_id);
         const srvMode: NotifMode = serverNotifPrefs[srv.server_id] ?? (srv.default_notification_level ?? 'all');
         const isOwner = srv.owner_user_id === userId;
@@ -5473,7 +5454,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     /** Right-click on a folder tile. */
     const openFolderRailMenu = (e: React.MouseEvent, folderId: string) => {
         e.preventDefault();
-        setRailTooltip(null);
+        railHoverTip.set(null);
         // The colour rows are toggles, which keep the menu open after a pick, so the menu
         // must be re-rendered with the new tick (updateItems) - otherwise "Default" stays
         // ticked whatever you choose. `colorNow` is passed in because this closure's
@@ -10699,6 +10680,36 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
     useEffect(() => {
         if (pendingChannelSelect) serverOpenArmedRef.current = { serverId: pendingChannelSelect, at: performance.now() };
     }, [pendingChannelSelect]);
+    /** The channel opening `serverId` fresh lands on: the remembered text channel, else the first text channel by position, else the first
+     *  channel of any kind. Null while the list is unknown/empty. */
+    const landingChannelFor = useCallback((serverId: string): ChannelInfo | null => {
+        const list = serverChannels[serverId];
+        if (!list || list.length === 0 || !userId) return null;
+        let lastMap: Record<string, string> = {};
+        try { lastMap = JSON.parse(secureLocalStore.getItem(`cipherline_last_channel_${userId}`) || '{}'); } catch { /* malformed or missing JSON is treated as absent */ }
+        const remembered = lastMap[serverId];
+        return (remembered && list.find(c => c.channel_id === remembered && c.kind === 'text')) ||
+            [...list].filter(c => c.kind === 'text').sort((a, b) => a.position - b.position)[0] ||
+            list[0] || null;
+    }, [serverChannels, userId]);
+    /** Open a server's landing channel in the SAME event as the click when its channel list is already in state (the common case: the list
+     *  is preloaded and cached), instead of arming pendingChannelSelect and waiting for the effect below to select a render later. That
+     *  round trip cost one extra Dashboard + rail + chat commit per click. Returns false when the list is not known yet; the caller then
+     *  arms pendingChannelSelect, which picks the channel as soon as the list arrives. */
+    const openServerLandingNow = useCallback((serverId: string): boolean => {
+        if (!userId) return false;
+        const list = serverChannels[serverId];
+        if (!list || list.length === 0) return false;
+        serverOpenArmedRef.current = { serverId, at: performance.now() };
+        // Already viewing a channel in this server: re-clicking the icon must not bounce the user off it.
+        if (activeChannel && activeChannel.server_id === serverId) return true;
+        const target = landingChannelFor(serverId);
+        if (!target) return false;
+        markLandingAuto(target.channel_id);
+        void handleSelectChannel(target);
+        return true;
+    }, [userId, serverChannels, activeChannel, landingChannelFor, markLandingAuto, handleSelectChannel]);
+    openServerLandingNowRef.current = openServerLandingNow;
     useEffect(() => {
         if (!pendingChannelSelect || !userId) return;
         const list = serverChannels[pendingChannelSelect];
@@ -10708,16 +10719,10 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
             setPendingChannelSelect(null);
             return;
         }
-        let lastMap: Record<string, string> = {};
-        try { lastMap = JSON.parse(secureLocalStore.getItem(`cipherline_last_channel_${userId}`) || '{}'); } catch { /* malformed or missing JSON is treated as absent */ }
-        const remembered = lastMap[pendingChannelSelect];
-        const target =
-            (remembered && list.find(c => c.channel_id === remembered && c.kind === 'text')) ||
-            [...list].filter(c => c.kind === 'text').sort((a, b) => a.position - b.position)[0] ||
-            list[0];
+        const target = landingChannelFor(pendingChannelSelect);
         if (target) { markLandingAuto(target.channel_id); handleSelectChannel(target); }
         setPendingChannelSelect(null);
-    }, [pendingChannelSelect, serverChannels, userId, activeChannel, handleSelectChannel]);
+    }, [pendingChannelSelect, serverChannels, userId, activeChannel, handleSelectChannel, landingChannelFor, markLandingAuto]);
 
     // Lost access to the channel on screen (a role was removed, the channel was deleted or moved out of view): leave it and land where
     // opening the server fresh lands (the pendingChannelSelect pick above), so no stale history or composer stays in the middle pane.
@@ -16208,7 +16213,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 #call-focus-root, so both must collapse a focused stream back
                 into the context panel and restore it on the way out. */}
             <CallFocusSuppressor
-                suppressFocus={activeTab === 'friends' || activeTab === 'home'}
+                suppressFocus={activeTab === 'friends' || activeTab === 'home' || activeTab === 'discover'}
                 callActive={callPaneActive}
             />
             {/* ── Titlebar ── */}
@@ -16277,7 +16282,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 <RailTrack
                     scroll
                     scrollRef={railScrollRef}
-                    onScroll={() => { setRailTooltip(null); setShowAddServerMenu(false); }}
+                    onScroll={() => { railHoverTip.set(null); setShowAddServerMenu(false); }}
                     // Red-badged tiles (same rule the badges draw by); any scrolled
                     // out of the box raise the edge arrows (rail/RailPingArrows).
                     pingKeys={pingedRailKeys({
@@ -16358,21 +16363,21 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                 ) : null;
                                             }}
                                             onToggle={() => {
-                                                setRailTooltip(null);
+                                                railHoverTip.set(null);
                                                 setOpenRailFolder(isOpen ? null : { id: folder.id, rename: false });
                                             }}
                                             onContextMenu={(e) => openFolderRailMenu(e, folder.id)}
                                             onKeyDown={(e) => onRailTileKeyDown(e, fKey, `folder ${folder.name}`)}
                                             onHover={(r) => {
                                                 if (isOpen) return;
-                                                setRailTooltip({
+                                                railHoverTip.set({
                                                     name: i18n.t('{folderName} · {count} servers', { folderName: folder.name, count: folder.serverIds.length }),
                                                     anchor: { left: r.left, top: r.top, width: r.width, height: r.height },
                                                     muted: false,
                                                     call: null,
                                                 });
                                             }}
-                                            onLeave={() => setRailTooltip(null)}
+                                            onLeave={() => railHoverTip.set(null)}
                                         />
                                     </SortableServerTile>
                                 );
@@ -16417,7 +16422,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                             const roster = srvCall
                                                 ? summarizeCallRoster(srvCall.userIds, 5)
                                                 : null;
-                                            setRailTooltip({
+                                            railHoverTip.set({
                                                 name: srv.name,
                                                 anchor: { left: r.left, top: r.top, width: r.width, height: r.height },
                                                 muted: isMuted,
@@ -16430,7 +16435,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                     : null,
                                             });
                                         }}
-                                        onMouseLeave={() => setRailTooltip(null)}
+                                        onMouseLeave={() => railHoverTip.set(null)}
                                         onContextMenu={(e) => openServerRailMenu(e, srv)}
                                     >
                                         <button
@@ -16681,7 +16686,15 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
 
                 {/* Bottom track — Friends + Settings. Settings opens a modal, so
                     its tile lights only while that modal is open. */}
-                <RailTrack activeIndex={activeTab === 'friends' ? 0 : settingsOpen ? 1 : -1}>
+                <RailTrack activeIndex={activeTab === 'discover' && discoveryVisible ? 0 : activeTab === 'friends' ? (discoveryVisible ? 1 : 0) : settingsOpen ? (discoveryVisible ? 2 : 1) : -1}>
+                    {discoveryVisible && (
+                        <RailTile
+                            icon={<Compass size={19} />}
+                            title={i18n.t('Discover servers')}
+                            active={activeTab === 'discover'}
+                            onClick={() => setActiveTab('discover')}
+                        />
+                    )}
                     <RailTile
                         icon={<Users size={19} />}
                         title={i18n.t('Friends')}
@@ -16857,6 +16870,21 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                     .finally(() => setWithdrawingWait(false));
                             }} />
                     </div>
+                ) : activeTab === 'discover' ? (
+                    <div className="view-enter app-pane-solo" style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, height: '100%', overflow: 'hidden' }}>
+                        <DiscoverPane
+                            token={token}
+                            memberServerIds={new Set(servers.map(s => s.server_id))}
+                            openSlug={discoverOpen}
+                            onJoinCode={code => setDeepLinkInviteCode(code)}
+                            onOpenServer={(serverId, serverName) => {
+                                setActiveTab('servers');
+                                setActiveServerView({ serverId, serverName });
+                                loadChannels(serverId);
+                                setPendingChannelSelect(serverId);
+                            }}
+                        />
+                    </div>
                 ) : activeTab === 'friends' ? (
                     <>
                     {/* Friends: full-width friends pane */}
@@ -16917,7 +16945,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                 setActiveTab('servers');
                                 setActiveServerView({ serverId, serverName: srv?.name ?? 'Server' });
                                 loadChannels(serverId);
-                                setPendingChannelSelect(serverId);
+                                if (!openServerLandingNowRef.current(serverId)) setPendingChannelSelect(serverId);
                                 void requestMissingChannelKeys(serverId);
                             }}
                             onOpenChannel={(channel) => {
@@ -17625,6 +17653,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                                                 key={activeChannel.channel_id}
                                                 channelName={activeChannel.name}
                                                 onConfirm={() => confirmAgeGate(activeChannel)}
+                                                underAge={user?.age_status === 'minor'}
                                                 onBack={() => {
                                                     const sibling = (serverChannels[activeChannel.server_id] ?? []).find(c => c.kind === 'text' && c.channel_id !== activeChannel.channel_id && !isChannelAgeGated(c));
                                                     if (sibling) void handleSelectChannel(sibling as ChannelInfo);
@@ -17884,6 +17913,8 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
                 while a call is live, starting or ringing, and while onboarding or the
                 Pro celebration owns the screen. */}
             <TrialEndingPrompt blocked={callPaneActive || !!globalIncomingCall || onboarding.active || showProWelcome || spotlightBusy} />
+            {/* Under-18 flag: the one-time date-of-birth question for accounts made before it (age_status 'unknown'). */}
+            <AgeDeclarePrompt blocked={callPaneActive || !!globalIncomingCall || onboarding.active || showProWelcome || spotlightBusy || screenLock.isLocked} />
             {/* Referral welcome banner — shown once when the new user enters the dashboard
                 having signed up with a valid referral code. */}
             <AnimatePresence>
@@ -18590,52 +18621,7 @@ const Dashboard: React.FC<DashboardProps> = ({ initialDeepLinkInviteCode, deepLi
             )}
             {groupMemberMenu.menu}
 
-            {/* Server rail hover tooltip — fixed-position to escape overflow clipping.
-                Two-pass measure/place like useClTooltip: rendered hidden at the
-                anchor's own position first so railTooltipRef has something to
-                measure, then re-positioned via computeTooltipPlacement (which
-                flips off the left rail edge and clamps vertically — the fix for
-                a long name near the top/bottom of the rail running off-screen). */}
-            {railTooltip && (
-                <div
-                    ref={railTooltipRef}
-                    className="fixed z-[9999] pointer-events-none w-max px-3 py-1.5 bg-cl-raise border border-white/[0.08] rounded-xl text-xs text-white/80 font-medium shadow-xl"
-                    style={{
-                        left: railTooltipPlacement ? railTooltipPlacement.left : railTooltip.anchor.left,
-                        top: railTooltipPlacement ? railTooltipPlacement.top : railTooltip.anchor.top,
-                        visibility: railTooltipPlacement ? 'visible' : 'hidden',
-                        maxWidth: 220,
-                    }}
-                >
-                    {/* Long server names wrap inside the bubble (maxWidth above) instead of
-                        running past it; w-max keeps short names on one line. */}
-                    <div className="whitespace-normal [overflow-wrap:anywhere] [text-wrap:balance]">
-                        {railTooltip.name}
-                        {railTooltip.muted && <span className="ml-1.5 text-[10px] text-white/35">{i18n.t('(muted)')}</span>}
-                    </div>
-                    {/* Live-call roster. Measured in the same pass as the name
-                        (railTooltipRef runs on the committed node), so
-                        computeTooltipPlacement flips/clamps against the FULL
-                        height — a tall roster near the bottom of the rail can't
-                        run off-screen. */}
-                    {railTooltip.call && (
-                        <div className="mt-1.5 pt-1.5 border-t border-white/[0.08]">
-                            <div className="flex items-center gap-1.5 text-[10px] text-cl-lume-text">
-                                <Volume2 size={11} strokeWidth={2.5} aria-hidden />
-                                <span>{i18n.t('{total} in call', { total: railTooltip.call.total })}</span>
-                            </div>
-                            <ul className="mt-1 space-y-0.5">
-                                {railTooltip.call.names.map((n, i) => (
-                                    <li key={i} className="text-[11px] text-white/65 truncate">{n}</li>
-                                ))}
-                                {railTooltip.call.overflow > 0 && (
-                                    <li className="text-[11px] text-white/35">{i18n.t('+{overflow} more', { overflow: railTooltip.call.overflow })}</li>
-                                )}
-                            </ul>
-                        </div>
-                    )}
-                </div>
-            )}
+            <RailHoverTip />
 
             {/* Leave-current-call-to-join-server-call popup — same style as the
                 DM call-conflict card in ChatPane: small, anchored near the click. */}

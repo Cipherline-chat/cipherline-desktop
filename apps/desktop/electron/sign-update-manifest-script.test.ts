@@ -188,8 +188,14 @@ describe('release workflows sign every manifest they publish', () => {
         for (const suffix of ['', '-mac', '-linux']) {
             expect(wf).toContain(`sign-update-manifest.mjs sign --channel "$CHANNEL" --manifest "apps/desktop/release/\${CHANNEL}${suffix}.yml"`);
         }
-        expect(wf.match(/apps\/desktop\/release\/\$MANIFEST\.sig \\\n\s+apps\/desktop\/release\/\$MANIFEST; do/g)).toHaveLength(3);
-        expect(wf.match(/rm --force "cipherline\/cipherline-updates\/\$MANIFEST\.sig"/g)).toHaveLength(3);
+        expect(wf.match(/apps\/desktop\/release\/\$MANIFEST\.sig \\\n\s+apps\/desktop\/release\/\$MANIFEST; do/g)).toHaveLength(2);
+        expect(wf.match(/rm --force "cipherline\/cipherline-updates\/\$MANIFEST\.sig"/g)).toHaveLength(2);
+        // Windows also publishes <channel>-next.yml (the move-to-Next feed), signed, .sig first, stale .sig dropped.
+        expect(wf).toContain('sign-update-manifest.mjs sign --channel "$CHANNEL" --manifest "apps/desktop/release/$NEXT_MANIFEST"');
+        expect(wf).toMatch(/apps\/desktop\/release\/\$MANIFEST\.sig \\\n\s+apps\/desktop\/release\/\$MANIFEST \\\n\s+apps\/desktop\/release\/\$NEXT_MANIFEST\.sig \\\n\s+apps\/desktop\/release\/\$NEXT_MANIFEST; do/);
+        expect(wf).toContain('rm --force "cipherline/cipherline-updates/$m.sig"');
+        // …and never takes it back from Cipherline Next once the move has started.
+        expect(wf).toContain("grep -q 'cipherline-next-'");
         expect(wf).toMatch(/^env:\n {2}UPDATE_MANIFEST_SIG_STAGING_GRACE: '(true|false)'/m);
         expect(wf).toMatch(/export UPDATE_MANIFEST_SIGNING_KEY="\$KEY_STABLE"\n\s+export MANIFEST_SIG_REQUIRED=true/);
     });

@@ -4,9 +4,10 @@ import * as path from 'path'
 import * as fs from 'fs'
 import { execFileSync } from 'child_process'
 import { fileURLToPath } from 'url'
-import { escapeNonAsciiJs } from './src/utils/asciiJsSource'
+import { escapeNonAsciiJs, escapeRegexLiterals } from './src/utils/asciiJsSource'
 import { whatsNewPlugin } from './vite-plugin-whats-new'
 import { tfjsWasmPlugin } from './vite-plugin-tfjs-wasm'
+import { rnnoiseWorkletPlugin } from './vite-plugin-rnnoise-worklet'
 import { fillBootHtml } from './src/theme/bootHtml'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -16,6 +17,16 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 // the single source of truth in package.json means `npm version patch` is
 // enough to bump both the installer name and the header — no code edits.
 const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf8'))
+
+// Cipherline Next builds this same renderer but has its own release version (the
+// phones', apps/desktop-host/VERSION). Its CI sets CL_APP_VERSION so the screens show,
+// and the API receives, Next's version rather than Electron's. Unset = Electron = pkg.
+const appVersion = (() => {
+  const v = process.env.CL_APP_VERSION?.trim()
+  if (!v) return pkg.version as string
+  if (!/^\d+\.\d+\.\d+$/.test(v)) throw new Error(`CL_APP_VERSION must be MAJOR.MINOR.PATCH, got "${v}"`)
+  return v
+})()
 
 // ── Which source tree is this build actually running? ───────────────────────
 // This repo runs many concurrent sessions, each in its own git worktree, but
@@ -76,11 +87,16 @@ function asciiWorkletSources(): Plugin {
     },
     // esbuild's ascii charset cannot escape inside a regex literal, so a
     // non-Latin-1 character there (an en dash in a character class, say)
-    // still makes Blink hold that whole chunk two bytes per character. Say so
-    // at build time; the fix is a `\uXXXX` escape in the source.
+    // still makes Blink hold that whole chunk two bytes per character. By
+    // 2026-12-10 eleven such regexes had crept back in and the 5.9 MB entry
+    // chunk was held at 11.8 MB (renderer heap snapshot, next-ram-diet), so
+    // the regex literals are now escaped here instead of asking every author
+    // to remember: `\uXXXX` is the same code unit inside a regex, in every
+    // mode (escapeNonAsciiJs). Anything still not Latin-1 is reported.
     generateBundle(_options, bundle) {
       for (const chunk of Object.values(bundle)) {
         if (chunk.type !== 'chunk') continue
+        if (/[\u0100-\uffff]/.test(chunk.code)) chunk.code = escapeRegexLiterals(chunk.code, this.parse(chunk.code))
         const at = chunk.code.search(/[\u0100-\uffff]/)
         if (at !== -1) {
           this.warn(`${chunk.fileName} is not Latin-1 (held 2 bytes/char by the renderer): ...${chunk.code.slice(Math.max(0, at - 40), at + 10)}...`)
@@ -103,7 +119,7 @@ function themeBootHtml(): Plugin {
 // https://vite.dev/config/
 export default defineConfig({
   // tfjsWasmPlugin: the blur's .wasm binaries come from the installed package, not from committed copies.
-  plugins: [themeBootHtml(), asciiWorkletSources(), whatsNewPlugin(), tfjsWasmPlugin({ fromDir: __dirname }), react()],
+  plugins: [themeBootHtml(), asciiWorkletSources(), whatsNewPlugin(), tfjsWasmPlugin({ fromDir: __dirname }), rnnoiseWorkletPlugin({ fromDir: __dirname }), react()],
   // Emit pure-ASCII JavaScript (esbuild's own default; Vite overrides it to
   // utf8). Blink keeps every loaded script's source text alive for lazy
   // compilation, and stores it two bytes per character as soon as it contains
@@ -137,7 +153,7 @@ export default defineConfig({
   },
   define: {
     // Exposed to the renderer as `import.meta.env.VITE_APP_VERSION`.
-    'import.meta.env.VITE_APP_VERSION': JSON.stringify(pkg.version),
+    'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion),
     // …and the commit it was built from, as `VITE_BUILD_COMMIT`. See
     // gitDescribe() above for why this exists.
     'import.meta.env.VITE_BUILD_COMMIT': JSON.stringify(gitCommit),

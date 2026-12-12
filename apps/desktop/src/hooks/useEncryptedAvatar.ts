@@ -7,6 +7,8 @@ import { loadAvatarKey, saveAvatarKey, deleteAvatarKey } from '../utils/avatarKe
 import { useHydrationGeneration } from '../contexts/HydrationContext';
 import { getAvatarBlob, putAvatarBlob, deleteAvatarBlob, type AvatarBlobKind } from '../utils/attachmentCache';
 import { primeStill } from '../utils/animatedImage';
+import { registerSessionMediaCleaner } from '../utils/sessionMedia';
+import { downscaleStill, targetEdgeForDpr } from '../utils/downscaleImage';
 import { PrioritySemaphore, TokenBucket } from '../utils/avatarWarmQueue';
 
 // ── Session-level memory cache ─────────────────────────────────────────────
@@ -35,14 +37,36 @@ export const avatarUrlMime = (url: string | null | undefined): string | null => 
  * first render of every view already has its still (no flash of the animation,
  * no extra download or decrypt: it is the blob already in hand).
  */
-const cacheAvatarUrl = async (id: string, blob: Blob): Promise<string> => {
-    const url = URL.createObjectURL(blob);
-    avatarMimeByUrl.set(url, blob.type);
-    await primeStill(url, blob);
+const cacheAvatarUrl = async (id: string, blob: Blob, kind?: AvatarBlobKind): Promise<string> => {
+    // Avatars and icons are drawn at <=124 CSS px but stored at up to 512 px;
+    // the browser decodes (and keeps decoded) the whole bitmap per distinct
+    // image. Keep a display-size copy in memory instead. The ORIGINAL stays in
+    // the encrypted IndexedDB cache for the full-size views (`useFullAvatar`).
+    // Banners are shown wide and are not touched; animated images and anything
+    // that fails are returned unchanged (utils/downscaleImage).
+    const shown = kind
+        ? blob
+        : await downscaleStill(blob, targetEdgeForDpr(typeof window !== 'undefined' ? window.devicePixelRatio : 1));
+    const url = URL.createObjectURL(shown);
+    avatarMimeByUrl.set(url, shown.type);
+    await primeStill(url, shown);
     avatarMemoryCache.set(id, url);
-    avatarBytes.set(id, blob.size);
+    avatarBytes.set(id, shown.size);
     return url;
 };
+/**
+ * Drop every decrypted avatar from memory and REVOKE its object URL. Called (via `registerSessionMediaCleaner`) when
+ * a session ends (utils/sessionMedia): a signed-out account's pictures must not
+ * stay readable in the renderer, and every URL minted here was otherwise never
+ * revoked. Mounted avatars lose their picture, as with the other session caches.
+ */
+export function clearAvatarMemoryCache(): void {
+    for (const url of avatarMemoryCache.values()) { try { URL.revokeObjectURL(url); } catch { /* already gone */ } }
+    avatarMemoryCache.clear();
+    avatarBytes.clear();
+    avatarMimeByUrl.clear();
+}
+registerSessionMediaCleaner(clearAvatarMemoryCache);
 /** Session avatar cache footprint, for the Performance log. */
 export function avatarCacheStats(): { entries: number; bytes: number } {
     let bytes = 0;
@@ -177,7 +201,7 @@ export async function loadAvatarToCache(
     try {
         const cachedBlob = await getAvatarBlob(attachmentId);
         if (cachedBlob) {
-            return await cacheAvatarUrl(attachmentId, cachedBlob);
+            return await cacheAvatarUrl(attachmentId, cachedBlob, opts?.kind);
         }
     } catch {
         // IDB unavailable or corrupt entry — fall through to network.
@@ -245,7 +269,7 @@ export async function loadAvatarToCache(
         putAvatarBlob(attachmentId, decryptedBlob, opts?.kind ? { kind: opts.kind } : undefined).catch(e =>
             console.warn('[useEncryptedAvatar] IndexedDB persist failed', e),
         );
-        return await cacheAvatarUrl(attachmentId, decryptedBlob);
+        return await cacheAvatarUrl(attachmentId, decryptedBlob, opts?.kind);
     } catch {
         // A stale or corrupt LOCALLY cached key fails decrypt every time, and
         // every retry used to reuse it - a permanent blank. Purge it and go
@@ -322,16 +346,40 @@ export async function preloadAvatar(
     if (background) {
         const queued = backgroundInFlight.get(attachmentId);
         if (queued) { await queued; return; }
-        const started = preloadSemaphore
-            .run(true, async () => {
+        // The rate-budget wait happens with NO slot held. It used to run inside
+        // the slot (as loadAvatarToCache's `beforeNetwork`), so once the burst
+        // was spent all six shared slots sat parked on the 1.6 s refill, and a
+        // foreground preload of an avatar on screen queued behind them: after a
+        // cold start a whole channel's pictures appeared about one every few
+        // seconds (owner report 2026-12-11). Now a background warm holds a slot
+        // only to read IndexedDB and, later, to do the real network load.
+        const started = (async (): Promise<string | null> => {
+            // 1. Free tier first: IndexedDB. Never paced, never spends requests.
+            const cached = await preloadSemaphore.run(true, async () => {
                 // A foreground load may have landed this while we waited for a
                 // slot; re-check rather than spend the requests again.
+                if (avatarMemoryCache.has(attachmentId)) return true;
+                try {
+                    const blob = await getAvatarBlob(attachmentId);
+                    if (blob) { await cacheAvatarUrl(attachmentId, blob); return true; }
+                } catch { /* IDB unavailable or corrupt entry: go to the network */ }
+                return false;
+            });
+            if (cached) return null;
+
+            // 2. Wait for the rate budget holding nothing.
+            await claimWarmNetworkBudget();
+
+            // 3. Foreground may have started or finished it meanwhile.
+            if (avatarMemoryCache.has(attachmentId)) return null;
+            const fg = inFlightRequests.get(attachmentId);
+            if (fg) return fg;
+
+            return preloadSemaphore.run(true, async () => {
                 if (avatarMemoryCache.has(attachmentId)) return null;
-                return loadAvatarToCache(attachmentId, token, undefined, {
-                    beforeNetwork: claimWarmNetworkBudget,
-                    kind: opts?.kind,
-                });
-            })
+                return loadAvatarToCache(attachmentId, token, undefined, { kind: opts?.kind });
+            });
+        })()
             .catch(() => null)
             .finally(() => { backgroundInFlight.delete(attachmentId); });
         backgroundInFlight.set(attachmentId, started);
@@ -582,4 +630,34 @@ export function useEncryptedAvatar(
     // that was already decrypted in memory.
     const memHit = attachmentId && token ? avatarMemoryCache.get(attachmentId) : undefined;
     return memHit ?? avatarUrl;
+}
+
+/**
+ * The ORIGINAL-size picture of an avatar, for the views that show it large
+ * (the profile lightbox). The shared cache holds a display-size copy, so this
+ * reads the full image back from the encrypted IndexedDB cache on demand into
+ * its own object URL, revoked when `enabled` goes false or the view unmounts.
+ * Falls back to the cached URL when there is no stored original (or it IS the
+ * original: animated and already-small images are never downscaled).
+ */
+export function useFullAvatar(attachmentId: string | null | undefined, enabled: boolean): string | null {
+    const cached = attachmentId ? (avatarMemoryCache.get(attachmentId) ?? null) : null;
+    const [full, setFull] = useState<{ id: string; url: string } | null>(null);
+    useEffect(() => {
+        if (!enabled || !attachmentId) return;
+        let live = true;
+        let made: string | null = null;
+        getAvatarBlob(attachmentId).then(blob => {
+            if (!blob) return;
+            if (!live) return;
+            made = URL.createObjectURL(blob);
+            setFull({ id: attachmentId, url: made });
+        }).catch(() => {});
+        return () => {
+            live = false;
+            if (made) { try { URL.revokeObjectURL(made); } catch { /* gone */ } }
+            setFull(null);
+        };
+    }, [attachmentId, enabled]);
+    return enabled && full && full.id === attachmentId ? full.url : cached;
 }

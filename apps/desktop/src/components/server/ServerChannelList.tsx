@@ -1456,6 +1456,7 @@ export const ServerChannelList: React.FC<Props> = ({
                             keyB64={server.banner_key_b64}
                             nonceB64={server.banner_nonce_b64}
                             token={token}
+                            banner
                             className="w-full h-full object-cover"
                             animate
                         />

@@ -33,6 +33,7 @@ import { useStreamStatsHudEnabled } from '../../utils/streamDiagnosticsPrefs';
 import { useVideoZoomPan } from '../../hooks/useVideoZoomPan';
 import { acquireSpeakingAnalyser, releaseSpeakingAnalyser } from '../../utils/speakingAnalyser';
 import { retainRemoteVideo } from '../../utils/remoteVideoDemand';
+import { useDocumentHidden } from '../../hooks/useDocumentHidden';
 import {
     claimRemoteQuality, prewarmRemoteQuality, pickTileLayer, pickShareLayer, displayedPixels, normaliseLayers, msSinceUpgrade,
     DATASAVER_SHARE_FPS, type QualityClaim, type TileRole,
@@ -705,11 +706,14 @@ export const VideoTile = ({
         io.observe(el);
         return () => io.disconnect();
     }, []);
+    // A minimised / tray-hidden window shows nothing: same pause (after the same grace) and the same instant resume
+    // with a keyframe on restore. Audio is a separate subscription and is untouched.
+    const windowHidden = useDocumentHidden();
     const demandPub = p.getTrackPublication(source);
     React.useEffect(() => {
-        if (!onScreen || !(demandPub instanceof RemoteTrackPublication)) return;
+        if (!onScreen || windowHidden || !(demandPub instanceof RemoteTrackPublication)) return;
         return retainRemoteVideo(demandPub);
-    }, [onScreen, demandPub]);
+    }, [onScreen, windowHidden, demandPub]);
 
     // Attach video track — capture element before cleanup so detach targets only this element.
     // Without capturing, videoRef.current is null when the effect cleans up (React nullifies

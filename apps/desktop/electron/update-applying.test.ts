@@ -141,7 +141,8 @@ describe('applying-update page', () => {
         expect(html).not.toMatch(/fonts\.googleapis|fonts\.gstatic|@font-face|url\(/);
         expect(html).toContain("'Fredoka'");
         expect(html).not.toMatch(/color-scheme\s*:/);
-        expect(installerSplashHtml('1.0.25', true)).toContain('fonts.googleapis.com'); // positive control for the matcher
+        expect(installerSplashHtml('1.0.25', true)).toContain('@font-face'); // positive control for the matcher (the installer embeds its fonts)
+        expect(installerSplashHtml('1.0.25', true)).not.toMatch(/fonts\.googleapis|fonts\.gstatic|https?:\/\//);
     });
 
     it('status lines rotate in CSS only: one step each, the last one stays', () => {
@@ -201,12 +202,13 @@ describe('applyingUpdateWindowPlan', () => {
 describe('splash-style.ts extraction left the installer page byte-identical', () => {
     // sha256 of installerSplashHtml() output, recorded on origin/staging e2f82b16 BEFORE the styles
     // moved into splash-style.ts. If you change the installer on purpose, re-record these.
+    // Re-recorded 2026-12-11: the Google Fonts @import became embedded @font-face data URIs (installer-splash-fonts.ts), nothing else.
     // Re-recorded 2026-11-20 for D3 (--cl-faint #5E6B8F -> #8591B5: the splash's dim text), nothing else.
     it.each([
-        ['0.1.1', false, '34e3a2f84fd2e48bff71457b329749198ea00acc42a3263823c2a2644b8cb4b2'],
-        ['0.1.1', true, '6e6db92be46d374d33d9901526a98762fec22787f815cfcb40c03eba003051ab'],
-        ['0.1.1-staging.232', true, 'bb8cd88ea08513f94e2bd0109f3244f1bf11cda32450c61d2d103021639f3059'],
-        ['1.0<x>', false, '3567f401afe74cd271134f255e3c5a59195e9e1b1ec44c5bcf88be5c2372be60'],
+        ['0.1.1', false, '6caa701d23a03c01174459772b39ea7b55633e8e04ec73903545276f245f1b05'],
+        ['0.1.1', true, 'dbf661d49dcae119f141468b3a6a32addb63d1645ded7e79b581ae5b66310bde'],
+        ['0.1.1-staging.232', true, '8aecabdf370b333d3518f0821349ad35296ab19839bb01fbea4112292ab81679'],
+        ['1.0<x>', false, '01ce54dcbc8be6bef17eedc7800d66a0385739acbc46a0372128a2d1d52e6c89'],
     ])('%s isUpdate=%s', (v, isUpdate, sha) => {
         expect(createHash('sha256').update(installerSplashHtml(v, isUpdate)).digest('hex')).toBe(sha);
     });

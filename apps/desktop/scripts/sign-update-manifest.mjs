@@ -28,7 +28,7 @@ import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const DOMAIN = 'cipherline-update-manifest:v1';
-const FILE_RE = /^(latest|staging)(?:-mac|-linux(?:-[a-z0-9]{1,16})?)?\.yml$/;
+const FILE_RE = /^(latest|staging)(?:-next|-mac|-linux(?:-[a-z0-9]{1,16})?)?\.yml$/;
 const HERE = dirname(fileURLToPath(import.meta.url));
 const KEYS_FILE = join(HERE, '..', 'electron', 'update-manifest-keys.ts');
 

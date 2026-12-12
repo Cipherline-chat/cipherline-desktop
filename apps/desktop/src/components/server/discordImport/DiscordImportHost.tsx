@@ -5,7 +5,7 @@ import { useToast } from '../../../contexts/ToastContext';
 import {
     abortImportJob, endInterruptedImportSession, importJobIssues, onImportJobFinished, useImportJob,
 } from '../../../utils/discordImport/backgroundImport';
-import { DiscordImportProgressView } from './DiscordImportProgressView';
+import { DiscordImportProgressView } from '../../lazyScreens';
 import { ImportPill } from './ImportPill';
 import { importPillModel } from './importPillModel';
 import '../../../styles/dialog-server.css';
