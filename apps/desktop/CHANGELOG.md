@@ -26,6 +26,7 @@ bakes it in at build time and shows it as the "What's new in X.Y.Z" dialog on th
 - **Server rules that hold.** No more stuck "Getting this server's rules"; posting and reactions wait until you accept them.
 - **Bring your members.** After a Discord import, a card helps you invite everyone with a lasting link.
 - **Calls.** The call ping sits in the top right of DM and group calls, and calls pick the nearest city when they start.
+- **Getting ready for the next update.** This update stages the new Cipherline Next app (our faster Windows app, built in Rust) inside the app. Nothing changes for you today; when Next is released, your chats, settings and keys are meant to move across with you.
 
 ### Changes
 
@@ -34,7 +35,7 @@ bakes it in at build time and shows it as the "What's new in X.Y.Z" dialog on th
 - An Easter-egg count no longer carries over to a second account on the same PC.
 - The AI server-build review leaves out sections the server cannot run yet and says what a delete count holds; the rules text wraps properly.
 - A date-of-birth prompt for the under-18 protections (EU and UK rules), with a plain explanation.
-- Windows: groundwork for moving to Cipherline Next (does nothing until a move is started), and updates come from a separate Windows feed file.
+- Windows: this release stages Cipherline Next, the Rust build of the app, for the next update. It carries the hand-over that will move your profile across, which does nothing until a move is started, and Windows updates now come from a separate feed file. macOS and Linux are not part of the move.
 - Thanks to Pablo Tempest for reporting a device-link sign-in issue (fixed on the server).
 
 ### Security
