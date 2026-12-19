@@ -73,9 +73,7 @@ releases are signed and published only by the release workflow.
 
 Because "trust us, it's encrypted" isn't good enough — a claim like that should be
 checkable. The client is what touches your messages, keys and calls, so it's what
-we're publishing. The server stays closed: it's a blind relay that never holds the
-keys to your content either way, and keeping its code private mainly slows abuse
-rather than hiding anything it could read.
+we're publishing.
 
 ## More
 
