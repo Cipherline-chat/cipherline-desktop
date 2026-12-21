@@ -12,6 +12,7 @@ import {
     FS_CONSOLE_MIN_SCALE,
     FS_CONSOLE_PAD_PX,
     FS_CONSOLE_ROWS,
+    FS_CONSOLE_STATUS_PX,
     STRIP_DENSE_CONTENT_PX,
     STRIP_JUSTIFY_CONTENT,
     STRIP_MAX_VIEWPORT_FRACTION,
@@ -292,7 +293,7 @@ describe('clampStripHeight — the drag floor that stops avatars being clipped',
         const consoleFloor =
             Math.ceil(fullscreenConsoleBox().height * FS_CONSOLE_MIN_SCALE) + STRIP_PADDING_PX;
         const cardFloor = STRIP_DENSE_CONTENT_PX + STRIP_PADDING_PX;
-        expect(consoleFloor).toBe(80);
+        expect(consoleFloor).toBe(69); // the dock (2026-12-12): ceil(114 × 24/52) + 16; the 3x2 block's was 80
         expect(cardFloor).toBeGreaterThan(consoleFloor);
         expect(STRIP_MIN_HEIGHT_PX).toBe(cardFloor);
         expect(STRIP_MIN_HEIGHT_PX).toBe(100);
@@ -302,9 +303,11 @@ describe('clampStripHeight — the drag floor that stops avatars being clipped',
     it('the floor really did DROP, giving the stage back 32px of video — the\n'
         + '       point of the change, stated as a number so it cannot be undone\n'
         + '       by accident', () => {
-        const oldConsoleDrivenFloor = fullscreenConsoleBox().height + STRIP_PADDING_PX; // 132
+        const oldConsoleDrivenFloor = 116 + STRIP_PADDING_PX; // 132, the 3x2 block's full height
         expect(STRIP_MIN_HEIGHT_PX).toBeLessThan(oldConsoleDrivenFloor);
         expect(oldConsoleDrivenFloor - STRIP_MIN_HEIGHT_PX).toBe(32);
+        // the dock that replaced it is no taller, so the floor keeps that room
+        expect(STRIP_MIN_HEIGHT_PX).toBeLessThan(fullscreenConsoleBox().height + STRIP_PADDING_PX);
         // ...and the console is still not clipped down there: at the floor it
         // scales to fit the 84px of content the strip has, which is above its
         // own minimum. This is the invariant the 132 floor used to buy by
@@ -406,24 +409,29 @@ describe('stripMetricsAt — automatic until the user drags', () => {
 });
 
 describe('fullscreenConsoleBox', () => {
-    it('is the 3x2 block the CSS grid actually paints', () => {
-        const span = (n: number) =>
-            n * FS_CONSOLE_CONTROL_PX + (n - 1) * FS_CONSOLE_GAP_PX + 2 * FS_CONSOLE_PAD_PX;
-        expect(fullscreenConsoleBox()).toEqual({ width: span(FS_CONSOLE_COLS), height: span(FS_CONSOLE_ROWS) });
+    // 2026-12-12: the fullscreen console is the call dock (owner: "the same
+    // style" as the docked dock). Status row (ping + Leave) over five cells.
+    it('is the dock the CSS grid actually paints: status row over five equal cells', () => {
+        expect(fullscreenConsoleBox()).toEqual({
+            width: FS_CONSOLE_COLS * FS_CONSOLE_CONTROL_PX + (FS_CONSOLE_COLS - 1) * FS_CONSOLE_GAP_PX + 2 * FS_CONSOLE_PAD_PX,
+            height: FS_CONSOLE_STATUS_PX + FS_CONSOLE_ROWS * (FS_CONSOLE_GAP_PX + FS_CONSOLE_CONTROL_PX) + 2 * FS_CONSOLE_PAD_PX,
+        });
+        expect(fullscreenConsoleBox()).toEqual({ width: 312, height: 114 });
     });
 
-    it('is wider than tall and roughly tile-shaped — "so they fit like another video would"', () => {
-        const { width, height } = fullscreenConsoleBox();
-        const ratio = width / height;
-        expect(ratio).toBeGreaterThan(1);
-        expect(ratio).toBeLessThan(2);
+    it('is no taller than the 3x2 block it replaced (116), so the strip needs no more room', () => {
+        expect(fullscreenConsoleBox().height).toBeLessThanOrEqual(116);
+        expect(fullscreenConsoleBox().height + STRIP_PADDING_PX).toBeLessThanOrEqual(STRIP_ROOMY_HEIGHT_PX);
     });
 
-    it('holds every control: six of them, two rows of three', () => {
-        // The console has exactly six controls (mic, deafen, camera, share,
-        // fullscreen, leave) — a block that could not seat all six would drop
-        // one off the bottom of the grid with no visual warning.
-        expect(FS_CONSOLE_COLS * FS_CONSOLE_ROWS).toBeGreaterThanOrEqual(6);
+    it('its controls are bigger than the 44px circles they replaced', () => {
+        expect(FS_CONSOLE_CONTROL_PX).toBeGreaterThan(44);
+    });
+
+    it('holds every control: five cells (mic, deafen, camera, share, fullscreen) + Leave on the status row', () => {
+        // A grid that could not seat them would drop one with no visual warning.
+        expect(FS_CONSOLE_COLS * FS_CONSOLE_ROWS).toBeGreaterThanOrEqual(5);
+        expect(FS_CONSOLE_STATUS_PX).toBeGreaterThanOrEqual(FS_CONSOLE_MIN_CONTROL_PX);
     });
 });
 
@@ -443,7 +451,7 @@ describe('fullscreenConsoleBox', () => {
  * costs".
  */
 describe('fullscreenConsoleScale — the console shrinks rather than floating over the video', () => {
-    const NOMINAL_H = fullscreenConsoleBox().height; // 116 today
+    const NOMINAL_H = fullscreenConsoleBox().height; // 114 today (the dock)
     const TALL = 1080;
 
     it('does not shrink at all when the strip can already hold it', () => {
@@ -454,7 +462,7 @@ describe('fullscreenConsoleScale — the console shrinks rather than floating ov
 
     it('shrinks EXACTLY to the strip\'s content height one pixel below that boundary —\n'
         + '       the whole "size it down to make room" instruction, as arithmetic', () => {
-        const h = NOMINAL_H + STRIP_PADDING_PX - 1; // 131
+        const h = NOMINAL_H + STRIP_PADDING_PX - 1; // 129
         const scale = fullscreenConsoleScale(h, NOMINAL_H);
         expect(scale).toBeLessThan(1);
         expect(NOMINAL_H * scale).toBeCloseTo(h - STRIP_PADDING_PX);
@@ -477,7 +485,7 @@ describe('fullscreenConsoleScale — the console shrinks rather than floating ov
         // Every one of these failed the old `consoleDocksInStrip` test
         // (h - 16 < 116), so every one of them used to park a 116px block over
         // the focused video's bottom-right corner.
-        for (const h of [100, 110, 120, 131]) {
+        for (const h of [100, 110, 120, 129]) { // 129: one below the dock's 114 + 16
             const scale = fullscreenConsoleScale(h, NOMINAL_H);
             expect(scale).toBeLessThan(1);                       // it really did have to shrink
             expect(NOMINAL_H * scale).toBeLessThanOrEqual(h - STRIP_PADDING_PX + 1e-9);
@@ -494,7 +502,7 @@ describe('fullscreenConsoleScale — the console shrinks rather than floating ov
         expect(FS_CONSOLE_MIN_SCALE).toBe(FS_CONSOLE_MIN_CONTROL_PX / FS_CONSOLE_CONTROL_PX);
         expect(FS_CONSOLE_MIN_CONTROL_PX).toBe(24);
         // Absurdly short strips clamp AT the floor, not through it.
-        for (const h of [70, 40, 17, 16, 1]) {
+        for (const h of [60, 40, 17, 16, 1]) {
             expect(fullscreenConsoleScale(h, NOMINAL_H)).toBe(FS_CONSOLE_MIN_SCALE);
         }
         // Below the floor the console deliberately OVERFLOWS the band's top
@@ -555,9 +563,8 @@ describe('fullscreenConsoleMetrics — the scaled geometry published to CSS', ()
         + '       this is what lets the fit guarantee be stated in terms of the scale', () => {
         for (const h of [100, 110, 120, 131, 140, 260]) {
             const m = fullscreenConsoleMetrics(h);
-            const span = (n: number) => n * m.control + (n - 1) * m.gap + 2 * m.pad;
-            expect(m.width).toBeCloseTo(span(FS_CONSOLE_COLS));
-            expect(m.height).toBeCloseTo(span(FS_CONSOLE_ROWS));
+            expect(m.width).toBeCloseTo(FS_CONSOLE_COLS * m.control + (FS_CONSOLE_COLS - 1) * m.gap + 2 * m.pad);
+            expect(m.height).toBeCloseTo(m.status + FS_CONSOLE_ROWS * (m.gap + m.control) + 2 * m.pad);
             expect(m.width).toBeCloseTo(NOMINAL.width * m.scale);
             expect(m.height).toBeCloseTo(NOMINAL.height * m.scale);
         }
@@ -816,9 +823,9 @@ describe('stripConsoleLaneWidthPx / stripScrollLaneReservationPx — narrowing t
         expect(stripScrollLaneReservationPx(false, CONSOLE_W)).toBeUndefined();
     });
 
-    it('the real console box reserves 200px today (168 + 20 + 12) — a concrete regression\n'
+    it('the real console box reserves 344px today (312 + 20 + 12; the dock) — a concrete regression\n'
         + '       pin, not just the formula shape above', () => {
-        expect(stripConsoleLaneWidthPx(CONSOLE_W)).toBe(200);
+        expect(stripConsoleLaneWidthPx(CONSOLE_W)).toBe(344);
     });
 });
 

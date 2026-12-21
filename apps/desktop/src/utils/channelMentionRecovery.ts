@@ -208,8 +208,9 @@ export function scanReconcilePage(
         keywords: string[];
         mentionsEveryone: (rowId: string) => boolean;
     },
-): { mentionHits: number; missingEpochs: number[] } {
+): { mentionHits: number; missingEpochs: number[]; mentionIds: string[] } {
     let mentionHits = 0;
+    const mentionIds: string[] = [];
     for (const m of rows) {
         // Imported history is never a ping: its role mentions / keywords are copies
         // of old Discord text, and the server marks every row an import posted.
@@ -229,9 +230,9 @@ export function scanReconcilePage(
             dndActive: false,
             dndLetMentionsThrough: false,
         });
-        if (decision?.isMention) mentionHits++;
+        if (decision?.isMention) { mentionHits++; mentionIds.push(m.id); }
     }
-    return { mentionHits, missingEpochs: missingKeyEpochs(rows, ctx.userId) };
+    return { mentionHits, missingEpochs: missingKeyEpochs(rows, ctx.userId), mentionIds };
 }
 
 /**

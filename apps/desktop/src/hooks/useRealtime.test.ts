@@ -1,9 +1,12 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+
+// The realtime hook pulls in the apps bus -> apps REST client -> axios, which needs a browser-like `document.location` this node-environment file does not have. None of these tests call it.
+vi.mock('../miniapps/api', () => ({ MiniappsApiError: class extends Error {} }));
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import {
     isRetiredHistorySyncFrame, RETIRED_HISTORY_SYNC_EVENTS, isOwnAnswerEcho, isSelfReadEvent, isSocketStale, readDisplayName,
-    parseDeviceLinkedEvent, formatDeviceLinkedToast,
+    parseDeviceLinkedEvent, formatDeviceLinkedToast, isLinkApprovedByThisDevice,
 } from './useRealtime';
 
 const ME = 'my-device-id';
@@ -254,8 +257,18 @@ describe('parseDeviceLinkedEvent + formatDeviceLinkedToast — device:linked rea
         // linked device) — it must be visibly marked as reported, not
         // presented as a verified fact, same treatment this field gets
         // everywhere else it's shown.
-        expect(message.toLowerCase()).toContain('reported as');
+        expect(message.toLowerCase()).toContain('gave itself');
         expect(message).toContain(WELL_FORMED.device_label);
+    });
+});
+
+describe('isLinkApprovedByThisDevice — no warning on the device the person approved from', () => {
+    it('is true only when the approving device is this one', () => {
+        expect(isLinkApprovedByThisDevice('DEV_A', 'DEV_A')).toBe(true);
+        expect(isLinkApprovedByThisDevice('DEV_A', 'DEV_B')).toBe(false);
+        expect(isLinkApprovedByThisDevice('DEV_A', null)).toBe(false);
+        expect(isLinkApprovedByThisDevice('DEV_A', undefined)).toBe(false);
+        expect(isLinkApprovedByThisDevice('', '')).toBe(false);
     });
 });
 

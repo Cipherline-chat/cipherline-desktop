@@ -176,7 +176,7 @@ export async function pullLibrary(env: GifSyncEnv, lastSeen?: string | null): Pr
         updatedAt: seen,
         recipients,
         publisher,
-        state: { entries: payload.entries, ledger: payload.ledger },
+        state: { entries: payload.entries, ledger: payload.ledger, ...(payload.folders ? { folders: payload.folders } : {}) },
     };
 
     // Materialise bytes + keys for everything this device doesn't already have.
@@ -220,7 +220,11 @@ export async function pullLibrary(env: GifSyncEnv, lastSeen?: string | null): Pr
         if (!failed.has(id)) remoteLedger[id] = at;
     }
 
-    const merged = mergeGifLibraries(local, { entries: usable, ledger: remoteLedger });
+    const merged = mergeGifLibraries(local, {
+        entries: usable,
+        ledger: remoteLedger,
+        ...(payload.folders ? { folders: payload.folders } : {}),
+    });
     if (merged === local) return { applied: false, state: local, diff: { added: [], removed: [] }, incomplete, seen, view };
 
     const diff = diffLibraries(local, merged);
@@ -247,6 +251,7 @@ export function publishableLibrary(state: GifLibraryState, unpublishable: Readon
     return {
         entries: state.entries.filter(e => !refused.has(e.id)),
         ledger: Object.fromEntries(Object.entries(state.ledger).filter(([id]) => !refused.has(id))),
+        ...(state.folders ? { folders: state.folders } : {}),
     };
 }
 
@@ -260,9 +265,14 @@ export function publishableLibrary(state: GifLibraryState, unpublishable: Readon
  */
 function libraryShape(s: GifLibraryState): string {
     const c = mergeGifLibraries(emptyLibraryState(), s);
+    // Folders (and which folder a GIF is in) count too, so filing a GIF on
+    // one device reaches the others. A side with NO folders field (a client
+    // that predates folders) reads as "no folders": this device then
+    // republishes once with its folders, which is the anti-entropy we want.
     return JSON.stringify([
-        c.entries.map(e => [e.id, e.addedAt]),
+        c.entries.map(e => [e.id, e.addedAt, e.folderId ?? null]),
         Object.entries(c.ledger).sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0)),
+        (c.folders ?? []).map(f => [f.id, f.at]),
     ]);
 }
 
@@ -349,7 +359,7 @@ export async function publishLibraryDetailed(env: GifSyncEnv, myDeviceId?: strin
     const publishable = state.entries.filter(e => files[e.id] || refs.has(e.id));
 
     const contentKeyB64 = await env.generateContentKeyB64();
-    const payload = buildSnapshotPayload(publishable, state.ledger, keys, files, env.now());
+    const payload = buildSnapshotPayload(publishable, state.ledger, keys, files, env.now(), state.folders);
     const body = await env.encryptWithKey(JSON.stringify(payload), contentKeyB64);
     const keyEnvelope = await env.wrapToDevices(JSON.stringify({ k: contentKeyB64 }), devices);
 
@@ -365,7 +375,7 @@ export async function publishLibraryDetailed(env: GifSyncEnv, myDeviceId?: strin
             updatedAt: meta.updated_at,
             recipients: envelopeRecipientIds(keyEnvelope),
             publisher: myDeviceId ?? null,
-            state: { entries: publishable, ledger: state.ledger },
+            state: { entries: publishable, ledger: state.ledger, ...(state.folders ? { folders: state.folders } : {}) },
         } : null,
         skipped,
     };

@@ -166,6 +166,6 @@ describe('aloneEchoLine / wiring', () => {
         const here = dirname(fileURLToPath(import.meta.url));
         const src = readFileSync(join(here, '..', 'SidebarConference.tsx'), 'utf8');
         expect(src).toMatch(/import \{ AloneEcho \} from '\.\/call\/AloneEcho'/);
-        expect(src).toMatch(/<AloneEcho alone=\{participants\.length === 1 && !isReconnecting\} sessionId=\{sessionId\} \/>/);
+        expect(src).toMatch(/<AloneEcho alone=\{peopleCount === 1 && !isReconnecting\} sessionId=\{sessionId\} \/>/);
     });
 });

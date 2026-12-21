@@ -189,7 +189,7 @@ describe('Voice & Video: explanations live behind the "i"', () => {
             'About Echo cancellation', 'About Incoming video quality', 'About Input volume',
             'About Mic EQ', 'About Mic test',
             'About Noise suppression', 'About Normalize voice volume', 'About Output volume', `About ${GAMING_VIDEO_LABEL}`,
-            'About Noise gate', 'About Push to talk', 'About Your audio devices',
+            'About Noise gate', 'About Push to talk', 'About Soundboard volume', 'About Your audio devices',
         ].sort());
         // the old long inline descriptions are gone from the page itself
         expect(host.textContent).not.toContain('Stops others from hearing themselves');
@@ -305,7 +305,7 @@ describe('Voice & Video: no control was lost in the redesigns', () => {
         expect(titles.slice(0, 3)).toEqual(['Input', 'Output', 'Voice processing']);
         const out = Array.from(host.querySelectorAll('.vv-card')).find(c => c.querySelector('h3')?.textContent === 'Output')!;
         expect(out.querySelector('[aria-label="Speakers"]')).not.toBeNull();
-        expect(Array.from(out.querySelectorAll('.vv-row b')).map(b => b.textContent)).toEqual(['Speakers', 'Output volume', 'Normalize voice volume']);
+        expect(Array.from(out.querySelectorAll('.vv-row b')).map(b => b.textContent)).toEqual(['Speakers', 'Output volume', 'Normalize voice volume', 'Soundboard volume']);
         expect(out.textContent).toContain('Test speakers');
     });
 });

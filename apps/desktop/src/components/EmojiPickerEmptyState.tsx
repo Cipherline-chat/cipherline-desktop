@@ -29,7 +29,7 @@ export const EmojiPickerEmptyState: React.FC<Props> = ({ overlay, onClose, onDis
             aria-label={tab.label}
             data-testid="emoji-picker-empty"
             onWheel={onDismiss}
-            style={{ position: 'absolute', left: 0, right: 0, top, bottom, background: '#1e2024', zIndex: 3 }}
+            style={{ position: 'absolute', left: 0, right: 0, top, bottom, background: 'var(--cl-picker-bg)', zIndex: 3 }}
             className="flex flex-col items-center justify-center text-center gap-2 px-8"
         >
             <span className="w-11 h-11 rounded-full bg-white/[0.06] flex items-center justify-center text-cl-faint">

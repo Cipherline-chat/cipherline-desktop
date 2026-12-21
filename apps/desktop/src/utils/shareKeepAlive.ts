@@ -39,7 +39,7 @@ import type { StatsLike } from './shareEncoderOverload';
 /** Capture rate under which the source counts as "not delivering". */
 export const KEEPALIVE_ENGAGE_BELOW_FPS = 5;
 /** ...for this long, in consecutive stats windows. */
-export const KEEPALIVE_ENGAGE_SUSTAIN_MS = 6_000;
+export const KEEPALIVE_ENGAGE_SUSTAIN_MS = 3_000;
 /** A quiet source gets a repeated frame after this long without a real one. */
 export const KEEPALIVE_IDLE_MS = 250;
 /** ...and then another this often, while it stays quiet. */
@@ -57,6 +57,14 @@ export class KeepAliveGate {
     private fired = false;
 
     reset(): void { this.prev = null; this.starvedMs = 0; this.fired = false; }
+
+    /**
+     * The caller could not act on the last `true` (a start / swap / drift was in flight, or the engage failed):
+     * say it again on the next window. Without this the one-shot was spent on a moment the caller had to refuse,
+     * and a share whose capture then stayed dead (a fullscreen game, a still screen) never got its keep-alive:
+     * 2026-12-12, encoder frames 0 for 4.5 minutes and every viewer who joined waited 12-28 s for a first picture.
+     */
+    retry(): void { this.fired = false; }
 
     observe(now: number, report: StatsLike | null | undefined): boolean {
         const snap = readShareFpsSnapshot(report, now);

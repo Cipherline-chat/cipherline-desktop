@@ -93,7 +93,7 @@ export function callEventToBeta(kind: string, d: Record<string, unknown> | undef
     const v = d ?? {};
     switch (kind) {
         case 'reconnecting': return { kind: 'call_reconnect' };
-        case 'e2ee_decrypt_error': return { kind: 'call_e2ee_error', detail: { scope: 'media', reason: v.reason, count: 1 } };
+        case 'e2ee_decrypt_error': return { kind: 'call_e2ee_error', detail: { scope: 'media', reason: v.reason, count: 1, epoch: v.epoch, send: v.send, held: v.held, capable: v.capable, keyAgeS: v.keyAgeS, sinceJoinS: v.since_join_s ?? v.sinceJoinS, peers: v.peers } };
         case 'e2ee_data_error': return { kind: 'call_e2ee_error', detail: { scope: 'data', reason: v.reason, count: 1 } };
         case 'share_start':
             if (v.verdict !== 'failed') return null;

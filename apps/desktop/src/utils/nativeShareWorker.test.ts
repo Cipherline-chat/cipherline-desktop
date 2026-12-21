@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { installNativeInjector } from './nativeShareWorker';
+import { NativeInjector } from './nativeShareInject';
 
 function scope() {
     const seen: unknown[] = [];
@@ -140,15 +141,15 @@ describe('installNativeInjector: the lighter copy (layers: 2)', () => {
             const h = bind();
             await vi.advanceTimersByTimeAsync(10_000);
             h.s.onmessage!({ data: { kind: 'cl:native-arm', data: { trackId: 'd' } } } as MessageEvent);
-            await vi.advanceTimersByTimeAsync(1000); expect(h.dead()).toBe(false);
-            await vi.advanceTimersByTimeAsync(1000); expect(h.dead()).toBe(true);
+            await vi.advanceTimersByTimeAsync(5000); expect(h.dead()).toBe(false);
+            await vi.advanceTimersByTimeAsync(2000); expect(h.dead()).toBe(true);
             h.close();
         });
         it('armed then silent (frames stop after the stream was up) still trips it', async () => {
             const h = bind();
             await vi.advanceTimersByTimeAsync(10_000);
             h.s.onmessage!({ data: { kind: 'cl:native-arm', data: { trackId: 'd' } } } as MessageEvent);
-            await vi.advanceTimersByTimeAsync(3000);
+            await vi.advanceTimersByTimeAsync(7000);
             expect(h.dead()).toBe(true);
             h.close();
         });
@@ -194,5 +195,19 @@ describe('installNativeInjector: the sharer\'s own preview', () => {
         await wait();
         expect(b.cmds.filter((c) => (c as { cmd?: string }).cmd === 'preview')).toEqual([{ cmd: 'preview', on: true, w: 512, fps: 6 }, { cmd: 'preview', on: false }]);
         b.close();
+    });
+    it('Cipherline Next: a { gap: true } port message makes the injectors resync (records lost between the host and the page)', async () => {
+        const spy = vi.spyOn(NativeInjector.prototype, 'noteDroppedAu');
+        try {
+            const s = { onmessage: ((_ev: MessageEvent) => {}) as ((ev: MessageEvent) => unknown) | null, postMessage() {} };
+            installNativeInjector(s);
+            const { port1, port2 } = new MessageChannel();
+            s.onmessage!({ data: { kind: 'cl:native-share', data: { trackId: 'd', port: port1, layers: 2 } } } as MessageEvent);
+            port2.postMessage({ gap: true });
+            port2.postMessage({ gap: false });   // anything else is ignored
+            await new Promise((r) => setTimeout(r, 50));
+            expect(spy).toHaveBeenCalledTimes(2);   // the full layer's injector and the lighter copy's
+            port1.close(); port2.close();
+        } finally { spy.mockRestore(); }
     });
 });

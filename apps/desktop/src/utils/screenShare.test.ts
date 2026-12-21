@@ -72,6 +72,7 @@ describe('computeSSBitrate', () => {
     const EXPECTED: Record<ScreenShareOptions['resolution'], Record<number, number>> = {
         // 2026-11-02: 1080p and up x0.82 (cap 16.4 Mbps VP9-equivalent) so 1440p90 H.265 is ~18 Mbps (22 until 2026-10-31, then 14).
         source:  { 90: 16_400_000, 60: 16_400_000, 30: 14_760_000, 15: 7_380_000 },
+        '2160p': { 90: 16_400_000, 60: 16_400_000, 30: 14_760_000, 15: 7_380_000 },
         '1440p': { 90: 16_400_000, 60: 14_910_000, 30:  9_840_000, 15: 4_920_000 },
         '1080p': { 90:  9_510_000, 60:  7_460_000, 30:  4_920_000, 15: 2_460_000 },
         '720p':  { 90:  3_870_000, 60:  3_030_000, 30:  2_000_000, 15: 1_000_000 },
@@ -94,8 +95,8 @@ describe('computeSSBitrate', () => {
     // codec's absolute cap, so these ARE the caps (16.4 M × factor).
     it.each([
         ['vp9',  16_400_000],
-        ['vp8',  20_500_000],
-        ['h264', 24_600_000],
+        ['vp8',  20_000_000],   // 20.5 M uncapped, held to the 20 Mbps large-picture ceiling (owner 12-15)
+        ['h264', 20_000_000],   // 24.6 M uncapped
         ['h265', 18_040_000],
     ] as const)('gives %s its codec factor at 1440p90 (%d bps)', (codec, expected) => {
         expect(computeSSBitrate('1440p', 90, codec)).toBe(expected);
@@ -124,14 +125,15 @@ describe('computeSSBitrate', () => {
     it('no ceiling exceeds its codec\'s absolute cap', () => {
         for (const res of RESOLUTIONS) {
             for (const fps of [15, 30, 60, 90, 120]) {
-                expect(computeSSBitrate(res, fps, 'h264')).toBeLessThanOrEqual(24_600_000);
+                expect(computeSSBitrate(res, fps, 'h264')).toBeLessThanOrEqual(20_000_000);
                 expect(computeSSBitrate(res, fps, 'h265')).toBeLessThanOrEqual(18_040_000);
             }
         }
     });
 
-    it('caps the fps multiplier at 90 for rates beyond 90 (e.g. a future preset)', () => {
-        expect(computeSSBitrate('1080p', 120)).toBe(computeSSBitrate('1080p', 90));
+    it('the fps multiplier now runs to 120 (1080p120 tier) and no further', () => {
+        expect(computeSSBitrate('1080p', 120)).toBeGreaterThan(computeSSBitrate('1080p', 90));
+        expect(computeSSBitrate('1080p', 240)).toBe(computeSSBitrate('1080p', 120));
     });
 
     // 'source' is a label, not a size: it is sized by the pixels actually
@@ -902,7 +904,7 @@ describe('the lighter copy (lower layer) — off unless asked for', () => {
     it('H.265 ceiling is ~27 % under H.264', () => {
         // At 1080p30 (under the cap; 10 kbps rounding allows ~3 decimals); the absolute caps keep the same ratio exactly.
         expect(computeSSBitrate('1080p', 30, 'h265') / computeSSBitrate('1080p', 30, 'h264')).toBeCloseTo(1.1 / 1.5, 2);
-        expect(computeSSBitrate('1440p', 90, 'h265') / computeSSBitrate('1440p', 90, 'h264')).toBeCloseTo(1.1 / 1.5, 5);
+        expect(computeSSBitrate('1080p', 90, 'h265') / computeSSBitrate('1080p', 90, 'h264')).toBeCloseTo(1.1 / 1.5, 2);
         expect(asScreenShareCodec('h265')).toBe('h265');
         expect(asScreenShareCodec('av1')).toBeUndefined();
     });
@@ -916,7 +918,7 @@ describe('buildScreenSharePublishOptions', () => {
             simulcast: false,
             videoCodec: 'h264',
             backupCodec: false,
-            screenShareEncoding: { maxBitrate: 24_600_000, maxFramerate: 90, priority: 'high' },
+            screenShareEncoding: { maxBitrate: 20_000_000, maxFramerate: 90, priority: 'high' },
             degradationPreference: 'maintain-framerate-and-resolution',
         });
     });

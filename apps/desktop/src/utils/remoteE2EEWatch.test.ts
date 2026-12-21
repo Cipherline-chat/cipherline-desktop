@@ -62,6 +62,8 @@ describe('snapshotRemoteEncryption', () => {
         expect(snapshotRemoteEncryption(room)).toEqual({
             unencryptedIdentities: ['legacy'],
             anyUnencrypted: true,
+            undecryptableIdentities: [],
+            anyUndecryptable: false,
         });
     });
 
@@ -124,7 +126,7 @@ describe('watchRemoteE2EE', () => {
         room.emit(RoomEvent.TrackPublished);
 
         expect(seen).toHaveLength(2);
-        expect(seen[1]).toEqual({ unencryptedIdentities: ['legacy'], anyUnencrypted: true });
+        expect(seen[1]).toEqual({ unencryptedIdentities: ['legacy'], anyUnencrypted: true, undecryptableIdentities: [], anyUndecryptable: false });
     });
 
     it('clears when the legacy participant leaves', () => {
@@ -186,6 +188,6 @@ describe('watchRemoteE2EE', () => {
         legacy.trackPublications.set('t1', pub('t1', NONE, 'microphone'));
         room.emit(RoomEvent.TrackPublished);
 
-        expect(seen[1]).toEqual({ unencryptedIdentities: ['legacy'], anyUnencrypted: true });
+        expect(seen[1]).toEqual({ unencryptedIdentities: ['legacy'], anyUnencrypted: true, undecryptableIdentities: [], anyUndecryptable: false });
     });
 });

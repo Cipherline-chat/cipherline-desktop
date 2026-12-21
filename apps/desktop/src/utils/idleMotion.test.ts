@@ -178,7 +178,6 @@ describe('the idle gate stylesheets', () => {
         expect(gateRules(await readCss('styles/home-deck.css'))).toContain('.hd-mote');
         const index = await readCss('index.css');
         expect(gateRules(index)).toContain('.status-online');
-        expect(gateRules(index)).toContain('.season-flake');
     });
 
     it('never gates a ONE-SHOT entry animation', async () => {
@@ -211,9 +210,6 @@ describe('the idle gate stylesheets', () => {
         expect(moteRule).toBeDefined();
         expect(moteRule).toContain('opacity: 0');
 
-        const flakeRule = gateRules(await readCss('index.css')).split('\n').find(l => l.includes('.season-flake'));
-        expect(flakeRule).toBeDefined();
-        expect(flakeRule).toContain('opacity: 0');
     });
 });
 

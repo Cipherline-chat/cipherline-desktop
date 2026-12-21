@@ -26,7 +26,7 @@ describe('rail overflow — the server BOX is the scroll region', () => {
     const dndClose = nav.indexOf('</DndContext>');
     const scrollTrack = nav.indexOf('<RailTrack\n                    scroll');
     const spacer = nav.indexOf("marginTop: 'auto'");
-    const bottomTrack = nav.indexOf("activeTab === 'discover' && discoveryVisible ? 0");
+    const bottomTrack = nav.indexOf("activeIndex={activeTab === 'friends' ? 0 : settingsOpen ? 1 : -1}");
     const statusPicker = nav.indexOf('<StatusPicker');
 
     it('the top RailTrack (DMs/Groups/servers/+) is the `scroll` one, inside the DndContext', () => {
@@ -53,7 +53,7 @@ describe('rail overflow — the server BOX is the scroll region', () => {
     it('RailTrack wraps a scroll track in .cl-rail-box with the overlay scrollbar', () => {
         const fn = railTrackSrc.slice(railTrackSrc.indexOf('export const RailTrack: React.FC'));
         expect(fn.length).toBeGreaterThan(100);
-        expect(dash).toContain("import { RailTrack } from './rail/RailTrack';");
+        expect(dash).toContain("import { RailTrack, RAIL_LAST_SLOT } from './rail/RailTrack';");
         expect(fn).toContain("'cl-rail-track cl-rail-track--scroll'");
         expect(fn).toContain('<div className="cl-rail-box">');
         expect(fn).toContain('<RailScrollbar target={track} />');

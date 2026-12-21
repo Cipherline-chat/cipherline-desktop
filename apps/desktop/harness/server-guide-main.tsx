@@ -1,7 +1,9 @@
 /* eslint-disable -- harness, not shipped */
 // The Server guide and its "Edit guide" editor (owner 2026-12-06), on the REAL ServerPagesHost / ServerGuidePage / ServerGuideEditor,
 // for screenshots at the window sizes. Served by the window-sizes vite config (AuthContext stubbed); every API call is answered in-page.
-//   WS_PORT=5397 npx vite --config harness/window-sizes.vite.config.ts   → http://127.0.0.1:5397/harness/server-guide.html?scene=view|saved|member|off
+//   WS_PORT=5397 npx vite --config harness/window-sizes.vite.config.ts   → http://127.0.0.1:5397/harness/server-guide.html?scene=view|saved|member|off|arcade[&view=strip&w=560][&theme=light]
+// scene=arcade: a STYLED welcome card (neon box, glow) with short words, to show the box filling the width (owner 2026-12-12).
+// view=strip: the same card as a channel's pinned info card strip, in a chat column w px wide.
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import axios from 'axios';
@@ -10,10 +12,13 @@ import '../src/styles/cl-kit.css';
 import '../src/styles/cl-kit-fallback.css';
 import '../src/styles/cl-kit-ext.css';
 import '../src/styles/modstate.css';
-import { loadWebFonts } from '../src/utils/webFonts';
 import { ToastProvider } from '../src/contexts/ToastContext';
 import { ServerPagesHost } from '../src/components/server/menu/ServerPagesHost';
 import { openServerPage } from '../src/components/server/menu/serverPages';
+import { applyTheme } from '../src/theme/engine';
+import { LIGHT_THEME } from '../src/theme/themes';
+import { ChannelInfoStrip } from '../src/components/messageCard/ChannelInfoStrip';
+import { parseCardStyleCss } from '@cipherline/shared';
 
 const q = new URLSearchParams(location.search);
 const scene = q.get('scene') ?? 'view';
@@ -44,6 +49,16 @@ const card: Record<string, unknown> = {
         buttons: [{ kind: 'role_menu', label: 'Pick your games', menu_id: MENU }],
     },
 };
+if (scene === 'arcade') {
+    SERVER.name = 'Neon Arcade';
+    card.fallback_text = 'INSERT COIN TO CONTINUE';
+    card.card = {
+        title: 'INSERT COIN TO CONTINUE',
+        body: 'Welcome, player one. Read the rules, grab your roles and find a squad.',
+        buttons: [{ kind: 'role_menu', label: 'Pick your games', menu_id: MENU }],
+        style: parseCardStyleCss('background: linear-gradient(135deg, #1a0b2e, #0b1a2e); color: #f0e6ff; border: 2px solid #ff2bd6; border-radius: 16px; box-shadow: 0 0 18px #ff2bd6; padding: 18px 20px;').style,
+    };
+}
 if (scene === 'saved') card.guide = { start: [C.intro, C.lfg, C.clips] };
 
 const ok = (config: any, data: unknown) => Promise.resolve({ data, status: 200, statusText: 'OK', headers: {}, config } as any);
@@ -57,6 +72,18 @@ axios.defaults.adapter = (config: any) => {
 };
 (window as any).electronAPI = { decryptChannelMessage: async () => JSON.stringify(card) };
 
+const view = q.get('view');
+if (q.get('theme') === 'light') applyTheme(LIGHT_THEME);
+if (q.get('body') === 'long') (card.card as any).body = 'Welcome, player one. '.repeat(14) + 'https://example.com/an-extremely-long-unbroken-link-that-must-wrap-inside-the-card-and-never-widen-the-guide-past-its-column';
+const StripApp: React.FC = () => {
+    React.useEffect(() => { setTimeout(() => { (window as any).__ready = true; }, 800); }, []);
+    return (
+        <div style={{ width: Number(q.get('w') ?? 560), height: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--cl-bg, #070B14)' }} data-testid="chat-col">
+            <ChannelInfoStrip serverId={SID} channelId={C.welcome} token="harness-token" myUserId="me" perms={0n} />
+            <div style={{ flex: 1 }} />
+        </div>
+    );
+};
 const App: React.FC = () => {
     React.useEffect(() => { setTimeout(() => { openServerPage({ serverId: SID, page: 'guide' }); setTimeout(() => { (window as any).__ready = true; }, 600); }, 50); }, []);
     return (
@@ -64,5 +91,4 @@ const App: React.FC = () => {
             permsOf={() => (scene === 'member' ? 0n : 1n << 1n)} canOpenSettings={() => true} onOpenSettings={() => {}} />
     );
 };
-loadWebFonts();
-createRoot(document.getElementById('root')!).render(<ToastProvider><App /></ToastProvider>);
+createRoot(document.getElementById('root')!).render(<ToastProvider>{view === 'strip' ? <StripApp /> : <App />}</ToastProvider>);

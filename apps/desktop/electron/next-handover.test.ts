@@ -126,6 +126,11 @@ describe('feedChannelFor / releaseChannelOf (Windows-only move feed)', () => {
     it('Windows reads <channel>-next.yml; macOS and Linux keep their usual feed', () => {
         expect(feedChannelFor('latest', 'win32')).toBe('latest-next');
         expect(feedChannelFor('staging', 'win32')).toBe('staging-next');
+        expect(feedChannelFor('latest', 'win32', false)).toBe('latest-next');
+        // Only the move cohort reads the feed that names Cipherline Next.
+        expect(feedChannelFor('latest', 'win32', true)).toBe('latest-move');
+        expect(feedChannelFor('staging', 'win32', true)).toBe('staging-move');
+        for (const p of ['darwin', 'linux']) expect(feedChannelFor('latest', p, true)).toBe('latest');
         for (const p of ['darwin', 'linux']) {
             expect(feedChannelFor('latest', p)).toBe('latest');
             expect(feedChannelFor('staging', p)).toBe('staging');
@@ -134,6 +139,8 @@ describe('feedChannelFor / releaseChannelOf (Windows-only move feed)', () => {
     it('maps every feed back to the release channel whose keys sign it', () => {
         expect(releaseChannelOf('latest-next')).toBe('latest');
         expect(releaseChannelOf('staging-next')).toBe('staging');
+        expect(releaseChannelOf('latest-move')).toBe('latest');
+        expect(releaseChannelOf('staging-move')).toBe('staging');
         expect(releaseChannelOf('staging')).toBe('staging');
         expect(releaseChannelOf('latest')).toBe('latest');
         expect(releaseChannelOf(null)).toBe('latest');

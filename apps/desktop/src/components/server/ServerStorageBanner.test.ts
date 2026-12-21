@@ -140,7 +140,7 @@ describe('ServerStorageBanner (connected)', () => {
         axiosGet.mockResolvedValue({ data: prunedStatus('srv-d') });
         const t = mount(h(ServerStorageBanner, { serverId: 'srv-d', serverName: 'Gamers', wsConnectCount: 1, onOpenSettings: vi.fn() }));
         await settle();
-        expect(t.host.textContent).toContain('We trimmed Gamers to 25 MB');
+        expect(t.host.textContent).toContain('We trimmed Gamers to 100 MB');
         click(t.host, 'dismiss');
         expect(JSON.parse(kv.get('cipherline_storage_notice_dismissed_u1')!)).toEqual(['pruned:2026-10-10T09:00:00.000Z']);
         expect(t.host.querySelector('[data-storage-banner]')).toBeNull();

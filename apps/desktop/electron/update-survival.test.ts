@@ -210,7 +210,7 @@ describe('main.ts wiring (update-survival mode)', () => {
 
     it('switches off what would reach outside the scratch profile', () => {
         expect(MAIN).toMatch(/const UPDATER_ENABLED = IS_PACKAGED && !IS_SMOKE_TEST && !IS_UPDATE_SURVIVAL;/);
-        expect(MAIN).toMatch(/if \(!IS_UPDATE_SURVIVAL\) \{\n\s*if \(process\.defaultApp[\s\S]{0,200}setAsDefaultProtocolClient\('cipherline'\);\n\s*\}\n\}/);
+        expect(MAIN).toMatch(/if \(!IS_UPDATE_SURVIVAL && !NEXT_EXE_PATH\) \{\n\s*if \(process\.defaultApp[\s\S]{0,200}setAsDefaultProtocolClient\('cipherline'\);\n\s*\}\n\}/);
         expect(MAIN.match(/setAsDefaultProtocolClient\(/g)?.length).toBe(2);
         expect(MAIN).toMatch(/let flagReadable = storeOk && !IS_SMOKE_TEST && !IS_UPDATE_SURVIVAL;/);
         expect(MAIN).toMatch(/process\.platform === 'linux' && IS_PACKAGED && !IS_SMOKE_TEST && !IS_UPDATE_SURVIVAL\) \{\n\s*try \{\n\s*app\.setDesktopName/);

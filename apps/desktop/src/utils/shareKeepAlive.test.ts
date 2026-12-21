@@ -39,11 +39,23 @@ describe('KeepAliveGate', () => {
     });
     it('a recovery inside the sustain period resets the count', () => {
         const g = new KeepAliveGate();
-        const a = run(g, 4, 1);
-        const b = run(g, 1, 60, a.frames, 5000); // one healthy second at t = 5 s...
-        expect(b.firedAt).toBeNull();
-        const c = run(g, 5, 1, b.frames, 6000); // ...then 5 s starved is not yet 6 s
-        expect(c.firedAt).toBeNull();
+        let frames = 0;
+        const said: boolean[] = [];
+        // t = 0..2 s starved (1 fps), t = 3 s one healthy second (60 fps), t = 4..5 s starved again: never 3 s in a row.
+        const steps: Array<[number, number]> = [[0, 0], [1, 1], [2, 1], [3, 60], [4, 1], [5, 1]];
+        for (const [s, add] of steps) { frames += add; said.push(g.observe(s * 1000, report(frames, add || 1))); }
+        expect(said.some(Boolean)).toBe(false);
+    });
+    it('retry() says it again on the next window when the caller could not act (a swap was in flight)', () => {
+        const g = new KeepAliveGate();
+        let frames = 0;
+        const saidAt: number[] = [];
+        for (let s = 0; s <= 12; s++) {
+            frames += s ? 1 : 0;
+            if (g.observe(s * 1000, report(frames, 1))) { saidAt.push(s); if (saidAt.length < 3) g.retry(); }
+        }
+        // 3 s of starvation, refused twice (retry), then accepted: said at 3, 4, 5 and never again.
+        expect(saidAt).toEqual([3, 4, 5]);
     });
     it('says it once, however long the starvation lasts', () => {
         const g = new KeepAliveGate();

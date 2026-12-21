@@ -63,7 +63,7 @@ const PERKS: string[] = [
     msg('**HD video calls** & screen sharing'),
     msg('Upload files up to **2 GB**'),
     msg('**Custom #0001 tags**: pick the number after your name'),
-    msg('**Bigger saved storage** that grows with your server (100 MB to 10 GB)'),
+    msg('**Bigger saved storage** that grows with your server (500 MB to 20 GB)'),
 ];
 
 /** Renders a perk string, bolding the **…** spans. */

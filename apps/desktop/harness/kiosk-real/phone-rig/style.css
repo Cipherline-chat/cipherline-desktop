@@ -1,0 +1,4 @@
+html, body { margin: 0; background: #11141a; color: #e8eaf0; font: 13px sans-serif; }
+#root { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; }
+button { height: 40px; border: 0; border-radius: 8px; background: #2b3140; color: inherit; font: inherit; }
+output { grid-column: 1 / -1; height: 16px; overflow: hidden; }

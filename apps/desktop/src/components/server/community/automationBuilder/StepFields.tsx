@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Plus } from 'lucide-react';
+import { APP_EMAIL_LIMITS, appEmailNoteProblem } from '@cipherline/shared';
 import { ClButton, ClCheckbox, ClInput, ClMenu, ClMenuItem, ClMenuLabel, ClSegment, ClSelect, ClTextarea, ClToggle } from '../../../cl';
 import { DEFAULT_TEMPLATE_TEXT, TEMPLATE_MAX_CHARS, TEMPLATE_VARIABLES, previewTemplate, templateProblem, type TemplateKind } from '../../../../utils/serverTemplates';
 import {
@@ -7,7 +8,9 @@ import {
     type CronMode, type DurationUnit, type FieldSpec,
 } from '../automationBuilderModel';
 import { channelsOfKind, isVoiceRoom, unitWord } from '../automationsModel';
-import type { BuilderCtx, ScheduledChoice } from './types';
+import { StaffRoleWarning } from '../communityParts';
+import type { BuilderCtx, EmailAddress, MemberChoice, ScheduledChoice } from './types';
+import { pickOrCreateRole, withCreateRole } from './roleCreateOption';
 import * as i18n from '../../../../i18n';
 
 /** The inputs a When / If / Then step is made of. Plain controls, tokens only; each one has an accessible name. */
@@ -94,8 +97,13 @@ export const FieldInput: React.FC<{ spec: FieldSpec; step: object; ctx: BuilderC
         case 'role': {
             const cur = typeof raw === 'string' ? raw : '';
             const list = (spec.anyRole ? ctx.anyRole : ctx.grantable).map(r => ({ value: r.role_id, label: r.name }));
-            const options = [...(spec.required ? [] : [{ value: NONE, label: 'No one' }]), ...optionsWithCurrent(list, cur, ctx.names.role)];
-            return <ClSelect<string> ariaLabel={label} className="mab-sel" placeholder={i18n.t('Pick a role')} value={cur || (spec.required ? '' : NONE)} options={options} onChange={v => onChange(spec.key, v === NONE ? undefined : v)} />;
+            const base = [...(spec.required ? [] : [{ value: NONE, label: 'No one' }]), ...optionsWithCurrent(list, cur, ctx.names.role)];
+            // A role this step hands out can be made from the list ("+ Create a role…" last); one it only looks at cannot.
+            const options = spec.anyRole ? base : withCreateRole(base, ctx);
+            const sel = <ClSelect<string> ariaLabel={label} className="mab-sel" placeholder={i18n.t('Pick a role')} value={cur || (spec.required ? '' : NONE)} options={options} onChange={v => pickOrCreateRole(v, ctx, id => onChange(spec.key, id === NONE ? undefined : id))} />;
+            // A role this step HANDS OUT that can act on other members: say so (owner 2026-12-19: warn, never block).
+            if (spec.anyRole || !cur) return sel;
+            return <div style={{ display: 'grid', gap: 6, minWidth: 0 }}>{sel}<StaffRoleWarning roles={ctx.grantable} ids={[cur]} where={i18n.t('Everyone this automation gives it to gets those powers. Use a moderator role only if you mean to.')} /></div>;
         }
         case 'channel': {
             const cur = typeof raw === 'string' ? raw : '';
@@ -125,6 +133,8 @@ export const FieldInput: React.FC<{ spec: FieldSpec; step: object; ctx: BuilderC
         case 'time': return <ClInput type="time" className="mab-time" aria-label={label} error={invalid} value={typeof raw === 'string' ? raw : ''} onChange={e => onChange(spec.key, e.target.value || undefined)} />;
         case 'days': return <DaysField label={label} value={Array.isArray(raw) ? (raw as number[]) : []} invalid={invalid} onChange={d => onChange(spec.key, d)} />;
         case 'kinds': return <KindsField label={label} choices={spec.choices ?? []} value={Array.isArray(raw) ? (raw as string[]) : []} onChange={k => onChange(spec.key, k)} />;
+        case 'email_note': return <EmailNoteField label={label} value={typeof raw === 'string' ? raw : ''} serverName={ctx.serverName} invalid={invalid} onChange={v => onChange(spec.key, v)} />;
+        case 'email_team': return <EmailTeamField step={step} ctx={ctx} onChange={onChange} />;
         default: return null;
     }
 };
@@ -266,6 +276,109 @@ export const ScheduledField: React.FC<{ value: string; ctx: BuilderCtx; onChange
                     : options.length === 0 ? <p className="mcm-hint">{i18n.t('No scheduled messages yet.')}</p>
                         : <ClSelect<string> ariaLabel={i18n.t('The scheduled message')} className={`mab-sel${invalid ? " is-invalid" : ""}`} placeholder={i18n.t('Pick a message')} value={value} options={options} onChange={onChange} />}
             {ctx.scheduled.create && <ClButton size="sm" variant="ghost" loading={creating} onClick={() => void create()}><Plus size={13} aria-hidden="true" /> {' '}{i18n.t('Write a new one…')}</ClButton>}
+        </div>
+    );
+};
+
+/**
+ * The admins' note in an automation email, with what is wrong with it as it is typed (no links, addresses or phone numbers) and how it
+ * reads in the mail. The same check runs again on Cipherline's side when the automation is saved and before every send.
+ */
+export const EmailNoteField: React.FC<{ label: string; value: string; serverName?: string; invalid?: boolean; onChange: (v: string) => void }> = ({ label, value, serverName, invalid, onChange }) => {
+    const problem = value.trim() ? appEmailNoteProblem(value) : null;
+    return (
+        <div className="mab-email-note">
+            <ClTextarea aria-label={label} rows={3} maxLength={APP_EMAIL_LIMITS.noteChars} value={value} aria-invalid={invalid || !!problem || undefined}
+                placeholder={i18n.t('For example: Welcome. Your form was approved, see you on Saturday.')} onChange={e => onChange(e.target.value)} />
+            {problem && <p className="mcm-err" role="alert">{i18n.tDynamic(problem)}</p>}
+            <div className="mab-email-preview" aria-label={i18n.t('How the email reads')}>
+                <span className="mcm-hint">{serverName ? i18n.t('Subject: Update from "{server}" on Cipherline', { server: serverName }) : i18n.t('Subject: Update from your server on Cipherline')}</span>
+                <span className="mcm-hint">{i18n.t('Written by this server’s admins:')}</span>
+                <blockquote>{value.trim() || i18n.t('Your note')}</blockquote>
+                <span className="mcm-hint">{i18n.t('Every email also says who sent it and has Stop and Report links.')}</span>
+            </div>
+            <span className="mcm-hint">{i18n.t('This note is not end-to-end encrypted: Cipherline’s server reads it to send the email. Leave out anything private.')}</span>
+        </div>
+    );
+};
+
+/** Who on the team is emailed: yourself, whoever added themselves before, and outside addresses that pressed Confirm. */
+export const EmailTeamField: React.FC<{ step: object; ctx: BuilderCtx; onChange: FieldChange }> = ({ step, ctx, onChange }) => {
+    const members = (valueOf(step, 'members') as string[] | undefined) ?? [];
+    const addresses = (valueOf(step, 'addresses') as string[] | undefined) ?? [];
+    const [list, setList] = useState<EmailAddress[] | null>(null);
+    const [failed, setFailed] = useState(false);
+    const [people, setPeople] = useState<MemberChoice[]>([]);
+    const [draft, setDraft] = useState('');
+    const [adding, setAdding] = useState(false);
+    const [err, setErr] = useState<string | null>(null);
+    const api = ctx.email;
+    const load = React.useCallback(async () => {
+        if (!api) return;
+        setFailed(false);
+        try { setList(await api.list()); } catch { setFailed(true); }
+    }, [api]);
+    useEffect(() => {
+        let live = true;
+        api?.list().then(l => { if (live) setList(l); }, () => { if (live) setFailed(true); });
+        return () => { live = false; };
+    }, [api]);
+    const others = members.filter(m => m !== ctx.me);
+    const needNames = others.length > 0;
+    useEffect(() => {
+        if (!needNames || !ctx.members) return;
+        let live = true;
+        ctx.members.list().then(l => { if (live) setPeople(l); }).catch(() => undefined);
+        return () => { live = false; };
+    }, [needNames, ctx.members]);
+    const mine = !!ctx.me && members.includes(ctx.me);
+    const set = (key: 'members' | 'addresses', next: string[]) => onChange(key, next);
+    const add = async () => {
+        const email = draft.trim();
+        if (!api || !email || adding) return;
+        setAdding(true); setErr(null);
+        try {
+            const r = await api.add(email);
+            if (r.ok) { setDraft(''); await load(); } else setErr(r.message);
+        } catch { setErr(i18n.t('That did not work. Check your connection and try again.')); }
+        finally { setAdding(false); }
+    };
+    const remove = async (id: string) => {
+        if (!api) return;
+        setErr(null);
+        try { await api.remove(id); set('addresses', addresses.filter(x => x !== id)); await load(); }
+        catch { setErr(i18n.t('That did not work. Check your connection and try again.')); }
+    };
+    return (
+        <div className="mab-email-team" role="group" aria-label={i18n.t('Who on your team')}>
+            {ctx.me && <ClCheckbox checked={mine} label={i18n.t('Me, at my account’s email address')} onChange={v => set('members', v ? [...others, ctx.me!] : others)} />}
+            {others.map(id => (
+                <div key={id} className="mab-email-row">
+                    <span>{people.find(p => p.user_id === id)?.label ?? i18n.t('A manager')}</span>
+                    <button type="button" className="mk-link" onClick={() => set('members', members.filter(x => x !== id))}>{i18n.t('Take off')}</button>
+                </div>
+            ))}
+            {api && (
+                <>
+                    {failed && <p className="mcm-err" role="alert">{i18n.t('The addresses did not load.')}{' '}<button type="button" className="mk-link is-strong" onClick={() => void load()}>{i18n.t('Retry')}</button></p>}
+                    {!failed && list === null && <p className="mcm-hint" role="status">{i18n.t('Loading addresses…')}</p>}
+                    {(list ?? []).map(a => (
+                        <div key={a.address_id} className="mab-email-row">
+                            <ClCheckbox checked={addresses.includes(a.address_id)} label={a.email}
+                                onChange={v => set('addresses', v ? [...addresses, a.address_id] : addresses.filter(x => x !== a.address_id))} />
+                            {!a.confirmed && <span className="mk-tag is-off">{i18n.t('Waiting for them to confirm')}</span>}
+                            <button type="button" className="mk-link" aria-label={i18n.t('Remove {email} from this server', { email: a.email })} onClick={() => void remove(a.address_id)}>{i18n.t('Remove')}</button>
+                        </div>
+                    ))}
+                    <div className="mab-email-add">
+                        <ClInput type="email" className="mab-text" aria-label={i18n.t('Another email address')} placeholder={i18n.t('name@example.com')} value={draft} maxLength={254}
+                            onChange={e => { setDraft(e.target.value); setErr(null); }} onKeyDown={e => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); void add(); } }} />
+                        <ClButton size="sm" variant="ghost" loading={adding} disabled={!draft.trim()} onClick={() => void add()}>{i18n.t('Send a confirm link')}</ClButton>
+                    </div>
+                    <p className="mcm-hint">{i18n.t('They get one email with a Confirm button. Nothing else reaches them until they press it.')}</p>
+                </>
+            )}
+            {err && <p className="mcm-err" role="alert">{err}</p>}
         </div>
     );
 };

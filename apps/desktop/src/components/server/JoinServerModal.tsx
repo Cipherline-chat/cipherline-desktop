@@ -1,3 +1,4 @@
+import { openInviteKeysAfterJoin, parseInviteSecret, rememberInviteSecret } from '../../utils/inviteKeySecret';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Link, MailOpen, Users, ServerCrash, Hourglass, BookOpen, DoorClosed } from 'lucide-react';
 import { ClModal, ClButton, ClInput } from '../cl';
@@ -199,6 +200,7 @@ export const InvitePreviewModal: React.FC<InvitePreviewModalProps> = ({
             // 'joined' by itself once `servers` contains this server (which onJoin's loadServers() brings
             // about). A setter call here once threw a ReferenceError that was reported as "Failed to join"
             // on a join that had in fact worked.
+            await openInviteKeysAfterJoin(token, preview.server_id, code);
             await afterJoined(preview.server_id, preview.server_name);
         } catch (e: unknown) {
             // Anything that is not an HTTP failure is a bug on our side: surface it, do not disguise it.
@@ -261,6 +263,7 @@ export const InvitePreviewModal: React.FC<InvitePreviewModalProps> = ({
     const submitDraft = () => {
         const c = parseInviteInput(draft);
         if (!c) { setDraftError(t('That doesn’t look like an invite link or code.')); return; }
+        rememberInviteSecret(c, parseInviteSecret(draft));
         setDraftError(null);
         setJoinError(null);
         setRefusal(null);

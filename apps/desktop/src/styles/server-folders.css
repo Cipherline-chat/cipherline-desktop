@@ -43,7 +43,10 @@
 /* The popover */
 .cl-folder-pop{
   position:fixed;z-index:60;
-  min-width:150px;max-width:min(320px, calc(100vw - 16px));
+  min-width:150px;/* 4 columns need 4*72 + 3*4 gap + 4 grid padding = 304px of content, plus
+     20px padding + 3px border: 327px. 320 left the grid ~7px too wide, which
+     (with overflow-y:auto) drew a horizontal scrollbar. 336 leaves headroom. */
+  max-width:min(336px, calc(100vw - 16px));
   /* A step above cl-deep: it floats over the server/channel sidebar, which
      IS cl-deep, and must not melt into it. */
   background:color-mix(in srgb, var(--cl-deep) 68%, var(--cl-surface));
@@ -73,7 +76,7 @@
 .cl-folder-pop-count{font-size:11px;font-weight:700;color:var(--cl-faint);flex:none}
 .cl-folder-pop-grid{
   display:grid;gap:6px 4px;justify-content:start;
-  overflow-y:auto;overscroll-behavior:contain;
+  overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
   padding:2px;
 }
 .cl-folder-pop-cell{position:relative;width:72px;display:flex;flex-direction:column;align-items:center}

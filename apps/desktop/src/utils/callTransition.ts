@@ -279,6 +279,8 @@ export interface HuddleSelection {
         isInitiator: boolean;
         isVoiceChannel: true;
         voiceChannelName: string;
+        /** The API said voice bots may join this call (spec 20): connect in per-person key mode. */
+        botVoice?: boolean;
     };
 }
 
@@ -296,6 +298,7 @@ export function buildHuddleSelection(c: {
     livekitUrl: string;
     livekitToken: string;
     isInitiator: boolean;
+    botVoice?: boolean;
 }): HuddleSelection {
     return {
         activeVoiceChannelId: null,
@@ -311,6 +314,7 @@ export function buildHuddleSelection(c: {
             isInitiator: c.isInitiator,
             isVoiceChannel: true,
             voiceChannelName: c.name,
+            ...(c.botVoice ? { botVoice: true } : {}),
         },
     };
 }

@@ -243,6 +243,15 @@
    reasoning, different trigger: the Descent settings screen is covering them.
    `:not(.sd-root *)` keeps the mascot the settings screen renders for itself
    animating; only the copy behind the overlay stops. */
+/* While something scrolls (idleMotion.ts data-cl-scrolling) the sway stops. `none`, not
+   `animation-play-state: paused`: measured, a PAUSED sway on these SVG children still
+   cost a style recalc + layout every frame during a scroll (106-110 layouts per 80
+   wheel notches; with `none` 2-4). The limbs go back to rest for the ~160 ms scroll
+   tail; the swing is under a pixel at the tip, so the restart is not visible. */
+:root[data-cl-scrolling="on"] .k2-leg,
+:root[data-cl-scrolling="on"] .k2-fore,
+:root[data-cl-scrolling="on"] .k2-foot,
+:root[data-cl-scrolling="on"] .k2-zzz text { animation: none; }
 :root[data-cl-occluded="on"] .k2-leg:not(.sd-root *),
 :root[data-cl-occluded="on"] .k2-fore:not(.sd-root *),
 :root[data-cl-occluded="on"] .k2-foot:not(.sd-root *),

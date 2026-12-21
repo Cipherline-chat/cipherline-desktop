@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { MicOff, Monitor, Eye, EyeOff, Users, AudioLines, VideoOff, MonitorOff, HeadphoneOff, Check, PencilOff, PenLine, Flag, PhoneOff, X, Music, Maximize, Minimize } from 'lucide-react';
 import { ResetSlider } from '../ResetSlider';
 import { MAX_PER_USER_VOLUME, DEFAULT_PER_USER_VOLUME, formatPerUserVolume } from '../../utils/volumeLimits';
@@ -14,6 +14,7 @@ import {
     selectGrantTarget, isScreenShareTrack,
 } from '../../utils/annotationStore';
 import { t } from '../../i18n';
+import { popoverFitTop, POPOVER_VIEWPORT_MARGIN } from './popoverFit';
 
 /**
  * PopoverMenu — the right-click / click menu on a call participant. Shared
@@ -116,7 +117,7 @@ export interface PopoverMenuProps {
 
 /** Plain action row — matches ContextMenu.tsx's MenuRow markup exactly
  *  (.ctxm-row, .ci icon slot, .clabel) so hover/focus styling is identical. */
-const ActionRow: React.FC<{
+export const ActionRow: React.FC<{
     icon: React.ReactNode;
     label: string;
     onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
@@ -142,7 +143,7 @@ const FillRow: React.FC<{ isFilled?: boolean; onToggle: () => void }> = ({ isFil
 /** Checkbox row — the menuitemcheckbox pattern from ContextMenu.tsx's
  *  MenuRow, reused here for local toggles (Mute, Noise Suppression,
  *  Mute Stream). `mod` tints it orange for the server-moderator block. */
-const CheckRow: React.FC<{
+export const CheckRow: React.FC<{
     icon: React.ReactNode;
     label: string;
     checked: boolean;
@@ -211,6 +212,30 @@ export const PerUserVolumeSlider = ({ label, value, onChange }: { label: string;
     );
 };
 
+
+/**
+ * Keeps the menu inside the window. `calcPopoverPos` assumes ~320 px, but the menu grows (volume sliders, the
+ * server-mute rows, hide video / screen, annotation, report, disconnect): a row near the bottom of a short window
+ * put the lower rows below the edge with nothing to scroll (report 53fc93f1, 2026-12-12). Measure the real height
+ * once it is mounted, move it up to fit, and let it scroll when it is taller than the window.
+ */
+function useFitInViewport(external: React.Ref<HTMLDivElement>): React.RefCallback<HTMLDivElement> {
+    return useCallback((el: HTMLDivElement | null) => {
+        if (typeof external === 'function') external(el);
+        else if (external) (external as React.MutableRefObject<HTMLDivElement | null>).current = el;
+        if (!el) return;
+        const top = parseFloat(el.style.top);
+        if (!Number.isFinite(top)) return;
+        const next = popoverFitTop(top, el.offsetHeight, window.innerHeight);
+        if (next !== top) el.style.top = `${next}px`;
+    }, [external]);
+}
+
+/** The inline style that makes the menu scroll instead of leaving the window. */
+const FIT_STYLE: React.CSSProperties = {
+    maxHeight: `calc(100vh - ${2 * POPOVER_VIEWPORT_MARGIN}px)`, overflowY: 'auto', overscrollBehavior: 'contain',
+};
+
 export const PopoverMenu = ({
     displayName, volume, screenShareVolume,
     isLocalMuted, isScreenShare, hasVideo, isVideoHidden, hasScreenShare, isScreenShareHidden,
@@ -226,6 +251,7 @@ export const PopoverMenu = ({
     isFilled, onToggleFill,
 }: PopoverMenuProps) => {
     useEscape(() => onClose?.(), !!onClose);
+    const fitRef = useFitInViewport(popoverRef);
     const openProfile = useOpenProfile();
     const callServerCtx = useCallServerCtx();
     const openReport = useReportOpen();
@@ -249,11 +275,11 @@ export const PopoverMenu = ({
     return (
         <div className="cl-kit">
             <div
-                ref={popoverRef}
+                ref={fitRef}
                 role="menu"
                 aria-orientation="vertical"
                 className="ctxm"
-                style={{ ...style, position: 'fixed', width: 200, maxWidth: '90vw', zIndex: 9999 }}
+                style={{ ...style, ...FIT_STYLE, position: 'fixed', width: 200, maxWidth: '90vw', zIndex: 9999 }}
                 onContextMenu={e => e.preventDefault()}
             >
                 <div className="ctxm-title" aria-hidden="true">{displayName}</div>
@@ -460,14 +486,15 @@ export const SelfStreamMenu = ({ displayName, streamRes, ownShare, onHideOwnShar
     onClose: () => void;
 }) => {
     useEscape(onClose);
+    const fitRef = useFitInViewport(popoverRef);
     return (
         <div className="cl-kit">
             <div
-                ref={popoverRef}
+                ref={fitRef}
                 role="menu"
                 aria-orientation="vertical"
                 className="ctxm"
-                style={{ ...style, position: 'fixed', width: 200, maxWidth: '90vw', zIndex: 9999 }}
+                style={{ ...style, ...FIT_STYLE, position: 'fixed', width: 200, maxWidth: '90vw', zIndex: 9999 }}
                 onContextMenu={e => e.preventDefault()}
             >
                 <div className="ctxm-title" aria-hidden="true">{displayName}</div>

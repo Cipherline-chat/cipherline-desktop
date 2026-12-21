@@ -4,7 +4,7 @@ import {
     RefreshCw, CheckCircle2, AlertCircle, Download, MonitorUp, Activity, LockOpen, Stethoscope,
 } from 'lucide-react';
 import { APP_VERSION, BUILD_COMMIT } from '../constants';
-import { OPEN_WHATS_NEW_EVENT, notesForVersion } from '../utils/whatsNew';
+import { OPEN_WHATS_NEW_EVENT, isNextHost, notesForVersion } from '../utils/whatsNew';
 import { writeToClipboard } from '../utils/clipboard';
 import { buildVersionText } from '../utils/buildInfo';
 import { counts as diagnosticCounts, clear as clearDiagnostics, formatReport } from '../utils/deliveryDiagnostics';
@@ -13,6 +13,7 @@ import { rendererMemoryLine } from '../utils/memoryReport';
 import { useUpdate } from '../contexts/UpdateContext';
 import { ClButton, ClToggle, ClModal, ClConfirm } from './cl';
 import { ClBanner } from './ClBanner';
+import { NetworkProxyCard } from './settings/NetworkProxyCard';
 import { StagingPasswordForm } from './StagingPasswordForm';
 import { ReportProblemCard } from './diagnostics/ReportProblemCard';
 import { CloudAiSettings } from './settings/CloudAiSettings';
@@ -28,7 +29,7 @@ import {
 } from '../utils/streamDiagnosticsPrefs';
 import { fetchVideoEncodeDriverStatus, requestVideoEncodeDriverInstall, videoEncodeDriverOutcomeText, type VideoEncodeDriverOutcome, type VideoEncodeDriverStatus } from '../utils/videoEncodeDriver';
 import { fetchNvidiaVaapiStatus, requestNvidiaVaapiInstall, nvidiaVaapiOutcomeText, type NvidiaVaapiOutcome, type NvidiaVaapiStatus } from '../utils/nvidiaVaapi';
-import { useNativeShareEnabled, setNativeShareEnabled } from '../utils/nativeSharePrefs';
+import { useNativeShareEnabled, setNativeShareEnabled, useNextNativeShareEnabled, setNextNativeShareEnabled, primeNextNativeShareDefault } from '../utils/nativeSharePrefs';
 import { useCameraCodecPref, setCameraCodecPref } from '../utils/cameraQualityPrefs';
 import type { CameraCodecPref } from '../utils/cameraQuality';
 import type { ScreenShareCodecPref } from '../utils/screenShare';
@@ -287,6 +288,7 @@ export const AdvancedSettings: React.FC = () => {
                     </div>
                 </div>
                 <WhatsNewRow />
+                {isNextHost() && <NextWelcomeRow />}
                 <AttentionDiagnosticsRow />
                 <CheckForUpdatesRow />
             </div>
@@ -423,6 +425,10 @@ const StreamDiagnosticsCard: React.FC = () => {
     const nativeHw = useNativeShareEnabled();
     // Linux only, and only where the preload bridge exists: nothing about it is shown on Windows/macOS.
     const nativeHwAvailable = window.electronAPI?.platform === 'linux' && !!window.nativeShare;
+    const nextHw = useNextNativeShareEnabled();
+    // Cipherline Next on Windows only (the host's own encoder, apps/desktop-host/src/share_encode.rs). Opt-in while it is tested.
+    const nextHwAvailable = window.electronAPI?.platform === 'windows' && window.electronAPI?.isRustHost === true && !!window.nativeShare;
+    React.useEffect(() => { if (nextHwAvailable) void primeNextNativeShareDefault(window.nativeShare); }, [nextHwAvailable]);
     return (
         <SettingsDisclosure
             id="advanced.stream"
@@ -494,6 +500,16 @@ const StreamDiagnosticsCard: React.FC = () => {
                     <ClToggle checked={nativeHw} onChange={setNativeShareEnabled} />
                 </div>
             )}
+            {nextHwAvailable && (
+                <div className="sd-row">
+                    <div className="sd-rl">
+                        <b>{t('Hardware screen share (test)')}</b>
+                        <span>
+                            {t('Encodes your screen share on your graphics card inside Cipherline, without copying every frame through the app window, so sharing uses less of your processor. On by default on NVIDIA graphics cards; off on others while it is being tested. If your graphics card cannot do it, or anything goes wrong, Cipherline uses the normal screen share instead. Still end-to-end encrypted. Applies to the next screen share you start.')}</span>
+                    </div>
+                    <ClToggle checked={nextHw} onChange={setNextNativeShareEnabled} />
+                </div>
+            )}
             <div className="sd-row">
                 <div className="sd-rl">
                     <b>{t('Camera encoder')}</b>
@@ -514,6 +530,7 @@ const StreamDiagnosticsCard: React.FC = () => {
             </div>
 
             <CaptureStartupSettings />
+            <NetworkProxyCard />
         </SettingsDisclosure>
     );
 };
@@ -935,6 +952,24 @@ const WhatsNewRow: React.FC = () => {
         </div>
     );
 };
+
+/** Cipherline Next only: see the "You're on Cipherline Next" welcome again. */
+const NextWelcomeRow: React.FC = () => (
+    <div className="sd-row">
+        <div className="sd-rl">
+            <b>{t('Cipherline Next welcome')}</b>
+            <span>{t('The welcome shown when you moved to Cipherline Next.')}</span>
+        </div>
+        <div className="sd-rc">
+            <ClButton
+                size="sm"
+                variant="ghost"
+                onClick={() => window.dispatchEvent(new CustomEvent(OPEN_WHATS_NEW_EVENT, { detail: { version: APP_VERSION, edition: 'next' } }))}
+            >
+                {t('Show')}</ClButton>
+        </div>
+    </div>
+);
 
 /** The app version, click-to-copy as "Cipherline v1.0.22 (88a0183)": what a bug report wants. */
 const BuildVersion: React.FC = () => (

@@ -122,14 +122,7 @@ describe('sizing and picker defaults', () => {
         expect(klipyDisplaySize(200, 8000)).toEqual({ width: 8, height: 300 });
     });
 
-    it.each([
-        // configured, enabled, dismissed, last → tab
-        [false, true, false, 'klipy', 'saved'],   // no key in this build: never the KLIPY tab
-        [true, false, false, null, 'klipy'],      // first open: show the notice once
-        [true, false, true, null, 'saved'],       // "Not now" answered: open on Saved
-        [true, true, true, null, 'klipy'],
-        [true, false, true, 'klipy', 'klipy'],    // session memory wins
-    ] as const)('initialGifTab(configured=%s, enabled=%s, dismissed=%s, last=%s) → %s', (configured, enabled, noticeDismissed, last, tab) => {
-        expect(initialGifTab({ configured, enabled, noticeDismissed, last })).toBe(tab);
+    it('the picker always opens on Favorites, whatever the KLIPY settings', () => {
+        expect(initialGifTab()).toBe('saved');
     });
 });

@@ -1,0 +1,172 @@
+[package]
+name = "cipherline-next"
+version = "0.2.5-0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "Proof of concept: a Rust (Tauri 2 / WebView2) host for the Cipherline desktop renderer, replacing Electron's main process"
+
+# The crypto/keystore half is a plain library so its tests run on any host
+# (the dev box has no webkit2gtk, so the Tauri shell itself only builds for
+# Windows there). `cargo test --no-default-features` = library only.
+[lib]
+name = "cl_host"
+path = "src/lib.rs"
+
+[[bin]]
+name = "cipherline-next"
+path = "src/main.rs"
+required-features = ["shell"]
+
+[features]
+default = ["shell", "near"]
+# The own-device transfer engine (cl-near pulls rustls/ring, which only builds with a Windows C toolchain: off for a dev-box
+# cross-check with `--no-default-features --features shell`).
+near = ["dep:cl-near-helper"]
+shell = ["dep:tauri", "dep:tokio", "dep:tauri-build", "dep:tauri-plugin-single-instance", "dep:rfd", "dep:arboard", "dep:tauri-plugin-global-shortcut"]
+
+[dependencies]
+aes-gcm = "0.10"
+hkdf = "0.12"
+hmac = "0.12"
+scrypt = { version = "0.11", default-features = false }
+sha2 = "0.10"
+md-5 = "0.10"
+base64 = "0.22"
+rand_core = { version = "0.6", features = ["getrandom"] }
+zeroize = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] } # key order is wire format (rpc.rs replies)
+thiserror = "2"
+cl-crypto = { path = "vendor/cl-crypto" }
+# The own-device history transfer engine, run in a child copy of the exe (`--near-helper`, src/near_host.rs). Same crate the
+# Electron build ships as near-helper.exe.
+cl-near-helper = { path = "near-helper", optional = true }
+x25519-dalek = { version = "2", features = ["static_secrets", "zeroize"] }
+ed25519-dalek = { version = "2", features = ["zeroize"] }
+tiny_http = "0.12"
+# The loopback listener needs SO_EXCLUSIVEADDRUSE set before bind (src/static_server.rs). MIT OR Apache-2.0.
+socket2 = "0.6"
+aes = "0.8"
+ctr = "0.9"
+ghash = "0.5"
+url = "2"
+regex = "1"
+unicode-normalization = "0.1"
+tauri = { version = "2", optional = true, features = ["tray-icon", "image-png"] }
+rfd = { version = "0.15", optional = true, default-features = false }
+arboard = { version = "3", optional = true, default-features = false, features = ["image-data"] }
+tokio = { version = "1", optional = true, features = ["net", "io-util", "time", "rt", "sync"] }
+tauri-plugin-single-instance = { version = "2", optional = true }
+tauri-plugin-global-shortcut = { version = "2", optional = true }
+
+[target.'cfg(windows)'.dependencies]
+# TLS via SChannel (the Windows certificate store); no C toolchain needed.
+ureq = { version = "2", default-features = false, features = ["native-tls"] }
+native-tls = "0.2"
+webview2-com = "0.39"
+jpeg-encoder = "0.6"
+png = "0.18"
+windows-core = "0.62"
+windows = { version = "0.62", features = [
+    "Data_Xml_Dom",
+    "Graphics",
+    "Win32_Devices_FunctionDiscovery",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Graphics_Capture",
+    "Security_Authorization_AppCapabilityAccess",
+    "Media_Control",
+    "Storage_Streams",
+    "Win32_Graphics_Imaging",
+    "Graphics_DirectX",
+    "Graphics_DirectX_Direct3D11",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
+    "Win32_Media_Audio",
+    "Win32_Media_MediaFoundation",
+    "Win32_Networking_WinSock",
+    "Win32_Storage_FileSystem",
+    "Win32_Storage_Xps",
+    "Win32_System_Com",
+    "Win32_Globalization",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Kernel",
+    "Win32_System_Memory",
+    "Win32_System_Power",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_LibraryLoader",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Kernel",
+    "Win32_System_ProcessStatus",
+    "Wdk_System_Threading",
+    "Wdk_Graphics_Direct3D",
+    "Win32_System_Variant",
+    "Win32_System_WinRT",
+    "Win32_System_WinRT_Direct3D11",
+    "Win32_System_WinRT_Graphics_Capture",
+    "Foundation",
+    "Foundation_Collections",
+    "UI_Notifications",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_Foundation",
+    "Win32_Security_Cryptography",
+    # Authenticode check before running an installer / uninstaller (src/authenticode.rs).
+    "Win32_Security_Cryptography_Catalog",
+    "Win32_Security_Cryptography_Sip",
+    "Win32_Security_WinTrust",
+    "Win32_System_Memory",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Accessibility",
+    "Win32_Security",
+] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# The master-key wrap lives in the login Keychain (src/keystore.rs). Already in
+# the tree via native-tls; MIT OR Apache-2.0.
+security-framework = "3"
+# Notifications through UNUserNotificationCenter (src/macnative.rs), the API Electron's
+# macOS Notification uses. All MIT OR Zlib OR Apache-2.0; objc2 is already in the tree via tao/wry.
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-user-notifications = "0.3"
+block2 = "0.6"
+
+[target.'cfg(not(windows))'.dependencies]
+ureq = { version = "2", default-features = false, features = ["tls"] }
+
+[build-dependencies]
+tauri-build = { version = "2", optional = true, features = [] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+# The near engine parses peer-chosen part offsets and sizes: an overflow must abort the helper child, not wrap (its own
+# release profile sets the same; security round L1).
+[profile.release.package.cl-near-engine]
+overflow-checks = true
+[profile.release.package.cl-near]
+overflow-checks = true
+[profile.release.package.cl-near-helper]
+overflow-checks = true
+
+# cl-crypto's PBKDF2/AES/SHA are slow unoptimised (backup tests take minutes).
+[profile.dev.package."*"]
+opt-level = 2
+
+[dev-dependencies]
+# Same version the global-shortcut plugin uses (Cargo.lock): the shortcut tests parse with the real parser.
+global-hotkey = "=0.8.0"

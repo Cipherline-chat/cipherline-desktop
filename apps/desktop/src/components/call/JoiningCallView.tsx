@@ -1,7 +1,6 @@
 import { MicOff, Headphones } from 'lucide-react';
 import { EncryptedAvatar } from '../EncryptedAvatar';
 import { ParticipantRowShell, ParticipantTileShell, LocalPingReadout } from './ParticipantCard';
-import { CallPingCorner } from './PingReadout';
 import { tileMetrics } from './participantTileMetrics';
 import type { JoinPeer } from '../../utils/joinView';
 import { motion } from 'framer-motion';
@@ -39,7 +38,7 @@ export interface JoiningCallViewProps {
     /** 'rows' = voice-channel list (SidebarConference noRinging); 'tiles' = DM / group grid. */
     layout: 'rows' | 'tiles';
     token: string;
-    self: { userId: string; name: string; avatarId: string | null; muted: boolean; deafened: boolean; roleColor?: string };
+    self: { userId: string; name: string; avatarId: string | null; muted: boolean; deafened: boolean; roleColor?: string; roleSecondary?: string };
     /** Everyone already known to be in the call, in join order. */
     peers: JoinPeer[];
     /** DM / group only: who is being called, for the ringing tile shown while nobody else is in. */
@@ -60,10 +59,8 @@ export const JoiningCallView = ({ layout, token, self, peers, ringing }: Joining
     return (
         <PresenceIsolation>
         <div className="call-no-select w-full flex flex-col relative" data-call-joining-view={layout}>
-            {/* Same corner SidebarConference draws for DM / group calls, "—" until connected. */}
-            {!rows && <CallPingCorner stats={null} />}
             <div
-                className={`overflow-x-hidden flex flex-col ${rows ? 'pt-0 pb-0 px-0 gap-0' : 'pt-5 pb-1 px-0 gap-3'}`}
+                className={`overflow-x-hidden flex flex-col ${rows ? 'pt-0 pb-0 px-0 gap-0' : 'pt-3 pb-1 px-0 gap-3'}`}
                 style={rows ? undefined : { scrollbarGutter: 'stable both-edges' }}
             >
                 <div className="flex flex-col gap-3">
@@ -87,6 +84,7 @@ export const JoiningCallView = ({ layout, token, self, peers, ringing }: Joining
                                     speaking={false}
                                     silenced={silenced}
                                     roleColor={self.roleColor}
+                                    roleSecondary={self.roleSecondary}
                                     badges={<>
                                         <LocalPingReadout stats={null} />
                                         {micOff && <MicOff className="w-3.5 h-3.5 text-red-400" />}
@@ -104,6 +102,7 @@ export const JoiningCallView = ({ layout, token, self, peers, ringing }: Joining
                                         speaking={false}
                                         silenced={false}
                                         roleColor={p.roleColor}
+                                        roleSecondary={p.roleSecondary}
                                     />
                                 </div>
                             ))}

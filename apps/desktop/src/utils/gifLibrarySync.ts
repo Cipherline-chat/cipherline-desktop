@@ -37,6 +37,7 @@
 
 import type { FavoriteGif } from './gifStorage';
 import { parseKlipyGifRef, type KlipyGifRef } from '@cipherline/shared';
+import { mergeGifFolders, sameFolders, type GifFolder } from './gifFolders';
 
 /** The metadata for one saved GIF. Structurally the gifStorage entry; the
  *  type-only import keeps this module free of gifStorage's DOM/IPC deps. */
@@ -49,6 +50,10 @@ export type GifLedger = Record<string, number>;
 export interface GifLibraryState {
     entries: GifEntry[];
     ledger: GifLedger;
+    /** Folders for saved GIFs (gifFolders.ts), tombstones included.
+     *  `undefined` = this side says nothing about folders (an older client's
+     *  snapshot); a merge then keeps the other side's folders unchanged. */
+    folders?: GifFolder[];
 }
 
 export interface GifOp {
@@ -177,6 +182,33 @@ export function localGifOp(
  */
 
 /** The picker's view: one tile per KLIPY slug (the first, i.e. newest, wins). */
+/**
+ * Put GIFs in a folder (or take them out: `folderId` null) as LOCAL edits:
+ * each moved entry is replaced and its ledger timestamp re-stamped past
+ * whatever it held, so the move wins the per-GIF last-write-wins merge on
+ * every device. Ids not in the library are ignored. Same object back when
+ * nothing moved.
+ */
+export function moveGifsToFolder(
+    state: GifLibraryState,
+    ids: readonly string[],
+    folderId: string | null,
+    now: number,
+): GifLibraryState {
+    const want = new Set(ids);
+    let changed = false;
+    const ledger: GifLedger = { ...state.ledger };
+    const entries = state.entries.map(e => {
+        if (!want.has(e.id) || (e.folderId ?? null) === folderId) return e;
+        changed = true;
+        ledger[e.id] = localGifOp(e.id, 'add', now, undefined, state.ledger).at;
+        const next: GifEntry = { ...e };
+        if (folderId) next.folderId = folderId; else delete next.folderId;
+        return next;
+    });
+    return changed ? { ...state, entries, ledger } : state;
+}
+
 export function dedupeKlipyRefs<T extends GifEntry>(entries: readonly T[]): T[] {
     const seen = new Set<string>();
     const out: T[] = [];
@@ -223,13 +255,13 @@ export function applyGifOp(state: GifLibraryState, op: GifOp): GifLibraryState {
 
     // Record the timestamp even when the id set doesn't move. Otherwise a
     // later, OLDER op would find no ledger entry and get applied.
-    if (has === wants) return { entries: state.entries, ledger: nextLedger };
+    if (has === wants) return { ...state, entries: state.entries, ledger: nextLedger };
 
     const nextEntries = wants
         ? sortEntries([...state.entries, op.entry as GifEntry])
         : state.entries.filter(e => e.id !== op.id);
 
-    return { entries: nextEntries, ledger: nextLedger };
+    return { ...state, entries: nextEntries, ledger: nextLedger };
 }
 
 /** Apply a batch in order. */
@@ -299,6 +331,9 @@ export function mergeGifLibraries(
     }
 
     const next: GifLibraryState = { entries: sortEntries(entries), ledger };
+    if (local.folders !== undefined || remote.folders !== undefined) {
+        next.folders = mergeGifFolders(local.folders ?? [], remote.folders ?? []);
+    }
     return sameState(local, next) ? local : next;
 }
 
@@ -307,8 +342,10 @@ function sameState(a: GifLibraryState, b: GifLibraryState): boolean {
     for (let i = 0; i < a.entries.length; i++) {
         const x = a.entries[i], y = b.entries[i];
         if (x.id !== y.id || x.addedAt !== y.addedAt || x.label !== y.label
-            || x.fileName !== y.fileName || x.mimeType !== y.mimeType) return false;
+            || x.fileName !== y.fileName || x.mimeType !== y.mimeType
+            || (x.folderId ?? null) !== (y.folderId ?? null)) return false;
     }
+    if (b.folders !== undefined && !sameFolders(a.folders, b.folders)) return false;
     const ak = Object.keys(a.ledger), bk = Object.keys(b.ledger);
     if (ak.length !== bk.length) return false;
     for (const k of ak) if (a.ledger[k] !== b.ledger[k]) return false;
@@ -353,5 +390,5 @@ export function pruneGifLedger(
         else changed = true;
     }
 
-    return changed ? { entries: state.entries, ledger: nextLedger } : state;
+    return changed ? { ...state, entries: state.entries, ledger: nextLedger } : state;
 }

@@ -16,6 +16,7 @@ import { RulesRuntime, type CachedRules, type ListsFetch, type RuleSetWire, type
 import { readLists, policyMessageBody, type PolicyCrypto, type PolicyRow } from './policyLists';
 import type { PublishIo } from './rulesPublish';
 import { composerNote, type ComposerNote } from './rulesCopy';
+import { peekRoster } from '../serverRosterCache';
 
 export const RULES_CACHE_KEY_PREFIX = 'cl_rules_cache_v1_';
 /** Fired when the server refused a send for a rules reason: detail = { code, message, serverId? }. */
@@ -38,11 +39,25 @@ const MAX_COMPILED = 5;
 
 interface Session { token: string; userId: string; deviceId: string }
 let session: Session | null = null;
+/** The signed-in account's creation time (unix seconds), for rules that look at account age. Set by RulesHost. */
+let accountCreatedAt: number | undefined;
+export function setRulesAccountCreatedAt(iso: string | null | undefined): void {
+    const t = iso ? Date.parse(iso) : NaN;
+    accountCreatedAt = Number.isFinite(t) ? Math.floor(t / 1000) : undefined;
+}
+/** What this device knows about `userId` in a server: join date from the cached member list; account age only for the signed-in user. */
+function authorFactsFor(serverId: string, userId: string): { memberJoinedAt?: number; accountCreatedAt?: number } {
+    const joined = Date.parse(peekRoster(serverId)?.members.find(m => m.user_id === userId)?.joined_at ?? '');
+    return {
+        ...(Number.isFinite(joined) ? { memberJoinedAt: Math.floor(joined / 1000) } : {}),
+        ...(session && userId === session.userId && accountCreatedAt !== undefined ? { accountCreatedAt } : {}),
+    };
+}
 let engine: RulesEngine | null = null;
 const runtimes = new Map<string, RulesRuntime>();
 const lru: string[] = [];
 const channelToServer = new Map<string, string>();
-let keyEnsurer: ((serverId: string, channelId: string) => Promise<void>) | null = null;
+let keyEnsurer: ((serverId: string, channelId: string, epoch?: number) => Promise<void>) | null = null;
 /**
  * True once the API answered `GET servers/:sid/ruleset` (200 or 304). An API that has server rules always does, even for a server with no
  * rule set (version 0). One without them (an API older than moderation, e.g. a staging build signed in against prod) has no such route,
@@ -63,7 +78,7 @@ export function bindRulesSession(s: Session | null): void {
 export function getRulesSession(): Session | null { return session; }
 export function noteServerChannels(serverId: string, channelIds: readonly string[]): void { for (const c of channelIds) channelToServer.set(c, serverId); }
 export function serverOfChannel(channelId: string): string | null { return channelToServer.get(channelId) ?? null; }
-export function setPolicyKeyEnsurer(fn: ((serverId: string, channelId: string) => Promise<void>) | null): () => void {
+export function setPolicyKeyEnsurer(fn: ((serverId: string, channelId: string, epoch?: number) => Promise<void>) | null): () => void {
     keyEnsurer = fn;
     return () => { if (keyEnsurer === fn) keyEnsurer = null; };
 }
@@ -164,7 +179,7 @@ export async function openRulesRuntime(serverId: string): Promise<RulesRuntime |
         let e: RulesEngine;
         try { e = await getRulesEngine(); } catch { return null; } // a module that cannot be built: no enforcement, the server floor still applies
         try { await secureLocalStore.whenAccountReady(); } catch { /* cold store: cache simply misses */ }
-        rt = runtimes.get(serverId) ?? new RulesRuntime({ serverId, engine: e, api: apiFor(serverId), cache: cacheFor(serverId) });
+        rt = runtimes.get(serverId) ?? new RulesRuntime({ serverId, engine: e, api: apiFor(serverId), cache: cacheFor(serverId), authorFacts: (u) => authorFactsFor(serverId, u), selfUserId: () => session?.userId ?? null });
         if (!runtimes.has(serverId)) { runtimes.set(serverId, rt); rt.init(); announceCreated(serverId); }
     }
     touch(serverId);
@@ -174,9 +189,12 @@ export async function openRulesRuntime(serverId: string): Promise<RulesRuntime |
 
 /** A member whose rule set waits for its custom lists asks for the policy channel's key (the same request any channel key uses). Best effort. */
 export async function requestPolicyKey(serverId: string): Promise<void> {
-    const cid = runtimes.get(serverId)?.getPolicyChannelId();
+    const rt = runtimes.get(serverId);
+    const cid = rt?.getPolicyChannelId();
     if (!cid || !keyEnsurer) return;
-    try { await keyEnsurer(serverId, cid); } catch { /* still syncing: the retry loop tries again */ }
+    // The epoch the SIGNED manifest says the lists were written at: a device that holds only a newer key still cannot read them.
+    const epoch = rt?.getDocument()?.client_part?.epoch;
+    try { await keyEnsurer(serverId, cid, typeof epoch === 'number' ? epoch : undefined); } catch { /* still syncing: the retry loop tries again */ }
 }
 
 /**
@@ -198,6 +216,15 @@ export async function retryRulesNow(serverId: string): Promise<void> {
     await requestPolicyKey(serverId);
     await rt.retryLists().catch(() => undefined);
     await rt.refresh(true).catch(() => undefined);
+}
+
+/**
+ * Policy-channel keys may just have been installed (a key delivery landed): if this server's rules are waiting for their custom lists,
+ * try them NOW instead of at the next timer tick. Cheap when nothing is pending. Never throws.
+ */
+export function onPolicyKeysMayHaveArrived(serverId: string): void {
+    const rt = runtimes.get(serverId);
+    if (rt?.getState().listsPending) void rt.retryLists().catch(() => undefined);
 }
 
 export function closeRulesRuntime(serverId: string): void {
@@ -275,6 +302,8 @@ export async function checkTextForSend(serverId: string, channelId: string, disp
     // Read the version and evaluate in the same synchronous step, so both name the same set.
     const version = rt.getState().version;
     if (version === 0) return { note: null, version };
+    // Own join date / account age not known on this device yet: a verdict would be wrong (blocks a long-time member), so check nothing.
+    if (rt.selfFactsMissing(author)) return null;
     const verdict = rt.evaluate(channelId, { text: displayText, ...(mentions ? { mentions } : {}) }, 'pre_send', author);
     return { note: composerNote(verdict), version };
 }

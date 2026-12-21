@@ -782,6 +782,17 @@
         ]
       },
       "fallback_text": "Welcome to the community\nRead #rules, choose your pings and region in #pick-your-roles, then say hi in #introductions. Stuck? Ask in #help."
+    },
+    {
+      "ref": "i:rules",
+      "channel": "c:rules",
+      "pin": "top",
+      "card": {
+        "title": "Our rules",
+        "body": "1. Be respectful\n    No harassment, hate speech or personal attacks.\n2. No spam or advertising\n    That includes invite links to other servers and unasked-for DMs.\n3. Keep it safe for work\n4. Don’t share anyone’s private information\n5. Use the right channel\n6. Mods have the final say",
+        "color": "#f5a524"
+      },
+      "fallback_text": "Our rules\n1. Be respectful\n    No harassment, hate speech or personal attacks.\n2. No spam or advertising\n    That includes invite links to other servers and unasked-for DMs.\n3. Keep it safe for work\n4. Don’t share anyone’s private information\n5. Use the right channel\n6. Mods have the final say"
     }
   ]
 }

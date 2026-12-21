@@ -123,6 +123,24 @@ function policeUplink(rate) {
     sh(`tc qdisc add dev ${pubIface} handle ffff: ingress && tc filter add dev ${pubIface} parent ffff: protocol ip u32 match u32 0 0 police rate ${rate} burst 64k drop flowid :1`);
 }
 
+// Delay-only episodes on the SHARER's path (owner reports 2026-12-17: RTT 20 -> 70-125 ms for 5-60 s, 0 % loss).
+// netem on the host side of the publisher network's bridge: it delays host -> SFU packets, i.e. the share's own
+// direction, so the SFU's arrival-time feedback (transport-cc) sees a real one-way delay rise. Needs passwordless sudo.
+const PUB_BRIDGE = process.env.PUB_BRIDGE;
+let delayNow = 0;
+function pubDelay(ms) {
+    if (!PUB_BRIDGE) throw new Error('PUB_BRIDGE (host bridge device of the publisher docker network, e.g. br-xxxx)');
+    if (ms <= 0) { delayNow = 0; try { execFileSync('sudo', ['-n', 'tc', 'qdisc', 'del', 'dev', PUB_BRIDGE, 'root'], { stdio: 'ignore' }); } catch { /* none */ } return; }
+    execFileSync('sudo', ['-n', 'tc', 'qdisc', delayNow ? 'change' : 'add', 'dev', PUB_BRIDGE, 'root', 'netem', 'delay', `${ms}ms`, `${Math.round(ms / 8)}ms`, 'limit', '10000'], { stdio: 'ignore' });
+    delayNow = ms;
+}
+/** Ramp to `ms` over ~2 s (a step is read differently from queue build-up). */
+async function rampDelay(ms) {
+    const from = delayNow;
+    for (let i = 1; i <= 4; i++) { pubDelay(Math.round(from + ((ms - from) * i) / 4)); await new Promise(r => setTimeout(r, 500)); }
+    if (ms <= 0) pubDelay(0);
+}
+
 // Phases: [name, seconds, netem spec | null | {burst:[bad, good, badSecs, goodSecs]}]
 const RATE = args.rate ?? '8mbit';
 const MODES = {
@@ -130,6 +148,11 @@ const MODES = {
     // The SHARER's uplink policed (ingress on the SFU's publisher-side interface): what the
     // sender's own adaptation does when its link cannot carry the layer.
     uplink: [['clean', 30, null], ['uplink', 60, { uplink: args['up-rate'] ?? '4mbit' }], ['recover', 40, null]],
+    // Delay-only episodes (no loss, no rate limit) of the lengths the owner's reports show, then a long clean tail to
+    // measure recovery. --delay-ms sets the added one-way delay (default 65 ms).
+    delay: [['clean', 40, null], ['episodes', 150, { delayEp: [[10, 15], [0, 15], [25, 15], [0, 15], [40, 15], [0, 15]], ms: Number(args['delay-ms'] ?? 65) }], ['recover', 90, null]],
+    // Longer episodes like the owner's (5-60 s): 45 s on / 20 s off, twice.
+    delaylong: [['clean', 40, null], ['episodes', 170, { delayEp: [[1, 45], [0, 20], [1, 45], [0, 60]], ms: Number(args['delay-ms'] ?? 85) }], ['recover', 40, null]],
     quick: [['clean', 40, null], ['throttle', 60, `rate ${RATE} delay 15ms limit 150`], ['recover', 70, null]],
     baseline: [['baseline', Number(args.secs ?? 600), null]],
     // shareRxStallRecovery.ts, one rung per stall (see the page's fakeDecoderStall). --stall-kind stuck: the pause does not drain it.
@@ -178,7 +201,7 @@ const filterScript = (ip) => `(() => {
 })();`;
 
 async function openPage(name, ip, viewport, extra = []) {
-    const browser = await chromium.launch({ headless: true, channel: 'chromium', args: [...flags, ...extra] });
+    const browser = await chromium.launch({ headless: true, ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chromium' }), args: [...flags, ...extra] });
     const ctx = await browser.newContext({ viewport });
     await ctx.addInitScript(filterScript(ip));
     const page = await ctx.newPage();
@@ -193,10 +216,11 @@ const keyB64 = E2EE ? randomBytes(32).toString('base64') : null;
 const pub = await openPage('pub', PUB_IP, { width: 640, height: 360 }, args.clip ? ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-video-capture=${args.clip}`] : []);
 const view = await openPage('view', VIEW_IP, { width: 2560, height: 1440 });
 netem(null);
+if (args['police-start']) policeUplink(args['police-start']);   // the sharer's uplink is limited from BEFORE the share starts (start-up behaviour on a slow link)
 const pubInfo = await pub.page.evaluate(o => window.H.startPublisher(o), {
     url: `ws://${PUB_IP}:7880`, token: await token('pub'), keyB64, codec: CODEC, fps: FPS, width: Number(args.w ?? 2560), height: Number(args.h ?? 1440),
-    resolution: args.res ?? '1440p', viewers: Number(args.viewers ?? 1), source: args.clip ? 'file' : 'canvas', gate: args.gate !== 'off', simulateHardware: args.hw !== 'false',
-    crop: args.crop ?? null,
+    resolution: args.res ?? '1440p', viewers: Number(args.viewers ?? 1), source: args.clip ? 'file' : 'canvas', gate: args.gate !== 'off', governor: args.governor !== 'off', simulateHardware: args.hw !== 'false',
+    crop: args.crop ?? null, hintKbps: args.hint ? Number(args.hint) : undefined,
     driftAtS: args['drift-at'] ? Number(args['drift-at']) : undefined, driftW: args['drift-w'] ? Number(args['drift-w']) : undefined, driftH: args['drift-h'] ? Number(args['drift-h']) : undefined,
     driftWatch: args['drift-watch'] === 'true', recoverCodec: args['recover-codec'],
 });
@@ -232,6 +256,17 @@ for (const [name, secs, spec] of phases) {
         policeUplink(spec.uplink);
         await new Promise(r => setTimeout(r, secs * 1000));
         policeUplink(null);
+    } else if (spec && typeof spec === 'object' && spec.delayEp) {
+        const end = phaseStart + secs * 1000;
+        for (const [on, dur] of spec.delayEp) {
+            if (Date.now() >= end) break;
+            const hold = Math.min(dur * 1000, end - Date.now());
+            write({ t: Date.now(), role: 'delay', on: on > 0, ms: on > 0 ? spec.ms : 0 });
+            await rampDelay(on > 0 ? spec.ms : 0);
+            await new Promise(r => setTimeout(r, Math.max(0, hold - 2000)));
+        }
+        pubDelay(0);
+        await new Promise(r => setTimeout(r, Math.max(0, end - Date.now())));
     } else if (spec && typeof spec === 'object' && spec.stall) {
         await view.page.evaluate(k => window.H.fakeDecoderStall(k), spec.stall);
         await new Promise(r => setTimeout(r, secs * 1000));

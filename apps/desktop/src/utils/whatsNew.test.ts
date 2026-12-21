@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { compareVersions, decideWhatsNew, formatReleaseDate, notesForVersion, WHATS_NEW_SEEN_KEY } from './whatsNew';
+import { compareVersions, decideWhatsNew, formatReleaseDate, notesForVersion, NEXT_WELCOME_SEEN_KEY, WHATS_NEW_SEEN_KEY } from './whatsNew';
 import type { ReleaseNotes, WhatsNewData } from './changelogParse';
 import { classifyKvKey } from '../services/backupRegistry';
 
@@ -36,7 +36,7 @@ describe('decideWhatsNew', () => {
     it('the first launch after an update with notes: shows them', () => {
         const r = decideWhatsNew('1.0.23', '1.0.22', d);
         expect(r.action).toBe('show');
-        expect(r.action === 'show' && r.notes.version).toBe('1.0.23');
+        expect(r.action === 'show' && r.notes?.version).toBe('1.0.23');
     });
     it('never twice for the same version', () => {
         expect(decideWhatsNew('1.0.23', '1.0.23', d)).toEqual({ action: 'none' });
@@ -51,7 +51,7 @@ describe('decideWhatsNew', () => {
         const dd = data('0.1.0');
         const r = decideWhatsNew('0.1.0', '1.0.24', dd);
         expect(r.action).toBe('show');
-        expect(r.action === 'show' && r.notes.version).toBe('0.1.0');
+        expect(r.action === 'show' && r.notes?.version).toBe('0.1.0');
         expect(decideWhatsNew('0.1.0', '1.0.24-staging.226', dd).action).toBe('show');
         // …but only that crossing: an ordinary 0.x downgrade, or 1.x into the renumbered 0.0.x, still shows nothing
         expect(decideWhatsNew('0.1.0', '0.1.1', dd)).toEqual({ action: 'record' });
@@ -99,5 +99,24 @@ describe('formatReleaseDate', () => {
 describe('the seen-version record', () => {
     it('is classified as excluded from backups (it describes this install)', () => {
         expect(classifyKvKey(WHATS_NEW_SEEN_KEY, 'user-1')).toBe('exclude');
+    });
+});
+
+describe('decideWhatsNew: Cipherline Next welcome', () => {
+    const d = data('0.2.5');
+    it('arriving with a version recorded and no welcome yet: the welcome, whatever the version order', () => {
+        expect(decideWhatsNew('0.2.5', '0.1.12', d, { welcomed: false })).toEqual({ action: 'show', edition: 'next', notes: notes('0.2.5') });
+        expect(decideWhatsNew('0.2.5', '0.3.0', d, { welcomed: false })).toMatchObject({ action: 'show', edition: 'next' });
+        expect(decideWhatsNew('0.2.6', '0.1.12', d, { welcomed: false })).toEqual({ action: 'show', edition: 'next', notes: null });
+    });
+    it('a fresh sign-in is still a first install', () => {
+        expect(decideWhatsNew('0.2.5', null, d, { welcomed: false })).toEqual({ action: 'record' });
+    });
+    it('already welcomed: the regular rules', () => {
+        expect(decideWhatsNew('0.2.5', '0.2.4', d, { welcomed: true })).toMatchObject({ action: 'show', notes: notes('0.2.5') });
+        expect(decideWhatsNew('0.2.5', '0.2.5', d, { welcomed: true })).toEqual({ action: 'none' });
+    });
+    it('the welcome record never travels in a backup', () => {
+        expect(classifyKvKey(NEXT_WELCOME_SEEN_KEY, 'user-1')).toBe('exclude');
     });
 });

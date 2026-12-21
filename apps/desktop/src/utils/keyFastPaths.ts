@@ -23,8 +23,11 @@
  */
 
 export type FastPathMode = 'off' | 'side' | 'first';
-export interface FastPathModes { history_links: FastPathMode; invite_keys: FastPathMode }
-export interface EpochInfo { epoch: number; fingerprint_b64: string | null; created_at: string }
+export interface FastPathModes { history_links: FastPathMode; invite_keys: FastPathMode; server_key: FastPathMode }
+export interface ServerKeyRef { channel_id: string; epoch: number }
+export interface EpochInfo { epoch: number; fingerprint_b64: string | null; created_at: string; server_key_ref?: ServerKeyRef }
+/** GET servers/:sid/server-key */
+export interface ServerKeyInfo { mode: FastPathMode; anchor_channel_id: string | null; anchor_epoch: number | null; anchor_created_at: string | null; last_removal_at: string | null; channels: string[] }
 export interface ChannelEpochs { channel_id: string; epochs: EpochInfo[] }
 type Install = 'stored' | 'duplicate' | 'conflict' | 'failed';
 
@@ -37,6 +40,14 @@ export interface KeyFastPathsDeps {
         openHistoryLink?: (channelId: string, olderEpoch: number, linkB64: string, olderFp: string, rotatesAtIso?: string) => Promise<Install>;
         makeInviteCopy?: (secret: string, code: string, channelId: string, epoch: number) => Promise<string | null>;
         openInviteCopy?: (secret: string, code: string, channelId: string, epoch: number, copyB64: string, fp: string, rotatesAtIso?: string) => Promise<Install>;
+        /** Server key (electron/server-key.ts): install a channel epoch derived from the anchor channel key. */
+        deriveInstall?: (serverId: string, channelId: string, epoch: number, anchorChannelId: string, anchorEpoch: number, fp: string, rotatesAtIso?: string) => Promise<Install>;
+        /** Mint the next epoch of a channel as a key derived from the anchor channel key. */
+        mintDerived?: (serverId: string, channelId: string, anchorChannelId: string, anchorEpoch: number, atEpoch?: number) => Promise<{ epoch: number; keyB64: string; rotatesAt: string } | null>;
+        /** Locks / opens an invite's `#k=` secret under the anchor channel key. */
+        makeInviteAnchor?: (secret: string, code: string, serverId: string, anchorChannelId: string, anchorEpoch: number) => Promise<string | null>;
+        openInviteAnchor?: (code: string, serverId: string, anchorChannelId: string, anchorEpoch: number, lockedB64: string) => Promise<string | null>;
+        newInviteSecret?: () => Promise<string>;
     };
     /** The official invite and its secret (GET /v1/config), or null. */
     official: () => Promise<{ invite_code: string; key_secret?: string } | null>;
@@ -51,9 +62,13 @@ const HISTORY_LINK_MAX_AGE_MS = 90 * 86_400_000;
 const LINK_WRITE_MARGIN_MS = 86_400_000; // don't write a link the server would expire within a day
 const MAX_LINK_WRITES_PER_RUN = 30;
 const MAX_LINK_OPENS_PER_RUN = 600;
+const MAX_DERIVES_PER_RUN = 600;
 const WEEK_MS = 7 * 86_400_000;
 
-const OFF: FastPathModes = { history_links: 'off', invite_keys: 'off' };
+const OFF: FastPathModes = { history_links: 'off', invite_keys: 'off', server_key: 'off' };
+/** Rotation reasons that remove someone's access (mirrors the API's REMOVAL_ROTATION_REASONS). */
+const REMOVAL_REASONS = new Set(['member_left', 'member_kicked', 'member_banned', 'role_perm_changed']);
+const INFO_TTL_MS = 30_000;
 
 function status(e: unknown): number | undefined {
     return (e as { response?: { status?: number } } | null)?.response?.status;
@@ -64,7 +79,7 @@ function rotatesAt(createdAt: string | undefined): string | undefined {
 }
 const mode = (v: unknown): FastPathMode => (v === 'side' || v === 'first' ? v : 'off');
 
-export interface RunReport { linksOpened: number; linksWritten: number; copiesWritten: number }
+export interface RunReport { linksOpened: number; linksWritten: number; copiesWritten: number; derived?: number }
 
 export class KeyFastPaths {
     private readonly modes = new Map<string, { at: number; modes: FastPathModes }>();
@@ -86,7 +101,7 @@ export class KeyFastPaths {
         if (hit && this.now() - hit.at < MODES_TTL_MS) return hit.modes;
         try {
             const r = (await this.d.get(`/servers/${serverId}/key-fast-paths`)) as Partial<FastPathModes> | null;
-            const modes = { history_links: mode(r?.history_links), invite_keys: mode(r?.invite_keys) };
+            const modes = { history_links: mode(r?.history_links), invite_keys: mode(r?.invite_keys), server_key: mode(r?.server_key) };
             this.modes.set(serverId, { at: this.now(), modes });
             return modes;
         } catch (e) {
@@ -107,7 +122,7 @@ export class KeyFastPaths {
         // Decided from the modes already known: the sweep never waits for the
         // modes read itself, so a slow API cannot delay today's path.
         const m = this.routesMissing ? OFF : this.modes.get(serverId)?.modes;
-        if (!m || (m.history_links !== 'first' && m.invite_keys !== 'first')) return Promise.resolve();
+        if (!m || (m.history_links !== 'first' && m.invite_keys !== 'first' && m.server_key !== 'first')) return Promise.resolve();
         return Promise.race([run.then(() => undefined), new Promise<void>((res) => setTimeout(res, FIRST_WAIT_MS))]);
     }
 
@@ -115,7 +130,9 @@ export class KeyFastPaths {
         const report: RunReport = { linksOpened: 0, linksWritten: 0, copiesWritten: 0 };
         const m = await this.modesFor(serverId);
         if (m.history_links !== 'off') await this.historyLinks(serverId, serverEpochs, report);
+        if (m.server_key !== 'off') await this.deriveFromAnchor(serverId, serverEpochs, report);
         if (m.invite_keys !== 'off') await this.refreshOfficialCopies(serverId, serverEpochs, report);
+        if (m.invite_keys !== 'off' && m.server_key !== 'off') await this.refreshAnchoredInvites(serverId, serverEpochs, report).catch(() => undefined);
         return report;
     }
 
@@ -215,6 +232,166 @@ export class KeyFastPaths {
         } catch { /* next refresh tries again */ }
     }
 
+    // ── server key (derived channel keys) ───────────────────────────────────
+
+    private readonly infoCache = new Map<string, { at: number; info: ServerKeyInfo | null }>();
+
+    /** GET servers/:sid/server-key, cached for INFO_TTL_MS. null = not offered (off, no route, no anchor). */
+    async serverKeyInfo(serverId: string, fresh = false): Promise<ServerKeyInfo | null> {
+        const hit = this.infoCache.get(serverId);
+        if (!fresh && hit && this.now() - hit.at < INFO_TTL_MS) return hit.info;
+        let info: ServerKeyInfo | null = null;
+        try {
+            const r = (await this.d.get(`/servers/${serverId}/server-key`)) as Partial<ServerKeyInfo> | null;
+            if (r && mode(r.mode) !== 'off' && typeof r.anchor_channel_id === 'string' && Number.isSafeInteger(r.anchor_epoch)) {
+                info = {
+                    mode: mode(r.mode), anchor_channel_id: r.anchor_channel_id, anchor_epoch: r.anchor_epoch as number,
+                    anchor_created_at: r.anchor_created_at ?? null, last_removal_at: r.last_removal_at ?? null,
+                    channels: Array.isArray(r.channels) ? r.channels.filter((c): c is string => typeof c === 'string') : [],
+                };
+            }
+        } catch (e) {
+            const s = status(e);
+            if (s === 404 || s === 405) this.routesMissing = true;
+        }
+        this.infoCache.set(serverId, { at: this.now(), info });
+        return info;
+    }
+
+    /**
+     * Decide whether a key being minted for `channelId` may be DERIVED from the anchor channel key, and from which
+     * epoch. null = mint a random key exactly as before (switch off, channel not eligible, this device does not hold the
+     * anchor's newest key, or a removal whose rotation must wait for a newer anchor). Never throws.
+     */
+    async planDerivedMint(serverId: string, channelId: string, reason: string): Promise<{ anchorChannelId: string; anchorEpoch: number } | null> {
+        try {
+            if (!this.d.keys.mintDerived) return null;
+            const m = await this.modesFor(serverId);
+            if (m.server_key === 'off') return null;
+            // A removal reads the server's answer fresh: a stale removal time could let a removed person's key through.
+            const info = await this.serverKeyInfo(serverId, REMOVAL_REASONS.has(reason));
+            if (!info || !info.anchor_channel_id || info.anchor_epoch == null) return null;
+            if (channelId === info.anchor_channel_id || !info.channels.includes(channelId)) return null;
+            if (REMOVAL_REASONS.has(reason)) {
+                // The key must come from an anchor made AFTER the removal, or the removed person could derive it.
+                const a = Date.parse(info.anchor_created_at ?? ''); const r = Date.parse(info.last_removal_at ?? '');
+                if (info.last_removal_at && !(Number.isFinite(a) && Number.isFinite(r) && a >= r)) return null;
+            }
+            const held = await this.d.keys.listFingerprints(info.anchor_channel_id);
+            if (held[info.anchor_epoch] === undefined) return null;
+            return { anchorChannelId: info.anchor_channel_id, anchorEpoch: info.anchor_epoch };
+        } catch { return null; }
+    }
+
+    /** Derive and install every epoch the server says came from an anchor key this device holds and does not hold itself. */
+    private async deriveFromAnchor(serverId: string, serverEpochs: ChannelEpochs[], report: RunReport): Promise<void> {
+        const k = this.d.keys;
+        if (!k.deriveInstall) return;
+        const anchorHeld = new Map<string, Record<number, string>>();
+        let n = 0;
+        for (const ch of serverEpochs) {
+            const refs = ch.epochs.filter((e) => e.server_key_ref && e.fingerprint_b64);
+            if (!refs.length) continue;
+            const held = await k.listFingerprints(ch.channel_id);
+            for (const e of refs) {
+                if (held[e.epoch] === e.fingerprint_b64) continue;
+                const ref = e.server_key_ref!;
+                if (ref.channel_id === ch.channel_id) continue;
+                if (!anchorHeld.has(ref.channel_id)) anchorHeld.set(ref.channel_id, await k.listFingerprints(ref.channel_id));
+                if (anchorHeld.get(ref.channel_id)![ref.epoch] === undefined) continue;
+                if (++n > MAX_DERIVES_PER_RUN) return;
+                const r = await k.deriveInstall(serverId, ch.channel_id, e.epoch, ref.channel_id, ref.epoch, e.fingerprint_b64!, rotatesAt(e.created_at));
+                if (r === 'stored') report.derived = (report.derived ?? 0) + 1;
+            }
+        }
+    }
+
+    // ── invites that carry a `#k=` secret (any server) ──────────────────────
+
+    /**
+     * The `#k=` secret for an invite of this server: opened from the invite's anchor (any member can), or made here the
+     * first time and stored locked under the anchor channel's key. Also writes the invite's key copies. null = this
+     * device cannot (switch off, anchor key not held): the link is then shared without a key and joiners ask members,
+     * exactly as before.
+     */
+    async inviteSecretFor(serverId: string, code: string): Promise<string | null> {
+        try {
+            const k = this.d.keys;
+            if (!k.makeInviteAnchor || !k.openInviteAnchor || !k.newInviteSecret || !k.makeInviteCopy) return null;
+            const m = await this.modesFor(serverId);
+            if (m.server_key === 'off' || m.invite_keys === 'off') return null;
+            const info = await this.serverKeyInfo(serverId);
+            if (!info?.anchor_channel_id || info.anchor_epoch == null) return null;
+            const got = (await this.d.get(`/invites/${code}/server-key-anchor`)) as { anchor?: { channel_id: string; epoch: number; ciphertext_b64: string } | null } | null;
+            let secret: string | null = null;
+            if (got?.anchor) secret = await k.openInviteAnchor(code, serverId, got.anchor.channel_id, got.anchor.epoch, got.anchor.ciphertext_b64);
+            if (!secret) {
+                if (got?.anchor) return null; // an anchor this device cannot open: do not overwrite someone else's secret
+                const held = await k.listFingerprints(info.anchor_channel_id);
+                if (held[info.anchor_epoch] === undefined) return null;
+                const fresh = await k.newInviteSecret();
+                const locked = await k.makeInviteAnchor(fresh, code, serverId, info.anchor_channel_id, info.anchor_epoch);
+                if (!locked) return null;
+                const r = (await this.d.put(`/invites/${code}/server-key-anchor`, { channel_id: info.anchor_channel_id, epoch: info.anchor_epoch, ciphertext_b64: locked })) as { stored?: boolean } | null;
+                if (!r?.stored) return null;
+                secret = fresh;
+            }
+            const epochs = ((await this.d.get(`/servers/${serverId}/key-epochs`)) as ChannelEpochs[] | null) ?? [];
+            await this.writeInviteCopies(serverId, code, secret, epochs, { linksOpened: 0, linksWritten: 0, copiesWritten: 0 });
+            return secret;
+        } catch (e) {
+            this.d.log?.(`[KeyFastPaths] inviteSecretFor: ${String(e)}`);
+            return null;
+        }
+    }
+
+    /** Members keep every anchored invite's copies (and anchor) current, at most every INVITE_REFRESH_EVERY_MS per server. */
+    private async refreshAnchoredInvites(serverId: string, serverEpochs: ChannelEpochs[], report: RunReport): Promise<void> {
+        const k = this.d.keys;
+        if (!k.openInviteAnchor || !k.makeInviteAnchor) return;
+        const key = `anchored:${serverId}`;
+        if (this.now() - (this.inviteRefreshAt.get(key) ?? 0) < INVITE_REFRESH_EVERY_MS) return;
+        this.inviteRefreshAt.set(key, this.now());
+        const info = await this.serverKeyInfo(serverId);
+        if (!info?.anchor_channel_id || info.anchor_epoch == null) return;
+        const heldAnchor = await k.listFingerprints(info.anchor_channel_id);
+        const list = (await this.d.get(`/servers/${serverId}/invite-anchors`)) as { anchors?: { code: string; channel_id: string; epoch: number; ciphertext_b64: string }[] } | null;
+        for (const a of list?.anchors ?? []) {
+            const secret = await k.openInviteAnchor(a.code, serverId, a.channel_id, a.epoch, a.ciphertext_b64);
+            if (!secret) continue;
+            // Re-lock under the newest anchor key when this device holds it, so a later member needs only that one.
+            if (a.epoch < info.anchor_epoch && heldAnchor[info.anchor_epoch] !== undefined) {
+                const locked = await k.makeInviteAnchor(secret, a.code, serverId, info.anchor_channel_id, info.anchor_epoch);
+                if (locked) await this.d.put(`/invites/${a.code}/server-key-anchor`, { channel_id: info.anchor_channel_id, epoch: info.anchor_epoch, ciphertext_b64: locked }).catch(() => undefined);
+            }
+            await this.writeInviteCopies(serverId, a.code, secret, serverEpochs, report);
+        }
+    }
+
+    /** Write the invite's locked copy of every open channel's newest key this device holds and the invite lacks. */
+    private async writeInviteCopies(serverId: string, code: string, secret: string, serverEpochs: ChannelEpochs[], report: RunReport): Promise<void> {
+        const k = this.d.keys;
+        if (!k.makeInviteCopy) return;
+        const st = (await this.d.get(`/invites/${code}/key-copies/status`)) as { server_id?: string; channels?: string[]; copies?: { channel_id: string; epoch: number }[]; mode?: string } | null;
+        if (!st || st.server_id !== serverId || mode(st.mode) === 'off') return;
+        const have = new Map((st.copies ?? []).map((c) => [c.channel_id, c.epoch]));
+        const byChannel = new Map(serverEpochs.map((c) => [c.channel_id, c.epochs]));
+        const copies: { channel_id: string; epoch: number; ciphertext_b64: string }[] = [];
+        for (const cid of st.channels ?? []) {
+            const list = byChannel.get(cid) ?? [];
+            if (!list.length) continue;
+            const newest = list.reduce((a, b) => (b.epoch > a.epoch ? b : a));
+            if ((have.get(cid) ?? 0) >= newest.epoch || !newest.fingerprint_b64) continue;
+            const held = await k.listFingerprints(cid);
+            if (held[newest.epoch] !== newest.fingerprint_b64) continue;
+            const ct = await k.makeInviteCopy(secret, code, cid, newest.epoch);
+            if (ct) copies.push({ channel_id: cid, epoch: newest.epoch, ciphertext_b64: ct });
+        }
+        if (!copies.length) return;
+        const r = (await this.d.put(`/invites/${code}/key-copies`, { copies })) as { stored?: number } | null;
+        report.copiesWritten += r?.stored ?? 0;
+    }
+
     // ── the joiner ──────────────────────────────────────────────────────────
 
     /**
@@ -240,6 +417,7 @@ export class KeyFastPaths {
                 if (r === 'stored' || r === 'duplicate') out.installed++; else out.failed++;
             }
             if (m.history_links !== 'off') await this.historyLinks(serverId, epochs, { linksOpened: 0, linksWritten: 0, copiesWritten: 0 });
+            if (m.server_key !== 'off') await this.deriveFromAnchor(serverId, epochs, { linksOpened: 0, linksWritten: 0, copiesWritten: 0 });
         } catch (e) {
             this.d.log?.(`[KeyFastPaths] afterJoin: ${String(e)}`);
         }

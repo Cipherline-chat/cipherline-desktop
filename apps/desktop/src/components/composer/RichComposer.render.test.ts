@@ -226,6 +226,34 @@ describe('toolbar formatting shows as formatting — no markers in the box', () 
         await frame();
         expect(onFormats.mock.calls.at(-1)?.[0]).toMatchObject({ block: 'ul' });
     });
+
+    it('typing plain text does not re-report unchanged formats (one owner re-render per keystroke, not two)', async () => {
+        const onFormats = vi.fn();
+        const h = mount('', { onFormats });
+        const frame = () => act(async () => { await new Promise(res => requestAnimationFrame(() => res(null))); });
+        focusEnd(h);
+        await frame();
+        const before = onFormats.mock.calls.length;
+        for (const ch of 'hello there') { act(() => input(h, 'insertText', ch)); await frame(); }
+        expect(h.value()).toBe('hello there');
+        // At most the first answer after focus; never one per keystroke.
+        expect(onFormats.mock.calls.length - before).toBeLessThanOrEqual(1);
+        // A real change still arrives.
+        act(() => { h.handle().setSelection(0, 5); h.handle().applyFormat('bold'); });
+        await frame();
+        expect(onFormats.mock.calls.at(-1)?.[0]).toMatchObject({ marks: 1 });
+    });
+
+    it('sameFormats compares every field the toolbar draws', async () => {
+        const { sameFormats } = await import('./RichComposer');
+        const f = { marks: 1, block: 'p' as const, quote: false, size: null };
+        expect(sameFormats(f, { ...f })).toBe(true);
+        expect(sameFormats(f, { ...f, size: undefined })).toBe(true);
+        expect(sameFormats(f, { ...f, marks: 2 })).toBe(false);
+        expect(sameFormats(f, { ...f, block: 'ul' })).toBe(false);
+        expect(sameFormats(f, { ...f, quote: true })).toBe(false);
+        expect(sameFormats(f, { ...f, size: 'mixed' })).toBe(false);
+    });
 });
 
 describe('typed shortcuts convert on space / punctuation, and undo brings the text back', () => {

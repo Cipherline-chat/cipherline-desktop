@@ -1,5 +1,6 @@
 /**
  * Which card a URL in a message gets (ChatPane's embed row). Order matters:
+ * an APP link (contract §9.5) first: a chip from its own fragment, never fetched.
  * a THEME link is decided first, so it can never fall through to the image
  * embed (which downloads the URL) or a YouTube player — a theme link renders
  * from its own fragment on this device and is never fetched by anything.
@@ -21,10 +22,13 @@ import { isImageUrl } from '../imageHosts';
 import { extractYouTubeId } from '../youtubeLink';
 import { clipLinkOf, isDirectVideoUrl } from '../mediaEmbed/mediaLinks';
 import { inviteCodeFromUrl } from './inviteLinks';
+import { Miniapps } from '@cipherline/shared';
 
-export type EmbedKind = 'theme' | 'invite' | 'youtube' | 'video' | 'clip' | 'image' | 'link';
+export type EmbedKind = 'applink' | 'theme' | 'invite' | 'youtube' | 'video' | 'clip' | 'image' | 'link';
 
 export function embedKindOf(url: string): EmbedKind {
+    // An app link (contract §9.5) is a chip drawn from its own fragment on this device, never fetched or previewed.
+    if (Miniapps.parseAppLink(url)) return 'applink';
     if (isThemeLinkUrl(url)) return 'theme';
     if (inviteCodeFromUrl(url)) return 'invite';
     if (extractYouTubeId(url)) return 'youtube';

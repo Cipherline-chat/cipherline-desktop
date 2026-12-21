@@ -35,6 +35,7 @@ import { useIdentityImageGate } from '../explicit/useIdentityImageGate';
 import { PasswordConfirmDialog } from '../dialog/PasswordConfirmDialog';
 import { imageUploadType, imageUploadExt } from '../../utils/imageCrop';
 import { DialogText } from '../dialog/DialogFrame';
+import { formatClock, formatDateTime } from '../../utils/a11y/timeFormat';
 import { motion, AnimatePresence } from 'framer-motion';
 import '../../styles/server-dock.css';
 import {
@@ -44,6 +45,7 @@ import {
     ChevronDown, ChevronUp, Clock,
     Smile, Sticker as StickerIcon, Upload, Pencil, HardDrive,
     ShieldAlert, ShieldCheck, Search, Inbox, Bot, HandHeart, CalendarClock, Compass, ArrowLeft,
+    LayoutGrid, Zap, Webhook, ArrowRight,
 } from 'lucide-react';
 import type { ServerInfo } from '../../hooks/useServers';
 import { useAttachments } from '../../hooks/useAttachments';
@@ -51,6 +53,11 @@ import { assertSharedAssetAllowed } from '../../utils/explicitBlur/sharedAssetGa
 import { IMAGE_ACCEPT_ATTR, validateImageUpload, validateEmojiUpload } from '../../utils/imageUploadValidation';
 import { AVATAR_OUTPUT, BANNER_OUTPUT, cssAspectRatio } from '../../utils/imageCrop';
 import { insightsSections, serverSettingsTabVisibility, type ServerSettingsTab } from '../../utils/serverSettingsAccess';
+import { ServerAppsTab } from '../apps/ServerAppsTab';
+import { ServerAppsPage } from '../../miniapps/ui/ServerAppsPage';
+import { useAppsUsable } from '../apps/useApps';
+import { useMiniappsUsable } from '../../miniapps/usable';
+import { WebhooksPanel } from './webhooks/WebhooksPanel';
 import { Permissions, hasPermission, formatBytes, type ServerMessageStyles } from '@cipherline/shared';
 import { ServerIcon } from './ServerIcon';
 import { EmojiImage } from './EmojiImage';
@@ -88,7 +95,7 @@ import { useSlurPrompt } from '../../hooks/useSlurPrompt';
 import { AutomationsTab } from './community/AutomationsTab';
 import { WelcomeRolesTab } from './community/WelcomeRolesTab';
 import { InsightsActivityTab, type InsightsView } from './insights/InsightsActivityTab';
-import { searchSettings, type SettingsSearchEntry } from './settingsSearch';
+import { lookingFor, searchSettings, type SettingsSearchEntry } from './settingsSearch';
 import { SETTINGS_HELP } from './settingsHelp';
 import { HelpButton } from './safety/parts';
 import type { SafetyTarget } from './safety/safetyLogic';
@@ -196,6 +203,9 @@ const TAB_SECTIONS: { name: string; ids: Tab[] }[] = [
     { get name() { return i18n.t('Safety & moderation'); },   ids: ['safety', 'rules', 'moderation', 'audit'] },
     // (No "My activity": a member's own page, it moved to the server menu as "Leaderboard & my activity", UX round 2026-12-02.)
     { get name() { return i18n.t('Community'); },             ids: ['welcome', 'automations', 'insights', 'discovery'] },
+    // Apps and bots (apps-store plan 2.1, 2026-12-13): apps are not bots, so each has its own page. Tab id 'apps' stays the
+    // bot list (older deep links), 'miniapps' is the Apps page.
+    { get name() { return i18n.t('Apps and bots'); },         ids: ['miniapps', 'apps', 'webhooks'] },
 ];
 
 /** Tabs that render their own page header (ModKit PageHeader) instead of the dock's. */
@@ -217,6 +227,9 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode; description?: strin
     { id: 'automations', get label() { return i18n.t('Automations'); }, icon: <Bot size={18} />,        get description() { return i18n.t('Recipes, your automations & their run log'); } },
     { id: 'insights',  get label() { return i18n.t('Insights & activity'); }, icon: <CalendarClock size={18} />, get description() { return i18n.t('When people are active, the leaderboard & level roles'); } },
     { id: 'discovery', get label() { return i18n.t('Discovery'); }, icon: <Compass size={18} />,       get description() { return i18n.t('List your server in Discover'); } },
+    { id: 'miniapps',  get label() { return i18n.t('Apps'); },       icon: <LayoutGrid size={18} />,    get description() { return i18n.t('Apps draw a screen in their own channel. They run on members\' computers, sealed off from the chat.'); } },
+    { id: 'apps',      get label() { return i18n.t('Bots'); },       icon: <Zap size={18} />,        get description() { return i18n.t('Bots in this server, what they can do and see'); } },
+    { id: 'webhooks',  get label() { return i18n.t('Webhooks'); },   icon: <Webhook size={18} />,       get description() { return i18n.t('Post into channels from other services'); } },
 ];
 
 // ── Overview Tab ─────────────────────────────────────────────────────────────
@@ -885,7 +898,7 @@ function InviteRow({
                                 <span className="text-cl-border">·</span>
                                 <span className={`flex items-center gap-0.5 text-[11px] ${isExpired ? 'text-cl-flash-text/60' : 'text-cl-faint'}`}>
                                     <Clock size={10} />
-                                    {(isExpired ? i18n.t('Expired') : i18n.t('Expires {localeDateString}', { localeDateString: new Date(inv.expires_at).toLocaleDateString() }))}
+                                    {(isExpired ? i18n.t('Expired') : (new Date(inv.expires_at).getTime() - Date.now() < 86_400_000 ? i18n.t('Expires at {time}', { time: formatClock(new Date(inv.expires_at)) }) : i18n.t('Expires {localeDateString}', { localeDateString: formatDateTime(new Date(inv.expires_at), undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) })))}
                                 </span>
                             </>
                         )}
@@ -984,7 +997,7 @@ function InvitesTab({
     const [loading, setLoading] = useState(true);
     const [creating, setCreating] = useState(false);
     const [maxUses, setMaxUses] = useState('');
-    const [expiresHours, setExpiresHours] = useState('');
+    const [expiresHours, setExpiresHours] = useState(INVITE_DEFAULT_EXPIRY_S); // seconds as a string; '' = never
     const toast = useToast();
 
     const load = useCallback(async () => {
@@ -1007,14 +1020,12 @@ function InvitesTab({
             // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt
             const body: any = {};
             if (maxUses) body.max_uses = parseInt(maxUses, 10);
-            if (expiresHours) body.expires_in_seconds = parseInt(expiresHours, 10) * 3600;
+            if (expiresHours) body.expires_in_seconds = parseInt(expiresHours, 10);
             await axios.post(
                 apiUrl`/servers/${server.server_id}/invites`,
                 body,
                 { headers: { Authorization: `Bearer ${token}` } },
             );
-            setMaxUses('');
-            setExpiresHours('');
             await load();
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively
         } catch (e: any) {
@@ -1033,23 +1044,14 @@ function InvitesTab({
             {/* ── Create invite ── */}
             <div className="dock-card rounded-[14px] border border-cl-border/40 bg-cl-surface/40 p-5 space-y-3">
                 <p className="text-xs text-cl-faint font-mono font-semibold uppercase tracking-wider">{i18n.t('Create Invite')}</p>
+                <p className="text-xs text-cl-muted">{i18n.t('Everyone who uses a link still goes through your join checks, and a lockdown can pause every link.')}</p>
                 <div className="flex gap-3 flex-wrap items-center">
-                    <ClInput
-                        type="number"
-                        value={maxUses}
-                        onChange={e => setMaxUses(e.target.value)}
-                        placeholder={i18n.t('Max uses (optional)')}
-                        min={1}
-                        className="flex-1 min-w-[120px]"
-                    />
-                    <ClInput
-                        type="number"
-                        value={expiresHours}
-                        onChange={e => setExpiresHours(e.target.value)}
-                        placeholder={i18n.t('Expires in hours (optional)')}
-                        min={1}
-                        className="flex-1 min-w-[120px]"
-                    />
+                    {/* Presets like the Invite people dialog (server settings audit 2026-12-19): these were two bare number boxes, "Max uses"
+                        and "Expires in hours", where 30 minutes could not be typed and a blank box silently meant "never". */}
+                    <ClSelect<string> ariaLabel={i18n.t('Link expires')} value={expiresHours} onChange={setExpiresHours} className="flex-1 min-w-[160px]"
+                        options={INVITE_EXPIRY_CHOICES.map(c => ({ value: c.value, label: i18n.t('Expires: {when}', { when: c.label }) }))} />
+                    <ClSelect<string> ariaLabel={i18n.t('How many people can use it')} value={maxUses} onChange={setMaxUses} className="flex-1 min-w-[160px]"
+                        options={INVITE_USES_CHOICES.map(c => ({ value: c.value, label: c.label }))} />
                     {/* This row previously had NO align-items, so the default
                         `stretch` pulled `.clb` (no explicit height) up to the
                         full-height ClInputs' height while its `.cap` kept its
@@ -1085,13 +1087,25 @@ function InvitesTab({
                         />
                     ))}
                     {invites.length === 0 && (
-                        <p className="text-sm text-cl-faint text-center py-8">{i18n.t('No active invites.')}</p>
+                        <p className="text-sm text-cl-faint text-center py-8">{i18n.t('No invite links yet. Make one above, or use Invite people in the server menu.')}</p>
                     )}
                 </div>
             </div>
         </div>
     );
 }
+
+const INVITE_DEFAULT_EXPIRY_S = String(7 * 86400);
+const INVITE_EXPIRY_CHOICES: ReadonlyArray<{ value: string; readonly label: string }> = [
+    { value: '1800', get label() { return i18n.t('30 min'); } }, { value: '3600', get label() { return i18n.t('1 hour'); } },
+    { value: '21600', get label() { return i18n.t('6 hours'); } }, { value: '86400', get label() { return i18n.t('1 day'); } },
+    { value: INVITE_DEFAULT_EXPIRY_S, get label() { return i18n.t('7 days'); } }, { value: String(30 * 86400), get label() { return i18n.t('30 days'); } },
+    { value: '', get label() { return i18n.t('Never'); } },
+];
+const INVITE_USES_CHOICES: ReadonlyArray<{ value: string; readonly label: string }> = [
+    { value: '', get label() { return i18n.t('No limit on uses'); } },
+    ...[1, 5, 10, 25, 50, 100].map(n => ({ value: String(n), get label() { return i18n.t('{n, plural, one {# use} other {# uses}}', { n }); } })),
+];
 
 // ── Emojis Tab ───────────────────────────────────────────────────────────────
 
@@ -1546,7 +1560,11 @@ export const ServerSettingsModal: React.FC<Props> = ({
      *  this is purely UX. */
     // Discovery: testers only until Discover is public (the API enforces it; this hides the tab for everyone else).
     const discoveryVisible = useDiscoveryVisible(token);
-    const tabVisibility = { ...serverSettingsTabVisibility(myPermissions, isOwner), ...(discoveryVisible ? {} : { discovery: false }) };
+    // Bots (and webhooks): only while bots are on for this account and this host has the crypto bridge (bot platform T8).
+    const appsOn = useAppsUsable();
+    // Apps: their own page, independent of the bot platform (the miniapps probe decides).
+    const builtinAppsOn = useMiniappsUsable(token).enabled;
+    const tabVisibility = { ...serverSettingsTabVisibility(myPermissions, isOwner), ...(discoveryVisible ? {} : { discovery: false }), ...(builtinAppsOn ? {} : { miniapps: false }), ...(appsOn ? {} : { apps: false, webhooks: false }) };
     // Insights & activity: which halves this viewer may use, and which one is showing (search and the Welcome note pick one).
     const insightsAccess = insightsSections(myPermissions, isOwner);
     const [insightsView, setInsightsView] = useState<InsightsView>('activity');
@@ -1643,7 +1661,7 @@ export const ServerSettingsModal: React.FC<Props> = ({
         [tabRequest?.nonce],
     );
 
-    const activeMeta = TABS.find(t => t.id === activeTab);
+    const activeMeta = visibleTabs.find(t => t.id === activeTab) ?? TABS.find(t => t.id === activeTab);
 
     // ── Windowed ↔ full-screen, live on resize ──────────────────────────────
     const dockWindowed = useCallback(
@@ -2008,6 +2026,9 @@ export const ServerSettingsModal: React.FC<Props> = ({
                                                     </div>
                                                 </div>
                                             )}
+                                            {activeTab === 'miniapps'  && <ServerAppsPage serverId={server.server_id} serverName={server.name} token={token} ownerUserId={server.owner_user_id} currentUserId={userId ?? null} myPermissions={myPermissions} />}
+                                            {activeTab === 'apps'      && <ServerAppsTab serverId={server.server_id} token={token} />}
+                                            {activeTab === 'webhooks'  && <WebhooksPanel serverId={server.server_id} token={token} canSwitchPlain={canManageServer} />}
                                             {activeTab === 'invites'   && <InvitesTab   server={server} token={token} canManageServer={canManageServer} />}
                                             {activeTab === 'emojis'    && <EmojisTab    server={server} token={token} canManageEmojis={canManageEmojis} />}
                                             {activeTab === 'stickers'  && <ServerStickersTab server={server} token={token} canManage={canManageEmojis} />}
@@ -2023,9 +2044,30 @@ export const ServerSettingsModal: React.FC<Props> = ({
                                                     {SETTINGS_HELP.moderation && <HelpButton title={SETTINGS_HELP.moderation.title} lines={SETTINGS_HELP.moderation.lines} />}
                                                 </>} />}
                                             {activeTab === 'welcome'    && <WelcomeRolesTab     server={server} token={token} userId={userId} myPermissions={myPermissions} onOpenAutomations={() => selectTab('automations')} onOpenLeaderboard={insightsAccess.leaderboard ? () => { setInsightsView('leaderboard'); selectTab('insights'); } : undefined} />}
-                                            {activeTab === 'automations' && <AutomationsTab     server={server} token={token} userId={userId} myPermissions={myPermissions} onOpenAudit={tabVisibility.audit ? () => selectTab('audit') : undefined} />}
+                                            {activeTab === 'automations' && <AutomationsTab     server={server} token={token} userId={userId} myPermissions={myPermissions} canManageRoles={canManageRoles} onOpenAudit={tabVisibility.audit ? () => selectTab('audit') : undefined} />}
                                             {activeTab === 'discovery'  && <DiscoveryTab server={server} token={token} onGoTo={t => goToRequirement(t)} />}
                                             {activeTab === 'insights'   && <InsightsActivityTab server={server} token={token} myPermissions={myPermissions} sections={insightsAccess} view={insightsView} onViewChange={setInsightsView} />}
+                                            {(() => {
+                                                // "Looking for…": settings people often expect here that live on another page (owner, 2026-12-19).
+                                                const links = lookingFor(activeTab, tabVisibility, { canOpenInbox: !!onOpenModInbox });
+                                                if (!links.length) return null;
+                                                return (
+                                                    <nav className="ssm-lookfor" aria-label={i18n.t('Looking for something else?')} data-testid="settings-looking-for">
+                                                        <h3>{i18n.t('Looking for something else?')}</h3>
+                                                        <ul>
+                                                            {links.map(r => (
+                                                                <li key={r.id}>
+                                                                    <button type="button" onClick={ev => { ev.currentTarget.closest('.overflow-y-auto')?.scrollTo({ top: 0 }); pickResult(r); }}>
+                                                                        <span className="ssm-lookfor__l">{r.label}</span>
+                                                                        <span className="ssm-lookfor__p">{i18n.t('in {page}', { page: r.page })}</span>
+                                                                        <ArrowRight size={14} aria-hidden="true" />
+                                                                    </button>
+                                                                </li>
+                                                            ))}
+                                                        </ul>
+                                                    </nav>
+                                                );
+                                            })()}
                                                                                     </div>
                                     </motion.div>
                                 )}

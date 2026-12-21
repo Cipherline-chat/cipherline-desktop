@@ -84,8 +84,20 @@ describe('applyCameraShareCap: cap while sharing, put back after', () => {
 describe('wiring (SidebarConference)', () => {
     const src = readFileSync(join(__dirname, '../components/SidebarConference.tsx'), 'utf8');
     it('applies the plan for the live share and lifts it when the share ends (the effect depends on the share\'s track)', () => {
-        expect(src).toMatch(/cameraShareCapPlan\(\{[\s\S]{0,400}tier: getCameraQualityTier\(\),\s*\}\);/);
+        expect(src).toMatch(/cameraShareCapPlan\(\{[\s\S]{0,400}tier: getCameraQualityTier\(\),\s*nativeShare: !!nativePipeRef\.current,\s*\}\);/);
         expect(src).toMatch(/applyCameraShareCap\(camSender, plan\)/);
         expect(src).toMatch(/\}, \[localParticipant, ssTrackSid, camTrackSid\]\);/);
+    });
+});
+
+describe('native share (call test 2026-12-15)', () => {
+    const base = { platform: 'win32', shareLive: true, shareSoftware: false, cameraLive: true, cameraSoftware: false, tier: 'auto' as const };
+    it('caps the camera while a native share is live, on any platform and with a hardware camera', () => {
+        expect(cameraShareCapPlan({ ...base, nativeShare: true })).toEqual({ maxHeight: 720, maxFps: 30 });
+    });
+    it('NEGATIVE: not for a normal share on Windows, an explicit quality, or no camera', () => {
+        expect(cameraShareCapPlan(base)).toBeNull();
+        expect(cameraShareCapPlan({ ...base, nativeShare: true, tier: '1440p' as never })).toBeNull();
+        expect(cameraShareCapPlan({ ...base, nativeShare: true, cameraLive: false })).toBeNull();
     });
 });

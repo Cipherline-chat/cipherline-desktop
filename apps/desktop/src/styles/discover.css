@@ -17,7 +17,6 @@
 .dsc-titlerow { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; margin-bottom: 18px; }
 .dsc-title { margin: 0; font-family: var(--cl-font-display); font-weight: 600; font-size: 26px; line-height: 1.1; color: var(--cl-text); }
 .dsc-summary { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: var(--cl-muted); }
-.dsc-summary svg { flex: none; color: var(--cl-glow-text, var(--cl-glow)); }
 .dsc-search { flex: 0 1 300px; min-width: 220px; }
 
 .dsc-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; padding-bottom: 14px; }
@@ -73,7 +72,7 @@
 .dsc-tag { font-size: 11.5px; font-weight: 700; color: var(--cl-faint); padding: 1px 7px; border-radius: 999px; background: rgb(var(--cl-bright-rgb, 255 255 255) / .05);
   max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dsc-card-foot { margin-top: auto; padding-top: 2px; }
-.dsc-lock { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; color: var(--cl-glow-text, var(--cl-glow)); }
+.dsc-access { display: inline-flex; align-items: center; font-size: 11.5px; font-weight: 700; color: var(--cl-muted); }
 .dsc-member-pill { display: inline-flex; align-items: center; font-size: 11.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
   color: var(--cl-ok-text); background: color-mix(in srgb, var(--cl-ok-text) 14%, transparent); }
 
@@ -116,7 +115,6 @@
 .dsc-more { margin-top: 4px; font-size: 12px; color: var(--cl-faint); }
 .dsc-e2ee-note { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; line-height: 1.5; color: var(--cl-muted);
   padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--cl-glow) 8%, transparent); }
-.dsc-e2ee-note svg { flex: none; margin-top: 2px; color: var(--cl-glow-text, var(--cl-glow)); }
 .dsc-inline-err { font-size: 13px; color: var(--cl-flash-text); }
 .dsc-report-link { display: inline-flex; align-items: center; gap: 5px; padding: 4px 2px; border: 0; background: none; cursor: pointer;
   font: inherit; font-size: 12.5px; font-weight: 700; color: var(--cl-faint); }
@@ -193,9 +191,11 @@
 .dsy-preview ul { list-style: none; margin: 0; padding: 0; }
 .dsy-save-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .dsy-save-hint { font-size: 12.5px; color: var(--cl-faint); }
-.dsy-google { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--cl-border); }
-.dsy-google-label { font-size: 13.5px; font-weight: 700; color: var(--cl-text); }
-.dsy-google-hint { margin-top: 2px; font-size: 12.5px; line-height: 1.45; color: var(--cl-muted); }
+/* Public listings are open to every search engine (no switch since 2026-12-12): say so plainly where the listing is written. */
+.dsy-search-note { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--cl-border); background: var(--cl-lume-tint); }
+.dsy-search-note-ic { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 9px; background: color-mix(in srgb, var(--cl-lume) 18%, transparent); color: var(--cl-lume-text, var(--cl-lume)); }
+.dsy-search-note-title { font-size: 13.5px; font-weight: 700; color: var(--cl-text); }
+.dsy-search-note-text { margin-top: 2px; font-size: 12.5px; line-height: 1.45; color: var(--cl-muted); overflow-wrap: anywhere; }
 .dsy-error { font-size: 12.5px; color: var(--cl-flash-text); margin-top: 4px; }
 .dsy-notowner { font-size: 13px; color: var(--cl-muted); }
 

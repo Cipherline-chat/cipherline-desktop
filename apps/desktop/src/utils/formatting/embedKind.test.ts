@@ -53,9 +53,13 @@ describe('embedKindOf — theme links are never fetched', () => {
         const src = readFileSync(join(__dirname, '..', '..', 'components', 'ChatPane.tsx'), 'utf8');
         const start = src.indexOf('const allUrls = embedUrlsOf(text);');
         expect(start).toBeGreaterThan(0);
-        const block = src.slice(start, start + 4000);
+        const block = src.slice(start, start + 5000);
         const theme = block.indexOf("embedKindOf(u) === 'theme'");
         expect(theme).toBeGreaterThan(0);
+        // An app link (contract §9.5) is decided even earlier: a chip from its own fragment, never fetched.
+        const app = block.indexOf("embedKindOf(u) === 'applink'");
+        expect(app).toBeGreaterThan(0);
+        expect(app).toBeLessThan(theme);
         expect(theme).toBeLessThan(block.indexOf('inviteCodeFromUrl(u)'));
         expect(theme).toBeLessThan(block.indexOf('<MessageEmbed'));
         // A sender-built preview can never stand in for a theme or invite card.

@@ -195,6 +195,23 @@ export function isNameAllowed(name: string): boolean {
     return true;
 }
 
+/**
+ * True when free text (a store review, a developer reply) may be shown in public. Same word list and the same
+ * leetspeak / spacing / spelled-out handling as {@link isNameAllowed}, but WITHOUT the joined-across-spaces pass:
+ * in a sentence, gluing neighbouring words together invents matches ("if a game" -> "ifagame"). Runs locally;
+ * nothing leaves the process.
+ */
+export function isPublicTextAllowed(text: string): boolean {
+    if (typeof text !== 'string' || text.length === 0) return true;
+    const { matcher } = engine();
+    const base = prepare(text);
+    const spaced = base.replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2').replace(SEPARATORS, ' ').trim();
+    for (const t of [base, spaced, joinSpelledOut(spaced)]) {
+        if (matcher.hasMatch(t)) return false;
+    }
+    return true;
+}
+
 // ── Username-change cooldown ─────────────────────────────────────────────────
 
 /** At most one username change per this window. Enforced by the API. */

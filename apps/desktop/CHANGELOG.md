@@ -16,6 +16,43 @@ bakes it in at build time and shows it as the "What's new in X.Y.Z" dialog on th
 
 ## [Unreleased]
 
+## [0.2.5] - 2026-12-21
+
+Cipherline Desktop now shares one version number with Cipherline Next and the phone apps. This release carries everything since 0.1.12 and replaces the never-published 0.1.13.
+
+### What's new
+
+- **Fresh numbering.** Desktop, Cipherline Next and the phone apps now share version 0.2.5, so it is easy to tell what you are on.
+- **Calls that connect on more networks.** Calls use our relay when your network blocks direct connections, such as some VPNs.
+- **Calls are encrypted, and checked.** Anyone who sends unencrypted audio or video is removed from the call.
+- **Instant sending.** Pictures, files, GIFs and links show in the chat the moment you send them, and a picture that "couldn't decrypt" now fixes itself.
+- **Paste with formatting.** Paste from web pages, Word and Excel keeps its formatting, and tables work in messages.
+- **Music and links in chat.** Music links play inside a Cipherline card, and Instagram, TikTok and other links show with their real logo.
+- **Server rules that hold.** No more stuck "Getting this server's rules" screen.
+- **A careful move to Cipherline Next.** On Windows, this update lets us move one computer at a time to Cipherline Next, our faster app built in Rust, with your chats, settings and keys carried across. Nothing moves unless you are chosen.
+
+### Changes
+
+- Calls: server-relay (TURN) fallback is used; call encryption is enforced, and a participant who publishes unencrypted media is removed from the call.
+- Screen share: never offers 90 fps above 1440p; a share is no longer dropped when H.265 is retried.
+- Instant attachment sending, link-preview fast send, and self-healing "Couldn't decrypt" images and files.
+- Paste with formatting and tables in messages.
+- Music cards, link logos, and vertical Instagram and TikTok embeds.
+- Server rules gate stickers, GIFs and reactions until rules are accepted, and no longer stick on "Getting rules".
+- Cross-server emojis, and consistent popup frames.
+- Profile pictures show at once after a restart and server banners are sharp.
+- Under-18 protections: a date-of-birth prompt with a plain explanation.
+- Mac: an update macOS cannot install is refused with an offer to move Cipherline to Applications.
+- Windows: the move to Cipherline Next can be switched on for chosen installs only, from our server, and switched off again at once.
+- Startup is faster and idle wakeups are fewer; freeze reports now name what blocked the app.
+- An Easter-egg count no longer carries over to a second account on the same PC.
+
+### Security
+
+No publicly known vulnerabilities fixed in this release.
+
+Thanks to the independent researchers who reported issues fixed in this release: Pablo Tempest (device-link sign-in could register a different device key; fixed on the server) and the reporter of the call-encryption bypass through the version header (fixed on the server: unencrypted publishers are removed from the call).
+
 ## [0.1.12] - 2026-12-11
 
 ### What's new

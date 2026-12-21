@@ -7,7 +7,7 @@ import type { CallStates } from '../utils/callStatus';
 const post = vi.fn();
 vi.mock('axios', () => ({ default: { post: (...a: unknown[]) => post(...a) } }));
 
-import { useActiveCallStatusPoll, CALL_STATUS_POLL_MS } from './useActiveCallStatusPoll';
+import { useActiveCallStatusPoll, CALL_STATUS_POLL_MS, CALL_STATUS_IDLE_MS } from './useActiveCallStatusPoll';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -47,7 +47,7 @@ afterEach(async () => {
 });
 
 describe('useActiveCallStatusPoll', () => {
-    it('creates one interval across re-renders and reads the active ids at each tick', async () => {
+    it('uses no interval, looks slowly while idle, and reads the active ids at each tick', async () => {
         const spy = vi.spyOn(globalThis, 'setInterval');
         await render('tok');
         await tick();
@@ -55,14 +55,14 @@ describe('useActiveCallStatusPoll', () => {
 
         ref.current = { a: { duration: 1, active: true }, b: { duration: 1, active: false } };
         await render('tok', 1);
-        await tick();
+        await tick(CALL_STATUS_IDLE_MS - CALL_STATUS_POLL_MS); // idle cadence until a call is tracked
         ref.current = { c: { duration: 1, active: true } };
         await render('tok', 2);
         await tick();
 
         expect(post.mock.calls.map(c => c[1])).toEqual([{ session_ids: ['a'] }, { session_ids: ['c'] }]);
         expect(onStatuses).toHaveBeenCalledTimes(2);
-        expect(spy).toHaveBeenCalledTimes(1);
+        expect(spy).not.toHaveBeenCalled();
     });
 
     it('asks nothing while hidden, and once as soon as it is visible again', async () => {

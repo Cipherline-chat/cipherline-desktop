@@ -1,0 +1,102 @@
+/* ============================================================================
+   Announcement pop-up (components/announcementPopup/AnnouncementPopupDialog.tsx).
+   Sits on the house dialog frame (dialog-frame.css); this file adds the media
+   (YouTube poster/player or a picture), the text, and the accent.
+
+   Selectors that compete with the kit carry one more class (`.mcard.dlg-card.apop-card`).
+   Motion: the play button's hover only; none under reduced motion.
+   ============================================================================ */
+
+.mcard.dlg-card.apop-card{max-width:calc(100vw - 32px)}
+
+/* Accent: the header tile follows the admin's preset (info = lume, the default). */
+.apop--neutral .dlg-head-icon{
+  background:rgb(var(--cl-bright-rgb) / .06);color:var(--cl-muted);
+  box-shadow:inset 0 0 0 1px rgb(var(--cl-bright-rgb) / .1);
+}
+
+.apop-close{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:30px;height:30px;border:0;border-radius:9px;background:none;cursor:pointer;
+  color:var(--cl-muted);
+  transition:background-color .12s ease, color .12s ease;
+}
+.apop-close:hover{background:rgb(var(--cl-bright-rgb) / .07);color:var(--cl-text)}
+.apop-close:focus-visible{outline:2px solid var(--cl-lume);outline-offset:1px}
+
+.apop-body{gap:14px}
+
+/* ── media ── */
+.apop-media{
+  position:relative;flex:none;width:100%;
+  border-radius:14px;overflow:hidden;isolation:isolate;
+  background:var(--cl-abyss, #0B0F1E);
+  box-shadow:0 0 0 1px rgb(var(--cl-bright-rgb) / .06), 0 8px 24px rgb(var(--cl-shade-rgb) / .28);
+}
+.apop-video{aspect-ratio:16 / 9}
+/* A Short is tall: keep it inside the window and centre it. */
+.apop-video.is-short{
+  aspect-ratio:9 / 16;width:auto;align-self:center;
+  height:min(52vh, 420px);
+}
+.apop-video iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+
+.apop-poster{
+  position:absolute;inset:0;display:block;width:100%;height:100%;
+  padding:0;border:0;margin:0;background:none;cursor:pointer;color:#fff;
+}
+.apop-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.apop-poster-blank{
+  position:absolute;inset:0;
+  background:
+    radial-gradient(90% 80% at 25% 15%, rgb(var(--cl-lume-rgb) / .22), transparent 60%),
+    radial-gradient(80% 90% at 90% 100%, rgba(143,140,255,.22), transparent 60%),
+    #0B0F1E;
+}
+.apop-poster-shade{
+  position:absolute;inset:0;
+  background:linear-gradient(180deg, rgba(5,8,18,0) 45%, rgba(5,8,18,.55) 100%);
+}
+.apop-play{
+  position:absolute;left:50%;top:50%;
+  width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;padding-left:4px;
+  color:var(--cl-on-lume, #06251F);
+  background:var(--cl-lume, #25E0C8);
+  box-shadow:0 10px 30px rgba(0,0,0,.45), 0 0 0 6px rgb(var(--cl-lume-rgb) / .22);
+  transition:transform .16s ease, box-shadow .16s ease;
+}
+.apop-poster:hover .apop-play{transform:scale(1.06);box-shadow:0 12px 34px rgba(0,0,0,.5), 0 0 0 8px rgb(var(--cl-lume-rgb) / .28)}
+.apop-poster:focus-visible{outline:none}
+.apop-poster:focus-visible .apop-play{box-shadow:0 0 0 3px #fff, 0 0 0 6px var(--cl-lume)}
+.apop-site{
+  position:absolute;left:12px;bottom:11px;
+  font-size:11.5px;font-weight:800;letter-spacing:.1px;line-height:1;
+  padding:6px 9px;border-radius:8px;color:#fff;
+  background:rgba(8,11,24,.66);backdrop-filter:blur(6px);
+}
+.apop-video.is-short .apop-site{left:8px;right:8px;bottom:8px;text-align:center}
+
+.apop-image{background:rgb(var(--cl-sink-rgb) / .5)}
+.apop-image img{display:block;width:100%;height:auto;max-height:min(44vh, 340px);object-fit:contain}
+
+/* ── text ── */
+.apop-text{display:flex;flex-direction:column;gap:9px;padding-bottom:2px}
+.apop-para{
+  font-size:14px;line-height:1.55;font-weight:600;
+  color:var(--cl-muted);white-space:pre-line;overflow-wrap:anywhere;
+}
+.apop-card:not(.apop-card--media) .apop-para:first-child{color:var(--cl-text)}
+
+/* ── footer ── */
+.apop-primary{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.apop-ext{margin-left:6px;opacity:.75;flex:none}
+.apop-card .dlg-foot .clb{max-width:100%}
+
+/* Light themes: the poster is a picture, keep it framed but quiet. */
+:root[data-theme="light"] .apop-media{box-shadow:0 0 0 1px rgba(24,32,58,.08), 0 8px 22px rgba(24,32,58,.12)}
+
+@media (prefers-reduced-motion:reduce){
+  .apop-play, .apop-close{transition:none}
+  .apop-poster:hover .apop-play{transform:none}
+}

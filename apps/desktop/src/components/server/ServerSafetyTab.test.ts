@@ -334,7 +334,7 @@ describe('settings live on exactly one page (the Advanced fold is gone)', () => 
     });
     it('Who can make invites moved to the join page and dots a value changed from the level', async () => {
         route(view({ custom: true, settings: { ...settings('balanced'), invites: 'mods_only' } })); await mount();
-        expect(document.querySelector('[data-testid="level-changed"]')!.textContent).toMatch(/You changed one setting/);
+        expect(document.querySelector('[data-testid="level-changed"]')!.textContent).toMatch(/One setting on the pages below differs from/);
         await openPage('join');
         expect(document.querySelectorAll('[data-testid="join-invites"] .mk-dot')).toHaveLength(1);
     });

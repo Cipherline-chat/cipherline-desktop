@@ -12,7 +12,8 @@
  * window, whatever the reason it would have played (owner 2026-10-31).
  */
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { safeImageSrc } from './safeMediaUrl';
+import { isKlipyMediaUrl } from '@cipherline/shared';
+import { safeImageSrc, TRUSTED_IMAGE_HTTPS_HOSTS } from './safeMediaUrl';
 import { useImageMode } from './a11y/motionPrefs';
 import type { StillFrameRequest, StillFrameResponse } from './stillFrameProtocol';
 
@@ -71,6 +72,9 @@ const MAX_STILLS = 300;
 
 /** The still for `url` if already extracted. */
 export const peekStill = (url: string): string | null => stills.get(url) ?? null;
+
+/** `url` is known to be a single frame (made on a canvas): it is its own still. */
+export const markStill = (url: string): void => { if (!stills.has(url)) stills.set(url, url); };
 
 const failed = new Set<string>();                  // source URLs whose first frame could not be made
 
@@ -176,7 +180,14 @@ async function extract(url: string, source?: Blob): Promise<string | null> {
             // image, or the trusted media hosts. Never an arbitrary address from a profile.
             const safe = safeImageSrc(url);
             if (!safe) { failed.add(url); return null; }
-            blob = await (await fetch(safe)).blob();
+            // Re-checked inline (the gate above already ran) so the request can only ever be a local object
+            // URL, an inline image, or an https URL whose parsed host is one of the trusted media hosts.
+            const target = new URL(safe);
+            const local = target.protocol === 'blob:' || (target.protocol === 'data:' && safe.startsWith('data:image/'));
+            const trustedHttps = target.protocol === 'https:' && target.port === '' && target.username === ''
+                && (TRUSTED_IMAGE_HTTPS_HOSTS.includes(target.hostname) || isKlipyMediaUrl(safe));
+            if (!local && !trustedHttps) { failed.add(url); return null; }
+            blob = await (await fetch(target.href)).blob();
         }
         // Off the UI thread when the runtime can (workers/stillFrame.worker.ts); the page path only as a fallback.
         const out = (await stillInWorker(blob)) ?? (await stillOnPage(blob));

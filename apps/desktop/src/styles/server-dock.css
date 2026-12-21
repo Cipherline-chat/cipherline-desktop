@@ -166,3 +166,14 @@
   .dock-caustic{animation:none}
   .dock-bead{transition:opacity .25s;animation:none;box-shadow:0 0 10px rgb(var(--cl-lume-rgb) / .9),0 0 28px rgb(var(--cl-lume-rgb) / .4)}
 }
+
+/* "Looking for something else?" at the foot of each server settings page (owner, 2026-12-19) */
+.ssm-lookfor { margin-top: 36px; padding-top: 18px; border-top: 1px solid color-mix(in srgb, var(--cl-border) 60%, transparent); }
+.ssm-lookfor h3 { margin: 0 0 10px; font-size: 13px; font-weight: 800; color: var(--cl-muted); }
+.ssm-lookfor ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.ssm-lookfor button { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 36px; padding: 6px 12px; border-radius: 999px; border: 1.5px solid var(--cl-border); background: var(--cl-deep); color: var(--cl-text); font-size: 13px; font-weight: 700; cursor: pointer; transition: border-color .12s, background-color .12s; }
+.ssm-lookfor button:hover { border-color: var(--cl-lume); background: var(--cl-surface); }
+.ssm-lookfor button:focus-visible { outline: 2px solid var(--cl-lume); outline-offset: 2px; }
+.ssm-lookfor__l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ssm-lookfor__p { color: var(--cl-faint); font-weight: 600; white-space: nowrap; }
+.ssm-lookfor button svg { color: var(--cl-faint); flex: none; }

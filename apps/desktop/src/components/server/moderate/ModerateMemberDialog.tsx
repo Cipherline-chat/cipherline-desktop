@@ -50,6 +50,8 @@ export interface ModerateMemberDialogProps {
     /** Open straight on the "End timeout" confirmation (the Members tab's End timeout button). Ignored when there is no timeout in force. */
     endTimeoutFirst?: boolean;
     onClose: () => void;
+    /** Raise the overlay above a host layer (e.g. the profile card, z 10001). */
+    overlayStyle?: React.CSSProperties;
 }
 
 const UNIT_OPTIONS: ClSelectOption<DurationUnit>[] = [
@@ -92,7 +94,7 @@ const HistoryList: React.FC<{ items: HistoryItem[] }> = ({ items }) => (
  * with Undo for a timeout and for a ban that deleted no messages (a ban or kick that deleted messages has no Undo).
  */
 export const ModerateMemberDialog: React.FC<ModerateMemberDialogProps> = ({
-    action, serverId, serverName, memberId, memberName, avatarUrl, subtitle, token, myPermissions, isOwner, requireReason: requireReasonProp = false, reportId, onDone, onOpenHistory, timedOutUntil, endTimeoutFirst = false, onClose,
+    action, serverId, serverName, memberId, memberName, avatarUrl, subtitle, token, myPermissions, isOwner, requireReason: requireReasonProp = false, reportId, onDone, onOpenHistory, timedOutUntil, endTimeoutFirst = false, onClose, overlayStyle,
 }) => {
     const { closing, handleClose } = useModalExit(onClose, 200);
     const toast = useToast();
@@ -210,7 +212,7 @@ export const ModerateMemberDialog: React.FC<ModerateMemberDialogProps> = ({
     const primary = asking ? 'Do it anyway' : primaryLabel(f, memberName);
 
     return (
-        <ClModal open={!closing} onClose={handleClose} width={760} label={t('Moderate {memberName} in {serverName}', { memberName, serverName })} cardClassName="dlg-card modd-card">
+        <ClModal open={!closing} onClose={handleClose} width={760} label={t('Moderate {memberName} in {serverName}', { memberName, serverName })} cardClassName="dlg-card modd-card" overlayStyle={overlayStyle}>
             <div className="modd-head">
                 <EncryptedAvatar attachmentId={avatarUrl || undefined} userId={memberId} token={token} className="w-11 h-11 shrink-0" fallbackSize={22} disableClickProfile />
                 <div className="modd-head-text">

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { parseInviteUrl, parseReferralUrl, parseThemeDeepLink, parseDiscoverUrl, extractDeepLinkFromArgv, externalUrlToOpen, THEME_DEEP_LINK_CODE_MAX } from './deep-link';
+import { parseInviteUrl, parseInviteSecretFromUrl, parseReferralUrl, parseThemeDeepLink, parseDiscoverUrl, extractDeepLinkFromArgv, externalUrlToOpen, THEME_DEEP_LINK_CODE_MAX } from './deep-link';
 
 describe('deep links (E-11)', () => {
     it('refuses codes outside the invite charset, oversized links and decorated URLs', () => {
@@ -86,5 +86,18 @@ describe('deep links (E-11)', () => {
             'cipherline://discover/abc/def', `cipherline://discover/${'a'.repeat(33)}`, 'cipherline://invite/abcd', 'https://cipherline.chat/s/abc',
             'cipherline://user:pw@discover/abc', null, 1,
         ]) expect(parseDiscoverUrl(bad), String(bad)).toBeNull();
+    });
+
+    it('invite links may carry exactly one strictly formed #k= secret (review S2)', () => {
+        const k = 'MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM';
+        expect(parseInviteUrl(`cipherline://invite/abcd1234#k=${k}`)).toBe('abcd1234');
+        expect(parseInviteSecretFromUrl(`cipherline://invite/abcd1234#k=${k}`)).toBe(k);
+        expect(parseInviteSecretFromUrl('cipherline://invite/abcd1234')).toBeNull();
+        for (const bad of [`#k=${k}x`, `#k=${k.slice(1)}`, `#k=${k}=`, `#x=1`, `#k=${k}&a=1`, '#k=']) {
+            expect(parseInviteUrl(`cipherline://invite/abcd1234${bad}`), bad).toBeNull();
+            expect(parseInviteSecretFromUrl(`cipherline://invite/abcd1234${bad}`), bad).toBeNull();
+        }
+        // referral links still take no fragment at all
+        expect(parseReferralUrl(`cipherline://ref/abcd1234#k=${k}`)).toBeNull();
     });
 });

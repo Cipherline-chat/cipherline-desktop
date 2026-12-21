@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
+import { startedHereRecently } from './lockdown/lockdownBus';
 import { memberStateStore, setLockdown } from '../../utils/modState/memberStateStore';
 import { declineEndsAt, parseWaiting, waitingStore } from '../../utils/modState/waitingStore';
 import { useWaitingEntries } from '../../hooks/useWaiting';
@@ -136,6 +137,7 @@ export function SafetyHost({ token, serverId, serverName, onServersChanged }: {
             }
             if (d.kind === 'settings_changed') return; // silent: the open Safety page refetches
             if (d.kind === 'raid_detected') return; // LockdownDialogHost shows the raid card ("Open Mod mode" / "Lock down")
+            if (d.kind === 'lockdown_started' && !d.auto && startedHereRecently(d.server_id)) return; // they started it: their own toast said so
             // A lockdown starting is news for the moderators, not a failure: never the red error look (the red bar says the rest).
             const kind = d.kind === 'join_request' ? 'info' : d.kind === 'lockdown_started' ? 'warning' : 'error';
             toast.push({ kind, message: alertText(d, d.server_id === serverId ? serverName ?? undefined : undefined) });

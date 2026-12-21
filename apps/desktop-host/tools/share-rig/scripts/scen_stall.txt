@@ -1,0 +1,1 @@
+stall|window:ShareRigGame|60000|--enc nv --nv-stall-after 300

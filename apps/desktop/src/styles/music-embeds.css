@@ -1,70 +1,67 @@
 /*
- * Music link cards (src/components/embeds/MusicEmbed.tsx, 2026-12-08). One family with the sender-built web
- * cards (sender-embeds.css): the Ambient look (the cover blurred into the card's light under a 90% veil),
- * a square cover, the title, the artist line, a Play button and Open. On play the card holds the service's
- * own player under a slim bar (site, title, close).
- *
- * --cl-mu-brand is the service's brand colour (musicLinks.ts MUSIC_SITE), used only for the small site dot
- * and the empty-cover tint. Everything else is the app's --cl-* tokens.
+ * Music link cards (src/components/embeds/MusicEmbed.tsx; redesign 2026-12-12). One family with the sender-built
+ * web cards (sender-embeds.css: the cover blurred into the card's light under a 90% veil). Two shapes:
+ *   .cl-mu--stage   regular embeds: cover 112, the service chip, title, artist, stats, Play + waveform / line
+ *   .cl-mu--strip   compact embeds: one row, Play on the cover, the waveform / line below
+ * --cl-mu-brand is the service's colour (musicLinks.ts MUSIC_SITE): the corner glow, the played part of the
+ * waveform / line, the "Playing" chip and the current track. Everything else is the app's --cl-* tokens.
  */
-.cl-mu { padding: 0; }
-.cl-mu::before { display: none; }
-.cl-mu-row { display: flex; gap: 14px; align-items: flex-start; padding: 12px 12px 12px 12px; }
-.cl-mu-cover {
-  position: relative; flex: none; width: 96px; aspect-ratio: 1; border-radius: var(--cl-r-sm); overflow: hidden;
-  background: rgb(var(--cl-bright-rgb) / 0.06);
-  box-shadow: 0 6px 18px rgb(var(--cl-shade-rgb) / .3);
+/* clip, not hidden: the blurred backdrop bleeds 40px past the card, and a hidden-overflow card can be scrolled by
+   scrollIntoView / focus (its content slid up-left under a click); a clipped one cannot scroll at all. */
+.cl-mu { padding: 0; width: min(100%, 480px); overflow: clip; }
+.cl-mu::before {
+  display: block;
+  background: radial-gradient(70% 120% at 0% 0%, color-mix(in srgb, var(--cl-mu-brand, var(--cl-lume)) 15%, transparent), transparent 70%);
 }
-.cl-mu-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.cl-mu-row { display: flex; gap: 14px; align-items: stretch; padding: 12px; min-width: 0; }
+.cl-mu-cover {
+  position: relative; flex: none; align-self: flex-start; width: 112px; aspect-ratio: 1; border-radius: 12px; overflow: hidden;
+  background: rgb(var(--cl-bright-rgb) / 0.06);
+  box-shadow: 0 8px 22px rgb(var(--cl-shade-rgb) / .32);
+  transition: width 220ms ease;
+}
+.cl-mu-cover > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .cl-mu-cover--none {
   display: grid; place-items: center; color: var(--cl-muted);
   background: color-mix(in srgb, var(--cl-mu-brand, var(--cl-lume)) 16%, var(--cl-surface));
 }
-.cl-mu-cover--none svg { width: 34px; height: 34px; opacity: .8; }
+.cl-mu-cover--none > svg { width: 34px; height: 34px; opacity: .8; }
 .cl-mu-cover[data-loading="true"] { animation: cl-mu-pulse 1.4s ease-in-out infinite; }
 @keyframes cl-mu-pulse { 50% { opacity: .55; } }
+/* YouTube Music: YouTube's player in the cover's square (its rules: visible, at least 200 x 200) */
+.cl-mu-cover.cl-mu-cover--player { width: 200px; min-width: 200px; flex: none; border-radius: 12px; background: #000; }
+.cl-mu-cover--player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; transition: opacity 220ms ease; }
+.cl-mu-cover--player[data-loaded="true"] iframe { opacity: 1; }
 
-.cl-mu-meta { min-width: 0; flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding-top: 1px; }
-.cl-mu .cl-se-site { background: rgb(var(--cl-bright-rgb) / 0.08); padding-left: 5px; }
-.cl-mu-dot {
-  flex: none; width: 10px; height: 10px; border-radius: 50%; margin: 0 1px 0 2px;
-  background: var(--cl-mu-brand, var(--cl-lume));
-  box-shadow: 0 0 0 2px rgb(var(--cl-shade-rgb) / 0.18);
+.cl-mu-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.cl-mu-top { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; flex-wrap: wrap; }
+.cl-mu-chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 9px 0 6px; border-radius: var(--cl-r-pill);
+  font-size: 11.5px; font-weight: 800; white-space: nowrap; background: rgb(var(--cl-bright-rgb) / .08); color: var(--cl-muted);
 }
-.cl-mu-sub { margin: 0; font-size: 13px; line-height: 18px; color: var(--cl-muted); display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; max-width: 100%; }
+.cl-mu-chip b { font-weight: 800; }
+.cl-mu-mark { flex: none; display: block; }
+.cl-mu-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--cl-mu-brand, var(--cl-lume)); }
+.cl-mu-kind { font-size: 11.5px; font-weight: 700; color: var(--cl-faint); white-space: nowrap; }
+.cl-mu-title.cl-se-title {
+  font-size: 16.5px; line-height: 21px; font-weight: 800; max-width: 100%;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere;
+}
+.cl-mu-sub {
+  margin: 0; max-width: 100%; font-size: 13.5px; line-height: 18px; color: var(--cl-text); opacity: .82; font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cl-mu-stats {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: auto; padding-top: 2px;
+  font-size: 12px; font-weight: 700; color: var(--cl-muted); font-variant-numeric: tabular-nums;
+}
+.cl-mu-stats > span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.cl-mu-stats svg { width: 12px; height: 12px; opacity: .8; flex: none; }
+.cl-mu-tag { padding: 0 7px; border-radius: 6px; background: rgb(var(--cl-bright-rgb) / .07); line-height: 18px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
 
-.cl-mu-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
-.cl-mu-play, .cl-mu-open {
-  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 14px 0 11px; box-sizing: border-box;
-  border-radius: var(--cl-r-pill); font: inherit; font-size: 13px; font-weight: 800; line-height: 1; white-space: nowrap;
-  cursor: pointer; text-decoration: none; transition: background-color 120ms ease, color 120ms ease;
-}
-.cl-mu-play { border: 0; background: var(--cl-lume-ui); color: var(--cl-on-lume, var(--cl-abyss)); }
-.cl-mu-play:hover { filter: brightness(1.08); }
-.cl-mu-play svg { width: 14px; height: 14px; fill: currentColor; }
-.cl-mu-open { border: 0; background: rgb(var(--cl-bright-rgb) / 0.08); color: var(--cl-muted); padding: 0 12px 0 10px; }
-.cl-mu-open:hover { background: rgb(var(--cl-bright-rgb) / 0.14); color: var(--cl-text); }
-.cl-mu-open svg { width: 13px; height: 13px; }
-.cl-mu-play:focus-visible, .cl-mu-open:focus-visible, .cl-mu-icon-btn:focus-visible {
-  outline: none; box-shadow: 0 0 0 2px var(--cl-deep), 0 0 0 4px var(--cl-lume-ui);
-}
-.cl-mu-err { margin: 2px 0 0; font-size: 12px; line-height: 16px; color: var(--cl-danger-text, var(--cl-muted)); }
-
-/* ── playing: our card wraps the service's own player (2026-12-09) ─────────
-   The card keeps its own identity while the service's player runs: the cover, title and artist stay in
-   our row (smaller), Open and Close sit at its end, and the service's compact player sits below in a
-   recessed deck. The deck shows "Opening Spotify…" until the player's page has loaded, then the player
-   fades in over it, so there is no white flash. Same width as before play: nothing jumps. */
-.cl-mu-player { display: flex; flex-direction: column; }
-.cl-mu-row--now { align-items: center; gap: 12px; padding: 10px 10px 10px 10px; }
-.cl-mu-cover--now { width: 56px; border-radius: 10px; box-shadow: 0 4px 12px rgb(var(--cl-shade-rgb) / .28); }
-.cl-mu-cover--now.cl-mu-cover--none svg { width: 24px; height: 24px; }
-.cl-mu-meta--now { gap: 3px; padding-top: 0; }
-.cl-mu-now-title { font-size: 15px; line-height: 19px; max-width: 100%; }
-.cl-mu-meta--now .cl-mu-sub { font-size: 12.5px; line-height: 16px; }
 .cl-mu-tools { flex: none; align-self: flex-start; display: flex; gap: 6px; }
 .cl-mu-icon-btn {
-  flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 9px; cursor: pointer; box-sizing: border-box;
+  flex: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 9px; cursor: pointer; box-sizing: border-box;
   display: grid; place-items: center; text-decoration: none;
   background: rgb(var(--cl-bright-rgb) / 0.08); color: var(--cl-muted);
   transition: background-color 120ms ease, color 120ms ease;
@@ -72,57 +69,126 @@
 .cl-mu-icon-btn:hover { background: rgb(var(--cl-bright-rgb) / 0.16); color: var(--cl-text); }
 .cl-mu-icon-btn svg { width: 15px; height: 15px; }
 
-.cl-mu-deck {
-  position: relative; margin: 0 8px 8px; border-radius: var(--cl-r-md, 12px); overflow: hidden;
-  background: rgb(var(--cl-shade-rgb) / 0.28);
-  box-shadow: inset 0 0 0 1px rgb(var(--cl-bright-rgb) / 0.06);
+/* the bar: our Play, the waveform or line, the time */
+.cl-mu-bar { display: flex; align-items: center; gap: 12px; padding: 0 12px 12px; min-width: 0; }
+.cl-mu-play {
+  flex: none; width: 44px; height: 44px; border-radius: 50%; border: 0; padding: 0; display: grid; place-items: center; cursor: pointer;
+  background: var(--cl-lume-ui); color: var(--cl-on-lume, var(--cl-abyss)); box-shadow: 0 6px 16px rgb(var(--cl-shade-rgb) / .3);
+  transition: filter 120ms ease, transform 120ms ease;
 }
-.cl-mu-deck iframe {
-  position: absolute; inset: 0; display: block; width: 100%; height: 100%; border: 0;
-  opacity: 0; transition: opacity 220ms ease;
+.cl-mu-play:hover { filter: brightness(1.08); }
+.cl-mu-play:active { transform: scale(.96); }
+.cl-mu-play svg { width: 18px; height: 18px; fill: currentColor; }
+.cl-mu-wave { flex: 1; min-width: 0; height: 40px; display: flex; align-items: center; gap: 2px; border-radius: 6px; }
+.cl-mu-wave[role="slider"] { cursor: pointer; }
+.cl-mu-wave i { flex: 1; min-width: 1px; border-radius: 2px; background: rgb(var(--cl-bright-rgb) / .22); transition: background-color 200ms linear; }
+.cl-mu-wave i.on { background: var(--cl-mu-brand); }
+.cl-mu-wave[role="slider"]:hover i:not(.on) { background: rgb(var(--cl-bright-rgb) / .32); }
+.cl-mu-line { flex: 1; min-width: 0; position: relative; height: 5px; border-radius: var(--cl-r-pill); background: rgb(var(--cl-bright-rgb) / .14); }
+.cl-mu-line > span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--cl-mu-brand); transition: width 900ms linear; }
+.cl-mu-line > b { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .4); transition: left 900ms linear; }
+.cl-mu-time { flex: none; font-size: 12px; font-weight: 700; color: var(--cl-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cl-mu-time b { color: var(--cl-text); font-weight: 800; }
+.cl-mu-opening { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--cl-muted); white-space: nowrap; }
+.cl-mu-play:focus-visible, .cl-mu-icon-btn:focus-visible, .cl-mu-wave:focus-visible, .cl-mu-list button:focus-visible, .cl-mu-credit a:focus-visible, .cl-mu-more a:focus-visible {
+  outline: none; box-shadow: 0 0 0 2px var(--cl-deep), 0 0 0 4px var(--cl-lume-ui);
 }
-.cl-mu-deck[data-loaded="true"] iframe { opacity: 1; }
-.cl-mu-wait {
-  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px;
-  font-size: 13px; font-weight: 700; color: var(--cl-muted);
-}
-.cl-mu-deck[data-loaded="true"] .cl-mu-wait { visibility: hidden; }
 
-/* what the player reports (Spotify, SoundCloud): "Playing" with moving bars, the time, a progress line */
-.cl-mu-now-top { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+/* "Playing" with moving bars */
 .cl-mu-state {
   display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: var(--cl-r-pill);
-  font-size: 11.5px; font-weight: 800; line-height: 1; white-space: nowrap;
+  font-size: 11px; font-weight: 800; line-height: 1; white-space: nowrap;
   background: rgb(var(--cl-bright-rgb) / 0.08); color: var(--cl-muted);
 }
-.cl-mu-state[data-state="playing"] { background: color-mix(in srgb, var(--cl-lume-ui) 18%, transparent); color: var(--cl-lume-text, var(--cl-text)); }
+.cl-mu-state[data-state="playing"] { background: color-mix(in srgb, var(--cl-mu-brand) 20%, transparent); color: var(--cl-text); }
 .cl-mu-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 10px; }
-.cl-mu-eq i { width: 2.5px; height: 100%; border-radius: 1px; background: currentColor; transform-origin: bottom; animation: cl-mu-eq 900ms ease-in-out infinite; }
+.cl-mu-eq i { width: 2.5px; height: 100%; border-radius: 1px; background: var(--cl-mu-brand); transform-origin: bottom; animation: cl-mu-eq 900ms ease-in-out infinite; }
 .cl-mu-eq i:nth-child(2) { animation-delay: -300ms; }
 .cl-mu-eq i:nth-child(3) { animation-delay: -600ms; }
 @keyframes cl-mu-eq { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
 
-.cl-mu-progress { display: flex; align-items: center; gap: 10px; padding: 0 12px 10px; margin-top: -2px; }
-.cl-mu-track { position: relative; flex: 1; height: 4px; border-radius: var(--cl-r-pill); overflow: hidden; background: rgb(var(--cl-bright-rgb) / 0.10); }
-.cl-mu-track > span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--cl-lume-ui); transition: width 900ms linear; }
-.cl-mu-time { flex: none; font-size: 11.5px; font-weight: 700; color: var(--cl-muted); font-variant-numeric: tabular-nums; }
-
-:root[data-scheme="light"] .cl-mu-deck { background: rgb(var(--cl-shade-rgb) / 0.06); box-shadow: none; }
-:root[data-scheme="light"] .cl-mu-track { background: rgb(var(--cl-shade-rgb) / 0.10); }
-
-/* narrow chat (the 1000x720 window) */
-@container (max-width: 420px) {
-  .cl-mu-cover { width: 76px; }
-  .cl-mu-row { gap: 11px; padding: 10px; }
+/* an album / playlist's first tracks */
+.cl-mu-list { list-style: none; margin: -2px 12px 12px; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.cl-mu-list button, .cl-mu-more a {
+  width: 100%; display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 8px; border: 0; border-radius: 8px; box-sizing: border-box;
+  background: transparent; color: var(--cl-text); font: inherit; font-size: 13px; text-align: left; text-decoration: none;
 }
-@container (max-width: 300px) {
-  .cl-mu-row:not(.cl-mu-row--now) { flex-direction: column; }
-  .cl-mu-cover--now { width: 44px; }
-  .cl-mu-cover { width: 100%; max-width: 160px; }
+.cl-mu-list button:not(:disabled) { cursor: pointer; }
+.cl-mu-list button:not(:disabled):hover { background: rgb(var(--cl-bright-rgb) / .06); }
+.cl-mu-list li[data-now="true"] button { background: color-mix(in srgb, var(--cl-mu-brand) 15%, transparent); }
+.cl-mu-n { flex: none; width: 18px; text-align: right; color: var(--cl-faint); font-weight: 700; font-variant-numeric: tabular-nums; display: inline-flex; justify-content: flex-end; }
+.cl-mu-tt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cl-mu-td { flex: none; color: var(--cl-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.cl-mu-more a { color: var(--cl-muted); font-weight: 700; font-size: 12.5px; padding-left: 36px; gap: 6px; }
+.cl-mu-more a:hover { color: var(--cl-text); }
+.cl-mu-more svg { width: 13px; height: 13px; flex: none; }
+
+/* a service's own player inside our card (its rules want it visible) */
+.cl-mu-deck {
+  position: relative; margin: 0 10px 10px; border-radius: var(--cl-r-md, 12px); overflow: hidden;
+  background: rgb(var(--cl-shade-rgb) / 0.28);
+  box-shadow: inset 0 0 0 1px rgb(var(--cl-bright-rgb) / 0.06);
+}
+.cl-mu-deck iframe { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border: 0; opacity: 0; transition: opacity 220ms ease; }
+.cl-mu-deck[data-loaded="true"] iframe { opacity: 1; }
+.cl-mu-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--cl-muted); }
+.cl-mu-deck[data-loaded="true"] .cl-mu-wait { visibility: hidden; }
+/* SoundCloud's player, driven by our controls, out of sight (still in the page, so it may play) */
+.cl-mu-engine { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+.cl-mu-engine iframe { width: 320px; height: 20px; border: 0; }
+.cl-mu-credit { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; padding: 0 12px 10px; margin-top: -4px; font-size: 11.5px; font-weight: 700; color: var(--cl-faint); }
+.cl-mu-credit > span { white-space: nowrap; }
+.cl-mu-credit a { margin-left: auto; color: var(--cl-muted); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; border-radius: 4px; }
+.cl-mu-credit a:hover { color: var(--cl-text); }
+.cl-mu-credit a svg { width: 11px; height: 11px; }
+.cl-mu-err { margin: -4px 12px 10px; font-size: 12px; line-height: 16px; color: var(--cl-danger-text, var(--cl-muted)); }
+
+/* ── Strip (compact embeds) ─────────────────────────────── */
+.cl-mu--strip .cl-mu-row { align-items: center; gap: 12px; padding: 10px; }
+.cl-mu--strip .cl-mu-cover { width: 64px; border-radius: 10px; align-self: center; }
+.cl-mu--strip .cl-mu-cover--player { width: 200px; }
+.cl-mu--strip .cl-mu-cover .cl-mu-play {
+  position: absolute; inset: 0; margin: auto; width: 34px; height: 34px; box-shadow: none;
+  background: rgb(0 0 0 / .55); color: #fff; backdrop-filter: blur(4px);
+}
+.cl-mu--strip .cl-mu-cover .cl-mu-play svg { width: 14px; height: 14px; }
+.cl-mu-badge { position: absolute; left: 4px; bottom: 4px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--cl-deep); box-shadow: 0 0 0 2px var(--cl-deep); }
+.cl-mu-badge .cl-mu-dot { width: 9px; height: 9px; }
+.cl-mu--strip .cl-mu-meta { gap: 2px; }
+.cl-mu--strip .cl-mu-title.cl-se-title { font-size: 15px; line-height: 19px; -webkit-line-clamp: 1; }
+.cl-mu--strip .cl-mu-sub { font-size: 12.5px; line-height: 16px; }
+.cl-mu--strip .cl-mu-stats { margin-top: 1px; gap: 2px 10px; flex-wrap: nowrap; overflow: hidden; max-width: 100%; }
+.cl-mu--strip .cl-mu-tools { align-self: flex-start; }
+.cl-mu--strip .cl-mu-bar { padding: 0 10px 10px; gap: 10px; }
+.cl-mu--strip .cl-mu-wave { height: 28px; gap: 1.5px; }
+
+/* light */
+:root[data-scheme="light"] .cl-mu-wave i { background: rgb(var(--cl-shade-rgb) / .18); }
+:root[data-scheme="light"] .cl-mu-wave i.on { background: var(--cl-mu-brand); }
+:root[data-scheme="light"] .cl-mu-wave[role="slider"]:hover i:not(.on) { background: rgb(var(--cl-shade-rgb) / .28); }
+:root[data-scheme="light"] .cl-mu-line { background: rgb(var(--cl-shade-rgb) / .12); }
+:root[data-scheme="light"] .cl-mu-deck { background: rgb(var(--cl-shade-rgb) / 0.06); box-shadow: none; }
+
+/* narrow chat (the 1000x720 window with both side lists open) */
+@container (max-width: 400px) {
+  .cl-mu-cover { width: 84px; }
+  .cl-mu-row { gap: 11px; padding: 10px; }
+  .cl-mu-title.cl-se-title { font-size: 15px; line-height: 19px; }
+  .cl-mu-top .cl-mu-chip { padding: 0 4px; }
+  .cl-mu-top .cl-mu-chip b, .cl-mu-by { display: none; }
+  .cl-mu--strip .cl-mu-cover { width: 54px; }
+  /* YouTube's square never shrinks below 200 x 200: the title moves under it, the buttons stay beside it */
+  .cl-mu--ytm-playing .cl-mu-row { flex-wrap: wrap; }
+  .cl-mu--ytm-playing .cl-mu-tools { margin-left: auto; }
+  .cl-mu--ytm-playing .cl-mu-meta { order: 1; flex-basis: 100%; }
+}
+@container (max-width: 330px) {
+  .cl-mu-cover { width: 68px; }
+  .cl-mu-stats .cl-mu-tag { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .cl-mu-cover[data-loading="true"] { animation: none; }
-  .cl-mu-play, .cl-mu-open, .cl-mu-icon-btn, .cl-mu-deck iframe, .cl-mu-track > span { transition: none; }
+  .cl-mu-cover, .cl-mu-play, .cl-mu-icon-btn, .cl-mu-deck iframe, .cl-mu-cover--player iframe, .cl-mu-line > span, .cl-mu-line > b, .cl-mu-wave i { transition: none; }
   .cl-mu-eq i { animation: none; transform: scaleY(.7); }
 }

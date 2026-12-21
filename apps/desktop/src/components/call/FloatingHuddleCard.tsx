@@ -191,7 +191,7 @@ const FloatingParticipantRow: React.FC<RowProps> = ({
             onContextMenu={handleContextMenu}
         >
             <div
-                className={`w-8 h-8 rounded-full overflow-hidden bg-cl-surface flex items-center justify-center shrink-0 transition-[box-shadow] duration-150 ${isSpeaking ? '' : 'ring-1 ring-white/10'}`}
+                className={`w-8 h-8 rounded-full overflow-hidden bg-cl-surface flex items-center justify-center shrink-0 ${isSpeaking ? '' : 'ring-1 ring-white/10'}`}
                 style={isSpeaking ? { boxShadow: speakingShadow(ring_color, { glow: 6, alpha: 0.5 }) } : undefined}
             >
                 <EncryptedAvatar

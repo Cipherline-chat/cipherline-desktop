@@ -49,7 +49,7 @@
  */
 import { useShareAudioHelper } from './useShareAudioHelper';
 import { useMaybeRoomContext } from '@livekit/components-react';
-import { isRemoteTrackTrusted } from '../utils/remoteTrackTrust';
+import { isRemoteTrackTrusted, isRemoteMediaLabelledEncrypted } from '../utils/remoteTrackTrust';
 import secureLocalStore from '../utils/secureLocalStore';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { Participant, RemoteParticipant, RemoteTrackPublication, Track } from 'livekit-client';
@@ -59,6 +59,7 @@ import { loadInlineRnnoiseWorkletSource, loadRnnoiseWorkletSource } from '../uti
 import { RNNOISE_SAMPLE_RATE, isUsableRnnoiseContext, RNNOISE_COMP_GAIN } from '../utils/voiceProcessor';
 import { applyOutputDevice, unregisterOutputDeviceTarget, registerOutputAudioContext } from '../utils/audioOutput';
 import { workletModuleUrl, forgetWorkletModuleUrl } from '../utils/workletModuleUrl';
+import { isBotVoiceIdentity } from '../utils/botVoice/botVoiceKeys';
 import { choosePlaybackPath, elementVolumeFor, webAudioExtraMs, type PlaybackInfo, type PlaybackPath } from '../utils/avSync';
 import { clampVolumePercent, clampPerUserVolume } from '../utils/volumeLimits';
 import { useLocalServerDeafened, shouldSilenceMicAudio, shouldSilenceShareAudio } from '../utils/localServerDeafen';
@@ -364,7 +365,25 @@ function pathFor(identity: string, type: 'mic' | 'screen', nsEnabled: boolean): 
         perUserGain: sliderToGain(readPersistedPerUserVolume(identity, type)),
         masterGain: masterSliderToGain(getMasterSlider()),
         levelBoost: type === 'mic' && levelBoostLatched.has(identity),
+        forceGraph: type === 'mic' && isBotVoiceIdentity(identity),
     });
+}
+
+// ── Voice-bot loudness cap (speak-only voice bots, V3; plan section 8.3) ──
+// We cannot hear what a bot plays (E2EE), so every listener caps it locally: a bot's mic always plays through the
+// Web Audio graph with its OWN hard limiter in front of the per-user gain, so a bot cannot blast noise above normal
+// speech level whatever it sends; the per-bot slider (BotVoiceTiles) also never goes above 100 %. Speech sits at
+// about -17.6 dBFS (see the master limiter note above), so -18 dB with a 20:1 ratio leaves speech/music audible at
+// its normal level and flattens anything louder.
+export const BOT_LIMITER_THRESHOLD_DB = -18;
+function makeBotLimiter(ctx: AudioContext): DynamicsCompressorNode {
+    const c = ctx.createDynamicsCompressor();
+    c.threshold.value = BOT_LIMITER_THRESHOLD_DB;
+    c.knee.value = 0;
+    c.ratio.value = 20;
+    c.attack.value = 0.002;
+    c.release.value = 0.15;
+    return c;
 }
 
 // ── Incoming-volume leveler (Settings → Voice & Video → "Normalize voice volume") ──
@@ -583,6 +602,8 @@ interface MicChain extends PlaybackChainBase {
     pub: RemoteTrackPublication;
     nsWorklet?: AudioWorkletNode;
     nsWorker?: Worker;
+    /** A voice bot's own limiter (src -> limiter -> gain); undefined for people. */
+    botLimiter?: DynamicsCompressorNode;
     /** Incoming-volume leveler state (see "Incoming-volume leveler" above). */
     leveler: ReceiveLeveler;
     levelGainDb: number;
@@ -619,7 +640,7 @@ interface SSAudioChain extends PlaybackChainBase {
 }
 const ssAudioChains = new Map<string, SSAudioChain>();
 
-type MicInternals = Pick<MicChain, 'path' | 'attachedEl' | 'src' | 'gain' | 'nsWorklet' | 'nsWorker'>;
+type MicInternals = Pick<MicChain, 'path' | 'attachedEl' | 'src' | 'gain' | 'nsWorklet' | 'nsWorker' | 'botLimiter'>;
 
 // ── Mic chain build / teardown ──────────────────────────────────────────────
 async function buildMicInternals(
@@ -729,18 +750,26 @@ async function buildMicInternals(
             nsWorker.onerror = () => { try { nsWorker?.terminate(); } catch { /* ignore */ } };
             nsWorker.postMessage({ type: 'init' }, [channel.port1]);
         }
-
-        src.connect(nsWorklet);
-        nsWorklet.connect(gain);
-    } else {
-        src.connect(gain);
     }
 
-    return { path: 'webaudio', attachedEl, src, gain, nsWorklet, nsWorker };
+    // A voice bot: its own limiter sits right before the gain (see makeBotLimiter).
+    const botLimiter = isBotVoiceIdentity(identity) ? makeBotLimiter(ctx) : undefined;
+    if (botLimiter) botLimiter.connect(gain);
+    const into: AudioNode = botLimiter ?? gain;
+
+    if (nsWorklet) {
+        src.connect(nsWorklet);
+        nsWorklet.connect(into);
+    } else {
+        src.connect(into);
+    }
+
+    return { path: 'webaudio', attachedEl, src, gain, nsWorklet, nsWorker, botLimiter };
 }
 
 function teardownMicInternals(chain: MicInternals & { pub: RemoteTrackPublication }): void {
     try { chain.gain?.disconnect(); } catch { /* ignore */ }
+    try { chain.botLimiter?.disconnect(); } catch { /* ignore */ }
     try { chain.nsWorklet?.disconnect(); } catch { /* ignore */ }
     try { chain.src?.disconnect(); } catch { /* ignore */ }
     if (chain.nsWorker) {
@@ -996,7 +1025,13 @@ export function useParticipantAudio(
     // (un)mutes / replaces / adds the track. We pull these at hook-call time
     // because RemoteParticipant doesn't expose change events through React.
     const remote = p as RemoteParticipant;
-    const micTrack = remote.getTrackPublication?.(Track.Source.Microphone)?.track?.mediaStreamTrack;
+    // Owner rule 2026-12-12 ("a call must never accept unencrypted media"): in an
+    // E2EE room a microphone not labelled GCM is NEVER played, same as a share.
+    // The E2EE worker passes a non-encrypted peer's frames straight through, so
+    // without this gate an old/modified client would be heard in the clear.
+    const micPub = remote.getTrackPublication?.(Track.Source.Microphone);
+    const micRoom = useMaybeRoomContext();
+    const micTrack = isRemoteMediaLabelledEncrypted(micRoom, micPub) ? micPub?.track?.mediaStreamTrack : undefined;
     // A phone sharer's share audio arrives on its helper connection (utils/shareAudioHelper.ts); everyone else's on their own.
     const helper = useShareAudioHelper(p.identity);
     const ssSource: RemoteParticipant = helper?.getTrackPublication?.(Track.Source.ScreenShareAudio) ? helper : remote;
@@ -1015,7 +1050,7 @@ export function useParticipantAudio(
     const masterSlider = useSyncExternalStore(subscribeMasterSlider, getMasterSlider);
     const masterLinear = masterSliderToGain(masterSlider);
     const levelBoost = useSyncExternalStore(subscribeLevelBoost, () => levelBoostLatched.has(p.identity));
-    const micPath = choosePlaybackPath({ nsEnabled, perUserGain: sliderToGain(volume), masterGain: masterLinear, levelBoost });
+    const micPath = choosePlaybackPath({ nsEnabled, perUserGain: sliderToGain(volume), masterGain: masterLinear, levelBoost, forceGraph: isBotVoiceIdentity(p.identity) });
     const ssPath = choosePlaybackPath({ nsEnabled: false, perUserGain: sliderToGain(screenShareVolume ?? 1), masterGain: masterLinear });
 
     // Always-current refs for volume state so the async acquire .then() can

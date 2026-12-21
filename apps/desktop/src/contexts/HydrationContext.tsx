@@ -22,6 +22,7 @@
 
 import React, { createContext, useContext, useCallback, useMemo, useState, useEffect, useRef } from 'react';
 import { isHydrationReady, type CoreLoad } from '../utils/hydrationGate';
+import { markHomeBoot } from '../utils/homeBootMarks';
 
 export type { CoreLoad };
 
@@ -54,6 +55,19 @@ interface HydrationValue {
 
 const HydrationContext = createContext<HydrationValue | null>(null);
 
+/**
+ * Narrow slices of the value (home-interactive 2026-12-18). Each settle of a core load (`settled`) and each generation
+ * bump changes the full value, and every consumer of it re-renders: the Dashboard and App read it, so the whole app
+ * re-rendered three times between the Dashboard's first build and the live Home taking over from the painted copy.
+ *  - HydrationActionsContext: the setters only. Never changes, so reading it never re-renders anything.
+ *  - HydrationReadyContext: `ready`. Changes once.
+ * Consumers of `settled`/`generation` (the gate's progress bar, diagnostics, the avatar retry signal) keep the full value.
+ */
+export type HydrationActions = Pick<HydrationValue, 'markSettled' | 'releaseGate' | 'bumpGeneration'>;
+export type HydrationCore = HydrationActions & Pick<HydrationValue, 'ready'>;
+const HydrationActionsContext = createContext<HydrationActions | null>(null);
+const HydrationReadyContext = createContext<boolean | null>(null);
+
 export const HydrationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [generation, setGeneration] = useState(0);
     const [settled, setSettled] = useState<Record<CoreLoad, boolean>>({
@@ -66,6 +80,7 @@ export const HydrationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         conversations: false, friends: false, servers: false,
     });
     const markSettled = useCallback((load: CoreLoad, via: 'network' | 'cache' = 'network') => {
+        markHomeBoot(`settled-${load}`);
         setSettled(prev => (prev[load] ? prev : { ...prev, [load]: true }));
         if (via === 'network') setNetworkSettled(prev => (prev[load] ? prev : { ...prev, [load]: true }));
     }, []);
@@ -107,7 +122,15 @@ export const HydrationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         generation, ready, settled, markSettled, releaseGate, bumpGeneration,
     }), [generation, ready, settled, markSettled, releaseGate, bumpGeneration]);
 
-    return <HydrationContext.Provider value={value}>{children}</HydrationContext.Provider>;
+    const actions = useMemo<HydrationActions>(() => ({ markSettled, releaseGate, bumpGeneration }), [markSettled, releaseGate, bumpGeneration]);
+
+    return (
+        <HydrationContext.Provider value={value}>
+            <HydrationActionsContext.Provider value={actions}>
+                <HydrationReadyContext.Provider value={ready}>{children}</HydrationReadyContext.Provider>
+            </HydrationActionsContext.Provider>
+        </HydrationContext.Provider>
+    );
 };
 
 /**
@@ -128,6 +151,28 @@ export function useHydration(): HydrationValue {
         bumpGeneration: () => {},
     };
 }
+
+/** The setters only: a stable value, reading it never re-renders (see HydrationActionsContext). */
+// eslint-disable-next-line react-refresh/only-export-components -- co-located helper export; splitting the file would only affect dev Fast Refresh, not runtime behaviour
+export function useHydrationActions(): HydrationActions {
+    return useContext(HydrationActionsContext) ?? ACTIONS_FALLBACK;
+}
+const ACTIONS_FALLBACK: HydrationActions = { markSettled: () => {}, releaseGate: () => {}, bumpGeneration: () => {} };
+
+/** `ready` alone: re-renders once, when the app becomes ready. */
+// eslint-disable-next-line react-refresh/only-export-components -- co-located helper export; splitting the file would only affect dev Fast Refresh, not runtime behaviour
+export function useHydrationReady(): boolean {
+    return useContext(HydrationReadyContext) ?? true;
+}
+
+/** `ready` and the setters (App, which needs both). */
+// eslint-disable-next-line react-refresh/only-export-components -- co-located helper export; splitting the file would only affect dev Fast Refresh, not runtime behaviour
+export function useHydrationCore(): HydrationCore {
+    return { ...useHydrationActions(), ready: useHydrationReady() };
+}
+
+/** Render-prop reader of `ready`, so a parent can hand it to a child without re-rendering itself when it flips. */
+export const WhenHydrated: React.FC<{ children: (ready: boolean) => React.ReactNode }> = ({ children }) => <>{children(useHydrationReady())}</>;
 
 /** Just the retry signal — the common case for a component that fetches. */
 // eslint-disable-next-line react-refresh/only-export-components -- co-located helper export; splitting the file would only affect dev Fast Refresh, not runtime behaviour

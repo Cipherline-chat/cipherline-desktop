@@ -13,7 +13,7 @@ import { t } from '../../i18n';
 export const STORAGE_GRACE_EXPLAINER_POINTS: readonly string[] = (() => {
     const free = formatBytes(FREE_OWNER_STORAGE_BYTES);
     return [
-        `A server's saved storage (saved and pinned messages with their files, plus custom emojis) follows its owner's plan: ${free} on the free plan, and 100 MB to 10 GB with Pro as the server grows.`,
+        `A server's saved storage (saved and pinned messages with their files, plus custom emojis) follows its owner's plan: ${free} on the free plan, and 500 MB to 20 GB with Pro as the server grows.`,
         `If a server uses more than ${free} while its owner is on the free plan, nothing is removed right away. New saves and emojis are paused, and there are ${SERVER_STORAGE_GRACE_DAYS} days to sort it out.`,
         'Any one of these ends it with nothing removed: the owner gets Pro again, ownership moves to a member who has Pro, or enough emojis and saved messages are removed to get back under the limit.',
         `Otherwise, at the deadline the server is trimmed back to ${free}: the oldest custom emojis are removed first, then the oldest saved messages and their files, stopping as soon as it fits.`,

@@ -13,30 +13,32 @@ const members = read('members/ServerMembersPage.tsx');
 const moderation = read('ServerModerationTab.tsx');
 
 describe('Moderate section of the member menu', () => {
+    const builder = read('moderate/moderationMenu.tsx');
     it('has a section header and Warn, Time out, Kick, Ban and Mod history, in that order', () => {
-        const at = panel.indexOf('// ── Moderate: one section');
-        expect(at).toBeGreaterThan(-1);
-        const block = panel.slice(at, at + 3600);
-        const order = ["className=\"mk-menu-label\"", "label: 'Warn…'", "label: 'Time out…'", 'Kick {displayName}…', 'Ban {displayName}…', "label: 'Mod history'"].map(t => block.indexOf(t));
+        const order = ["className=\"mk-menu-label\"", "label: 'Warn…'", "label: 'Time out…'", 'Kick {displayName}…', 'Ban {displayName}…', "label: 'Mod history'"].map(t => builder.indexOf(t));
         expect(order.every(i => i > -1)).toBe(true);
         expect([...order].sort((a, b) => a - b)).toEqual(order);
     });
 
     it('Kick and Ban stay danger rows, every item opens the SAME dialog, and none posts by itself', () => {
-        const block = panel.slice(panel.indexOf('// ── Moderate: one section'), panel.indexOf('// ── Moderate: one section') + 3600);
-        expect((block.match(/setMemberAction\(/g) ?? []).length).toBe(4);
-        expect(block).not.toMatch(/axios\.post/);
-        expect(block.match(/danger: true/g)?.length).toBe(2);
+        expect(builder).not.toMatch(/axios/);
+        expect(builder.match(/danger: true/g)?.length).toBe(2);
+        expect((builder.match(/onSelect: go\(/g) ?? []).length).toBe(4);
+    });
+
+    it('the member list takes the section from the shared builder and opens its dialog', () => {
+        expect(panel).toContain('...buildModerationMenuItems({');
+        expect(panel).toMatch(/openAction: \(action, t\) => setMemberAction\(/);
     });
 
     it('is only for moderators acting on someone else who is not the owner', () => {
-        expect(panel).toMatch(/\(canKick \|\| canBan \|\| canTimeout\) && !isSelf && !isOwner/);
+        expect(builder).toMatch(/targetUserId === viewerUserId \|\| targetUserId === ownerUserId/);
     });
 });
 
 describe('one dialog everywhere', () => {
     it('the member menu, the Members tab and the report rows all open ModerateMemberDialog; the old dialog is gone', () => {
-        for (const src of [panel, members, moderation]) expect(src).toContain('<ModerateMemberDialog');
+        for (const src of [panel, members, moderation, read('moderate/useModerationMenuHost.tsx')]) expect(src).toContain('<ModerateMemberDialog');
         for (const src of [panel, members, settings, moderation]) expect(src).not.toContain('MemberActionDialog');
     });
 

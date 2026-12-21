@@ -114,18 +114,30 @@ export interface WatchableRoom {
 export interface RemoteEncryptionSnapshot {
     /**
      * Identities of remote participants with at least one track the SFU does
-     * NOT report as GCM. Sorted, so equal states compare equal as strings and
-     * a re-render is driven by a real change rather than by Map iteration
-     * order.
+     * NOT report as GCM. LABEL evidence only: this is the one list the UI may
+     * word as "not encrypted". Sorted, so equal states compare equal as strings
+     * and a re-render is driven by a real change rather than by Map order.
      */
     unencryptedIdentities: string[];
     /** Convenience: `unencryptedIdentities.length > 0`. */
     anyUnencrypted: boolean;
+    /**
+     * Identities labelled GCM whose frames keep failing to decrypt HERE. That
+     * is NOT evidence of plaintext: the peer is sending encrypted media this
+     * device cannot read (key rotation or reconnect race, a different key, or a
+     * lying label). Worded as "can't read", never "not encrypted" (owner
+     * 2026-12-12: a banner naming a person "not encrypted" when the SFU showed
+     * every track GCM was a false alarm). Disjoint from `unencryptedIdentities`.
+     */
+    undecryptableIdentities: string[];
+    anyUndecryptable: boolean;
 }
 
 export const EMPTY_REMOTE_ENCRYPTION: RemoteEncryptionSnapshot = {
     unencryptedIdentities: [],
     anyUnencrypted: false,
+    undecryptableIdentities: [],
+    anyUndecryptable: false,
 };
 
 /**
@@ -153,16 +165,24 @@ export function snapshotRemoteEncryption(
     decryptFailing: ReadonlySet<string> = new Set(),
 ): RemoteEncryptionSnapshot {
     const unencrypted: string[] = [];
+    const undecryptable: string[] = [];
     for (const p of room.remoteParticipants.values()) {
-        if (decryptFailing.has(p.identity) || isParticipantUnencrypted(p)) unencrypted.push(p.identity);
+        if (isParticipantUnencrypted(p)) unencrypted.push(p.identity);
+        else if (decryptFailing.has(p.identity)) undecryptable.push(p.identity);
     }
     unencrypted.sort();
-    return { unencryptedIdentities: unencrypted, anyUnencrypted: unencrypted.length > 0 };
+    undecryptable.sort();
+    return {
+        unencryptedIdentities: unencrypted,
+        anyUnencrypted: unencrypted.length > 0,
+        undecryptableIdentities: undecryptable,
+        anyUndecryptable: undecryptable.length > 0,
+    };
 }
 
+const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((id, i) => id === b[i]);
 const sameSnapshot = (a: RemoteEncryptionSnapshot, b: RemoteEncryptionSnapshot) =>
-    a.unencryptedIdentities.length === b.unencryptedIdentities.length &&
-    a.unencryptedIdentities.every((id, i) => id === b.unencryptedIdentities[i]);
+    sameList(a.unencryptedIdentities, b.unencryptedIdentities) && sameList(a.undecryptableIdentities, b.undecryptableIdentities);
 
 /**
  * Watch `room` and call `onChange` whenever the set of unencrypted remote

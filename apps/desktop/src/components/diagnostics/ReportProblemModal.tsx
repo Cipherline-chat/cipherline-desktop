@@ -12,6 +12,8 @@ import type { ReportRequest, ReportStep } from '../../utils/diagnostics/reportRe
 import type { SendResult } from '../../utils/diagnostics/sendPolicy';
 import { sendDiagnosticReport, saveDiagnosticReport, type SaveResult } from '../../utils/diagnostics/send';
 import { ReportPreview, RawJson } from './ReportPreview';
+import { ReportImagePicker } from './ReportImagePicker';
+import { uploadReportImages, releasePicked, type PickedImage, type UploadOutcome } from '../../utils/reportImages';
 import './reportProblem.css';
 import { formatFullDateTime } from '../../utils/a11y/timeFormat';
 import { copyText } from '../../utils/clipboard';
@@ -63,6 +65,8 @@ export interface ReportProblemModalProps {
     save?: (body: DiagnosticReportBody) => Promise<SaveResult>;
     /** Called after a successful send that included a pending crash. */
     onCrashSent?: (signature: string) => void;
+    /** Injectable for tests; uploads the user's pictures once the report is stored. */
+    uploadImages?: (id: string, images: PickedImage[], token: string) => Promise<UploadOutcome>;
 }
 
 type Phase = 'edit' | 'sending' | 'sent';
@@ -72,6 +76,7 @@ const kb = (n: number) => (n < 1024 ? `${n} B` : `${(n / 1024).toFixed(1)} KB`);
 export const ReportProblemModal: React.FC<ReportProblemModalProps> = ({
     request, token, username, live, onClose,
     prepare = prepareReportInputs, send = sendDiagnosticReport, save = saveDiagnosticReport, onCrashSent,
+    uploadImages = (id, imgs, tok) => uploadReportImages('diagnostic', id, imgs, tok),
 }) => {
     const [open, setOpen] = useState(true);
     const [step, setStep] = useState<ReportStep>(request.step ?? (request.category ? 'details' : 'category'));
@@ -89,6 +94,8 @@ export const ReportProblemModal: React.FC<ReportProblemModalProps> = ({
     const [reference, setReference] = useState<string | null>(null);
     const [saveState, setSaveState] = useState<'idle' | 'saving' | SaveResult>('idle');
     const [refCopied, setRefCopied] = useState(false);
+    const [images, setImages] = useState<PickedImage[]>([]);
+    const [imageNote, setImageNote] = useState<string | null>(null);
 
     const headingRef = useRef<HTMLHeadingElement>(null);
     const firstCatRef = useRef<HTMLButtonElement>(null);
@@ -193,6 +200,13 @@ export const ReportProblemModal: React.FC<ReportProblemModalProps> = ({
         setSendError(null);
         const r = await send(built.body, token);
         if (r.ok) {
+            setImageNote(null);
+            if (images.length > 0) {
+                const up = r.id ? await uploadImages(r.id, images, token) : { sent: 0, failed: images.length, message: 'failed' };
+                if (up.failed > 0) setImageNote(i18n.t('Your report was sent, but {failed} of your pictures couldn’t be added.', { failed: up.failed }));
+                releasePicked(images);
+                setImages([]);
+            }
             setReference(r.reference);
             setPhase('sent');
             if (category === 'crash' && crashEntry && built.body.payload.crash) onCrashSent?.(crashEntry.signature);
@@ -252,6 +266,7 @@ export const ReportProblemModal: React.FC<ReportProblemModalProps> = ({
                                     </button>
                                 </div>
                             )}
+                            {imageNote && <div className="rp-notice rp-notice--err" role="status" style={{ marginTop: 12 }}><AlertTriangle size={15} aria-hidden /><span>{imageNote}</span></div>}
                             {reference && <div className="rp-help" style={{ marginTop: 10 }}>{i18n.t('Mention it if you contact support about this.')}</div>}
                         </div>
                     </div>
@@ -338,6 +353,8 @@ export const ReportProblemModal: React.FC<ReportProblemModalProps> = ({
                                         {i18n.t('Sent as you write it, after we automatically remove emails, links and file paths. Please don’t include passwords, messages or anything else private.')}</div>
                                 </div>
 
+                                <ReportImagePicker idPrefix="rp" images={images} onChange={setImages} disabled={phase === 'sending'} />
+
                                 <div className="rp-field">
                                     <label className="rp-label" htmlFor="rp-email">{i18n.t('Email for a reply')}{' '}<small>{i18n.t('Optional')}</small></label>
                                     <ClInput
@@ -407,6 +424,14 @@ export const ReportProblemModal: React.FC<ReportProblemModalProps> = ({
                                             </div>
                                         )}
                                         {view === 'readable' ? <ReportPreview body={built.body} trimmed={built.trimmed} /> : <RawJson body={built.body} />}
+                                        {images.length > 0 && (
+                                            <div className="ri-preview" style={{ marginTop: 14 }}>
+                                                <div className="rp-label">{i18n.t('Pictures you added ({count}) are sent too', { count: images.length })}</div>
+                                                <ul className="ri-thumbs">
+                                                    {images.map((im, n) => <li key={im.id} className="ri-thumb"><img src={im.url} alt={i18n.t('Picture {n} you added', { n: n + 1 })} /></li>)}
+                                                </ul>
+                                            </div>
+                                        )}
                                         <div className="rp-never" style={{ marginTop: 14 }}>
                                             <ShieldCheck size={15} aria-hidden />
                                             {i18n.t('Never included: messages, keys, file names, contacts, names.')}</div>
@@ -438,7 +463,7 @@ export const ReportProblemModal: React.FC<ReportProblemModalProps> = ({
                                 {saveState === 'saved' && <span className="rp-foot-note" role="status"><Check size={14} style={{ color: 'var(--cl-ok-text)' }} aria-hidden /> {' '}{i18n.t('Saved')}</span>}
                                 {saveState === 'failed' && <span className="rp-foot-note" role="alert" style={{ color: 'var(--cl-flash-text)' }}>{i18n.t('Couldn’t save the file')}</span>}
                                 <ClButton variant="ghost" onClick={doSave} disabled={!built || phase === 'sending' || saveState === 'saving'} loading={saveState === 'saving'}>
-                                    <Download size={15} aria-hidden /> {' '}{i18n.t('Save to file')}</ClButton>
+                                    <Download size={15} aria-hidden /> {' '}{saveState === 'failed' ? i18n.t('Try again') : i18n.t('Save to file')}</ClButton>
                                 <ClButton onClick={doSend} disabled={!built || !token || phase === 'sending'} loading={phase === 'sending'}>
                                     {phase === 'sending' ? i18n.t('Sending…') : sendError ? <><RotateCcw size={15} aria-hidden /> {' '}{i18n.t('Try again')}</> : <><Send size={15} aria-hidden /> {' '}{i18n.t('Send to Cipherline')}</>}
                                 </ClButton>

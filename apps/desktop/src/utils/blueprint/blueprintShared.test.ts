@@ -552,7 +552,10 @@ describe('portable form and summary', () => {
         expect(s.notes.join(' ')).toMatch(/Icons and emojis aren’t included/);
         const g = summarizeBlueprint(gaming());
         expect(g.chips).toEqual(['Balanced protection', `${gaming().structure!.channels.length} channels`, 'Role picker']);
-        expect(g.filters.some((f) => f.testOnly)).toBe(true);
+        // Gaming switches all its filters on (owner 2026-12-19); open-source still ships two in Test only.
+        expect(g.filters.some((f) => f.testOnly)).toBe(false);
+        const os = summarizeBlueprint(clone(TEMPLATES.find((t) => t.id === 'open-source')!.blueprint));
+        expect(os.filters.some((f) => f.testOnly)).toBe(true);
     });
 
     it('requiredFeatures covers the sections used', () => {

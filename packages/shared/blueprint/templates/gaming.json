@@ -560,8 +560,7 @@
           {
             "type": "block"
           }
-        ],
-        "mode": "test"
+        ]
       },
       {
         "id": "preset.repeat_spam",
@@ -577,8 +576,7 @@
           {
             "type": "block"
           }
-        ],
-        "mode": "test"
+        ]
       },
       {
         "id": "rule.links_new_members",
@@ -607,8 +605,7 @@
             "type": "block"
           }
         ],
-        "explanation": "Links unlock after 1 day in the server.",
-        "mode": "test"
+        "explanation": "Links unlock after 1 day in the server."
       }
     ],
     "lists": [
@@ -766,6 +763,17 @@
         ]
       },
       "fallback_text": "Welcome to the server\nRead #rules, pick your games, then jump into #general. Looking for a squad? Use #looking-for-group."
+    },
+    {
+      "ref": "i:rules",
+      "channel": "c:rules",
+      "pin": "top",
+      "card": {
+        "title": "Our rules",
+        "body": "1. Be respectful\n2. No spam or self-promotion\n3. Keep it safe for work\n4. No cheats, exploits or account selling\n5. Use the right channel\n6. Mods have the final say",
+        "color": "#f5a524"
+      },
+      "fallback_text": "Our rules\n1. Be respectful\n2. No spam or self-promotion\n3. Keep it safe for work\n4. No cheats, exploits or account selling\n5. Use the right channel\n6. Mods have the final say"
     }
   ]
 }

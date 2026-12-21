@@ -146,8 +146,8 @@ describe('gateway event parsers never trust the wire', () => {
         expect(parseJoinDecision({ server_id: U, request_id: 'r', decision: 'maybe' })).toBeNull();
     });
     it('alert text names the server when known', () => {
-        expect(alertText({ server_id: U, kind: 'raid_detected' }, 'Cool Club')).toBe('Lots of people are joining at once in Cool Club.');
-        expect(alertText({ server_id: U, kind: 'lockdown_started', auto: true })).toBe('Lockdown started automatically.');
+        expect(alertText({ server_id: U, kind: 'raid_detected' }, 'Cool Club')).toBe('Lots of people are joining Cool Club at once.');
+        expect(alertText({ server_id: U, kind: 'lockdown_started', auto: true })).toBe('Raid protection started a lockdown.');
         expect(alertText({ server_id: U, kind: 'join_request' })).toMatch(/waiting for approval/);
         expect(alertText({ server_id: U, kind: 'unknown' })).toBe('Safety alert.');
     });

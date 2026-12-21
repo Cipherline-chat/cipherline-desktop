@@ -58,7 +58,7 @@ describe('the persisted path is wired', () => {
     });
 
     it('every history read opts in to system rows, as do the unread count and the mention scan', () => {
-        expect(dashboard).toMatch(/params: \{ include_system: 1, \.\.\.params \}/);
+        expect(dashboard).toMatch(/params: \{ include_system: 1, (\.\.\.\(appsUsable\(\) \? \{ include_app: 1 \} : \{\}\), )?\.\.\.params \}/);
         expect(dashboard).toMatch(/params: \{ limit: Math\.min\(unreadCount, 100\), include_system: 1 \}/);
         expect(dashboard).toMatch(/servers\/\$\{sid\}\/unread`, \{[\s\S]{0,300}params: \{ include_system: 1 \}/);
     });
@@ -67,7 +67,7 @@ describe('the persisted path is wired', () => {
         const at = dashboard.indexOf('if (isRawSystemRow(m)) return memberEventFromHistory(channelId, m);');
         expect(at).toBeGreaterThan(-1);
         // ...and it precedes the decrypt call in the same function
-        const decryptAt = dashboard.indexOf('window.electronAPI!.decryptChannelMessage({', at);
+        const decryptAt = dashboard.indexOf('window.electronAPI!.decryptChannelMessage(channelRowDecryptParams(', at);
         expect(decryptAt).toBeGreaterThan(at);
         expect(decryptAt - at).toBeLessThan(1500);
     });
@@ -93,7 +93,7 @@ describe('the persisted path is wired', () => {
 
     it('the shared reaction funnel refuses a system row', () => {
         const fn = chatPane.slice(chatPane.indexOf('const handleAddReaction = '));
-        expect(fn.slice(0, 600)).toContain("if (msg?.content?.type === 'system') return;");
+        expect(fn.slice(0, 600)).toContain("if (msg?.content?.type === 'system' && !isAppRowContent(msg.content)) return;");
     });
 
     it('a welcome card opens the profile with the same server context as a click on an author name', () => {

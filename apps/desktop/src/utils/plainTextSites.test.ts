@@ -41,6 +41,7 @@ const RAW_TEXT_SITES: { file: string; line: string; why: string }[] = [
     { file: 'components/Dashboard.tsx', line: ": m.content.type === 'text' ? (m.content.text ?? '')", why: 'DM notification payload; useNotificationDispatch shows toPlainText(text)' },
     { file: 'components/Dashboard.tsx', line: "const textBody = content?.type === 'text' ? (content.text ?? '') : '';", why: 'channel notification payload; useNotificationDispatch shows toPlainText(text)' },
     { file: 'components/Dashboard.tsx', line: "text: typeof m.content?.text === 'string' ? m.content.text : '',", why: 'channel search rows; ChannelMessageSearch shows searchExcerpt (strips)' },
+    { file: 'components/ChatPane.tsx', line: "text: typeof m.content?.text === 'string' ? m.content.text : '',", why: 'header search rows (panel collapsed); ChannelMessageSearch shows searchExcerpt (strips)' },
     { file: 'components/PinnedMessagesPanel.tsx', line: "embedUrlsOf(String(msg.content.text ?? ''))", why: 'thumbnail URL, via embedUrlsOf (parses)' },
     // ── data plumbing (edits / validation), not display ─────────────────────
     { file: 'components/Dashboard.tsx', line: 'withEditFont({ ...currentThread[targetIdx].content, text: m.content.text }', why: 'applying an edit' },

@@ -8,6 +8,7 @@ pub mod attestation;
 pub mod backup_container;
 pub mod backup_v4;
 pub mod blob;
+pub mod bot;
 pub mod channel;
 pub mod encoding;
 pub mod envelope;

@@ -118,6 +118,10 @@ export interface ClassifierClientOptions {
     backend?: TfBackend;
     /** Turn WASM SIMD / threads off (benchmarks and tests only). */
     wasm?: WasmOptions;
+    /** Absolute URL of the weights (default: nsfw/model.json beside the page). The website portal serves them at /nsfw/. */
+    modelUrl?: string;
+    /** Absolute URL of the WebAssembly directory (default: tfjs-wasm/ beside the page). */
+    wasmBase?: string;
 }
 
 export interface ClassifierClient {
@@ -203,7 +207,7 @@ export function createClassifierClient(opts: ClassifierClientOptions = {}): Clas
                     worker = null; workerStarting = null;
                     failAll(new ClassifierUnavailable('worker error'));
                 };
-                w.postMessage({ type: 'init', modelUrl: modelUrl(), wasmBase: wasmBase(), ...(opts.backend ? { backend: opts.backend } : {}), ...(opts.wasm ? { wasm: opts.wasm } : {}) });
+                w.postMessage({ type: 'init', modelUrl: opts.modelUrl ?? modelUrl(), wasmBase: opts.wasmBase ?? wasmBase(), ...(opts.backend ? { backend: opts.backend } : {}), ...(opts.wasm ? { wasm: opts.wasm } : {}) });
                 worker = w;
                 return w;
             }).catch(err => { broken = true; workerStarting = null; throw new ClassifierUnavailable(String(err)); });

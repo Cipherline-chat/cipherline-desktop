@@ -43,6 +43,8 @@ const FIXTURES: Record<string, Record<string, unknown>> = {
     'card': { client_msg_id: UUID, type: 'card', card: { title: 'Server rules', body: 'Be kind.', buttons: [{ kind: 'link', label: 'Read more', url: 'https://example.com/rules' }] }, fallback_text: 'Server rules' },
     // desktop Dashboard sendGiftCardToFriend (gift id ONLY)
     'pro_gift': { client_msg_id: UUID, type: 'pro_gift', gift_id: UUID2 },
+    // desktop miniapps/cards/sendCard (an in-chat app's card; payload is JSON text)
+    'miniapp_card': { client_msg_id: UUID, type: 'miniapp_card', install_id: UUID2, app_id: 'cl.board', title: 'Chess', body: 'Your move', button: { label: 'Open', payload: '{"game":1}' } },
     // desktop ChatPane attachment send
     'attachment (desktop)': {
         client_msg_id: UUID, type: 'attachment', attachment_id: UUID2, filename: 'report.pdf', byte_size: 1048576,
@@ -365,5 +367,19 @@ describe('pro_gift (gift card) boundary', () => {
         expect(contentProblem({ type: 'pro_gift', gift_id: 42 })).not.toBeNull();
         expect(contentProblem({ type: 'pro_gift' })).not.toBeNull();
         expect(storedContentProblem({ type: 'pro_gift', gift_id: 7 })).not.toBeNull();
+    });
+});
+
+describe('miniapp_card (in-chat app card) boundary', () => {
+    const ok = { type: 'miniapp_card', install_id: UUID2, app_id: 'cl.board', title: 'Chess', body: 'Your move', button: { label: 'Open', payload: '{}' } };
+    it('accepts a well-formed card and refuses the things an app or a forger could slip in', () => {
+        expect(contentProblem(ok)).toBeNull();
+        expect(contentProblem({ ...ok, app_id: 'Not An Id' })).not.toBeNull();
+        expect(contentProblem({ ...ok, title: '' })).not.toBeNull();
+        expect(contentProblem({ ...ok, title: 'x'.repeat(81) })).not.toBeNull();
+        expect(contentProblem({ ...ok, body: 'x'.repeat(501) })).not.toBeNull();
+        expect(contentProblem({ ...ok, button: { label: 'x'.repeat(33), payload: '{}' } })).not.toBeNull();
+        expect(contentProblem({ ...ok, button: { label: 'Open', payload: 'not json' } })).not.toBeNull();
+        expect(contentProblem({ ...ok, button: { label: 'Open', payload: '"' + 'x'.repeat(1100) + '"' } })).not.toBeNull();
     });
 });

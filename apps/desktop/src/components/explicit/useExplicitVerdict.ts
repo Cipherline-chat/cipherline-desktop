@@ -83,3 +83,17 @@ export function useExplicitVerdict(o: UseExplicitVerdictOptions): ExplicitVerdic
     const reveal = useCallback(() => { if (!block) revealKey(key); }, [key, block]);
     return { state, blurred, block, reveal };
 }
+
+/**
+ * Would this viewer's setting or the server's rule act on a label here at all? Pure (settings + view, no image work).
+ * Used by the bot-picture re-check (utils/explicitBlur/botPictureCheck.ts, owner 2026-12-11) so a viewer with the filter
+ * off never runs the model.
+ */
+export function useExplicitActsHere(surface: BlurSurface, serverId?: string | null): boolean {
+    const settings = useExplicitBlurSettings();
+    const view = useExplicitView();
+    const sid = serverId ?? view.serverId ?? null;
+    const channelId = sid && sid === (view.serverId ?? null) ? (view.channelId ?? null) : null;
+    const policy = { settings, scope: view.scope, surface, isOwn: false, serverForcesBlur: view.serverForcesBlur?.(sid, channelId) ?? false };
+    return isForcedBlur(policy) || shouldCheckImage({ ...policy, serverForcesBlur: false });
+}

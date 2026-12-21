@@ -324,6 +324,7 @@ export const StreamStatsHud: React.FC<{
             availableMbps: sender.availableMbps,
             encodedWidth: sender.encodedWidth, encodedHeight: sender.encodedHeight,
             captureWidth: sender.captureWidth, captureHeight: sender.captureHeight,
+            rttMs: sender.rttMs,
             ageSec: session?.startedAt !== undefined && polledAt !== undefined ? (polledAt - session.startedAt) / 1000 : undefined,
         })
         : null;

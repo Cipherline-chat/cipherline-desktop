@@ -224,7 +224,7 @@ describe('SafetyHost (banner, waiting requests, moderator pokes)', () => {
         await act(async () => { window.dispatchEvent(new CustomEvent(SAFETY_ALERT_EVENT, { detail: { server_id: SID, kind: 'raid_detected' } })); });
         expect(push).not.toHaveBeenCalled();
         await act(async () => { window.dispatchEvent(new CustomEvent(SAFETY_ALERT_EVENT, { detail: { server_id: SID, kind: 'lockdown_started' } })); });
-        expect(push).toHaveBeenCalledWith({ kind: 'warning', message: 'Lockdown started in Game night.' }); // news, not a failure (2026-12-01)
+        expect(push).toHaveBeenCalledWith({ kind: 'warning', message: 'Another moderator locked down Game night.' }); // news, not a failure (2026-12-01)
         push.mockClear();
         await act(async () => { window.dispatchEvent(new CustomEvent(SAFETY_ALERT_EVENT, { detail: { server_id: SID, kind: 'settings_changed' } })); });
         expect(push).not.toHaveBeenCalled();

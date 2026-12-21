@@ -14,9 +14,13 @@ import './utils/clPhysics';
 // for the measurements that motivate it. Installed before render so the very
 // first paint already carries the right state.
 import { installIdleMotionGate } from './utils/idleMotion';
+import { installSwayStepper } from './utils/swayStepper';
 // Keeps every Opus m-section of a call's BUNDLE on one fmtp set (see file).
 import { installOpusBundleConsistency } from './utils/sdpOpusBundleConsistency';
 import { scheduleBootPrefetch } from './utils/bootPrefetch';
+import { preloadDashboardIfSignedIn } from './utils/dashboardChunk';
+import { paintHomeSnapshot } from './utils/homeSnapshot';
+import { startHomeAvatarPrewarm } from './utils/homeAvatarPrewarm';
 import './index.css';
 // Brand fonts, self-hosted (no request to Google; files load only when a glyph needs them).
 import './styles/brand-fonts.css';
@@ -118,6 +122,8 @@ async function renderApp() {
   // Before the first paint, so no frame is ever rendered with decorative
   // loops running in an already-background window.
   installIdleMotionGate();
+  // The mascot's idle limb sway at 15 updates a second, all limbs in one frame (utils/swayStepper.ts).
+  installSwayStepper();
   // Settings → Accessibility → Reduce motion: every matchMedia('(prefers-reduced-motion…)')
   // caller and the <html data-reduced-motion> CSS hook follow the in-app choice.
   bootMotion();
@@ -213,6 +219,15 @@ async function renderUnlockedApp(root: Root, continuedPastReadFailure = false) {
     console.error('[main] getSecureStoreCorruption check failed — booting anyway', e);
   }
 
+  // A saved session means the next screen is the Dashboard: start its chunk NOW, while the providers mount.
+  const hasSession = !!(secureLocalStore.getItem('cipherline_token') || secureLocalStore.getItem('cipherline_refresh_token'));
+  preloadDashboardIfSignedIn(hasSession);
+  // INSTANT HOME: last session's Home, painted over the boot instead of the loading screen (utils/homeSnapshot.ts).
+  // It waits for the Dashboard's stylesheets (a few ms from disk); the app renders after at most 300 ms either way.
+  const painted = paintHomeSnapshot(hasSession);
+  // While the copy is up, warm the pictures Home will draw, ahead of the Dashboard's first build (utils/homeAvatarPrewarm.ts).
+  void painted.then(ok => { if (ok) void startHomeAvatarPrewarm(secureLocalStore.getItem('cipherline_user_id')); });
+  await Promise.race([painted, new Promise(r => setTimeout(r, 300))]);
   root.render(
     <LocaleRoot render={() => (
 <StrictMode>

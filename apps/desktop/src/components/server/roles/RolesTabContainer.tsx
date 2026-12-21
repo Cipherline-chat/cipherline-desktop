@@ -25,6 +25,7 @@ import { RoleListPane } from './RoleListPane';
 import { RoleEditorPane } from './RoleEditorPane';
 import { ImportedRoleGrantsBar } from './ImportedRoleGrantsBar';
 import { sortRolesForDisplay } from './roleOrder';
+import { createServerRole } from './createRole';
 import { useToast } from '../../../contexts/ToastContext';
 import { ConfirmDialog } from '../../primitives/ConfirmDialog';
 import type { ConfirmOptions } from '../../primitives/ConfirmDialog';
@@ -99,12 +100,7 @@ export const RolesTabContainer: React.FC<Props> = ({ server, token, canManage, o
         if (!token) return;
         askDirtyGuard(async () => {
             try {
-                const res = await axios.post(
-                    apiUrl`/servers/${server.server_id}/roles`,
-                    { name },
-                    { headers: { Authorization: `Bearer ${token}` } },
-                );
-                const created = res.data as Role | undefined;
+                const created = await createServerRole<Role>(server.server_id, token, name);
                 await load();
                 if (created?.role_id) setSelectedRoleId(created.role_id);
             // eslint-disable-next-line @typescript-eslint/no-explicit-any -- caught value is dynamic (axios / DOMException / Error); fields are read defensively

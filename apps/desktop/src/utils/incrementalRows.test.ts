@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { resolve } from 'node:path';
-import { allocateRows, ROW_BATCH, ROW_PX_ESTIMATE } from './incrementalRows';
+import { allocateRows, ROW_BATCH, ROW_PX_ESTIMATE, shouldTrimRows } from './incrementalRows';
 import { readEn } from '../test-support/enSource';
 
 describe('allocateRows', () => {
@@ -62,7 +62,18 @@ describe('wiring (source)', () => {
     it('the observer is re-created after each batch (an observer only reports changes) and is rooted at the scroll parent', () => {
         const hook = read('hooks/useIncrementalRows.ts');
         expect(hook).toMatch(/\[node, hidden, budget, resetKey, batch, marginPx\]/);
-        expect(hook).toMatch(/root: scrollParentOf\(node\)/);
+        expect(hook).toMatch(/rootRef\.current = scrollParentOf\(node\)/);
+        expect(hook).toMatch(/root: rootRef\.current/);
         expect(hook).toMatch(/state\.key === resetKey \? state\.budget : batch/);   // reset computed in render, no stale-budget frame
+    });
+});
+
+describe('shouldTrimRows', () => {
+    it('trims only a grown list whose reader is back near the top', () => {
+        expect(shouldTrimRows(0, 200, 48)).toBe(true);
+        expect(shouldTrimRows(399, 145, 48)).toBe(true);
+        expect(shouldTrimRows(401, 200, 48)).toBe(false);
+        expect(shouldTrimRows(0, 144, 48)).toBe(false);
+        expect(shouldTrimRows(0, 48, 48)).toBe(false);
     });
 });

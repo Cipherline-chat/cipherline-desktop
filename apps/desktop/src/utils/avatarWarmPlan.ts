@@ -69,6 +69,13 @@ export interface WarmPlanFriend {
 
 export interface WarmPlanServer {
     server_id: string;
+    /** The server's icon and banner (the key + nonce sit on the row): what its rail tile and masthead draw. */
+    icon_attachment?: string | null;
+    icon_key_b64?: string | null;
+    icon_nonce_b64?: string | null;
+    banner_attachment?: string | null;
+    banner_key_b64?: string | null;
+    banner_nonce_b64?: string | null;
 }
 
 export interface WarmPlanInput {

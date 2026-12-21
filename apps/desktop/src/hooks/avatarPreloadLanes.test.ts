@@ -50,11 +50,19 @@ vi.mock('../utils/avatarKeyStore', () => ({
 
 // ── Controllable IndexedDB tier ──────────────────────────────────────────────
 const idbHits = new Set<string>();
-vi.mock('../utils/attachmentCache', () => ({
+vi.mock('../utils/attachmentCache', () => {
+    const m: any = ({
     getAvatarBlob: async (id: string) => (idbHits.has(id) ? new Blob(['plain']) : null),
     putAvatarBlob: async () => {},
     deleteAvatarBlob: async () => {},
-}));
+});
+    // Batched display reads (2026-12-19) on top of this double's own getAvatarBlob: an entry from before display
+    // copies, so the loader shrinks it like it always did.
+    m.readAvatarsForDisplay = async (ids: string[]) => { const out = new Map(); for (const id of ids) { const b = await m.getAvatarBlob(id); if (b) out.set(id, { blob: b, display: false }); } return out; };
+    m.putAvatarDisplay = async () => {};
+    m.listCachedAvatarIds = async () => [];
+    return m;
+});
 
 vi.mock('../utils/crypto', () => ({
     importKeyFromBase64: async () => ({}),

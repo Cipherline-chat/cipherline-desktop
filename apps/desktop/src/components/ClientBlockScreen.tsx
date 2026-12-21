@@ -40,14 +40,6 @@ let activeBlockers = 0;
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-/** Deterministic "marine snow": the same 14 motes every render (no Math.random in render). */
-const SNOW = Array.from({ length: 14 }, (_, i) => ({
-    left: `${(i * 37 + 11) % 100}%`,
-    size: 2 + (i % 3),
-    dur: 14 + ((i * 7) % 11),
-    delay: -((i * 13) % 20),
-}));
-
 export interface ClientBlockScreenProps {
     tone: 'lume' | 'glow' | 'ok';
     titleId: string;
@@ -142,11 +134,6 @@ export function ClientBlockScreen({ tone, titleId, bodyId, testId, leaving, chil
             )}
             <div className="cb-current a" aria-hidden />
             <div className="cb-current b" aria-hidden />
-            <div className="cb-snow" aria-hidden>
-                {SNOW.map((s, i) => (
-                    <i key={i} style={{ left: s.left, width: s.size, height: s.size, animationDuration: `${s.dur}s`, animationDelay: `${s.delay}s` }} />
-                ))}
-            </div>
             <div ref={cardRef} className="cb-card" tabIndex={-1}>
                 {children}
             </div>

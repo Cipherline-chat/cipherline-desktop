@@ -10,9 +10,11 @@ import { useMediaDevices, buildDeviceRowModel } from '../../hooks/useMediaDevice
 import { DEFAULT_VOICE_SETTINGS, MIC_VOLUME_MAX, SPEAKER_VOLUME_MAX, type VoiceSettingsHook } from '../../hooks/useVoiceSettings';
 import { MAX_VOLUME_PERCENT } from '../../utils/volumeLimits';
 import { VolumeCeilingWatch } from '../moments/VolumeCeilingWatch';
+import { SoundboardVolumeSlider } from '../../miniapps/callsound/SoundboardVolumeSlider';
 import type { ContextMenuItem } from '../primitives/ContextMenu';
 import type { ScreenShareOptions } from '../ScreenSharePickerModal';
-import { maxShareFps } from '../../utils/screenShare';
+import { maxShareFpsFor, clampShareFpsFor } from '../../utils/screenShare';
+import { tierFpsCeiling } from '../../utils/shareTiers';
 import { useChromiumFpsCap } from '../../utils/linuxShareCaps';
 import { ClButton } from '../cl';
 import { ShareFpsNote } from '../ShareFpsNote';
@@ -30,6 +32,10 @@ import { openReportProblem } from '../../utils/diagnostics/reportRequest';
 import { requestOpenSettings } from '../../utils/openSettingsRequest';
 import { layoutsEqual, WHOLE_LAYOUT, type ShareLayout } from '../../utils/shareLayout';
 import * as i18n from '../../i18n';
+import { PingReadout } from './PingReadout';
+import { NoiseSwitch } from './NoiseSwitch';
+import type { CallEncryptionState } from './PingInsights';
+import type { CallStats } from '../../hooks/useCallStats';
 
 interface ControlBarProps {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt
@@ -64,6 +70,11 @@ interface ControlBarProps {
      *  The share control shows a spinner and takes no clicks meanwhile. */
     screenShareStarting?: boolean;
     onLeave: () => void;
+    /** Your connection to the call server, shown in the docked controls' top row (owner, 2026-12-12: the ping lives
+     *  IN the call controls). null / absent = not measured yet ("—"). Hidden on the fullscreen stage. */
+    pingStats?: CallStats | null;
+    /** For the ping's insights card: is this call end-to-end encrypted right now (absent = not shown). */
+    encryption?: CallEncryptionState;
     showFullscreenButton?: boolean;
     /** You hid your own share's preview on your own screen. The share itself is unaffected. */
     localPreviewHidden?: boolean;
@@ -105,11 +116,12 @@ const QUALITY_PRESETS = {
     high:    { resolution: '1080p' as const, frameRate: 60 as const, get label() { return i18n.t('High'); }    },
 } satisfies Record<string, { resolution: ScreenShareOptions['resolution']; frameRate: ScreenShareOptions['frameRate']; label: string }>;
 
-const QUALITY_FPS: ScreenShareOptions['frameRate'][] = [90, 60, 30, 15];
+const QUALITY_FPS: ScreenShareOptions['frameRate'][] = [120, 90, 60, 30, 15];
 
-function buildResolutionOptions(has1440p: boolean): { value: ScreenShareOptions['resolution']; label: string }[] {
+function buildResolutionOptions(has1440p: boolean, has2160p = false): { value: ScreenShareOptions['resolution']; label: string }[] {
     return [
         { value: 'source', label: i18n.t('Source') },
+        ...(has2160p ? [{ value: '2160p' as const, label: i18n.t('4K') }] : []),
         ...(has1440p ? [{ value: '1440p' as const, label: '1440p' }] : []),
         { value: '1080p', label: '1080p' },
         { value: '720p',  label: '720p'  },
@@ -127,7 +139,8 @@ const toneStyle: Record<Tone, React.CSSProperties> = {
     // backdrop, nothing more. The ring itself lives in CSS (.cl-ctrlbtn):
     // setting it inline here would outrank the :focus-visible rule and
     // silently swallow the focus indicator.
-    neutral: { background: 'transparent', color: 'rgb(var(--cl-bright-rgb) / 0.92)' },
+    // The dock (index.css) fills idle controls through --cl-ctrl-fill; the fullscreen glass block leaves it unset.
+    neutral: { background: 'var(--cl-ctrl-fill, transparent)', color: 'rgb(var(--cl-bright-rgb) / 0.92)' },
     live:    { background: 'var(--cl-lume)', color: 'var(--cl-on-lume)' },
     off:     { background: 'rgb(var(--cl-flash-rgb) / 0.16)', color: 'var(--cl-flash-text)' },
     // No drop shadow — it pooled under the button and read as a backing plate.
@@ -267,6 +280,18 @@ function volumeRow(label: string, value: number, onChange: (v: number) => void, 
     };
 }
 
+// Other people's soundboard sounds (apps), turned down or off for me only. 0 = Off: not even received.
+function soundboardVolumeRow(): ContextMenuItem {
+    return {
+        custom: (
+            <div className="ctxm-vol-row">
+                <span className="ctxm-vol-label">{i18n.t('Soundboard volume')}</span>
+                <SoundboardVolumeSlider style={{}} />
+            </div>
+        ),
+    };
+}
+
 const reducedMotion = () =>
     typeof window !== 'undefined'
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -327,6 +352,8 @@ function useSpamStreak() {
 
 export const ControlBar = ({
     localParticipant,
+    pingStats,
+    encryption,
     isLocalDeafened,
     onToggleMic,
     onToggleDeafen,
@@ -473,6 +500,7 @@ export const ControlBar = ({
             }),
             { divider: true },
             volumeRow('Output Volume', voice.settings.speakerVolume, voice.setSpeakerVolume, DEFAULT_VOICE_SETTINGS.speakerVolume, SPEAKER_VOLUME_MAX),
+            soundboardVolumeRow(),
             { divider: true },
             voiceSettingsItem,
             reportQualityItem(),
@@ -593,12 +621,12 @@ export const ControlBar = ({
 
     // ── Quality sub-panel state ───────────────────────────────────────────────
     const has1440p = typeof window !== 'undefined' && window.screen.height >= 1440;
-    const resolutionOptions = React.useMemo(() => buildResolutionOptions(has1440p), [has1440p]);
+    const resolutionOptions = React.useMemo(() => buildResolutionOptions(has1440p, typeof window !== 'undefined' && window.screen.height * (window.devicePixelRatio || 1) >= 2160), [has1440p]);
     const [qResolution, setQResolution] = React.useState<ScreenShareOptions['resolution']>(currentShareResolution ?? '1080p');
     const [qFps, setQFps] = React.useState<ScreenShareOptions['frameRate']>(currentShareFrameRate ?? 30);
     // Linux, Chromium/PipeWire path: 60 is the most it delivers (linuxShareDefaults.ts).
     const chromiumCap = useChromiumFpsCap();
-    const qualityFps = QUALITY_FPS.filter(fps => fps <= maxShareFps(currentShareSourceId) && (chromiumCap === null || fps <= chromiumCap));
+    const qualityFps = QUALITY_FPS.filter(fps => fps <= maxShareFpsFor(currentShareSourceId, qResolution) && fps <= tierFpsCeiling(qResolution) && (chromiumCap === null || fps <= chromiumCap));
 
     // (Re)measure and place the menu whenever it's open, whenever it
     // switches between the main and quality sub-views (their heights
@@ -627,6 +655,11 @@ export const ControlBar = ({
         if (currentShareResolution) setQResolution(currentShareResolution);
         if (currentShareFrameRate)  setQFps(currentShareFrameRate);
     }, [currentShareResolution, currentShareFrameRate]);
+
+    // 90 is not offered above 1440p: a pending 90 (a saved choice, or a switch to Source on a 4K screen) drops to 60.
+    React.useEffect(() => {
+        setQFps(f => clampShareFpsFor(f, currentShareSourceId, qResolution));
+    }, [qResolution, currentShareSourceId]);
 
     const activePreset = (Object.entries(QUALITY_PRESETS) as [keyof typeof QUALITY_PRESETS, typeof QUALITY_PRESETS[keyof typeof QUALITY_PRESETS]][])
         .find(([, p]) => p.resolution === qResolution && p.frameRate === qFps)?.[0];
@@ -936,6 +969,13 @@ export const ControlBar = ({
                 most-used first: mic, deafen, then the video controls. */}
             <div className="cl-console">
             <div className="cl-console-inner" data-live-share={isScreensharing || undefined}>
+
+                {/* Docked: the dock's top row, left of Leave (index.css "Call dock"). Fullscreen: hidden. */}
+                <div className="cl-console-status" data-testid="call-console-ping">
+                    <PingReadout stats={pingStats} variant="dock" encryption={encryption} className="px-1 py-0.5" />
+                    {/* Noise suppression Off / Light / Strong (owner 2026-12-13), right of the ping. */}
+                    <NoiseSwitch voice={voice} />
+                </div>
 
                 <CtrlBtn
                     pulse={serverMuteView ? undefined : micDisplay === 'idle' ? undefined : micDisplay === 'held' ? 'live' : micOn ? undefined : 'off'}

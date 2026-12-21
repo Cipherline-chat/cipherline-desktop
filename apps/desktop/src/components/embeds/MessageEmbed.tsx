@@ -328,6 +328,11 @@ export const MessageEmbed: React.FC<{ url: string }> = ({ url }) => {
 
 const MessageEmbedInner: React.FC<{ url: string }> = ({ url }) => {
     const kind = embedKindOf(url);
+    // An app link is drawn by ChatPane as a chip and never fetched (contract §9.5).
+    if (kind === 'applink') return null;
+    // YouTube Music (2026-12-12): a music card, not the video facade.
+    const ytMusic = kind === 'youtube' ? musicRefOf(url) : null;
+    if (ytMusic) return <MusicEmbed url={url} ref_={ytMusic} />;
 
     // YouTube: a click-to-play facade (thumbnail + title); the player iframe
     // mounts only on click (components/embeds/YouTubeEmbed).

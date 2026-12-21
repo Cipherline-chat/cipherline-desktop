@@ -244,8 +244,8 @@ describe('home-deck.css: no highlighted row for your call (owner 2026-11-16)', (
 
 describe('HomePanel wiring', () => {
     const src = readFileSync(join(__dirname, 'HomePanel.tsx'), 'utf8');
-    it('renders the calls tile once instead of a card per call', () => {
-        expect(src.match(/<HomeCallsTile\b/g)).toHaveLength(1);
+    it('renders the Spotlight once instead of a card per call (owner pick 2026-12-12)', () => {
+        expect(src.match(/<SpotlightCalls\b/g)).toHaveLength(1);
         expect(src).not.toMatch(/activeCalls\.map\(/);
         expect(src).not.toContain('hd-t--call');
     });

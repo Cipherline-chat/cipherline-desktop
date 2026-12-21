@@ -44,11 +44,9 @@ describe('automations layout rules', () => {
         expect(rule(frame, '.dlg-foot')).toContain('flex:none');
     });
 
-    it('the role-menu card in chat has no height cap or inner scroll box', () => {
+    it('the role strip in chat is one bounded panel: it scrolls inside a cap instead of pushing the conversation away', () => {
         const src = css('mod-welcome.css');
-        for (const m of src.matchAll(/\.mcm-chanmenus-body\s*\{[^}]*\}/g)) {
-            expect(m[0]).not.toMatch(/max-height|overflow-y|overflow:\s*(auto|scroll)/);
-        }
-        expect(rule(src, '.mcm-chanmenus-body')).toContain('flex-wrap:wrap');
+        expect(rule(src, '.mcm-chanmenus-body')).toMatch(/max-height:min\(\d+vh,\s*\d+px\)/);
+        expect(rule(src, '.mcm-chanmenus-body')).toContain('overflow-y:auto');
     });
 });

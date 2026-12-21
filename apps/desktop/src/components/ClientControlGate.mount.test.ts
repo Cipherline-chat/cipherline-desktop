@@ -22,7 +22,7 @@ const {
     APP_SUSPENDED_EVENT, APP_RESUMED_EVENT, UPGRADE_REQUIRED_EVENT,
 } = await import('../utils/clientControl');
 
-const OPEN: ClientStatus = { shutdown: null, minVersionDesktop: '0.0.0', updateUrl: 'https://cipherline.chat/download', retryAfterS: 30, betaDiagnostics: false };
+const OPEN: ClientStatus = { shutdown: null, minVersionDesktop: '0.0.0', updateUrl: 'https://cipherline.chat/download', retryAfterS: 30, betaDiagnostics: false, nextMove: { percent: 0, allow: [] } };
 const DOWN: ClientStatus = {
     ...OPEN,
     shutdown: { title: 'Back soon', message: 'Patching a security issue.', until: null, since: null },

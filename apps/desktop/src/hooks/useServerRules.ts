@@ -87,18 +87,20 @@ export function useComposerRules(args: {
     mentions?: RuleEvalMessage['mentions'];
     userId: string | null;
     roleIds?: readonly string[];
+    /** When this member joined the server (unix seconds); undefined = unknown. */
+    memberJoinedAt?: number;
     enabled: boolean;
 }): ComposerRules {
-    const { serverId, channelId, text, attachments, mentions, userId, roleIds, enabled } = args;
+    const { serverId, channelId, text, attachments, mentions, userId, roleIds, memberJoinedAt, enabled } = args;
     const { state, runtime } = useRulesState(serverId);
     const [note, setNote] = useState<ComposerNote | null>(null);
-    const latest = useRef({ channelId, userId, roleIds, attachments, mentions, runtime });
-    useEffect(() => { latest.current = { channelId, userId, roleIds, attachments, mentions, runtime }; });
+    const latest = useRef({ channelId, userId, roleIds, memberJoinedAt, attachments, mentions, runtime });
+    useEffect(() => { latest.current = { channelId, userId, roleIds, memberJoinedAt, attachments, mentions, runtime }; });
 
     const evaluate = useCallback((t: string, only?: { attachments: RuleEvalMessage['attachments'] }): ComposerNote | null => {
         const l = latest.current;
         if (!l.runtime || !l.channelId) return null;
-        const author: RuleEvalAuthor = { user_id: l.userId ?? undefined, ...(l.roleIds ? { roles: [...l.roleIds] } : {}) };
+        const author: RuleEvalAuthor = { user_id: l.userId ?? undefined, ...(l.roleIds ? { roles: [...l.roleIds] } : {}), ...(l.memberJoinedAt !== undefined ? { member_joined_at: l.memberJoinedAt } : {}) };
         const msg = only ? { text: t, attachments: only.attachments } : { text: t, attachments: l.attachments, mentions: l.mentions };
         const verdict = l.runtime.evaluate(l.channelId, msg, 'pre_send', author);
         return composerNote(verdict);
@@ -109,7 +111,7 @@ export function useComposerRules(args: {
         const id = setTimeout(() => setNote(evaluate(text)), COMPOSER_DEBOUNCE_MS);
         return () => clearTimeout(id);
         // A new verified version, lists arriving, or the channel changing re-checks the draft too.
-    }, [enabled, runtime, text, channelId, attachments, mentions, state.version, state.listsPending, evaluate]);
+    }, [enabled, runtime, text, channelId, attachments, mentions, memberJoinedAt, state.version, state.listsPending, evaluate]);
 
     const check = useCallback((t: string, only?: { attachments: RuleEvalMessage['attachments'] }) => (enabled ? evaluate(t, only) : null), [enabled, evaluate]);
     // A send must never be judged against "not loaded yet": wait for the set first (a no-op once it has loaded, i.e. almost always).
@@ -146,17 +148,17 @@ export interface ChannelRulesHold {
  * text check and so slipped past it. Re-evaluated whenever the running set, its lists or the channel change, and once more when the wait
  * turns "slow".
  */
-export function useChannelRulesHold(serverId: string | null, channelId: string | null, userId: string | null, roleIds?: readonly string[], enabled = true): ChannelRulesHold {
+export function useChannelRulesHold(serverId: string | null, channelId: string | null, userId: string | null, roleIds?: readonly string[], enabled = true, memberJoinedAt?: number): ChannelRulesHold {
     const { state, runtime } = useRulesState(serverId);
     const [now, setNow] = useState(() => Date.now());
     const [retrying, setRetrying] = useState(false);
     const roleKey = roleIds ? roleIds.join(',') : '';
     const hold = useMemo(() => {
         if (!enabled || !runtime || !channelId || state.version === 0) return null;
-        const author: RuleEvalAuthor = { user_id: userId ?? undefined, ...(roleIds ? { roles: [...roleIds] } : {}) };
+        const author: RuleEvalAuthor = { user_id: userId ?? undefined, ...(roleIds ? { roles: [...roleIds] } : {}), ...(memberJoinedAt !== undefined ? { member_joined_at: memberJoinedAt } : {}) };
         return runtime.channelHold(channelId, author);
         // eslint-disable-next-line react-hooks/exhaustive-deps -- roleKey stands in for roleIds
-    }, [enabled, runtime, channelId, userId, roleKey, state.version, state.listsPending]);
+    }, [enabled, runtime, channelId, userId, roleKey, memberJoinedAt, state.version, state.listsPending]);
     const since = state.listsPendingSince ?? null;
     useEffect(() => {
         if (hold !== 'lists' || since == null) return;

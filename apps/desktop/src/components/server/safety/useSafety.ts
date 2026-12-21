@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { apiUrl } from '../../../utils/apiPath';
+import { inServerOrder, type OrderableCategory, type OrderableChannel } from '../../../utils/channelPickerOrder';
 import { MOD_INBOX_EVENT, MOD_CASE_EVENT } from '../../../utils/modEvents';
 import { LOCKDOWN_EVENT, SAFETY_ALERT_EVENT, SAFETY_CHANGED_EVENT, type SafetyView } from '../../../utils/safety';
 import type { AttentionBody } from './safetyLogic';
@@ -121,8 +122,10 @@ export function useTextChannels(serverId: string, token: string | null, enabled 
     const load = useCallback(async () => {
         if (!token || !enabled) return;
         try {
-            const r = await axios.get(apiUrl`/servers/${serverId}/channels`, auth);
-            const rows = Array.isArray(r.data) ? r.data as Array<{ channel_id: string; name: string; kind: string }> : [];
+            const [r, k] = await Promise.all([axios.get(apiUrl`/servers/${serverId}/channels`, auth), axios.get(apiUrl`/servers/${serverId}/categories`, auth).catch(() => null)]);
+            // In the order the server's channel list shows them (a missing category list only loses the grouping).
+            const rows = inServerOrder(Array.isArray(r.data) ? r.data as Array<{ channel_id: string; name: string; kind: string } & OrderableChannel> : [],
+                k && Array.isArray(k.data) ? k.data as OrderableCategory[] : null);
             setChannels(rows.filter(c => c.kind === 'text').map(c => ({ channel_id: c.channel_id, name: c.name }))); setError(false);
         } catch { setError(true); }
     }, [serverId, token, auth, enabled]);

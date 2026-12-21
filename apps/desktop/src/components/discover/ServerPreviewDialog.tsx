@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Compass, Hash, Volume2, ScrollText, Flag, Lock } from 'lucide-react';
+import { Compass, Hash, Volume2, ScrollText, Flag } from 'lucide-react';
 import { ClButton, ClModal } from '../cl';
 import { DialogBody, DialogFooter, DialogError, useInitialFocus } from '../dialog/DialogFrame';
 import { useModalExit } from '../../hooks/useModalExit';
@@ -131,8 +131,7 @@ export const ServerPreviewDialog: React.FC<{
                             </section>
                         )}
                         <div className="dsc-e2ee-note">
-                            <Lock size={13} aria-hidden="true" />
-                            <span>{t('Messages here are end-to-end encrypted, like everywhere in Cipherline. You read them after you join; Cipherline can’t read them at all.')}</span>
+                            <span>{t('You read the messages after you join. Cipherline can’t read them at all.')}</span>
                         </div>
                     </DialogBody>
                     {joinError && <DialogError>{joinError}</DialogError>}

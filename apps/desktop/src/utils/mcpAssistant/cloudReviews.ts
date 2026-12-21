@@ -20,6 +20,7 @@
  */
 import type { McpDecideResult, McpExecEnvelope, McpReview } from './types';
 import { BATCH_GROUPS, isBatchGroup, type BatchGroup, type DraftItem } from './batch';
+import { assistOf, type AssistGroup } from './recommended';
 import type { CloudApi, CloudApiError, CloudChangeSet, CloudOutcome, CloudResult } from './cloudApi';
 import { msg, t, tDynamic } from '../../i18n';
 
@@ -67,6 +68,8 @@ interface Entry {
     leaveOut: BatchGroup[];
     /** The person's "Keep yours / Use the assistant's" answers (plan ref -> resolution), sent with every dry run and with the apply. */
     choices: Record<string, 'keep_mine' | 'use_template'>;
+    /** The groups that use Cipherline's recommended settings instead of the AI's (recommended.ts), sent with every dry run and with the apply. */
+    assist: AssistGroup[];
     announced: boolean;
     attempts: number;
 }
@@ -116,7 +119,7 @@ export function cloudOutcomeOf(v: unknown): CloudOutcome | null {
     const warnings = (Array.isArray(o.warnings) ? o.warnings : []).filter((w): w is string => typeof w === 'string').map((w) => w.slice(0, 300)).slice(0, 20);
     const st = o.steps && typeof o.steps === 'object' && !Array.isArray(o.steps) ? o.steps as Record<string, unknown> : {};
     const steps: Record<string, unknown> = {};
-    for (const k of ['rules', 'cards_done', 'cards_failed', 'lockdown']) if (typeof st[k] === 'string' || typeof st[k] === 'number') steps[k] = st[k];
+    for (const k of ['rules', 'rules_changed', 'cards_done', 'cards_failed', 'lockdown']) if (typeof st[k] === 'string' || typeof st[k] === 'number') steps[k] = st[k];
     // The edits / deletes / member actions that went through and the ones that did not, read as main reads them (mcp-changesets.ts validateApplyOutcome).
     const done = (Array.isArray(o.done) ? o.done : []).filter((k): k is string => typeof k === 'string' && k.length <= 120).slice(0, 300);
     const failed = (Array.isArray(o.failed) ? o.failed : []).flatMap((f) => {
@@ -198,7 +201,7 @@ export class CloudReviewController {
         for (const cs of [...list].sort((a, b) => a.requested_at - b.requested_at)) {
             if (cs.expires_at <= now) continue;
             const e = this.entries.get(cs.id);
-            if (!e) this.entries.set(cs.id, { cs, seq: 1, replanned: false, phase: 'planning', review: null, planFingerprint: null, itemsHash: null, claimed: false, claiming: false, leaveOut: [], choices: {}, announced: false, attempts: 0 });
+            if (!e) this.entries.set(cs.id, { cs, seq: 1, replanned: false, phase: 'planning', review: null, planFingerprint: null, itemsHash: null, claimed: false, claiming: false, leaveOut: [], choices: {}, assist: [], announced: false, attempts: 0 });
             else if (e.phase === 'unavailable' && e.attempts < MAX_PLAN_ATTEMPTS) e.phase = 'planning';
         }
         this.changed();
@@ -264,7 +267,7 @@ export class CloudReviewController {
         }
         const itemsHash = await this.draftHash(cs.items);
         // The answers are part of what was reviewed: a different set of answers is a different review (and an empty set keeps the old fingerprint form).
-        const answers = Object.keys(e.choices).length ? `\0${JSON.stringify(canon(e.choices))}` : '';
+        const answers = (Object.keys(e.choices).length ? `\0${JSON.stringify(canon(e.choices))}` : '') + (e.assist.length ? `\0assist:${e.assist.join(',')}` : '');
         const fingerprint = await this.d.sha256Hex(`${cs.id}\0${itemsHash}\0${payload.plan_fingerprint ?? ''}\0${e.seq}${answers}`);
         e.itemsHash = itemsHash;
         return {
@@ -286,8 +289,32 @@ export class CloudReviewController {
         if (!e.announced) { e.announced = true; this.d.onEvent({ kind: 'ready', id: e.cs.id, client: e.cs.client_name, review }); }
     }
 
-    private choiceArgs(e: Entry): { choices?: Record<string, 'keep_mine' | 'use_template'> } {
-        return Object.keys(e.choices).length ? { choices: { ...e.choices } } : {};
+    private choiceArgs(e: Entry): { choices?: Record<string, 'keep_mine' | 'use_template'>; assist?: AssistGroup[] } {
+        return { ...(Object.keys(e.choices).length ? { choices: { ...e.choices } } : {}), ...(e.assist.length ? { assist: [...e.assist] } : {}) };
+    }
+
+    /**
+     * "Use Cipherline's recommended settings" changed on the review that is on screen NOW (`fingerprint`): re-plan with the new set of groups and
+     * show the NEW review in its place, exactly like a "Keep yours / Use the assistant's" answer. Nothing is applied.
+     */
+    async setAssist(id: string, fingerprint: string, groups: readonly string[]): Promise<McpDecideResult> {
+        const e = this.entries.get(id);
+        if (!e) return { ok: false, code: 'UNKNOWN' };
+        if (e.phase !== 'review' || !e.review || e.claiming) return { ok: false, code: 'NOT_AWAITING' };
+        if (e.review.fingerprint !== fingerprint) return { ok: false, code: 'STALE_REVIEW' };
+        const next = assistOf(groups);
+        if (!next || e.cs.new_server) return { ok: false, code: 'BAD_SELECTION' };
+        if (next.join() === e.assist.join()) return { ok: true };
+        const before = { assist: e.assist, seq: e.seq };
+        e.assist = next;
+        e.seq += 1;
+        e.claiming = true;
+        let r: Awaited<ReturnType<CloudReviewController['build']>>;
+        try { r = await this.build(e); } finally { e.claiming = false; }
+        if (this.disposed || this.entries.get(id) !== e || e.phase !== 'review') return { ok: false, code: 'NOT_AWAITING' };
+        if (!r.ok) { e.assist = before.assist; e.seq = before.seq; return { ok: false, code: 'NOT_AWAITING' }; }
+        this.show(e, { ...r.review, answered_from: fingerprint });
+        return { ok: true };
     }
 
     // ----- "Keep yours / Use the assistant's" (from the review window) ---------------------------------------------
@@ -468,7 +495,11 @@ export class CloudReviewController {
         const sleep = this.d.sleep ?? ((ms: number) => new Promise<void>((res) => setTimeout(res, ms)));
         for (let i = 0; i < 3; i++) {
             try { await this.d.api.result(e.cs.id, body); this.pendingResults.delete(e.cs.id); return; } catch (err) {
-                if (NOT_OURS.has((err as CloudApiError)?.status) || (err as CloudApiError)?.status === 400) { this.pendingResults.delete(e.cs.id); return; }
+                if (NOT_OURS.has((err as CloudApiError)?.status) || (err as CloudApiError)?.status === 400) {
+                    // The server refused the result for good (not applying / not ours / bad body): the review will not move on its own, so say so in the log.
+                    console.warn(`[ai-review] result for ${e.cs.id} was refused with HTTP ${(err as CloudApiError)?.status}; the assistant keeps seeing the old status`);
+                    this.pendingResults.delete(e.cs.id); return;
+                }
             }
             if (i < 2) await sleep(i === 0 ? 1000 : 3000);
         }

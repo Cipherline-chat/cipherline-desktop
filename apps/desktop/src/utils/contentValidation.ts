@@ -26,6 +26,7 @@
 
 import { klipyGifProblem, proGiftProblem } from '@cipherline/shared';
 import { MAX_SIZE_TAGS } from './formatting/messageSize';
+import { miniappCardProblem } from '../miniapps/cards/cardModel';
 
 /** utils/dmInbound.ts UNDECRYPTABLE_KIND (a test pins the two together). */
 const UNDECRYPTABLE_KIND = 'undecryptable' as const;
@@ -282,6 +283,8 @@ const VARIANTS: Record<string, Check> = {
     // gift's state from the buyer/recipient-only API read), so anything more
     // is refused rather than rendered.
     pro_gift: c => proGiftProblem(c),
+    // An in-chat app's card (contract §9.5): a member's own message that can only open its app at a session.
+    miniapp_card: c => miniappCardProblem(c),
     // A KLIPY GIF names a URL the RECIPIENT's client will load, so it is held
     // to the full shared contract (exact KLIPY media-host allowlist, https,
     // dims, mime) — a bad one becomes a placeholder, never a request.
@@ -344,7 +347,7 @@ export function contentProblem(content: unknown): string | null {
  * control rows an old build kept, local system rows, anything a newer build
  * wrote — are left exactly as they are.
  */
-const RENDERED_VARIANTS = new Set(['text', 'attachment', 'klipy_gif', 'safety_number', 'server_invite', 'pro_gift', 'card']);
+const RENDERED_VARIANTS = new Set(['text', 'attachment', 'klipy_gif', 'safety_number', 'server_invite', 'pro_gift', 'card', 'miniapp_card']);
 
 /**
  * Why a STORED row's content cannot be rendered, or null. Narrower than

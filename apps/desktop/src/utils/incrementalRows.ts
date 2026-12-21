@@ -40,3 +40,13 @@ export function scrollParentOf(node: Element | null): Element | null {
     }
     return null;
 }
+
+/**
+ * Shrink rule (the other half of windowing): once the reader is back near the top of a list that
+ * has grown to more than `keepFactor` batches, the rows far below are unmounted again (they come
+ * back as spacer, and regrow on demand). Only rows BELOW the viewport go, so nothing visible moves.
+ */
+export const TRIM_TOP_PX = 400;
+export function shouldTrimRows(scrollTop: number, budget: number, batch: number, keepFactor = 3): boolean {
+    return scrollTop < TRIM_TOP_PX && budget > batch * keepFactor;
+}

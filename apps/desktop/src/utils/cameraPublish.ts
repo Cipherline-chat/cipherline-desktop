@@ -27,6 +27,7 @@ import {
 import { isHardwareCodec } from './streamStatsHud';
 import { logCallEvent } from './callEventLog';
 import { markHevcFailed } from './hevcNegotiation';
+import { rendererCrashStruck } from './rendererCrashStrike';
 import { DRIFT_REPUBLISH_COOLDOWN_MS, cameraCodecDriftNotice, type CodecDrift } from './shareCodecDrift';
 import * as i18n from '../i18n';
 
@@ -217,14 +218,6 @@ export function startCamera(lp: CameraParticipantLike, opts: StartCameraOptions)
     return p;
 }
 
-/** Asks main whether a 0xC000001D renderer crash happened recently. Any failure = not struck. */
-async function rendererCrashStruck(): Promise<boolean> {
-    try {
-        const api = (typeof window !== 'undefined' ? (window as unknown as { electronAPI?: { cameraHwCrashStrike?: () => Promise<boolean> } }).electronAPI : undefined);
-        return (await api?.cameraHwCrashStrike?.()) === true;
-    } catch { return false; }
-}
-
 async function publishFresh(lp: CameraParticipantLike, opts: StartCameraOptions): Promise<void> {
     const log = opts.log ?? (m => console.info(m));
     // Encoder first (a local capability query, no capture needed): whether
@@ -258,6 +251,72 @@ async function publishFresh(lp: CameraParticipantLike, opts: StartCameraOptions)
     if (opts.watchHardware !== false && (lastState?.codec.codec === 'h264' || lastState?.codec.codec === 'h265')) {
         void watchHardwareCamera(lp, track, opts);
     }
+    if (opts.watchHardware !== false) void watchDeliveredCameraFps(lp, track, opts);
+}
+
+/** The camera counts as slow when it really delivers fewer frames per second than this (see watchDeliveredCameraFps). */
+export const CAMERA_DELIVERED_FPS_MIN = 20;
+
+/**
+ * The frame rate the camera is REALLY delivering (WebRTC's media-source stat), not the mode it was opened in.
+ * `getSettings().frameRate` is the mode the driver agreed to (30), so a webcam that delivers 10-12 fps at 1440p
+ * (USB bandwidth, a dark room slowing the exposure) passed the settle check and published a slideshow.
+ */
+export async function readDeliveredFps(sender: RTCRtpSender | undefined): Promise<number | null> {
+    if (!sender) return null;
+    try {
+        const report = await sender.getStats();
+        let fps: number | null = null;
+        report.forEach((st: { type: string; kind?: string; framesPerSecond?: number }) => {
+            if (st.type === 'media-source' && st.kind === 'video' && typeof st.framesPerSecond === 'number') fps = st.framesPerSecond;
+        });
+        return fps;
+    } catch { return null; }
+}
+
+/**
+ * A few seconds after the camera is published: if it really delivers < 20 fps, try one tier lower; keep the lower
+ * tier only when it gives clearly more frames (>= 1.4x), otherwise put the original tier back (a dark room
+ * limits fps at any resolution, and a restart for nothing is a visible blink). One try per camera start.
+ * Returns what happened. `readFps` is a test seam.
+ */
+export async function watchDeliveredCameraFps(
+    lp: CameraParticipantLike,
+    track: CameraTrackLike,
+    opts: Pick<StartCameraOptions, 'sleep' | 'log'> & { readFps?: (t: CameraTrackLike) => Promise<number | null> },
+    delayMs = 6000,
+): Promise<'ok' | 'unknown' | 'gone' | 'kept-tier' | 'stepped' | 'restored'> {
+    const sleep = opts.sleep ?? (ms => new Promise<void>(r => setTimeout(r, ms)));
+    const log = opts.log ?? (m => console.info(m));
+    const read = opts.readFps ?? (t => readDeliveredFps(t.sender));
+    await sleep(delayMs);
+    const stillPublished = () => { const pub = lp.getTrackPublication(Track.Source.Camera); return !!pub && pub.track === track; };
+    if (!stillPublished()) return 'gone';
+    const before = await read(track);
+    if (before === null) return 'unknown';
+    if (before >= CAMERA_DELIVERED_FPS_MIN) return 'ok';
+    const settings = readSettings(track);
+    const next = nextStepDown({ ...settings, frameRate: before }, readCaps(track));
+    if (!next) { logCallEvent('camera_fps_slow', { fps: Math.round(before), width: settings.width, height: settings.height, action: 'none' }); return 'kept-tier'; }
+    const originalTier = lastState?.tier ?? 'auto';
+    log(`[Camera] ${settings.width}x${settings.height} delivers only ${before.toFixed(1)} fps — trying ${next}`);
+    try {
+        await track.restartTrack(restartOptions(track, next));
+        await retuneCamera(track);
+    } catch (e) {
+        log(`[Camera] fps step-down to ${next} failed: ${String(e)}`);
+        return 'kept-tier';
+    }
+    await sleep(4000);
+    if (!stillPublished()) return 'gone';
+    const after = await read(track);
+    if (after !== null && after >= before * 1.4) {
+        logCallEvent('camera_fps_stepdown', { from: `${settings.width}x${settings.height}`, to: next, fps: Math.round(before), kept: true });
+        return 'stepped';
+    }
+    logCallEvent('camera_fps_stepdown', { from: `${settings.width}x${settings.height}`, to: next, fps: Math.round(before), kept: false });
+    await applyCameraTier(lp, originalTier, log);
+    return 'restored';
 }
 
 /** Per-layer encode report from a sender (rid → active/frames/hardware). */
@@ -288,6 +347,7 @@ export async function watchHardwareCamera(
     track: CameraTrackLike,
     opts: StartCameraOptions,
     delayMs = 6000,
+    recheckMs = 4000,
 ): Promise<'ok' | 'no-frames' | 'software' | 'gone'> {
     const sleep = opts.sleep ?? (ms => new Promise<void>(r => setTimeout(r, ms)));
     const log = opts.log ?? (m => console.info(m));
@@ -297,6 +357,16 @@ export async function watchHardwareCamera(
     let verdict: 'ok' | 'no-frames' | 'software';
     try {
         verdict = judgeHardwareCameraStart(await readLayerReports(track.sender));
+        // 'no-frames' on ONE look is not proof: a 1440p 3-layer camera whose upper layer is still starting (or
+        // waiting for the SFU to ask for it) has encoded nothing yet, and the republish as VP8 shows up as "my camera
+        // started, stopped, and came back" (owner report 58038d7e, Next 0.2.5-91, camera_start_check no-frames).
+        // A second look a few seconds later separates "slow to start" from "never will".
+        if (verdict === 'no-frames' && recheckMs > 0) {
+            await sleep(recheckMs);
+            const still = lp.getTrackPublication(Track.Source.Camera);
+            if (!still || still.track !== track || !track.sender) return 'gone';
+            verdict = judgeHardwareCameraStart(await readLayerReports(track.sender));
+        }
     } catch {
         return 'gone';
     }

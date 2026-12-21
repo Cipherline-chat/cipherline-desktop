@@ -1,0 +1,4 @@
+/* M4: CSS url() to the outside must not be fetched. PROBE_URL is rewritten by the harness at build time. */
+body { background: url(__PROBE__/css-bg.png); }
+@font-face { font-family: x; src: url(__PROBE__/font.woff2); }
+@import url(__PROBE__/import.css);

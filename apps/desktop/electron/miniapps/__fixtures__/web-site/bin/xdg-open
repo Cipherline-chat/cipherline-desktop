@@ -1,0 +1,3 @@
+#!/bin/sh
+# Stand-in for the real xdg-open while the hostile website runs: writes down what would have been opened on this computer.
+printf '%s\n' "$*" >> "${WEB_OPENED_LOG:?}"

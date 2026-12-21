@@ -105,3 +105,10 @@ describe('wiring: every contract kind has an emitter in the app', () => {
         expect(read('utils/channelKeyWait.ts')).toMatch(/noteBetaKeyReceived\(/);
     });
 });
+
+describe('decrypt-error report carries key-ring state (2026-12-12)', () => {
+    it('forwards epoch / send index / held / capable / key age / time since join as numbers and flags', () => {
+        const r = callEventToBeta('e2ee_decrypt_error', { reason: 'invalid_key', epoch: 3, send: 4, held: 2, capable: true, keyAgeS: 12, sinceJoinS: 90, peers: 2 });
+        expect(r?.detail).toMatchObject({ scope: 'media', reason: 'invalid_key', epoch: 3, send: 4, held: 2, capable: true, keyAgeS: 12, sinceJoinS: 90, peers: 2 });
+    });
+});

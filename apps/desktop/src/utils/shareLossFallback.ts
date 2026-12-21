@@ -104,6 +104,12 @@ export interface ShareRxTick {
     frameShort?: number;
     /** Frames arrive and none is decoded (shareRxStall.ts): a frozen picture, whatever the loss says. */
     decoderStalled?: boolean;
+    /**
+     * The window is in the background (hidden or unfocused). Frames that stop being decoded then are the renderer being throttled, not
+     * a broken stream: a freeze does not count as "stuck" while it holds (report 6c78d22f: capped with reason 'freeze' at 0 % loss
+     * while backgrounded). Real packet loss still counts.
+     */
+    background?: boolean;
 }
 
 export type ShareRxReason = 'loss' | 'freeze' | 'decoder_stall' | 'recovered' | 'not_needed' | 'no_low_layer' | 'opt_out';
@@ -203,7 +209,7 @@ export class ShareLossFallback {
             // A freeze alone is not proof: a share of a still screen stops
             // producing frames too. It counts when the receiver also lost
             // packets or had to ask for a keyframe.
-            const stuck = t.frozen && (loss >= CLEAN_LOSS_PCT || t.keyframeAsked);
+            const stuck = !t.background && t.frozen && (loss >= CLEAN_LOSS_PCT || t.keyframeAsked);
             const isBad = stuck || loss >= LOSS_TRIP_PCT;
             const armed = t.now >= this.lowBlockedUntil;
             this.bad = isBad && armed ? this.bad + 1 : 0;
@@ -238,7 +244,7 @@ export class ShareLossFallback {
         // (software encoder), so the keyframe requests went to an encoder that
         // was not running, while padding / probe packets kept `packets` above
         // zero and the silence rule above never fired. Same verdict as silence.
-        this.stuckLow = t.frozen && t.keyframeAsked ? this.stuckLow + 1 : 0;
+        this.stuckLow = !t.background && t.frozen && t.keyframeAsked ? this.stuckLow + 1 : 0;
         if (this.silent >= NO_LOW_TICKS || this.stuckLow >= STUCK_LOW_TICKS) {
             this.stuckLow = 0;
             if (!this.lowDelivered) {

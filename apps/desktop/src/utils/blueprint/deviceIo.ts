@@ -5,7 +5,7 @@
 import axios from 'axios';
 import type { RuleTrustedSigner } from '@cipherline/shared';
 import { apiUrl } from '../apiPath';
-import { buildRules, stateFromDocument } from '../rules/rulePresets';
+import { buildRules, stateFromDocument, suggestedPresetsForLevel } from '../rules/rulePresets';
 import { publishRuleSet } from '../rules/rulesPublish';
 import type { RulesRuntime } from '../rules/rulesRuntime';
 import { bindRulesSession, getRulesEngine, getRulesSession, noteServerChannels, openRulesRuntime, policyCrypto, publishIoFor } from '../rules/rulesRegistry';
@@ -39,7 +39,11 @@ export function deviceClientStepsIo(a: { serverId: string; token: string | null;
             const doc = rt?.getDocument() ?? null;
             const head = doc ? { version: doc.version, hash: engine.contentHash(doc) } : { version: 0, hash: null as string | null };
             const read = stateFromDocument(doc, rt?.getLists()['custom.words'] ?? null, rt?.getLists() ?? {});
-            const merged = mergeTemplateRules({ state: read.state, foreignRules: read.foreignRules, foreignLists: read.foreignLists, foreignListEntries: read.foreignListEntries }, step);
+            // The server's protection level (just set by the template): Balanced and Strict also turn on "Block slurs".
+            let level: string | undefined;
+            try { level = (await axios.get(apiUrl`/servers/${serverId}/safety`, auth)).data?.level; } catch { level = undefined; }
+            const merged = mergeTemplateRules({ state: read.state, foreignRules: read.foreignRules, foreignLists: read.foreignLists, foreignListEntries: read.foreignListEntries }, step,
+                undefined, doc ? {} : suggestedPresetsForLevel(level));
             let signers: RuleTrustedSigner[] = [];
             try { signers = (await axios.get(apiUrl`/servers/${serverId}/ruleset/signers`, auth)).data?.signers ?? []; } catch { /* the key check is skipped; the server and every verifier still check */ }
             const res = await publishRuleSet({

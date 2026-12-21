@@ -481,7 +481,7 @@ describe('"Leave this out"', () => {
         click('Reject');
         click('Send rejection');
         await flush();
-        expect(api.decideChangeSet).toHaveBeenCalledWith('22222222-2222-4222-8222-222222222222', 'reject', FP, undefined);
+        expect(api.decideChangeSet).toHaveBeenCalledWith('22222222-2222-4222-8222-222222222222', 'reject', FP, 'Rejected in the app (no reason given).');
     });
 
     it('a re-planned review (a NEW fingerprint) starts with nothing left out', async () => {
@@ -531,5 +531,70 @@ describe('"Leave this out"', () => {
         await flush();
         expect(toggle('filters').getAttribute('aria-pressed')).toBe('true');
         expect(applyBtn().textContent).toBe('Apply 2 of 3 groups');
+    });
+});
+
+describe('Cipherline\'s recommended settings and the confirmations before Apply (owner 2026-12-12)', () => {
+    const lowReview = (over: Record<string, unknown> = {}) => review({}, { dangerous: ['Applying this can make your server less protected than it is now.'], dangerous_groups: ['safety'], below_recommended: { safety: ['Protection level Relaxed. Cipherline recommends at least Balanced.'] }, assist: [], ...over });
+    const mount = (r: McpReview, extra: Record<string, unknown> = {}) => {
+        const onDecide = vi.fn(async () => ({ ok: true }));
+        const onAssist = vi.fn();
+        act(() => root.render(h(AiChangeReview, { review: r, onDecide, onHide: () => {}, onAssist, ...extra })));
+        return { onDecide, onAssist };
+    };
+    const assistBox = () => document.querySelector('[data-testid="ai-review-assist-group"] [role="checkbox"]') as HTMLElement;
+
+    it('offers the recommended settings per group with the AI\'s weaker values in words', async () => {
+        mount(lowReview());
+        await flush();
+        expect(document.querySelector('[data-testid="ai-review-assist"]')).not.toBeNull();
+        expect(text()).toContain('Use Cipherline’s recommended settings instead of the AI’s');
+        expect(text()).toContain('Protection level Relaxed');
+    });
+
+    it('"Approve all changes" alone enables Apply and picks the recommended settings', async () => {
+        const { onAssist } = mount(lowReview());
+        await flush(); await flush(1300);
+        expect(applyBtn().disabled).toBe(true);
+        act(() => approveAll()!.click());
+        expect(onAssist).toHaveBeenCalledWith(['safety']);
+        expect(applyBtn().disabled).toBe(false);
+    });
+
+    it('applying with the AI\'s lower settings asks first and says the server\'s security is being lowered', async () => {
+        const { onDecide } = mount(lowReview()); // the recommended re-plan never arrives: the AI's lower settings are still the ones on screen
+        await flush(); await flush(1300);
+        act(() => approveAll()!.click());
+        click('Apply');
+        await flush();
+        expect(onDecide).not.toHaveBeenCalled();
+        expect(document.querySelector('[data-testid="ai-review-lower-ask"]')).not.toBeNull();
+        expect(text()).toContain('Lower this server’s security?');
+        click('Keep recommended');
+        expect(document.querySelector('[data-testid="ai-review-lower-ask"]')).toBeNull();
+        click('Apply');
+        await flush();
+        act(() => (document.querySelector('[data-testid="ai-review-lower-confirm"] button') as HTMLButtonElement).click());
+        await flush();
+        expect(onDecide).toHaveBeenCalledTimes(1);
+    });
+
+    it('unticking a recommended group asks before lowering; "Keep recommended" changes nothing', async () => {
+        const { onAssist } = mount(lowReview({ assist: ['safety'], below_recommended: { safety: ['Protection level Relaxed. Cipherline recommends at least Balanced.'] } }));
+        await flush();
+        expect(assistBox().getAttribute('aria-checked')).toBe('true');
+        act(() => assistBox().click());
+        expect(text()).toContain('Lower this server’s security?');
+        click('Keep recommended');
+        expect(onAssist).not.toHaveBeenCalled();
+        act(() => assistBox().click());
+        act(() => (document.querySelector('[data-testid="ai-review-lower-confirm"] button') as HTMLButtonElement).click());
+        expect(onAssist).toHaveBeenCalledWith([]);
+    });
+
+    it('a plan without weaker settings shows no recommended block', async () => {
+        mount(review());
+        await flush();
+        expect(document.querySelector('[data-testid="ai-review-assist"]')).toBeNull();
     });
 });

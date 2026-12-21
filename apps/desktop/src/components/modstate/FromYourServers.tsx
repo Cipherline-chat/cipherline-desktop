@@ -16,7 +16,7 @@ import { formatWhen, formatDate } from '../../utils/modState/formatUntil';
 import { formatDateTime } from '../../utils/a11y/timeFormat';
 import * as copy from '../../utils/modState/copy';
 import { noticeAppealStillApplies, type ModNotice, type NoticeKind } from '../../utils/modState/memberState';
-import { AppealButton } from './MemberStateViews';
+import { AppealButton, AppealDecisionButton } from './MemberStateViews';
 import { ModStateButton } from './ModState';
 import { serverAbbreviation } from '../../utils/serverAbbreviation';
 
@@ -73,6 +73,7 @@ function NoticeRow({ n, all, unread, now, onAck }: { n: ModNotice; all: readonly
                 <div className="ms-fyi__s">{sub}</div>
                 <div className="ms-fyi__a">
                     <AppealButton appealable={noticeAppealStillApplies(n, all, now)}serverId={n.serverId} serverName={n.serverName} caseNumber={n.caseNumber} />
+                    {(n.kind === 'appeal_ok' || n.kind === 'appeal_no') && <AppealDecisionButton serverId={n.serverId} serverName={n.serverName} caseNumber={n.caseNumber} />}
                     <ModStateButton onClick={onAck}>{copy.NOTICE_GOT_IT}</ModStateButton>
                 </div>
             </div>

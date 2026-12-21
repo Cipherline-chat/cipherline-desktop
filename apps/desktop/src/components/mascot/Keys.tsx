@@ -6,7 +6,7 @@ import {
     type BrainState, type KeysMood, type KeysSignal, type PokeReaction, type KeysFace,
 } from '../../utils/keysBrain';
 import { useMascotCue } from '../../hooks/useMascotCue';
-import { isMotionActive } from '../../utils/idleMotion';
+import { isMotionActive, onMotionChange } from '../../utils/idleMotion';
 import { useEasterCostume } from '../../hooks/useEasterEggs';
 import { COSTUME_LABEL, type Costume } from '../../utils/easterEggs';
 import { KeysCostume } from './KeysCostume';
@@ -237,13 +237,13 @@ export const Keys: React.FC<KeysProps> = ({
     // Randomized blink loop — reduced-motion checked at schedule time so an
     // OS toggle mid-session takes effect at the next beat.
     useEffect(() => {
-        let t: ReturnType<typeof setTimeout>;
-        let closeT: ReturnType<typeof setTimeout>;
+        let t: ReturnType<typeof setTimeout> | undefined;
+        let closeT: ReturnType<typeof setTimeout> | undefined;
+        // No timer at all while the idle-motion gate is resting: it restarts when the gate wakes.
         const loop = () => {
+            if (t !== undefined || !isMotionActive()) return;
             t = setTimeout(() => {
-                // Not while the idle-motion gate is resting (window in the
-                // background, or nobody has touched the app): each blink is
-                // two React renders of the SVG for an eye nobody is watching.
+                t = undefined;
                 if (!reducedMotion() && isMotionActive()) {
                     setBlink(true);
                     closeT = setTimeout(() => setBlink(false), 130);
@@ -252,7 +252,11 @@ export const Keys: React.FC<KeysProps> = ({
             }, nextBlinkDelay(Math.random()));
         };
         loop();
-        return () => { clearTimeout(t); clearTimeout(closeT); };
+        const off = onMotionChange(active => {
+            if (active) loop();
+            else if (t !== undefined) { clearTimeout(t); t = undefined; }
+        });
+        return () => { off(); clearTimeout(t); clearTimeout(closeT); };
     }, []);
 
     // Idle perk loop — an occasional flicker of autonomous life. Randomized
@@ -261,10 +265,12 @@ export const Keys: React.FC<KeysProps> = ({
     const [perk, setPerk] = useState(false);
     useEffect(() => {
         if (!lively) return;
-        let t: ReturnType<typeof setTimeout>;
-        let clearT: ReturnType<typeof setTimeout>;
+        let t: ReturnType<typeof setTimeout> | undefined;
+        let clearT: ReturnType<typeof setTimeout> | undefined;
         const loop = () => {
+            if (t !== undefined || !isMotionActive()) return;
             t = setTimeout(() => {
+                t = undefined;
                 if (!reducedMotion() && isMotionActive() && brainRef.current.mood !== 'asleep') {
                     setPerk(true);
                     clearT = setTimeout(() => setPerk(false), 750);
@@ -273,7 +279,11 @@ export const Keys: React.FC<KeysProps> = ({
             }, 14_000 + Math.random() * 12_000);
         };
         loop();
-        return () => { clearTimeout(t); clearTimeout(clearT); };
+        const off = onMotionChange(active => {
+            if (active) loop();
+            else if (t !== undefined) { clearTimeout(t); t = undefined; }
+        });
+        return () => { off(); clearTimeout(t); clearTimeout(clearT); };
     }, [lively]);
 
     // App-wide mascot cue (the `cuttlefish` egg, etc.) → wiggle.

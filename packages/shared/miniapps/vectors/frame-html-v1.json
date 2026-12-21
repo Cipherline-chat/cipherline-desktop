@@ -1,0 +1,173 @@
+{
+ "v": 1,
+ "cases": [
+  {
+   "in": "<head><meta charset=\"utf-8\"><link rel=\"stylesheet\" crossorigin href=\"./assets/i-1.css\">\n<link rel='modulepreload' href='./a.js' /><linked-list></linked-list></head>",
+   "out": "<head><meta charset=\"utf-8\"><link rel=\"stylesheet\" crossorigin href=\"./assets/i-1.css\">\n<link rel='modulepreload' href='./a.js' /><linked-list></linked-list></head>"
+  },
+  {
+   "in": "<a href=\"#top\">",
+   "out": "<a href=\"#top\">"
+  },
+  {
+   "in": "<a href='a/b.html?x=1'>",
+   "out": "<a href='a/b.html?x=1'>"
+  },
+  {
+   "in": "<a href=/a/b >",
+   "out": "<a href=/a/b >"
+  },
+  {
+   "in": "<use xlink:href=\"#i\"/>",
+   "out": "<use xlink:href=\"#i\"/>"
+  },
+  {
+   "in": "<a data-href=\"https://x\">",
+   "out": "<a data-href=\"https://x\">"
+  },
+  {
+   "in": "hrefs are fine",
+   "out": "hrefs are fine"
+  },
+  {
+   "in": "",
+   "out": ""
+  },
+  {
+   "in": "<",
+   "out": "<"
+  },
+  {
+   "in": "<link",
+   "out": "<link"
+  },
+  {
+   "in": "<iframe",
+   "out": "<iframe"
+  },
+  {
+   "in": "</iframe>",
+   "out": "</iframe>"
+  },
+  {
+   "in": "a < b > c",
+   "out": "a < b > c"
+  },
+  {
+   "in": "<p>é漢字😀</p>",
+   "out": "<p>é漢字😀</p>"
+  },
+  {
+   "in": "<style>a:link{color:red}</style>",
+   "out": "<style>a:link{color:red}</style>"
+  },
+  {
+   "in": "<p>é<link rel=\"dns-prefetch\" href=\"#x\"></p>",
+   "out": "<p>é<x-link rel=\"dns-prefetch\" href=\"#x\"></p>"
+  },
+  {
+   "in": "<p>é<LINK REL=\"PreConnect\" href=\"#x\"></p>",
+   "out": "<p>é<x-LINK REL=\"PreConnect\" href=\"#x\"></p>"
+  },
+  {
+   "in": "<p>é<link/rel=\"dns-prefetch\"/href=\"#x\"></p>",
+   "out": "<p>é<x-link/rel=\"dns-prefetch\"/href=\"#x\"></p>"
+  },
+  {
+   "in": "<p>é<link rel=dns-prefetch href=\"//x\"></p>",
+   "out": "<p>é<x-link rel=dns-prefetch data-href=\"//x\"></p>"
+  },
+  {
+   "in": "<p>é<link rel=\"dns&#45;prefetch\" href=\"#x\"></p>",
+   "out": "<p>é<x-link rel=\"dns&#45;prefetch\" href=\"#x\"></p>"
+  },
+  {
+   "in": "<p>é<link title=\">\" rel=\"dns-prefetch\" href=\"#x\"></p>",
+   "out": "<p>é<x-link title=\">\" rel=\"dns-prefetch\" href=\"#x\"></p>"
+  },
+  {
+   "in": "<p>é<link title='\"' rel='&#100;ns-prefetch' href='//x'></p>",
+   "out": "<p>é<x-link title='\"' rel='&#100;ns-prefetch' data-href='//x'></p>"
+  },
+  {
+   "in": "<p>é<link\frel=\"dns-prefetch\"></p>",
+   "out": "<p>é<x-link\frel=\"dns-prefetch\"></p>"
+  },
+  {
+   "in": "<p>é<link rel = \"icon\"></p>",
+   "out": "<p>é<x-link rel = \"icon\"></p>"
+  },
+  {
+   "in": "<p>é<link rel=\"stylesheet\"rel=\"x\"></p>",
+   "out": "<p>é<x-link rel=\"stylesheet\"rel=\"x\"></p>"
+  },
+  {
+   "in": "<p>é<link rel=\"dns-pre\u0000fetch\"></p>",
+   "out": "<p>é<x-link rel=\"dns-pre\u0000fetch\"></p>"
+  },
+  {
+   "in": "<p>é<link rel=\"icon\" id=\"x\"</p>",
+   "out": "<p>é<x-link rel=\"icon\" id=\"x\"</p>"
+  },
+  {
+   "in": "<p>é<iframe srcdoc=\"&lt;link\"></p>",
+   "out": "<p>é<x-iframe srcdoc=\"&lt;link\"></p>"
+  },
+  {
+   "in": "<p>é<Frame src=x></p>",
+   "out": "<p>é<x-Frame src=x></p>"
+  },
+  {
+   "in": "<p>é<fencedframe></p>",
+   "out": "<p>é<x-fencedframe></p>"
+  },
+  {
+   "in": "<p>é<iframe/src=x></p>",
+   "out": "<p>é<x-iframe/src=x></p>"
+  },
+  {
+   "in": "<p>é<link rel=\"stylesheet\" href=\"https://x/a.css\"></p>",
+   "out": "<p>é<link rel=\"stylesheet\" data-href=\"https://x/a.css\"></p>"
+  },
+  {
+   "in": "<a x=\"1\"href=\"https://x\">é",
+   "out": "<a x=\"1\"data-href=\"https://x\">é"
+  },
+  {
+   "in": "<a x=\"1\"HREF='//x'>é",
+   "out": "<a x=\"1\"data-HREF='//x'>é"
+  },
+  {
+   "in": "<a x=\"1\"href=https://x>é",
+   "out": "<a x=\"1\"data-href=https://x>é"
+  },
+  {
+   "in": "<a x=\"1\"href=\"&#47;/x\">é",
+   "out": "<a x=\"1\"data-href=\"&#47;/x\">é"
+  },
+  {
+   "in": "<a x=\"1\"href=\"/\\x\">é",
+   "out": "<a x=\"1\"data-href=\"/\\x\">é"
+  },
+  {
+   "in": "<a x=\"1\"href=\"/\t/x\">é",
+   "out": "<a x=\"1\"data-href=\"/\t/x\">é"
+  },
+  {
+   "in": "<a x=\"1\"href = \"//x\">é",
+   "out": "<a x=\"1\"data-href = \"//x\">é"
+  },
+  {
+   "in": "<a x=\"1\"href=\"tel:1\">é",
+   "out": "<a x=\"1\"data-href=\"tel:1\">é"
+  },
+  {
+   "in": "<a x=\"1\"href>é",
+   "out": "<a x=\"1\"data-href>é"
+  },
+  {
+   "in": "<!-- <iframe --><p>",
+   "out": "<!-- <x-iframe --><p>"
+  }
+ ]
+}

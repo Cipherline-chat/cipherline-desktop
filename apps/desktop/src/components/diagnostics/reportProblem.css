@@ -202,3 +202,15 @@
   .rp-steps span::after, .rp-cat, .rp-collected > button svg.rp-chev { transition: none; }
   .rp-spin { animation-duration: 2.4s; }
 }
+
+/* Pictures on a report or suggestion (ReportImagePicker) */
+.ri-thumbs { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.ri-thumb { position: relative; width: 96px; height: 72px; border-radius: 8px; overflow: hidden; border: 1px solid var(--cl-border, rgba(255,255,255,.14)); background: var(--cl-surface, rgba(255,255,255,.05)); }
+.ri-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ri-x { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgba(0,0,0,.7); color: #fff; cursor: pointer; }
+.ri-x:hover { background: rgba(0,0,0,.9); }
+.ri-x:focus-visible, .ri-add:focus-visible { outline: 2px solid var(--cl-lume, #8ab4ff); outline-offset: 2px; }
+.ri-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+.ri-add { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--cl-border, rgba(255,255,255,.18)); background: transparent; color: var(--cl-text, inherit); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.ri-add:disabled { opacity: .5; cursor: default; }
+.ri-picker .rp-err { display: flex; align-items: center; gap: 6px; }

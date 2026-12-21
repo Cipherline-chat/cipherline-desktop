@@ -1,8 +1,7 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { useAuth } from './contexts/AuthContext';
 import { ToastProvider } from './contexts/ToastContext';
-import AuthScreen from './components/AuthScreen';
-import { SeasonalLayer } from './components/SeasonalLayer';
+import { AuthScreen } from './components/lazyScreens';
 import { EggLayer } from './components/EggLayer';
 import { EggProgressHost } from './components/EggProgressHost';
 import { FlappyScoresHost } from './components/FlappyScoresHost';
@@ -16,18 +15,23 @@ import { MomentClock } from './components/moments/MomentClock';
 import { MilestoneWatch } from './components/moments/MilestoneWatch';
 import { LevelUpHost } from './components/levelUp/LevelUpHost';
 import { A11yRuntime } from './components/a11y/A11yRuntime';
-import { useSeasonalEffects } from './hooks/useSeasonalEffects';
 import { useNightDiveRuntime } from './hooks/useNightDive';
 import { NightDiveSea } from './components/NightDiveSea';
-import Dashboard from './components/Dashboard';
+import { loadDashboard } from './utils/dashboardChunk';
+// The Dashboard (the app's biggest module graph) is its own chunk, so the loading screen and the sign-in path paint
+// without parsing it. main.tsx starts the import as soon as a saved session is seen, in parallel with the rest of boot.
+const Dashboard = lazy(loadDashboard);
 import UpgradeRequiredOverlay from './components/UpgradeRequiredOverlay';
 import { StorageUnreachableHost } from './components/StorageUnreachableHost';
 import LeavingCipherlineHost from './components/LeavingCipherlineDialog';
 import { ClientControlGate } from './components/ClientControlGate';
+import UpdateRailTile from './components/UpdateRailTile';
 import { UpdateProvider } from './contexts/UpdateContext';
 import { AppLoadingScreen } from './components/AppLoadingScreen';
 import { HydrationGate } from './components/HydrationGate';
-import { HydrationProvider, useHydration } from './contexts/HydrationContext';
+import { useHomeSnapshotShowing } from './hooks/useHomeSnapshot';
+import { releaseHomeSnapshot } from './utils/homeSnapshot';
+import { HydrationProvider, useHydrationCore } from './contexts/HydrationContext';
 import { OfflineScreen } from './components/OfflineScreen';
 import { BackOnlineHost } from './components/BackOnlineHost';
 import { RendererHangBanner } from './components/RendererHangBanner';
@@ -56,13 +60,16 @@ function AppInner() {
   // account was being created) rather than a link opened by someone already
   // signed in. Only the former gets the "welcome" entrance animation.
   const [inviteIsArrival, setInviteIsArrival] = useState(false);
-  const { ready: hydrated } = useHydration();
+  const { ready: hydrated } = useHydrationCore();
   const [showKit, setShowKit] = useState(false);
-  const [seasonalEffects] = useSeasonalEffects();
   // Night dive (00:00–04:59 local): keeps <html data-depth="night"> in step with
   // the clock and announces `cipherline:night-dive` (Keys listens). Mounted
   // above the auth split. No setting — it is part of the app.
   useNightDiveRuntime();
+  // INSTANT HOME (utils/homeSnapshot.ts): while last session's Home is painted over the boot, the loading screens
+  // stay unmounted; a launch that turns out signed out takes the copy straight down.
+  const snapshotShowing = useHomeSnapshotShowing();
+  useEffect(() => { if (!initializing && !isAuthenticated) releaseHomeSnapshot('signed-out'); }, [initializing, isAuthenticated]);
 
   // GPU process restart ("graphics driver reset") from main: the live call
   // recovers its video, otherwise main is told there was no call to recover
@@ -76,11 +83,15 @@ function AppInner() {
   const [curtain, setCurtain] = useState(false);
   const prevAuth = useRef(initializing ? null : isAuthenticated);
   useEffect(() => {
+    // Restoring a saved session at launch is not a sign-in: while initializing, isAuthenticated is still the
+    // provider's initial false, and recording it made every launch play the curtain (unseen under the loading
+    // screen until instant Home painted over the boot, where it read as a dark veil lifting).
+    if (initializing) return;
     if (prevAuth.current === false && isAuthenticated) {
       setCurtain(true);
     }
     prevAuth.current = isAuthenticated;
-  }, [isAuthenticated]);
+  }, [isAuthenticated, initializing]);
 
   // Dev-only UI-kit gallery — Ctrl+Shift+K toggles the brand primitive
   // reference over the app. Not linked from any user-facing surface.
@@ -155,11 +166,12 @@ function AppInner() {
   }, [isAuthenticated, initializing, hydrated, pendingInviteTick]);
 
   // The prompt was answered (joined or declined): one-shot, forget it.
-  const handleInviteConsumed = () => {
+  // Stable, so the (memoized) Dashboard is not re-rendered by every App render.
+  const handleInviteConsumed = useCallback(() => {
     clearPendingInvite();
     setDeepLinkInviteCode(null);
     setInviteIsArrival(false);
-  };
+  }, []);
 
   // Dev-only onboarding harness (`?ob-harness=<step>`): the real setup flow
   // with stubbed network calls — see components/onboarding/dev/. Guarded by
@@ -175,7 +187,7 @@ function AppInner() {
   // Show a skeleton while the auth context reads localStorage.
   // This eliminates the one-frame flash of the login screen on startup.
   if (initializing) {
-    return <AppLoadingScreen />;
+    return snapshotShowing ? null : <AppLoadingScreen />;
   }
 
   return (
@@ -188,25 +200,28 @@ function AppInner() {
       <div data-lock-exempt style={{ height: '32px', width: '100%', WebkitAppRegion: 'drag', position: 'fixed', top: 0, left: 0, zIndex: 9999 } as any} />
 
       {isAuthenticated
-        ? <Dashboard
-            initialDeepLinkInviteCode={deepLinkInviteCode}
-            deepLinkInviteArrival={inviteIsArrival}
-            onDeepLinkConsumed={handleInviteConsumed}
-          />
+        ? <Suspense fallback={snapshotShowing ? null : <AppLoadingScreen />}>
+            <Dashboard
+              initialDeepLinkInviteCode={deepLinkInviteCode}
+              deepLinkInviteArrival={inviteIsArrival}
+              onDeepLinkConsumed={handleInviteConsumed}
+            />
+          </Suspense>
         : <AuthScreen />}
+
+      {/* Signed out: the update tile still shows (progress, "Restart to update"), so someone who
+          installed the app and comes back to sign up later is not left on an old build. */}
+      {!isAuthenticated && (
+        <div data-lock-exempt style={{ position: 'fixed', left: 16, bottom: 16, zIndex: 100000 }}>
+          <UpdateRailTile inCall={false} />
+        </div>
+      )}
 
       {/* Skeleton over the (already mounted, already fetching) Dashboard until
           conversations + friends + servers land. Mounting Dashboard behind it
           is deliberate — it owns those fetches, so replacing it with the
           skeleton would stall the very loads the gate waits for. */}
       {isAuthenticated && <HydrationGate />}
-
-      {/* Seasonal ambient (marine snow in its date window). Mounted only for
-          the signed-in app — AuthScreen and the registration wizard have their
-          own deep-field backdrops, and layering a second particle system over
-          those reads as noise rather than weather. Renders null for eleven
-          months of the year. */}
-      {isAuthenticated && <SeasonalLayer enabled={seasonalEffects} />}
 
       {/* Global easter eggs (Konami → Keys party). Signed-in app only; renders
           nothing until one fires. See components/EggLayer.tsx. */}

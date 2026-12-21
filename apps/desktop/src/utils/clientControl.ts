@@ -26,6 +26,7 @@
  */
 
 import * as i18n from '../i18n';
+import { parseNextMove, type NextMoveConfig } from './nextMoveCohort';
 export const APP_SUSPENDED_EVENT = 'cipherline:app-suspended';
 export const APP_RESUMED_EVENT = 'cipherline:app-resumed';
 export const UPGRADE_REQUIRED_EVENT = 'cipherline:upgrade-required';
@@ -50,6 +51,10 @@ export interface ClientStatus {
     retryAfterS: number;
     /** Closed-beta automatic diagnostics switched on server-side (`beta_diagnostics`). Absent/anything else → false. */
     betaDiagnostics: boolean;
+    /** Admin kill switch: stop ENCODING H.265 (`hevc_paused`, utils/hevcKillSwitch.ts). Absent/anything else → false. */
+    hevcPaused?: boolean;
+    /** Windows Electron → Cipherline Next move cohort (utils/nextMoveCohort.ts). Absent/malformed → nobody. */
+    nextMove: NextMoveConfig;
 }
 
 const FALLBACK_TITLE = i18n.msg('Cipherline is temporarily unavailable');
@@ -122,6 +127,8 @@ export function parseClientStatus(raw: unknown): ClientStatus | null {
         updateUrl,
         retryAfterS: Math.min(Math.max(retry, 10), 300),
         betaDiagnostics: r.beta_diagnostics === true,
+        hevcPaused: r.hevc_paused === true,
+        nextMove: parseNextMove(r.next_move),
     };
 }
 

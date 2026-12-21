@@ -350,6 +350,20 @@ describe('RulesRuntime: duplicate window and speed', () => {
         expect(rt.evaluate('c2', { text: 'buy my stuff' }, 'pre_send', ctxAuthor)!.outcome).toBe('allow'); // per channel
     });
 
+    it('evaluateAsReceiver judges your own repeats as other members do: without this device\'s window', async () => {
+        const { rt, server, mod } = setup();
+        server.publish(engine, signDoc(engine, bodyOf(1, null, mod, [{ id: 'd', kind: 'duplicate', params: { count: 3, window_secs: 60 }, actions: [{ type: 'block' }] }]), mod));
+        await rt.refresh();
+        const me = { user_id: 'me' };
+        // Two sends of the same text, both remembered on the sender's device.
+        rt.noteMessage('c1', 'me', 'buy my stuff', NOW - 5);
+        rt.noteMessage('c1', 'me', 'buy my stuff', NOW - 3);
+        // The sender's own window counts them (with the message itself) and would wrongly say "hidden from others" ...
+        expect(rt.evaluate('c1', { text: 'buy my stuff' }, 'on_receipt', me)!.outcome).not.toBe('allow');
+        // ... while a receiver, who never remembers someone else's messages, lets the second copy through.
+        expect(rt.evaluateAsReceiver('c1', { text: 'buy my stuff' }, me)!.outcome).toBe('allow');
+    });
+
     it('typing-time evaluation is far inside the budget (no jank): 2,000 evaluations of a 300-char draft', async () => {
         const { rt, server, mod } = setup();
         server.publish(engine, v1(mod));

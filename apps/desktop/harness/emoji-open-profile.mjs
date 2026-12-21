@@ -1,0 +1,20 @@
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { chromium } = require('/home/antigravity/cl-call-test/node_modules/playwright-core');
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'], headless: true });
+const page = await (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage();
+await page.goto('http://127.0.0.1:5534/harness/emoji-open-bench.html' + (process.env.HOST === '0' ? '?host=0' : ''));
+await page.waitForFunction(() => window.__setOpen); await sleep(1500);
+const open = () => page.evaluate(() => new Promise(res => { window.__setOpen(true); const t0 = performance.now(); const tick = () => { const r = document.querySelector('em-emoji-picker')?.shadowRoot; const b = document.querySelector('[data-cl-emoji-picker]'); if (b && b.style.opacity === '1' && getComputedStyle(b).display !== 'none' && r?.querySelectorAll('button[aria-label]').length > 20) requestAnimationFrame(() => res(performance.now() - t0)); else requestAnimationFrame(tick); }; setTimeout(tick, 20); }));
+for (let i = 0; i < 3; i++) { await open(); await page.evaluate(() => window.__setOpen(false)); await sleep(600); }
+const c = await page.context().newCDPSession(page);
+if (process.env.THROTTLE) await c.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.THROTTLE) });
+await c.send('Profiler.enable'); await c.send('Profiler.start');
+const ms = await open();
+const { profile } = await c.send('Profiler.stop');
+console.log('open ms', Math.round(ms));
+const self = new Map(); const dt = profile.timeDeltas; const byId = new Map(profile.nodes.map(n => [n.id, n]));
+profile.samples.forEach((id, i) => { const n = byId.get(id); const k = `${n.callFrame.functionName || '(anon)'} ${n.callFrame.url.split('/').pop().split('?')[0]}:${n.callFrame.lineNumber}`; self.set(k, (self.get(k) ?? 0) + (dt[i] ?? 0) / 1000); });
+console.log([...self].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => `${v.toFixed(1)}ms ${k}`).join('\n'));
+await browser.close();

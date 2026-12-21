@@ -11,6 +11,13 @@
  * Pure (structural types only): testable without LiveKit.
  */
 export const SHARE_AUDIO_SUFFIX = '~share-audio';
+/** A speak-only voice bot's connection (utils/botVoice/botVoiceKeys.ts). Not a person either: it gets its own tile strip. */
+const BOT_VOICE_SUFFIX = '~bot-voice';
+
+/** Any connection that is not a person: a share-audio helper or a voice bot (mirrors the API's isAuxIdentity). */
+export function isAuxCallIdentity(identity: string | undefined | null): boolean {
+    return typeof identity === 'string' && (identity.endsWith(SHARE_AUDIO_SUFFIX) || identity.endsWith(BOT_VOICE_SUFFIX));
+}
 
 export function isShareAudioHelperIdentity(identity: string | undefined | null): boolean {
     return typeof identity === 'string' && identity.endsWith(SHARE_AUDIO_SUFFIX);
@@ -25,14 +32,14 @@ export function shareAudioHelperIdentity(ownerIdentity: string): string {
     return `${ownerIdentity}${SHARE_AUDIO_SUFFIX}`;
 }
 
-/** Everything that is a real participant (helper connections dropped). Keeps the input's identity when nothing is dropped. */
+/** Everything that is a real participant (helper and voice-bot connections dropped). Keeps the input's identity when nothing is dropped. */
 export function withoutShareAudioHelpers<T extends { identity: string }>(list: readonly T[]): T[] {
-    return list.some(p => isShareAudioHelperIdentity(p.identity)) ? list.filter(p => !isShareAudioHelperIdentity(p.identity)) : (list as T[]);
+    return list.some(p => isAuxCallIdentity(p.identity)) ? list.filter(p => !isAuxCallIdentity(p.identity)) : (list as T[]);
 }
 
-/** Number of real remote participants in a LiveKit `remoteParticipants` map. */
+/** Number of real remote participants (people) in a LiveKit `remoteParticipants` map. */
 export function realRemoteCount(remotes: { values(): Iterable<{ identity: string }> }): number {
     let n = 0;
-    for (const p of remotes.values()) if (!isShareAudioHelperIdentity(p.identity)) n++;
+    for (const p of remotes.values()) if (!isAuxCallIdentity(p.identity)) n++;
     return n;
 }

@@ -113,7 +113,8 @@ vi.mock('../utils/avatarKeyStore', () => ({
 
 /** On disk in the real app: IndexedDB `avatars_dec`, wrapped. */
 const blobStore = new Map<string, { bytes: number; kind?: string }>();
-vi.mock('../utils/attachmentCache', () => ({
+vi.mock('../utils/attachmentCache', () => {
+    const m: any = ({
     getAvatarBlob: async (id: string) => {
         const hit = blobStore.get(id);
         await sleep(LATENCY.idbBaseMs + (hit ? Math.round(hit.bytes / LATENCY.idbBytesPerMs) : 0));
@@ -123,7 +124,14 @@ vi.mock('../utils/attachmentCache', () => ({
         blobStore.set(id, { bytes: b.__bytes ?? 1, kind: opts?.kind });
     },
     deleteAvatarBlob: async (id: string) => { blobStore.delete(id); },
-}));
+});
+    // Batched display reads (2026-12-19) on top of this double's own getAvatarBlob: an entry from before display
+    // copies, so the loader shrinks it like it always did.
+    m.readAvatarsForDisplay = async (ids: string[]) => { const out = new Map(); for (const id of ids) { const b = await m.getAvatarBlob(id); if (b) out.set(id, { blob: b, display: false }); } return out; };
+    m.putAvatarDisplay = async () => {};
+    m.listCachedAvatarIds = async () => [];
+    return m;
+});
 
 vi.mock('../utils/crypto', () => ({
     importKeyFromBase64: async (k: string) => ({ k }),

@@ -170,7 +170,7 @@ describe('the reading anchor holds the row being read while scrolled up', () => 
     });
 
     it('and on content resizes outside a commit (images decoding) via a ResizeObserver', () => {
-        expect(src).toMatch(/new ResizeObserver\(\(\) => holdReadAnchor\(\)\)/);
+        expect(src).toMatch(/new ResizeObserver\(\(\) => \{\s*holdReadAnchor\(\)/);
     });
 
     it('corrects through the tested helper and yields to follow-bottom, jumps and the FLIP slide', () => {

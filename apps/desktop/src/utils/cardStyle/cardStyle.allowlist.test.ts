@@ -342,3 +342,20 @@ describe('message content', () => {
         expect(cardStyledFlag({ type: 'text' })).toBe(false);
     });
 });
+
+describe('colour names (report 4e11f674: background-color / box-shadow with a plain colour name did nothing)', () => {
+    it('folds a CSS colour name to the same hex a typed hex gives, in fills, shadows and text', () => {
+        const r = parseCardStyleCss('background-color: navy; box-shadow: 0 0 10px red; color: white;');
+        expect(r.declarations.map(d => d.status)).toEqual(['accepted', 'accepted', 'accepted']);
+        expect(r.style?.background).toEqual({ type: 'solid', color: '#000080' });
+        expect(r.style?.shadows?.[0].color).toBe('#ff0000');
+        expect(r.style?.text).toBe('#ffffff');
+        expect(parseCardStyleCss('background-color: Red').style?.background).toEqual({ type: 'solid', color: '#ff0000' });
+        expect(parseCardStyleCss('background-color: transparent').style?.background).toEqual({ type: 'solid', color: '#00000000' });
+    });
+    it('still refuses a word that is not a colour', () => {
+        const r = parseCardStyleCss('background-color: notacolour;');
+        expect(r.style).toBeNull();
+        expect(r.declarations[0].status).toBe('ignored');
+    });
+});

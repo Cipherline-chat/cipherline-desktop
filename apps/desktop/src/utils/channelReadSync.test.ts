@@ -174,3 +174,14 @@ describe('every channel "Mark as Read" advances the server cursor', () => {
         expect(src).not.toMatch(/label: 'Mark (as Read|folder as read)',[\s\S]{0,400}?setChannelUnreadCounts\(clear/);
     });
 });
+
+import { ghostChannelIds } from './channelReadSync';
+describe('ghostChannelIds — a count on a channel the server no longer lists', () => {
+    it('returns known text channels the answer omits that still hold an unchanged count', () => {
+        const rows = [{ channel_id: 'a', unread_count: 0 }];
+        expect(ghostChannelIds({ knownTextChannelIds: ['a', 'b', 'c'], rows, counts: { a: 2, b: 3, c: 0 }, atRequest: { a: 2, b: 3 } })).toEqual(['b']);
+    });
+    it('leaves a count that changed while the request was in flight', () => {
+        expect(ghostChannelIds({ knownTextChannelIds: ['b'], rows: [], counts: { b: 4 }, atRequest: { b: 3 } })).toEqual([]);
+    });
+});

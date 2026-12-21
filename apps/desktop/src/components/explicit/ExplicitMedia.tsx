@@ -84,15 +84,18 @@ interface GuardProps extends UseExplicitVerdictOptions {
     style?: React.CSSProperties;
     compact?: boolean;
     noun?: string;
+    /** A check is still running on this device (bot pictures only, botPictureCheck.ts): keep it covered, no reveal yet. */
+    pending?: boolean;
 }
 
 /**
  * Wraps chat media (an attachment, a sticker, a GIF). It acts on the SENDER's `label` only (D3a): nothing here, or anywhere on the viewer's
  * device, classifies a picture. While blurred the content is inert (no clicks, no focus, no playback controls).
  */
-export const ExplicitGuard: React.FC<GuardProps> = ({ children, className = '', style, compact, noun, ...verdictOpts }) => {
+export const ExplicitGuard: React.FC<GuardProps> = ({ children, className = '', style, compact, noun, pending = false, ...verdictOpts }) => {
     const contentRef = useRef<HTMLDivElement>(null);
-    const v = useExplicitVerdict(verdictOpts);
+    const verdict = useExplicitVerdict(verdictOpts);
+    const v = pending ? { ...verdict, state: 'explicit' as const, blurred: true, block: false } : verdict;
     useEffect(() => {
         const el = contentRef.current;
         if (!el) return;
@@ -101,10 +104,10 @@ export const ExplicitGuard: React.FC<GuardProps> = ({ children, className = '', 
     }, [v.blurred]);
     if (v.state === 'off') return <>{children}</>;
     return (
-        <div className={`cl-xb ${className}`} style={style} data-explicit-state={v.blurred ? v.state : 'shown'}>
+        <div className={`cl-xb ${className}`} style={style} data-explicit-state={pending ? 'pending' : v.blurred ? v.state : 'shown'}>
             <div ref={contentRef} className={`cl-xb-content${v.blurred ? ' cl-xb-content--blurred' : ''}`}>{children}</div>
             {v.block && <ExplicitBlockedCover compact={compact} />}
-            {v.blurred && !v.block && <ExplicitOverlay state="explicit" onReveal={v.reveal} compact={compact} noun={noun} />}
+            {v.blurred && !v.block && <ExplicitOverlay state={pending ? 'pending' : 'explicit'} onReveal={v.reveal} compact={compact} noun={noun} />}
         </div>
     );
 };

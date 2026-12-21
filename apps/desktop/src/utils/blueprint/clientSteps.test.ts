@@ -184,3 +184,14 @@ describe('pending steps in the encrypted local store', () => {
         expect(loadPending(junk, 'x')).toBeNull();
     });
 });
+
+describe('a new template server also gets what its protection level turns on', () => {
+    it('adds Block slurs for a Balanced server that the template did not list, and never re-adds what the template already set', () => {
+        const empty = { state: emptyPresetState(), foreignRules: [], foreignLists: [] };
+        const step = { rules: [{ id: 'preset.invite_links', kind: 'links' }], lists: [] } as never;
+        const m = mergeTemplateRules(empty, step, undefined, { slurs: true });
+        expect(m.state.enabled.slurs).toBe(true);
+        expect(m.enabled).toEqual(['preset.invite_links', 'preset.slurs']);
+        expect(mergeTemplateRules(empty, step).state.enabled.slurs).toBeUndefined();
+    });
+});

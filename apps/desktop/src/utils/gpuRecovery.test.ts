@@ -245,3 +245,64 @@ describe('handleGpuRestarted — dispatch, answer to main, prompt', () => {
         expect(() => installGpuRestartListener(undefined)()).not.toThrow();
     });
 });
+
+describe('EncoderLostWatch (hardware encoder lost after a GPU process restart, 2026-12-17)', () => {
+    it('prompts after 3 software samples that follow a restart, once per restart', async () => {
+        const { EncoderLostWatch } = await import('./gpuRecovery');
+        const w = new EncoderLostWatch();
+        expect(w.observe(true)).toBe(false);
+        w.noteRestart();
+        expect(w.observe(false)).toBe(false);
+        expect(w.observe(null)).toBe(false);
+        expect(w.observe(false)).toBe(false);
+        expect(w.observe(false)).toBe(true);
+        expect(w.observe(false)).toBe(false);
+        expect(w.observe(false)).toBe(false);
+        expect(w.observe(false)).toBe(true);   // second answer: the first move did not stick
+        for (let i = 0; i < 9; i++) expect(w.observe(false)).toBe(false);   // never a third
+        w.noteRestart();
+        expect(w.observe(false) || w.observe(false) || w.observe(false)).toBe(true);
+    });
+    it('never prompts without a hardware encoder seen first, or without a restart, or when hardware returns', async () => {
+        const { EncoderLostWatch } = await import('./gpuRecovery');
+        const a = new EncoderLostWatch(); a.noteRestart();
+        for (let i = 0; i < 6; i++) expect(a.observe(false)).toBe(false);
+        const b = new EncoderLostWatch(); b.observe(true);
+        for (let i = 0; i < 6; i++) expect(b.observe(false)).toBe(false);
+        const c = new EncoderLostWatch(); c.observe(true); c.noteRestart();
+        c.observe(false); c.observe(false); c.observe(true);
+        expect(c.observe(false)).toBe(false);
+    });
+});
+
+describe('noteShareEncoderForGpuLoss: native move, offer, restart (2026-12-17)', () => {
+    beforeEach(() => { __resetGpuRecoveryForTests(); clearCallEvents(); });
+    const lose = async (avail: 'auto' | 'offer' | 'none', run = true) => {
+        const m = await import('./nativeShareRecovery');
+        const g = await import('./gpuRecovery');
+        let ran = 0;
+        const un = m.registerChromiumToNative({ availability: () => avail, run: () => { ran++; return run; } });
+        g.noteShareEncoderForGpuLoss(true);
+        await g.handleGpuRestarted({ v: 1, seq: 1, reason: 'crashed', exit_code: -1073741795, ctx_lost: false }, () => {});
+        let shown = 0;
+        for (let i = 0; i < 3; i++) shown += g.noteShareEncoderForGpuLoss(false) ? 1 : 0;
+        un();
+        return { ran, shown, prompt: g.getGpuRestartPrompt() };
+    };
+    it('auto: moves the share to native, no prompt', async () => {
+        const r = await lose('auto');
+        expect(r.ran).toBe(1); expect(r.prompt).toBeNull();
+        expect(getCallEvents().filter(e => e.kind === 'share_encoder_lost').map(e => e.detail)).toEqual([{ why: 'gpu_restart_software', action: 'native' }]);
+    });
+    it('offer: prompt with the native button; none: plain restart prompt', async () => {
+        const o = await lose('offer');
+        expect(o.ran).toBe(0); expect(o.prompt).toMatchObject({ reason: 'encoder', nativeOffer: true });
+        __resetGpuRecoveryForTests();
+        const n = await lose('none');
+        expect(n.prompt).toMatchObject({ reason: 'encoder', nativeOffer: false });
+    });
+    it('auto that fails to run falls back to the prompt', async () => {
+        const r = await lose('auto', false);
+        expect(r.ran).toBe(1); expect(r.prompt).toMatchObject({ reason: 'encoder' });
+    });
+});

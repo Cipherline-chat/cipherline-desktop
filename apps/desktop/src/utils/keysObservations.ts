@@ -2,7 +2,7 @@ import {
     KEYS_QUIPS, KEYS_SLEEPY_POOL,
     KEYS_OBS_MENTIONS, KEYS_OBS_CALLS, KEYS_OBS_LATENIGHT, KEYS_OBS_EARLY,
     KEYS_OBS_NOBACKUP, KEYS_OBS_UNREADS, KEYS_OBS_QUIET, KEYS_OBS_FRIDAY,
-    KEYS_OBS_SNOW, pickRotating,
+    pickRotating,
 } from './eggPools';
 
 /**
@@ -52,7 +52,6 @@ export function pickObservation(ctx: KeysContext, seq: number): string | null {
     if (ctx.friendsOnline === 0 && ctx.unreads === 0 && ctx.friendsTotal > 0) {
         return pickRotating(KEYS_OBS_QUIET, seq);
     }
-    if (ctx.month === 11) return pickRotating(KEYS_OBS_SNOW, seq);
     if (ctx.dayOfWeek === 5) return pickRotating(KEYS_OBS_FRIDAY, seq);
     return null;
 }

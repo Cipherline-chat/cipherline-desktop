@@ -4,6 +4,8 @@ import { Track, Participant } from 'livekit-client';
 import { MicOff, Headphones, HeadphoneOff, Video, VideoOff, Monitor, MonitorOff } from 'lucide-react';
 import { EncryptedAvatar } from '../EncryptedAvatar';
 import { PopoverMenu, SelfStreamMenu, calcPopoverPos } from './PopoverMenu';
+import { AppTag } from '../apps/AppIdentity';
+import { BotPopoverMenu, useBotCard } from './BotVoice';
 import { AnnotationGrantBadge } from './AnnotationGrantBadge';
 import { PingReadout } from './PingReadout';
 import type { CallStats } from '../../hooks/useCallStats';
@@ -19,6 +21,8 @@ import { useVoiceModerationTitles } from '../../utils/serverVoiceModeration';
 import { TileNamePill } from './TileCornerChrome';
 import { tileCornerInsets, tileChromeSlots } from './videoRectChrome';
 import { tileMetrics } from './participantTileMetrics';
+import { roleNameStyle } from '../../utils/roleStyle';
+import { useTheme } from '../../theme/engine';
 // Server-moderation flags are derived inline below from useParticipantMetadata
 // (the LiveKit-event-subscribed source) so we don't import the string-input
 // parseParticipantMetadata helper here.
@@ -45,6 +49,8 @@ export interface ParticipantCardProps {
     sizeMode?: 'tiny' | 'normal' | 'large' | 'row';
     /** Hex colour from the participant's highest-priority server role, or undefined. */
     roleColor?: string;
+    /** Gradient end colour of that role (secondary), or undefined for a solid name. */
+    roleSecondary?: string;
     /** True if the local user has the MUTE_MEMBERS server permission and may
      *  server-mute this participant's call tracks. Never shown on self. */
     canServerMute?: boolean;
@@ -80,11 +86,14 @@ export interface ParticipantCardProps {
 }
 
 export const ParticipantCard = ({
-    p, localParticipant, token, localAvatarUrl, remoteAvatarUrl, isLocalDeafened, compact, isLocalMuted, onToggleLocalMute, isGroup, fallbackAvatars,
-    isHiddenVideo, isHiddenScreenShare, onHideVideoChange, onHideScreenShareChange, sizeMode, roleColor,
+    p, localParticipant, token, localAvatarUrl, remoteAvatarUrl, isLocalDeafened, compact, isLocalMuted: isLocalMutedProp, onToggleLocalMute, isGroup, fallbackAvatars,
+    isHiddenVideo, isHiddenScreenShare, onHideVideoChange, onHideScreenShareChange, sizeMode, roleColor, roleSecondary,
     canServerMute, onServerMuteTrack, showLocalPing = false, cornerChrome = false,
 }: ParticipantCardProps) => {
     const isSpeaking = useFastIsSpeaking(p);
+    // A voice bot is a card like a member's (with the BOT tag); its mute is the bot mute and it is never above 100 %.
+    const bot = useBotCard(p);
+    const isLocalMuted = bot ? bot.muted : isLocalMutedProp;
     const isLocal = p.identity === localParticipant?.identity;
     // Never show the raw user_id (p.identity is the user_id). If the LiveKit
     // token wasn't issued with a display name, fall through to "Unknown" —
@@ -112,7 +121,7 @@ export const ParticipantCard = ({
 
     // Audio management
     useParticipantAudio(p, localParticipant?.identity, {
-        volume,
+        volume: bot ? Math.min(volume, 1) : volume,
         isLocalMuted,
         isLocalDeafened,
         nsEnabled,
@@ -194,6 +203,10 @@ export const ParticipantCard = ({
         return () => window.removeEventListener('close-all-popovers', closePopover);
     }, [showPopover]);
 
+    const botMenu = bot && showPopover && !isLocal && ReactDOM.createPortal(
+        <BotPopoverMenu bot={bot} volume={volume} onVolumeChange={setVolume} popoverRef={popoverRef} style={popoverPos} onClose={() => setShowPopover(false)} />,
+        document.body,
+    );
     const ownShareMenu = showPopover && canRestoreOwnShare && ReactDOM.createPortal(
         <SelfStreamMenu
             displayName={displayName}
@@ -212,6 +225,7 @@ export const ParticipantCard = ({
         const silenced = isMuted || isDeafened || isLocalMuted || isLocalDeafened;
         return (
             <ParticipantRowShell
+                isBot={!!bot}
                 userId={p.identity}
                 displayName={displayName}
                 avatarId={avatarToUse}
@@ -219,6 +233,7 @@ export const ParticipantCard = ({
                 speaking={speaking}
                 silenced={silenced}
                 roleColor={roleColor}
+                roleSecondary={roleSecondary}
                 onClick={(e) => handleToggle(e)}
                 onContextMenu={handleContextMenu}
                 avatarRef={buttonRef as unknown as React.Ref<HTMLDivElement>}
@@ -270,7 +285,8 @@ export const ParticipantCard = ({
                 </>}
             >
                 {ownShareMenu}
-                {showPopover && !isLocal && ReactDOM.createPortal(
+                {botMenu}
+                {showPopover && !isLocal && !bot && ReactDOM.createPortal(
                     <PopoverMenu
                         displayName={displayName}
                         volume={volume}
@@ -313,6 +329,7 @@ export const ParticipantCard = ({
 
     return (
         <ParticipantTileShell
+            isBot={!!bot}
             userId={p.identity}
             displayName={displayName}
             avatarId={avatarToUse}
@@ -321,6 +338,7 @@ export const ParticipantCard = ({
             compact={compact}
             cornerChrome={cornerChrome}
             roleColor={roleColor}
+            roleSecondary={roleSecondary}
             speaking={isSpeaking && !isLocalMuted && !isMuted && !isLocalDeafened && !isDeafened}
             dimmed={isMuted || isDeafened || isLocalMuted || isLocalDeafened}
             onClick={(e) => handleToggle(e)}
@@ -353,7 +371,8 @@ export const ParticipantCard = ({
             </>}
         >
             {ownShareMenu}
-            {showPopover && !isLocal && ReactDOM.createPortal(
+            {botMenu}
+            {showPopover && !isLocal && !bot && ReactDOM.createPortal(
                 <PopoverMenu
                     displayName={displayName}
                     volume={volume}
@@ -408,19 +427,24 @@ export interface ParticipantRowShellProps {
     speaking: boolean;
     silenced: boolean;
     roleColor?: string;
+    roleSecondary?: string;
     onClick?: (e: React.MouseEvent) => void;
     onContextMenu?: (e: React.MouseEvent) => void;
     avatarRef?: React.Ref<HTMLDivElement>;
     /** Status badges, right of the name. */
+    /** A voice bot: the BOT tag beside the name. */
+    isBot?: boolean;
     badges?: React.ReactNode;
     /** Portaled extras (the popover). */
     children?: React.ReactNode;
 }
 
 /** Row mode (voice-channel / huddle list). */
-export const ParticipantRowShell = ({ userId, displayName, avatarId, token, speaking, silenced, roleColor, onClick, onContextMenu, avatarRef, badges, children }: ParticipantRowShellProps) => {
+export const ParticipantRowShell = ({ userId, displayName, avatarId, token, speaking, silenced, roleColor, roleSecondary, onClick, onContextMenu, avatarRef, isBot, badges, children }: ParticipantRowShellProps) => {
     // Their ring colour + a faint wash of their profile theme (call personalization).
     const { ring_color } = useCallPersonalization(userId);
+    const theme = useTheme();
+    const ns = !silenced && roleColor && roleSecondary ? roleNameStyle(roleColor, roleSecondary, 'rgb(var(--cl-bright-rgb) / 0.8)', theme) : null;
     return (
     <div
         className="flex items-center gap-2.5 px-2 py-1.5 hover:bg-pure-white/[0.04] transition-colors w-full relative cursor-pointer"
@@ -448,11 +472,12 @@ export const ParticipantRowShell = ({ userId, displayName, avatarId, token, spea
 
         {/* Name — dimmed when silenced, role colour otherwise */}
         <span
-            className={`flex-1 text-[13px] font-medium truncate transition-colors ${silenced ? 'text-white/40' : ''}`}
-            style={!silenced && roleColor ? { color: roleColor } : !silenced ? { color: 'rgb(var(--cl-bright-rgb) / 0.8)' } : undefined}
+            className={`${isBot ? 'min-w-0' : 'flex-1'} text-[13px] font-medium truncate transition-colors ${silenced ? 'text-white/40' : ''} ${ns?.className ?? ''}`}
+            style={ns ? ns.style : !silenced && roleColor ? { color: roleColor } : !silenced ? { color: 'rgb(var(--cl-bright-rgb) / 0.8)' } : undefined}
         >
             {displayName}
         </span>
+        {isBot && <><AppTag kind="app" /><span className="flex-1" /></>}
         <AnnotationGrantBadge identity={userId} size={12} />
 
         {/* All status badges — horizontal row on the right of the name.
@@ -475,21 +500,26 @@ export interface ParticipantTileShellProps {
     compact: boolean;
     cornerChrome?: boolean;
     roleColor?: string;
+    roleSecondary?: string;
     speaking: boolean;
     dimmed: boolean;
     onClick?: (e: React.MouseEvent) => void;
     onContextMenu?: (e: React.MouseEvent) => void;
     buttonRef?: React.Ref<HTMLButtonElement>;
     /** Badges in the avatar's bottom-right stack. */
+    /** A voice bot: the BOT tag beside the name. */
+    isBot?: boolean;
     badges?: React.ReactNode;
     /** Portaled extras (the popover). */
     children?: React.ReactNode;
 }
 
 /** Tile mode (compact / normal / large; corner chrome for fullscreen cells). */
-export const ParticipantTileShell = ({ userId, displayName, avatarId, token, sizeMode, compact, cornerChrome = false, roleColor, speaking, dimmed, onClick, onContextMenu, buttonRef, badges, children }: ParticipantTileShellProps) => {
+export const ParticipantTileShell = ({ userId, displayName, avatarId, token, sizeMode, compact, cornerChrome = false, roleColor, roleSecondary, speaking, dimmed, onClick, onContextMenu, buttonRef, isBot, badges, children }: ParticipantTileShellProps) => {
     const { effectiveCompact, effectiveLarge, size, nameTrunc, nameSize } = tileMetrics(sizeMode, compact);
     const { ring_color } = useCallPersonalization(userId);
+    const theme = useTheme();
+    const ns = roleColor && roleSecondary ? roleNameStyle(roleColor, roleSecondary, '#d1d5db', theme) : null;
 
     // ── Corner chrome (fullscreen grid / people cells only) ──────────────────
     //
@@ -518,9 +548,10 @@ export const ParticipantTileShell = ({ userId, displayName, avatarId, token, siz
     const nameCorner = tileChromeSlots(true).name;
     const nameRow = (
         <>
-            <span className={`truncate min-w-0 ${cornerChrome ? 'max-w-full' : nameTrunc}`} style={{ color: roleColor ?? '#d1d5db' }}>
+            <span className={`truncate min-w-0 ${cornerChrome ? 'max-w-full' : nameTrunc} ${ns?.className ?? ''}`} style={ns ? ns.style : { color: roleColor ?? '#d1d5db' }}>
                 {displayName}
             </span>
+            {isBot && <AppTag kind="app" />}
             <AnnotationGrantBadge identity={userId} size={effectiveCompact ? 9 : 11} />
         </>
     );
@@ -536,13 +567,14 @@ export const ParticipantTileShell = ({ userId, displayName, avatarId, token, siz
             <div className="relative">
                 {/* Plain button (not ClButton): ClButton's icon variant pins its inner
                     .cap to a fixed 46px circle, which left the avatar floating in the
-                    middle of larger tiles. A bare button lets the avatar fill edge-to-edge. */}
+                    middle of larger tiles. A bare button lets the avatar fill edge-to-edge.
+                    No transition on the speaking change (call CPU, 2026-12-12): see speakingShadow. */}
                 <button
                     type="button"
                     ref={buttonRef}
                     onClick={onClick}
                     onContextMenu={onContextMenu}
-                    className={`${size} p-0 border-none rounded-full overflow-hidden bg-cl-surface cursor-pointer transition-[transform,box-shadow] duration-150
+                    className={`${size} p-0 border-none rounded-full overflow-hidden bg-cl-surface cursor-pointer
                         ${speaking
                             ? 'scale-105'
                             : 'ring-1 ring-pure-white/10 hover:ring-pure-white/30'}`}

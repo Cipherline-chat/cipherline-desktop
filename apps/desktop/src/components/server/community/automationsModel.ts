@@ -5,7 +5,7 @@
  * The server never reads message content; everything here is metadata (joins, roles, warns, reports).
  */
 import {
-    Permissions, automationTriggers, flattenActions, hasPermission, roleIsDangerousForAutomation,
+    Permissions, automationTriggers, flattenActions, hasPermission, roleIsDangerousForAutomation, staffPowersOf, type StaffPower,
     type AnyAutomationDoc, type AutomationAction, type AutomationTrigger,
 } from '@cipherline/shared';
 import { formatDateTime } from '../../../utils/a11y/timeFormat';
@@ -53,6 +53,25 @@ export function channelsOfKind<C extends ChannelLite>(channels: readonly C[], ki
 export const roleIsDangerous = (r: RoleLite): boolean => {
     try { return roleIsDangerousForAutomation(BigInt(r.permissions)); } catch { return true; }
 };
+const STAFF_POWER_TEXT: Record<StaffPower, () => string> = {
+    manage_messages: () => i18n.t('delete and pin other people’s messages'),
+    mute_members: () => i18n.t('time members out'),
+    moderate_call_media: () => i18n.t('mute people in calls'),
+    manage_call_members: () => i18n.t('move or disconnect people in calls'),
+    manage_nicknames: () => i18n.t('change other people’s nicknames'),
+    view_audit_log: () => i18n.t('read the audit log'),
+    mention_everyone: () => i18n.t('mention @everyone'),
+    manage_emojis: () => i18n.t('manage the server’s emoji'),
+    view_mod_inbox: () => i18n.t('read the moderators’ inbox'),
+};
+/** What a role lets its holder do to OTHER members, in words ("delete and pin other people’s messages, time members out"); null for an ordinary role. */
+export function staffPowersText(r: RoleLite): string | null {
+    let bits: bigint;
+    try { bits = BigInt(r.permissions); } catch { return null; }
+    const p = staffPowersOf(bits);
+    return p.length ? p.map(k => STAFF_POWER_TEXT[k]()).join(', ') : null;
+}
+
 /** Roles an automation or the welcome row may hand out: not @everyone, never a powerful one. The API re-checks and refuses the rest. */
 export const grantableRoles = (roles: readonly RoleLite[]): RoleLite[] =>
     roles.filter(r => !r.is_everyone && !roleIsDangerous(r)).sort((a, b) => b.position - a.position);
@@ -99,7 +118,22 @@ export const pausedWhy = (reason: string | null, viewOnly = false): string | nul
 
 // ── Plain-language summaries ────────────────────────────────────────────────────────────────────────
 
-export interface Names { role: (id: string) => string; channel: (id: string) => string }
+export interface Names { role: (id: string) => string; channel: (id: string) => string; /** An app on this server, by install. */ app?: (installId: string) => string }
+
+/** What an app trigger reads as ("a “signup” form in #apply is approved"). The box is the name the app gave that form. */
+export function appTriggerWords(t: Extract<AutomationTrigger, { kind: `app_${string}` }>, n: Names): string {
+    const app = n.app?.(t.install_id) ?? i18n.t('an app');
+    switch (t.kind) {
+        case 'app_submission': return i18n.t('someone sends the “{box}” form in {app}', { box: t.box, app });
+        case 'app_submission_approved': return i18n.t('a “{box}” form in {app} is approved', { box: t.box, app });
+        case 'app_submission_rejected': return i18n.t('a “{box}” form in {app} is rejected', { box: t.box, app });
+        // `door` is one of several checks of the app; only the app knows its name, so this says "one of".
+        case 'app_verification_passed': return t.door ? i18n.t('someone passes one of the checks in {app}', { app }) : i18n.t('someone passes the check in {app}', { app });
+        default: return t.why === 'timeout' ? i18n.t('someone does not finish the check in {app} in time', { app })
+            : t.why === 'lost' ? i18n.t('someone\'s check in {app} runs out', { app })
+            : i18n.t('someone fails the check in {app}', { app });
+    }
+}
 export const namesFrom = (roles: readonly RoleLite[], channels: readonly ChannelLite[]): Names => {
     const r = new Map(roles.map(x => [x.role_id.toLowerCase(), x.name]));
     const c = new Map(channels.map(x => [x.channel_id.toLowerCase(), x.name]));
@@ -138,6 +172,8 @@ export function triggerWords(t: AutomationTrigger, n: Names): string {
         case 'schedule': { const w = cronPhrase(t.cron ?? '', t.tz ?? 'UTC', { viewer: viewerZone() }); return w.startsWith('on the schedule') ? `On a schedule (${t.cron}, ${t.tz})` : w.charAt(0).toUpperCase() + w.slice(1); }
         case 'report_filed': return t.category ? `When a ${t.category} report is filed` : 'When a report is filed';
         case 'activity_threshold': return `When someone reaches ${t.at} ${unitWord(t.metric === 'messages' ? 'messages' : t.metric === 'voice_hours' ? 'voice hours' : 'active days', t.at)}`;
+        case 'app_submission': case 'app_submission_approved': case 'app_submission_rejected': case 'app_verification_passed': case 'app_verification_failed':
+            return i18n.t('When {what}', { what: appTriggerWords(t, n) });
         default: return i18n.t('When something happens');
     }
 }
@@ -150,6 +186,7 @@ export function actionWords(a: AutomationAction, n: Names): string {
         case 'remove_role': return `${wait}take away ${n.role(a.role_id)}`;
         case 'send_notice': return `${wait}send a notice`;
         case 'post_scheduled_message': return `${wait}post a saved message`;
+        case 'send_email': return `${wait}${a.to === 'team' ? i18n.t('email the team') : i18n.t('email them')}`;
         case 'timeout': return `${wait}time out for ${secs(a.seconds)}`;
         case 'kick': return `${wait}kick`;
         case 'ban': return `${wait}ban${a.duration_s ? ` for ${secs(a.duration_s)}` : ''}`;
@@ -248,6 +285,22 @@ const RUN_ERROR_WORD: Record<string, string> = {
     get PROTECTED_ROLE() { return i18n.t('The member is protected from automatic actions.'); },
     get MEMBER_GONE() { return i18n.t('The member had already left.'); },
     get ALREADY() { return i18n.t('It had already been done.'); },
+    get APP_TRIGGER_CAP() { return i18n.t('This person set it off too many times in an hour, so the rest were held back.'); },
+    get SELF_REVIEW() { return i18n.t('Nobody gets a role for approving their own form.'); },
+    get REVIEWER_LACKS_PERMISSION() { return i18n.t('The person who reviewed it may not do this by hand, so nothing was done.'); },
+    get RATE_WAIT() { return i18n.t('Waiting for its turn: the server is doing a lot at once. It will run shortly.'); },
+    get TARGET_NOT_MEMBER() { return i18n.t('The member had already left.'); },
+    get EMAIL_OFF() { return i18n.t('Automation email is not switched on yet.'); },
+    get EMAIL_NOTE() { return i18n.t('The note is not allowed in an email. Edit it.'); },
+    get EMAIL_SERVER_NAME() { return i18n.t('A server whose name looks like a link or like an official account cannot send email.'); },
+    get EMAIL_REPORTED() { return i18n.t('Email from this server is stopped because recipients reported it.'); },
+    get EMAIL_NOT_ALLOWED() { return i18n.t('This app is not allowed to send email.'); },
+    get EMAIL_NOT_OPTED_IN() { return i18n.t('No email: they did not ask for it in this app.'); },
+    get EMAIL_UNCONFIRMED() { return i18n.t('No email: their address is not confirmed.'); },
+    get EMAIL_STOPPED() { return i18n.t('No email: that address asked to stop.'); },
+    get EMAIL_CAP() { return i18n.t('No email: the sending limit was reached.'); },
+    get EMAIL_ALREADY_SENT() { return i18n.t('That email had already been queued.'); },
+    get EMAIL_NO_RECIPIENT() { return i18n.t('Nobody to email: add yourself or a confirmed address.'); },
 };
 /** The words for a run-log code this app knows, or null for a code it has never seen. */
 export const knownRunErrorWords = (code: string | null): string | null => (code ? (RUN_ERROR_WORD[code] ?? CODE_WORD[code] ?? null) : null);
@@ -255,7 +308,7 @@ export const runErrorWords = (code: string | null): string | null => (code ? (kn
 
 const ACTION_WORD: Record<string, string> = {
     get add_role() { return i18n.t('give a role'); }, get remove_role() { return i18n.t('take a role away'); }, get send_notice() { return i18n.t('send a notice'); }, get post_scheduled_message() { return i18n.t('post a saved message'); }, get timeout() { return i18n.t('time out'); },
-    kick: 'kick', ban: 'ban', get alert_mods() { return i18n.t('tell the mods'); }, get lock_channel() { return i18n.t('lock a channel'); }, get unlock_channel() { return i18n.t('unlock a channel'); }, get slowmode() { return i18n.t('set slowmode'); },
+    get send_email() { return i18n.t('send an email'); }, kick: 'kick', ban: 'ban', get alert_mods() { return i18n.t('tell the mods'); }, get lock_channel() { return i18n.t('lock a channel'); }, get unlock_channel() { return i18n.t('unlock a channel'); }, get slowmode() { return i18n.t('set slowmode'); },
 };
 export const runActionWord = (a: string): string => ACTION_WORD[a] ?? a.replace(/_/g, ' ');
 
@@ -263,6 +316,8 @@ const RUN_TRIGGER_WORD: Record<string, string> = {
     get member_joined() { return i18n.t('after someone joined'); }, get member_verified() { return i18n.t('after someone passed the join checks'); }, get rules_accepted() { return i18n.t('after someone accepted the rules'); },
     get role_added() { return i18n.t('after someone got a role'); }, get role_removed() { return i18n.t('after someone lost a role'); }, get warn_count_reached() { return i18n.t('after warnings added up'); }, get voice_joined() { return i18n.t('after someone joined voice'); },
     get call_started() { return i18n.t('after a call started'); }, get schedule() { return i18n.t('on its schedule'); }, get report_filed() { return i18n.t('after a report was filed'); }, get activity_threshold() { return i18n.t('after someone reached an activity level'); },
+    get app_submission() { return i18n.t('after a form was sent'); }, get app_submission_approved() { return i18n.t('after a form was approved'); }, get app_submission_rejected() { return i18n.t('after a form was rejected'); },
+    get app_verification_passed() { return i18n.t('after someone passed an app\'s check'); }, get app_verification_failed() { return i18n.t('after someone failed an app\'s check'); },
 };
 /** Which trigger started a run, in words ("after someone joined"); null for anything else, so a raw kind or "multi" is never shown. */
 export const runTriggerWords = (kind: string | null | undefined): string | null => (kind ? RUN_TRIGGER_WORD[kind] ?? null : null);
@@ -348,6 +403,18 @@ const CODE_WORD: Record<string, string> = {
     get TRY_USER_NOT_MEMBER() { return i18n.t('That person is not a member of this server any more. Pick someone else.'); },
     get TRY_AT() { return i18n.t('Pick a date and time, or leave it empty for now.'); },
     get SCHEMA() { return i18n.t('This server does not understand several triggers or If steps yet. Keep it to one trigger and no If, or save again after the server is updated.'); },
+    get APP_NOT_FOUND() { return i18n.t('That app is not on this server any more.'); },
+    get APP_NOT_ALLOWED() { return i18n.t('That app was not allowed to start automations.'); },
+    get APP_NO_EMAIL() { return i18n.t('That app was not allowed to send email.'); },
+    get APP_EMAIL_OFF() { return i18n.t('Saved. Email is not switched on yet, so no email will go out until it is.'); },
+    get EMAIL_SERVER_NAME() { return i18n.t('Saved. This server\'s name looks like a link or an official account, so no email will go out under it.'); },
+    get EMAIL_APP_ONLY() { return i18n.t('Email can only be sent when something happens in an app.'); },
+    get EMAIL_MEMBER_NOT_YOU() { return i18n.t('You can only add yourself. Other managers add themselves.'); },
+    get EMAIL_MEMBER_GONE() { return i18n.t('Someone on the email list is not a manager here any more. Remove them.'); },
+    get EMAIL_ADDRESS_NOT_FOUND() { return i18n.t('An address on the list was removed. Pick the addresses again.'); },
+    get EMAIL_NOBODY() { return i18n.t('Add yourself or a confirmed address to email.'); },
+    get BOX() { return i18n.t('This needs the name of one of the app\'s forms.'); },
+    get INSTALL_ID() { return i18n.t('This needs an app on this server.'); },
     get ACTIVITY_COUNTING_OFF() { return i18n.t('Activity counting is off, so this will not run until you turn it on.'); },
     get NO_MOD_LOG_CHANNEL() { return i18n.t('Create or choose a mod-log channel first.'); },
 };

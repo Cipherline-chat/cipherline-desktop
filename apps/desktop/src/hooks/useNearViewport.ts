@@ -1,4 +1,5 @@
 import { useEffect, useState, type RefObject } from 'react';
+import { whenNearViewport } from '../utils/nearViewport';
 
 /**
  * True once `ref`'s element has come within `margin` of the viewport, and
@@ -15,11 +16,8 @@ export function useNearViewport(ref: RefObject<Element | null>, margin = '600px'
         if (near) return;
         const el = ref.current;
         if (!el || typeof IntersectionObserver === 'undefined') { setNear(true); return; }
-        const io = new IntersectionObserver((entries) => {
-            if (entries.some(e => e.isIntersecting)) { setNear(true); io.disconnect(); }
-        }, { rootMargin: `${margin} 0px` });
-        io.observe(el);
-        return () => io.disconnect();
+        // One observer shared by every card waiting (utils/nearViewport), not one each.
+        return whenNearViewport(el, `${margin} 0px`, () => setNear(true));
     }, [ref, margin, near]);
     return near;
 }

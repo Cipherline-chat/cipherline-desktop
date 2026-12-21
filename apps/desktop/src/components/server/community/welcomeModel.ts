@@ -49,7 +49,7 @@ export function welcomeSummary(w: WelcomeSettings, n: Names): string {
     if (!w.enabled) return t('Off. New members just arrive.');
     const bits: string[] = [];
     if (w.role_ids.length) bits.push(t('Everyone gets {list} {MOMENT_WORD}.', { list: list(w.role_ids.map(n.role)), MOMENT_WORD: MOMENT_WORD[w.on] }));
-    else bits.push(`Runs ${MOMENT_WORD[w.on]}.`);
+    else bits.push(t('Runs {MOMENT_WORD}.', { MOMENT_WORD: MOMENT_WORD[w.on] }));
     if (w.channel_id) bits.push(t('A join line goes in {channel}, and the new member gets your message.', { channel: hashName(n.channel(w.channel_id)) }));
     return bits.join(' ');
 }
@@ -158,4 +158,18 @@ export function mapSettingsError(e: unknown, fallback = 'That did not save. Chec
         return { kind: 'invalid', code: f.code ?? 'INVALID_SETTINGS', message: (f.code && SETTINGS_WORD[f.code]) || f.message || t('The server did not accept that setting.') };
     }
     return base;
+}
+
+/**
+ * The welcome editor's draft after the server answered a save (server settings audit 2026-12-19): take the new saved value, except for
+ * a field the person changed in the draft and has not saved (it differs from the PREVIOUS saved value). Flipping the card's switch
+ * with the editor open used to wipe the moment, starting roles and card channel they had just picked.
+ */
+export function mergeWelcomeDraft(prevSaved: WelcomeSettings, nextSaved: WelcomeSettings, draft: WelcomeSettings): WelcomeSettings {
+    const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+    const out: Record<string, unknown> = { ...nextSaved };
+    for (const k of Object.keys(draft) as Array<keyof WelcomeSettings>) {
+        if (!same(draft[k], prevSaved[k])) out[k] = draft[k];
+    }
+    return out as unknown as WelcomeSettings;
 }

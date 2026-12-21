@@ -1,4 +1,6 @@
 import { useSpeakerPromotion } from '../hooks/useSpeakerPromotion';
+import { useServerRoster } from '../hooks/useServerRoster';
+import { buildMemberRoleSecondary } from '../utils/roleStyle';
 import { ListeningOnlyPill } from './modstate/ListeningOnly';
 import { useListeningOnlyUntil } from '../hooks/useListeningOnlyUntil';
 import { useEchoDetection } from '../hooks/useEchoDetection';
@@ -13,8 +15,10 @@ import { presenceExitContext, CALL_EASE_ENTER, CALL_EASE_EXIT, CALL_EASE_GLIDE, 
 import { callPresenceTracker, presenceNow } from '../utils/callPresenceLifecycle';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 import { useLocalParticipant, useRoomContext } from '@livekit/components-react';
-import { useCallParticipants } from '../hooks/useCallParticipants';
-import { isShareAudioHelperIdentity, realRemoteCount } from '../utils/shareAudioHelper';
+import { useCallRoster } from '../hooks/useCallParticipants';
+import { isAuxCallIdentity, realRemoteCount } from '../utils/shareAudioHelper';
+import { BotVoiceStrip } from './call/BotVoice';
+import { useMiniappCallSound } from '../miniapps/callsound';
 import { selfCallIntent, deriveSelfIntent } from '../utils/selfCallIntent';
 import { setLocalServerDeafened } from '../utils/localServerDeafen';
 import { Track, RoomEvent, ParticipantEvent, TrackEvent, RemoteParticipant, RemoteTrackPublication, LocalAudioTrack, LocalVideoTrack, ConnectionState } from 'livekit-client';
@@ -35,6 +39,7 @@ import {
     asScreenShareCodec,
     buildScreenSharePublishOptions,
     decideScreenShareCodec,
+    crashStruckShareDecision,
     probeHardwareEncoders,
     retuneScreenShareInPlace,
     captureFrameRateFor,
@@ -49,7 +54,10 @@ import {
     type SenderCreatedSource,
     type ScreenShareCodec,
 } from '../utils/screenShare';
-import { clampShareFps, maxShareFps, shareHasLowerLayer, noteShareEncoder } from '../utils/screenShare';
+import { clampShareFpsFor, maxShareFpsFor, shareHasLowerLayer, noteShareEncoder } from '../utils/screenShare';
+import { noteShareEncoderForGpuLoss } from '../utils/gpuRecovery';
+import { rendererCrashStruck } from '../utils/rendererCrashStrike';
+import { refreshHevcKillSwitch, startHevcKillSwitchPoll } from '../utils/hevcKillSwitch';
 import {
     EncoderOverloadWatch, suggestSetting, suggestionInputs, resolveOption, shortOption, sizeChange, overloadEventDetail, overloadNoteDetail, settingKey,
     type OverloadVerdict,
@@ -75,8 +83,9 @@ import { markPickerRequested, prefetchDesktopSources } from '../utils/desktopSou
 import { CameraLayeringPolicy, initialLayering, type CameraCodec } from '../utils/cameraQuality';
 import {
     HEVC_ATTR, HevcPolicy, formatDecodeCaps, hevcCapableCount, hevcSwitchReason, liveShareWantsHevc, remoteCapsAtTick, roomHevcState, shareWantsHevc, probeHevcDecode, probeHevcEncode,
-    hasHevcFailed, markHevcFailed, hasHevcGpuLost, parseDecodeCaps, type HevcMode,
+    hasHevcFailed, markHevcFailed, hasHevcGpuLost, hasHevcRemotePaused, hasHevcCrashStruck, parseDecodeCaps, type HevcMode,
 } from '../utils/hevcNegotiation';
+import { registerChromiumToNative, registerNativeShareRecovery, nativeStandInPrefersHigh, recoverNativeShareStarved, nativeShareHeldOff } from '../utils/nativeShareRecovery';
 import { swapShareCodec, type ShareParticipantLike } from '../utils/shareRepublish';
 import { CAPTURE_RETRY_DELAYS_MS } from '../utils/shareCaptureRetry';
 import {
@@ -84,21 +93,24 @@ import {
     parseWindowGeometry, regionMoved, captureEndedError, MONITOR_CROP_NOTICE, CROP_FOLLOW_INTERVAL_MS,
     type MonitorCropPlan, type WindowGeometry,
 } from '../utils/windowShareFallback';
-import { noteUserCameraAction, noteDeliberateShareChange } from '../utils/mediaSelfStop';
+import { noteUserCameraAction, noteDeliberateShareChange, registerShareRestarter } from '../utils/mediaSelfStop';
 import { shareAudioUnavailableReason, windowAudioUnresolvedNotice } from '../utils/sharePlatformSupport';
 import { shareAudioEventDetail, type ShareAudioInput } from '../utils/shareAudioEvent';
 import { installShareLowLayerControl, type ShareTrackLike } from '../utils/shareLowLayer';
-import { ShareBackgroundProbe, subscribeWindowBackground, isWindowBackground } from '../utils/shareBackgroundProbe';
+import { ShareBackgroundProbe, subscribeWindowBackground, isWindowBackground, readShareFpsSnapshot, ratesBetween, type ShareFpsSnapshot } from '../utils/shareBackgroundProbe';
+import { SHARE_IDLE_ATTR, planWindowStarve, windowStarveEventDetails, WINDOW_STARVE_SHARER_TEXT, WINDOW_STARVE_ACTION_LABEL } from '../utils/windowShareStarve';
 import { chooseQuickShareSource, pickGameWindow } from '../utils/quickShareTarget';
 import { mintCaptureGrant, continueCaptureGrant, grantTokenFor, type CaptureGrant, type PendingShare } from '../utils/captureGrant';
 import { createCropPipeline, supportsCropPipeline, type CropPipeline } from '../utils/shareCrop';
 import { startHdrSharePipeline, parseHdrProbe, fitOutputSize, type HdrSharePipeline } from '../utils/hdrSharePipeline';
 import { startNativeSharePipeline, startFailureLatchesNative, type NativeSharePipeline } from '../utils/nativeSharePipeline';
+import { ladderNoticeText } from '../utils/nativeShareLadder';
 import { overlayFactsFromPortal } from '../utils/screenChoiceMemory';
 import { decideShareBackend } from '../utils/nativeShareSelect';
 import { mergeFpsCeiling, chromiumPathFpsCap, capFrameRate } from '../utils/linuxShareDefaults';
 import { nativeShareLikely } from '../utils/linuxShareCaps';
-import { getNativeShareEnabled, getNativeShareRestoreToken, setNativeShareRestoreToken, nativeRestoreTokenFor } from '../utils/nativeSharePrefs';
+import { nativeShareBitrate } from '../utils/nativeShareAutoBitrate';
+import { nextNativeShareProven, nextNativeShareExplicitlyOff, primeNextNativeShareDefault, getNativeShareEnabled, getNextNativeShareEnabled, getNativeShareRestoreToken, setNativeShareRestoreToken, nativeRestoreTokenFor } from '../utils/nativeSharePrefs';
 import { e2eeWorkerOf } from '../utils/e2eeSenderCodec';
 import { setNativeShareLive } from '../utils/nativeShareLive';
 import { sliceRect, cropRectFor, layoutChoices, aspectOf, isUltrawide, type CropLayout, type RegionLayout, type ShareLayout } from '../utils/shareLayout';
@@ -127,7 +139,7 @@ import {
 } from '../utils/shareHealth';
 import { ShareCodecDriftWatch, CodecDriftWatch, codecDriftNotice, DRIFT_REPUBLISH_COOLDOWN_MS, driftRepublishAllowed, sentEncoderKey } from '../utils/shareCodecDrift';
 import {
-    SOFTWARE_HOLD_PX_RATE, planSoftwareHold, isHardwareShareCodec, causeForHevcSwitch, softwareHoldNotice,
+    softwareHoldBudget, planSoftwareHold, isHardwareShareCodec, causeForHevcSwitch, softwareHoldNotice,
     shareQualityEvent, logShareQuality, type ShareFallbackCause,
 } from '../utils/shareQualityPlan';
 import { noteLinuxHwEncodeFailure } from '../utils/linuxHwEncode';
@@ -141,8 +153,11 @@ import { parseMainDiagnostics, parseCaptureTiming, setScreenShareSession, update
 import { resolveShareRef, claimShareOnce } from '../utils/shareRef';
 import { shouldAutoFocusWatchedShare } from '../utils/shareAutoFocus';
 import { CaptureBoundWatch, captureBoundNotice, shareKindOf } from '../utils/shareCaptureBound';
-import { capKbpsFromEncodings } from '../utils/shareNetStats';
-import { installShareStartBitrate, type StartBitrateParticipant } from '../utils/shareStartBitrate';
+import { getInputIdleMs } from '../utils/inputRecency';
+import { capKbpsFromEncodings, readShareNetSnapshot } from '../utils/shareNetStats';
+import { ShareCeilingGovernor, applyShareCeiling } from '../utils/shareCeilingGovernor';
+import { ShareCollapseWatch } from '../utils/shareCollapseWatch';
+import { installShareStartBitrate, rearmShareFloor, readUplinkHintKbps, recordUplinkSample, shareStartKbps, type StartBitrateParticipant } from '../utils/shareStartBitrate';
 import { ShareStartTracker, describeShareStartError, type ShareStartOutcome } from '../utils/screenShareStartState';
 
 /** The subset of RTCOutboundRtpStreamStats used for screenshare frame-rate
@@ -246,7 +261,6 @@ import { attachFocusedHoldKey, firstTimeThisCall } from '../utils/holdKeyListene
 import { canPublishMicrophone } from '../utils/livekitPublishGrants';
 import { serverMuteGateFor, metadataServerMuted, type ServerMuteContext, type ServerMuteMic } from '../utils/serverMuteGate';
 import { ServerMutedNotice } from './call/ServerMutedNotice';
-import { CallPingCorner } from './call/PingReadout';
 import { useScreenShareAudioSubscriptions } from '../hooks/useScreenShareAudioSubscriptions';
 import { unencryptedDisplayNames } from '../utils/remoteE2EEWatch';
 import * as i18n from '../i18n';
@@ -323,6 +337,8 @@ interface SidebarConferenceProps {
      *  to display names here (the identity is a user id and means nothing to a
      *  human). Empty/undefined is the normal case. See utils/remoteE2EEWatch.ts. */
     unencryptedIdentities?: string[];
+    /** Remote participants whose frames are labelled GCM but fail to decrypt here: NOT plaintext, worded "can't read". */
+    undecryptableIdentities?: string[];
     /** Instant join: mute / deafen pressed on the joining controls before the
      *  room connected (Dashboard's JoiningControlBar). Read once, at mount —
      *  CallPane only mounts this component after the room connects and
@@ -443,9 +459,11 @@ function cameraGpuVendors(): Promise<readonly { vendor: string }[] | null> {
     return Promise.race([ask, new Promise<null>(res => setTimeout(() => res(null), 750))]);
 }
 
+const EMPTY_ROLE_SECONDARY: Record<string, string> = {};
+
 export const SidebarConference = ({
     token, onLeave, onInactivityWarning, localAvatarUrl, activeChatAvatarUrl, activeChatUserId, activeChatTitle, sessionId, isGroup, noRinging, isHuddle, onFocusedStreamChange, voice, memberRoleColors,
-    memberAvatarMap, canServerMute, onServerMuteTrack, channelPermissions, callServerId, encryptionIndicatorMode, unencryptedIdentities,
+    memberAvatarMap, canServerMute, onServerMuteTrack, channelPermissions, callServerId, encryptionIndicatorMode, unencryptedIdentities, undecryptableIdentities,
     initialMuted, initialDeafened, instantEnter,
 }: SidebarConferenceProps) => {
     // ── In-call permission flags (P13) ──────────────────────────────────────
@@ -456,6 +474,12 @@ export const SidebarConference = ({
     // a DM/group call or per-channel perms haven't loaded yet; LiveKit is the
     // safety net.
     const listeningOnlyUntil = useListeningOnlyUntil(callServerId);
+    // Gradient role colours: end colour per participant, from the call server's roster.
+    const callRoster = useServerRoster(callServerId);
+    const memberRoleSecondary = React.useMemo(
+        () => (callRoster ? buildMemberRoleSecondary(callRoster.members, callRoster.roles) : EMPTY_ROLE_SECONDARY),
+        [callRoster],
+    );
     const canSpeak       = channelPermissions === undefined
                            || !!(channelPermissions & Permissions.SPEAK);
     const canVideo       = channelPermissions === undefined
@@ -473,7 +497,7 @@ export const SidebarConference = ({
     // ────────────────────────────────────────────────────────────────────────
     // Roster/track events only — see utils/callRosterEvents.ts (the default
     // re-rendered this whole tree on every active-speaker update).
-    const participants = useCallParticipants(ROSTER_ONLY);
+    const participants = useCallRoster(ROSTER_ONLY);
     const { localParticipant } = useLocalParticipant();
     const room = useRoomContext();
     // ── Join / leave animation lifecycle (components/call/presenceMotion) ───
@@ -1300,22 +1324,24 @@ export const SidebarConference = ({
     // orders overflow by the SAME rules (utils/overflowPriority.ts).
     const { promotedIds, speakOrder } = useSpeakerPromotion(participants);
 
+    // Voice bots are cards in the roster but never people: they do not end "ringing" or count as company.
+    const peopleCount = participants.filter(p => !isAuxCallIdentity(p.identity)).length;
     const [hasConnectedOnce, setHasConnectedOnce] = React.useState(false);
     const [forceActive, setForceActive] = React.useState(false);
 
     React.useEffect(() => {
-        if (participants.length > 1) {
+        if (peopleCount > 1) {
             setHasConnectedOnce(true);
             setForceActive(false);
         }
-    }, [participants.length]);
+    }, [peopleCount]);
 
     React.useEffect(() => {
         const timeout = setTimeout(() => setForceActive(true), 15000);
         return () => clearTimeout(timeout);
     }, []);
 
-    const isRinging = !noRinging && participants.length <= 1 && !forceActive && !hasConnectedOnce;
+    const isRinging = !noRinging && peopleCount <= 1 && !forceActive && !hasConnectedOnce;
 
     // Deafen + server-moderation state derived from the local participant's own
     // LiveKit metadata. The server writes these flags when a moderator fires the
@@ -1404,6 +1430,8 @@ export const SidebarConference = ({
     // deafen icon and the tray.
     const isLocalDeafened = localDeafened || baseLocalDeafened;
     const isDeafenedForUi = isLocalDeafened || baseServerDeafened;
+    // Apps: soundboard sounds on their own track, each listener's soundboard volume (miniapps/callsound).
+    useMiniappCallSound({ canSpeak, serverMuted: localServerMutedAudio, listeningOnly: listeningOnlyUntil !== null, deafened: isDeafenedForUi });
 
     // Echo detection (only while echo cancellation is off): if the mic is carrying a delayed copy of
     // what we play, offer to turn echo cancellation on. localIsMuted covers push-to-talk with the key
@@ -1725,6 +1753,7 @@ export const SidebarConference = ({
     const localScreenShare = localParticipant?.isScreenShareEnabled ? localParticipant : null;
 
     const remoteParticipants = participants.filter(p => p.identity !== localParticipant?.identity) as RemoteParticipant[];
+    const remotePeopleCount = remoteParticipants.filter(p => !isAuxCallIdentity(p.identity)).length;
 
     // Identities -> display names for the unencrypted-participant warning.
     // `p.name || 'Unknown'` is the same fallback ParticipantCard uses (the
@@ -1733,6 +1762,12 @@ export const SidebarConference = ({
     // bare user id they have almost certainly left, and a stale id in a
     // security warning is worse than a slightly shorter list.
     const unencryptedKey = (unencryptedIdentities ?? []).join(',');
+    const undecryptableKey = (undecryptableIdentities ?? []).join(',');
+    const undecryptableNames = React.useMemo(() => {
+        if ((undecryptableIdentities ?? []).length === 0) return [] as string[];
+        return unencryptedDisplayNames(undecryptableIdentities ?? [], participants);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [undecryptableKey, participants]);
     const unencryptedNames = React.useMemo(() => {
         if ((unencryptedIdentities ?? []).length === 0) return [] as string[];
         return unencryptedDisplayNames(unencryptedIdentities ?? [], participants);
@@ -1912,6 +1947,10 @@ export const SidebarConference = ({
     // own size source, no capture reuse) applies to it unchanged. `nativeFailedRef` = fell back once this session: don't try again.
     const nativePipeRef = React.useRef<NativeSharePipeline | null>(null);
     const nativeFailedRef = React.useRef(false);
+    /** The last notice code the host's encoder ladder sent for the current share (shown again by the fallback if it ends the share). */
+    const nativeLadderNoticeRef = React.useRef<string | null>(null);
+    /** A Next (Windows) native start reached the host's consent check: the grant's video half is spent, the normal path needs a fresh one. */
+    const nativeGrantSpentRef = React.useRef(false);
     // A window shared as its monitor cropped to it (windowShareFallback.ts): the crop follows the
     // window while it moves on that monitor. Stopped with the crop pipeline.
     const windowCropFollowRef = React.useRef<ReturnType<typeof setInterval> | null>(null);
@@ -1966,6 +2005,12 @@ export const SidebarConference = ({
         nativePipeRef.current = null;
         setNativeShareLive(null);
     };
+
+    // Leaving the call unmounts this panel: a pipeline that captures and encodes on its own (crop, HDR, native) must stop with it,
+    // or its capture and encoder keep running with nobody publishing them.
+    const stopCropPipelineRef = React.useRef(stopCropPipeline);
+    React.useEffect(() => { stopCropPipelineRef.current = stopCropPipeline; });
+    React.useEffect(() => () => { try { stopCropPipelineRef.current(); } catch { /* already stopped */ } }, []);
 
     // Desktop annotation overlay (docs/video-annotation-design.md, Phase 5) —
     // for the whole life of the local share. It used to live in the self-view
@@ -2081,6 +2126,11 @@ export const SidebarConference = ({
         return installShareStartBitrate(
             localParticipant as unknown as StartBitrateParticipant,
             () => shareMaxBitrateRef.current,
+            undefined,
+            undefined,
+            // What this connection carried recently (recorded from share_net below): a fast link starts the share
+            // near its ceiling instead of climbing from half of it at ~7 %/s.
+            () => readUplinkHintKbps(k => secureLocalStore.getItem(k), Date.now()),
         );
     }, [localParticipant]);
 
@@ -2153,6 +2203,8 @@ export const SidebarConference = ({
         const lp = room.localParticipant;
         let cancelled = false;
         void probeHevcEncode().then(v => { hevcEncodeRef.current = v; });
+        // The admin's H.265 encode kill switch: read now and every minute while in a call (and at each share start).
+        const stopKillSwitchPoll = startHevcKillSwitchPoll();
         // Advertise what WE can decode (codec capability only). Never H.265
         // after a GPU process restart this session (hevcNegotiation
         // markHevcGpuLost — no software HEVC to fall back on); utils/
@@ -2171,7 +2223,7 @@ export const SidebarConference = ({
         const iv = setInterval(() => {
             if (busy) return;
             const now = performance.now();
-            const remotes = remoteCapsAtTick(firstSeen, [...room.remoteParticipants.values()].filter(p => !isShareAudioHelperIdentity(p.identity)).map(p => ({
+            const remotes = remoteCapsAtTick(firstSeen, [...room.remoteParticipants.values()].filter(p => !isAuxCallIdentity(p.identity)).map(p => ({
                 sessionKey: p.sid || p.identity,
                 attr: p.attributes?.[HEVC_ATTR],
             })), now);
@@ -2179,13 +2231,14 @@ export const SidebarConference = ({
             // What WE advertise (read back from our own attribute, so a
             // post-GPU-restart "no H.265" re-advertisement shows up too).
             const selfDecode = parseDecodeCaps(lp.attributes?.[HEVC_ATTR])?.h265 ?? false;
-            const allowed = (getAllowHevc() || getCameraCodecPref() === 'h265') && hevcEncodeRef.current && !hasHevcFailed() && !hasHevcGpuLost();
+            const allowed = (getAllowHevc() || getCameraCodecPref() === 'h265') && hevcEncodeRef.current && !hasHevcFailed(Date.now(), !!lp.getTrackPublication(Track.Source.ScreenShare)) && !hasHevcGpuLost();
             // `allowed` + WHY not: the owner's reports showed every peer
             // H.265-capable and self_encode true yet no h265_switch for minutes,
             // and nothing in the log could say whether the setting, an earlier
             // failure or a GPU reset was the reason.
             const blocked = allowed ? '' : !(getAllowHevc() || getCameraCodecPref() === 'h265') ? 'setting_off'
-                : !hevcEncodeRef.current ? 'no_hw_encode' : hasHevcGpuLost() ? 'gpu_lost' : 'failed_earlier';
+                : !hevcEncodeRef.current ? 'no_hw_encode' : hasHevcGpuLost() ? 'gpu_lost'
+                : hasHevcRemotePaused() ? 'remote_paused' : hasHevcCrashStruck() ? 'crash_struck' : 'failed_earlier';
             const key = `${caps.capable}/${caps.total}/${hevcEncodeRef.current}/${selfDecode}/${blocked}`;
             if (key !== capsKey) {
                 capsKey = key;
@@ -2271,7 +2324,7 @@ export const SidebarConference = ({
                 }
             })().catch(err => console.warn('[Call] republish failed:', err)).finally(() => { busy = false; });
         }, 1000);
-        return () => { cancelled = true; clearInterval(iv); };
+        return () => { cancelled = true; clearInterval(iv); stopKillSwitchPoll(); };
     }, [room, cameraStartOptions]);
 
     // ── Camera encoder watchdog (utils/cameraEncoderStall.ts) ─────────────
@@ -3391,7 +3444,7 @@ export const SidebarConference = ({
     }, [aloneUpstream]);
 
     const handleLeave = (deliberate: boolean = false) => {
-        const wasLastPerson = participants.length <= 1;
+        const wasLastPerson = peopleCount <= 1;
         // P2-REND-5: route through playSound so notification prefs are respected.
         // Remaining participants hear it via CallAudioEffects' participant-count
         // decreased path; this ensures the leaver hears it too.
@@ -3486,7 +3539,7 @@ export const SidebarConference = ({
             startCamera(asCameraParticipant(localParticipant), {
                 ...cameraStartOptions(),
                 // 1:1 call → one layer (cameraQuality.CameraLayeringPolicy).
-                single: initialLayering(remoteParticipants.length) === 'single',
+                single: initialLayering(remotePeopleCount) === 'single',
             }).catch(err => {
                 // Another app holding the camera lands here. Say so: the button
                 // otherwise just goes back to off with nothing to explain why.
@@ -3521,6 +3574,7 @@ export const SidebarConference = ({
         if (shareStartRef.current?.starting) return;
         if (localParticipant.isScreenShareEnabled) {
             noteDeliberateShareChange();
+            lastLiveShareRef.current = null; // the person stopped it: nothing to start again
             shareRepublishSignal.cancel(localParticipant);
             stopNativeWindowAudio();
             localParticipant.setScreenShareEnabled(false);
@@ -3691,6 +3745,8 @@ export const SidebarConference = ({
             return;
         }
         const current = currentShareRef.current;
+        // Above 1440p (Source on a 4K screen) 90 is not delivered: a request for it is held to 60 here as well as in the picker.
+        frameRate = clampShareFpsFor(frameRate, current.sourceId, resolution);
         // No-op guard: LiveKit will silently skip a re-publish if constraints look
         // identical. Logging lets us confirm chip clicks reach here with new values.
         if (current.resolution === resolution && current.frameRate === frameRate) {
@@ -3954,14 +4010,14 @@ export const SidebarConference = ({
      */
     const noteShareFallback = (sourceId: string, cause: ShareFallbackCause, from: string, to: ScreenShareCodec): number | undefined => {
         shareFallbackHoldRef.current = { sourceId, cause, from };
-        return shareHoldActive(sourceId, to) ? SOFTWARE_HOLD_PX_RATE : undefined;
+        return shareHoldActive(sourceId, to) ? softwareHoldBudget() : undefined;
     };
     /** Say what a fallback did once applied: share_quality (codec, hardware, why, sizes) + the sharer's notice for a software hold. */
     const announceShareFallback = (sourceId: string, to: ScreenShareCodec, fps: number, capture?: { width: number; height: number }) => {
         const hold = shareFallbackHoldRef.current;
         if (!hold || hold.sourceId !== sourceId) return;
         const software = shareHoldActive(sourceId, to);
-        const plan = software ? planSoftwareHold(capture?.width, capture?.height, fps, SOFTWARE_HOLD_PX_RATE) : null;
+        const plan = software ? planSoftwareHold(capture?.width, capture?.height, fps, softwareHoldBudget()) : null;
         logShareQuality(shareQualityEvent({ cause: hold.cause, from: hold.from, to, hardware: !software, fps, capture, plan }));
         if (software && plan) {
             console.warn(`[ScreenShare] ${hold.from} -> ${to} in SOFTWARE (${hold.cause}): holding ${fps} fps at ${plan.width}x${plan.height} (scale ${plan.scale}, fits=${plan.fits})`);
@@ -3981,7 +4037,7 @@ export const SidebarConference = ({
             codec,
             step: shareResStepRef.current,
             // Frame rate first on a software codec the app fell back to (never for a share that chose it).
-            ...(shareHoldActive(options.sourceId, codec) ? { pixelRateBudget: SOFTWARE_HOLD_PX_RATE } : {}),
+            ...(shareHoldActive(options.sourceId, codec) ? { pixelRateBudget: softwareHoldBudget() } : {}),
             ...((cropPipelineRef.current || hdrPipelineRef.current) && out
                 ? { sourceSize: out, box: captureBoxFor(options.resolution, codec) }
                 // Through the portal a capture left as it was (a change that fits inside it) is scaled to the chosen size by the sender.
@@ -4132,7 +4188,7 @@ export const SidebarConference = ({
         // Every start and restart comes through here: nothing asks a window for more than it can deliver.
         // Linux on the Chromium path also stops at 60 (linuxShareDefaults.ts): the target is not set above what that capture delivers.
         const chromiumFpsCap = requested ? chromiumPathFpsCap({ platform: window.electronAPI?.platform, nativeLikely: await nativeShareLikely() }) : null;
-        const options = requested && { ...requested, frameRate: capFrameRate(clampShareFps(requested.frameRate, requested.sourceId), chromiumFpsCap) };
+        const options = requested && { ...requested, frameRate: capFrameRate(clampShareFpsFor(requested.frameRate, requested.sourceId, requested.resolution), chromiumFpsCap) };
         // Linux shares audio only through the native PipeWire addon (shareAudioUnavailableReason):
         // asking Chromium for loopback there either echoes the call back into the share or never
         // answers at all. Without PipeWire, say so once, and share the video. The mount-time probe
@@ -4192,21 +4248,43 @@ export const SidebarConference = ({
         const grantToken = grantTokenFor(shareGrantRef.current, grantSourceId);
         const nativeGrant = grantToken ? { sourceId: grantSourceId, token: grantToken } : null;
         const api = window.nativeShare;
-        if (!api || window.electronAPI?.platform !== 'linux' || nativeFailedRef.current || !viaPortal) return null;
-        const flagOn = getNativeShareEnabled() || api.envFlag === true;
+        const platform = window.electronAPI?.platform;
+        // Cipherline Next on Windows: the share encoded in the host on the GPU (apps/desktop-host/src/share_encode.rs), opt-in
+        // (Settings -> Advanced). Our own picker chose the source, so there is no portal; the grant names it.
+        const nextWin = platform === 'windows' && window.electronAPI?.isRustHost === true;
+        if (!api || nativeFailedRef.current) return null;
+        nativeLadderNoticeRef.current = null;
+        if (nativeShareHeldOff()) { logCallEvent('native_share_fallback', { reason: 'standin_hold', phase: 'start' }); return null; }   // a stand-in starved moments ago: share the normal way
+        if (!nextWin && (platform !== 'linux' || !viaPortal)) return null;
+        if (nextWin) await primeNextNativeShareDefault(api);   // an untouched setting follows the host's answer (direct NVENC opens here)
+        // Next: "Auto, up to 30 Mbps" for a source-resolution share at a high frame rate (utils/nativeShareAutoBitrate.ts); Linux keeps its 30 Mbps cap.
+        const bitrate = nativeShareBitrate(bitrateBps, resolution, fps, { auto: nextWin, uplinkHintKbps: readUplinkHintKbps(key => secureLocalStore.getItem(key), Date.now()) });
+        const flagOn = nextWin ? getNextNativeShareEnabled() : (getNativeShareEnabled() || api.envFlag === true);
         if (!flagOn) return null;
+        if (nextWin && !nativeGrant) return null;   // never without the consent grant for THIS source
         const why = (reason: string, extra: Record<string, unknown> = {}) => logCallEvent('native_share_select', { path: 'chromium', reason, ...extra });
         try {
+            if (nextWin && grantSourceId.startsWith('screen:')) {
+                // An HDR screen goes through the tone-mapped HDR capture (tryStartHdrShare); the native encoder takes 8-bit SDR only.
+                try {
+                    const hdr = parseHdrProbe(await window.electronAPI?.hdrShare?.probe(grantSourceId));
+                    if (hdr.use) { why('hdr screen'); return null; }
+                } catch { /* no HDR answer: an SDR screen */ }
+            }
             if (!(await api.available()).helper) { why('no helper'); return null; }
             const probe = await api.probe({ width: box.width, height: box.height, fps });
-            const decision = decideShareBackend({ flagOn, platform: 'linux', probe, wantFps: fps });
+            const decision = decideShareBackend({ flagOn, platform: nextWin ? 'windows' : 'linux', rustHost: nextWin, probe, wantFps: fps });
             if (decision.path !== 'native' || !decision.backend) { why(decision.reason, { sustained: probe.sustainedFps ?? 0 }); return null; }
             const worker = e2eeWorkerOf(room as unknown as Parameters<typeof e2eeWorkerOf>[0]) as unknown as Worker | null;
             if (!worker) { why('no e2ee worker'); return null; }   // never publish native frames without the call's cryptor in front of them
+            if (nextWin) nativeGrantSpentRef.current = true;
             const started = await startNativeSharePipeline({
                 api, worker,
                 params: {
-                    backend: decision.backend, maxWidth: box.width, maxHeight: box.height, fps: decision.fps ?? fps, bitrateBps,
+                    backend: decision.backend, maxWidth: box.width, maxHeight: box.height, fps: decision.fps ?? fps, bitrateBps: bitrate.ceilingBps,
+                    // The encoder opens at the rate the connection's start-bitrate hint also uses (one number for both), so the share does not
+                    // start at its ceiling and step DOWN to the controller's start a second later (clear, worse, recover).
+                    ...(bitrate.startBps !== null ? { startBps: bitrate.startBps } : (() => { const k = shareStartKbps(bitrate.ceilingBps, null, readUplinkHintKbps(key => secureLocalStore.getItem(key), Date.now())); return k !== null ? { startBps: k * 1000 } : {}; })()),
                     source: 'any',
                     // Consent for the share's audio: main binds this grant to the native session it starts (no getDisplayMedia handshake spends it).
                     grant: nativeGrant,
@@ -4215,6 +4293,8 @@ export const SidebarConference = ({
                     restoreToken: nativeRestoreTokenFor(internalRestart, getNativeShareRestoreToken()),
                 },
                 onRestoreToken: setNativeShareRestoreToken,
+                // The host's encoder ladder moved (share_ladder.rs): tell the sender plainly why, instead of a silent switch.
+                onLadderNotice: (n) => { nativeLadderNoticeRef.current = n; setScreenShareNotice({ tone: 'info', text: ladderNoticeText(n) }); },
                 // The lighter copy, same rule as the Chromium share (the encoder here is always hardware): setting on and a size that gets one.
                 lowerLayer: getShareLowLayerEnabled() && shareHasLowerLayer(resolution, 'h264'),
                 intraRefresh: false,   // flip only after the tester bundle proves NVENC intra-refresh decodes (docs/plans/native-share-encoder.md)
@@ -4226,8 +4306,11 @@ export const SidebarConference = ({
             }
             logCallEvent('native_share_select', {
                 path: 'native', backend: decision.backend, reason: decision.reason, fps: decision.fps ?? fps, sustained: probe.sustainedFps ?? 0,
-                gpu: (probe.nvencInfo ?? probe.vaapiInfo)?.gpu ?? '', driver: (probe.nvencInfo ?? probe.vaapiInfo)?.driver ?? '', api: probe.nvencInfo?.nvencApi ?? '',
+                gpu: (probe.nvencInfo ?? probe.vaapiInfo ?? probe.mfInfo)?.gpu ?? '', driver: (probe.nvencInfo ?? probe.vaapiInfo)?.driver ?? '', api: probe.nvencInfo?.nvencApi ?? probe.mfInfo?.mft ?? '',
                 w: started.pipeline.info.width, h: started.pipeline.info.height, src_w: started.pipeline.info.srcWidth, src_h: started.pipeline.info.srcHeight,
+                cap_kbps: Math.round(bitrate.ceilingBps / 1000), start_kbps: Math.round((bitrate.startBps ?? 0) / 1000), auto_rate: bitrate.auto,
+                // Proof of which encoder ran (the vendor name alone cannot tell direct NVENC from the Media Foundation fallback).
+                ...(() => { const b = started.pipeline.liveStats(); return { ...(b.nv !== undefined ? { nv: b.nv } : {}), ...(b.backend ? { backend: b.backend } : {}), ...(b.nvReason ? { nv_reason: b.nvReason } : {}) }; })(),
             });
             return started.pipeline;
         } catch (err) {
@@ -4247,6 +4330,13 @@ export const SidebarConference = ({
         pipe: NativeSharePipeline, options: ScreenShareOptions,
     ): Promise<{ srcSize: { width: number; height: number }; outSize: { width: number; height: number } }> => {
         nativePipeRef.current = pipe;
+        // The stand-in track carries no picture, only the clock the real access units ride on, so it must be an encoder that never stalls:
+        // Chromium's OpenH264 (Constrained Baseline, the default transceiver preference). The High preference the Chromium share set for
+        // this share put the 480x270 layer on the GPU's D3D12 encoder, which on the owner's 2080 Ti emitted 1-3 frames/s for ~60 % of a
+        // hardware-ON share (report 12-13, 0.2.5-99) while the OpenH264 layer beside it never missed one. The real picture is the native
+        // encoder's (already Constrained Baseline), so Constrained Baseline is also the honest SDP. If even that starves, the watchdog
+        // below ends the native share and shares the normal way (NEVER the High/D3D12 stand-in: it crashed the GPU process, 12-15).
+        wantH264HighRef.current = nativeStandInPrefersHigh();
         setNativeShareLive(() => { const st = pipe.liveStats(); return { encoder: st.encoder, width: st.width, height: st.height, fps: st.fps, kbps: st.kbps, encMsP95: st.encMsP95 }; });
         hdrPipelineRef.current = pipe;
         pendingScreenShareRef.current = null; // no getDisplayMedia handshake follows
@@ -4260,15 +4350,35 @@ export const SidebarConference = ({
             lighter_copy: pipe.lowerLayer, backend: `native-${pipe.encoder}`, ceiling: 0,
         });
         pipe.onSourceEnded((reason) => {
+            // A pipeline that is no longer the share's (a newer share replaced it, the call ended) must not end or restart the
+            // CURRENT share: it only stops itself. (Seen on Windows Next: a leftover pipeline's watchdog fired 1.5 s into the next
+            // share and switched that one to the normal path.)
+            if (nativePipeRef.current !== pipe) { try { pipe.stop(); } catch { /* already stopped */ } return; }
             console.info(`[ScreenShare] the native capture ended (${reason}) - restarting the share the normal way`);
             logCallEvent('native_share_fallback', { reason: reason.slice(0, 80), phase: 'live' });
             const ownEnd = /^(source_ended|stopped)/.test(reason);   // the source going away on its own is the user's stop (window closed), not a failure
             nativeFailedRef.current = !ownEnd;
             stopCropPipeline();
-            setScreenShareNotice({ tone: 'info', text: ownEnd ? i18n.t('The shared screen went away, so the share ended.') : i18n.t('Hardware screen share stopped, so Cipherline switched to the normal screen share.') });
+            setScreenShareNotice({ tone: 'info', text: ownEnd ? i18n.t('The shared screen went away, so the share ended.') : ladderNoticeText(nativeLadderNoticeRef.current) });
             void (async () => {
                 try { await localParticipant?.setScreenShareEnabled(false); } catch { /* already unpublished */ }
                 if (!ownEnd) { try { await handleScreenShareSelect(options, { fresh: true }); } catch { /* the user can start it again */ } }
+            })();
+        });
+        // The stand-in stopped producing frames while the native encoder kept going (nativeSharePipeline.onStandInStarved). Owner 12-15: the
+        // share said "sharing" on the sharer's side while the SFU never received one RTP packet ("publish time out" in the LiveKit log). So this
+        // is fail-LOUD: the native share ends, the user is told, and the share restarts the normal (Chromium) way, which starts at any uplink
+        // estimate. Native shares are held off for a while after (nativeShareHeldOff) so a new start is not made into the same low estimate.
+        pipe.onStandInStarved((d) => {
+            if (nativePipeRef.current !== pipe) return;
+            recoverNativeShareStarved();
+            logCallEvent('native_standin_starved', { pulls: d.pulls, aus: d.aus, secs: d.secs, action: 'fallback', to: 'chromium' });
+            logCallEvent('native_share_fallback', { reason: 'standin_starved', phase: 'live' });
+            stopCropPipeline();
+            setScreenShareNotice({ tone: 'info', text: i18n.t('Hardware screen share stopped, so Cipherline switched to the normal screen share.') });
+            void (async () => {
+                try { await localParticipant?.setScreenShareEnabled(false); } catch { /* already unpublished */ }
+                try { await handleScreenShareSelect(options, { fresh: true }); } catch { /* the user can start it again */ }
             })();
         });
         pipe.track.contentHint = 'motion';
@@ -4821,11 +4931,18 @@ export const SidebarConference = ({
                 new Promise<null>(res => setTimeout(() => res(null), 750)),
             ]),
         ]);
-        const decision = decideScreenShareCodec(codecPref, hwEncoders, mainDiag?.gpus, { h264HighFailed: hasH264HighFailed(), cbSoftware: hasH264CbSoftware() });
+        // After a renderer 0xC000001D (every report followed a live hardware encode) this machine shares in software for a while.
+        const crashStruck = await rendererCrashStruck();
+        // The admin's H.265 kill switch, freshly read (short, so a slow API never delays the share: the last known value stands).
+        await Promise.race([refreshHevcKillSwitch(undefined, 1_200).catch(() => null), new Promise<null>(res => setTimeout(() => res(null), 1_300))]);
+        const decision = crashStruckShareDecision(
+            decideScreenShareCodec(codecPref, hwEncoders, mainDiag?.gpus, { h264HighFailed: hasH264HighFailed(), cbSoftware: hasH264CbSoftware() }),
+            crashStruck,
+        );
         // H.265 when the room negotiation says everyone can decode it and this
         // machine HW-encodes it (hevcNegotiation.ts); otherwise the normal choice,
         // which the republish loop also falls back to mid-share.
-        const hevcShare = hevcShareOkRef.current && hevcEncodeRef.current && !hasHevcFailed() && !hasHevcGpuLost();
+        const hevcShare = !crashStruck && hevcShareOkRef.current && hevcEncodeRef.current && !hasHevcFailed() && !hasHevcGpuLost();
         shareBaseCodecRef.current = decision.codec;
         shareBaseHighRef.current = decision.codec === 'h264' && decision.h264Profile === 'high';
         // Is the codec a move off H.265 lands on a HARDWARE one? (decideScreenShareCodec: H.264 High is
@@ -4987,10 +5104,19 @@ export const SidebarConference = ({
         // Linux hardware share: on unless switched off, used only when a GPU encoder works; any failure inside falls through to the normal path below.
         let nativePipe: NativeSharePipeline | null = null;
         if (!sliceLayout && !reusedCapture) {
-            nativePipe = await tryStartNativeShare(box, captureFps, Math.min(maxBitrate, 30_000_000), viaPortalStart, options.resolution, options.sourceId,
+            nativeGrantSpentRef.current = false;
+            // Next on Windows: the host encodes at exactly the asked rate: the 1.25x capture headroom of the normal path made the
+            // encoder outrun the page's stand-in track (a key frame every second). Linux keeps its rate (unchanged, untested there).
+            nativePipe = await tryStartNativeShare(box, !viaPortalStart && window.electronAPI?.platform === 'windows' ? options.frameRate : captureFps, maxBitrate, viaPortalStart, options.resolution, options.sourceId,
                 fresh === true && currentShareRef.current?.sourceId === options.sourceId);
+            if (!nativePipe && nativeGrantSpentRef.current) {
+                // Next's native start failed after spending the grant (like an HDR attempt): the normal path gets a fresh one.
+                await mintShareGrant(options);
+                pendingScreenShareRef.current = pendingShare(options, useNativeAudio ? false : options.audio);
+            }
+            nativeGrantSpentRef.current = false;
         }
-        if (!sliceLayout && !isWindowSource && !carriedCapture) {
+        if (!nativePipe && !sliceLayout && !isWindowSource && !carriedCapture) {
             const hdr = await tryStartHdrShare(options, box, captureFps);
             hdrPipe = hdr.pipe;
             if (!hdrPipe && hdr.spent) {
@@ -5384,7 +5510,7 @@ export const SidebarConference = ({
                 });
             }
         }
-        if (h264High) {
+        if (h264High && !nativePipeRef.current) {   // a native share's stand-in is Constrained Baseline on purpose: there is no High encoder to check
             const ssSender = (localParticipant.getTrackPublication(Track.Source.ScreenShare)?.track as
                 { sender?: RTCRtpSender } | undefined)?.sender;
             if (ssSender) {
@@ -5569,6 +5695,43 @@ export const SidebarConference = ({
     React.useEffect(() => {
         republishShareRef.current = (o: ScreenShareOptions, opts?: { fresh?: boolean }) => { void handleScreenShareSelect(o, opts); };
     });
+    // The last live share, kept after it ends so a capture that stopped by itself can be started again
+    // (utils/mediaSelfStop.ts planShareAutoRestart). The user's own stop clears it (toggleScreenshare).
+    const lastLiveShareRef = React.useRef<ScreenShareOptions | null>(null);
+    React.useEffect(() => { if (currentShare) lastLiveShareRef.current = currentShare; }, [currentShare]);
+    React.useEffect(() => {
+        registerShareRestarter({
+            sourceId: () => lastLiveShareRef.current?.sourceId ?? null,
+            restart: () => { const o = lastLiveShareRef.current; if (o) republishShareRef.current?.({ ...o }, { fresh: true }); },
+        });
+        return () => registerShareRestarter(null);
+    }, []);
+
+    // GPU process crash during a NATIVE share: restart only the stand-in (utils/nativeShareRecovery.ts). The republish is the same one a
+    // source change uses; the host re-opens the picked source by id, so no picker. Not a native share = false = the generic report-only step.
+    React.useEffect(() => registerNativeShareRecovery(() => {
+        const cur = currentShareRef.current;
+        if (!nativePipeRef.current || !cur || !republishShareRef.current) return false;
+        republishShareRef.current({ ...cur }, { fresh: true });
+        return true;
+    }), []);
+
+    // GPU process crash left a CHROMIUM share on the CPU encoder: on Next, move it to the host's NVENC (utils/nativeShareRecovery.ts).
+    React.useEffect(() => registerChromiumToNative({
+        availability: () => {
+            const cur = currentShareRef.current;
+            if (nativePipeRef.current || !cur || !republishShareRef.current) return 'none';
+            if (!(window.electronAPI?.platform === 'windows' && window.electronAPI?.isRustHost === true)) return 'none';
+            if (!nextNativeShareProven() || nativeShareHeldOff() || nativeFailedRef.current) return 'none';
+            return nextNativeShareExplicitlyOff() ? 'offer' : 'auto';
+        },
+        run: () => {
+            const cur = currentShareRef.current;
+            if (nativePipeRef.current || !cur || !republishShareRef.current) return false;
+            republishShareRef.current({ ...cur }, { fresh: true });
+            return true;
+        },
+    }), []);
 
     React.useEffect(() => { adjustScreenShareQualityRef.current = adjustScreenShareQuality; });
 
@@ -5870,6 +6033,8 @@ export const SidebarConference = ({
             // changes - a silent hardware -> software swap shows in a report without reading every share_fps row.
             onSample: sent => {
                 if (sent.codecs.length === 0) return;
+                // A hardware encoder lost to a GPU process crash does not come back in this page: offer the restart (gpuRecovery.ts).
+                noteShareEncoderForGpuLoss(nativePipeRef.current ? null : sent.hardware);   // a native share's stand-in is always software: never judged
                 // Every sample, not only on a change: a reconnect hands LiveKit a NEW sender with the same
                 // encoder key, and a software encoder must keep libwebrtc's CPU adaptation on that one too
                 // (screenShare.noteShareEncoder).
@@ -5963,6 +6128,7 @@ export const SidebarConference = ({
             cameraLive: true,
             cameraSoftware: camState ? camState.codec.hardware === false : null,
             tier: getCameraQualityTier(),
+            nativeShare: !!nativePipeRef.current,
         });
         let cancelled = false;
         void applyCameraShareCap(camSender, plan).then(did => {
@@ -5986,7 +6152,8 @@ export const SidebarConference = ({
         if (nat) {
             const t = setInterval(() => {
                 const st = nat.liveStats();
-                logCallEvent('native_share_stats', { encoder: st.encoder, enc_fps: st.fps, eff_fps: st.effFps, w: st.width, h: st.height, kbps: st.kbps, dropped: st.dropped, enc_ms_p95: st.encMsP95 });
+                logCallEvent('native_share_stats', { encoder: st.encoder, enc_fps: st.fps, eff_fps: st.effFps, w: st.width, h: st.height, kbps: st.kbps, dropped: st.dropped, enc_ms_p95: st.encMsP95, ...(st.nv !== undefined ? { nv: st.nv } : {}), ...(st.backend ? { backend: st.backend } : {}),
+                    ...(st.flow ? { flow_max_out: st.flow.maxOut, flow_held: st.flow.heldFlow, peak_held: st.flow.heldPeak, flow_resets: st.flow.resets, limiter_drops: st.flow.limiterDrops } : {}) });
             }, 10_000);
             return () => clearInterval(t);
         }
@@ -5999,7 +6166,7 @@ export const SidebarConference = ({
         // A CB share that ran in software on a machine with a hardware High encoder is switched to it
         // (shareSoftwareGuard.ts); it never changes the user's resolution or frame rate.
         const swCtx = shareSoftwareCtxRef.current;
-        const swGuard = swCtx && swCtx.sourceId === share.sourceId
+        const swGuard = swCtx && swCtx.sourceId === share.sourceId && !nativePipeRef.current   // a native share's stand-in is software on purpose (it carries no picture)
             ? new ShareSoftwareGuard({ ...swCtx.ctx, targetFps: share.frameRate })
             : null;
         const captureBound = new CaptureBoundWatch();
@@ -6020,6 +6187,7 @@ export const SidebarConference = ({
         starve.restart(performance.now());
         let captureBoundSaid = false;
         const keepAliveGate = new KeepAliveGate();
+        let keepAliveFails = 0;
         const onStarved = (v: StarveVerdict) => {
             void (async () => {
                 try { await loadGamingVideoMode(); } catch { /* the setting is simply unknown */ }
@@ -6037,7 +6205,7 @@ export const SidebarConference = ({
                     setting: { resolution: cur.resolution, frameRate: cur.frameRate },
                     codec: asScreenShareCodec(pub?.codec) ?? shareParamsCtxRef.current?.codec ?? 'h264',
                     source: cropOutSizeRef.current ?? (st?.width && st?.height ? { width: st.width, height: st.height } : null),
-                    maxFps: maxShareFps(cur.sourceId),
+                    maxFps: maxShareFpsFor(cur.sourceId, cur.resolution),
                 });
                 logCallEvent('share_game_starve', starveEventDetail(plan ? 'shown' : 'none', v, plan, boost));
                 if (!plan) return;
@@ -6083,7 +6251,7 @@ export const SidebarConference = ({
             const setting = { resolution: cur.resolution, frameRate: cur.frameRate };
             const fit = suggestionInputs(v.evidence);
             const sug = size ? suggestSetting({
-                current: setting, codec, source: size, maxFps: maxShareFps(cur.sourceId),
+                current: setting, codec, source: size, maxFps: maxShareFpsFor(cur.sourceId, cur.resolution),
                 budgetTop: fit.budgetTop, srcFpsCap: fit.srcFpsCap,
             }) : null;
             logCallEvent('share_encoder_overload', overloadEventDetail(sug ? 'shown' : 'none', v.key, v.evidence, sug));
@@ -6105,6 +6273,58 @@ export const SidebarConference = ({
                     closeOverloadOffer();
                 },
             });
+        };
+        // Window-share starvation (windowShareStarve.ts): the sharer's notice + viewers' flag.
+        const isWindowShare = share.sourceId.startsWith('window:') && window.electronAPI?.platform === 'windows';
+        let windowIdleOn = false;
+        let windowIdleBusy = false;
+        let idlePrev: ShareFpsSnapshot | null = null;
+        const setIdleAttr = (on: boolean) => {
+            void (localParticipant as unknown as { setAttributes?: (a: Record<string, string>) => Promise<unknown> })
+                .setAttributes?.({ [SHARE_IDLE_ATTR]: on ? '1' : '' })?.catch?.(() => { /* cosmetic */ });
+        };
+        const clearWindowIdle = (why: 'recovered' | 'ended') => {
+            if (!windowIdleOn) return;
+            windowIdleOn = false;
+            idlePrev = null;
+            setIdleAttr(false);
+            logCallEvent('share_window_starve', { phase: 'cleared', why });
+        };
+        const onWindowStarved = (fg: ForegroundDiag | null) => {
+            if (windowIdleOn || windowIdleBusy) return;
+            windowIdleBusy = true;
+            void (async () => {
+                try {
+                    const geo = parseWindowGeometry(await window.electronAPI?.getWindowShareGeometry?.(share.sourceId));
+                    const plan = planWindowStarve(geo);
+                    const cur = currentShareRef.current;
+                    if (!alive || !cur || cur.sourceId !== share.sourceId) return;
+                    windowIdleOn = true;
+                    idlePrev = null;
+                    setIdleAttr(true);
+                    logCallEvent('share_window_starve', windowStarveEventDetails('shown', plan, fullscreenClassInFront(fg)));
+                    const screenId = plan.offerScreenId;
+                    setScreenShareNotice({
+                        tone: 'warn',
+                        text: i18n.tDynamic(WINDOW_STARVE_SHARER_TEXT[plan.kind]),
+                        ...(screenId ? {
+                            action: {
+                                label: i18n.tDynamic(WINDOW_STARVE_ACTION_LABEL),
+                                run: () => {
+                                    logCallEvent('share_window_starve', windowStarveEventDetails('accepted', plan, false));
+                                    clearWindowIdle('ended');
+                                    const now = currentShareRef.current;
+                                    if (!now) return;
+                                    republishShareRef.current?.({
+                                        ...now, sourceId: screenId, layout: undefined, appAudio: null,
+                                        ...(now.audio ? { audioWindowId: share.sourceId } : {}),
+                                    });
+                                },
+                            },
+                        } : {}),
+                    });
+                } catch { /* the share ended mid-check */ } finally { windowIdleBusy = false; }
+            })();
         };
         const onStatsForOverload = (stats: ShareStatsLike, at: number, fg?: ForegroundDiag | null) => {
             const cur = currentShareRef.current;
@@ -6130,24 +6350,48 @@ export const SidebarConference = ({
             // The capturer has delivered (almost) nothing for a while: keep the stream alive for viewers, say so when a
             // fullscreen-class program is the reason (a still screen is not an alarm). Every desktop OS, only on a plain
             // display capture (the crop / HDR pipelines already own the track), never while a change is in flight.
-            if (keepAliveGate.observe(at, stats) && !blocked && !keepAliveRef.current && !keepAliveBusyRef.current
-                && keepAlivePlatformOk(window.electronAPI?.platform) && !cropPipelineRef.current && !hdrPipelineRef.current
-                && supportsKeepAlive() && !keepAliveDisabled(k => secureLocalStore.getItem(k))) {
-                keepAliveBusyRef.current = true;
-                const fgFull = fullscreenClassInFront(fg ?? null);
-                void (async () => {
-                    try {
-                        const pub = localParticipant.getTrackPublication(Track.Source.ScreenShare)?.track as Parameters<typeof engageKeepAlive>[0] | undefined;
-                        const handle = pub && currentShareRef.current?.sourceId === share.sourceId ? await engageKeepAlive(pub) : null;
-                        if (!handle) { logCallEvent('share_keepalive', { phase: 'failed', fg_full: fgFull }); return; }
-                        // The effect (or the share) may have ended while the swap was in flight.
-                        if (!alive || currentShareRef.current?.sourceId !== share.sourceId) { await handle.stop(); return; }
-                        keepAliveRef.current = { handle, sid: ssTrackSid };
-                        logCallEvent('share_keepalive', { phase: 'engaged', fg_full: fgFull });
-                        const text = starveNotice(fg ?? null, true);
-                        if (text && (!shareRef || claimShareOnce('capture_starved', shareRef))) setScreenShareNotice({ tone: 'warn', text });
-                    } catch { logCallEvent('share_keepalive', { phase: 'failed', fg_full: fgFull }); } finally { keepAliveBusyRef.current = false; }
-                })();
+            const gateFired = keepAliveGate.observe(at, stats);
+            // A WINDOW share that stopped getting pictures (game clicked away from): say so, offer the
+            // screen when that can help, and flag it to viewers (windowShareStarve.ts).
+            if (gateFired && isWindowShare && !blocked) onWindowStarved(fg ?? null);
+            if (windowIdleOn) {
+                const snap = readShareFpsSnapshot(stats as never, at);
+                const pf = idlePrev; idlePrev = snap;
+                const cap = snap && pf ? ratesBetween(pf, snap).capture : undefined;
+                if (typeof cap === 'number' && cap >= 10) clearWindowIdle('recovered');
+            }
+            if (gateFired) {
+                const never = !!keepAliveRef.current || keepAliveBusyRef.current || !!cropPipelineRef.current || !!hdrPipelineRef.current
+                    || !keepAlivePlatformOk(window.electronAPI?.platform) || !supportsKeepAlive() || keepAliveDisabled(k => secureLocalStore.getItem(k));
+                if (never) {
+                    // Already on, in flight, or not possible for this share: nothing to do and nothing to retry.
+                } else if (blocked) {
+                    // A start / swap / drift is in flight: ask again on the next window instead of spending the one-shot.
+                    keepAliveGate.retry();
+                } else {
+                    keepAliveBusyRef.current = true;
+                    const fgFull = fullscreenClassInFront(fg ?? null);
+                    void (async () => {
+                        try {
+                            const pub = localParticipant.getTrackPublication(Track.Source.ScreenShare)?.track as Parameters<typeof engageKeepAlive>[0] | undefined;
+                            const handle = pub && currentShareRef.current?.sourceId === share.sourceId ? await engageKeepAlive(pub) : null;
+                            if (!handle) {
+                                logCallEvent('share_keepalive', { phase: 'failed', fg_full: fgFull });
+                                if (++keepAliveFails < 4) keepAliveGate.retry();
+                                return;
+                            }
+                            // The effect (or the share) may have ended while the swap was in flight.
+                            if (!alive || currentShareRef.current?.sourceId !== share.sourceId) { await handle.stop(); return; }
+                            keepAliveRef.current = { handle, sid: ssTrackSid };
+                            logCallEvent('share_keepalive', { phase: 'engaged', fg_full: fgFull });
+                            const text = isWindowShare ? null : starveNotice(fg ?? null, true, share.sourceId.startsWith('window:'));
+                            if (text && (!shareRef || claimShareOnce('capture_starved', shareRef))) setScreenShareNotice({ tone: 'warn', text });
+                        } catch {
+                            logCallEvent('share_keepalive', { phase: 'failed', fg_full: fgFull });
+                            if (++keepAliveFails < 4) keepAliveGate.retry();
+                        } finally { keepAliveBusyRef.current = false; }
+                    })();
+                }
             }
         };
         const onEncoderSample = (hw: boolean | null, stats?: EncoderSampleStats) => {
@@ -6197,11 +6441,41 @@ export const SidebarConference = ({
         // The last ~10 s of this share, a row per second; written out only around a dip (see report below).
         const txRing = new ShareTxRing();
         const txGate = new TxRingGate();
+        // Hold the share just under what the uplink was last seen to carry, so it does not saw between a good and a
+        // blocky picture (utils/shareCeilingGovernor.ts). Never touches the sender while the link is clean.
+        let ceilingCap = 0;
+        try { ceilingCap = capKbpsFromEncodings(sender.getParameters().encodings) ?? 0; } catch { ceilingCap = 0; }
+        let ceilingOff = false;
+        try { ceilingOff = secureLocalStore.getItem('cipherline_share_ceiling') === 'off'; } catch { ceilingOff = false; }
+        const ceilingGov = ceilingCap >= 6_000 && !ceilingOff ? new ShareCeilingGovernor(ceilingCap) : null;
+        // The send estimate can collapse mid-share on a link that is fine (ping and loss clean): re-apply the start
+        // bitrate and floor through a renegotiation (utils/shareCollapseWatch.ts, rearmShareFloor). Off with
+        // localStorage cipherline_share_rearm = 'off'.
+        let rearmOff = false;
+        try { rearmOff = secureLocalStore.getItem('cipherline_share_rearm') === 'off'; } catch { rearmOff = false; }
+        const collapseWatch = ceilingCap >= 6_000 && !rearmOff ? new ShareCollapseWatch(ceilingCap) : null;
         let txBusy = false;
         const txTick = async () => {
             if (txBusy || !alive) return;
             txBusy = true;
-            try { txRing.observe(await sender.getStats(), performance.now()); } catch { /* the share ended mid-read */ } finally { txBusy = false; }
+            try {
+                const report = await sender.getStats();
+                txRing.observe(report, performance.now());
+                if (collapseWatch) {
+                    const net = readShareNetSnapshot(report, performance.now());
+                    const hit = net ? collapseWatch.observe({ availKbps: typeof net.availBps === 'number' ? net.availBps / 1000 : undefined, lossPct: net.lossPct }, Date.now()) : null;
+                    if (hit && alive && localParticipant && rearmShareFloor(localParticipant as unknown as StartBitrateParticipant, sender, ceilingCap * 1000, hit.peakKbps)) {
+                        logCallEvent('share_floor_rearm', { avail_kbps: hit.availKbps, peak_kbps: hit.peakKbps, cap_kbps: ceilingCap, share_ref: shareRef ?? '' });
+                    }
+                }
+                if (ceilingGov) {
+                    const snap = readShareNetSnapshot(report, performance.now());
+                    const dec = snap ? ceilingGov.observe(snap, Date.now()) : null;
+                    if (dec && alive && await applyShareCeiling(sender, dec.kbps)) {
+                        logCallEvent('share_ceiling', { to: dec.kbps, reason: dec.reason, kbps: dec.sentKbps, rtt_ms: dec.rttMs ?? NaN, loss_pct: dec.lossPct ?? NaN, cap_kbps: ceilingCap });
+                    }
+                }
+            } catch { /* the share ended mid-read */ } finally { txBusy = false; }
         };
         const txIv = setInterval(() => { void txTick(); }, 1000);
         void txTick();
@@ -6212,6 +6486,7 @@ export const SidebarConference = ({
             getCapKbps: () => { try { return capKbpsFromEncodings(sender.getParameters().encodings); } catch { return undefined; } },
             // NaN / '' = not measured: the log drops them.
             reportNet: d => {
+                if (typeof d.avail_kbps === 'number') recordUplinkSample(k => secureLocalStore.getItem(k), (k, v) => secureLocalStore.setItem(k, v), d.avail_kbps, Date.now());
                 logCallEvent('share_net', {
                     share_ref: d.share_ref, kbps: d.kbps, cap_kbps: d.cap_kbps, avail_kbps: d.avail_kbps,
                     rtt_ms: d.rtt_ms, loss_pct: d.loss_pct, enc_ms: d.enc_ms,
@@ -6257,6 +6532,7 @@ export const SidebarConference = ({
                 const bound = captureBound.observe({
                     targetFps: share.frameRate, srcFps: src_fps, encFps: enc_fps, limit,
                     fgCover: fgLog.fg_cover, focused: d.focus === true, wide,
+                    inputIdleMs: getInputIdleMs(),
                 });
                 if (bound) captureBoundSaid = true;
                 if (bound && (!shareRef || claimShareOnce('capture_bound', shareRef))) {
@@ -6269,7 +6545,7 @@ export const SidebarConference = ({
         });
         sampler.start();
         const off = subscribeWindowBackground(() => sampler.noteFocusChange());
-        return () => { alive = false; clearInterval(txIv); offSession(); off(); sampler.dispose(); };
+        return () => { alive = false; clearWindowIdle('ended'); clearInterval(txIv); offSession(); off(); sampler.dispose(); };
     }, [localParticipant, ssTrackSid, currentShare]);
 
     // ── A moderator's move keeps the share and camera (utils/callMediaCarry.ts) ──
@@ -6327,7 +6603,7 @@ export const SidebarConference = ({
                     setCameraError(null);
                     startCamera(asCameraParticipant(lp), {
                         ...cameraStartOptions(),
-                        single: initialLayering(remoteParticipants.length) === 'single',
+                        single: initialLayering(remotePeopleCount) === 'single',
                     }).catch(err => {
                         console.warn('[MoveCarry] camera restart failed:', err);
                         setIsCameraEnabling(false);
@@ -6651,6 +6927,7 @@ export const SidebarConference = ({
                 if (shareStartRef.current?.starting) return;
                 if (localParticipant.isScreenShareEnabled) {
                     noteDeliberateShareChange();
+                    lastLiveShareRef.current = null; // the person stopped it: nothing to start again
                     shareRepublishSignal.cancel(localParticipant);
                     stopNativeWindowAudio();
                     localParticipant.setScreenShareEnabled(false);
@@ -6911,7 +7188,7 @@ export const SidebarConference = ({
 
             {/* Easter egg: alone in the call for a few minutes → Keys echoes.
                 Same pill row as Reconnecting; see components/call/AloneEcho.tsx. */}
-            <AloneEcho alone={participants.length === 1 && !isReconnecting} sessionId={sessionId} />
+            <AloneEcho alone={peopleCount === 1 && !isReconnecting} sessionId={sessionId} />
 
             {/* "Connected but silent" watchdog banner — sustained mismatch
                 between what our own pipeline thinks it's producing and what's
@@ -7278,16 +7555,12 @@ export const SidebarConference = ({
                 symmetric was never the actual goal; matching what renders
                 immediately after it is.
 
-                2026-12-09: pt-3 → pt-5. The extra 8px is the strip your ping
-                sits in (CallPingCorner, top right), so it never overlaps a
-                tile or a video's corner chrome; it replaced the line that
-                used to sit centred above the controls. */}
-            {/* DM / group: your ping in the call's top-right corner, inside the tile area's pt-5 (CallPingCorner).
-                Server calls show it on your own participant row instead (ParticipantCard showLocalPing). */}
-            {!noRinging && !callCtx?.isFullscreen && <CallPingCorner stats={callStats} />}
+                2026-12-12: back to pt-3. The 12-09 ping corner (and its
+                8px strip) moved into the call controls' top row (ControlBar
+                pingStats, the dock in index.css). */}
             <div
                 ref={scrollContainerRef}
-                className={`overflow-x-hidden flex flex-col ${noRinging ? 'pt-0 pb-0 px-0 gap-0' : 'pt-5 pb-1 px-0 gap-3'}`}
+                className={`overflow-x-hidden flex flex-col ${noRinging ? 'pt-0 pb-0 px-0 gap-0' : 'pt-3 pb-1 px-0 gap-3'}`}
                 style={{
                     display: callCtx?.isFullscreen ? 'none' : undefined,
                     ...(noRinging ? null : { scrollbarGutter: 'stable both-edges' }),
@@ -7488,6 +7761,7 @@ export const SidebarConference = ({
                                         isGroup={isGroup}
                                         fallbackAvatars={fallbackAvatars}
                                         roleColor={memberRoleColors?.[p.identity] ?? undefined}
+                                        roleSecondary={memberRoleSecondary[p.identity]}
                                         canServerMute={canServerMute}
                                         onServerMuteTrack={onServerMuteTrack}
                                         showLocalPing
@@ -7576,6 +7850,7 @@ export const SidebarConference = ({
                                         isGroup={isGroup}
                                         fallbackAvatars={fallbackAvatars}
                                         roleColor={memberRoleColors?.[p.identity] ?? undefined}
+                                        roleSecondary={memberRoleSecondary[p.identity]}
                                         canServerMute={canServerMute}
                                         onServerMuteTrack={onServerMuteTrack}
                                         showLocalPing
@@ -7614,6 +7889,7 @@ export const SidebarConference = ({
                                         isGroup={isGroup}
                                         fallbackAvatars={fallbackAvatars}
                                         roleColor={memberRoleColors?.[p.identity] ?? undefined}
+                                        roleSecondary={memberRoleSecondary[p.identity]}
                                         canServerMute={canServerMute}
                                         onServerMuteTrack={onServerMuteTrack}
                                     />
@@ -7703,13 +7979,19 @@ export const SidebarConference = ({
                             stop. Both at once would be noise. */}
                         {unencryptedNames.length > 0 ? (
                             <CallEncryptionIndicator mode="mixed" unencryptedNames={unencryptedNames} />
+                        ) : undecryptableNames.length > 0 ? (
+                            <CallEncryptionIndicator mode="undecryptable" unencryptedNames={undecryptableNames} />
                         ) : encryptionIndicatorMode === 'degraded' ? (
                             <CallEncryptionIndicator mode="degraded" />
                         ) : null}
                         {localServerMutedAudio && <ServerMutedNotice selfMuted={selfMutedChoice} />}
                         {listeningOnlyUntil !== null && <ListeningOnlyPill until={listeningOnlyUntil} />}
+                        {/* Voice bots in this call (Calls channels in bot mode only; renders nothing otherwise). */}
+                        <BotVoiceStrip isLocalDeafened={isDeafenedForUi} />
                         <ControlBar
                             localParticipant={localParticipant}
+                            pingStats={callStats}
+                            encryption={unencryptedNames.length > 0 ? 'mixed' : encryptionIndicatorMode === 'degraded' ? 'degraded' : 'encrypted'}
                             isLocalDeafened={isDeafenedForUi}
                             onToggleMic={toggleMic}
                             onToggleDeafen={toggleDeafen}

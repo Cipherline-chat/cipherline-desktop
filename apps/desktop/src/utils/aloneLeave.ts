@@ -14,8 +14,8 @@ import { t } from '../i18n';
  *   - the user can say "Stay in call" (restarts the timer) and choose 15 / 30 / 60 minutes or never.
  *
  * Device-wide, persisted through secureLocalStore (written only on an explicit change, never on mount).
- * Note: for DM / group calls the API's own reaper still ends a call LiveKit reports as one person for 15 minutes;
- * that count comes from LiveKit itself, so it cannot be stale the way the hook can.
+ * Note: the API has a PHONE-only alone limit (24 h by default, `PHONE_ALONE_LIMIT_MINUTES`; 15 min until 2026-12-15);
+ * that count comes from LiveKit itself, so it cannot be stale the way the hook can. Desktop is never removed by the server.
  */
 
 export const ALONE_LEAVE_KEY = 'cipherline_alone_leave_minutes';

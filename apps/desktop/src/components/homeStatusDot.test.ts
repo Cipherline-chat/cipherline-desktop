@@ -64,12 +64,12 @@ describe('HomePanel wiring', () => {
 
     it('draws no dot of its own any more — every avatar dot is a HomeStatusDot', () => {
         expect(src).not.toMatch(/className="hd-dot"/);
-        expect((src.match(/<HomeStatusDot\b/g) ?? []).length).toBe(3); // conversations, friends, pick-back-up cards
+        expect((src.match(/<HomeStatusDot\b/g) ?? []).length).toBe(2); // needs-you rows, jump-back-in cards (friends moved to the Active now panel, 2026-12-12)
     });
 
     it('passes the on-mobile bit at every call site', () => {
         const sites = src.match(/<HomeStatusDot[^>]*\/>/g) ?? [];
-        expect(sites.length).toBe(3);
+        expect(sites.length).toBe(2);
         for (const s of sites) expect(s).toMatch(/onMobile=\{/);
     });
 });

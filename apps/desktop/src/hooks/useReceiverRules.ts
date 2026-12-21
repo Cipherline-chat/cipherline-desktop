@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { receiverDisposition } from '../utils/rules/rulesCopy';
 import { ruleMentionsFromContent } from '../utils/rules/ruleMentions';
 import { useRulesState } from './useServerRules';
+import type { RuleEvalAuthor } from '@cipherline/shared';
 
 const ALERT_FRESH_MS = 2 * 60_000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -33,11 +34,13 @@ export function useReceiverRules(args: {
      * viewer's roles. Unknown sends no `roles` fact at all, so a missing fact can never exempt anyone.
      */
     senderRoleIds?: (senderUserId: string) => readonly string[] | undefined;
+    /** The sender's age facts (`member_joined_at`) from the member store; undefined = unknown. Without it an age rule treats everyone as brand new. */
+    senderFacts?: (senderUserId: string) => Pick<RuleEvalAuthor, 'member_joined_at'> | undefined;
     enabled: boolean;
     /** Posts the ids-only flag. Injected so the hook stays free of HTTP. */
     flag: (channelId: string, messageId: string) => void;
 }) {
-    const { serverId, channelId, userId, senderRoleIds, enabled, flag } = args;
+    const { serverId, channelId, userId, senderRoleIds, senderFacts, enabled, flag } = args;
     const { state, runtime } = useRulesState(serverId);
     const [revealed, setRevealed] = useState<ReadonlySet<string>>(new Set());
     const flagged = useRef(new Set<string>());
@@ -48,7 +51,7 @@ export function useReceiverRules(args: {
     useEffect(() => { latestFlag.current = flag; });
 
     // A new rule-set version invalidates every remembered verdict; so does lists arriving or changing channel.
-    useEffect(() => { verdicts.current.clear(); }, [state.version, state.listsPending, channelId, senderRoleIds]);
+    useEffect(() => { verdicts.current.clear(); }, [state.version, state.listsPending, channelId, senderRoleIds, senderFacts]);
 
     const isHidden = useCallback((msg: ReceiverMsg): { reasonText: string | null } | null => {
         if (!enabled || !runtime || !channelId || state.version === 0) return null;
@@ -63,7 +66,7 @@ export function useReceiverRules(args: {
                 channelId,
                 { text: msg.content.text, ...(mentions ? { mentions } : {}) },
                 'on_receipt',
-                { user_id: msg.sender_user_id ?? undefined, ...(senderRoles ? { roles: [...senderRoles] } : {}) },
+                { user_id: msg.sender_user_id ?? undefined, ...(senderRoles ? { roles: [...senderRoles] } : {}), ...(msg.sender_user_id ? senderFacts?.(msg.sender_user_id) : undefined) },
             );
             const d = receiverDisposition(verdict);
             v = { version: state.version, text: msg.content.text, hidden: d.hidden, reason: d.reasonText };
@@ -81,13 +84,14 @@ export function useReceiverRules(args: {
             }
         }
         return v.hidden ? { reasonText: v.reason } : null;
-    }, [enabled, runtime, channelId, userId, senderRoleIds, revealed, state.version]);
+    }, [enabled, runtime, channelId, userId, senderRoleIds, senderFacts, revealed, state.version]);
 
-    // Your OWN messages: would the other members' apps hide this one? Judged exactly as they judge it (`on_receipt`, the sender's roles
+    // Your OWN messages: would the other members' apps hide this one? Judged exactly as they judge it (`on_receipt` with no window of
+    // recent messages, as a receiver has none of yours; the sender's roles
     // from the same member store, so an exempt role counts the same way), never flagged, nothing sent. Drives the private
     // "Others see this message as hidden" note under the sender's message; the rule itself is never named.
     const own = useRef(new Map<string, { version: number; text: string; hidden: boolean }>());
-    useEffect(() => { own.current.clear(); }, [state.version, state.listsPending, channelId, senderRoleIds]);
+    useEffect(() => { own.current.clear(); }, [state.version, state.listsPending, channelId, senderRoleIds, senderFacts]);
     const hiddenFromOthers = useCallback((msg: ReceiverMsg): boolean => {
         if (!enabled || !runtime || !channelId || !userId || state.version === 0) return false;
         if (msg.sender_user_id !== userId) return false;
@@ -96,17 +100,16 @@ export function useReceiverRules(args: {
         if (!v || v.version !== state.version || v.text !== msg.content.text) {
             const mentions = ruleMentionsFromContent(msg.content.mentions);
             const roles = senderRoleIds?.(userId);
-            const verdict = runtime.evaluate(
+            const verdict = runtime.evaluateAsReceiver(
                 channelId,
                 { text: msg.content.text, ...(mentions ? { mentions } : {}) },
-                'on_receipt',
-                { user_id: userId, ...(roles ? { roles: [...roles] } : {}) },
+                { user_id: userId, ...(roles ? { roles: [...roles] } : {}), ...senderFacts?.(userId) },
             );
             v = { version: state.version, text: msg.content.text, hidden: receiverDisposition(verdict).hidden };
             own.current.set(msg.id, v);
         }
         return v.hidden;
-    }, [enabled, runtime, channelId, userId, senderRoleIds, state.version]);
+    }, [enabled, runtime, channelId, userId, senderRoleIds, senderFacts, state.version]);
 
     const reveal = useCallback((id: string) => setRevealed(prev => new Set(prev).add(id)), []);
     return { isHidden, reveal, hiddenFromOthers };

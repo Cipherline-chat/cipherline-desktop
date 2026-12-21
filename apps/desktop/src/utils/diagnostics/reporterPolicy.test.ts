@@ -184,3 +184,13 @@ describe('IPC narrowing', () => {
         expect(parsePendingCrashesReply('x')).toEqual([]);
     });
 });
+
+import { sanitizeOsVersion } from './ipc';
+import { DIAGNOSTIC_VERBATIM_KEYS } from './reportTypes';
+const OS_VERSION_RE = DIAGNOSTIC_VERBATIM_KEYS.os_version;
+describe('sanitizeOsVersion (report os_version must match the API regex)', () => {
+    it.each(['Windows build 26100', '10.0.26100', '6.12.43+deb13-amd64', 'Some OS 1 (x)', '', '€€'])('%s', (v) => {
+        expect(OS_VERSION_RE.test(sanitizeOsVersion(v))).toBe(true);
+    });
+    it('maps Next Windows form to the Electron form', () => expect(sanitizeOsVersion('Windows build 26100')).toBe('10.0.26100'));
+});

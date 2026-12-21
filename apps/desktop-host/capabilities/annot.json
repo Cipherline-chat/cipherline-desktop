@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "annot",
+  "description": "The annotation overlay window: a bundled page that only listens for stroke deltas/geometry pushed to it and says when it is ready. No host commands.",
+  "windows": ["annot"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten", "core:event:allow-emit"]
+}

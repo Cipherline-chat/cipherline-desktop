@@ -176,6 +176,20 @@ export function roleNameStyle(
     };
 }
 
+/**
+ * Name props for a participant in a call (tiles, rows, right-panel call list,
+ * fullscreen dock). Same gradient rendering as chat and the member list; with
+ * no role colour it keeps the caller's own fallback colour.
+ */
+export function callNameStyle(
+    primary: string | null | undefined,
+    secondary: string | null | undefined,
+    fallback: string,
+    theme: Theme = getTheme(),
+): RoleNameStyle {
+    return roleNameStyle(primary, secondary, fallback, theme);
+}
+
 /** A CSS background for a role's colour SWATCH (dot / chip): the gradient when
  *  it has one, the solid colour otherwise, null for "no colour". */
 export function roleSwatchBackground(role: Pick<RoleDecorFields, 'color' | 'secondary_color'>): string | null {

@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { ClButton, ClInput, ClToggle } from '../../cl';
 import type { OnboardingQuestion } from '@cipherline/shared';
 import { KitNote, SettingRow } from '../kit/ModKit';
-import { RolePicker } from './communityParts';
+import { RolePicker, StaffRoleWarning } from './communityParts';
 import { grantableRoles, type RoleLite } from './automationsModel';
 import {
     LABEL_MAX, MAX_OPTIONS_PER_QUESTION, MAX_QUESTIONS, TITLE_MAX, addAnswer, addQuestion, draftFrom, moveQuestion, onboardingProblems, patchAnswer, patchQuestion,
@@ -83,12 +83,13 @@ export const OnboardingEditor: React.FC<OnboardingEditorProps> = ({ enabled, que
                                 <div key={o.id} className="mcb-ans" data-testid="ob-answer">
                                     <ClInput aria-label={t('Answer {value} of question {value2}', { value: j + 1, value2: i + 1 })} value={o.label} maxLength={LABEL_MAX} placeholder={t('Answer')}
                                         onChange={e => setQs(x => patchAnswer(x, q.id, o.id, { label: e.target.value }))} />
-                                    <RolePicker roles={pickable} value={o.role_ids} max={5} label={t('Roles for answer {value} of question {value2}', { value: j + 1, value2: i + 1 })} emptyHint="No role can be handed out automatically yet."
+                                    <RolePicker roles={pickable} value={o.role_ids} max={5} label={t('Roles for answer {value} of question {value2}', { value: j + 1, value2: i + 1 })} emptyHint="No role can be handed out automatically yet." gives
                                         onChange={ids => setQs(x => patchAnswer(x, q.id, o.id, { role_ids: ids }))} />
                                     <button type="button" className="mk-iconbtn" aria-label={t('Remove answer {value} of question {value2}', { value: j + 1, value2: i + 1 })} disabled={q.options.length <= 1} onClick={() => setQs(x => removeAnswer(x, q.id, o.id))}><Trash2 size={15} /></button>
                                 </div>
                             ))}
                         </div>
+                        <StaffRoleWarning roles={pickable} ids={q.options.flatMap(o => o.role_ids)} where={t('Anyone who picks that answer gets those powers. Use a moderator role only if you mean to.')} />
                         <div className="mcb-actions" style={{ justifyContent: 'space-between' }}>
                             <span className="mcb-mini">{(q.options.some(o => o.role_ids.length) ? (new Set(q.options.flatMap(o => o.role_ids)).size > 3 ? t('{count} of {MAX_OPTIONS_PER_QUESTION} answers. Gives {nameOf} and more.', { count: q.options.length, MAX_OPTIONS_PER_QUESTION, nameOf: [...new Set(q.options.flatMap(o => o.role_ids))].map(nameOf).slice(0, 3).join(', ') }) : t('{count} of {MAX_OPTIONS_PER_QUESTION} answers. Gives {nameOf}.', { count: q.options.length, MAX_OPTIONS_PER_QUESTION, nameOf: [...new Set(q.options.flatMap(o => o.role_ids))].map(nameOf).slice(0, 3).join(', ') })) : t('{count} of {MAX_OPTIONS_PER_QUESTION} answers. No roles given yet.', { count: q.options.length, MAX_OPTIONS_PER_QUESTION }))}</span>
                             <ClButton size="sm" variant="ghost" disabled={q.options.length >= MAX_OPTIONS_PER_QUESTION} onClick={() => setQs(x => addAnswer(x, q.id))}><Plus size={14} aria-hidden="true" /> {' '}{t('Add an answer')}</ClButton>

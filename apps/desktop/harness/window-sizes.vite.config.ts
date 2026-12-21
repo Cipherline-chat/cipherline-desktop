@@ -8,6 +8,7 @@
 // API call is answered in-page by an axios adapter. No network but web fonts.
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { rnnoiseWorkletPlugin } from '../vite-plugin-rnnoise-worklet'
 import * as path from 'path'
 import * as os from 'os'
 import { fileURLToPath } from 'url'
@@ -17,7 +18,7 @@ export default defineConfig({
   root: app,
   // never the (shared, symlinked) node_modules
   cacheDir: process.env.WS_CACHE ?? path.join(os.tmpdir(), 'vite-window-sizes'),
-  plugins: [react()],
+  plugins: [rnnoiseWorkletPlugin({ fromDir: app }), react()],
   server: { host: '127.0.0.1', port: Number(process.env.WS_PORT ?? 5391), strictPort: true, open: false },
   resolve: { alias: [
     { find: /^(\.\.?\/)+(contexts\/)?AuthContext$/, replacement: path.resolve(__dirname, 'window-sizes-stubs.ts') },

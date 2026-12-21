@@ -109,8 +109,11 @@ export function emptyTabForLabel(label: string | null | undefined, emptyTabs: re
     return tab && emptyTabs.includes(tab.id) ? tab : null;
 }
 
+/** The hidden tile of the "Other servers" anchor (see buildOtherServerCategories). */
+export const OTHER_SERVERS_PLACEHOLDER = 'cl-empty-other';
+
 /** Shadow-root CSS: keep the placeholder tile invisible. */
-export const PLACEHOLDER_HIDE_CSS = EMOJI_TABS.map(t => `button[title="${t.placeholder}"]`).join(', ') + ' { display: none !important; }';
+export const PLACEHOLDER_HIDE_CSS = [...EMOJI_TABS.map(t => t.placeholder), OTHER_SERVERS_PLACEHOLDER].map(p => `button[title="${p}"]`).join(', ') + ' { display: none !important; }';
 
 /** The "+" that adds a personal emoji from the picker: enabled until My Emojis is full. */
 export function addEmojiButtonState(count: number, max: number): { disabled: boolean; label: string; tooltip: string } {
@@ -145,3 +148,88 @@ export function emptySectionHideCss(emptyTabs: readonly EmojiTabId[]): string {
         .map(t => `.category[data-id="${t.categoryId}"] { display: none !important; }`)
         .join('\n');
 }
+
+// ── Other servers (owner 2026-12-12) ─────────────────────────────────────────
+//
+// Every OTHER server the person is in gets its own section, headed by the
+// server's name, after My Emojis. They share ONE tab on the bar: emoji-mart
+// gives no tab to a custom category without an `icon` that follows another
+// custom category (it sets `category.target` to the previous one, and its
+// scroll-spy then lights that tab). So the group starts with an anchor
+// category ("Other servers", the tab's icon) holding only the hidden
+// placeholder - its blank row is hidden by OTHER_SERVERS_CSS - and every
+// server section after it has no icon. The anchor also always exists while
+// any server is HIDDEN, so the "Hidden" list (to show them again) is never
+// out of reach, even when every server is hidden.
+
+export const OTHER_SERVERS_CATEGORY_ID = 'other_servers';
+export const otherServerCategoryId = (serverId: string) => `other_server_${serverId}`;
+
+export const OTHER_SERVERS_ICON_SVG = svg(
+    // A globe: the emojis come from elsewhere.
+    'M12 1.75a10.25 10.25 0 1 1 0 20.5a10.25 10.25 0 0 1 0-20.5z'
+    + 'M12 3.6c-.9 0-2.3 1.9-2.9 5.15h5.8C14.3 5.5 12.9 3.6 12 3.6z'
+    + 'M8.9 10.6c-.07.45-.1.92-.1 1.4s.03.95.1 1.4h6.2c.07-.45.1-.92.1-1.4s-.03-.95-.1-1.4z'
+    + 'M9.1 15.25c.6 3.25 2 5.15 2.9 5.15s2.3-1.9 2.9-5.15z'
+    + 'M7.2 10.6H3.75a8.4 8.4 0 0 0 0 2.8H7.2a12 12 0 0 1 0-2.8z'
+    + 'M16.8 10.6a12 12 0 0 1 0 2.8h3.45a8.4 8.4 0 0 0 0-2.8z',
+);
+
+export interface OtherServerInput {
+    serverId: string;
+    name: string;
+    emojis: readonly PickerEmojiInput[];
+}
+
+export interface OtherServersBuild {
+    categories: PickerCategory[];
+    /** The server sections actually shown, in order (index i = the i-th section after the anchor). */
+    shown: { serverId: string; name: string }[];
+    /** Hidden servers the person is in that have emojis, by name - the "Hidden" list. */
+    hidden: { serverId: string; name: string }[];
+}
+
+/**
+ * The "Other servers" group. `servers` = every server the person is in except
+ * the open one, in rail order; a server with no emojis is left out (nothing to
+ * pick, nothing to hide). Shown servers are sorted by name, like the sticker
+ * picker's "by server" sections. No group at all when nothing is shown or hidden.
+ */
+export function buildOtherServerCategories(
+    servers: readonly OtherServerInput[],
+    hiddenIds: ReadonlySet<string>,
+    placeholderSrc: string,
+): OtherServersBuild {
+    const withEmojis = servers.filter(s => s.emojis.length > 0);
+    const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+    const shownServers = withEmojis.filter(s => !hiddenIds.has(s.serverId)).sort(byName);
+    const hidden = withEmojis.filter(s => hiddenIds.has(s.serverId)).sort(byName).map(s => ({ serverId: s.serverId, name: s.name }));
+    if (shownServers.length === 0 && hidden.length === 0) return { categories: [], shown: [], hidden: [] };
+    const anchor: PickerCategory = {
+        id: OTHER_SERVERS_CATEGORY_ID,
+        name: i18n.t('Other servers'),
+        icon: { svg: OTHER_SERVERS_ICON_SVG },
+        emojis: [{ id: OTHER_SERVERS_PLACEHOLDER, name: OTHER_SERVERS_PLACEHOLDER, keywords: [], search: ',', skins: [{ src: placeholderSrc }] }],
+    };
+    const sections = shownServers.map(s => ({
+        id: otherServerCategoryId(s.serverId),
+        name: s.name,
+        // No icon on purpose: emoji-mart then files it under the anchor's tab.
+        emojis: s.emojis.map(e => ({ id: e.id, name: e.name, keywords: [e.name], skins: [{ src: e.src }] })),
+    })) as unknown as PickerCategory[];
+    return {
+        categories: [anchor, ...sections],
+        shown: shownServers.map(s => ({ serverId: s.serverId, name: s.name })),
+        hidden,
+    };
+}
+
+/**
+ * Shadow-root CSS for the group: the anchor's blank placeholder row goes (its
+ * heading stays as the group's title). Every section of the group carries the
+ * anchor's data-id (emoji-mart's `target`), so the anchor is "the first one
+ * after a category that is not part of the group".
+ */
+export const OTHER_SERVERS_CSS = `
+    .category:not([data-id="${OTHER_SERVERS_CATEGORY_ID}"]) + .category[data-id="${OTHER_SERVERS_CATEGORY_ID}"] > .relative { display: none !important; }
+`;

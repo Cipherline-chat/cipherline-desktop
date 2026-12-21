@@ -7,7 +7,7 @@ const dash = readFileSync(join(__dirname, 'Dashboard.tsx'), 'utf8');
 
 describe('an incoming call on a screen with no right panel', () => {
     it('the panel mounts for the ringing call, whatever else is open', () => {
-        const mount = dash.slice(dash.indexOf('{divider2El}') - 260, dash.indexOf('{divider2El}'));
+        const mount = dash.slice(dash.indexOf('{divider2El}') - 480, dash.indexOf('{divider2El}'));
         expect(mount).toContain('!!globalIncomingCall');
     });
 

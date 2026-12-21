@@ -17,6 +17,7 @@ import {
     AUTOMATION_CATEGORIES, AUTOMATION_LIMITS, AUTOMATION_SCHEMA, SERVER_TRIGGER_KINDS, checkAction, checkCondition, checkTrigger,
     isValidTimeZone, triggerHasMember, validateAutomation,
 } from './automations';
+import { isAppTriggerKind } from './app-automations';
 import type {
     AutomationAction, AutomationCategory, AutomationCondition, AutomationDoc, AutomationIssue, AutomationIssueSink, AutomationTrigger,
     ServerTriggerKind,
@@ -160,6 +161,7 @@ export function narrowTriggers(node: unknown, live: KindSet): { t: Set<ServerTri
 const setHasMember = (s: KindSet) => [...s].every((k) => triggerHasMember(k));
 const setVoiceOrCall = (s: KindSet) => [...s].every((k) => k === 'voice_joined' || k === 'call_started');
 const setVoiceJoined = (s: KindSet) => [...s].every((k) => k === 'voice_joined');
+const setAppOnly = (s: KindSet) => s.size > 0 && [...s].every((k) => isAppTriggerKind(k));
 
 // ------------------------------------------------------------------ validation
 
@@ -262,7 +264,7 @@ function checkSteps(
             return;
         }
         n.actions++;
-        checkAction(s, sp, { hasMember: setHasMember(live), voiceJoinedOnly: setVoiceJoined(live) }, bad);
+        checkAction(s, sp, { hasMember: setHasMember(live), voiceJoinedOnly: setVoiceJoined(live), appOnly: setAppOnly(live) }, bad);
         // An action that gives (takes) the role a "role given" ("role taken") trigger watches would fire this automation again.
         if (isObj(s) && typeof s.role_id === 'string') {
             const role = s.role_id.toLowerCase();

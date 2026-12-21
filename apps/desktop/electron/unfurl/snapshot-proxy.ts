@@ -26,18 +26,29 @@
  * No `electron` import: unit-tested with real sockets and a fake resolver
  * (snapshot-proxy.test.ts).
  */
+import { timingSafeEqual } from 'crypto';
 import * as http from 'http';
 import * as net from 'net';
 import { assertPublicHttpUrl } from '../net-guard';
 
 export interface SnapshotProxyOptions {
     /** Resolve + check a host; must throw for a non-public target. Returns the address to connect to. */
-    resolve?: (hostname: string) => Promise<{ ip: string }>;
+    resolve?: (hostname: string) => Promise<{ ip: string; /** Tests only: a local server cannot listen on 443. */ port?: number }>;
     /** All tunnels together, both directions. */
     maxBytes: number;
     /** Ports a tunnel may go to (default: 443 only). */
     ports?: readonly number[];
     connectTimeoutMs?: number;
+    /**
+     * Web slot (electron/miniapps/web, contract 9.7), which lives for hours where a snapshot lives for seconds: a user name
+     * and password every tunnel must bring, so no other program on this computer can use the proxy; at most this many
+     * tunnels at once; a tunnel with no bytes either way for this long is closed.
+     */
+    auth?: { user: string; pass: string };
+    maxTunnels?: number;
+    idleMs?: number;
+    /** Why a tunnel was refused (`dns`, `private`, `port`, ...), with the host. Kept in memory by the caller, never logged. */
+    onRefused?: (host: string, why: string) => void;
     /** Test seam / dev log. */
     log?: (line: string) => void;
 }
@@ -50,7 +61,12 @@ export interface SnapshotProxy {
     close(): Promise<void>;
 }
 
-const defaultResolve = async (hostname: string) => assertPublicHttpUrl(`https://${hostname.includes(':') ? `[${hostname}]` : hostname}/`);
+const defaultResolve = async (hostname: string): Promise<{ ip: string; port?: number }> => assertPublicHttpUrl(`https://${hostname.includes(':') ? `[${hostname}]` : hostname}/`);
+
+const sameText = (a: string, b: string): boolean => {
+    const x = Buffer.from(a), y = Buffer.from(b);
+    return x.length === y.length && timingSafeEqual(x, y);
+};
 
 /** `host:port` of a CONNECT line (IPv6 in brackets), or null. */
 export function parseConnectTarget(raw: string | undefined): { host: string; port: number } | null {
@@ -80,6 +96,9 @@ export async function startSnapshotProxy(opts: SnapshotProxyOptions): Promise<Sn
     };
     const track = (s: net.Socket) => { sockets.add(s); s.on('close', () => sockets.delete(s)); s.on('error', () => s.destroy()); };
 
+    const expected = opts.auth ? `Basic ${Buffer.from(`${opts.auth.user}:${opts.auth.pass}`).toString('base64')}` : null;
+    let open = 0;
+
     const server = http.createServer((_req, res) => {
         // A plain-http request (absolute URI to the proxy): never forwarded.
         stats.refused++;
@@ -92,22 +111,32 @@ export async function startSnapshotProxy(opts: SnapshotProxyOptions): Promise<Sn
         const refuse = (why: string) => {
             stats.refused++;
             opts.log?.(`[snapshot-proxy] refused ${req.url ?? ''}: ${why}`);
+            opts.onRefused?.(target?.host ?? '', why);
             if (!client.destroyed) client.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
         };
         const target = parseConnectTarget(req.url);
+        if (expected !== null && !sameText(req.headers['proxy-authorization'] ?? '', expected)) {
+            stats.refused++;
+            if (!client.destroyed) client.end('HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="cipherline-web-slot"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n');
+            return;
+        }
         if (closed || stats.overCap) { refuse('closed'); return; }
         if (!target) { refuse('bad target'); return; }
         if (!ports.has(target.port)) { refuse('port'); return; }
+        if (opts.maxTunnels !== undefined && open >= opts.maxTunnels) { refuse('too many'); return; }
+        open++;
+        client.once('close', () => { open--; });
         client.pause();
-        resolve(target.host).then(({ ip }) => {
+        resolve(target.host).then(({ ip, port }) => {
             if (closed || stats.overCap || client.destroyed) { client.destroy(); return; }
-            const upstream = net.connect({ host: ip, port: target.port });
+            const upstream = net.connect({ host: ip, port: port ?? target.port });
             track(upstream);
             const timer = setTimeout(() => upstream.destroy(), opts.connectTimeoutMs ?? 4000);
             upstream.once('connect', () => {
                 clearTimeout(timer);
                 if (closed || stats.overCap) { upstream.destroy(); client.destroy(); return; }
                 stats.tunnels++;
+                if (opts.idleMs) { client.setTimeout(opts.idleMs, () => client.destroy()); upstream.setTimeout(opts.idleMs, () => upstream.destroy()); }
                 client.write('HTTP/1.1 200 Connection Established\r\n\r\n');
                 if (head?.length) { count(head.length); upstream.write(head); }
                 client.on('data', (c: Buffer) => { count(c.length); if (!upstream.destroyed) upstream.write(c); });
@@ -116,6 +145,9 @@ export async function startSnapshotProxy(opts: SnapshotProxyOptions): Promise<Sn
             });
             upstream.on('close', () => { clearTimeout(timer); client.destroy(); });
             client.on('close', () => upstream.destroy());
+            // A browser that hangs up sends only its own end, and this side stays half open (http.Server sockets do): the place in
+            // `maxTunnels` would stay taken. A TLS tunnel has no use for a half-open state.
+            client.on('end', () => client.destroy());
         }, (e: unknown) => refuse(e instanceof Error ? e.message : 'refused'));
     });
 

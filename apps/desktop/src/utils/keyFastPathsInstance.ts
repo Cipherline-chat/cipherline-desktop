@@ -29,6 +29,11 @@ export function keyFastPathsFor(token: string): KeyFastPaths {
             openHistoryLink: api?.openHistoryLink,
             makeInviteCopy: api?.makeInviteCopy,
             openInviteCopy: api?.openInviteCopy,
+            deriveInstall: api?.serverKeyDeriveInstall,
+            mintDerived: api?.serverKeyMint,
+            makeInviteAnchor: api?.makeInviteAnchor,
+            openInviteAnchor: api?.openInviteAnchor,
+            newInviteSecret: api?.newInviteSecret,
         },
         official: async () => {
             if (official && Date.now() - official.at < 3600_000) return official.v;

@@ -127,3 +127,19 @@ describe('decrypted media cache — the single owner of decrypted attachment / s
         expect(URL.revokeObjectURL).toHaveBeenCalledWith(e.url);
     });
 });
+
+describe('hidden-window trim', () => {
+    it('drops released entries beyond the keep budget and never a held one', async () => {
+        const m = await import('./decryptedMediaCache');
+        m.clearDecryptedMediaCache();
+        const big = m.HIDDEN_KEEP_BYTES / 2 + 1;
+        m.putDecryptedMedia('a', 'blob:a', big); m.releaseDecryptedMedia('a');
+        m.putDecryptedMedia('b', 'blob:b', big); m.releaseDecryptedMedia('b');
+        m.putDecryptedMedia('held', 'blob:held', big);
+        m.trimDecryptedMediaCache();
+        expect(m.peekDecryptedMedia('a')).toBeNull();
+        expect(m.peekDecryptedMedia('held')).toBe('blob:held');
+        expect(m.__decryptedMediaStats().bytes).toBeLessThanOrEqual(2 * big);
+        m.clearDecryptedMediaCache();
+    });
+});

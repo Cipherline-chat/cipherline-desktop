@@ -172,7 +172,9 @@ export function useFirstWeekNudges(input: NudgeEngineInput, actions: NudgeAction
                 lastInputAt: lastInputRef.current,
                 lastKeyAt: lastKeyRef.current,
             },
-            suppress: { dnd, inCall: i.activeCall, screensharing: i.screensharing, uiBusy: i.uiBusy },
+            // Any open dialog counts as busy, not only the ones Dashboard lists: an "invite a friend" card used to pop up over a timed-out
+            // member's appeal and over a newcomer's join questions (server settings audit 2026-12-19).
+            suppress: { dnd, inCall: i.activeCall, screensharing: i.screensharing, uiBusy: i.uiBusy || (!!doc && !!doc.querySelector('[aria-modal="true"]')) },
             friends: { loaded: i.friendsLoaded, count: i.friendCount },
             servers: { loaded: i.serversLoaded, count: i.serverCount },
             friendsInVoice,

@@ -271,3 +271,10 @@ describe('cl-banner.css contract', () => {
         expect(css).toMatch(/\.cl-banner-stack:empty\s*\{\s*display:\s*none/);
     });
 });
+
+describe('ClBanner dismiss tooltip side', () => {
+    it('asks for a sideways tip so it never opens upward into the window controls', () => {
+        const src = readFileSync(resolve(__dirname, 'ClBanner.tsx'), 'utf8');
+        expect(src).toMatch(/useClTooltip\(label, \{ preferred: 'left' \}\)/);
+    });
+});

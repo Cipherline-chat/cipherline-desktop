@@ -1,0 +1,4 @@
+/* eslint-disable -- harness only: stands in for hooks/useServerEmojiUrl (the role-icon style decrypt). Any avatar ref gets a drawn picture. */
+const pic = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f97316"/><stop offset="1" stop-color="#db2777"/></linearGradient></defs><rect width="64" height="64" fill="url(#g)"/><path d="M18 40l10-14 8 10 6-7 6 11z" fill="#fff" opacity=".9"/><circle cx="44" cy="20" r="5" fill="#fff"/></svg>');
+export function useServerEmojiUrl(ref: { attachmentId: string } | null, _token: string | null): string | null { return ref ? pic : null; }
+export function useServerEmojiUrls(): Record<string, string> { return {}; }

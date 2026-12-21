@@ -26,11 +26,57 @@ declare global {
         | { phase: 'ready'; version: string }
         | { phase: 'manual'; version: string; downloadUrl: string; pkg?: 'deb'; cause?: 'install' };
 
+    /** Wire shapes of bot protocol v1 (docs/specs/bot-protocol-v1.md); the main process validates every field. */
+    interface AppsInvocationContext { application_id: string; guild_id?: string | null; channel_id: string; kind: number | 'message'; message_id?: string | null }
+    interface AppsDeviceBundle { device_id: string; identity_pub_b64: string; prekey_pub_b64: string; prekey_sig_b64: string }
+    interface AppsBotDeviceBundle extends AppsDeviceBundle { cert_created_at: number; cert_b64: string }
+    interface AppsInboxKey { channel_id: string; scope: 'server' | 'channel'; epoch: number; inbox_pub_b64: string; key_hash: string }
+    interface AppsDeclared { mentions_everyone?: boolean; mention_user_ids?: string[]; mention_role_ids?: string[]; styled?: boolean; suppress_notifications?: boolean; has_components?: boolean; reply_to_message_id?: string }
+    interface AppsBridge {
+        setEnabled: (on: boolean) => Promise<boolean>;
+        isEnabled: () => Promise<boolean>;
+        /** 'changed' = the server offers a different root key than the one pinned: show the loud warning; nothing is re-pinned. */
+        pinRoot: (appId: string, rootPubB64: string) => Promise<{ status: 'new' | 'same' | 'changed'; pinned_root_b64: string; fingerprint: string; offered_fingerprint: string }>;
+        acceptRootChange: (appId: string, rootPubB64: string) => Promise<{ fingerprint: string }>;
+        certifiedDeviceKeys: (appId: string, devices: AppsBotDeviceBundle[]) => Promise<{ keys: Record<string, string>; rejected: string[] }>;
+        noteAppDevices: (deviceIds: string[]) => Promise<void>;
+        sealInvocation: (req: {
+            application_id: string; plain: Record<string, unknown>; ctx: AppsInvocationContext; bot_devices: AppsBotDeviceBundle[];
+            own_devices: AppsDeviceBundle[]; user_id: string; device_id: string; inbox?: { scope: 'server' | 'channel'; epoch: number };
+        }) => Promise<{ sealed: unknown[]; skipped: string[]; self_fanout: unknown[]; self_skipped: string[]; stripped: number; pending_id: string }>;
+        bindInteraction: (pendingId: string, interactionId: string) => Promise<void>;
+        discardPending: (pendingId: string) => Promise<void>;
+        openSelfFanout: (req: { envelope: unknown; user_id: string; device_id: string; ctx: AppsInvocationContext; sibling_identity_pub_b64: string; interaction_id: string }) => Promise<{ payload: Record<string, unknown> }>;
+        openReply: (req: { application_id: string; envelope: unknown; interaction_id: string; kind: 'message' | 'update' | 'modal' | 'autocomplete'; bot_devices: AppsBotDeviceBundle[] }) => Promise<{ body: Record<string, unknown>; iat: number }>;
+        makeInboxKey: (channelId: string, scope: 'server' | 'channel', epoch: number) => Promise<AppsInboxKey>;
+        /** null = this device holds no key for that epoch. */
+        verifyInboxKey: (published: AppsInboxKey) => Promise<boolean | null>;
+        openPost: (req: {
+            message_id: string; envelope: unknown; channel_id: string; expected_scope: 'server' | 'channel'; min_epoch: number;
+            declared: AppsDeclared | null; edit_of: string | null; delivered_commitment_b64: string | null; previous_iat?: number;
+            bot_devices?: AppsBotDeviceBundle[]; webhook_pub_b64?: string;
+        }) => Promise<{
+            body: Record<string, unknown>; franking: 'ok' | 'mismatch' | 'absent'; signer: { kind: 'app' | 'webhook'; id: string; device_id?: string }; iat: number;
+            reconciled: { notify_user_ids: string[]; notify_role_ids: string[]; mentions_everyone: boolean; render_card_style: boolean; reply_to_message_id?: string; suppress_notifications: boolean; mismatches: string[] };
+        }>;
+        rootFingerprint: (rootPubB64: string) => Promise<string>;
+        /** Show `fragment` once inside the webhook URL; it IS the signing secret. */
+        createSealedWebhookKey: () => Promise<{ signing_pub_b64: string; fragment: string }>;
+        stripKeyFragments: <T>(value: T) => Promise<{ value: T; removed: number }>;
+        /** Speak-only voice bots (spec 20). Main derives B from its own channel key; only the sealed copies and the public check come back. */
+        sealVoiceKey?: (req: {
+            application_id: string; guild_id: string; channel_id: string; epoch: number; bot_user_id: string;
+            bot_devices: AppsBotDeviceBundle[]; user_id: string; device_id: string;
+        }) => Promise<{ sealed: unknown[]; skipped: string[]; key_check_b64: string; epoch: number }>;
+    }
+
     interface ElectronAPI {
         onReady: (callback: () => void) => (() => void);
         getLocalIdentity: () => Promise<string | null>;
         /** Host platform, resolved synchronously in preload via process.platform. */
         platform: 'windows' | 'mac' | 'linux';
+        /** Cipherline Next (the Rust/WebView2 host's shim); absent in Electron. */
+        isRustHost?: boolean;
         /** macOS major version (15 = Sequoia); null off macOS or when unreadable. Absent on an older preload. */
         macOSMajor?: number | null;
         /** Machine hostname (from the main process), used as a friendly device label. */
@@ -130,6 +176,10 @@ declare global {
          *  applied on the next launch. `unknown` on purpose: narrowed by
          *  src/utils/startupFlags.ts parseStartupFlagsState. Optional because
          *  an older main process does not have them. */
+        /** Optional SOCKS5 proxy (main: electron/proxy-settings.ts). Saved at once, applied on the next launch. */
+        getProxySettings?: () => Promise<unknown>;
+        setProxySettings?: (cfg: { enabled: boolean; host: string; port: number; username: string; password?: string }) => Promise<unknown>;
+        testProxy?: () => Promise<unknown>;
         getStartupFlags?: () => Promise<unknown>;
         /** Rejects on an unknown key or a value outside the enum. */
         setStartupFlags?: (patch: { screenCapturer?: 'auto' | 'dxgi' | 'wgc'; captureLog?: boolean; gamingVideo?: boolean; linuxHwEncode?: boolean; linuxHwDecode?: boolean }) => Promise<unknown>;
@@ -335,6 +385,7 @@ declare global {
         /** In-app Retry after a failed update attempt (fresh, full download).
          *  False in a build with no updater. Absent on an older preload. */
         retryUpdate?: () => Promise<boolean>;
+        setNextMoveCohort?: (inCohort: boolean) => Promise<boolean>;
         // Update channel — 'latest' is the default real-user stream,
         // 'staging' is the opt-in pre-release stream backed by
         // staging.yml/staging-mac.yml in the same updates bucket.
@@ -412,6 +463,19 @@ declare global {
             /** Server row created_at — the unbound-message cutoff reads it. */
             created_at?: string | null;
         }) => Promise<string>;
+        /** A page of channel rows in one round trip (at most 64, oldest first); one slot per row. Absent on older hosts. */
+        decryptChannelMessages?: (rows: Array<{
+            channel_id: string;
+            epoch: number;
+            nonce_b64: string;
+            ciphertext_b64: string;
+            signature_b64: string;
+            sender_identity_pub_b64: string;
+            message_id?: string | null;
+            sender_user_id?: string | null;
+            sender_device_id?: string | null;
+            created_at?: string | null;
+        }>) => Promise<Array<{ ok: true; value: string } | { ok: false; error: string }>>;
         setChannelKey: (channelId: string, epoch: number, keyB64: string, rotatesAt: string, replaceIfFingerprintB64?: string) => Promise<'stored' | 'duplicate' | 'conflict'>;
         getLatestChannelEpoch: (channelId: string) => Promise<number | null>;
         getLatestChannelEpochRotatesAt: (channelId: string) => Promise<string | null>;
@@ -422,8 +486,17 @@ declare global {
         openHistoryLink?: (channelId: string, olderEpoch: number, linkB64: string, olderFingerprintB64: string, rotatesAtIso?: string) => Promise<'stored' | 'duplicate' | 'conflict' | 'failed'>;
         makeInviteCopy?: (secret: string, code: string, channelId: string, epoch: number) => Promise<string | null>;
         openInviteCopy?: (secret: string, code: string, channelId: string, epoch: number, copyB64: string, fingerprintB64: string, rotatesAtIso?: string) => Promise<'stored' | 'duplicate' | 'conflict' | 'failed'>;
+        /** Server key (electron/server-key.ts; Rust: desktop-host server_key.rs). Optional: absent = the apps fall back to today's delivery. */
+        serverKeyMint?: (serverId: string, channelId: string, anchorChannelId: string, anchorEpoch: number, atEpoch?: number) => Promise<{ epoch: number; keyB64: string; rotatesAt: string } | null>;
+        serverKeyDeriveInstall?: (serverId: string, channelId: string, epoch: number, anchorChannelId: string, anchorEpoch: number, fingerprintB64: string, rotatesAtIso?: string) => Promise<'stored' | 'duplicate' | 'conflict' | 'failed'>;
+        takeDeepLinkInviteSecret?: (code: string) => Promise<string | null>;
+        newInviteSecret?: () => Promise<string>;
+        makeInviteAnchor?: (secret: string, code: string, serverId: string, anchorChannelId: string, anchorEpoch: number) => Promise<string | null>;
+        openInviteAnchor?: (code: string, serverId: string, anchorChannelId: string, anchorEpoch: number, lockedB64: string) => Promise<string | null>;
         getChannelKeyFingerprint: (channelId: string, epoch: number) => Promise<string | null>;
         listChannelEpochFingerprints: (channelId: string) => Promise<Record<number, string>>;
+        /** Bot protocol v1 (task T9). Absent on the Next host until its half lands; check before use. */
+        apps?: AppsBridge;
         discardChannelKey: (channelId: string, epoch: number) => Promise<void>;
         /** Optional: absent on a main process that predates it. */
         discardChannelKeyIfFingerprint?: (channelId: string, epoch: number, fingerprintB64: string) => Promise<boolean>;

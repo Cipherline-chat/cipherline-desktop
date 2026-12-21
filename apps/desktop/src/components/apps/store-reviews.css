@@ -1,0 +1,87 @@
+/* Ratings and reviews on a store page (StoreReviews.tsx). Sits inside .bdir-detail-main (narrowest ~440px at the
+   1000x720 minimum window), so everything wraps; nothing is fixed-width except the star buttons. */
+.srev{--srev-star:var(--cl-idle-dot, #f2b84b);gap:14px}
+.srev-loading{display:flex;align-items:center;gap:8px;color:var(--cl-muted);font-size:13.5px;padding:8px 0}
+
+.srev-stars{display:inline-flex;align-items:center;gap:1px;line-height:0;flex:none}
+.srev-star{display:inline-flex;color:rgb(var(--cl-bright-rgb) / .22);position:relative}
+.srev-star.is-on{color:var(--srev-star)}
+.srev-star.is-on svg{fill:currentColor}
+.srev-star-half{position:absolute;inset:0 auto 0 0;width:50%;overflow:hidden;color:var(--srev-star);line-height:0}
+.srev-star-half svg{fill:currentColor}
+
+.srev-top{display:flex;flex-wrap:wrap;align-items:center;gap:16px 28px;padding:14px 16px;border:1px solid var(--cl-border);border-radius:14px}
+.srev-score{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:96px}
+.srev-score-n{font-family:var(--cl-font-display, 'Fredoka', sans-serif);font-weight:600;font-size:34px;line-height:1;color:var(--cl-bright, var(--cl-text));font-variant-numeric:tabular-nums}
+.srev-score-count{font-size:12.5px;color:var(--cl-muted)}
+.srev-bars{flex:1 1 200px;min-width:0;display:flex;flex-direction:column;gap:4px}
+.srev-bar-row{display:grid;grid-template-columns:12px minmax(0,1fr) 28px;align-items:center;gap:8px;font-size:12px;color:var(--cl-faint);font-variant-numeric:tabular-nums}
+.srev-bar{height:6px;border-radius:999px;background:rgb(var(--cl-bright-rgb) / .08);overflow:hidden}
+.srev-bar-fill{display:block;height:100%;border-radius:inherit;background:var(--srev-star)}
+.srev-bar-n{text-align:right}
+
+.srev-compose,.srev-mine{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:14px;border:1px solid rgb(var(--cl-lume-rgb) / .35);background:rgb(var(--cl-lume-rgb) / .05)}
+.srev-compose-title,.srev-mine-label{font-weight:700;font-size:14px;color:var(--cl-text);overflow-wrap:anywhere}
+.srev-mine-label{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--cl-faint)}
+.srev-mine .srev-item{padding:0;border:0}
+.srev-pick{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.srev-pick-stars{display:inline-flex;gap:2px}
+.srev-pick-star{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:0;border-radius:8px;background:none;cursor:pointer;
+  color:rgb(var(--cl-bright-rgb) / .28);transition:color .12s ease, transform .12s ease}
+.srev-pick-star.is-on{color:var(--srev-star)}
+.srev-pick-star.is-on svg{fill:currentColor}
+.srev-pick-star:hover{transform:scale(1.08)}
+.srev-pick-star:active{transform:scale(.96)}
+.srev-pick-star:focus-visible{outline:2px solid var(--cl-glow, var(--cl-lume));outline-offset:1px}
+.srev-pick-word{font-size:13px;font-weight:600;color:var(--cl-muted)}
+.srev-compose-text{width:100%}
+.srev-compose-foot{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;font-size:12px;color:var(--cl-faint)}
+.srev-compose-note{min-width:0;line-height:1.4}
+.srev-compose-count{flex:none;font-variant-numeric:tabular-nums}
+.srev-compose-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.srev-blocked,.srev-empty{font-size:13.5px;color:var(--cl-muted);padding:10px 14px;border-radius:12px;background:rgb(var(--cl-bright-rgb) / .04);overflow-wrap:anywhere}
+
+.srev-list-head{display:flex;justify-content:flex-end}
+.srev-sort{width:170px;max-width:100%}
+.srev-list{display:flex;flex-direction:column}
+.srev-item{display:flex;flex-direction:column;gap:8px;padding:14px 0;min-width:0}
+.srev-list .srev-item + .srev-item{border-top:1px solid var(--cl-border)}
+.srev-item-head{display:flex;align-items:center;gap:10px;min-width:0}
+.srev-av{width:32px;height:32px;flex:none;border-radius:50%;overflow:hidden}
+.srev-item-id{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
+.srev-item-user{display:flex;align-items:center;gap:6px;min-width:0;font-weight:700;font-size:13.5px;color:var(--cl-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srev-you{flex:none;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:2px 6px;border-radius:5px;background:rgb(var(--cl-lume-rgb) / .16);color:var(--cl-lume-text, var(--cl-lume))}
+.srev-item-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--cl-faint)}
+.srev-edited{font-style:italic}
+.srev-item-tools{display:flex;gap:2px;flex:none}
+.srev-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:0;border-radius:8px;background:none;color:var(--cl-muted);cursor:pointer}
+.srev-icon-btn:hover{background:rgb(var(--cl-bright-rgb) / .06);color:var(--cl-text)}
+.srev-icon-btn:focus-visible{outline:2px solid var(--cl-glow, var(--cl-lume));outline-offset:1px}
+.srev-item-body{font-size:14px;line-height:1.5;color:var(--cl-text);white-space:pre-line;overflow-wrap:anywhere}
+.srev-hidden-note{font-size:12.5px;color:var(--cl-flash-text, var(--cl-flash))}
+.srev-reply{margin-left:42px;padding:10px 12px;border-radius:10px;background:rgb(var(--cl-bright-rgb) / .04);border-left:2px solid rgb(var(--cl-lume-rgb) / .5);display:flex;flex-direction:column;gap:4px;min-width:0}
+.srev-reply-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--cl-muted)}
+.srev-reply-who{font-weight:700;color:var(--cl-text);overflow-wrap:anywhere}
+.srev-reply-date{color:var(--cl-faint)}
+.srev-reply-compose{margin-left:42px;display:flex;flex-direction:column;gap:8px}
+.srev-item-actions{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-left:38px}
+.srev-mine .srev-item-actions{margin-left:38px}
+.srev-action{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 9px;border:0;border-radius:7px;background:none;font:inherit;font-size:12.5px;font-weight:600;color:var(--cl-muted);cursor:pointer}
+.srev-action:hover{background:rgb(var(--cl-bright-rgb) / .06);color:var(--cl-text)}
+.srev-action.is-on{color:var(--cl-lume-text, var(--cl-lume));background:rgb(var(--cl-lume-rgb) / .1)}
+.srev-action:focus-visible{outline:2px solid var(--cl-glow, var(--cl-lume));outline-offset:1px}
+.srev-action--quiet{margin-left:auto;color:var(--cl-faint);font-weight:500}
+.srev-action-static{font-size:12px;color:var(--cl-faint);padding:0 4px}
+.srev-thanks{font-size:12.5px}
+
+/* "★ 4.3 (12)" on cards and in facts. */
+.srev-badge{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:700;color:var(--cl-text);font-variant-numeric:tabular-nums;white-space:nowrap}
+.srev-badge-star{color:var(--cl-idle-dot, #f2b84b);fill:currentColor}
+.srev-badge-n{font-weight:500;color:var(--cl-faint)}
+
+@container (max-width: 520px){
+  .srev-reply,.srev-reply-compose{margin-left:0}
+  .srev-item-actions,.srev-mine .srev-item-actions{margin-left:0}
+  .srev-compose-foot{flex-direction:column;gap:4px}
+}
+@media (prefers-reduced-motion: reduce){.srev-pick-star{transition:none}.srev-pick-star:hover,.srev-pick-star:active{transform:none}}

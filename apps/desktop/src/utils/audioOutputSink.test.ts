@@ -386,6 +386,8 @@ describe('playback-path coverage scan', () => {
         // A post's video (X, Reddit; link embeds phase 4): the same callback-ref pattern.
         'components/embeds/PostEmbedCard.tsx': /videoRef\.current = el; outputSinkRef\(el\)[\s\S]*ref=\{attach\}/,
         // Voice notes (docs/plans/voice-notes.md): the bubble / review / pins player, a callback ref that keeps the element for play().
+        // Apps call sounds (contract 9.3): the soundboard monitor graph; the context is registered with the output router so the chosen speaker applies.
+        'miniapps/callsound/publisher.ts': /registerOutputAudioContext\(ctx\)/,
         'components/voice/VoiceNotePlayer.tsx': /audioRef\.current = el; outputSinkRef\(el\)[\s\S]*ref=\{attachAudio\}/,
     };
     // Not playback: never connected to an audible destination, or muted by design.
@@ -401,6 +403,7 @@ describe('playback-path coverage scan', () => {
         'utils/gpuRecoveryRoom.ts': 're-attaches remote VIDEO tracks',
         'utils/audioHealth.ts': 'probe, never connected to destination',
         'utils/customEntranceSound/browser.ts': 'encode fallback: the clip is routed into a MediaStreamDestination for MediaRecorder, never to ctx.destination (playback is notificationSounds)',
+        'miniapps/callsound/browser/page.ts': 'dev-only check page driven by run.mjs (never part of the app bundle); its context only meters tracks',
         'utils/voiceNote/recorder.ts': 'voice-note mic tap: AudioContext({ sinkId: none }), the worklet writes no samples; playback is VoiceNotePlayer',
     };
     const MAKES_SOUND = /new Audio\(|new AudioContext\(|new \(?window as any\)?\.AudioContext|new AudioCtx\(|<audio\b|<video\b[^>]*\bcontrols\b/;

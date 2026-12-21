@@ -281,11 +281,17 @@ export function listChannelEpochs(channelId: string): number[] {
  *   online). Defaults to one past whatever this device currently holds.
  * @returns { epoch, keyB64 } — the new key ready to be wrapped and sent.
  */
-export function rotateChannelKey(channelId: string, atEpoch?: number): { epoch: number; keyB64: string; rotatesAt: Date } {
+export function rotateChannelKey(
+    channelId: string,
+    atEpoch?: number,
+    /** Server key: supply the key for the new epoch instead of 32 random bytes (derived from the anchor channel key). */
+    makeKey?: (epoch: number) => Buffer,
+): { epoch: number; keyB64: string; rotatesAt: Date } {
     const currentEpoch = getLatestEpoch(channelId) ?? 0;
     const newEpoch = atEpoch ?? (currentEpoch + 1);
     assertValidInstall(channelId, newEpoch);
-    const key = crypto.randomBytes(32);
+    const key = makeKey ? makeKey(newEpoch) : crypto.randomBytes(32);
+    if (key.length !== CHANNEL_KEY_BYTES) throw new Error('rotateChannelKey: key must be 32 bytes');
     const keyB64 = key.toString('base64');
     // Default rotation schedule: 7 days from now
     const rotatesAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);

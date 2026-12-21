@@ -34,17 +34,28 @@ interface Props {
     autoFocus?: boolean;
     /** Escape on an already-empty field (the header-opened search closes on it). */
     onEscapeEmpty?: () => void;
+    /** Pull in the next older page of history so the search can reach further back.
+     *  Resolves 'loaded' when rows arrived (or a load is already running), 'none' when
+     *  there is nothing older to fetch. Absent: the search covers loaded messages only. */
+    onSearchOlder?: () => Promise<'loaded' | 'none'>;
 }
 
 const MAX_HITS = 8;
 
-export const ChannelMessageSearch: React.FC<Props> = ({ channelId, messages, onJumpToMessage, autoFocus = false, onEscapeEmpty }) => {
+export const ChannelMessageSearch: React.FC<Props> = ({ channelId, messages, onJumpToMessage, autoFocus = false, onEscapeEmpty, onSearchOlder }) => {
     const [query, setQuery] = useState('');
+    const [older, setOlder] = useState<'idle' | 'loading' | 'none'>('idle');
+    // Each press pulls one older page, then the hit list re-reads the (now longer) history.
+    const searchOlder = async () => {
+        if (!onSearchOlder || older === 'loading') return;
+        setOlder('loading');
+        try { setOlder((await onSearchOlder()) === 'none' ? 'none' : 'idle'); } catch { setOlder('idle'); }
+    };
     const inputRef = useRef<HTMLInputElement>(null);
     useEffect(() => { if (autoFocus) inputRef.current?.focus(); }, [autoFocus]);
 
     // Reset query whenever the user switches channels.
-    useEffect(() => { setQuery(''); }, [channelId]);
+    useEffect(() => { setQuery(''); setOlder('idle'); }, [channelId]);
 
     if (!channelId) return null;
 
@@ -147,6 +158,17 @@ export const ChannelMessageSearch: React.FC<Props> = ({ channelId, messages, onJ
                                 </li>
                             ))}
                         </ul>
+                    )}
+                    {onSearchOlder && (
+                        <div className="flex items-center justify-between gap-2 px-3 py-2 border-t border-cl-border/40 text-[11px] text-cl-faint">
+                            <span>{older === 'none' ? t('Searched the whole channel.') : t('Searching loaded messages only.')}</span>
+                            {older !== 'none' && (
+                                <ClButton variant="ghost" size="sm" loading={older === 'loading'} onClick={() => { void searchOlder(); }}
+                                    style={{ fontSize: 11, borderRadius: 999, padding: '4px 10px' }}>
+                                    {t('Search older messages')}
+                                </ClButton>
+                            )}
+                        </div>
                     )}
                 </div>
             )}

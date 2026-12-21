@@ -22,8 +22,9 @@ import {
     resolvePinnedChannelAction,
     type LocalCallSession,
 } from '../utils/homeActiveCalls';
-import { summarizeCallRoster, labelVoiceUsers } from '../utils/serverCallPresence';
-import { HomeCallsTile, type HomeCallEntry } from './HomeCallsTile';
+import type { HomeCallEntry } from './HomeCallsTile';
+import { SpotlightCalls, NeedsSplit, HomeOnboarding, HomeDiscover, HomeHead, type NeedRow } from './home/HomeSpotlight';
+import { onboardingView, onboardingHiddenKey } from '../utils/homeSpotlight';
 import { useBackupState, useBackupNudge } from '../hooks/useBackupState';
 import { ClInput } from './cl';
 import { useEscape } from '../hooks/useEscape';
@@ -35,10 +36,9 @@ import { APP_VERSION } from '../constants';
 import { usePlayfulLine } from '../hooks/useEasterEggs';
 import { EMPTY_SEARCH_POOL } from '../utils/eggPools';
 import { hashSeed } from '../utils/easterEggs';
-import { StatusLine } from './StatusLine';
-import { statusLineModel } from '../utils/customStatus';
 import '../styles/home-deck.css';
-import { t, intlLocale } from '../i18n';
+import { t } from '../i18n';
+import { homeGreeting, homeDateLine } from '../utils/homeSnapshot';
 import { homePill, resolveBadge, type BadgeState, type HomePill, type NotifMode } from '../utils/unreadBadges';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -141,6 +141,19 @@ interface HomePanelProps {
      *  order. Absent = the grid can't be reordered. */
     onReorderPins?: (key: string, toIndex: number, visibleKeys: string[]) => void;
     onOpenStorage: () => void;
+    /** The first live-call snapshot has arrived (Dashboard's voice seed). Until
+     *  then the Spotlight claims nothing about calls. Absent = known. */
+    callsKnown?: boolean;
+    /** Discover is open to this account (useDiscoveryVisible). */
+    discoveryVisible?: boolean;
+    /** Open Discover, at one listing's preview when a slug is given. */
+    onOpenDiscover?: (slug?: string) => void;
+    /** The Friends page (add a friend, call someone). */
+    onOpenFriends?: () => void;
+    /** The Create Server dialog (which also holds the Discord import). */
+    onCreateServer?: () => void;
+    /** Copy the account's invite (referral) link; resolves true when copied. */
+    onCopyInviteLink?: () => Promise<boolean>;
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
@@ -167,16 +180,6 @@ function idToHue(id: string): number {
     for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) & 0xffffffff;
     return Math.abs(h) % 360;
 }
-
-// ── Status vocabulary ──────────────────────────────────────────────────────────
-// Mirrors useUserStatus / StatusPicker so the deck can't drift from the rest of
-// the app. The dot itself (colour + the phone icon) is HomeStatusDot.
-const STATUS_LABEL: Record<string, string> = {
-    get online() { return t('Online'); },
-    get away() { return t('Idle'); },
-    get dnd() { return t('Do Not Disturb'); },
-    get offline() { return t('Offline'); },
-};
 
 // ── Pin card ───────────────────────────────────────────────────────────────────
 
@@ -207,43 +210,6 @@ type RecentItem = {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt
     | { kind: 'conversation'; conv: any }
     | { kind: 'server'; server: ServerInfo }
-);
-
-/**
- * The deck's empty state: a lit porthole riding a line of still water, with a
- * glyph for what is (not) happening — a check for "nothing to catch up on", a
- * moon for "everyone's asleep", a person for "nobody here yet". Drawn in the
- * tile's own accent (--hd-accent). The check strokes in once as the tile
- * lands; the porthole's slow bob is decoration and so rides the Home ambience
- * switch and the idle/occluded/reduced-motion gates (home-deck.css).
- */
-const HomeEmpty: React.FC<{ glyph: 'check' | 'moon' | 'person'; title: string; sub: string }> = ({ glyph, title, sub }) => (
-    <div className="hd-clear">
-        <svg className="hd-clear-art" width="88" height="73" viewBox="0 0 72 60" fill="none" aria-hidden="true">
-            <g className="hd-clear-buoy">
-                <circle cx="36" cy="25" r="18" className="hd-clear-port" />
-                <circle cx="36" cy="25" r="13.5" className="hd-clear-ring" />
-                {glyph === 'check' && <path d="M29.5 25.5l4.5 4.5 8.5-9" className="hd-clear-check" />}
-                {glyph === 'moon' && (
-                    <>
-                        <path d="M39.2 18.6a7.4 7.4 0 1 0 0 12.8 6 6 0 1 1 0-12.8z" className="hd-clear-fill" />
-                        <circle cx="30.5" cy="19.5" r="1" className="hd-clear-fill" />
-                    </>
-                )}
-                {glyph === 'person' && (
-                    <>
-                        <circle cx="34" cy="22" r="3.6" className="hd-clear-line" />
-                        <path d="M27.5 32.5c.8-3.3 3.4-5 6.5-5s5.7 1.7 6.5 5" className="hd-clear-line" />
-                        <path d="M43 20v5.5M40.25 22.75h5.5" className="hd-clear-line" />
-                    </>
-                )}
-            </g>
-            <path d="M8 51c3.5 0 3.5-2.2 7-2.2s3.5 2.2 7 2.2 3.5-2.2 7-2.2 3.5 2.2 7 2.2 3.5-2.2 7-2.2 3.5 2.2 7 2.2 3.5-2.2 7-2.2 3.5 2.2 7 2.2" className="hd-clear-water" />
-            <path d="M22 57c3.5 0 3.5-1.6 7-1.6s3.5 1.6 7 1.6 3.5-1.6 7-1.6 3.5 1.6 7 1.6" className="hd-clear-water hd-clear-water--far" />
-        </svg>
-        <strong>{title}</strong>
-        <span>{sub}</span>
-    </div>
 );
 
 /** A card's count, drawn the way its rail tile would (utils/unreadBadges.homePill):
@@ -585,6 +551,7 @@ export const HomePanel: React.FC<HomePanelProps> = ({
     myStatus = 'online', gaming = false, isPro = false, canPlayGame, onPlayGame,
     onSelectConversation, onJoinVoiceChannel, onJoinHuddleCall, onSelectServer, onOpenChannel,
     onPin, onUnpin, onReorderPins, onOpenStorage,
+    callsKnown = true, discoveryVisible = false, onOpenDiscover, onOpenFriends, onCreateServer, onCopyInviteLink,
 }) => {
     // Ambient motion (rising motes + decorative micro-loops) — device pref,
     // under Settings -> Accessibility -> Celebrations and effects (the toggle
@@ -649,7 +616,7 @@ export const HomePanel: React.FC<HomePanelProps> = ({
 
     // Greeting
     const hour = new Date().getHours();
-    const greeting = hour < 12 ? t('Good morning') : hour < 18 ? t('Good afternoon') : t('Good evening');
+    const greeting = homeGreeting(hour);
     const firstName = displayName.split(' ')[0] || displayName;
 
     // ── Avatar resolution ─────────────────────────────────────────────────────
@@ -836,25 +803,6 @@ export const HomePanel: React.FC<HomePanelProps> = ({
         [activeCalls],
     );
 
-    /** user_id → the specific call (voice channel or huddle) they're in right
-     *  now. Lets the Friends list show WHO a friend is on a call with instead
-     *  of a bare "in call" label — that gap ("I don't know who they are")
-     *  is exactly what live testing reported. A user can only be in one call
-     *  at a time, so first-match is unambiguous; built from `activeCalls`
-     *  (already the per-call-scoped grouping, unlike the per-SERVER grouping
-     *  utils/serverCallPresence's deriveServerCallPresence produces, which
-     *  would merge sibling calls in the same server together and misreport
-     *  who a friend is actually with). */
-    const callByUserId = useMemo(() => {
-        const out = new Map<string, (typeof activeCalls)[number]>();
-        for (const call of activeCalls) {
-            for (const uid of call.participantIds) {
-                if (!out.has(uid)) out.set(uid, call);
-            }
-        }
-        return out;
-    }, [activeCalls]);
-
     // Seabed footer: how fresh the newest backup is, in words.
     const backupState = useBackupState(userId);
     const lastBackupMs = backupState.lastBackupMs;
@@ -972,44 +920,214 @@ export const HomePanel: React.FC<HomePanelProps> = ({
         liveCalls: activeCalls.length,
     }), [myStatus, gaming, inCall, unreadTotal, isPro, onlineFriendKey, activeCalls.length]);
 
+    // ── Spotlight (owner pick 2026-12-12, harness/home-concepts) ─────────────
+    // Named you / New messages: conversations AND servers, counts only.
+    const needRows = useMemo<NeedRow[]>(() => {
+        const rows: Array<NeedRow & { at: number }> = [];
+        for (const c of conversations) {
+            const pill = convPill(c.conversation_id);
+            if (!pill) continue;
+            const at = lastActivityAt?.[c.conversation_id] ?? new Date(c.updated_at || c.created_at || 0).getTime();
+            rows.push({
+                key: `conv-${c.conversation_id}`, name: c.title || t('Chat'),
+                unread: unreadCounts[c.conversation_id] || 0,
+                named: (mentionCounts[c.conversation_id] || 0) > 0,
+                time: at ? relativeTime(new Date(at).toISOString()) : '',
+                at,
+                visual: (
+                    <span className="hd-av">
+                        <EncryptedAvatar attachmentId={convAvatarId(c)} userId={c.other_user_id ?? null} token={token}
+                            className="w-full h-full" fallbackSize={14} isGroup={c.type === 'group'} disableClickProfile />
+                        {c.other_user_id && !c.is_self && (() => {
+                            const pr = resolvePresenceWithMobile(c.other_user_id, friendStatuses, presence);
+                            return pr.status !== 'offline' && <HomeStatusDot status={pr.status} onMobile={pr.onMobile} />;
+                        })()}
+                    </span>
+                ),
+                pill: <HomeCountPill pill={pill} />,
+                onOpen: () => onSelectConversation({
+                    id: c.conversation_id, title: c.title, type: c.type,
+                    other_user_id: c.other_user_id, avatar_url: convAvatarId(c),
+                }),
+            });
+        }
+        for (const srv of servers) {
+            const pill = serverPill(srv.server_id);
+            if (!pill) continue;
+            const raw = serverBadges?.[srv.server_id];
+            const at = serverLastActivityAt?.[srv.server_id] ?? 0;
+            rows.push({
+                key: `srv-${srv.server_id}`, name: srv.name,
+                unread: raw?.unread ?? 0,
+                named: (raw?.mentions ?? 0) > 0,
+                time: at ? relativeTime(new Date(at).toISOString()) : '',
+                at,
+                visual: (
+                    <ServerIcon serverId={srv.server_id} name={srv.name} attachmentId={srv.icon_attachment}
+                        keyB64={srv.icon_key_b64} nonceB64={srv.icon_nonce_b64} token={token} className="hd-chip" />
+                ),
+                pill: <HomeCountPill pill={pill} />,
+                onOpen: () => onSelectServer?.(srv.server_id),
+            });
+        }
+        return rows.sort((a, b) => b.at - a.at);
+    }, [conversations, servers, unreadCounts, mentionCounts, lastActivityAt, serverLastActivityAt, serverBadges,
+        convPill, serverPill, convAvatarId, token, friendStatuses, presence, onSelectConversation, onSelectServer]);
+
+    // New accounts: "Bring your people", and the server directory while there
+    // is no server beyond the official one (owner 2026-12-12).
+    const hiddenKey = onboardingHiddenKey(userId);
+    const [onbHidden, setOnbHidden] = useState<boolean>(() => {
+        try { return secureLocalStore.getItem(hiddenKey) === '1'; } catch { return false; }
+    });
+    const hideOnboarding = useCallback(() => {
+        setOnbHidden(true);
+        try { secureLocalStore.setItem(hiddenKey, '1'); } catch { /* non-fatal */ }
+    }, [hiddenKey]);
+    const onboarding = useMemo(() => onboardingView({
+        userId,
+        friendsCount: friendActivity.total,
+        servers,
+        hidden: onbHidden,
+        // friends === null: neither last session's copy nor the network has
+        // answered, so "no friends" would be a guess.
+        loaded: !!friends,
+    }), [userId, friendActivity.total, servers, onbHidden, friends]);
+    const memberServerIds = useMemo(() => new Set(servers.map(sv => sv.server_id)), [servers]);
+
+    const callAvatarOf = useCallback((serverId: string, uid: string): string | null =>
+        serverMemberAvatarMaps?.[serverId]?.[uid] ?? voiceUserAvatarIds?.[uid] ?? friendAvatarById[uid] ?? null,
+    [serverMemberAvatarMaps, voiceUserAvatarIds, friendAvatarById]);
+    const friendNameById = useMemo(() => {
+        const m = new Map<string, string>();
+        for (const f of friends?.accepted ?? []) if (f?.user_id) m.set(f.user_id, f.display_name || f.username);
+        return m;
+    }, [friends]);
+    const friendName = useCallback((uid: string) => friendNameById.get(uid) ?? null, [friendNameById]);
+    const onlineFriendFaces = useMemo(() => friendActivity.online.map(f => ({
+        user_id: f.user_id as string, name: (f.display_name || f.username) as string, avatar_url: (f.avatar_url ?? null) as string | null,
+    })), [friendActivity.online]);
+
+    const [now, setNow] = useState(() => Date.now());
+    useEffect(() => {
+        const id = setInterval(() => setNow(Date.now()), 60_000);
+        return () => clearInterval(id);
+    }, []);
+
+    // The greeting's one line: what's live, what named you, what's new.
+    const namedCount = needRows.filter(r => r.named).length;
+    const newMessages = needRows.reduce((n, r) => n + r.unread, 0);
+    const subline = (() => {
+        if (onboarding.checklist && !onboarding.hasFriend && !onboarding.hasRealServer) return t('Welcome to Cipherline. Let’s get your people here.');
+        const parts: string[] = [];
+        if (callsKnown && activeCalls.length) parts.push(t('{count, plural, one {# call live} other {# calls live}}', { count: activeCalls.length }));
+        if (namedCount) parts.push(t('{count, plural, one {named once} other {named # times}}', { count: namedCount }));
+        if (newMessages) parts.push(t('{count, plural, one {# new message} other {# new messages}}', { count: newMessages }));
+        const online = t('{count, plural, one {# friend online} other {# friends online}}', { count: friendActivity.online.length });
+        if (parts.length === 0) return callsKnown ? t('All quiet. Nothing new since you left · {online}', { online }) : t('Nothing new since you left · {online}', { online });
+        return [...parts, online].join(' · ');
+    })();
+
+    const pickBackUp = (max: number, cols2: boolean, extraClass = '') => recentItems.length > 0 && (
+        <section className={`hd-tile hd-a--orange ${extraClass}`} data-ob-anchor="home-tile" data-testid="home-jump-back">
+            <HomeHead
+                icon={<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v4h4" /></svg>}
+                title={t('Jump back in')} />
+            <div className={`hd-cards${cols2 ? ' hd-cards--2' : ''}`}>
+                {recentItems.slice(0, max).map(item => item.kind === 'server' ? (
+                    <button
+                        key={item.key}
+                        className="hd-card"
+                        style={{ ['--hd-hue' as string]: String(idToHue(item.server.server_id)) }}
+                        onClick={() => onSelectServer?.(item.server.server_id)}
+                    >
+                        {/* Server icons carry their own inline key, so they render
+                            through ServerIcon rather than EncryptedAvatar — and fall
+                            back to the same 2-letter colored card the rail uses,
+                            never a blank tile. */}
+                        <ServerIcon
+                            serverId={item.server.server_id}
+                            name={item.server.name}
+                            attachmentId={item.server.icon_attachment}
+                            keyB64={item.server.icon_key_b64}
+                            nonceB64={item.server.icon_nonce_b64}
+                            token={token}
+                            className="hd-chip"
+                        />
+                        <span className="hd-cardbody">
+                            <span className="hd-cardname">{item.server.name}</span>
+                            <span className="hd-cardsub">
+                                {item.activity
+                                    ? relativeTime(new Date(item.activity).toISOString())
+                                    : t('Server')}
+                            </span>
+                        </span>
+                        <HomeCountPill pill={item.pill} />
+                    </button>
+                ) : (
+                    <button
+                        key={item.key}
+                        className="hd-card"
+                        style={{ ['--hd-hue' as string]: String(idToHue(item.conv.conversation_id)) }}
+                        onClick={() => onSelectConversation({
+                            id: item.conv.conversation_id, title: item.conv.title, type: item.conv.type,
+                            other_user_id: item.conv.other_user_id, avatar_url: convAvatarId(item.conv),
+                        })}
+                    >
+                        <span className="hd-av">
+                            <EncryptedAvatar
+                                attachmentId={convAvatarId(item.conv)}
+                                userId={item.conv.other_user_id ?? null}
+                                token={token}
+                                className="w-full h-full"
+                                fallbackSize={12}
+                                isGroup={item.conv.type === 'group'}
+                                disableClickProfile
+                            />
+                            {item.conv.other_user_id && !item.conv.is_self && (() => {
+                                const p = resolvePresenceWithMobile(item.conv.other_user_id, friendStatuses, presence);
+                                return p.status !== 'offline' && <HomeStatusDot status={p.status} onMobile={p.onMobile} />;
+                            })()}
+                        </span>
+                        <span className="hd-cardbody">
+                            <span className="hd-cardname">{item.conv.title}</span>
+                            <span className="hd-cardsub">
+                                {relativeTime(
+                                    item.activity ? new Date(item.activity).toISOString() : null,
+                                ) || t('no activity yet')}
+                            </span>
+                        </span>
+                        <HomeCountPill pill={item.pill} />
+                    </button>
+                ))}
+            </div>
+        </section>
+    );
+
+    const directoryMode = onboarding.directory;
+    // A brand-new account sees the checklist and the directory; the Spotlight
+    // joins as soon as there is a call to show (the official server's events).
+    const showSpotlight = !directoryMode || (callsKnown && activeCalls.length > 0);
+    const heroMode = callsKnown && activeCalls.length > 0;
+
     return (
         <div className="hd-frame">
-        <div className="hd-host custom-scrollbar" data-ambient={ambientOn ? 'on' : 'off'}>
+        <div className="hd-host hd-host--spot custom-scrollbar" data-ambient={ambientOn ? 'on' : 'off'}>
             <HomeAmbient enabled={ambientOn} />
             <div className="hd-inner">
 
                 {/* ── Greeting + mascot ─────────────────────────────────── */}
-                <div className="hd-greet">
+                {/* No entrance fades (owner 2026-12-12: Home is already there
+                    when the app opens; only new information pops in). */}
+                <div className="hd-greet hd-greet--compact">
                     <div>
-                        <motion.span
-                            className="hd-eyebrow"
-                            data-ob-anchor="home-eyebrow"
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            transition={{ duration: 0.4 }}
-                        >
-                            {new Date().toLocaleDateString(intlLocale(), { weekday: 'long', month: 'long', day: 'numeric' })}
-                        </motion.span>
-                        <motion.h1
-                            data-ob-anchor="home-greeting"
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.4, delay: 0.06, ease: 'easeOut' }}
-                        >
+                        <span className="hd-eyebrow" data-ob-anchor="home-eyebrow">
+                            {homeDateLine()}
+                        </span>
+                        <h1 data-ob-anchor="home-greeting">
                             {greeting}{firstName ? `, ${firstName}` : ''}.
-                        </motion.h1>
-                        <motion.p
-                            data-ob-anchor="home-subline"
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            transition={{ duration: 0.4, delay: 0.14 }}
-                        >
-                            {activeCalls.length > 0
-                                ? t('{count, plural, one {# active call right now} other {# active calls right now}}', { count: activeCalls.length })
-                                : hasMentions ? t('You were mentioned while you were gone.')
-                                : hasUnreads ? t('Some threads moved while you were gone.')
-                                : t('Quiet since you left.')}
-                        </motion.p>
+                        </h1>
+                        <p data-ob-anchor="home-subline" data-testid="home-subline">{subline}</p>
                     </div>
 
                     {/* Keys — the articulated mascot (components/mascot/Keys.tsx),
@@ -1019,13 +1137,7 @@ export const HomePanel: React.FC<HomePanelProps> = ({
                         asleep, hover wakes), the wave-on-mount hello and
                         blink; this host owns WHICH line he says (the
                         KEYS_QUIPS pool), the app-state signal, and the game. */}
-                    <motion.div
-                        initial={{ opacity: 0, scale: 0.8 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        transition={{ duration: 0.5, delay: 0.18, ease: [0.34, 1.56, 0.64, 1] }}
-                        className="hd-mascotbtn hd-mascotslot"
-                        data-ob-anchor="home-keys"
-                    >
+                    <div className="hd-mascotbtn hd-mascotslot" data-ob-anchor="home-keys">
                         <HomeKeys
                             key={userId}
                             userId={userId}
@@ -1038,17 +1150,17 @@ export const HomePanel: React.FC<HomePanelProps> = ({
                             mirror={keysMirror}
                             onReact={handleKeysReact}
                         />
-                    </motion.div>
+                    </div>
                 </div>
 
-                {/* ── Deck ──────────────────────────────────────────────── */}
                 {/* Moderation notices for the last 30 days (a kick, ban, warning, timeout): the durable home for what the member was told. */}
                 <FromYourServers token={token} />
-                <div className="hd-deck" data-alerts={alertCount}>
+
+                <div className="hd-stack" data-alerts={alertCount}>
 
                     {/* Backup — mounts only when there's something to act on. */}
                     {backupNudge && (
-                        <section className={`hd-tile hd-a--glow hd-t--attn hd-t--wide${backupNudge.critical ? ' is-critical' : ''}${backupNudgeView.leaving ? ' is-leaving' : ''}`} data-ob-anchor="home-tile" aria-hidden={backupNudgeView.leaving || undefined}>
+                        <section className={`hd-tile hd-a--glow hd-t--attn${backupNudge.critical ? ' is-critical' : ''}${backupNudgeView.leaving ? ' is-leaving' : ''}`} data-ob-anchor="home-tile" aria-hidden={backupNudgeView.leaving || undefined}>
                             <span className="hd-attnchip">{backupNudge.chip}</span>
                             <h2 className="hd-attntitle">{backupNudge.title}</h2>
                             <p className="hd-attnbody">{backupNudge.body}</p>
@@ -1060,22 +1172,40 @@ export const HomePanel: React.FC<HomePanelProps> = ({
                         </section>
                     )}
 
-                    {/* Live calls — ONE tile, one compact line per call, the
-                        rest folded behind "+N more" (HomeCallsTile +
-                        utils/homeCallsList). Renders nothing with no call. */}
-                    <HomeCallsTile
-                        calls={activeCalls}
-                        localCallSession={localCallSession}
-                        friendIds={friendIds}
-                        token={token}
-                        serverMemberAvatarMaps={serverMemberAvatarMaps}
-                        voiceUserAvatarIds={voiceUserAvatarIds}
-                        voiceUserNames={voiceUserNames}
-                        onSelectServer={onSelectServer}
-                    />
+                    {onboarding.checklist && onOpenFriends && onCreateServer && onCopyInviteLink && (
+                        <HomeOnboarding view={onboarding} onAddFriend={onOpenFriends} onCreateServer={onCreateServer}
+                            onCopyInvite={onCopyInviteLink} onHide={hideOnboarding} />
+                    )}
+
+                    {showSpotlight && (
+                        <SpotlightCalls
+                            calls={activeCalls}
+                            callsKnown={callsKnown}
+                            localCallSession={localCallSession}
+                            friendIds={friendIds}
+                            token={token}
+                            avatarOf={callAvatarOf}
+                            friendName={friendName}
+                            voiceUserNames={voiceUserNames}
+                            onSelectServer={onSelectServer}
+                            onlineFriends={onlineFriendFaces}
+                            onOpenFriends={onOpenFriends}
+                            quietAside={pickBackUp(4, true, 'hd-also')}
+                            now={now}
+                        />
+                    )}
+
+                    {(!directoryMode || needRows.length > 0) && <NeedsSplit rows={needRows} />}
+
+                    {directoryMode && (
+                        <HomeDiscover mode="directory" visible={discoveryVisible} userId={userId} token={token}
+                            memberServerIds={memberServerIds}
+                            onOpenListing={slug => onOpenDiscover?.(slug)} onOpenDiscover={() => onOpenDiscover?.()} />
+                    )}
 
                     {/* Pinned — servers, DMs, group chats and channels. */}
-                    <section className="hd-tile hd-a--lavender hd-t--full" data-ob-anchor="home-tile">
+                    {(!directoryMode || resolvedPins.length > 0) && (
+                    <section className="hd-tile hd-a--lavender" data-ob-anchor="home-tile">
                         <div className="hd-head">
                             <span className="hd-ic">
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -1101,7 +1231,7 @@ export const HomePanel: React.FC<HomePanelProps> = ({
                                 // and the card does nothing at all — the same mechanism
                                 // cd9a573b fixed for "Happening now". See
                                 // utils/homeActiveCalls' resolvePinnedChannelAction.
-                                const channelAction = p.kind === 'channel'
+                                const channelAction = p.kind === 'channel' && p.channel.kind !== 'app'
                                     ? resolvePinnedChannelAction(p.channel.kind, p.channel.channel_id, localCallSession)
                                     : null;
                                 return (
@@ -1147,306 +1277,17 @@ export const HomePanel: React.FC<HomePanelProps> = ({
                             />
                         </HomePinsGrid>
                     </section>
-
-                    {/* While you were away. */}
-                    <section className="hd-tile hd-a--cyan hd-t--primary" data-ob-anchor="home-tile">
-                        <div className="hd-head">
-                            <span className="hd-ic">
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                     strokeWidth="2.2" strokeLinecap="round">
-                                    <path d="M12 8v4l3 2" /><circle cx="12" cy="12" r="9" />
-                                </svg>
-                            </span>
-                            <h2>{t('While you were away')}</h2>
-                            {missedConvs.length > 0 && (
-                                <span className="hd-count">{t('{totalMissed} new', { totalMissed })}</span>
-                            )}
-                        </div>
-
-                        {missedConvs.length === 0 ? (
-                            <HomeEmpty
-                                glyph="check"
-                                title={t('You\'re all caught up')}
-                                sub={t('No unread messages in your DMs or groups.')}
-                            />
-                        ) : (
-                            <div className="hd-rows">
-                                {missedConvs.map(conv => {
-                                    const mention = mentionCounts[conv.conversation_id] || 0;
-                                    const unread = unreadCounts[conv.conversation_id] || 0;
-                                    return (
-                                        <button
-                                            key={conv.conversation_id}
-                                            className="hd-row"
-                                            onClick={() => onSelectConversation({
-                                                id: conv.conversation_id, title: conv.title, type: conv.type,
-                                                other_user_id: conv.other_user_id, avatar_url: conv.avatar_url,
-                                            })}
-                                        >
-                                            <span className="hd-av">
-                                                <EncryptedAvatar
-                                                    attachmentId={convAvatarId(conv)}
-                                                    userId={conv.other_user_id ?? null}
-                                                    token={token}
-                                                    className="w-full h-full"
-                                                    fallbackSize={14}
-                                                    isGroup={conv.type === 'group'}
-                                                    disableClickProfile
-                                                />
-                                                {conv.other_user_id && !conv.is_self && (() => {
-                                                    const p = resolvePresenceWithMobile(conv.other_user_id, friendStatuses, presence);
-                                                    return p.status !== 'offline' && <HomeStatusDot status={p.status} onMobile={p.onMobile} />;
-                                                })()}
-                                            </span>
-                                            <span className="hd-body">
-                                                <span className="hd-top">
-                                                    <span className="hd-name">{conv.title}</span>
-                                                    {mention > 0 && <span className="hd-tag">{t('named you')}</span>}
-                                                    <span className="hd-time">{relativeTime(conv.updated_at)}</span>
-                                                </span>
-                                                <span className="hd-sub hd-sub--quiet">
-                                                    <span>{t('{unread, plural, one {# new message} other {# new messages}}', { unread })}</span>
-                                                </span>
-                                            </span>
-                                            <HomeCountPill pill={convPill(conv.conversation_id)} />
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        )}
-                    </section>
-
-                    {/* Friends — status, custom status, and what they're playing. */}
-                    <section className="hd-tile hd-a--ok hd-t--primary" data-ob-anchor="home-tile">
-                        <div className="hd-head">
-                            <span className="hd-ic">
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                     strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                                    <path d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19" />
-                                    <circle cx="10" cy="8" r="3.5" />
-                                    <path d="M19 19v-1.5a3.5 3.5 0 0 0-2.6-3.4M15 4.6a3.5 3.5 0 0 1 0 6.8" />
-                                </svg>
-                            </span>
-                            <h2>{t('Friends')}</h2>
-                            {friendActivity.total > 0 && (
-                                <span className="hd-count">
-                                    {t('{count} of {total} on', { count: friendActivity.online.length, total: friendActivity.total })}</span>
-                            )}
-                        </div>
-
-                        {friendActivity.online.length === 0 ? (
-                            friendActivity.total === 0 ? (
-                                <HomeEmpty
-                                    glyph="person"
-                                    title={t('No friends here yet')}
-                                    sub={t('Add a friend to see when they\'re around.')}
-                                />
-                            ) : (
-                                <HomeEmpty
-                                    glyph="moon"
-                                    title={t('Nobody\'s around')}
-                                    sub={t('Friends show up here when they come online.')}
-                                />
-                            )
-                        ) : (
-                            <>
-                                <div className="hd-rows">
-                                    {friendActivity.online.slice(0, 6).map(f => {
-                                        const fs = friendStatuses?.[f.user_id];
-                                        const status = fs?.status ?? 'online';
-                                        const game = fs?.current_game ?? null;
-                                        // Custom status wins over the game; with both, StatusLine draws a small
-                                        // controller beside it. Expired/offline already read as empty here.
-                                        const say = statusLineModel(fs).text;
-                                        const conv = conversations.find(c => c.type === 'dm' && c.other_user_id === f.user_id);
-                                        // Who ELSE is on the call with this friend, not the friend
-                                        // themselves (already shown at the left of the row) — that's
-                                        // the "who is with them" gap this replaces a bare "in call"
-                                        // label for. Capped the same way the server rail's own hover
-                                        // roster caps (summarizeCallRoster, shared logic — see
-                                        // utils/serverCallPresence.ts), just to 3 instead of 5: this
-                                        // is an inline row, not a popover, so there's far less width.
-                                        const friendCall = callByUserId.get(f.user_id);
-                                        const withOthers = friendCall
-                                            ? friendCall.participantIds.filter(uid => uid !== f.user_id)
-                                            : [];
-                                        const callRoster = withOthers.length > 0
-                                            ? summarizeCallRoster(withOthers, 3)
-                                            : null;
-                                        return (
-                                            <button
-                                                key={f.user_id}
-                                                className="hd-row"
-                                                disabled={!conv}
-                                                onClick={() => conv && onSelectConversation({
-                                                    id: conv.conversation_id, title: conv.title, type: 'dm',
-                                                    other_user_id: f.user_id, avatar_url: conv.avatar_url,
-                                                })}
-                                            >
-                                                <span className="hd-av">
-                                                    <EncryptedAvatar
-                                                        attachmentId={f.avatar_url ?? null}
-                                                        userId={f.user_id}
-                                                        token={token}
-                                                        className="w-full h-full"
-                                                        fallbackSize={14}
-                                                        disableClickProfile
-                                                        bypassFriendGate
-                                                    />
-                                                    <HomeStatusDot status={status} onMobile={status !== 'offline' && !!fs?.on_mobile} />
-                                                </span>
-                                                <span className="hd-body">
-                                                    <span className="hd-top">
-                                                        <span className="hd-name">{f.display_name || f.username}</span>
-                                                    </span>
-                                                    {game && !say ? (
-                                                        <span className="hd-sub hd-sub--game">
-                                                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none"
-                                                                 stroke="currentColor" strokeWidth="2.2"
-                                                                 strokeLinecap="round" strokeLinejoin="round">
-                                                                <path d="M7 11h4M9 9v4M15.5 12h.01M18 10h.01" />
-                                                                <rect x="2" y="6" width="20" height="12" rx="5" />
-                                                            </svg>
-                                                            <span>{game}</span>
-                                                        </span>
-                                                    ) : say ? (
-                                                        <span className="hd-sub">
-                                                            <StatusLine entry={fs} userId={f.user_id} className="min-w-0" />
-                                                        </span>
-                                                    ) : (
-                                                        <span className="hd-sub hd-sub--quiet">
-                                                            <span>{STATUS_LABEL[status]}</span>
-                                                        </span>
-                                                    )}
-                                                </span>
-                                                {friendCall && (
-                                                    <span
-                                                        className="hd-live"
-                                                        title={
-                                                            withOthers.length > 0
-                                                                ? t('In {channelName} · {serverName} with {withOthers}', { channelName: friendCall.channel.name, serverName: friendCall.server.name, withOthers: labelVoiceUsers(withOthers, voiceUserNames).join(', ') })
-                                                                : t('In {channelName} · {serverName}', { channelName: friendCall.channel.name, serverName: friendCall.server.name })
-                                                        }
-                                                    >
-                                                        {callRoster && (
-                                                            <span className="hd-live-stack">
-                                                                {callRoster.shown.map(uid => (
-                                                                    <EncryptedAvatar
-                                                                        key={uid}
-                                                                        userId={uid}
-                                                                        token={token}
-                                                                        attachmentId={serverMemberAvatarMaps?.[friendCall.server.server_id]?.[uid] ?? null}
-                                                                        className="w-full h-full"
-                                                                        fallbackSize={9}
-                                                                        disableClickProfile
-                                                                        bypassFriendGate
-                                                                    />
-                                                                ))}
-                                                                {callRoster.overflow > 0 && (
-                                                                    <span className="hd-live-more">+{callRoster.overflow}</span>
-                                                                )}
-                                                            </span>
-                                                        )}
-                                                        {t('in call')}</span>
-                                                )}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                                {(friendActivity.offlineCount > 0 || friendActivity.online.length > 6) && (
-                                    <p className="hd-more">
-                                        {friendActivity.online.length > 6 && t('{value} more online', { value: friendActivity.online.length - 6 })}
-                                        {friendActivity.online.length > 6 && friendActivity.offlineCount > 0 && ' · '}
-                                        {friendActivity.offlineCount > 0 && t('{offlineCount} offline', { offlineCount: friendActivity.offlineCount })}
-                                    </p>
-                                )}
-                            </>
-                        )}
-                    </section>
-
-                    {/* Pick back up — conversations and servers alike. */}
-                    {recentItems.length > 0 && (
-                        <section className="hd-tile hd-a--orange hd-t--full" data-ob-anchor="home-tile">
-                            <div className="hd-head">
-                                <span className="hd-ic">
-                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                         strokeWidth="2.2" strokeLinecap="round">
-                                        <path d="M3 12a9 9 0 1 0 3-6.7M3 4v4h4" />
-                                    </svg>
-                                </span>
-                                <h2>{t('Pick back up')}</h2>
-                            </div>
-                            <div className="hd-cards">
-                                {recentItems.map(item => item.kind === 'server' ? (
-                                    <button
-                                        key={item.key}
-                                        className="hd-card"
-                                        style={{ ['--hd-hue' as string]: String(idToHue(item.server.server_id)) }}
-                                        onClick={() => onSelectServer?.(item.server.server_id)}
-                                    >
-                                        {/* Server icons carry their own inline key, so they render
-                                            through ServerIcon rather than EncryptedAvatar — and fall
-                                            back to the same 2-letter colored card the rail uses,
-                                            never a blank tile. */}
-                                        <ServerIcon
-                                            serverId={item.server.server_id}
-                                            name={item.server.name}
-                                            attachmentId={item.server.icon_attachment}
-                                            keyB64={item.server.icon_key_b64}
-                                            nonceB64={item.server.icon_nonce_b64}
-                                            token={token}
-                                            className="hd-chip"
-                                        />
-                                        <span className="hd-cardbody">
-                                            <span className="hd-cardname">{item.server.name}</span>
-                                            <span className="hd-cardsub">
-                                                {item.activity
-                                                    ? relativeTime(new Date(item.activity).toISOString())
-                                                    : t('Server')}
-                                            </span>
-                                        </span>
-                                        <HomeCountPill pill={item.pill} />
-                                    </button>
-                                ) : (
-                                    <button
-                                        key={item.key}
-                                        className="hd-card"
-                                        style={{ ['--hd-hue' as string]: String(idToHue(item.conv.conversation_id)) }}
-                                        onClick={() => onSelectConversation({
-                                            id: item.conv.conversation_id, title: item.conv.title, type: item.conv.type,
-                                            other_user_id: item.conv.other_user_id, avatar_url: convAvatarId(item.conv),
-                                        })}
-                                    >
-                                        <span className="hd-av">
-                                            <EncryptedAvatar
-                                                attachmentId={convAvatarId(item.conv)}
-                                                userId={item.conv.other_user_id ?? null}
-                                                token={token}
-                                                className="w-full h-full"
-                                                fallbackSize={12}
-                                                isGroup={item.conv.type === 'group'}
-                                                disableClickProfile
-                                            />
-                                            {item.conv.other_user_id && !item.conv.is_self && (() => {
-                                                const p = resolvePresenceWithMobile(item.conv.other_user_id, friendStatuses, presence);
-                                                return p.status !== 'offline' && <HomeStatusDot status={p.status} onMobile={p.onMobile} />;
-                                            })()}
-                                        </span>
-                                        <span className="hd-cardbody">
-                                            <span className="hd-cardname">{item.conv.title}</span>
-                                            <span className="hd-cardsub">
-                                                {relativeTime(
-                                                    item.activity ? new Date(item.activity).toISOString() : null,
-                                                ) || t('no activity yet')}
-                                            </span>
-                                        </span>
-                                        <HomeCountPill pill={item.pill} />
-                                    </button>
-                                ))}
-                            </div>
-                        </section>
                     )}
 
+                    {/* Jump back in — conversations and servers alike. With no
+                        call it sits beside the quiet card instead. */}
+                    {heroMode && pickBackUp(8, false)}
+
+                    {!directoryMode && (
+                        <HomeDiscover mode="row" visible={discoveryVisible} userId={userId} token={token}
+                            memberServerIds={memberServerIds}
+                            onOpenListing={slug => onOpenDiscover?.(slug)} onOpenDiscover={() => onOpenDiscover?.()} />
+                    )}
                 </div>
 
                 {/* ── The seabed — a glanceable closing strip ───────────── */}

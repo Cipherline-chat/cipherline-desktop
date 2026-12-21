@@ -130,7 +130,7 @@ export function previewableUrls(text: string): string[] {
         // A direct VIDEO file does get one (2026-11-24): a frame of it is its picture. So does a
         // direct IMAGE / GIF now (embeds-media-everywhere): its real size and type from its bytes,
         // and a copy of an expiring link. Never KLIPY's media files (KLIPY's rules: readers load them).
-        if (kind === 'theme' || kind === 'invite' || inviteCodeFromUrl(u) || isKlipyMediaUrl(u)) continue;
+        if (kind === 'applink' || kind === 'theme' || kind === 'invite' || inviteCodeFromUrl(u) || isKlipyMediaUrl(u)) continue;
         if (!out.includes(u)) out.push(u);
         if (out.length >= LINK_EMBED_MAX_PER_MESSAGE) break;
     }

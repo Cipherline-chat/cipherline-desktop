@@ -8,7 +8,7 @@ const bar = readFileSync(join(__dirname, 'call', 'ControlBar.tsx'), 'utf8');
 describe('Linux share defaults are wired into the picker and the call bar', () => {
     it('the picker caps the offered rate on the Chromium path and clamps what it hands to the share', () => {
         expect(picker).toMatch(/useChromiumFpsCap\(\)/);
-        expect(picker).toMatch(/const maxFps: 60 \| 90 = chromiumCap/);
+        expect(picker).toMatch(/const maxFps: 60 \| 90 \| 120 = chromiumCap/);
         expect(picker).not.toMatch(/frameRate: clampShareFps\(frameRate/);
     });
     it('an untouched default may be fitted; an explicit pick is only warned about', () => {

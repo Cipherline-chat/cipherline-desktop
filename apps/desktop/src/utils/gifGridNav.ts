@@ -29,3 +29,47 @@ export function nextGridIndex(current: number, key: string, count: number, colum
         default: return null;
     }
 }
+
+/**
+ * The same moves over a grid split into sections (Favorites, then each
+ * folder): every section starts a new row, so ArrowDown/ArrowUp cross into
+ * the next/previous section at the same column (or its last tile), like the
+ * sticker picker. Indexes are flat across all sections, in order.
+ */
+export function nextSectionedIndex(current: number, key: string, sizes: readonly number[], columns: number): GridMove {
+    const count = sizes.reduce((a, b) => a + b, 0);
+    if (count <= 0 || columns <= 0) return null;
+    const i = Math.min(Math.max(current, 0), count - 1);
+    // Locate i: section s, offset o within it.
+    const starts: number[] = [];
+    let acc = 0;
+    for (const n of sizes) { starts.push(acc); acc += n; }
+    let s = 0;
+    while (s < sizes.length - 1 && i >= starts[s] + sizes[s]) s++;
+    const o = i - starts[s];
+    const col = o % columns;
+    const nonEmpty = (from: number, step: 1 | -1): number => {
+        for (let k = from; k >= 0 && k < sizes.length; k += step) if (sizes[k] > 0) return k;
+        return -1;
+    };
+    switch (key) {
+        case 'ArrowDown': {
+            if (o + columns < sizes[s]) return i + columns;
+            // A ragged last row of this section: drop to its last tile first.
+            const lastRowStart = sizes[s] - (sizes[s] % columns || columns);
+            if (o < lastRowStart) return starts[s] + sizes[s] - 1;
+            const t = nonEmpty(s + 1, 1);
+            if (t === -1) return i;
+            return starts[t] + Math.min(col, sizes[t] - 1);
+        }
+        case 'ArrowUp': {
+            if (o - columns >= 0) return i - columns;
+            const t = nonEmpty(s - 1, -1);
+            if (t === -1) return 'search';
+            const lastRow = Math.floor((sizes[t] - 1) / columns) * columns;
+            return starts[t] + Math.min(lastRow + col, sizes[t] - 1);
+        }
+        default:
+            return nextGridIndex(i, key, count, columns);
+    }
+}

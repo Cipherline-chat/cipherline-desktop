@@ -2,9 +2,9 @@
  * User-facing copy for a server's storage limit — server saves AND custom
  * emojis (emojis count toward the same quota since 2026-10-05).
  *
- * Since 2026-10-04 the limit follows the server OWNER's plan: a flat 25 MB when
+ * Since 2026-10-04 the limit follows the server OWNER's plan: a flat 100 MB when
  * the owner is on the free plan (`storage_plan: 'flat25'`), or the member-count
- * ladder (100 MB to 10 GB) when the owner has Pro or a trial (`'ladder'`). The
+ * ladder (500 MB to 20 GB) when the owner has Pro or a trial (`'ladder'`). The
  * API sends `storage_plan` on both the storage endpoint and the
  * STORAGE_QUOTA_EXCEEDED error; an older API omits it, which reads as the
  * ladder (the old behaviour). The client only explains the limit — the server
@@ -14,9 +14,9 @@
  * owner's plan (2026-10-12, packages/shared/storage-grace.ts):
  *   - Pro/trial owner (ladder): new saves and emojis are refused until space is
  *     freed; nothing already saved is removed.
- *   - free owner (flat 25 MB): new saves and emojis are refused AND a 60-day
+ *   - free owner (flat 100 MB): new saves and emojis are refused AND a 60-day
  *     grace starts; unless the owner resubscribes, ownership moves to a Pro
- *     member, or usage drops to 25 MB, the server is trimmed back to 25 MB at
+ *     member, or usage drops to 100 MB, the server is trimmed back to 100 MB at
  *     the deadline — oldest custom emojis first, then the oldest saved
  *     messages. (This used to say an over-limit server "keeps everything it
  *     has"; that stopped being true with the grace policy.)

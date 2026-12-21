@@ -234,6 +234,42 @@ export function decideLayoutDrop(
     return { kind: 'move', plan: { order: next, changed, includeTopCategories: topNeedsCategories(next[TOP] ?? [], start[TOP] ?? [], activeIsCat) } };
 }
 
+/**
+ * Where a NEW channel or divider goes (owner, 2026-12-16: "create a channel or
+ * divider anywhere, not only inside a category"). `container` is the container
+ * it is created in (null = the top level), `after` the item key it goes
+ * directly below (`ch:` / `div:` / `sub:`, or `cat:<id>` at the top level =
+ * just below that category), or null for the very end of the container - at
+ * the top level that is below the LAST category.
+ */
+export interface Placement { container: string | null; after: string | null }
+
+/**
+ * The layout write that moves a just-created item (`newKey`, which the server
+ * put at the end of its container: for the top level, above the categories)
+ * to `placement`. `newKey` may be missing from `start` (the list has not
+ * caught up yet): it is inserted. Null when it already sits there.
+ */
+export function planPlaceNew(start: LayoutOrder, newKey: string, placement: Placement): LayoutDropPlan | null {
+    const target = placement.container ?? TOP;
+    if (!(target in start)) return null;
+    const source = containerOf(start, newKey);
+    const next: LayoutOrder = { ...start };
+    if (source !== null) next[source] = start[source].filter(k => k !== newKey);
+    const list = next[target].filter(k => k !== newKey);
+    const at = placement.after === null ? -1 : list.indexOf(placement.after);
+    list.splice(at < 0 ? list.length : at + 1, 0, newKey);
+    next[target] = list;
+    const changed = [...new Set([source ?? target, target])].filter(c => next[c].join('|') !== (start[c] ?? []).join('|'));
+    if (changed.length === 0) return null;
+    return { order: next, changed, includeTopCategories: topNeedsCategories(next[TOP] ?? [], start[TOP] ?? [], false) };
+}
+
+/** The container a plan puts `key` in ('' = the top level), or null. */
+export function destinationOf(plan: LayoutDropPlan, key: string): string | null {
+    return containerOf(plan.order, key);
+}
+
 /** Does this top-level order have an uncategorized item below a category? */
 export function hasItemsAmongCategories(top: string[]): boolean {
     const first = top.findIndex(isCatKey);

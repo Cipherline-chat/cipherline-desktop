@@ -44,6 +44,7 @@ import { formatDateTime } from '../../utils/a11y/timeFormat';
 import '../../styles/sender-embeds.css';
 import '../../styles/post-embeds.css';
 import * as i18n from '../../i18n';
+import { BrandMark } from './brandMarks';
 
 const SITE: Record<PostProvider, string> = { x: 'X', reddit: 'Reddit' };
 
@@ -262,6 +263,8 @@ export const PostEmbedCard: React.FC<PostEmbedCardProps> = ({ embed, provider, l
                     <span className="cl-pe-name">{name}</span>
                     <span className="cl-pe-handle">{[embed.author_handle, site].filter(Boolean).join(' · ')}</span>
                 </div>
+                {/* The service's real logo, top right as on its own cards (brandMarks.tsx; owner 2026-12-12). */}
+                <BrandMark brand={provider} size={20} className="cl-pe-brand" />
             </div>
             {embed.title && <a className="cl-pe-title" href={embed.url} onClick={open} title={embed.url}>{embed.title}</a>}
             {embed.description && <PostText text={embed.description} />}

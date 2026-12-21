@@ -1,7 +1,6 @@
 import React from 'react';
-import { Activity, Image as ImageIcon, PartyPopper, Sparkles, Snowflake } from 'lucide-react';
+import { Activity, Image as ImageIcon, PartyPopper, Sparkles } from 'lucide-react';
 import { ClRadioGroup, ClToggle } from '../../cl';
-import { useSeasonalEffects } from '../../../hooks/useSeasonalEffects';
 import { useAmbientMotion } from '../../../hooks/useAmbientMotion';
 import {
     useMotionSnapshot, setReduceMotion, setImageMode, setEffectsEnabled,
@@ -17,7 +16,7 @@ import { t } from '../../../i18n';
  *
  *  - Reduce motion: Follow my system (default) / Always reduce / Allow full motion
  *  - Animated images: Play automatically / Only on hover / Never
- *  - Celebrations and effects (+ Home ambience, Marine snow, which sit under it)
+ *  - Celebrations and effects (+ Home ambience, which sits under it)
  *
  * State and rules live in utils/a11y/motionPrefs.ts; this file is presentation.
  * Calls, screen share and video are never affected by any of it.
@@ -37,7 +36,6 @@ const IMAGE_OPTIONS: { value: ImageMotionMode; label: string }[] = [
 export const MotionEffectsCard: React.FC = () => {
     const m = useMotionSnapshot();
     const [ambient, setAmbient] = useAmbientMotion();
-    const [seasonal, setSeasonal] = useSeasonalEffects();
 
     const imagesShown: ImageMotionMode = m.images ?? (m.legacyAutoPlayGifs ? 'always' : 'hover');
     // Someone who turned "Automatically play GIFs" off before this existed: GIFs are on hover,
@@ -45,7 +43,7 @@ export const MotionEffectsCard: React.FC = () => {
     const migratedHoverOnly = m.images === undefined && !m.legacyAutoPlayGifs;
 
     return (
-        <div className="sd-card" data-labels="Reduce motion|Animated images|Celebrations and effects|Home ambience|Marine snow|GIF playback">
+        <div className="sd-card" data-labels="Reduce motion|Animated images|Celebrations and effects|Home ambience|GIF playback">
             <h3>{t('Motion & effects')}</h3>
             <p className="sd-sub">{t('How much moves on screen. Calls, screen sharing and video are never affected.')}</p>
 
@@ -102,16 +100,6 @@ export const MotionEffectsCard: React.FC = () => {
                 </div>
                 <div className="sd-rc">
                     <ClToggle checked={ambient} onChange={setAmbient} disabled={!m.effects} aria-label={t('Home ambience')} />
-                </div>
-            </div>
-            <div className="sd-row">
-                <span className={`sd-tile${seasonal && m.effects ? '' : ' sd-tile--dim'}`}><Snowflake size={16} /></span>
-                <div className="sd-rl">
-                    <b>{t('Marine snow')}</b>
-                    <span>{t('Through December and the first week of January, the detritus that always drifts down here becomes visible. No effect the rest of the year.')}</span>
-                </div>
-                <div className="sd-rc">
-                    <ClToggle checked={seasonal} onChange={setSeasonal} disabled={!m.effects} aria-label={t('Marine snow')} />
                 </div>
             </div>
             <div className="a11y-foot">

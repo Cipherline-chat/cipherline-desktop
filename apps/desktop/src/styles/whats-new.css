@@ -1,14 +1,82 @@
-/* "What's new" dialog (components/WhatsNewDialog.tsx).
-   Animations are transform and opacity only. Under reduced motion (the
-   media query at the bottom, and .is-still set from JS) the box is already
-   open and Keys is already out: nothing moves. */
+/* "What's new" dialog (components/WhatsNewDialog.tsx): the regular edition
+   (Keys unboxing himself, confetti, the notes as cards) and the Cipherline
+   Next welcome (a cog, Keys, a crab).
 
-.wn-art {
-  position: relative;
-  height: 118px;
-  margin: 0 auto 10px;
-  width: 168px;
+   Every animation runs ONCE and stops: nothing loops while the dialog sits
+   open. Transform and opacity only. Under reduced motion (the media query at
+   the bottom, and .is-still set from JS) everything is already in place. */
+
+.wn-card {
+  --wn-stage-bg: color-mix(in srgb, var(--cl-lume) 9%, var(--cl-deep));
 }
+
+/* ── The stage: a tinted band with a dot grid, the art in the middle ───────── */
+.wn-stage {
+  position: relative;
+  height: 140px;
+  margin: 0 0 12px;
+  border-radius: 14px;
+  overflow: hidden;
+  isolation: isolate;
+  background-color: var(--wn-stage-bg);
+  background-image: radial-gradient(color-mix(in srgb, var(--cl-lume) 22%, transparent) 1px, transparent 1.4px);
+  background-size: 14px 14px;
+  background-position: 7px 7px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cl-lume) 18%, transparent);
+}
+
+/* Confetti: every piece starts in the middle and lands where --x/--y say. */
+.wn-confetti {
+  position: absolute;
+  left: 50%;
+  top: 54%;
+  width: 0;
+  height: 0;
+  z-index: 0;
+}
+.wn-bit {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  background: var(--wn-tone);
+  transform: translate(var(--x), var(--y)) rotate(var(--r));
+  animation: wn-burst 900ms cubic-bezier(.16, 1, .3, 1) calc(620ms + var(--i) * 28ms) backwards;
+}
+.wn-bit--bar { width: 12px; height: 4px; border-radius: 2px; }
+.wn-bit--dot { border-radius: 50%; width: 7px; height: 7px; }
+.wn-bit--tri {
+  width: 0;
+  height: 0;
+  background: none;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-bottom: 9px solid var(--wn-tone);
+}
+@keyframes wn-burst {
+  0%   { transform: translate(0, 0) rotate(0) scale(.2); opacity: 0; }
+  20%  { opacity: 1; }
+  100% { transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(1); opacity: 1; }
+}
+
+/* Tones, shared by confetti, note icons and perks. */
+.wn-tone--lume  { --wn-tone: var(--cl-lume);  --wn-tone-text: var(--cl-lume-text); }
+.wn-tone--glow  { --wn-tone: var(--cl-glow);  --wn-tone-text: var(--cl-glow-text); }
+.wn-tone--flash { --wn-tone: var(--cl-flash); --wn-tone-text: var(--cl-flash-text); }
+.wn-tone--info  { --wn-tone: var(--cl-info-text); --wn-tone-text: var(--cl-info-text); }
+
+/* ── Regular: the unboxing ─────────────────────────────────────────────────── */
+.wn-art {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 168px;
+  height: 118px;
+  margin-left: -84px;
+  z-index: 1;
+}
+.wn-stage:not(.wn-stage--next) .wn-art { bottom: -2px; }
 
 /* The box: a back wall, then Keys, then the front wall in front of him so he
    rises from INSIDE it. */
@@ -78,10 +146,110 @@
   100% { transform: none; opacity: 1; }
 }
 
+/* ── Next: the engine, Keys, the crab ──────────────────────────────────────── */
+.wn-card--next {
+  --wn-stage-bg: color-mix(in srgb, var(--cl-flash) 7%, color-mix(in srgb, var(--cl-lume) 7%, var(--cl-deep)));
+}
+.wn-stage--next {
+  background-image: radial-gradient(color-mix(in srgb, var(--cl-flash) 20%, transparent) 1px, transparent 1.4px);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cl-flash) 22%, transparent);
+}
+
+/* Speed streaks sweep across once, left of the engine. */
+.wn-streaks { position: absolute; inset: 0; z-index: 0; }
+.wn-streaks i {
+  position: absolute;
+  left: 8%;
+  height: 3px;
+  width: 30%;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--cl-lume) 40%, transparent);
+  transform: translateX(0) scaleX(1);
+  transform-origin: right center;
+  opacity: .55;
+  animation: wn-streak 900ms cubic-bezier(.2, .8, .2, 1) backwards;
+}
+.wn-streaks i:nth-child(1) { top: 30%; width: 26%; animation-delay: 380ms; }
+.wn-streaks i:nth-child(2) { top: 46%; left: 4%; width: 32%; animation-delay: 460ms; }
+.wn-streaks i:nth-child(3) { top: 62%; width: 22%; animation-delay: 540ms; background: color-mix(in srgb, var(--cl-flash) 45%, transparent); }
+.wn-streaks i:nth-child(4) { top: 76%; left: 12%; width: 18%; animation-delay: 620ms; }
+@keyframes wn-streak {
+  0%   { transform: translateX(-60%) scaleX(.2); opacity: 0; }
+  60%  { opacity: .8; }
+  100% { transform: translateX(0) scaleX(1); opacity: .55; }
+}
+
+.wn-next-art {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 220px;
+  height: 140px;
+  margin-left: -110px;
+  z-index: 1;
+}
+.wn-cog {
+  position: absolute;
+  left: 58px;
+  top: 14px;
+  width: 108px;
+  height: 108px;
+  color: color-mix(in srgb, var(--cl-lume) 20%, var(--wn-stage-bg));
+  animation: wn-spin-up 1700ms cubic-bezier(.12, .7, .2, 1) 180ms backwards;
+}
+.wn-cog-svg { display: block; width: 100%; height: 100%; }
+@keyframes wn-spin-up {
+  0%   { transform: rotate(-300deg) scale(.6); opacity: 0; }
+  25%  { opacity: 1; }
+  100% { transform: rotate(0) scale(1); opacity: 1; }
+}
+
+.wn-next-keys {
+  position: absolute;
+  left: 76px;
+  bottom: 6px;
+  width: 68px;
+  animation: wn-rise 780ms cubic-bezier(.2, .9, .3, 1.15) 640ms backwards;
+}
+
+/* The crab walks in from the right (outer), stepping side to side (inner), then snaps. */
+.wn-crab {
+  position: absolute;
+  left: 150px;
+  bottom: 8px;
+  width: 52px;
+  color: var(--cl-flash);
+  animation: wn-crab-in 1000ms cubic-bezier(.3, .8, .3, 1) 900ms backwards;
+}
+.wn-crab-step { animation: wn-crab-step 250ms ease-in-out 900ms 4 backwards; }
+.wn-crab-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.wn-claw { transform-box: fill-box; animation: wn-snap 260ms ease-in-out 1950ms 2; }
+.wn-claw--l { transform-origin: 100% 100%; }
+.wn-claw--r { transform-origin: 0% 100%; animation-delay: 2010ms; }
+@keyframes wn-crab-in {
+  0%   { transform: translateX(120px); opacity: 0; }
+  20%  { opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes wn-crab-step {
+  0%, 100% { transform: rotate(0); }
+  50%      { transform: rotate(-6deg) translateY(-2px); }
+}
+@keyframes wn-snap {
+  0%, 100% { transform: rotate(0); }
+  50%      { transform: rotate(-18deg); }
+}
+.wn-claw--r { animation-name: wn-snap-r; }
+@keyframes wn-snap-r {
+  0%, 100% { transform: rotate(0); }
+  50%      { transform: rotate(18deg); }
+}
+
+/* ── The notes ─────────────────────────────────────────────────────────────── */
 .wn-card .wn-scroll {
-  max-height: min(46vh, 380px);
+  max-height: min(44vh, 380px);
   overflow-y: auto;
-  padding: 3px 8px 3px 4px;
+  padding: 3px 8px 6px 4px;
   margin-right: -6px;
   outline: none;
 }
@@ -90,37 +258,94 @@
   border-radius: 10px;
 }
 .wn-group + .wn-group { margin-top: 14px; }
-.wn-gtitle {
-  margin: 0 0 6px;
+.wn-gtitle,
+.wn-also {
+  margin: 0 0 8px;
   font-family: var(--cl-font-display);
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 700;
   color: var(--cl-lume-text);
-  letter-spacing: .02em;
+  letter-spacing: .06em;
+  text-transform: uppercase;
 }
-.wn-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.wn-also { margin-top: 16px; }
+
+.wn-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .wn-item {
-  position: relative;
-  padding-left: 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--cl-surface) 72%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cl-border) 70%, transparent);
   font-size: 13.5px;
   font-weight: 600;
   line-height: 1.45;
   color: var(--cl-muted);
+  animation: wn-pop 460ms cubic-bezier(.2, .9, .3, 1.2) calc(820ms + var(--i) * 60ms) backwards;
 }
-.wn-item::before {
-  content: '';
-  position: absolute;
-  left: 2px;
-  top: .62em;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--cl-lume);
+@keyframes wn-pop {
+  0%   { transform: translateY(10px) scale(.97); opacity: 0; }
+  100% { transform: none; opacity: 1; }
 }
-.wn-ititle { color: var(--cl-text); font-weight: 800; margin-right: 6px; }
+.wn-ico {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  color: var(--wn-tone-text);
+  background: color-mix(in srgb, var(--wn-tone) 16%, transparent);
+}
+.wn-itext { min-width: 0; overflow-wrap: anywhere; padding-top: 4px; }
+.wn-ititle { display: block; color: var(--cl-text); font-weight: 800; margin-bottom: 1px; }
 
-@media (prefers-reduced-motion: reduce) {
-  .wn-lid, .wn-keys { animation: none; }
+/* ── Next: the lead and the four perks ─────────────────────────────────────── */
+.wn-lead {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--cl-text);
+  animation: wn-pop 460ms cubic-bezier(.2, .9, .3, 1.2) 760ms backwards;
 }
-.wn-art.is-still .wn-lid,
-.wn-art.is-still .wn-keys { animation: none; }
+.wn-perks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px;
+}
+.wn-perk {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  row-gap: 2px;
+  align-items: start;
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--cl-surface) 72%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wn-tone) 28%, var(--cl-border));
+  animation: wn-pop 460ms cubic-bezier(.2, .9, .3, 1.2) calc(880ms + var(--i) * 70ms) backwards;
+}
+.wn-perk .wn-ico { grid-row: 1 / span 2; align-self: start; }
+.wn-perk .wn-ititle { margin: 0; padding-top: 6px; font-size: 13.5px; overflow-wrap: anywhere; }
+.wn-perk-text {
+  grid-column: 2;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--cl-muted);
+  overflow-wrap: anywhere;
+}
+
+/* ── Still ─────────────────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .wn-card *, .wn-card *::before { animation: none !important; }
+}
+.wn-stage.is-still *,
+.wn-scroll.is-still * { animation: none !important; }

@@ -24,6 +24,7 @@
  * registry check, content/envelope match, conflict arbitration — still runs
  * on every envelope, and still fails closed.
  */
+import { notifyChannelKeyStored } from './channelKeyEvents';
 import { apiUrl } from './apiPath';
 import { ackInBatches, decideReplayEnvelope, isEnvelopeReplay, orderEnvelopesForInstall, type HeldBackEnvelopes } from './channelKeyEnvelopes';
 import {
@@ -378,6 +379,7 @@ export async function runChannelKeyPull(d: ChannelKeyPullDeps, serverId: string)
                             continue;
                         }
                     }
+                    if (stored === 'stored') notifyChannelKeyStored(env.channel_id);
                     if (stored === 'conflict') {
                         // Either the server has no arbitrated fingerprint yet or
                         // OUR key is the winner. Leave the envelope unacked so a

@@ -17,7 +17,14 @@
  * that gets a theme card is hidden from the text; a masked link stays.
  * (A share code always ends in a base64url character the URL grammar keeps:
  * its JSON ends with `}`, so the last character is `9`, `Q` or `0`.)
+ *
+ * App links (contract §9.5, `https://cipherline.chat/app/<install>#o=…&t=…`,
+ * 2026-12-15): a message that is NOTHING BUT app links (each drawn as a chip,
+ * whitespace between) shows only the chips. An app link inside other words keeps
+ * its place in the text and reads short (`cipherline.chat/app/…`, linkDisplay.ts),
+ * so the sentence around it still makes sense.
  */
+import { Miniapps } from '@cipherline/shared';
 import { embedLinkHitsOf, embedUrlsOf } from './plainText';
 
 /** Characters the message URL grammar allows (markdown.ts URL_STICKY). */
@@ -59,10 +66,11 @@ interface Span { s: number; e: number }
  */
 export function stripBareCardLinks(text: string): string {
     if (typeof text !== 'string' || text.length === 0) return text;
-    if (!/cipherline\.chat\/(?:invite\/|theme\/?#)/i.test(text)) return text;
+    if (!/cipherline\.chat\/(?:invite\/|theme\/?#|app\/)/i.test(text)) return text;
     const hit = MEMO.get(text);
     if (hit !== undefined) return hit;
-    const out = compute(text);
+    const left = compute(text);
+    const out = onlyAppLinks(left, text) ? '' : left;
     MEMO.set(text, out);
     if (MEMO.size > MEMO_MAX) MEMO.delete(MEMO.keys().next().value as string);
     return out;
@@ -121,6 +129,20 @@ function compute(raw: string): string {
     if (dropped) while (result.length > 0 && result[result.length - 1].trim() === '') result.pop();
     const joined = result.join('\n');
     return joined.trim() === '' ? '' : joined;
+}
+
+/**
+ * Is `left` (the text once invite / theme cards are out) nothing but app links
+ * that each get a chip? Every whitespace-separated word must be a whole app link
+ * that the message parser sees as a plain link inside the embed cap (so one in
+ * code, a spoiler, `<url>`, a quote or past the cap keeps its text).
+ */
+function onlyAppLinks(left: string, original: string): boolean {
+    const words = left.trim().split(/\s+/);
+    if (words[0] === '' || !words.every(w => Miniapps.parseAppLink(w))) return false;
+    const carded = new Set(embedUrlsOf(original).slice(0, MAX_EMBEDS));
+    const bare = new Set(embedLinkHitsOf(original).filter(h => h.bare).map(h => h.url));
+    return words.every(w => carded.has(w) && bare.has(w));
 }
 
 /** The original name (invite links only, before theme links got cards too). */

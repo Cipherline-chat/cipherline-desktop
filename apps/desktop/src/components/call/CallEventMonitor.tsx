@@ -69,6 +69,7 @@ import { useRoomContext } from '@livekit/components-react';
 import { RoomEvent, Track, RemoteVideoTrack, type Room, type RemoteTrackPublication, type RemoteParticipant, type TrackPublication } from 'livekit-client';
 import { logCallEvent, markCallStart, markCallEnd, trackPlaceholder } from '../../utils/callEventLog';
 import { resetAvSyncMonitor } from '../../utils/avSyncMonitor';
+import { RotatingKeyProvider } from '../../utils/e2eeKeyRing';
 import { iceRouteFromStats, layerStateString, type StatsLike } from '../../utils/callEventStats';
 import { decryptErrorReason } from '../../utils/e2eeWorkerStats';
 import { ShareLossFallback, readInboundVideo, lossPctBetween, shareRxFallbackDetail, type InboundVideoCounters } from '../../utils/shareLossFallback';
@@ -153,7 +154,14 @@ export const CallEventMonitor: React.FC = () => {
         room.on(RoomEvent.ParticipantDisconnected, onCount);
         room.on(RoomEvent.Reconnecting, onReconnecting);
         room.on(RoomEvent.Reconnected, onReconnected);
-        const onDecryptError = (err: unknown) => logCallEvent('e2ee_decrypt_error', { reason: decryptErrorReason(err) });
+        const joinedAt = Date.now();
+        const onDecryptError = (err: unknown) => {
+            // Key-ring state at the moment of failure (numbers and flags only): lets a "can't read X" be
+            // placed on the rotation / rejoin timeline instead of guessed at (owner report 2026-12-12).
+            const kp = (room.options as { encryption?: { keyProvider?: unknown } } | undefined)?.encryption?.keyProvider;
+            const ring = kp instanceof RotatingKeyProvider ? kp.diagnostics() : undefined;
+            logCallEvent('e2ee_decrypt_error', { reason: decryptErrorReason(err), ...ring, since_join_s: Math.round((Date.now() - joinedAt) / 1000), peers: count() - 1 });
+        };
         room.on(RoomEvent.EncryptionError, onDecryptError);
 
         // Remote camera lifecycle (utils/remoteCameraGap.ts): why a friend's camera tile went away.
@@ -211,6 +219,7 @@ export const CallEventMonitor: React.FC = () => {
                 },
                 withdrawH265: () => watch.latest?.codec === 'h265' && withdrawH265Decode(room, { codec: 'h265', el_ms: -1 }),
                 log: d => logCallEvent('share_rx_flush', { ...d, track: name, ...(watch.shareRef ? { share_ref: watch.shareRef } : {}) }),
+                background: () => isWindowBackground(),
                 setTimer: (cb, ms) => setTimeout(cb, ms),
                 clearTimer: h => clearTimeout(h as ReturnType<typeof setTimeout>),
             });
@@ -424,6 +433,7 @@ export const CallEventMonitor: React.FC = () => {
                                 packets: Math.max(0, cur.packetsReceived - r.prev.packetsReceived),
                                 frameShort: cur.frameWidth > 0 && cur.frameHeight > 0 ? Math.min(cur.frameWidth, cur.frameHeight) : undefined,
                                 decoderStalled: watches.get(pub.trackSid)?.watch.stalled,
+                                background: isWindowBackground(),
                             });
                             if (d.changed) {
                                 setQualityCeiling(pub, d.cap ? layers[0]?.quality ?? null : null);

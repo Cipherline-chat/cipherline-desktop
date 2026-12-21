@@ -20,6 +20,8 @@ import { stableE2EEOptions } from '../../src/utils/e2eeRoomOptions';
 import { installE2EESenderCodecPin, type CodecPinRoom } from '../../src/utils/e2eeSenderCodec';
 import { installE2EEKey } from '../../src/utils/e2eeActivation';
 import { installShareStartBitrate } from '../../src/utils/shareStartBitrate';
+import { ShareCeilingGovernor, applyShareCeiling } from '../../src/utils/shareCeilingGovernor';
+import { readShareNetSnapshot } from '../../src/utils/shareNetStats';
 import { buildScreenSharePublishOptions, applyScreenShareSenderParams, installH264HighPreference, type ScreenShareCodec } from '../../src/utils/screenShare';
 import { attachAnnexBStatsLog, attachDataPacketErrorLog } from '../../src/utils/e2eeWorkerStats';
 import { installShareLowLayerControl, type ShareTrackLike } from '../../src/utils/shareLowLayer';
@@ -138,7 +140,7 @@ const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : u
 // ── Publisher ──────────────────────────────────────────────────────────────
 
 interface PubOpts {
-    url: string; token: string; keyB64: string | null; codec: ScreenShareCodec; fps: number; width: number; height: number; resolution: '1440p' | '1080p' | 'source'; viewers: number; simulateHardware: boolean; source: 'canvas' | 'file'; gate: boolean;
+    url: string; token: string; keyB64: string | null; codec: ScreenShareCodec; fps: number; width: number; height: number; resolution: '1440p' | '1080p' | 'source'; viewers: number; /** remembered clean uplink (kbps) for the start-bitrate floor; absent = none */ hintKbps?: number; simulateHardware: boolean; source: 'canvas' | 'file'; gate: boolean; governor?: boolean;
     /** Publish the CENTER screen of the canvas through the app's crop pipeline (shareCrop.ts); 'legacy' = shareCrop.legacy.ts. */
     crop?: 'new' | 'legacy' | null;
     /** At this many seconds, hand the sender a driftW x driftH track it cannot encode (libwebrtc then falls back to another codec). */
@@ -198,7 +200,7 @@ async function startPublisher(o: PubOpts) {
     if (o.high) installH264HighPreference(room.localParticipant as never, () => true, log);
     const publishOptions = buildScreenSharePublishOptions(o.resolution, o.fps, o.codec, { lowerLayer: true });
     // The app's start-bitrate SDP munge (SidebarConference installShareStartBitrate), so a share's first seconds match the app.
-    installShareStartBitrate(room.localParticipant as never, () => publishOptions.screenShareEncoding.maxBitrate, log);
+    installShareStartBitrate(room.localParticipant as never, () => publishOptions.screenShareEncoding.maxBitrate, log, undefined, () => o.hintKbps ?? null);
     log(`publish options ${JSON.stringify(publishOptions)}`);
     let lv = new LocalVideoTrack(vtrack, undefined, true);
     const pub = await room.localParticipant.publishTrack(lv, { ...publishOptions, source: Track.Source.ScreenShare, name: 'screen' });
@@ -291,6 +293,19 @@ async function startPublisher(o: PubOpts) {
     }
     await room.localParticipant.publishTrack(new LocalAudioTrack(makeAudio(), undefined, false), { source: Track.Source.Microphone, name: 'mic', dtx: false, red: false });
 
+    // The app's ceiling governor (SidebarConference txTick), driven the same way: one stats report a second.
+    const cap = (sender.getParameters().encodings ?? []).filter(e => e.active !== false).reduce((a, e) => a + (e.maxBitrate ?? 0), 0) / 1000;
+    const gov = o.governor !== false && cap >= 6000 ? new ShareCeilingGovernor(cap) : null;
+    if (gov) {
+        setInterval(async () => {
+            try {
+                const rep = await sender.getStats();
+                const snap = readShareNetSnapshot(rep as never, performance.now());
+                const dec = snap ? gov.observe(snap, Date.now()) : null;
+                if (dec && await applyShareCeiling(sender as never, dec.kbps)) logCallEvent('share_ceiling', { to: dec.kbps, reason: dec.reason, kbps: dec.sentKbps, cap_kbps: cap });
+            } catch { /* the share ended */ }
+        }, 1000);
+    }
     let prevDrawn = 0;
     const prev = new Map<string, Record<string, number>>();
     setInterval(async () => {

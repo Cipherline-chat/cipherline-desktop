@@ -39,3 +39,15 @@ export function openModMode(serverId: string, source = 'raid_alert'): boolean {
     window.dispatchEvent(new CustomEvent<ModModeOpenDetail>(MOD_MODE_OPEN_EVENT, { detail }));
     return detail.handled === true;
 }
+
+// The moderator who starts a lockdown is also one of the moderators the API pokes about it ("Lockdown started"), so they used to get
+// their own success toast AND a warning toast about what they had just done (server settings audit 2026-12-19). Marked just before the
+// request (the poke can arrive before the reply) and cleared if it fails.
+const ownStarts = new Map<string, number>();
+export function noteOwnLockdownStart(serverId: string, on = true): void {
+    if (on) ownStarts.set(serverId, Date.now()); else ownStarts.delete(serverId);
+}
+export function startedHereRecently(serverId: string, now = Date.now(), windowMs = 20_000): boolean {
+    const at = ownStarts.get(serverId);
+    return at !== undefined && now - at < windowMs;
+}

@@ -91,8 +91,10 @@ export function choosePlaybackPath(o: {
     /** The incoming-volume leveler needs a boost this element cannot play
      *  (utils/incomingLeveler.ts boostNeedsWebAudio, latched per talker). */
     levelBoost?: boolean;
+    /** A speak-only voice bot: always through the graph, where its own loudness limiter sits (bot-voice V3). */
+    forceGraph?: boolean;
 }): PlaybackPath {
-    if (o.nsEnabled || o.levelBoost) return 'webaudio';
+    if (o.nsEnabled || o.levelBoost || o.forceGraph) return 'webaudio';
     const g = o.perUserGain * o.masterGain;
     if (!Number.isFinite(g) || g > UNITY) return 'webaudio';
     return 'element';

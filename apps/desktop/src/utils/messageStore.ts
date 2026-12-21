@@ -78,6 +78,13 @@ const lastWritten = new Map<string, any[]>();
  * that; a mutated array would never be persisted at all).
  */
 const regenerateThread = (key: string): string | null => {
+    const m = CHUNK_KEY_RE.exec(key);
+    if (m) {
+        const msgs = lastWritten.get(m[1]);
+        if (!msgs) return null;
+        const i = Number(m[2]);
+        return JSON.stringify(msgs.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE));
+    }
     const msgs = lastWritten.get(key);
     return msgs ? JSON.stringify(msgs) : null;
 };
@@ -93,6 +100,215 @@ const markDetachable = (key: string): void => { detaching.markDetachable?.(key);
 const isDetached = (key: string): boolean => detaching.isDetached?.(key) ?? false;
 detaching.registerDetachableSource?.('cipherline_msgs_', regenerateThread);
 detaching.registerDetachableSource?.('cipherline_channel_msgs_', regenerateThread);
+
+/**
+ * LONG-THREAD LAYOUT (speed audit item #2, 2026-12-18).
+ *
+ * A thread of up to CHUNK_SIZE messages is ONE record at `<threadKey>` exactly
+ * as before. Past that it is stored as fixed-size position chunks plus a tiny
+ * manifest:
+ *
+ *     <threadKey>~k0, <threadKey>~k1, ...   messages [i*N, (i+1)*N)
+ *     <threadKey>~m                         {"v":1,"n":<chunk count>}
+ *
+ * A new message therefore rewrites only the LAST chunk (and the manifest when
+ * a chunk is added), not the whole history: 16 ms -> ~3 ms of JSON.stringify
+ * per write at 3,000 messages and 60 ms -> ~3 ms at 10,000, and the sealed
+ * IPC payload shrinks the same way. An edit or reaction rewrites only the
+ * chunk holding it (changed chunks are found by comparing message object
+ * identity, which React state updates preserve for untouched messages).
+ *
+ * Crash safety: chunks are written first, the manifest second, and the old
+ * single record is removed last. The loader trusts a manifest over a single
+ * record, so a crash anywhere leaves either the old complete record or the new
+ * complete set. A chunked thread never converts back (hysteresis), so there is
+ * no second transition that could leave a stale manifest winning.
+ * `~` never appears in a conversation / channel id (UUIDs).
+ */
+const CHUNK_SIZE = 500;
+const CHUNK_KEY_RE = /^(.*)~k(\d+)$/;
+const SUFFIX_RE = /~(?:m|k\d+)$/;
+const manifestKey = (key: string) => `${key}~m`;
+const chunkKey = (key: string, i: number) => `${key}~k${i}`;
+/** The thread's own key for any storage key of it (chunk, manifest or the single record). */
+export function baseThreadKey(storageKey: string): string {
+    return storageKey.replace(SUFFIX_RE, '');
+}
+/** thread key -> chunk count, for threads stored in the chunked layout. */
+const chunked = new Map<string, number>();
+
+
+/**
+ * RAM: JSON.parse allocates a fresh string for every value, so a 30,000-message channel holds the same
+ * conversation id, server id, sender ids and sender name 30,000 times over. Pointing each repeat at one
+ * shared string halves the parsed history (16 -> 8 MB at 30k messages, ~276 B per message, measured) and
+ * changes nothing a reader can see: strings are immutable and compare by value. Runs per chunk inside the
+ * load that already yields, ~1.5 us per message, so the history is ready no later than before.
+ */
+const INTERN_KEYS = ['conversation_id', 'channel_id', 'server_id', 'sender_user_id', 'sender_device_id', 'sender_username', 'status', 'recipient_id', 'kind'] as const;
+const INTERN_MAX = 4096;
+const internPool = new Map<string, string>();
+const intern = (v: string): string => {
+    const p = internPool.get(v);
+    if (p !== undefined) return p;
+    if (internPool.size < INTERN_MAX) internPool.set(v, v);
+    return v;
+};
+export function internMessageStrings(msgs: unknown): void {
+    if (!Array.isArray(msgs)) return;
+    for (const m of msgs) {
+        if (!m || typeof m !== 'object') continue;
+        const o = m as Record<string, unknown>;
+        for (const k of INTERN_KEYS) { const v = o[k]; if (typeof v === 'string' && v.length > 3) o[k] = intern(v); }
+        const c = o.content as Record<string, unknown> | null | undefined;
+        if (c && typeof c === 'object' && typeof c.type === 'string') c.type = intern(c.type);
+    }
+}
+
+/** The chunk count from a thread's manifest; undefined = no usable manifest (read the single record). */
+function manifestCount(key: string): number | undefined {
+    const mraw = secureLocalStore.getItem(manifestKey(key));
+    if (mraw === null || mraw === undefined) return undefined;
+    try {
+        const n = Number((JSON.parse(mraw) as { n?: unknown }).n);
+        if (Number.isInteger(n) && n >= 0) return n;
+    } catch (e) { console.error(`[messageStore] manifest of ${key} is unreadable`, e); }
+    return undefined;
+}
+
+/** Parse chunk `i` of a chunked thread into `out` (in place). Returns the characters parsed. */
+function readChunkInto(key: string, i: number, out: ThreadMap[string]): number {
+    const raw = secureLocalStore.getItem(chunkKey(key, i));
+    if (!raw) { console.error(`[messageStore] chunk ${i} of ${key} is missing`); return 0; }
+    try {
+        const part = JSON.parse(raw);
+        internMessageStrings(part);
+        if (Array.isArray(part)) for (const m of part) out.push(m);
+    } catch (e) { console.error(`[messageStore] chunk ${i} of ${key} is unreadable`, e); }
+    return raw.length;
+}
+
+/** Read a thread from storage in whichever layout it is in. null = no readable record. */
+function readThread(key: string): { msgs: ThreadMap[string]; n: number | undefined } | null {
+    const n = manifestCount(key);
+    if (n !== undefined) {
+        const out: ThreadMap[string] = [];
+        for (let i = 0; i < n; i++) readChunkInto(key, i, out);
+        return { msgs: out, n };
+    }
+    return readSingle(key);
+}
+
+/**
+ * readThread for the start-up load: the same result, but it hands the main thread back whenever
+ * LOAD_YIELD_CHARS of JSON have been parsed since the last yield (`budget` is shared across the
+ * whole load). One 30,000-message channel is ~12 MB / 60 chunks: parsed in one go that was a
+ * ~110 ms task on the dev box (~450 ms on a weak PC) right as the dashboard first paints.
+ */
+async function readThreadYielding(key: string, budget: { chars: number }): Promise<{ msgs: ThreadMap[string]; n: number | undefined } | null> {
+    const n = manifestCount(key);
+    if (n === undefined) {
+        const raw = secureLocalStore.getItem(key);
+        budget.chars += raw?.length ?? 0;
+        return parseSingle(key, raw);
+    }
+    const out: ThreadMap[string] = [];
+    for (let i = 0; i < n; i++) {
+        budget.chars += readChunkInto(key, i, out);
+        if (budget.chars >= LOAD_YIELD_CHARS && i + 1 < n) { budget.chars = 0; await yieldToEventLoop(); }
+    }
+    return { msgs: out, n };
+}
+
+function readSingle(key: string): { msgs: ThreadMap[string]; n: number | undefined } | null {
+    return parseSingle(key, secureLocalStore.getItem(key));
+}
+
+function parseSingle(key: string, raw: string | null | undefined): { msgs: ThreadMap[string]; n: number | undefined } | null {
+    if (!raw) return null;
+    try {
+        const msgs = JSON.parse(raw);
+        internMessageStrings(msgs);
+        return Array.isArray(msgs) ? { msgs, n: undefined } : null;
+    } catch (e) {
+        console.error(`[messageStore] dropping unreadable thread ${key}`, e);
+        return null;
+    }
+}
+
+/** True when every record of the thread has its text held by lastWritten (see regenerateThread). */
+function isThreadDetached(key: string): boolean {
+    const n = chunked.get(key);
+    if (n === undefined) return isDetached(key);
+    if (n === 0) return false;
+    for (let i = 0; i < n; i++) if (!isDetached(chunkKey(key, i))) return false;
+    return true;
+}
+
+function markThreadDetachable(key: string): void {
+    const n = chunked.get(key);
+    if (n === undefined) { markDetachable(key); return; }
+    for (let i = 0; i < n; i++) markDetachable(chunkKey(key, i));
+}
+
+/** Remove every record of a thread (single record, manifest, chunks). */
+function removeThreadRecords(key: string): void {
+    secureLocalStore.removeItem(key);
+    for (const k of secureLocalStore.keysWithPrefix(`${key}~`)) secureLocalStore.removeItem(k);
+    chunked.delete(key);
+}
+
+const sameChunk = (prev: ThreadMap[string], next: ThreadMap[string], i: number): boolean => {
+    const lo = i * CHUNK_SIZE;
+    const hi = Math.min(next.length, lo + CHUNK_SIZE);
+    if (Math.min(prev.length, lo + CHUNK_SIZE) !== hi) return false;
+    for (let j = lo; j < hi; j++) if (prev[j] !== next[j]) return false;
+    return true;
+};
+
+/**
+ * Persist one thread, writing only what changed. Returns the storage keys it
+ * touched (the caller flushes those durably). Throws before updating
+ * lastWritten if a write fails, so the persist effect retries.
+ */
+function persistThread(key: string, msgs: ThreadMap[string]): string[] {
+    const cn = chunked.get(key);
+    const touched: string[] = [];
+    if (cn === undefined && msgs.length <= CHUNK_SIZE) {
+        secureLocalStore.setItem(key, JSON.stringify(msgs));
+        lastWritten.set(key, msgs);
+        noteWrite(key);
+        markDetachable(key);
+        return [key];
+    }
+    const prev = lastWritten.get(key);
+    const prevN = cn ?? 0;
+    const n = Math.ceil(msgs.length / CHUNK_SIZE);
+    const written: number[] = [];
+    for (let i = 0; i < n; i++) {
+        if (cn !== undefined && prev && i < prevN && sameChunk(prev, msgs, i)) continue;
+        secureLocalStore.setItem(chunkKey(key, i), JSON.stringify(msgs.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE)));
+        touched.push(chunkKey(key, i));
+        written.push(i);
+    }
+    if (cn === undefined || n !== prevN) {
+        secureLocalStore.setItem(manifestKey(key), JSON.stringify({ v: 1, n }));
+        touched.push(manifestKey(key));
+    }
+    if (cn === undefined && secureLocalStore.getItem(key) !== null) {
+        secureLocalStore.removeItem(key);
+        touched.push(key);
+    }
+    for (let i = n; i < prevN; i++) {
+        secureLocalStore.removeItem(chunkKey(key, i));
+        touched.push(chunkKey(key, i));
+    }
+    chunked.set(key, n);
+    lastWritten.set(key, msgs);
+    noteWrite(key);
+    for (const i of written) markDetachable(chunkKey(key, i));
+    return touched;
+}
 
 /**
  * Monotonic write counter + the sequence number of the last write to each
@@ -129,6 +345,8 @@ function noteWrite(key: string): void {
  * enough that input keeps being processed throughout.
  */
 const YIELD_BATCH = 8;
+/** Characters of stored JSON parsed between yields during loadAll (~1-2 ms of JSON.parse on the dev box). */
+const LOAD_YIELD_CHARS = 256 * 1024;
 
 /**
  * Thrown when history was asked for while the account's namespace is not in
@@ -250,31 +468,32 @@ export async function loadAll(kind: MessageKind, userId: string): Promise<Thread
     // Captured BEFORE the first read: any thread written after this point was
     // written during one of our yields and must win over what we parse.
     const startSeq = writeSeq;
-    const keys = secureLocalStore.keysWithPrefix(prefix);
+    const keys = [...new Set(secureLocalStore.keysWithPrefix(prefix).map(baseThreadKey))];
+    const budget = { chars: 0 };
     for (let i = 0; i < keys.length; i++) {
         const key = keys[i];
         // A detached record IS lastWritten (see regenerateThread): hand that
         // back rather than serialising it only to parse it again.
-        const held = isDetached(key) ? lastWritten.get(key) : undefined;
+        const held = isThreadDetached(key) ? lastWritten.get(key) : undefined;
         if (held) {
             out[key.slice(prefix.length)] = held;
             continue;
         }
-        const raw = secureLocalStore.getItem(key);
-        if (raw) {
-            try {
-                const msgs = JSON.parse(raw);
-                // A single unreadable thread must cost that thread only — the whole
-                // point of splitting the record was to stop one bad byte taking
-                // every conversation with it.
-                if (Array.isArray(msgs)) out[key.slice(prefix.length)] = msgs;
-            } catch (e) {
-                console.error(`[messageStore] dropping unreadable thread ${key.slice(prefix.length)}`, e);
+        // A single unreadable thread must cost that thread only — the whole
+        // point of splitting the record was to stop one bad byte taking
+        // every conversation with it.
+        const r = await readThreadYielding(key, budget);
+        if (r) {
+            out[key.slice(prefix.length)] = r.msgs;
+            // A save of this thread during one of the yields above already set its layout (and wins below):
+            // never put back the chunk count read before it.
+            if ((lastWriteSeq.get(key) ?? 0) <= startSeq) {
+                if (r.n !== undefined) chunked.set(key, r.n); else chunked.delete(key);
             }
         }
         // Yield between batches so a many-conversation account doesn't turn
         // this into one multi-second task on the renderer's main thread.
-        if ((i + 1) % YIELD_BATCH === 0 && i + 1 < keys.length) await yieldToEventLoop();
+        if (((i + 1) % YIELD_BATCH === 0 || budget.chars >= LOAD_YIELD_CHARS) && i + 1 < keys.length) { budget.chars = 0; await yieldToEventLoop(); }
     }
 
     // Never hand back a snapshot older than a write that landed mid-load.
@@ -288,11 +507,27 @@ export async function loadAll(kind: MessageKind, userId: string): Promise<Thread
         else delete out[key.slice(prefix.length)]; // removed mid-load
     }
 
+    internPool.clear();
     seed(kind, userId, out);
     // Every thread in `out` now has its parsed copy in lastWritten, matching
     // what the store holds for it — the JSON text can leave memory.
-    for (const id of Object.keys(out)) markDetachable(prefix + id);
+    for (const id of Object.keys(out)) markThreadDetachable(prefix + id);
     return out;
+}
+
+/**
+ * One thread, read-only, for a start-up fast path (the channel the user most likely opens first). Does NOT
+ * seed the change-detection snapshot and does not touch layout bookkeeping, so a later loadAll() is unaffected
+ * and nothing here can write. Returns null when the thread is absent or unreadable.
+ */
+export async function loadThread(kind: MessageKind, userId: string, id: string): Promise<ThreadMap[string] | null> {
+    if (!(await awaitReadable(userId))) return null;
+    await migrateLegacy(kind, userId);
+    const key = threadPrefix(kind, userId) + id;
+    const held = isThreadDetached(key) ? lastWritten.get(key) : undefined;
+    if (held) return held;
+    const r = await readThreadYielding(key, { chars: 0 });
+    return r ? r.msgs : null;
 }
 
 /**
@@ -307,10 +542,7 @@ export function saveAll(kind: MessageKind, userId: string, map: ThreadMap): void
         const key = prefix + id;
         if (lastWritten.get(key) === msgs) continue;   // referentially unchanged
         try {
-            secureLocalStore.setItem(key, JSON.stringify(msgs));
-            lastWritten.set(key, msgs);
-            noteWrite(key);
-            markDetachable(key);
+            persistThread(key, msgs);
         } catch (e) {
             console.error(`[messageStore] failed to persist thread ${id}`, e);
         }
@@ -319,7 +551,7 @@ export function saveAll(kind: MessageKind, userId: string, map: ThreadMap): void
     for (const key of [...lastWritten.keys()]) {
         if (!key.startsWith(prefix)) continue;
         if (Object.prototype.hasOwnProperty.call(map, key.slice(prefix.length))) continue;
-        secureLocalStore.removeItem(key);
+        removeThreadRecords(key);
         lastWritten.delete(key);
         noteWrite(key);
     }
@@ -362,10 +594,7 @@ export async function saveThreadsSliced(
         const key = prefix + id;
         if (lastWritten.get(key) === msgs) continue;   // referentially unchanged
         try {
-            secureLocalStore.setItem(key, JSON.stringify(msgs));
-            lastWritten.set(key, msgs);
-            noteWrite(key);
-            markDetachable(key);
+            persistThread(key, msgs);
             written++;
         } catch (e) {
             console.error(`[messageStore] failed to persist thread ${id}`, e);
@@ -409,29 +638,23 @@ export async function mergeThreads(
         // A detached record's stored value IS lastWritten (see
         // regenerateThread) — merge onto it directly instead of serialising
         // and re-parsing the whole thread for every pulled batch.
-        const held = isDetached(key) ? lastWritten.get(key) : undefined;
-        const raw = held ? null : secureLocalStore.getItem(key);
+        const held = isThreadDetached(key) ? lastWritten.get(key) : undefined;
         if (held) {
             base = held;
-        } else if (raw) {
+        } else {
             // An unreadable record is treated exactly as loadAll treats it —
             // dropped, so the thread starts over — rather than thrown on: a
             // throw here would fail the whole batch's persist, so no envelope
             // in it (for ANY conversation) could ever be ACKed again.
-            try {
-                const parsed = JSON.parse(raw);
-                if (Array.isArray(parsed)) base = parsed;
-                else console.error(`[messageStore] thread ${id} is not an array — starting it over`);
-            } catch (e) {
-                console.error(`[messageStore] thread ${id} is unreadable — starting it over`, e);
+            const r = readThread(key);
+            if (r) {
+                base = r.msgs;
+                // What is on disk: lets persistThread rewrite only the chunks that differ.
+                if (r.n !== undefined) { chunked.set(key, r.n); lastWritten.set(key, r.msgs); }
             }
         }
         const next = merge({ [id]: base }, { [id]: msgs })[id] ?? base;
-        secureLocalStore.setItem(key, JSON.stringify(next));
-        lastWritten.set(key, next);
-        noteWrite(key);
-        markDetachable(key);
-        written.push(key);
+        written.push(...persistThread(key, next));
     }
     return written;
 }
@@ -446,10 +669,7 @@ export function replaceAll(kind: MessageKind, userId: string, map: ThreadMap): v
     const prefix = threadPrefix(kind, userId);
     for (const [id, msgs] of Object.entries(map)) {
         if (!Array.isArray(msgs)) continue;
-        secureLocalStore.setItem(prefix + id, JSON.stringify(msgs));
-        lastWritten.set(prefix + id, msgs);
-        noteWrite(prefix + id);
-        markDetachable(prefix + id);
+        persistThread(prefix + id, msgs);
     }
 }
 
@@ -466,7 +686,7 @@ export async function removeThread(kind: MessageKind, userId: string, id: string
     if (!(await awaitReadable(userId))) throw new HistoryNotReadableError(userId);
     await migrateLegacy(kind, userId);
     const key = threadPrefix(kind, userId) + id;
-    secureLocalStore.removeItem(key);
+    removeThreadRecords(key);
     lastWritten.delete(key);
     noteWrite(key);
 }
@@ -481,6 +701,7 @@ export function clearAll(kind: MessageKind, userId: string): void {
     for (const key of [...lastWritten.keys()]) {
         if (key.startsWith(prefix)) { lastWritten.delete(key); noteWrite(key); }
     }
+    for (const key of [...chunked.keys()]) if (key.startsWith(prefix)) chunked.delete(key);
     secureLocalStore.removeItem(legacyKey(kind, userId));
 }
 
@@ -525,6 +746,7 @@ export function historyStats(): { threads: number; messages: number } {
 export function _resetForTest(): void {
     lastWritten.clear();
     lastWriteSeq.clear();
+    chunked.clear();
     writeSeq = 0;
     migrationsInFlight.clear();
 }

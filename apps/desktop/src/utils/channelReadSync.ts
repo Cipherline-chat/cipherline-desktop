@@ -56,6 +56,36 @@ export function clearCounts(counts: CountMap, ids: Iterable<string>): CountMap {
     return next ?? counts;
 }
 
+/**
+ * Channels of one server that the server's own /unread answer no longer lists
+ * (deleted, hidden from this member by a permission change, or otherwise gone)
+ * but that still hold a count. The answer lists EVERY visible text channel,
+ * zeros included, so a text channel the client knows and the answer omits can
+ * never be read: its count is a ghost. It was invisible in the app (no row to
+ * draw it on) yet still counted by the taskbar overlay / dock / tray, which is
+ * the "dot with no notifications" report. `counts` maps are the persisted ones
+ * (they survive restarts), so without this a ghost stayed forever.
+ *
+ * Only ids whose count is unchanged since the request are returned (`atRequest`),
+ * so a message that arrived while the request was in flight is never dropped.
+ */
+export function ghostChannelIds(params: {
+    knownTextChannelIds: Iterable<string>;
+    rows: ReadonlyArray<UnreadRow>;
+    counts: CountMap;
+    atRequest: CountMap;
+}): string[] {
+    const listed = new Set<string>();
+    for (const r of params.rows) if (r && typeof r.channel_id === 'string') listed.add(r.channel_id);
+    const out: string[] = [];
+    for (const id of params.knownTextChannelIds) {
+        if (listed.has(id)) continue;
+        const now = params.counts[id] ?? 0;
+        if (now > 0 && now === (params.atRequest[id] ?? 0)) out.push(id);
+    }
+    return out;
+}
+
 export interface UnreadRow {
     channel_id: string;
     unread_count: number;

@@ -97,8 +97,25 @@ export function messageTextMatches(text: string | null | undefined, query: strin
     const q = query.trim().toLowerCase();
     if (!q) return true;
     if (typeof text !== 'string' || !text) return false;
-    return mentionsToDisplayText(stripFormatting(text)).toLowerCase().includes(q);
+    return searchHaystack(text).includes(q);
 }
+
+// The searchable (formatting stripped, mentions as names, lower-cased) form of a text, kept while a search is
+// open so each keystroke is a substring test per message instead of a re-strip of the whole history. Keyed by the
+// text itself, so an edited message is simply a new key. Bounded, and emptied when the search closes
+// (clearSearchTextCache) so no derived copy of message text outlives the search.
+const SEARCH_CACHE_MAX = 5000;
+const searchCache = new Map<string, string>();
+function searchHaystack(text: string): string {
+    let h = searchCache.get(text);
+    if (h === undefined) {
+        h = mentionsToDisplayText(stripFormatting(text)).toLowerCase();
+        if (searchCache.size >= SEARCH_CACHE_MAX) searchCache.clear();
+        searchCache.set(text, h);
+    }
+    return h;
+}
+export function clearSearchTextCache(): void { searchCache.clear(); }
 
 export interface SearchExcerpt {
     before: string;

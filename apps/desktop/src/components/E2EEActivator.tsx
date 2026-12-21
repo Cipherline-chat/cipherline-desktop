@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'react';
 import { useRoomContext } from '@livekit/components-react';
 import { RoomEvent, type ExternalE2EEKeyProvider } from 'livekit-client';
 import { activateRoomE2EE, installE2EEKey, type E2EEActivationFailure } from '../utils/e2eeActivation';
-import { isShareAudioHelperIdentity } from '../utils/shareAudioHelper';
+import type { PerIdentityKeyProvider } from '../utils/botVoice/perIdentityKeyProvider';
+import { isAuxCallIdentity } from '../utils/shareAudioHelper';
 import { KEYRING_ATTR, KEYRING_ATTR_VALUE, RotatingKeyProvider, allRemotesRingCapable } from '../utils/e2eeKeyRing';
 
 /**
@@ -45,7 +46,7 @@ import { KEYRING_ATTR, KEYRING_ATTR_VALUE, RotatingKeyProvider, allRemotesRingCa
  * The rollout doc tracks closing that gap.
  */
 export const E2EEActivator = ({ keyProvider, keyB64, keyEpoch, onFailure, onActive }: {
-    keyProvider: ExternalE2EEKeyProvider;
+    keyProvider: ExternalE2EEKeyProvider | PerIdentityKeyProvider;
     /** The room key, base64; '' for a keyless (unencrypted) mount. Mirrors the gate that built the `encryption:` block. */
     keyB64: string;
     /** The call-key store's epoch for `keyB64` (DM/group calls); undefined = no known epoch → legacy index-0 install. */
@@ -93,7 +94,7 @@ export const E2EEActivator = ({ keyProvider, keyB64, keyEpoch, onFailure, onActi
             if (!ring.ringCapable || room.state !== 'connected') return;
             room.localParticipant.setAttributes({ [KEYRING_ATTR]: KEYRING_ATTR_VALUE }).catch(() => { /* cosmetic: peers just stay on index 0 */ });
         };
-        const roster = () => ring.setPeersCapable(allRemotesRingCapable([...(room.remoteParticipants?.values() ?? [])].filter(p => !isShareAudioHelperIdentity(p.identity))));
+        const roster = () => ring.setPeersCapable(allRemotesRingCapable([...(room.remoteParticipants?.values() ?? [])].filter(p => !isAuxCallIdentity(p.identity))));
         ring.onRingCapableChange(publish);
         roster();
         publish();

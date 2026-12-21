@@ -37,7 +37,7 @@ export function useAttachments(token: string | null) {
          *
          *  'role_icon' goes WITH serverId instead: a role's icon image, under
          *  role_icons/<serverId>/… and gated on MANAGE_ROLES (not MANAGE_EMOJIS). */
-        purpose?: 'group_icon' | 'role_icon',
+        purpose?: 'group_icon' | 'role_icon' | 'webhook_avatar',
     ) => {
         if (!token) throw new Error('Not authenticated');
 

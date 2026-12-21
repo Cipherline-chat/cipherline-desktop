@@ -35,6 +35,8 @@
 :root[data-scheme="light"] .cl-pe[data-hug][data-layout="compact"] { width: max(280px, calc(var(--cl-pe-mw) + 20px)); }
 
 .cl-pe-head { display: flex; align-items: center; gap: 9px; min-width: 0; }
+/* X / Reddit logo, top right (brandMarks.tsx); X is black / white only, so it takes the text colour. */
+.cl-pe-brand { flex: none; margin-left: auto; align-self: flex-start; color: var(--cl-text); display: block; }
 .cl-pe-avatar {
   flex: none; width: 34px; height: 34px; border-radius: 50%; overflow: hidden;
   display: grid; place-items: center; background: var(--cl-raise);

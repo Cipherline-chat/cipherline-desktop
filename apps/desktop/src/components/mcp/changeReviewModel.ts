@@ -11,6 +11,7 @@ import { PART_COPY, reviewModel, reviewSummary, type ReviewModel } from '../../u
 import { buildChangeTree, readStructure, readTarget, withLiveLayout, type LiveLayout, type ChangeTree, type TreeDirectRow, type TreeStructure } from '../../utils/blueprint/changeTree';
 import { BATCH_GROUPS, isBatchGroup, type BatchGroup } from '../../utils/mcpAssistant/batch';
 import type { McpReview } from '../../utils/mcpAssistant/types';
+import { ASSIST_GROUPS, isAssistGroup, type AssistGroup } from '../../utils/mcpAssistant/recommended';
 import { t } from '../../i18n';
 
 export const APPLY_DELAY_MS = 1000;
@@ -53,6 +54,10 @@ export interface ChangeReviewView {
     summaryLine: string;
     replanned: boolean;
     expiresAt: number;
+    /** Where the AI's own version is less protective than Cipherline recommends, per security group (recommended.ts). */
+    belowRecommended: Partial<Record<AssistGroup, string[]>>;
+    /** The groups that use Cipherline's recommended settings in THIS plan. */
+    assist: AssistGroup[];
 }
 
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {});
@@ -106,7 +111,39 @@ export function viewOf(r: McpReview): ChangeReviewView {
         headline: t('{changes, plural, one {{client} wants to make # change to {where}} other {{client} wants to make # changes to {where}}}', { client: r.client, where, changes }),
         summaryLine: model ? reviewSummary(model) : '',
         replanned: r.replanned, expiresAt: r.expires_at,
+        belowRecommended: belowOf(p.below_recommended), assist: ASSIST_GROUPS.filter((g) => arr(p.assist).includes(g)),
     };
+}
+
+function belowOf(v: unknown): Partial<Record<AssistGroup, string[]>> {
+    const out: Partial<Record<AssistGroup, string[]>> = {};
+    for (const [k, x] of Object.entries(rec(v))) if (isAssistGroup(k)) { const l = strs(x, 12).map((s) => s.slice(0, 200)); if (l.length) out[k] = l; }
+    return out;
+}
+
+// ── "Use Cipherline's recommended settings instead of the AI's" ─────────────────────────────────────────────────────
+
+export const ASSIST_LABEL: Record<AssistGroup, () => string> = { safety: () => t('Protection'), moderation: () => t('Moderation'), filters: () => t('Message filters') };
+
+/** The security groups this review can switch to Cipherline's recommended settings: the AI set them lower, and they are not left out. */
+export function assistGroupsOf(v: Pick<ChangeReviewView, 'belowRecommended'>, left: ReadonlySet<ReviewGroupId>): AssistGroup[] {
+    return ASSIST_GROUPS.filter((g) => (v.belowRecommended[g]?.length ?? 0) > 0 && !left.has(g));
+}
+/** The groups that would be applied with the AI's LOWER settings: recommended is possible but not chosen. */
+export const lowerGroups = (v: Pick<ChangeReviewView, 'belowRecommended' | 'assist'>, left: ReadonlySet<ReviewGroupId>): AssistGroup[] =>
+    assistGroupsOf(v, left).filter((g) => !v.assist.includes(g));
+
+/** The channels and categories a review deletes (edits / deletes rows that are applied), for the "messages will be deleted" confirmation. */
+export function deletedContainers(v: Pick<ChangeReviewView, 'direct'>, left: ReadonlySet<ReviewGroupId>): { channels: Array<{ id: string; name: string }>; categories: Array<{ id: string; name: string; channels: number }> } {
+    const out = { channels: [] as Array<{ id: string; name: string }>, categories: [] as Array<{ id: string; name: string; channels: number }> };
+    if (left.has('direct')) return out;
+    for (const r of v.direct) {
+        const tg = r.target;
+        if (r.kind !== 'delete' || !tg?.id) continue;
+        if (tg.kind === 'channel') out.channels.push({ id: tg.id, name: tg.name });
+        else if (tg.kind === 'category') out.categories.push({ id: tg.id, name: tg.name, channels: tg.withContents?.channels ?? 0 });
+    }
+    return out;
 }
 
 export interface ApplyGate {

@@ -26,6 +26,7 @@ export interface JoinPeer {
     name: string;
     avatarId: string | null;
     roleColor?: string;
+    roleSecondary?: string;
 }
 
 export type JoinView =
@@ -220,7 +221,7 @@ function withJoiningUser(
 export function voiceJoinPeers(
     participantIds: string[] | undefined,
     me: string | null,
-    lookup: (uid: string) => { name: string; avatarId: string | null; roleColor?: string },
+    lookup: (uid: string) => { name: string; avatarId: string | null; roleColor?: string; roleSecondary?: string },
 ): JoinPeer[] {
     return (participantIds ?? []).filter(uid => uid !== me).map(uid => ({ userId: uid, ...lookup(uid) }));
 }

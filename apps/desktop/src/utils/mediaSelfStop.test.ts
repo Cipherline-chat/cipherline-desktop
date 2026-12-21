@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
     classifyCameraStop, classifyShareEnd, noteUserCameraAction, userCameraActionRecent, noteDeliberateShareChange,
     deliberateShareChangeRecent, cameraStopNotice, shareEndNotice, __resetMediaSelfStopForTests,
@@ -65,5 +65,31 @@ describe('notices', () => {
             expect(t.length).toBeGreaterThan(20);
         }
         expect(cameraStopNotice('device_ended')).not.toBe(cameraStopNotice('muted_unprompted'));
+    });
+});
+
+import { planShareAutoRestart, tryAutoRestartShare, registerShareRestarter, SHARE_AUTO_RESTART_MAX, SHARE_AUTO_RESTART_WINDOW_MS } from './mediaSelfStop';
+describe('share auto restart (report 06a382ba)', () => {
+    afterEach(() => __resetMediaSelfStopForTests());
+    it('restarts only a screen whose capture ended', () => {
+        expect(planShareAutoRestart('capture_ended', 'screen:0:0', [], 0)).toBe(true);
+        expect(planShareAutoRestart('capture_ended', 'window:12:0', [], 0)).toBe(false);
+        expect(planShareAutoRestart('unpublished_unprompted', 'screen:0:0', [], 0)).toBe(false);
+        expect(planShareAutoRestart(null, 'screen:0:0', [], 0)).toBe(false);
+        expect(planShareAutoRestart('capture_ended', null, [], 0)).toBe(false);
+    });
+    it('is limited per 10 minutes', () => {
+        const now = SHARE_AUTO_RESTART_WINDOW_MS * 2;
+        const recent = Array.from({ length: SHARE_AUTO_RESTART_MAX }, () => now - 1000);
+        expect(planShareAutoRestart('capture_ended', 'screen:0:0', recent, now)).toBe(false);
+        expect(planShareAutoRestart('capture_ended', 'screen:0:0', [now - SHARE_AUTO_RESTART_WINDOW_MS - 1, ...recent.slice(1)], now)).toBe(true);
+    });
+    it('restarts through the registered restarter, then stops after the cap', () => {
+        let n = 0;
+        registerShareRestarter({ sourceId: () => 'screen:0:0', restart: () => { n++; } });
+        expect(tryAutoRestartShare('capture_ended', 1000)).toBe(true);
+        expect(tryAutoRestartShare('capture_ended', 2000)).toBe(true);
+        expect(tryAutoRestartShare('capture_ended', 3000)).toBe(false);
+        expect(n).toBe(2);
     });
 });

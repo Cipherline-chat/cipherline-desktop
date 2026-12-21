@@ -1,0 +1,5 @@
+p2n0|window:ShareRigGame|40000|--wgc-pool 2 --enc-above-normal 0
+p2n1|window:ShareRigGame|40000|--wgc-pool 2 --enc-above-normal 1
+p4n0|window:ShareRigGame|40000|--wgc-pool 4 --enc-above-normal 0
+p3n0|window:ShareRigGame|40000|--wgc-pool 3 --enc-above-normal 0
+p4n1|window:ShareRigGame|40000|--wgc-pool 4 --enc-above-normal 1

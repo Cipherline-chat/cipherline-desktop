@@ -14,7 +14,8 @@
       "rules@1",
       "welcome@1",
       "onboarding@1",
-      "logs@1"
+      "logs@1",
+      "info_cards@1"
     ]
   },
   "server": {
@@ -525,5 +526,18 @@
       "safety": true
     },
     "include_automated": true
-  }
+  },
+  "info_cards": [
+    {
+      "ref": "i:rules",
+      "channel": "c:rules",
+      "pin": "top",
+      "card": {
+        "title": "Our rules",
+        "body": "1. Be kind\n2. Help, don’t hand over answers\n3. No sharing other people’s work or information\n4. Stay on topic in the study channels",
+        "color": "#f5a524"
+      },
+      "fallback_text": "Our rules\n1. Be kind\n2. Help, don’t hand over answers\n3. No sharing other people’s work or information\n4. Stay on topic in the study channels"
+    }
+  ]
 }

@@ -75,7 +75,9 @@ describe('retention sweep commit - longest main-thread block, before vs after', 
         // (generous bound: one thread's stringify is the floor, plus scheduling slack).
         expect(longest).toBeLessThan(Math.max(before * 0.6, 25));
         // and it wrote everything
-        expect((secureLocalStore as any).keysWithPrefix(`cipherline_msgs_${USER}_`)).toHaveLength(threads);
+        // (a long thread is stored as chunks + a manifest, so count threads, not storage keys)
+        const keys: string[] = (secureLocalStore as any).keysWithPrefix(`cipherline_msgs_${USER}_`);
+        expect(new Set(keys.map(messageStore.baseThreadKey)).size).toBe(threads);
     }, 60_000);
 
     it('negative control: a slice budget that is never spent never yields, so the commit is one long block again', async () => {

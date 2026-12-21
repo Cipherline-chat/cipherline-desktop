@@ -248,8 +248,10 @@ describe('stop, cancel, retry, sign-out', () => {
         };
         startImportJob(input());
         await until(() => posted > 0 && !!gate);
-        await stopImportJobHistory(true);
+        // The stop waits for the runner to notice (see the previous test), so release the held post alongside it.
+        const stopping = stopImportJobHistory(true);
         g!.open();
+        await stopping;
         expect(cancelCalls).toEqual([{ deletePosted: true }]);
         expect(getImportJob()!.stopped!.deleted).toBeGreaterThan(0);
     });

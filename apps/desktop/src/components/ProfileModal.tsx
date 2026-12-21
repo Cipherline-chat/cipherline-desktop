@@ -8,6 +8,7 @@ import type { FriendStatusEntry, UserStatus } from '../hooks/useUserStatus';
 import { useEncryptedAvatar } from '../hooks/useEncryptedAvatar';
 import { useModalExit } from '../hooks/useModalExit';
 import { useContextMenu } from '../hooks/useContextMenu';
+import { useModerationMenu } from '../contexts/ModerationMenuContext';
 import { useEscape } from '../hooks/useEscape';
 import { formatLastSeen } from '../utils/formatLastSeen';
 import { isFriendsOnly } from '../utils/profileVisibility';
@@ -276,6 +277,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     // viewport-clamping was already mostly fine here, but this gives us
     // consistent behavior with every other menu in the app).
     const profileMenu = useContextMenu();
+    const moderationMenu = useModerationMenu();
     const [lightboxOpen, setLightboxOpen] = useState(false);
     const { closing, handleClose } = useModalExit(onClose);
 
@@ -472,6 +474,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             ...(isFriend ? [{ icon: <UserMinus />, label: t('Remove Friend'), danger: true, onSelect: handleRemoveFriend }] : []),
             { icon: <Ban />, label: t('Block'), danger: true, onSelect: handleBlock },
             ...(onReport ? [{ icon: <Flag />, label: t('Report User'), danger: true, onSelect: handleReport }] : []),
+            // Opened inside a server: the same Warn / Time out / Kick / Ban rows as the member list (shared builder).
+            ...(serverId && moderationMenu ? moderationMenu.items(serverId, userId, knownName || 'this member') : []),
         ];
         if (menuItems.length > 0) profileMenu.open(e, menuItems, displayName);
     };

@@ -105,6 +105,14 @@ export interface SpeakingShadowOpts {
  * person's colour. Replaces the old `ring-2 ring-green-500 shadow-[...]`
  * classes (an inline box-shadow overrides Tailwind's ring shadow, so the ring
  * is emulated here).
+ *
+ * Never put a transition on an element whose box-shadow comes from this (2026-12-12, call CPU). The
+ * speaking state flips several times a second while someone talks (utils/speakingAnalyser.ts), so a
+ * 150 ms fade on each flip kept the call screen animating for the whole call, and a box-shadow fade is
+ * repainted on every frame at the display's refresh rate (164 Hz on the owner's PC). Measured in the
+ * real renderer (Next harness, two accounts, encrypted local call): ~7 flips a second, and dropping the
+ * fade on the call tiles took the caller's page from ~150 to ~90% of a core. The ring still switches on
+ * and off with the speech; only the fade is gone. speakingTransitions.test.ts keeps it that way.
  */
 export function speakingShadow(hex: string | null | undefined, o: SpeakingShadowOpts): string {
     const c = resolveRingColor(hex);

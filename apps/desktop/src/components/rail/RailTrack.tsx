@@ -18,6 +18,10 @@ import type { RestBox } from './railMembrane';
  * scales/fades out when nothing in the track is active (`activeIndex < 0`).
  * The pill lives inside the track so it scrolls in lock-step with the tiles.
  */
+/** `activeIndex` value meaning "the track's LAST tile", for a tile that follows a list whose length the caller does not
+ *  know (Discover sits after the servers, the request ghosts and the add-server tile). Resolved from the DOM. */
+export const RAIL_LAST_SLOT = 1_000_000;
+
 export const RailTrack: React.FC<{
     activeIndex: number;
     children: React.ReactNode;
@@ -74,7 +78,7 @@ export const RailTrack: React.FC<{
     React.useLayoutEffect(() => {
         const el = track.current;
         const measure = () => {
-            const tile = el?.children[slot + 1] as HTMLElement | undefined;
+            const tile = (el ? el.children[slot === RAIL_LAST_SLOT ? el.children.length - 1 : slot + 1] : undefined) as HTMLElement | undefined;
             if (!tile) return;
             const next = {
                 slot, top: tile.offsetTop, left: tile.offsetLeft,

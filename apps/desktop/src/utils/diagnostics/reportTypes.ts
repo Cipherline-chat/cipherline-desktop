@@ -79,7 +79,7 @@ export const DIAGNOSTIC_VERBATIM_KEYS: Readonly<Record<string, RegExp>> = {
     // Enum-valued keys. Verbatim so a sensitive term that happens to equal an
     // enum word (a channel called "video", a friend called "none") cannot turn
     // `kind: 'video'` into `<name>` — and anything outside the enum is dropped.
-    kind: /^(?:video|audio|screen|window|camera|renderer_gone|child_process_gone|main_exception|renderer_exception|unclean_exit|error|unhandledrejection)$/,
+    kind: /^(?:video|audio|screen|window|camera|connect|reconnect|server_open|channel_open_first|channel_open_revisit|renderer_gone|child_process_gone|main_exception|renderer_exception|unclean_exit|error|unhandledrejection)$/,
     source: /^(?:screen_share|screen_share_audio|camera|microphone|unknown|main|renderer|event|metrics)$/,
     quality_limitation_reason: /^(?:cpu|bandwidth|other|none)$/,
     // `call_events[].event`: the call engine's own event name (callEventLog's

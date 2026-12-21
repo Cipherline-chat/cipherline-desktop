@@ -742,6 +742,17 @@
         ]
       },
       "fallback_text": "Welcome\nRead #rules, say hi in #general and share your work in #fan-art. Links from new members unlock after a week."
+    },
+    {
+      "ref": "i:rules",
+      "channel": "c:rules",
+      "pin": "top",
+      "card": {
+        "title": "Our rules",
+        "body": "1. Be respectful to the creator and to each other\n2. No spam\n3. Self-promotion only in #self-promo\n4. No leaks or reposting paid content\n5. Credit artists",
+        "color": "#f5a524"
+      },
+      "fallback_text": "Our rules\n1. Be respectful to the creator and to each other\n2. No spam\n3. Self-promotion only in #self-promo\n4. No leaks or reposting paid content\n5. Credit artists"
     }
   ]
 }

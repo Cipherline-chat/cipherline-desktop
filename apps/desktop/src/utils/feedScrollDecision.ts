@@ -223,6 +223,7 @@ export function countsAsUnseen(row: UnseenRow, isMine: boolean): boolean {
         case 'server_invite':
         case 'pro_gift':
         case 'card':
+        case 'miniapp_card':
         case 'system':
             return true;
         default:

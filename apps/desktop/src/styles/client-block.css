@@ -69,7 +69,7 @@
 .cb-winctl button:hover, .cb-winctl button:focus-visible { background: var(--cl-surface); color: var(--cl-text); outline: none; }
 .cb-winctl button.cb-close:hover, .cb-winctl button.cb-close:focus-visible { background: var(--cl-flash); color: var(--cl-on-flash); }
 
-/* ── The deep: two drifting currents + marine snow ─────────────────────── */
+/* ── The deep: two drifting currents ─────────────────────── */
 .cb-current {
     position: absolute;
     width: 70vmax; height: 70vmax;
@@ -85,16 +85,6 @@
     bottom: -44vmax; right: -26vmax; opacity: .10;
     background: radial-gradient(circle, rgb(var(--cl-lume-hi-rgb) / .8) 0%, transparent 62%);
     animation: cb-drift-b 32s ease-in-out infinite alternate;
-}
-.cb-snow { position: absolute; inset: 0; pointer-events: none; z-index: -1; }
-.cb-snow i {
-    position: absolute;
-    bottom: -10px;
-    width: 3px; height: 3px;
-    border-radius: 50%;
-    background: rgba(var(--cb-tone-rgb), .55);
-    box-shadow: 0 0 6px rgba(var(--cb-tone-rgb), .6);
-    animation: cb-rise linear infinite;
 }
 
 /* ── Card ─────────────────────────────────────────────────────────────── */
@@ -288,22 +278,14 @@
 }
 @keyframes cb-drift-a { to { transform: translate(14vmax, 10vmax) scale(1.08); } }
 @keyframes cb-drift-b { to { transform: translate(-12vmax, -8vmax) scale(1.12); } }
-@keyframes cb-rise {
-    0% { transform: translateY(0); opacity: 0; }
-    10% { opacity: 1; }
-    90% { opacity: .8; }
-    100% { transform: translateY(-110vh); opacity: 0; }
-}
 
 @media (prefers-reduced-motion: reduce) {
-    .cb-root, .cb-card, .cb-current, .cb-snow i, .cb-emblem::before,
+    .cb-root, .cb-card, .cb-current, .cb-emblem::before,
     .cb-emblem .cb-ring, .cb-dot { animation: none !important; }
-    .cb-snow { display: none; }
     .cb-emblem .cb-ring:nth-child(n+2) { display: none; }
     .cb-root.is-leaving { animation: cb-out 1ms linear 600ms forwards !important; }
 }
 html[data-cl-motion='idle'] .cb-current,
-html[data-cl-motion='idle'] .cb-snow i,
 html[data-cl-motion='idle'] .cb-emblem::before,
 html[data-cl-motion='idle'] .cb-emblem .cb-ring,
 html[data-cl-motion='idle'] .cb-dot { animation-play-state: paused; }

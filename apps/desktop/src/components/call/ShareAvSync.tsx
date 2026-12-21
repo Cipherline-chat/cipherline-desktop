@@ -11,7 +11,7 @@ import { useEffect } from 'react';
 import { useRoomContext } from '@livekit/components-react';
 import { Track } from 'livekit-client';
 import { estimateAvSync, type AvSyncSnapshot, type StatsEntry } from '../../utils/avSync';
-import { ShareAvSyncController, applyShareVideoDelay, SAMPLE_MS, type PublicationLike } from '../../utils/shareAvSync';
+import { ShareAvSyncController, applyShareVideoDelay, applyShareAudioDelay, SAMPLE_MS, SHARE_BUFFER_FLOOR_MS, type PublicationLike } from '../../utils/shareAvSync';
 import { getRemotePlaybackInfo } from '../../hooks/useParticipantAudio';
 import { slotFor } from '../../utils/avSyncMonitor';
 import { logCallEvent } from '../../utils/callEventLog';
@@ -29,6 +29,13 @@ export function ShareAvSync(): null {
     useEffect(() => {
         if (!room) return;
         const ctl = new Map<string, { c: ShareAvSyncController; prev: AvSyncSnapshot | null; video: Pub }>();
+        // The playout floor, applied once per publication (and again when a track is replaced): the share's audio and, when
+        // the share has none, its video. With both, the controller below keeps the video level with the audio.
+        const floored = new WeakSet<object>();
+        const applyFloor = (pub: Pub | undefined, audio: boolean) => {
+            if (!pub?.track || pub.isSubscribed === false || floored.has(pub.track as object)) return;
+            if ((audio ? applyShareAudioDelay : applyShareVideoDelay)(pub, SHARE_BUFFER_FLOOR_MS)) floored.add(pub.track as object);
+        };
         let busy = false;
         const tick = async () => {
             if (busy) return;
@@ -38,13 +45,16 @@ export function ShareAvSync(): null {
                 for (const p of [...room.remoteParticipants.values()] as unknown as ParticipantLike[]) {
                     const video = p.getTrackPublication(Track.Source.ScreenShare);
                     const audio = p.getTrackPublication(Track.Source.ScreenShareAudio);
+                    if (video?.track && video.isSubscribed !== false) {
+                        if (audio?.track && audio.isSubscribed !== false) { applyFloor(audio, true); } else { applyFloor(video, false); }
+                    }
                     if (!video?.track || !audio?.track || video.isSubscribed === false || audio.isSubscribed === false) continue;
                     const playback = getRemotePlaybackInfo(p.identity, 'screen');
                     if (!playback) continue;
                     live.add(p.identity);
                     let st = ctl.get(p.identity);
                     if (!st || st.video !== video) {
-                        st = { c: new ShareAvSyncController(), prev: null, video };
+                        st = { c: new ShareAvSyncController(SHARE_BUFFER_FLOOR_MS), prev: null, video };
                         ctl.set(p.identity, st);
                     }
                     const [a, v] = await Promise.all([statsOf(audio.track), statsOf(video.track)]);

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CaptureBoundWatch, isCaptureBound, captureBoundNotice, CAPTURE_BOUND_SAMPLES, type CaptureBoundSample } from './shareCaptureBound';
+import { CaptureBoundWatch, isCaptureBound, isContentLimited, captureBoundNotice, CAPTURE_BOUND_SAMPLES, CAPTURE_CONTENT_MAX_INPUT_IDLE_MS, type CaptureBoundSample } from './shareCaptureBound';
 
 // share_fps samples straight from the reports: [src_fps, enc_fps, limit, focus, fg_cover]
 type Row = [number, number, string, boolean, boolean];
@@ -89,11 +89,13 @@ describe('CaptureBoundWatch', () => {
 
     it('the notice names the rate and the likely cause in plain words - and, for a window, the way out', () => {
         const screen = captureBoundNotice(57, 90, 'screen');
-        expect(screen).toMatch(/screen is only producing about 57 new frames per second/);
+        expect(screen).toMatch(/only getting about 57 new frames per second from your screen/);
+        expect(screen).toMatch(/FPS counter can read higher/);
+        expect(screen).not.toMatch(/screen is only producing/);
         expect(screen).toMatch(/90/);
         expect(screen).toMatch(/frame cap, V-Sync or windowed mode/);
         const win = captureBoundNotice(57, 90, 'window');
-        expect(win).toMatch(/window is only producing/);
+        expect(win).toMatch(/from your window/);
         expect(win).toMatch(/share the screen/);
     });
 });
@@ -191,5 +193,34 @@ describe('content-limited screen share (report b3128344): DXGI only emits frames
         expect(w.observe(sample([24, 24, 'none', true, false], 60))).toBeNull();
         expect(w.observe(sample([5, 5, 'none', true, false], 60))).toBeNull();
         expect(w.observe(sample([24, 24, 'none', true, false], 60))).toBeNull();
+    });
+});
+
+
+describe('content notice stays quiet on a static screen (owner 2026-12-17: ~20 fps with the mouse parked, 90 once it moves)', () => {
+    const base = { targetFps: 90, srcFps: 22, encFps: 22, limit: 'none', fgCover: false, focused: true } as const;
+
+    it('POSITIVE CONTROL: the same steady 22 fps with recent input still says it', () => {
+        const w = new CaptureBoundWatch();
+        expect(w.observe({ ...base, inputIdleMs: 800 })).toBeNull();
+        expect(w.observe({ ...base, inputIdleMs: 1200 })).toEqual({ fps: 22, cause: 'content' });
+    });
+
+    it('a parked mouse (idle past the window) never fires, however long it lasts', () => {
+        const w = new CaptureBoundWatch();
+        for (let i = 0; i < 8; i++) expect(w.observe({ ...base, inputIdleMs: 60_000 })).toBeNull();
+        expect(isContentLimited({ ...base, inputIdleMs: CAPTURE_CONTENT_MAX_INPUT_IDLE_MS + 1 })).toBe(false);
+        expect(isContentLimited({ ...base, inputIdleMs: CAPTURE_CONTENT_MAX_INPUT_IDLE_MS })).toBe(true);
+    });
+
+    it('idle samples break the run: one idle sample between two active ones does not count as steady', () => {
+        const w = new CaptureBoundWatch();
+        expect(w.observe({ ...base, inputIdleMs: 100 })).toBeNull();
+        expect(w.observe({ ...base, inputIdleMs: 30_000 })).toBeNull();
+        expect(w.observe({ ...base, inputIdleMs: 100 })).toBeNull();
+    });
+
+    it('unknown input state behaves as before (not suppressed)', () => {
+        expect(isContentLimited({ ...base })).toBe(true);
     });
 });

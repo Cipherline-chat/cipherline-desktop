@@ -13,7 +13,8 @@ import { viewOf } from './changeReviewModel';
 import type { Resolution } from '@cipherline/shared';
 import { reviewModel, type ConflictRow } from '../../utils/blueprint/templateApplyModel';
 import { decisionsFor, rememberConflicts, type LiveLayout } from '../../utils/blueprint/changeTree';
-import { fetchLiveLayout } from '../../utils/blueprint/blueprintApi';
+import { fetchDeleteImpact, fetchLiveLayout, type DeleteImpact } from '../../utils/blueprint/blueprintApi';
+import type { AssistGroup } from '../../utils/mcpAssistant/recommended';
 import * as i18n from '../../i18n';
 
 export const CLOUD_TICK_MS = 15_000;
@@ -39,7 +40,7 @@ export function notifyCloudReview(review: McpReview, clientName: string, api: No
  *
  * Esc keeps a review waiting behind a pill.
  */
-export function CloudReviewHost({ token, userId, deviceId = null, onServerCreated, api: apiOverride, deps: depsOverride, loadLayout }: {
+export function CloudReviewHost({ token, userId, deviceId = null, onServerCreated, api: apiOverride, deps: depsOverride, loadLayout, loadDeleteImpact }: {
     token: string | null;
     userId: string | null;
     /** This device's id: sent as `X-Device-Id` on claim / release / result (the API ties a claim to one device). */
@@ -51,6 +52,8 @@ export function CloudReviewHost({ token, userId, deviceId = null, onServerCreate
     deps?: Partial<CloudReviewDeps>;
     /** Tests: how the server's live channel layout is read (default: the API with `token`). */
     loadLayout?: (serverId: string) => Promise<LiveLayout>;
+    /** Test hook: how the message count before a delete is read (default: GET servers/:sid/delete-impact). */
+    loadDeleteImpact?: (serverId: string, ids: { channels: string[]; categories: string[] }) => Promise<DeleteImpact | null>;
 }) {
     const toast = useToast();
     const tokenRef = useRef(token);
@@ -144,6 +147,8 @@ export function CloudReviewHost({ token, userId, deviceId = null, onServerCreate
             setAnswers((m) => ({ ...m, [id]: { ...(m[id] ?? { choices: {} }), seen: rememberConflicts(m[id]?.seen ?? new Map(), visibleConflicts) } }));
         }
     }
+    // Above the early return: hooks run in the same order on every render.
+    const [assistPending, setAssistPending] = useState(false);
     if (!userId) return null;
     const mine = visible ? answers[visible.change_set_id] : undefined;
     const decisions = visible && mine ? decisionsFor(mine.seen, visibleConflicts, mine.choices) : undefined;
@@ -157,6 +162,15 @@ export function CloudReviewHost({ token, userId, deviceId = null, onServerCreate
             if (res.ok) setAnswers((m) => ({ ...m, [id]: { seen: m[id]?.seen ?? new Map(), choices: { ...(m[id]?.choices ?? {}), [ref]: r }, leftOut: keepLeft } }));
             else toast.push({ kind: 'error', message: i18n.t('Cipherline could not update the list with your choice. Nothing was changed; try again.'), durationMs: 6000 });
         }).finally(() => setPendingRef(null));
+    };
+
+    const assist = (groups: AssistGroup[]) => {
+        const ctl = ctlRef.current;
+        if (!visible || !ctl || assistPending || pendingRef) return;
+        setAssistPending(true);
+        void ctl.setAssist(visible.change_set_id, visible.fingerprint, groups).then((res) => {
+            if (!res.ok) toast.push({ kind: 'error', message: i18n.t('Cipherline could not update the list with your choice. Nothing was changed; try again.'), durationMs: 6000 });
+        }).finally(() => setAssistPending(false));
     };
 
     const pillStyle = {
@@ -191,6 +205,9 @@ export function CloudReviewHost({ token, userId, deviceId = null, onServerCreate
                     onLeftOutChange={(ids) => setLeftOut((m) => ({ ...m, [visible.fingerprint]: ids }))}
                     onHide={() => setHidden((h) => new Set(h).add(visible.fingerprint))}
                     liveLayout={visible.server_id ? layouts[visible.server_id] ?? null : null}
+                    onAssist={visible.new_server ? undefined : assist}
+                    assistPending={assistPending}
+                    loadDeleteImpact={visible.server_id ? (ids) => (loadDeleteImpact ? loadDeleteImpact(visible.server_id!, ids) : fetchDeleteImpact(visible.server_id!, tokenRef.current, ids)) : undefined}
                 />
             )}
         </>

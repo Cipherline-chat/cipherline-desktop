@@ -88,7 +88,7 @@ describe('shape and sanitising', () => {
     it('every kind satisfies the kind pattern; freeze kinds say freeze; H.265 kinds say h265', () => {
         for (const k of CALL_EVENT_KINDS) expect(k).toMatch(/^[a-z][a-z0-9_]{0,39}$/);
         expect(CALL_EVENT_KINDS.filter(k => k.startsWith('freeze'))).toEqual(['freeze_start', 'freeze_end']);
-        expect(CALL_EVENT_KINDS.filter(k => k.startsWith('h265'))).toEqual(['h265_caps', 'h265_switch', 'h265_retry']);
+        expect(CALL_EVENT_KINDS.filter(k => k.startsWith('h265'))).toEqual(['h265_caps', 'h265_switch', 'h265_retry', 'h265_remote_switch']);
     });
 
     it('unknown kinds are dropped (the kind list is the contract)', () => {
@@ -165,8 +165,15 @@ describe('placeholders', () => {
  * label, device, room, user, email, ip, address, text…) fails the build.
  */
 const ALLOWED_KEYS = new Set([
+    'since_join_s', 'peers', 'paused', 'flow', 'acks', 'ticks', 'lost_ticks', 'queued', 'carried_fps', 'offered_fps',
     // Linux hardware (NVENC) screen share: which path/why, the GPU model + driver version (a hardware fact, not a person), sizes and rates.
     'backend', 'gpu', 'driver', 'api', 'sustained', 'w', 'h', 'src_w', 'src_h', 'detail', 'phase', 'latched', 'encoder', 'enc_fps', 'eff_fps', 'enc_ms_p95', 'requested', 'started', 'code', 'msg', 'kbps', 'dropped',
+    // Hardware share proof + start-up timing (2026-12-14): which encoder ran (nv / backend / nv_reason), the rate plan, and where the start-up went.
+    'nv', 'nv_reason', 'start_kbps', 'auto_rate', 'api_ms', 'fmt_ms', 'host_ms', 'enc_open_ms', 'fixed_wait_ms',
+    // native_share_inject: the E2EE worker injector's counters (numbers only).
+    'replaced', 'gaps', 'idr_asks', 'delta_discarded', 'au_in',
+    // native_standin_starved: injector pull/AU counts over the starved window (numbers only).
+    'pulls', 'aus', 'secs',
     'speech_db', 'gain_db',
     // output_kind / echo_detected / echo_prompt / aec_stats: enums, a correlation, a delay, seconds, dB figures.
     'via', 'corr', 'delay_ms', 'aec_on', 'speech_s', 'action', 'erl_db', 'erle_db',
@@ -188,7 +195,7 @@ const ALLOWED_KEYS = new Set([
     'engine', 'bad', 'resets', 'idle', 'under', 'muted_dev', 'engine_native', 'native_reason', 'watchdog', 'p50_ms', 'p95_ms', 'p99_ms', 'max_ms', 'channels', 'lat_ms', 'bus', 'os_ec', 'os_agc', 'os_ns',
     // camera_stop / camera_track / share_end / share_start retry (mediaSelfStop.ts, LocalMediaStopGuard): reason enum
     // (`reason`, above), the capture track's readyState enum, ms since a track `ended`, a state enum, a retry count, a boolean.
-    'ready', 'ended_ms', 'state', 'n', 'camera', 'kept_old',
+    'ready', 'ended_ms', 'state', 'n', 'camera', 'kept_old', 'restarted', 'gap_overflow', 'gap_age', 'max_depth', 'max_wait_ms',
     // remote_video_grey / flicker watch (remote camera): consecutive-grey streak, held flag, end marker.
     'streak', 'held', 'end',
     'participants', 'count', 'pc', 'type', 'local', 'remote', 'turn', 'protocol',
@@ -298,7 +305,7 @@ const ALLOWED_KEYS = new Set([
     // encode / RTT ms, kbit/s, a requested-layer index, a tile size in px, a decoder
     // implementation name, a refresh rate in Hz and how it was found (enum), a role enum.
     'share_ref', 'role', 'hz', 'hz_src', 'rx_fps', 'dec_fps', 'drop_fps', 'disp_fps',
-    'decoder', 'jb_ms', 'layer', 'tile', 'kbps', 'cap_kbps', 'avail_kbps', 'rtt_ms', 'enc_ms',
+    'decoder', 'jb_ms', 'layer', 'tile', 'kbps', 'cap_kbps', 'avail_kbps', 'peak_kbps', 'rtt_ms', 'enc_ms',
     // rx_decoder_lost (rxDecoderLost.ts): ms since the displayed <video> element last changed.
     'el_ms',
     // Per-second series around a freeze / a share_fps dip (shareSecondRing.ts → share_rx_ring,

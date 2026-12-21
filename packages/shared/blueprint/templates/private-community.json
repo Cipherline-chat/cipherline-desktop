@@ -664,6 +664,17 @@
         "color": "#22c55e"
       },
       "fallback_text": "Welcome in\nYou were approved by a moderator. Read #rules, then introduce yourself in #introductions. Links and files unlock after 3 days."
+    },
+    {
+      "ref": "i:rules",
+      "channel": "c:rules",
+      "pin": "top",
+      "card": {
+        "title": "Our rules",
+        "body": "1. What’s shared here stays here\n    Don’t post screenshots or messages outside the community without permission.\n2. Be kind and respectful\n    No harassment, hate speech or personal attacks.\n3. No spam, advertising or invite links\n4. Keep it safe for work\n5. Invites go through the moderators\n    Ask a moderator if you’d like to bring someone in.\n6. Mods have the final say",
+        "color": "#f5a524"
+      },
+      "fallback_text": "Our rules\n1. What’s shared here stays here\n    Don’t post screenshots or messages outside the community without permission.\n2. Be kind and respectful\n    No harassment, hate speech or personal attacks.\n3. No spam, advertising or invite links\n4. Keep it safe for work\n5. Invites go through the moderators\n    Ask a moderator if you’d like to bring someone in.\n6. Mods have the final say"
     }
   ]
 }

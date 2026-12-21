@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { User, Users } from 'lucide-react';
-import { useEncryptedAvatar, evictAvatar, avatarUrlMime } from '../hooks/useEncryptedAvatar';
+import { whenNearViewport } from '../utils/nearViewport';
+import { Users } from 'lucide-react';
+import { useEncryptedAvatar, evictAvatar, avatarUrlMime, peekAvatarUrl } from '../hooks/useEncryptedAvatar';
 import { mayBeAnimated, SPEAKING_PLAY_LINGER_MS, useHeldOn, useStillGate } from '../utils/animatedImage';
 import { safeImageSrc } from '../utils/safeMediaUrl';
 import { userColor } from '../utils/avatarColor';
@@ -46,6 +47,11 @@ interface EncryptedAvatarProps {
     fallbackText?: string;
 }
 
+/** How far outside the viewport a row starts loading its picture. About two screens of chat each way: a scroll
+ *  lands on pictures that are already decrypted and decoded, not on blanks that then fill in. A row that
+ *  scrolls away again before its turn is dropped from the queue (useEncryptedAvatar), so this costs no extra requests. */
+export const AVATAR_LOAD_AHEAD = '1400px 0px 1400px 0px';
+
 export const EncryptedAvatar: React.FC<EncryptedAvatarProps> = ({
     attachmentId,
     token,
@@ -71,7 +77,13 @@ export const EncryptedAvatar: React.FC<EncryptedAvatarProps> = ({
     // already sharing audio/video — hiding the avatar adds nothing.
     const allowImage = bypassFriendGate || isGroup || !userId || isFriendOrSelf(userId);
     // Only a validated image URL (blob:, data:image/*, trusted https) ever reaches <img src>.
-    const fullUrl = safeImageSrc(useEncryptedAvatar(allowImage ? attachmentId : null, token)) ?? null;
+    // Only load pictures that are on (or just off) screen: a member list or chat can mount
+    // hundreds of avatars, and each cold one is 2-3 requests. A picture already in memory
+    // shows at once; anything else waits until its row nears the viewport.
+    const [seenFor, setSeenFor] = useState<string | null>(null);
+    const nearViewport = !attachmentId || typeof IntersectionObserver === 'undefined'
+        || seenFor === attachmentId || !!peekAvatarUrl(attachmentId);
+    const fullUrl = safeImageSrc(useEncryptedAvatar(allowImage && nearViewport ? attachmentId : null, token)) ?? null;
     // Animated images: first frame unless `animate` or hovered (free for all).
     const fullMime = avatarUrlMime(fullUrl);
     const canMove = mayBeAnimated(fullMime);
@@ -104,6 +116,13 @@ export const EncryptedAvatar: React.FC<EncryptedAvatarProps> = ({
     // The catalog egg: poking an avatar makes it boing. Class-based so the kit
     // keyframes drive it; the ref lets spam restart cleanly without state churn.
     const imgRef = useRef<HTMLElement | null>(null);
+    useEffect(() => {
+        if (nearViewport || !attachmentId) return;
+        const el = imgRef.current;
+        if (!el) { setSeenFor(attachmentId); return; }
+        // One observer shared by every avatar waiting (utils/nearViewport), not one each.
+        return whenNearViewport(el, AVATAR_LOAD_AHEAD, () => setSeenFor(attachmentId));
+    }, [nearViewport, attachmentId]);
     const playBoing = () => {
         const el = imgRef.current;
         if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -174,6 +193,8 @@ export const EncryptedAvatar: React.FC<EncryptedAvatarProps> = ({
                 ref={imgRef as React.RefObject<HTMLImageElement>}
                 src={avatarUrl}
                 decoding="async"
+                // Lets the next launch's painted Home copy hand this picture to the first build (utils/avatarSeed.ts).
+                data-av-id={attachmentId ?? undefined}
                 // Deliberately empty. A decorative avatar sits next to the
                 // name it belongs to in every caller, so the word "Avatar" adds
                 // nothing a screen reader wants — and when the image fails to
@@ -227,7 +248,7 @@ export const EncryptedAvatar: React.FC<EncryptedAvatarProps> = ({
         >
             {fallbackText
                 ? <span aria-hidden="true" style={{ fontSize: Math.round(fallbackSize * 0.82), fontWeight: 800, lineHeight: 1 }}>{fallbackText}</span>
-                : <User size={fallbackSize} strokeWidth={2.2} />}
+                : <span className="cl-user-glyph" aria-hidden="true" style={{ width: fallbackSize, height: fallbackSize }} />}
         </div>
     );
 };

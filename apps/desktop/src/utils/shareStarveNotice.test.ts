@@ -34,6 +34,16 @@ describe('starveNotice', () => {
     it('says the stream is being kept running when the keep-alive engaged', () => {
         expect(starveNotice(fg({ state: 'QUNS_BUSY' }), true)).toMatch(/keeps the stream running/);
     });
+    it('report 0ce355be: a WINDOW share is not told to share the window; it is told to use Borderless or share the screen', () => {
+        const f = fg({ state: 'QUNS_RUNNING_D3D_FULL_SCREEN', exe: 'javaw.exe', covers: true });
+        const win = starveNotice(f, true, true)!;
+        expect(win).toMatch(/Borderless or Windowed/);
+        expect(win).toMatch(/sharing your whole screen/);
+        expect(win).not.toMatch(/Sharing that program’s window/);
+        expect(win).not.toMatch(/javaw/i);
+        expect(starveNotice(f, true, false)).toMatch(/Sharing that program’s window/);
+        expect(starveNotice(fg(), true, true)).toBeNull();
+    });
     it('a still screen (nothing fullscreen in front) is NOT reported as a stall', () => {
         expect(starveNotice(fg(), false)).toBeNull();
         expect(starveNotice(fg(), true)).toBeNull();

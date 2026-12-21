@@ -8,6 +8,7 @@ import { RECIPES, recipeDefaults, recipeDoc, recipeInUse, recipeProblem, recipeR
 import { RUNS_ON_SERVER, STATUS_WORD, channelsOfKind, mapAutomationError, statusOf, unitWord, type AutomationRowView, type SimulateResult } from '../automationsModel';
 import { SimulatePanel } from './SimulatePanel';
 import type { BuilderCtx, SaveResult, SimState } from './types';
+import { pickOrCreateRole, withCreateRole } from './roleCreateOption';
 import { t, tDynamic } from '../../../../i18n';
 
 const NONE = '';
@@ -19,7 +20,9 @@ const NeedField: React.FC<{ recipe: Recipe; need: RecipeNeed; value: string; ctx
     const wrap = (control: React.ReactNode) => <label className="mab-need"><span className="mab-flabel">{(need.optional ? t('{needLabel} (optional)', { needLabel: need.label }) : t('{needLabel}', { needLabel: need.label }))}</span>{control}{need.hint && <span className="mcm-hint">{need.hint}</span>}</label>;
     if (need.kind === 'role') {
         const list = recipeRoleChoices(need, ctx.grantable, ctx.anyRole).map(r => ({ value: r.role_id, label: r.name }));
-        return <div className="mab-need"><span className="mab-flabel">{need.label}</span><ClSelect<string> ariaLabel={label} className="mcm-pick" placeholder={t('Pick a role')} value={value} options={list} onChange={onChange} />{need.hint && <span className="mcm-hint">{need.hint}</span>}</div>;
+        // A role to hand out can be made right here ("+ Create a role…" last); a role a trigger only looks at cannot.
+        const options = need.scope === 'any' ? list : withCreateRole(list, ctx);
+        return <div className="mab-need"><span className="mab-flabel">{need.label}</span><ClSelect<string> ariaLabel={label} className="mcm-pick" placeholder={t('Pick a role')} value={value} options={options} onChange={v => pickOrCreateRole(v, ctx, onChange)} />{need.hint && <span className="mcm-hint">{need.hint}</span>}</div>;
     }
     if (need.kind === 'channel') {
         const list = channelsOfKind(ctx.channels, need.channelKind === 'voice' ? 'voice' : 'text').map(c => ({ value: c.channel_id, label: c.name }));
@@ -79,7 +82,8 @@ const RecipeCard: React.FC<{
             <p className="mcm-card-body" title={recipe.blurb}>{recipe.blurb}</p>
             <p className="mcm-runs"><Cloud size={13} aria-hidden="true" /> {tDynamic(RUNS_ON_SERVER)}</p>
             {!have && expanded && recipe.needs.map(n => <NeedField key={n.key} recipe={recipe} need={n} ctx={ctx} value={answers[n.key] ?? ''} onChange={v => set(n.key, v)} />)}
-            {!have && expanded && recipe.needs.some(n => n.kind === 'role' && n.scope !== 'any') && ctx.grantable.length === 0 && <p className="mcm-hint">{t('No role can be handed out automatically yet. Roles with powerful permissions are never offered.')}</p>}
+            {!have && expanded && recipe.id === 'warn_timeout' && ctx.ladder && <p className="mcm-hint mab-ladder-overlap" role="note" data-testid="recipe-ladder-overlap">{t('Your warning ladder already does this. {ladder} Turning this on as well would punish the same warnings twice. Change the ladder in Safety → Who moderates → Warnings & timeouts instead.', { ladder: ctx.ladder })}</p>}
+            {!have && expanded && recipe.needs.some(n => n.kind === 'role' && n.scope !== 'any') && ctx.grantable.length === 0 && <p className="mcm-hint">{ctx.createRole ? t('No role can be handed out automatically yet. Choose Create a role in the list to make one.') : t('No role can be handed out automatically yet. Roles with powerful permissions are never offered.')}</p>}
             {err && <p className="mcm-err" role="alert">{err}</p>}
             {!have && expanded && <SimulatePanel state={sim} fallbackTz={answers.tz} testId={`mab-sim-${recipe.id}`} />}
             <div className="mcm-card-foot">

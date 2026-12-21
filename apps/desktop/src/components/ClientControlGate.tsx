@@ -12,6 +12,8 @@ import {
 } from '../utils/clientControl';
 import { fetchClientStatus } from '../utils/clientStatusFetch';
 import { betaReporter } from '../utils/betaDiagnostics/reporter';
+import { secureLocalStore } from '../utils/secureLocalStore';
+import { isInNextMoveCohort } from '../utils/nextMoveCohort';
 import { AppSuspendedScreen } from './AppSuspendedScreen';
 
 /** How long the "We're back!" beat shows before the screen gets out of the way. */
@@ -45,6 +47,10 @@ export interface ClientControlGateProps {
  *
  * Never signs out, never clears anything.
  */
+/** Floor/shutdown re-check while the app stays open (no auth needed: /v1/client-status is public). */
+const STATUS_RECHECK_MS = 30 * 60 * 1000;
+const STATUS_RECHECK_MIN_GAP_MS = 10 * 60 * 1000;
+
 export function ClientControlGate({ fetchStatus = fetchClientStatus, appVersion = APP_VERSION }: ClientControlGateProps) {
     const [notice, setNotice] = useState<SuspendedNotice | null>(null);
     const [back, setBack] = useState(false);
@@ -108,6 +114,19 @@ export function ClientControlGate({ fetchStatus = fetchClientStatus, appVersion 
         // Closed-beta diagnostics: the server half of the gate (a failed check
         // never gets here, so "unknown" keeps whatever was last known).
         betaReporter.setServerEnabled(s.betaDiagnostics);
+        // Windows Electron → Next move cohort. Only when signed in (the ids decide); a failed
+        // status check never gets here, so an unreachable server keeps main's last answer
+        // (which main itself lets expire).
+        const setCohort = typeof window !== 'undefined' ? window.electronAPI?.setNextMoveCohort : undefined;
+        if (setCohort) {
+            const userId = secureLocalStore.getItem('cipherline_user_id');
+            const deviceId = secureLocalStore.getItem('cipherline_device_id');
+            if (userId && deviceId) {
+                void isInNextMoveCohort(s.nextMove, { userId, deviceId })
+                    .then((inCohort) => setCohort(inCohort))
+                    .catch(() => undefined);
+            }
+        }
         if (s.shutdown) suspend(s.shutdown);
         else resume();
         if (isBelowFloor(appVersion, s.minVersionDesktop)) dispatchUpgradeRequired(s.minVersionDesktop);
@@ -141,7 +160,21 @@ export function ClientControlGate({ fetchStatus = fetchClientStatus, appVersion 
         window.addEventListener(APP_SUSPENDED_EVENT, onSuspended);
         window.addEventListener('cipherline:ws-connected', onReconnected);
         void checkRef.current(); // boot check
+        // Periodic re-check: a signed-out (or idle, tray-only) app has no WebSocket, so
+        // `ws-connected` never fires. Without this the version floor was read once at boot and a
+        // build left running for days could miss a floor raised in the meantime.
+        const poll = window.setInterval(() => { void checkRef.current(); }, STATUS_RECHECK_MS);
+        let lastSeen = Date.now();
+        const onVisible = () => {
+            if (document.visibilityState !== 'visible') return;
+            if (Date.now() - lastSeen < STATUS_RECHECK_MIN_GAP_MS) return;
+            lastSeen = Date.now();
+            void checkRef.current();
+        };
+        document.addEventListener('visibilitychange', onVisible);
         return () => {
+            window.clearInterval(poll);
+            document.removeEventListener('visibilitychange', onVisible);
             mounted.current = false;
             window.removeEventListener(APP_SUSPENDED_EVENT, onSuspended);
             window.removeEventListener('cipherline:ws-connected', onReconnected);

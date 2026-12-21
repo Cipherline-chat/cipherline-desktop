@@ -406,6 +406,14 @@ under MIT, Apache-2.0, BSD-3-Clause, ISC, Zlib, Unicode-3.0 or a dual licence th
 
 Full license texts are in each crate's source (`cargo vendor` or https://crates.io).
 
+## Service logos on link embeds (copied path data, not a dependency)
+
+- **simple-icons 16.40.0** — CC0-1.0 (https://simpleicons.org): SVG path data copied into
+  `src/components/embeds/brandPaths.ts` for the service chips (2026-12-12). The marks are the services' trademarks, used
+  only to name the service a link leads to, unaltered and in their own colours (see `brandMarks.tsx`).
+- **Tenor attribution logo** — Google's "via tenor" logo from https://media.tenor.com/website/gifapi-assets/index.html,
+  used as Tenor's attribution guide describes (developers.google.com/tenor/guides/attribution).
+
 ---
 
 Full license texts for all dependencies are available in their respective

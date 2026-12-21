@@ -80,7 +80,7 @@ export type StatsLike = { forEach(cb: (s: Stat) => void): void };
 const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
-export type OverloadRes = 'source' | '1440p' | '1080p' | '720p' | '480p';
+export type OverloadRes = 'source' | '2160p' | '1440p' | '1080p' | '720p' | '480p';
 export interface OverloadSetting { resolution: OverloadRes; frameRate: number }
 
 /** No verdict this soon after a (re)start or a setting change: the bandwidth ramp, the first keyframes, the capture warming up. */
@@ -287,7 +287,7 @@ export function suggestionInputs(e: OverloadEvidence): { budgetTop: number; srcF
     return e.starved ? { budgetTop: 0, srcFpsCap: undefined } : { budgetTop: e.budgetTop, srcFpsCap: e.srcFps };
 }
 
-export const OVERLOAD_RESOLUTIONS: readonly OverloadRes[] = ['source', '1440p', '1080p', '720p', '480p'];
+export const OVERLOAD_RESOLUTIONS: readonly OverloadRes[] = ['source', '2160p', '1440p', '1080p', '720p', '480p'];
 export const OVERLOAD_FRAME_RATES: readonly number[] = [90, 60, 30, 15];
 
 const nearestEven = (n: number) => Math.max(2, Math.round(n / 2) * 2);
@@ -511,7 +511,7 @@ export class EncoderOverloadWatch {
 
 // ── words ──────────────────────────────────────────────────────────────────
 
-const RES_NAME: Record<OverloadRes, string> = { source: 'Source', '1440p': '1440p', '1080p': '1080p', '720p': '720p', '480p': '480p' };
+const RES_NAME: Record<OverloadRes, string> = { source: 'Source', '2160p': '4K', '1440p': '1440p', '1080p': '1080p', '720p': '720p', '480p': '480p' };
 
 /** "Source (3024×1964) at 90 fps" - plain words, the real size, the app's own resolution names. */
 export function describeOption(o: { resolution: OverloadRes; width: number; height: number; frameRate: number }, presetName?: string | null): string {

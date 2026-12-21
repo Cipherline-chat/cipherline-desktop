@@ -1,0 +1,12 @@
+<!doctype html><body style="margin:0"><div id=sc style="height:600px;overflow:auto"><div id=l></div></div>
+<script>
+const q=new URLSearchParams(location.search), mode=q.get('mode')||'base', N=+q.get('n')||40;
+const l=document.getElementById('l');
+for(let i=0;i<N;i++){const d=document.createElement('div');d.style.cssText='height:260px';
+ const kind=q.get('kind'); if(kind==='vid'||(kind!=='gif'&&i%2)){const v=document.createElement('video');v.src='a.webm';v.muted=true;v.loop=true;v.playsInline=true;v.style.cssText='width:320px;height:240px';v.className='m';d.append(v);}
+ else{const im=document.createElement('img');im.src='a.gif';im.style.cssText='width:320px;height:240px';im.className='m';d.append(im);}
+ l.append(d);}
+const vids=[...document.querySelectorAll('video')];
+if(mode==='base'){vids.forEach(v=>v.play().catch(()=>{}));}
+else{const io=new IntersectionObserver(es=>es.forEach(e=>{const el=e.target; if(el.tagName==='VIDEO'){ if(e.isIntersecting) el.play().catch(()=>{}); else el.pause(); } else { el.style.visibility=''; }}),{rootMargin:'200px 0px'}); document.querySelectorAll('.m').forEach(e=>io.observe(e));}
+</script>

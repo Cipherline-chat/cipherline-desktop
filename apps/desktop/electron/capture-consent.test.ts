@@ -334,6 +334,7 @@ describe('turning audio on in the middle of a share (the "Enable audio" button) 
 
     it('protection kept: with no real input behind the grant, audio is refused silently (a script cannot do it on its own)', async () => {
         const { c, confirm, advance } = await shareWithoutAudio();
+        c.endShare(WIN); // the share is over (a LIVE share's own source would continue: see the mid-share tests below)
         advance(PRESENCE_WINDOW_MS + CONTINUATION_MS + 1); // no click for a long while, no recent capture
         const g = mint(c, WIN, SCREEN.id, true);
         expect(g.trusted).toBe(false);
@@ -501,7 +502,42 @@ describe('continuation (automatic republish) is narrow', () => {
         expect(mint(c, OTHER, SCREEN.id).trusted).toBe(false); // a different webContents
         expect(mint(c, WIN, SCREEN.id).trusted).toBe(true);    // same source, soon after
         advance(CONTINUATION_MS);
-        expect(mint(c, WIN, SCREEN.id).trusted).toBe(false);   // too long ago
+        expect(mint(c, WIN, SCREEN.id).trusted).toBe(true);    // still LIVE: a mid-share restart never prompts
+        c.endShare(WIN);
+        advance(CONTINUATION_MS + 1);
+        expect(mint(c, WIN, SCREEN.id).trusted).toBe(false);   // ended and too long ago
+    });
+
+    it('MID-SHARE: a share that has run for hours restarts (quality change / encoder stall) with no prompt', async () => {
+        const { c, confirm, click, advance } = setup({ answer: false });
+        click();
+        const g = mint(c, WIN, SCREEN.id);
+        await c.authorizeVideo(WIN, g.token, SCREEN, false);
+        advance(3 * 60 * 60_000); // hours in, no input
+        const g2 = mint(c, WIN, SCREEN.id);
+        expect(g2.trusted).toBe(true);
+        expect((await c.authorizeVideo(WIN, g2.token, SCREEN, false)).allowed).toBe(true);
+        expect(confirm).not.toHaveBeenCalled();
+        // and a different source is still a new consent
+        expect(mint(c, WIN, WINDOW.id).trusted).toBe(false);
+    });
+
+    it('MID-SHARE: the share flag flipping off while the track is republished does not make the restart ask', async () => {
+        const { c, confirm, click, advance } = setup({ answer: false });
+        click();
+        const g = mint(c, WIN, SCREEN.id);
+        await c.authorizeVideo(WIN, g.token, SCREEN, false);
+        advance(3 * 60 * 60_000);
+        c.endShare(WIN); // LocalTrackUnpublished -> setShareActive(false), before the new capture
+        advance(2_000);
+        const g2 = mint(c, WIN, SCREEN.id);
+        expect(g2.trusted).toBe(true);
+        expect((await c.authorizeVideo(WIN, g2.token, SCREEN, false)).allowed).toBe(true);
+        expect(confirm).not.toHaveBeenCalled();
+        // ...but only for the window: long after the share ended it asks again
+        c.endShare(WIN);
+        advance(CONTINUATION_MS + 1);
+        expect(mint(c, WIN, SCREEN.id).trusted).toBe(false);
     });
 
     it('a DENIED capture does not open the continuation window', async () => {
@@ -529,7 +565,7 @@ describe('a live share restarts on the capture it has (Wayland: no new capture, 
         const { c, confirm, advance } = await liveShareWithAudio();
         advance(3 * 60 * 60_000); // the CONTINUATION_MS window is long gone
         const plain = mint(c, WIN, WINDOW.id, true);
-        expect(plain.trusted).toBe(false); // the old route: a restart's own mint cannot be trusted
+        expect(plain.trusted).toBe(true); // a restart's own mint of the LIVE source is trusted too (no prompt mid-share)
         const r = c.continueLive(WIN, WINDOW.id, true);
         expect(r.ok).toBe(true);
         if (!r.ok) return;
@@ -858,7 +894,7 @@ describe('wiring in main.ts / preload / renderer', () => {
         //  the 9th: a window Windows would not capture, retried at 1080p30 (windowShareFallback.ts). The display
         //  capture behind a crop mints for what it captures - mintShareGrant(captureOptions): the share's own
         //  source, or the screen holding a window that could not be captured)
-        expect(sc.match(/await mintShareGrant\(options\);/g)).toHaveLength(8);
+        expect(sc.match(/await mintShareGrant\(options\);/g)).toHaveLength(9);
         expect(sc.match(/await mintShareGrant\(captureOptions\);/g)).toHaveLength(1);
         expect(sc).toContain('resolveDesktopSource(pending.sourceId, pending.audio, pending.grantToken ?? undefined)');
         // The audio start presents the share's grant for that source, or (a window whose video fell back to a
@@ -866,7 +902,7 @@ describe('wiring in main.ts / preload / renderer', () => {
         expect(sc).toContain('let audioToken = grantTokenFor(shareGrantRef.current, sourceId) ?? grantTokenFor(windowAudioGrantRef.current, sourceId);');
         expect(sc).toContain('startWindowAudioCapture(rootPid, wasapiMode, audioToken)');
         // every parked pending share carries the grant
-        expect(sc.match(/pendingScreenShareRef\.current = pendingShare\(/g)).toHaveLength(8);
+        expect(sc.match(/pendingScreenShareRef\.current = pendingShare\(/g)).toHaveLength(9);
         expect(sc).not.toMatch(/pendingScreenShareRef\.current = \{ \.\.\.options/);
     });
 });

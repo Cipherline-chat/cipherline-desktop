@@ -38,6 +38,12 @@ export interface TooltipPlacementOptions {
      *  horizontally on the anchor; `'left'`/`'right'` flip horizontally and
      *  centre vertically on the anchor. */
     preferred?: TooltipSide;
+    /** Anchors whose vertical centre sits above this y (the window's title-bar
+     *  band, where the native/OS minimise-maximise-close buttons live in the
+     *  top-right corner) open SIDEWAYS instead of above/below, so the tip can
+     *  never land under those buttons. Only applies to a top/bottom preference
+     *  and only when a side actually fits. 0 turns it off. */
+    highZone?: number;
 }
 
 export interface TooltipPlacement {
@@ -52,6 +58,11 @@ export interface TooltipPlacement {
 export const TOOLTIP_GAP = 9;
 /** Keep this much clear of every viewport edge. */
 export const TOOLTIP_MARGIN = 8;
+/** The title-bar band (34px strip + the row under it): anchors centred above
+ *  this y open to the side. See `TooltipPlacementOptions.highZone`. */
+export const TOOLTIP_HIGH_ZONE = 56;
+/** Height of the window's title-bar strip (caption buttons are 34px tall). */
+export const TOOLTIP_TITLE_STRIP = 34;
 
 /**
  * Place `tip` next to `anchor` inside `viewport`.
@@ -74,6 +85,29 @@ export function computeTooltipPlacement(
     const gap = options.gap ?? TOOLTIP_GAP;
     const margin = options.margin ?? TOOLTIP_MARGIN;
     const preferred: TooltipSide = options.preferred ?? 'top';
+    const highZone = options.highZone ?? TOOLTIP_HIGH_ZONE;
+
+    // The reported case: a toggle in the header row just under the title bar.
+    // Its tip would sit ABOVE it, i.e. inside the strip, under the window
+    // buttons. So a top tip whose box would reach into the strip goes sideways too.
+    const tipWouldHitStrip =
+        highZone > 0 && preferred === 'top' && anchor.top - gap - tip.height < TOOLTIP_TITLE_STRIP + margin;
+    if (
+        (preferred === 'top' || preferred === 'bottom') &&
+        (anchor.top + anchor.height / 2 < highZone || tipWouldHitStrip)
+    ) {
+        // Prefer the side with more room (the title-bar buttons sit at the
+        // right edge, so that is almost always left). Keep it only if the tip
+        // fits fully beside the anchor; otherwise fall back to above/below.
+        const roomLeft = anchor.left;
+        const roomRight = viewport.width - (anchor.left + anchor.width);
+        const side = roomLeft >= roomRight ? 'left' : 'right';
+        const sideways = computeHorizontalPlacement(anchor, tip, viewport, gap, margin, side);
+        const fits = side === 'left'
+            ? anchor.left - gap - tip.width >= margin
+            : anchor.left + anchor.width + gap + tip.width <= viewport.width - margin;
+        if (fits) return sideways;
+    }
 
     if (preferred === 'left' || preferred === 'right') {
         return computeHorizontalPlacement(anchor, tip, viewport, gap, margin, preferred);

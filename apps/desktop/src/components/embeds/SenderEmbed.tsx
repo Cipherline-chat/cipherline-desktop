@@ -125,6 +125,9 @@ const SenderEmbedInner: React.FC<SenderEmbedProps> = ({ embed, layout: layoutPro
 
     if (embed.kind === 'player' && embed.player?.provider === 'youtube') {
         const link = parseYouTubeLink(embed.url);
+        // music.youtube.com (2026-12-12): a music card around YouTube's square player, not the video player.
+        const ytMusic = musicRefOf(embed.url);
+        if (ytMusic && link && link.id === embed.player.id) return <MusicEmbed url={embed.url} ref_={ytMusic} embed={embed} onRemove={onRemove} layout={layout} />;
         // The reader's own parse of the visible link decides the player; a mismatching id is ignored.
         if (!link || link.id !== embed.player.id) return <MessageEmbed url={embed.url} />;
         return wrap(<YouTubeEmbed url={embed.url} sender={video} />, 'youtube');
@@ -174,7 +177,7 @@ const SenderEmbedInner: React.FC<SenderEmbedProps> = ({ embed, layout: layoutPro
         // A music link (Spotify, SoundCloud, Apple Music, Bandcamp, Deezer, TIDAL; 2026-12-08): the sender's
         // cover + title, played in place on click by the service's own player, built here from the link.
         const music = musicRefOf(embed.url);
-        if (music) return <MusicEmbed url={embed.url} ref_={music} embed={embed} onRemove={onRemove} />;
+        if (music) return <MusicEmbed url={embed.url} ref_={music} embed={embed} onRemove={onRemove} layout={layout} />;
         return <WebEmbedCard embed={embed} layout={layout} onRemove={onRemove} />;
     }
     return <MessageEmbed url={embed.url} />;

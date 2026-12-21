@@ -77,7 +77,8 @@ function ServerIconImpl({ serverId, name, attachmentId, keyB64, nonceB64, token,
 
 
     if (url) {
-        return <img src={url} alt={name} decoding="async" className={`object-cover ${className ?? ''}`} {...hover} />;
+        // data-av-id: lets the next launch's painted Home copy hand this picture to the first build (utils/avatarSeed.ts).
+        return <img src={url} alt={name} decoding="async" data-av-id={attachmentId ?? undefined} className={`object-cover ${className ?? ''}`} {...hover} />;
     }
 
     const bg = userColor(serverId);

@@ -69,12 +69,14 @@ describe('channel history paging — Dashboard', () => {
         const gets = [...dash.matchAll(/axios\.get\(apiUrl`\/channels\/\$\{channelId\}\/messages`/g)];
         // getChannelRows + the mention reconcile (min(unread, 100)) + the F3
         // moderator-delete confirmation (one row by id, limit 1)
-        expect(gets).toHaveLength(3);
+        // + the launch prefetch of the newest page (startup-data-faster), bounded by limit: HISTORY_PAGE_SIZE (100)
+        expect(gets).toHaveLength(4);
+        expect(dash).toContain('...(appsUsable() ? { include_app: 1 } : {}), limit: HISTORY_PAGE_SIZE },');
         expect(dash).toContain("params: { ids: ids.join(','), include_system: '1', limit: ids.length },");
         expect(dash).toContain('const ids = [...targets.keys()].slice(0, 100);');
         expect(dash).toContain('params: { limit: Math.min(unreadCount, 100), include_system: 1 }');
-        // ...and getChannelRows (every other history read) opts in to system rows too
-        expect(dash).toContain('params: { include_system: 1, ...params },');
+        // ...and getChannelRows (every other history read) opts in to system rows too (and to bot posts while bots are on)
+        expect(dash).toContain('params: { include_system: 1, ...(appsUsable() ? { include_app: 1 } : {}), ...params },');
     });
 
     it('gap fills use the keyset cursors (before_id / after_id), each sending the ISO fallback too', () => {

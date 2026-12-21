@@ -13,6 +13,7 @@ import {
 } from '../utils/rules/rulePresets';
 import { FAILURE_COPY, publishRuleSet, type PublishFailure } from '../utils/rules/rulesPublish';
 import { blockText } from '../utils/rules/rulesCopy';
+import { withRuleMode } from '../utils/rules/otherRules';
 import {
     bindRulesSession, getRulesEngine, getRulesSession, openRulesRuntime, policyCrypto, publishIoFor,
 } from '../utils/rules/rulesRegistry';
@@ -45,6 +46,7 @@ export function useRulesEditor(args: { serverId: string; token: string | null; u
     const [state, setState] = useState<PresetState>(emptyPresetState());
     const [saved, setSaved] = useState<string>(stableJson(emptyPresetState()));
     const [foreign, setForeign] = useState<{ rules: RuleDef[]; lists: RuleListDecl[]; listEntries?: Record<string, string[]> }>({ rules: [], lists: [] });
+    const [foreignSaved, setForeignSaved] = useState('[]');
     const [version, setVersion] = useState(0);
     /** Set (to the level's name) when the draft was pre-filled from the protection level because no rules were ever published. */
     const [suggestedFromLevel, setSuggestedFromLevel] = useState<string | null>(null);
@@ -93,6 +95,7 @@ export function useRulesEditor(args: { serverId: string; token: string | null; u
             setSaved(stableJson(read.state));
             setSuggestedFromLevel(Object.keys(suggested).length > 0 ? (safety.data as { level?: string }).level ?? null : null);
             setForeign({ rules: read.foreignRules, lists: read.foreignLists, listEntries: read.foreignListEntries });
+            setForeignSaved(stableJson(read.foreignRules));
             const items = (safety.data?.rules ?? []) as RulesTextItem[];
             setRulesText(items);
             setRulesTextSaved(stableJson(items));
@@ -122,7 +125,11 @@ export function useRulesEditor(args: { serverId: string; token: string | null; u
     const setCustomWords = useCallback((customWords: string[]) => setState(s => ({ ...s, customWords })), []);
     const setCustomListName = useCallback((customListName: string) => setState(s => ({ ...s, customListName })), []);
 
-    const dirty = stableJson(state) !== saved;
+    /** Rules that are not presets (template rules, Discord imports): shown under "Other rules", can be paused or removed. Lists they use are kept as-is. */
+    const removeOtherRule = useCallback((id: string) => setForeign(f => ({ ...f, rules: f.rules.filter(r => r.id !== id) })), []);
+    const setOtherRuleTestOnly = useCallback((id: string, testOnly: boolean) => setForeign(f => ({ ...f, rules: withRuleMode(f.rules, id, testOnly) })), []);
+
+    const dirty = stableJson(state) !== saved || stableJson(foreign.rules) !== foreignSaved;
     const unavailable = useCallback((p: PresetId) => presetUnavailableReason(p, state), [state]);
 
     // ---------------------------------------------------------------- publish
@@ -209,6 +216,7 @@ export function useRulesEditor(args: { serverId: string; token: string | null; u
 
     return {
         load, reload, state, dirty, version, suggestedFromLevel, unverified, channels, roles, unavailable,
+        otherRules: foreign.rules, removeOtherRule, setOtherRuleTestOnly,
         setEnabled, setAdvanced, setResponse, setTune, setExplicitBlur, setCustomWords, setCustomListName,
         save, publish,
         rulesText, setRulesText, gate, setGate, reaccept, setReaccept, rulesTextDirty, saveRulesText, textSave,

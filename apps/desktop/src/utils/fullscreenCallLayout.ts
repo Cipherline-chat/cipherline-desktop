@@ -418,16 +418,25 @@ export const stripCardSize = (density: StripDensity): 'large' | 'tiny' =>
 // The overlay publishes all of these as CSS custom properties; index.css reads
 // them. One source of truth, no drift.
 
-/** Control diameter in the stacked console. */
-export const FS_CONSOLE_CONTROL_PX = 44;
-/** Gap between controls in the stacked console. */
+// 2026-12-12 (owner: redo the fullscreen controls "in the same style" as the
+// new docked dock: dark, bigger, obvious, ping built in): the block is now the
+// dock. A status row (signal bars + ping + city, and a labelled Leave) over
+// one row of five equal controls (mic, deafen, camera, share, fullscreen).
+// Still parked bottom-right, still docked in the strip, still two rows.
+
+/** Control cell height (and, five across, width) in the fullscreen dock. Was a
+ *  44px circle in the 3x2 glass block; 52px is the panel dock's roomy size. */
+export const FS_CONSOLE_CONTROL_PX = 52;
+/** Gap between controls, and between the status row and the controls. */
 export const FS_CONSOLE_GAP_PX = 8;
-/** Capsule padding in the stacked console. */
+/** Dock padding. */
 export const FS_CONSOLE_PAD_PX = 10;
-/** Controls per row — mic/deafen/camera over share/fullscreen/leave. */
-export const FS_CONSOLE_COLS = 3;
-/** Rows of controls. "Double stacked", per the owner. */
-export const FS_CONSOLE_ROWS = 2;
+/** Controls per row: mic, deafen, camera, share, fullscreen (Leave is on the status row). */
+export const FS_CONSOLE_COLS = 5;
+/** Rows of controls under the status row. */
+export const FS_CONSOLE_ROWS = 1;
+/** Height of the status row (ping on the left, Leave on the right): the panel dock's Leave height. */
+export const FS_CONSOLE_STATUS_PX = 34;
 /** Air between the console block and the annotation request dock above it. */
 export const FS_CONSOLE_DOCK_GAP_PX = 16;
 
@@ -453,20 +462,23 @@ export const FS_CONSOLE_MIN_CONTROL_PX = 24;
 export const FS_CONSOLE_MIN_SCALE = FS_CONSOLE_MIN_CONTROL_PX / FS_CONSOLE_CONTROL_PX;
 
 /**
- * The stacked console's own box, at full size.
+ * The fullscreen dock's own box, at full size.
  *
- * 3x2 at 44px with 8px gaps and 10px padding is 168 x 116 — a ~1.45:1 block
- * that reads as one more tile in the grid rather than a strip, which is what
- * "fit like another video would" is asking for.
+ * Five 52px cells with 8px gaps and 10px padding across (312), and the 34px
+ * status row + 8px gap + one 52px row of controls + padding down (114): about
+ * the height the 3x2 block had (116), so the strip it docks in needs no more
+ * room than before, and it reads as one more card in the strip.
  *
  * This is the NOMINAL box. What actually gets painted is
  * `fullscreenConsoleMetrics(stripHeight)`, which may scale it down to fit the
  * strip — see that function.
  */
 export function fullscreenConsoleBox(): { width: number; height: number } {
-    const span = (n: number) =>
-        n * FS_CONSOLE_CONTROL_PX + (n - 1) * FS_CONSOLE_GAP_PX + 2 * FS_CONSOLE_PAD_PX;
-    return { width: span(FS_CONSOLE_COLS), height: span(FS_CONSOLE_ROWS) };
+    const width = FS_CONSOLE_COLS * FS_CONSOLE_CONTROL_PX + (FS_CONSOLE_COLS - 1) * FS_CONSOLE_GAP_PX
+        + 2 * FS_CONSOLE_PAD_PX;
+    const height = FS_CONSOLE_STATUS_PX + FS_CONSOLE_ROWS * (FS_CONSOLE_GAP_PX + FS_CONSOLE_CONTROL_PX)
+        + 2 * FS_CONSOLE_PAD_PX;
+    return { width, height };
 }
 
 // ── Dragging the strip ──────────────────────────────────────────────────────
@@ -478,9 +490,10 @@ const STRIP_CARD_FLOOR_PX = STRIP_DENSE_CONTENT_PX + STRIP_PADDING_PX;
  * The smallest strip that the docked fullscreen console provably fits inside
  * without being clipped AND without shrinking past `FS_CONSOLE_MIN_SCALE`.
  *
- * Nominal height is 116 (2 rows: 2×44 control diameters + 1×8 inter-row gap +
- * 2×10 capsule padding = 88 + 8 + 20), so at the minimum scale the block is
- * ceil(116 × 24/44) = 64, and the arithmetic is 64 + 16 = **80**.
+ * Nominal height is 114 (the dock, 2026-12-12: 34 status row + 8 gap + 52
+ * controls + 2×10 padding), so at the minimum scale the block is
+ * ceil(114 × 24/52) = 53, and the arithmetic is 53 + 16 = **69**. (It was
+ * 116 → 64 + 16 = 80 for the 3x2 block.)
  *
  * It used to be the console's FULL 116 + 16 = 132, because the console could
  * not shrink and the only alternative to clipping it was floating it over the
@@ -510,7 +523,7 @@ const STRIP_CONSOLE_FLOOR_PX =
  * So the console scales instead of floating, the 132 floor is no longer
  * load-bearing, and giving those 32px back to the video is the point rather
  * than a side effect — "make room" is what the drag is FOR. At this floor the
- * console runs at 84/116 ≈ 0.72 scale (≈32px controls), comfortably above
+ * console runs at 84/114 ≈ 0.74 scale (≈38px controls), comfortably above
  * `FS_CONSOLE_MIN_SCALE`, so nothing is clipped and nothing is unpressable.
  *
  * `STRIP_CONSOLE_FLOOR_PX` stays in the `Math.max` for the same reason it
@@ -657,6 +670,8 @@ export interface FullscreenConsoleMetrics {
     control: number;
     gap: number;
     pad: number;
+    /** Status row height (ping + Leave), published as `--cl-fs-console-sh`. */
+    status: number;
     width: number;
     height: number;
 }
@@ -680,6 +695,7 @@ export function fullscreenConsoleMetrics(stripHeight: number): FullscreenConsole
         control: FS_CONSOLE_CONTROL_PX * scale,
         gap: FS_CONSOLE_GAP_PX * scale,
         pad: FS_CONSOLE_PAD_PX * scale,
+        status: FS_CONSOLE_STATUS_PX * scale,
         width: nominal.width * scale,
         height: nominal.height * scale,
     };
@@ -785,7 +801,7 @@ export function stripConsoleLaneWidthPx(consoleWidth: number): number {
  *
  * Feed it the SCALED console width (`fullscreenConsoleMetrics().width`), not
  * the nominal one: a console shrunk to fit a short strip occupies a
- * proportionally narrower lane, and reserving the full 168 there would hand
+ * proportionally narrower lane, and reserving the full 312 there would hand
  * back video-strip width the console is not using — which is the opposite of
  * "size it down to make room".
  *

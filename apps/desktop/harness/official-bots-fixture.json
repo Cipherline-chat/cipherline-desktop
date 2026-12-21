@@ -1,0 +1,1731 @@
+{
+ "bots": [
+  {
+   "id": "polls",
+   "name": "Polls",
+   "summary": "Ask a question with 2 to 10 choices. Members vote with buttons and the bars update live. A poll closes on a timer.",
+   "commands": [
+    {
+     "type": 1,
+     "name": "poll",
+     "description": "Start an anonymous poll with up to 10 choices",
+     "contexts": [
+      0
+     ],
+     "options": [
+      {
+       "type": 3,
+       "name": "question",
+       "description": "What are you asking?",
+       "required": true,
+       "max_length": 200
+      },
+      {
+       "type": 3,
+       "name": "choices",
+       "description": "2 to 10 choices, separated by ; or |  (Pizza; Tacos; Sushi)",
+       "required": true,
+       "max_length": 900
+      },
+      {
+       "type": 5,
+       "name": "multiple",
+       "description": "Let people pick more than one choice (default: one)"
+      },
+      {
+       "type": 3,
+       "name": "duration",
+       "description": "How long it stays open, e.g. 1h, 2d, 90 minutes (default 24h, at most 30 days)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "giveaways",
+   "name": "Giveaways",
+   "summary": "Run giveaways in your server. Members join with one button and the bot draws the winners.",
+   "commands": [
+    {
+     "type": 1,
+     "name": "giveaway",
+     "description": "Run giveaways: members press Enter, the bot draws the winners",
+     "contexts": [
+      0
+     ],
+     "options": [
+      {
+       "type": 1,
+       "name": "start",
+       "description": "Start a giveaway",
+       "options": [
+        {
+         "type": 3,
+         "name": "prize",
+         "description": "What is being given away",
+         "required": true,
+         "max_length": 100
+        },
+        {
+         "type": 3,
+         "name": "duration",
+         "description": "How long it runs, e.g. 30m, 2h, 3d (1 minute to 30 days)",
+         "required": true,
+         "max_length": 40
+        },
+        {
+         "type": 4,
+         "name": "winners",
+         "description": "How many winners (1 to 20, default 1)",
+         "min_value": 1,
+         "max_value": 20
+        },
+        {
+         "type": 7,
+         "name": "channel",
+         "description": "Where to post it (default: the channel set in /giveaway settings, else here)",
+         "channel_types": [
+          0
+         ]
+        },
+        {
+         "type": 8,
+         "name": "required_role",
+         "description": "Only members with this role can enter"
+        },
+        {
+         "type": 3,
+         "name": "description",
+         "description": "More about the prize",
+         "max_length": 500
+        }
+       ]
+      },
+      {
+       "type": 1,
+       "name": "end",
+       "description": "End a giveaway now and draw the winners",
+       "options": [
+        {
+         "type": 3,
+         "name": "giveaway",
+         "description": "Which giveaway (pick from the list, or paste its id or message link)",
+         "required": true,
+         "autocomplete": true
+        }
+       ]
+      },
+      {
+       "type": 1,
+       "name": "reroll",
+       "description": "Draw new winners for a giveaway that ended in the last 7 days",
+       "options": [
+        {
+         "type": 3,
+         "name": "giveaway",
+         "description": "Which giveaway (pick from the list, or paste its id or message link)",
+         "required": true,
+         "autocomplete": true
+        },
+        {
+         "type": 4,
+         "name": "winners",
+         "description": "How many new winners (default: as many as the giveaway had)",
+         "min_value": 1,
+         "max_value": 20
+        }
+       ]
+      },
+      {
+       "type": 1,
+       "name": "cancel",
+       "description": "Cancel a running giveaway without drawing anyone",
+       "options": [
+        {
+         "type": 3,
+         "name": "giveaway",
+         "description": "Which giveaway (pick from the list, or paste its id or message link)",
+         "required": true,
+         "autocomplete": true
+        }
+       ]
+      },
+      {
+       "type": 1,
+       "name": "list",
+       "description": "This server's running giveaways (only you see it)",
+       "options": []
+      },
+      {
+       "type": 1,
+       "name": "settings",
+       "description": "Who can run giveaways, and the default channel (managers only)",
+       "options": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "suggestions",
+   "name": "Suggestions",
+   "summary": "Members post ideas, everyone votes, and staff approve, consider or deny them with a reason.",
+   "commands": [
+    {
+     "type": 1,
+     "name": "suggest",
+     "description": "Suggest an idea for this server",
+     "contexts": [
+      0
+     ]
+    },
+    {
+     "type": 1,
+     "name": "suggestions",
+     "description": "Manage suggestions",
+     "contexts": [
+      0
+     ],
+     "default_member_permissions": "2",
+     "options": [
+      {
+       "type": 1,
+       "name": "settings",
+       "description": "Channel, staff role, anonymous authors and author messages (managers only)",
+       "options": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "reminders",
+   "name": "Reminders",
+   "summary": "Tell the bot what to remind you about and when. It sends the reminder as a DM or in the channel.",
+   "commands": [
+    {
+     "type": 1,
+     "name": "remind",
+     "description": "Set a reminder, or your time zone",
+     "contexts": [
+      0
+     ],
+     "options": [
+      {
+       "type": 1,
+       "name": "me",
+       "description": "Remind you of something",
+       "options": [
+        {
+         "type": 3,
+         "name": "when",
+         "description": "in 10m, 2h, tomorrow 9:00, friday 5pm, 2026-12-24 18:00 (1 minute to 1 year)",
+         "required": true,
+         "max_length": 80
+        },
+        {
+         "type": 3,
+         "name": "what",
+         "description": "What should I remind you of?",
+         "required": true,
+         "max_length": 500
+        },
+        {
+         "type": 3,
+         "name": "where",
+         "description": "Where to remind you (default: direct message)",
+         "choices": [
+          {
+           "name": "Direct message to me",
+           "value": "dm"
+          },
+          {
+           "name": "This channel",
+           "value": "channel"
+          }
+         ]
+        },
+        {
+         "type": 3,
+         "name": "repeat",
+         "description": "Repeat it (repeating channel reminders need Manage Server)",
+         "choices": [
+          {
+           "name": "Do not repeat",
+           "value": "none"
+          },
+          {
+           "name": "Every day",
+           "value": "daily"
+          },
+          {
+           "name": "Every week",
+           "value": "weekly"
+          },
+          {
+           "name": "Every month",
+           "value": "monthly"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": 1,
+       "name": "timezone",
+       "description": "Set your time zone for reminders (default UTC)",
+       "options": [
+        {
+         "type": 3,
+         "name": "zone",
+         "description": "Start typing a city or region, e.g. America/Chicago",
+         "required": true,
+         "autocomplete": true,
+         "max_length": 64
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": 1,
+     "name": "reminders",
+     "description": "See and delete your reminders in this server",
+     "contexts": [
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "birthdays",
+   "name": "Birthdays",
+   "summary": "Members save their birthday. The bot wishes them a happy birthday and can give a role for the day.",
+   "commands": [
+    {
+     "type": 1,
+     "name": "birthday",
+     "description": "Your birthday in this server",
+     "contexts": [
+      0
+     ],
+     "options": [
+      {
+       "type": 1,
+       "name": "set",
+       "description": "Save your birthday (month and day only, never the year)",
+       "options": [
+        {
+         "type": 4,
+         "name": "month",
+         "description": "Month, 1 to 12",
+         "required": true,
+         "min_value": 1,
+         "max_value": 12
+        },
+        {
+         "type": 4,
+         "name": "day",
+         "description": "Day of the month, 1 to 31",
+         "required": true,
+         "min_value": 1,
+         "max_value": 31
+        },
+        {
+         "type": 3,
+         "name": "timezone",
+         "description": "Your time zone (optional, default: the server's)",
+         "autocomplete": true,
+         "max_length": 64
+        }
+       ]
+      },
+      {
+       "type": 1,
+       "name": "remove",
+       "description": "Forget your birthday",
+       "options": []
+      },
+      {
+       "type": 1,
+       "name": "next",
+       "description": "The next 10 birthdays in this server (only you see this)",
+       "options": []
+      },
+      {
+       "type": 1,
+       "name": "timezone",
+       "description": "Set your own time zone for your birthday (or \"server\" to use the server's)",
+       "options": [
+        {
+         "type": 3,
+         "name": "zone",
+         "description": "Start typing a city or region, e.g. Asia/Tokyo",
+         "required": true,
+         "autocomplete": true,
+         "max_length": 64
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": 1,
+     "name": "birthdays",
+     "description": "Birthday announcements",
+     "contexts": [
+      0
+     ],
+     "default_member_permissions": "2",
+     "options": [
+      {
+       "type": 1,
+       "name": "settings",
+       "description": "Channel, role, hour, message and time zone for birthday announcements",
+       "options": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tickets",
+   "name": "Tickets",
+   "summary": "A support desk for your server. Members open a ticket and talk to your staff in a private channel.",
+   "commands": [
+    {
+     "type": 1,
+     "name": "tickets",
+     "description": "Set up tickets for this server (managers)",
+     "contexts": [
+      0
+     ],
+     "default_member_permissions": "2",
+     "options": [
+      {
+       "type": 1,
+       "name": "settings",
+       "description": "Staff roles, category, limits and the welcome text",
+       "options": []
+      },
+      {
+       "type": 1,
+       "name": "panel",
+       "description": "Post the \"Open a ticket\" button",
+       "options": [
+        {
+         "type": 7,
+         "name": "channel",
+         "description": "Where to post it (default: here)",
+         "channel_types": [
+          0
+         ]
+        },
+        {
+         "type": 3,
+         "name": "title",
+         "description": "Panel title (default: Open a ticket)",
+         "max_length": 100
+        },
+        {
+         "type": 3,
+         "name": "text",
+         "description": "What the panel says",
+         "max_length": 500
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": 1,
+     "name": "ticket",
+     "description": "Work with the ticket you are in",
+     "contexts": [
+      0
+     ],
+     "options": [
+      {
+       "type": 1,
+       "name": "close",
+       "description": "Close this ticket (the person who opened it, or staff)",
+       "options": []
+      },
+      {
+       "type": 1,
+       "name": "claim",
+       "description": "Say you are handling this ticket (staff)",
+       "options": []
+      },
+      {
+       "type": 1,
+       "name": "add",
+       "description": "Let someone else into this ticket (staff)",
+       "options": [
+        {
+         "type": 6,
+         "name": "user",
+         "description": "Who to add",
+         "required": true
+        }
+       ]
+      },
+      {
+       "type": 1,
+       "name": "remove",
+       "description": "Take someone you added out of this ticket (staff)",
+       "options": [
+        {
+         "type": 6,
+         "name": "user",
+         "description": "Who to remove",
+         "required": true
+        }
+       ]
+      },
+      {
+       "type": 1,
+       "name": "help",
+       "description": "How tickets work, and why there are no transcripts",
+       "options": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tags",
+   "name": "Tags",
+   "summary": "Save answers you give again and again, such as rules or links. Post one with a short command.",
+   "commands": [
+    {
+     "type": 1,
+     "name": "tag",
+     "description": "Post a saved tag",
+     "contexts": [
+      0
+     ],
+     "options": [
+      {
+       "type": 3,
+       "name": "name",
+       "description": "Which tag",
+       "required": true,
+       "autocomplete": true,
+       "max_length": 32
+      },
+      {
+       "type": 6,
+       "name": "user",
+       "description": "Point the tag at someone (they get a mention)"
+      },
+      {
+       "type": 5,
+       "name": "private",
+       "description": "Show it only to you"
+      }
+     ]
+    },
+    {
+     "type": 1,
+     "name": "tags",
+     "description": "List, create, edit and delete tags",
+     "contexts": [
+      0
+     ],
+     "options": [
+      {
+       "type": 1,
+       "name": "list",
+       "description": "See every tag in this server (only you see it)",
+       "options": []
+      },
+      {
+       "type": 1,
+       "name": "create",
+       "description": "Create a tag (tag editors and managers)",
+       "options": [
+        {
+         "type": 3,
+         "name": "name",
+         "description": "1 to 32 letters, digits or dashes, e.g. rules or how-to-join",
+         "required": true,
+         "max_length": 32
+        }
+       ]
+      },
+      {
+       "type": 1,
+       "name": "edit",
+       "description": "Change a tag (tag editors and managers)",
+       "options": [
+        {
+         "type": 3,
+         "name": "name",
+         "description": "Which tag",
+         "required": true,
+         "autocomplete": true,
+         "max_length": 32
+        }
+       ]
+      },
+      {
+       "type": 1,
+       "name": "delete",
+       "description": "Delete a tag (tag editors and managers)",
+       "options": [
+        {
+         "type": 3,
+         "name": "name",
+         "description": "Which tag",
+         "required": true,
+         "autocomplete": true,
+         "max_length": 32
+        }
+       ]
+      },
+      {
+       "type": 1,
+       "name": "settings",
+       "description": "Choose who may create, edit and delete tags (managers)",
+       "options": []
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "bodies": {
+  "polls.post": {
+   "embeds": [
+    {
+     "type": "rich",
+     "title": "Lunch nvupc?",
+     "description": "**1. Pizza**\n░░░░░░░░░░░░  0% (0)\n\n**2. Tacos**\n░░░░░░░░░░░░  0% (0)\n\n**3. Sushi**\n░░░░░░░░░░░░  0% (0)",
+     "color": 685158,
+     "footer": {
+      "text": "0 voters  ·  Pick one  ·  Anonymous: only counts are shown  ·  Ends"
+     },
+     "timestamp": "2026-12-15T05:45:33.737Z"
+    }
+   ],
+   "components": [
+    {
+     "type": 1,
+     "components": [
+      {
+       "type": 2,
+       "custom_id": "polls:v:AXVrrCR2:0",
+       "label": "1. Pizza",
+       "style": 2,
+       "disabled": false
+      },
+      {
+       "type": 2,
+       "custom_id": "polls:v:AXVrrCR2:1",
+       "label": "2. Tacos",
+       "style": 2,
+       "disabled": false
+      },
+      {
+       "type": 2,
+       "custom_id": "polls:v:AXVrrCR2:2",
+       "label": "3. Sushi",
+       "style": 2,
+       "disabled": false
+      }
+     ]
+    },
+    {
+     "type": 1,
+     "components": [
+      {
+       "type": 2,
+       "custom_id": "polls:rm:AXVrrCR2",
+       "label": "Remove my vote",
+       "style": 2
+      },
+      {
+       "type": 2,
+       "custom_id": "polls:end:AXVrrCR2",
+       "label": "End poll",
+       "style": 4
+      }
+     ]
+    }
+   ],
+   "allowed_mentions": {
+    "parse": [],
+    "users": [],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "polls.closed": {
+   "embeds": [
+    {
+     "type": "rich",
+     "title": "Lunch nvupc?",
+     "description": "**1. Pizza**\n░░░░░░░░░░░░  0% (0)\n\n**2. Tacos**\n░░░░░░░░░░░░  0% (0)\n\n**3. Sushi**\n████████████  100% (1)\n\nResult: **Sushi**",
+     "color": 7041664,
+     "footer": {
+      "text": "1 voter  ·  Pick one  ·  Anonymous: only counts are shown  ·  Closed"
+     },
+     "timestamp": "2026-12-15T04:45:43.905Z"
+    }
+   ],
+   "components": [
+    {
+     "type": 1,
+     "components": [
+      {
+       "type": 2,
+       "custom_id": "polls:v:AXVrrCR2:0",
+       "label": "1. Pizza",
+       "style": 2,
+       "disabled": true
+      },
+      {
+       "type": 2,
+       "custom_id": "polls:v:AXVrrCR2:1",
+       "label": "2. Tacos",
+       "style": 2,
+       "disabled": true
+      },
+      {
+       "type": 2,
+       "custom_id": "polls:v:AXVrrCR2:2",
+       "label": "3. Sushi",
+       "style": 2,
+       "disabled": true
+      }
+     ]
+    }
+   ],
+   "allowed_mentions": {
+    "parse": [],
+    "users": [],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "giveaways.settings": {
+   "embeds": [
+    {
+     "type": "rich",
+     "title": "Giveaway settings",
+     "description": "Managers can always run giveaways. Pick a role to let more people start, end, reroll and cancel them.\n\n**Giveaway role**: not set\n**Default channel**: not set",
+     "color": 685158
+    }
+   ],
+   "components": [
+    {
+     "type": 1,
+     "components": [
+      {
+       "type": 6,
+       "custom_id": "giveaways:set:giveawayRole",
+       "placeholder": "Who can run giveaways besides managers...",
+       "min_values": 0,
+       "max_values": 1
+      }
+     ]
+    },
+    {
+     "type": 1,
+     "components": [
+      {
+       "type": 8,
+       "custom_id": "giveaways:set:defaultChannel",
+       "placeholder": "Where giveaways are posted by default...",
+       "min_values": 0,
+       "max_values": 1,
+       "channel_types": [
+        0
+       ]
+      }
+     ]
+    }
+   ],
+   "allowed_mentions": {
+    "parse": [],
+    "users": [],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "giveaways.started": {
+   "content": "Your giveaway is live in <#24095074-8f43-4100-b4e0-0105aa4bb78d>. It ends Tue, Dec 15, 2026, 5:45 AM UTC (in 1 hour).\nIts id is `U97qLyq3`; you can also find it with /giveaway end, reroll or cancel.",
+   "allowed_mentions": {
+    "parse": [],
+    "users": [],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "giveaways.post": {
+   "embeds": [
+    {
+     "type": "rich",
+     "title": "🎉 Prize azxho",
+     "description": "End to end\n\n**Hosted by:** <@0b070000-0000-4000-8000-000000000001>\n**Winners:** 1",
+     "color": 685158,
+     "footer": {
+      "text": "0 entries  ·  Ends"
+     },
+     "timestamp": "2026-12-15T05:45:48.261Z"
+    }
+   ],
+   "components": [
+    {
+     "type": 1,
+     "components": [
+      {
+       "type": 2,
+       "custom_id": "giveaways:enter:U97qLyq3",
+       "label": "Enter",
+       "style": 1,
+       "disabled": false
+      }
+     ]
+    }
+   ],
+   "allowed_mentions": {
+    "parse": [],
+    "users": [],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "giveaways.entries": {
+   "embeds": [
+    {
+     "type": "rich",
+     "title": "🎉 Prize azxho",
+     "description": "End to end\n\n**Hosted by:** <@0b070000-0000-4000-8000-000000000001>\n**Winners:** 1",
+     "color": 685158,
+     "footer": {
+      "text": "2 entries  ·  Ends"
+     },
+     "timestamp": "2026-12-15T05:45:48.261Z"
+    }
+   ],
+   "components": [
+    {
+     "type": 1,
+     "components": [
+      {
+       "type": 2,
+       "custom_id": "giveaways:enter:U97qLyq3",
+       "label": "Enter",
+       "style": 1,
+       "disabled": false
+      }
+     ]
+    }
+   ],
+   "allowed_mentions": {
+    "parse": [],
+    "users": [],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "giveaways.winners": {
+   "content": "🎉 Congratulations <@0b070000-0000-4000-8000-000000000002>! You won **Prize azxho**.",
+   "message_reference": {
+    "message_id": "e9194349-916f-4bb1-95d4-2edd9af80324",
+    "fail_if_not_exists": false
+   },
+   "allowed_mentions": {
+    "parse": [],
+    "users": [
+     "0b070000-0000-4000-8000-000000000002"
+    ],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "suggestions.settings": {
+   "embeds": [
+    {
+     "type": "rich",
+     "title": "Suggestions settings",
+     "description": "Members use /suggest. Staff (and managers) approve, consider or deny from the buttons on each suggestion.\n\n**Suggestions channel**: not set\n**Staff role**: not set\n**Anonymous authors**: Off\n**Message authors on decisions**: Off",
+     "color": 685158
+    }
+   ],
+   "components": [
+    {
+     "type": 1,
+     "components": [
+      {
+       "type": 8,
+       "custom_id": "suggestions:set:channel",
+       "placeholder": "Where suggestions are posted...",
+       "min_values": 0,
+       "max_values": 1,
+       "channel_types": [
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "type": 1,
+     "components": [
+      {
+       "type": 6,
+       "custom_id": "suggestions:set:staffRole",
+       "placeholder": "Who can decide suggestions besides managers...",
+       "min_values": 0,
+       "max_values": 1
+      }
+     ]
+    },
+    {
+     "type": 1,
+     "components": [
+      {
+       "type": 2,
+       "custom_id": "suggestions:set:anonymous",
+       "label": "Anonymous authors: Off",
+       "style": 2
+      },
+      {
+       "type": 2,
+       "custom_id": "suggestions:set:dmAuthors",
+       "label": "Message authors on decisions: Off",
+       "style": 2
+      }
+     ]
+    }
+   ],
+   "allowed_mentions": {
+    "parse": [],
+    "users": [],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "suggestions.form": {
+   "custom_id": "suggestions:new",
+   "title": "Your suggestion",
+   "components": [
+    {
+     "type": 18,
+     "label": "Title",
+     "component": {
+      "style": 1,
+      "type": 4,
+      "custom_id": "title",
+      "required": true,
+      "min_length": 1,
+      "max_length": 100
+     }
+    },
+    {
+     "type": 18,
+     "label": "Details",
+     "component": {
+      "style": 2,
+      "type": 4,
+      "custom_id": "details",
+      "required": true,
+      "min_length": 1,
+      "max_length": 1000
+     }
+    }
+   ]
+  },
+  "suggestions.post": {
+   "embeds": [
+    {
+     "type": "rich",
+     "title": "Suggestion #1",
+     "description": "**Dark mode br9rh**\n\nA darker theme please, easier on the eyes at night.\n\nSuggested by <@0b070000-0000-4000-8000-000000000003>",
+     "color": 685158,
+     "footer": {
+      "text": "Vote with the buttons below"
+     }
+    }
+   ],
+   "components": [
+    {
+     "type": 1,
+     "components": [
+      {
+       "type": 2,
+       "custom_id": "suggestions:up:1",
+       "label": "👍 0",
+       "style": 2,
+       "disabled": false
+      },
+      {
+       "type": 2,
+       "custom_id": "suggestions:down:1",
+       "label": "👎 0",
+       "style": 2,
+       "disabled": false
+      }
+     ]
+    },
+    {
+     "type": 1,
+     "components": [
+      {
+       "type": 2,
+       "custom_id": "suggestions:dec:1:a",
+       "label": "Approve",
+       "style": 3
+      },
+      {
+       "type": 2,
+       "custom_id": "suggestions:dec:1:c",
+       "label": "Consider",
+       "style": 1
+      },
+      {
+       "type": 2,
+       "custom_id": "suggestions:dec:1:d",
+       "label": "Deny",
+       "style": 4
+      }
+     ]
+    }
+   ],
+   "allowed_mentions": {
+    "parse": [],
+    "users": [],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "suggestions.approved": {
+   "embeds": [
+    {
+     "type": "rich",
+     "title": "Suggestion #1",
+     "description": "**Dark mode br9rh**\n\nA darker theme please, easier on the eyes at night.\n\nSuggested by <@0b070000-0000-4000-8000-000000000003>\n\n**Approved** by <@0b070000-0000-4000-8000-000000000001>: Great idea, scheduled for next month",
+     "color": 3055195,
+     "footer": {
+      "text": "Voting is closed"
+     }
+    }
+   ],
+   "components": [
+    {
+     "type": 1,
+     "components": [
+      {
+       "type": 2,
+       "custom_id": "suggestions:up:1",
+       "label": "👍 1",
+       "style": 2,
+       "disabled": true
+      },
+      {
+       "type": 2,
+       "custom_id": "suggestions:down:1",
+       "label": "👎 1",
+       "style": 2,
+       "disabled": true
+      }
+     ]
+    }
+   ],
+   "allowed_mentions": {
+    "parse": [],
+    "users": [],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "suggestions.dm": {
+   "content": "Your suggestion #2 (“Pin messages txgfr”) in Bots Test Server was denied.\nReason from the team: Not now",
+   "allowed_mentions": {
+    "parse": [],
+    "users": [],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "reminders.timezone": {
+   "content": "Your time zone is now **America/Chicago** (it is Mon, Dec 14, 2026, 10:46 PM CST there). New reminders use it; reminders you already set keep the zone they were set in.",
+   "allowed_mentions": {
+    "parse": [],
+    "users": [],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "reminders.confirm": {
+   "content": "I will remind you **Mon, Dec 14, 2026, 10:47 PM CST** (in 1 minute) here in this channel.",
+   "components": [
+    {
+     "type": 1,
+     "components": [
+      {
+       "type": 2,
+       "custom_id": "reminders:undo:bWi_R3oE",
+       "label": "Undo",
+       "style": 2
+      }
+     ]
+    }
+   ],
+   "allowed_mentions": {
+    "parse": [],
+    "users": [],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "reminders.list": {
+   "embeds": [
+    {
+     "type": "rich",
+     "title": "Your reminders",
+     "description": "**1.** channel reminder myelg\nMon, Dec 14, 2026, 10:47 PM CST (in 1 minute), in <#3769a7b0-252b-4c18-b12f-e77b6a1b0f59>\n\n**2.** dm reminder myt4p\nMon, Dec 14, 2026, 10:47 PM CST (in 1 minute), by message\n\n**3.** list me iom7f\nTue, Dec 15, 2026, 9:00 AM CST (in 10 hours 14 minutes), by message",
+     "color": 685158,
+     "footer": {
+      "text": "Times shown in America/Chicago"
+     }
+    }
+   ],
+   "components": [
+    {
+     "type": 1,
+     "components": [
+      {
+       "type": 3,
+       "options": [
+        {
+         "label": "1. channel reminder myelg",
+         "value": "bWi_R3oE",
+         "description": "Mon, Dec 14, 2026, 10:47 PM CST"
+        },
+        {
+         "label": "2. dm reminder myt4p",
+         "value": "NgfsLDeM",
+         "description": "Mon, Dec 14, 2026, 10:47 PM CST"
+        },
+        {
+         "label": "3. list me iom7f",
+         "value": "YxRWTKPW",
+         "description": "Tue, Dec 15, 2026, 9:00 AM CST"
+        }
+       ],
+       "custom_id": "reminders:del",
+       "placeholder": "Delete a reminder..."
+      }
+     ]
+    }
+   ],
+   "allowed_mentions": {
+    "parse": [],
+    "users": [],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "reminders.delivered": {
+   "content": "<@0b070000-0000-4000-8000-000000000002> ⏰ **Reminder:** channel reminder myelg\n\nSet Mon, Dec 14, 2026, 10:46 PM CST in <#3769a7b0-252b-4c18-b12f-e77b6a1b0f59>",
+   "allowed_mentions": {
+    "parse": [],
+    "users": [
+     "0b070000-0000-4000-8000-000000000002"
+    ],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "reminders.dm": {
+   "content": "⏰ **Reminder:** dm reminder myt4p\n\nSet Mon, Dec 14, 2026, 10:46 PM CST in <#3769a7b0-252b-4c18-b12f-e77b6a1b0f59>",
+   "allowed_mentions": {
+    "parse": [],
+    "users": [],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "birthdays.settings": {
+   "embeds": [
+    {
+     "type": "rich",
+     "title": "Birthday settings",
+     "description": "Members add theirs with /birthday set. I announce at **9:00** in each member's own time zone (**UTC** when they set none).\n**Message**: Happy birthday, {user}! 🎂\nPick an announcement channel to start announcing. Without a role or a channel I do nothing.\n\n**Announcement channel**: not set\n**Birthday role**: not set\n**Birthdays**: On",
+     "color": 685158
+    }
+   ],
+   "components": [
+    {
+     "type": 1,
+     "components": [
+      {
+       "type": 8,
+       "custom_id": "birthdays:set:channelId",
+       "placeholder": "Where to announce birthdays",
+       "min_values": 0,
+       "max_values": 1,
+       "channel_types": [
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "type": 1,
+     "components": [
+      {
+       "type": 6,
+       "custom_id": "birthdays:set:roleId",
+       "placeholder": "Role for the day (optional)",
+       "min_values": 0,
+       "max_values": 1
+      }
+     ]
+    },
+    {
+     "type": 1,
+     "components": [
+      {
+       "type": 2,
+       "custom_id": "birthdays:set:enabled",
+       "label": "Birthdays: On",
+       "style": 3
+      }
+     ]
+    },
+    {
+     "type": 1,
+     "components": [
+      {
+       "type": 2,
+       "custom_id": "birthdays:edit",
+       "label": "Edit message, hour and time zone",
+       "style": 1
+      }
+     ]
+    }
+   ],
+   "allowed_mentions": {
+    "parse": [],
+    "users": [],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "birthdays.form": {
+   "custom_id": "birthdays:form",
+   "title": "Birthday announcements",
+   "components": [
+    {
+     "type": 18,
+     "label": "Message ({user} becomes the birthday people)",
+     "component": {
+      "style": 2,
+      "type": 4,
+      "custom_id": "message",
+      "required": true,
+      "max_length": 300,
+      "value": "Happy birthday, {user}! 🎂"
+     }
+    },
+    {
+     "type": 18,
+     "label": "Announcement hour (0 to 23)",
+     "component": {
+      "style": 1,
+      "type": 4,
+      "custom_id": "hour",
+      "required": true,
+      "max_length": 2,
+      "value": "9"
+     }
+    },
+    {
+     "type": 18,
+     "label": "Server time zone (e.g. America/Chicago)",
+     "component": {
+      "style": 1,
+      "type": 4,
+      "custom_id": "zone",
+      "required": true,
+      "max_length": 64,
+      "value": "UTC"
+     }
+    }
+   ]
+  },
+  "birthdays.next": {
+   "embeds": [
+    {
+     "type": "rich",
+     "title": "Next birthdays",
+     "description": "**December 15**: <@0b070000-0000-4000-8000-000000000002> (today)\n**December 18**: <@0b070000-0000-4000-8000-000000000003> (in 3 days)",
+     "color": 685158
+    }
+   ],
+   "allowed_mentions": {
+    "parse": [],
+    "users": [],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "birthdays.post": {
+   "content": "Happy birthday, <@0b070000-0000-4000-8000-000000000002>! 🎂 (e2e)",
+   "allowed_mentions": {
+    "parse": [],
+    "users": [
+     "0b070000-0000-4000-8000-000000000002"
+    ],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "tickets.panel": {
+   "embeds": [
+    {
+     "type": "rich",
+     "title": "Open a ticket",
+     "description": "Press the button below to open a private ticket with the team. Only you and the team will see it.",
+     "color": 685158
+    }
+   ],
+   "components": [
+    {
+     "type": 1,
+     "components": [
+      {
+       "type": 2,
+       "custom_id": "tickets:open",
+       "label": "Open a ticket",
+       "style": 1
+      }
+     ]
+    }
+   ],
+   "allowed_mentions": {
+    "parse": [],
+    "users": [],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "tickets.settings": {
+   "embeds": [
+    {
+     "type": "rich",
+     "title": "Tickets settings",
+     "description": "**Staff roles**: <@&fe1032b0-b654-4a0b-a0b6-64ee30d53388>\n**Category**: none (new tickets go at the top level)\n**Open tickets per member**: 1\n**Ask for a subject first**: No\n**Welcome text**: Thanks for opening a ticket. Tell the team what you need and someone will be with you.\n\nPost the button with `/tickets panel`. Cipherline is end-to-end encrypted, so I cannot read this conversation and cannot save a transcript. Staff can save messages with Cipherline's own tools.",
+     "color": 685158
+    }
+   ],
+   "components": [
+    {
+     "type": 1,
+     "components": [
+      {
+       "type": 6,
+       "custom_id": "tickets:set:staff",
+       "placeholder": "Staff roles (up to 5)...",
+       "min_values": 0,
+       "max_values": 5,
+       "default_values": [
+        {
+         "id": "fe1032b0-b654-4a0b-a0b6-64ee30d53388",
+         "type": "role"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": 1,
+     "components": [
+      {
+       "type": 8,
+       "custom_id": "tickets:set:cat",
+       "placeholder": "Category for new tickets (optional)...",
+       "min_values": 0,
+       "max_values": 1,
+       "channel_types": [
+        4
+       ]
+      }
+     ]
+    },
+    {
+     "type": 1,
+     "components": [
+      {
+       "type": 3,
+       "options": [
+        {
+         "label": "1 open ticket per member",
+         "value": "1",
+         "default": true
+        },
+        {
+         "label": "2 open tickets per member",
+         "value": "2",
+         "default": false
+        },
+        {
+         "label": "3 open tickets per member",
+         "value": "3",
+         "default": false
+        },
+        {
+         "label": "4 open tickets per member",
+         "value": "4",
+         "default": false
+        },
+        {
+         "label": "5 open tickets per member",
+         "value": "5",
+         "default": false
+        }
+       ],
+       "custom_id": "tickets:set:max",
+       "placeholder": "Open tickets per member"
+      }
+     ]
+    },
+    {
+     "type": 1,
+     "components": [
+      {
+       "type": 2,
+       "custom_id": "tickets:set:subject",
+       "label": "Ask for a subject: Off",
+       "style": 2
+      },
+      {
+       "type": 2,
+       "custom_id": "tickets:set:welcome",
+       "label": "Edit welcome text",
+       "style": 2
+      }
+     ]
+    }
+   ],
+   "allowed_mentions": {
+    "parse": [],
+    "users": [],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "tickets.form": {
+   "custom_id": "tickets:form",
+   "title": "Open a ticket",
+   "components": [
+    {
+     "type": 1,
+     "components": [
+      {
+       "style": 1,
+       "type": 4,
+       "custom_id": "subject",
+       "label": "Subject",
+       "min_length": 1,
+       "max_length": 100,
+       "required": true
+      }
+     ]
+    },
+    {
+     "type": 1,
+     "components": [
+      {
+       "style": 2,
+       "type": 4,
+       "custom_id": "details",
+       "label": "Details (optional)",
+       "max_length": 1000,
+       "required": false
+      }
+     ]
+    }
+   ]
+  },
+  "tickets.opened": {
+   "content": "Your ticket is <#79047b29-7249-473d-aca8-b685235326c3> (ticket-0001). Open it and tell the team what you need.",
+   "allowed_mentions": {
+    "parse": [],
+    "users": [],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "tickets.header": {
+   "embeds": [
+    {
+     "type": "rich",
+     "fields": [
+      {
+       "name": "Status",
+       "value": "Waiting for the team"
+      }
+     ],
+     "title": "Ticket #0001",
+     "description": "Opened by <@0b070000-0000-4000-8000-000000000002>\n**Subject:** Cannot log in\n\nThe code never arrives.\n\nHi! The team will answer here (e2e).",
+     "color": 685158,
+     "footer": {
+      "text": "Only you and the team can see this channel. Cipherline is end-to-end encrypted, so I cannot read this conversation and cannot save a transcript. Staff can save messages with Cipherline's own tools."
+     }
+    }
+   ],
+   "components": [
+    {
+     "type": 1,
+     "components": [
+      {
+       "type": 2,
+       "custom_id": "tickets:close",
+       "label": "Close",
+       "style": 4,
+       "disabled": false
+      },
+      {
+       "type": 2,
+       "custom_id": "tickets:claim",
+       "label": "Claim",
+       "style": 2,
+       "disabled": false
+      }
+     ]
+    }
+   ],
+   "allowed_mentions": {
+    "parse": [],
+    "users": [
+     "0b070000-0000-4000-8000-000000000002"
+    ],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "tickets.claimed": {
+   "embeds": [
+    {
+     "type": "rich",
+     "fields": [
+      {
+       "name": "Status",
+       "value": "Claimed by <@0b070000-0000-4000-8000-000000000003>"
+      }
+     ],
+     "title": "Ticket #0001",
+     "description": "Opened by <@0b070000-0000-4000-8000-000000000002>\n**Subject:** Cannot log in\n\nThe code never arrives.\n\nHi! The team will answer here (e2e).",
+     "color": 3055195,
+     "footer": {
+      "text": "Only you and the team can see this channel. Cipherline is end-to-end encrypted, so I cannot read this conversation and cannot save a transcript. Staff can save messages with Cipherline's own tools."
+     }
+    }
+   ],
+   "components": [
+    {
+     "type": 1,
+     "components": [
+      {
+       "type": 2,
+       "custom_id": "tickets:close",
+       "label": "Close",
+       "style": 4,
+       "disabled": false
+      },
+      {
+       "type": 2,
+       "custom_id": "tickets:claim",
+       "label": "Claimed",
+       "style": 2,
+       "disabled": true
+      }
+     ]
+    }
+   ],
+   "allowed_mentions": {
+    "parse": [],
+    "users": [
+     "0b070000-0000-4000-8000-000000000002"
+    ],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "tickets.closed": {
+   "content": "Ticket closed by <@0b070000-0000-4000-8000-000000000002>. Staff can reopen it or delete the channel. Cipherline is end-to-end encrypted, so I cannot read this conversation and cannot save a transcript. Staff can save messages with Cipherline's own tools.",
+   "components": [
+    {
+     "type": 1,
+     "components": [
+      {
+       "type": 2,
+       "custom_id": "tickets:reopen",
+       "label": "Reopen",
+       "style": 2
+      },
+      {
+       "type": 2,
+       "custom_id": "tickets:delete",
+       "label": "Delete channel",
+       "style": 4
+      }
+     ]
+    }
+   ],
+   "allowed_mentions": {
+    "parse": [],
+    "users": [],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "tags.post": {
+   "content": "Be kind. No spam. Have fun.",
+   "allowed_mentions": {
+    "parse": [],
+    "users": [],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "tags.private": {
+   "content": "for your eyes only",
+   "allowed_mentions": {
+    "parse": [],
+    "users": [],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "tags.list": {
+   "embeds": [
+    {
+     "type": "rich",
+     "title": "Tags",
+     "description": "`rules-j6rz5` · 2 uses\n`secret-y3ak9` · 1 use",
+     "color": 685158,
+     "footer": {
+      "text": "2 tags  ·  Page 1 of 1  ·  Use one with /tag"
+     }
+    }
+   ],
+   "allowed_mentions": {
+    "parse": [],
+    "users": [],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "tags.settings": {
+   "embeds": [
+    {
+     "type": "rich",
+     "title": "Tags settings",
+     "description": "Managers (Manage Server) can always create, edit and delete tags. Everyone can use them.\n\n**Tag editors role**: not set",
+     "color": 685158
+    }
+   ],
+   "components": [
+    {
+     "type": 1,
+     "components": [
+      {
+       "type": 6,
+       "custom_id": "tags:set:editors",
+       "placeholder": "Who may create, edit and delete tags...",
+       "min_values": 0,
+       "max_values": 1
+      }
+     ]
+    }
+   ],
+   "allowed_mentions": {
+    "parse": [],
+    "users": [],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "giveaways.churn": {
+   "content": "🎉 Congratulations <@0b070000-0000-4000-8000-000000000002>! You won **Churn ygtug**.",
+   "message_reference": {
+    "message_id": "e6cec2b2-259e-4d5a-94fc-699a25653e0f",
+    "fail_if_not_exists": false
+   },
+   "allowed_mentions": {
+    "parse": [],
+    "users": [
+     "0b070000-0000-4000-8000-000000000002"
+    ],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "polls.private": {
+   "content": "Only the person who started this poll, or someone who can manage the server, can end it.",
+   "allowed_mentions": {
+    "parse": [],
+    "users": [],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "giveaways.private": {
+   "content": "You're already in this giveaway. Leave it?",
+   "components": [
+    {
+     "type": 1,
+     "components": [
+      {
+       "type": 2,
+       "custom_id": "giveaways:leave:U97qLyq3",
+       "label": "Leave giveaway",
+       "style": 4
+      }
+     ]
+    }
+   ],
+   "allowed_mentions": {
+    "parse": [],
+    "users": [],
+    "roles": [],
+    "replied_user": false
+   }
+  },
+  "tags.form": {
+   "custom_id": "tags:new:rules-j6rz5",
+   "title": "Create tag: rules-j6rz5",
+   "components": [
+    {
+     "type": 1,
+     "components": [
+      {
+       "style": 2,
+       "type": 4,
+       "custom_id": "text",
+       "label": "Tag text",
+       "min_length": 1,
+       "max_length": 2000,
+       "required": true
+      }
+     ]
+    }
+   ]
+  },
+  "suggestions.private": {
+   "content": "Only staff, or people who can manage this server, can decide suggestions.",
+   "allowed_mentions": {
+    "parse": [],
+    "users": [],
+    "roles": [],
+    "replied_user": false
+   }
+  }
+ }
+}

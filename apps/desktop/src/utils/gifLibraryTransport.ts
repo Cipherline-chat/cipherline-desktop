@@ -36,6 +36,7 @@
 
 import type { GifEntry, GifLedger } from './gifLibrarySync';
 import { isValidEntry } from './gifLibrarySync';
+import { parseFolders, type GifFolder } from './gifFolders';
 
 export const GIF_SNAPSHOT_MAGIC = 'CLGIF1';
 export const GIF_SNAPSHOT_VERSION = 1;
@@ -53,6 +54,9 @@ export interface GifSnapshotPayload {
     keys: Record<string, string>;
     /** gifId → base64 of the on-disk `.enc` bytes. */
     files: Record<string, string>;
+    /** Folders (tombstones included). Absent in snapshots from clients that
+     *  predate folders — which then says nothing about folders. */
+    folders?: GifFolder[];
 }
 
 export interface GifSnapshotHeader {
@@ -163,6 +167,7 @@ export function parseSnapshotPayload(json: string): GifSnapshotPayload {
         ledger,
         keys: pickStrings(raw.keys),
         files: pickStrings(raw.files),
+        ...(Array.isArray(raw.folders) ? { folders: parseFolders(raw.folders) } : {}),
     };
 }
 
@@ -172,8 +177,9 @@ export function buildSnapshotPayload(
     keys: Record<string, string>,
     files: Record<string, string>,
     now: number,
+    folders?: GifFolder[],
 ): GifSnapshotPayload {
-    return { v: GIF_SNAPSHOT_VERSION, writtenAt: now, entries, ledger, keys, files };
+    return { v: GIF_SNAPSHOT_VERSION, writtenAt: now, entries, ledger, keys, files, ...(folders ? { folders } : {}) };
 }
 
 // ── base64 for the file bytes ───────────────────────────────────────────────

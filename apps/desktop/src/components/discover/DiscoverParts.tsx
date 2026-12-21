@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Lock, Users } from 'lucide-react';
+import { Users } from 'lucide-react';
 import { ServerIcon } from '../server/ServerIcon';
 import { useEncryptedAvatar, avatarUrlMime } from '../../hooks/useEncryptedAvatar';
 import { safeImageSrc } from '../../utils/safeMediaUrl';
@@ -37,9 +37,9 @@ export const MemberCount: React.FC<{ listing: PublicListing }> = ({ listing }) =
     </span>
 );
 
-/** The promise every listing makes, said once on each card: the server cannot read it, and the door is open. */
-export const EncryptedLine: React.FC = () => (
-    <span className="dsc-lock"><Lock size={12} aria-hidden="true" />{t('Encrypted. Anyone can join.')}</span>
+/** What every listing says once on its card: the door is open. Every Discover server is public, so this never reads "Invite only". */
+export const AccessLine: React.FC = () => (
+    <span className="dsc-access">{t('Anyone can join')}</span>
 );
 
 /** One server in the grid. The whole card is the button: it opens the preview, where Join lives. */
@@ -71,7 +71,7 @@ export const ListingCard: React.FC<{
                     <span className="dsc-tags">{listing.tags.map(tag => <span key={tag} className="dsc-tag">#{tag}</span>)}</span>
                 )}
                 <span className="dsc-card-foot">
-                    {member ? <span className="dsc-member-pill">{t('You’re a member')}</span> : <EncryptedLine />}
+                    {member ? <span className="dsc-member-pill">{t('You’re a member')}</span> : <AccessLine />}
                 </span>
             </span>
         </button>

@@ -53,6 +53,14 @@ export const STEP_MS = 25;
 export const MIN_CHANGE_GAP_MS = 6_000;
 export const EMA_ALPHA = 0.35;
 export const SENDER_AUDIO_LEAD_MS = 40;
+/**
+ * A SCREEN SHARE is allowed a little extra delay on the viewer's side (owner 2026-12-14: "a few seconds of delay is fine" for a
+ * share at source resolution and 90 fps; this is the small receiver-side part of it). The sender's rate control (NVENC with a deep
+ * VBV) emits uneven frame sizes and a 40 Mbps share arrives in bursts; a steady playout floor turns those bursts into smooth motion
+ * instead of stutter. The same floor goes on the share's AUDIO receiver, so audio and video stay in step (the controller above then
+ * only adds what is still missing). Never on voice or a camera. Tunable: the unit is milliseconds of jitterBufferTarget.
+ */
+export const SHARE_BUFFER_FLOOR_MS = 250;
 
 export interface SharePathSample {
     /** Share audio: jitter buffer → speaker, ms. */
@@ -67,6 +75,7 @@ export interface SharePathSample {
 export const MEDIAN_OF = 5;
 
 export class ShareAvSyncController {
+    constructor(private readonly floorMs = 0) {}
     private ema: number | null = null;
     private recent: number[] = [];
     private applied = 0;
@@ -85,7 +94,8 @@ export class ShareAvSyncController {
         this.ema = this.ema === null ? med : this.ema + EMA_ALPHA * (med - this.ema);
         let next = Math.round(Math.min(MAX_TARGET_MS, Math.max(0, this.ema)));
         if (next < MIN_APPLY_MS) next = 0;
-        if (Math.abs(next - this.applied) < STEP_MS) return null;
+        if (next < this.floorMs) next = this.floorMs;
+        if (Math.abs(next - this.applied) < STEP_MS && !(this.applied < this.floorMs && next >= this.floorMs)) return null;
         if (now - this.lastChange < MIN_CHANGE_GAP_MS) return null;
         this.applied = next;
         this.lastChange = now;
@@ -107,6 +117,22 @@ export interface PublicationLike {
  */
 export function applyShareVideoDelay(pub: PublicationLike | null | undefined, targetMs: number): boolean {
     if (!pub || pub.source !== 'screen_share' || pub.kind !== 'video') return false;
+    const r = pub.track?.receiver;
+    if (!r) return false;
+    const ms = Math.max(0, Math.min(MAX_TARGET_MS, Math.round(targetMs)));
+    try {
+        if ('jitterBufferTarget' in r) { r.jitterBufferTarget = ms > 0 ? ms : null; return true; }
+        if ('playoutDelayHint' in r) { r.playoutDelayHint = ms > 0 ? ms / 1000 : null; return true; }
+    } catch { /* receiver gone */ }
+    return false;
+}
+
+/**
+ * Set the playout floor on a remote SCREEN-SHARE AUDIO publication (the pair of `applyShareVideoDelay`: whatever the video is held
+ * back by, the share's own audio is held back by the same floor, so they stay in step). Voice, cameras and share video are refused.
+ */
+export function applyShareAudioDelay(pub: PublicationLike | null | undefined, targetMs: number): boolean {
+    if (!pub || pub.source !== 'screen_share_audio' || pub.kind !== 'audio') return false;
     const r = pub.track?.receiver;
     if (!r) return false;
     const ms = Math.max(0, Math.min(MAX_TARGET_MS, Math.round(targetMs)));

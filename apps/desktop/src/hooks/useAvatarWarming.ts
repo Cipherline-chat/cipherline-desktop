@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import axios from 'axios';
 import { apiUrl } from '../utils/apiPath';
-import { preloadAvatarsBackground, warmAvatarsFromDiskCache } from './useEncryptedAvatar';
+import { preloadAvatarsBackground, preloadServerImagesBackground, restoreCachedAvatars, serverImageRefs, warmServerImagesFromDisk } from './useEncryptedAvatar';
 import secureLocalStore from '../utils/secureLocalStore';
 import { hydratePeerIdentityCache, knownAvatarIds } from '../utils/peerIdentityCache';
 import { bindProfileCacheViewer } from '../utils/profileCache';
@@ -49,6 +49,8 @@ import {
  *  idle. Long enough for the boot fetches (conversations, servers, channels,
  *  friends, messages) to have claimed their share of the throttle window. */
 const WARM_START_DELAY_MS = 2_500;
+/** The rest of the on-disk pictures are restored at idle, at the latest this long after the first ones. */
+const REST_RESTORE_DELAY_MS = 1_200;
 
 type IdleHandle = { kind: 'idle'; id: number } | { kind: 'timeout'; id: ReturnType<typeof setTimeout> };
 
@@ -125,7 +127,10 @@ export function useAvatarWarming(input: AvatarWarmingInput): void {
                 // switch can never seed B's panes from A's peers.
                 hydratePeerIdentityCache(warmUserId);
                 if (cancelled) return;
-                await warmAvatarsFromDiskCache(knownAvatarIds());
+                // The people this account has seen first, then every other picture on disk once the start-up burst is
+                // over (idle), so a server opened later (its chat AND its member list) paints with pictures already
+                // in memory. No network either way.
+                await restoreCachedAvatars(knownAvatarIds(), { idleRest: () => new Promise<void>(r => scheduleWhenIdle(() => r(), REST_RESTORE_DELAY_MS)), isCancelled: () => cancelled });
             } catch (e) {
                 // Purely an optimisation. A failure here costs a cross-fade,
                 // never a missing avatar: every row still loads normally.
@@ -144,6 +149,29 @@ export function useAvatarWarming(input: AvatarWarmingInput): void {
     // it until the idle callback fires WARM_START_DELAY_MS later, so it is
     // always current by then.
     useEffect(() => { latest.current = input; });
+
+    // SERVER banners and icons (owner report 2026-12-14: the first page and every server switch felt slow, mostly the
+    // banner). They were never warmed: each one was read off disk, unwrapped and decoded only when its masthead mounted, so
+    // the picture popped in after the channel list. The row list is cached and known at boot, so put what the disk cache
+    // holds straight back in memory (no network; first render paints solid), then fetch the misses on the paced lane below.
+    const serverImageSig = (() => {
+        const { banners, icons } = serverImageRefs(input.servers);
+        return [...banners, ...icons].map(r => r.attachmentId).join(',');
+    })();
+    useEffect(() => {
+        if (!warmUserId || !serverImageSig) return;
+        let cancelled = false;
+        void (async () => {
+            try {
+                await secureLocalStore.whenAccountReady();
+                if (cancelled || !secureLocalStore.isAccountReady(warmUserId)) return;
+                await warmServerImagesFromDisk(latest.current.servers);
+            } catch (e) {
+                console.warn('[useAvatarWarming] server image warm failed', e);
+            }
+        })();
+        return () => { cancelled = true; };
+    }, [warmUserId, serverImageSig]);
 
     // Servers whose member list has already been pulled this session. One
     // discovery request each, ever — a server the user never opens must not
@@ -191,6 +219,9 @@ export function useAvatarWarming(input: AvatarWarmingInput): void {
                 .filter(id => !enqueued.current.has(id));
             for (const id of banners) enqueued.current.add(id);
             if (banners.length) void preloadAvatarsBackground(banners, token, { kind: 'banner' });
+
+            // Server banners + icons the disk cache missed (the ones it had are already in memory). Paced, background.
+            void preloadServerImagesBackground(state.servers, token);
 
             for (const serverId of plan.serverIds) {
                 if (warmedServers.current.has(serverId)) continue;

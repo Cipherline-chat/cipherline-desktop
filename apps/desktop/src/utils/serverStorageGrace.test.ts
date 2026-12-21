@@ -163,7 +163,7 @@ describe('owner grace banner — urgency and copy', () => {
         const m = build(grace(d))!;
         expect(m.tone).toBe(tone);
         expect(m.lead).toBe(`${d} day${d === 1 ? '' : 's'} left:`);
-        expect(m.text).toBe(`Gamers will be trimmed to 25 MB on ${new Date(NOW + d * DAY).toLocaleDateString('en-US', { dateStyle: 'medium' })}. Oldest emojis are removed first, then the oldest saved messages.`);
+        expect(m.text).toBe(`Gamers will be trimmed to 100 MB on ${new Date(NOW + d * DAY).toLocaleDateString('en-US', { dateStyle: 'medium' })}. Oldest emojis are removed first, then the oldest saved messages.`);
         expect(m.dismissible).toBe(false);
     });
 
@@ -188,7 +188,7 @@ describe('owner grace banner — urgency and copy', () => {
         const m = build({ ...grace(6), audience: 'member', usage_bytes: null, limit_bytes: null, transfer: null })!;
         expect(m.tone).toBe('neutral');
         expect(m.lead).toBe('');
-        expect(m.text).toMatch(/^Gamers is over its storage limit\. On Oct 18, 2026, its oldest custom emojis and saved messages will be removed to bring it back to 25 MB\.$/);
+        expect(m.text).toMatch(/^Gamers is over its storage limit\. On Oct 18, 2026, its oldest custom emojis and saved messages will be removed to bring it back to 100 MB\.$/);
     });
 });
 
@@ -196,20 +196,20 @@ describe('owner pending heads-up', () => {
     it('names the end date, the usage and the 60 days', () => {
         const m = build(pending())!;
         expect(m.lead).toBe('Your Pro plan ends Oct 30, 2026.');
-        expect(m.text).toBe("Gamers uses 48 MB of storage, more than the free 25 MB. After Pro ends you'll have 60 days to transfer ownership to a Pro member, or it'll be trimmed to 25 MB.");
+        expect(m.text).toBe("Gamers uses 48 MB of storage, more than the free 100 MB. After Pro ends you'll have 60 days to transfer ownership to a Pro member, or it'll be trimmed to 100 MB.");
         expect(m.dismissible).toBe(false);
     });
     it('stays grammatical without a date or usage', () => {
         const m = build(pending({ pro_ends_at: null, usage_bytes: null }))!;
         expect(m.lead).toBe('Your Pro plan is ending.');
-        expect(m.text.startsWith('Gamers uses more than the free 25 MB of storage.')).toBe(true);
+        expect(m.text.startsWith('Gamers uses more than the free 100 MB of storage.')).toBe(true);
     });
 });
 
 describe('pruned summary', () => {
     it('owner/manager: counts from prune_summary', () => {
         const m = build(pruned())!;
-        expect(m.text).toBe('We trimmed Gamers to 25 MB on Oct 10, 2026: removed 14 emojis and 37 saved messages.');
+        expect(m.text).toBe('We trimmed Gamers to 100 MB on Oct 10, 2026: removed 14 emojis and 37 saved messages.');
         expect(m.dismissible).toBe(true);
         expect(m.tone).toBe('neutral');
     });
@@ -220,11 +220,11 @@ describe('pruned summary', () => {
         expect(pruneSummaryText(pruned({ prune_summary: { ...base, emojis_deleted: 0, saves_removed: 0 } }))).toBeNull();
     });
     it('without a summary it still says what happened', () => {
-        expect(build(pruned({ prune_summary: null }))!.text).toBe('We trimmed Gamers to 25 MB on Oct 10, 2026.');
+        expect(build(pruned({ prune_summary: null }))!.text).toBe('We trimmed Gamers to 100 MB on Oct 10, 2026.');
     });
     it('members get the neutral wording (their payload has no counts)', () => {
         const m = build(pruned({ audience: 'member', prune_summary: null, usage_bytes: null }))!;
-        expect(m.text).toBe('Gamers was trimmed to 25 MB on Oct 10, 2026. Some of its oldest custom emojis and saved messages were removed.');
+        expect(m.text).toBe('Gamers was trimmed to 100 MB on Oct 10, 2026. Some of its oldest custom emojis and saved messages were removed.');
     });
 });
 
@@ -233,7 +233,7 @@ describe('resolved', () => {
         ['owner_pro', 'owner', "you have Pro again, so nothing in Gamers will be removed."],
         ['owner_pro', 'manager', 'the owner of Gamers has Pro again, so nothing will be removed.'],
         ['transfer_pro', 'owner', 'Gamers now belongs to a member with Pro, so nothing will be removed.'],
-        ['under_limit', 'owner', 'Gamers is back under 25 MB, so nothing will be removed.'],
+        ['under_limit', 'owner', 'Gamers is back under 100 MB, so nothing will be removed.'],
     ] as const)('%s (%s)', (reason, audience, text) => {
         const m = build(resolved(reason, { audience }))!;
         expect(m.lead).toBe("You're all set:");
@@ -272,22 +272,22 @@ describe('dismissal', () => {
 });
 
 describe('billing cancel confirmation line', () => {
-    it('nothing when no owned server is over 25 MB', () => {
+    it('nothing when no owned server is over 100 MB', () => {
         expect(cancelServerStorageNotice(0)).toBeNull();
         expect(cancelServerStorageNotice(Number.NaN)).toBeNull();
     });
     it('singular and plural', () => {
-        expect(cancelServerStorageNotice(1)).toBe("1 of your servers uses more than 25 MB. After Pro ends you'll have 60 days to transfer it to a Pro member before it's trimmed.");
-        expect(cancelServerStorageNotice(3)).toBe("3 of your servers use more than 25 MB. After Pro ends you'll have 60 days to transfer them to a Pro member before they're trimmed.");
+        expect(cancelServerStorageNotice(1)).toBe("1 of your servers uses more than 100 MB. After Pro ends you'll have 60 days to transfer it to a Pro member before it's trimmed.");
+        expect(cancelServerStorageNotice(3)).toBe("3 of your servers use more than 100 MB. After Pro ends you'll have 60 days to transfer them to a Pro member before they're trimmed.");
     });
-    it('over = usage strictly above 25 MB', () => {
+    it('over = usage strictly above 100 MB', () => {
         expect(isOverFreeStorage(status({ usage_bytes: 25 * MB }))).toBe(false);
         expect(isOverFreeStorage(status({ usage_bytes: 25 * MB + 1 }))).toBe(true);
         expect(isOverFreeStorage(status({ usage_bytes: null }))).toBe(false);
         expect(isOverFreeStorage(null)).toBe(false);
     });
 
-    it('fetches the status of OWNED servers only, and counts the ones over 25 MB', async () => {
+    it('fetches the status of OWNED servers only, and counts the ones over 100 MB', async () => {
         const getStatus = vi.fn(async (id: string) => status({
             server_id: id,
             usage_bytes: id === 'own-big' || id === 'own-big2' ? 40 * MB : 3 * MB,

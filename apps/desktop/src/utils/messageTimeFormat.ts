@@ -11,7 +11,7 @@
  * defines the toLocale* methods as exactly that construction) at a small
  * fraction of the cost.
  */
-import { formatDateTime } from './a11y/timeFormat';
+import { formatHourMinuteFast } from './a11y/timeFormat';
 
 const cache = new Map<string, Intl.DateTimeFormat>();
 
@@ -28,7 +28,7 @@ function fmt(key: string, options: Intl.DateTimeFormatOptions | undefined): Intl
 /** = `d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })` */
 export function formatHourMinute(d: Date): string {
     // Through the shared time formatter so Settings > Accessibility > Time format applies.
-    return formatDateTime(d, [], { hour: '2-digit', minute: '2-digit' });
+    return formatHourMinuteFast(d);
 }
 
 /** = `d.toLocaleDateString()` (numeric year/month/day in the default locale) */

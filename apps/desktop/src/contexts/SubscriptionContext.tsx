@@ -7,7 +7,7 @@
  *
  * A non-paying account (effective_status === 'expired') is NOT locked out — it
  * drops to a usable FREE TIER: text + audio calls + ≤100 MB uploads + joining
- * AND creating servers (25 MB of saved storage per server you own) + encrypted
+ * AND creating servers (100 MB of saved storage per server you own) + encrypted
  * backups. Paid/trial accounts (effective_status === 'active') add video/
  * screen-share, 2 GB uploads, and saved-storage quotas that grow with the
  * server. Components read `isPaid` / `canPublishVideo` / `maxUploadBytes` to
@@ -157,6 +157,14 @@ interface SubscriptionContextValue {
 }
 
 const SubscriptionContext = createContext<SubscriptionContextValue | undefined>(undefined);
+
+/**
+ * The few fields the Dashboard reads (home-interactive 2026-12-18). Every status fetch (start-up, the 5-minute poll,
+ * window focus) makes a new `status` object and so a new full value, which re-rendered the whole Dashboard even when
+ * nothing it shows changed. This slice changes only when one of its own fields does.
+ */
+export type SubscriptionBasics = Pick<SubscriptionContextValue, 'isPaid' | 'maxUploadBytes' | 'proCelebration' | 'dismissProCelebration'>;
+const SubscriptionBasicsContext = createContext<SubscriptionBasics | undefined>(undefined);
 
 export const SubscriptionProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     const { isAuthenticated, token, userId } = useAuth();
@@ -415,9 +423,14 @@ export const SubscriptionProvider: React.FC<{ children: ReactNode }> = ({ childr
         [status, statusError, isPaid, isFreeTier, canPublishVideo, maxUploadBytes, planInterval, isYearlyOffered, planPrices, pendingInterval, pendingIntervalAt, previewIntervalChange, changeInterval, refresh, extendTrial, promptUpgrade, openInAppCheckout, setCancellation, fetchPaymentMethod, fetchInvoices, proCelebration, dismissProCelebration, celebratePro],
     );
 
+    const basics = useMemo<SubscriptionBasics>(
+        () => ({ isPaid, maxUploadBytes, proCelebration, dismissProCelebration }),
+        [isPaid, maxUploadBytes, proCelebration, dismissProCelebration],
+    );
+
     return (
         <SubscriptionContext.Provider value={value}>
-            {children}
+            <SubscriptionBasicsContext.Provider value={basics}>{children}</SubscriptionBasicsContext.Provider>
             {/* Pro-feature explainer — shown first at every gate; its upgrade
                 button opens the checkout below (handleUpgrade closes this,
                 then calls openInAppCheckout, so the two never stack). */}
@@ -460,5 +473,13 @@ export const SubscriptionProvider: React.FC<{ children: ReactNode }> = ({ childr
 export const useSubscription = (): SubscriptionContextValue => {
     const ctx = useContext(SubscriptionContext);
     if (!ctx) throw new Error('useSubscription must be used within a SubscriptionProvider');
+    return ctx;
+};
+
+/** isPaid / maxUploadBytes / the Pro celebration only: re-renders when one of those changes, not on every status fetch. */
+// eslint-disable-next-line react-refresh/only-export-components -- co-located hook, like useSubscription
+export const useSubscriptionBasics = (): SubscriptionBasics => {
+    const ctx = useContext(SubscriptionBasicsContext);
+    if (!ctx) throw new Error('useSubscriptionBasics must be used within a SubscriptionProvider');
     return ctx;
 };

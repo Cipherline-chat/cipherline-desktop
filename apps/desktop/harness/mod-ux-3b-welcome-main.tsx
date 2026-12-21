@@ -12,7 +12,6 @@ import '../src/styles/night-dive.css';
 import '../src/styles/theme-light.css';
 import '../src/styles/theme-midnight.css';
 import '../src/styles/theme-contrast.css';
-import { loadWebFonts } from '../src/utils/webFonts';
 import * as engine from '../src/theme/engine';
 import React from 'react';
 import axios from 'axios';
@@ -31,7 +30,6 @@ import { AUTOMATION_NOTICE_EVENT } from '../src/utils/modEvents';
  *   ?d=notice    &s=default|long          (welcome notice card)
  *   &theme=dark|light
  */
-loadWebFonts();
 const q = new URLSearchParams(location.search);
 const d = q.get('d') ?? 'welcome';
 const s = q.get('s') ?? 'default';
@@ -79,7 +77,15 @@ const menu = (n: number, name: string, mode: string, count: number, over: any = 
     menu: { name, channel_id: CH_ROLES, mode, blocked_role_ids: [], also_remove_role_ids: [], paused: false, options: Array.from({ length: count }, (_, i) => opt('c' + i, COLOUR_ROLES[i], ['Red', 'Blue', 'Green', 'Amber', 'Violet', 'Teal', 'Rose', 'Slate', 'Mint'][i % 9], ['🔴', '🔵', '🟢', '🟠', '🟣', '🟢', '🌹', '⚪', '🍃'][i % 9])), ...over },
     options: Array.from({ length: count }, (_, i) => ({ id: 'c' + i, role_id: COLOUR_ROLES[i], held_by_me: i === 1, ...(i === 2 && s === 'many' ? { remaining: 0 } : {}) })),
 });
-const MENUS = s === 'many'
+const mk = (n: number, name: string, mode: string, labels: string[], held: number[]) => ({
+    id: uid(400 + n),
+    menu: { name, channel_id: CH_ROLES, mode, blocked_role_ids: [], also_remove_role_ids: [], paused: false, options: labels.map((label, i) => opt('c' + i, COLOUR_ROLES[i % 9], label)) },
+    options: labels.map((_, i) => ({ id: 'c' + i, role_id: COLOUR_ROLES[i % 9], held_by_me: held.includes(i) })),
+});
+const OFFICIAL = [mk(1, 'Pings', 'multi', ['Announcements', 'Releases', 'Events', 'Polls'], [0, 2]), mk(2, 'Your platforms', 'multi', ['Windows', 'macOS', 'Linux', 'iPhone', 'Android'], [0])];
+const OFFICIAL_NONE = [mk(1, 'Pings', 'multi', ['Announcements', 'Releases', 'Events', 'Polls'], []), mk(2, 'Your platforms', 'multi', ['Windows', 'macOS', 'Linux', 'iPhone', 'Android'], [])];
+const HUGE = [1, 2, 3, 4].map(n => mk(n, ['Pings', 'Your platforms', 'Games you play', 'Regions and time zones'][n - 1], 'multi', Array.from({ length: 12 }, (_, i) => ['Announcements', 'Releases and patch notes', 'Community events', 'Polls', 'Game nights', 'Movie nights', 'Support helpers', 'Beta testers', 'Artists and creators', 'Developers', 'Translators', 'The Extraordinarily Long-Named Cartographers'][i]), [0, 3, 5]));
+const MENUS = s === 'official' ? OFFICIAL : s === 'official-none' ? OFFICIAL_NONE : s === 'huge' ? HUGE : s === 'many'
     ? [menu(1, 'Colour roles', 'unique', 6), menu(2, 'Notification pings', 'multi', 4, { max_picks: 2 }), menu(3, 'Verify', 'add_only', 1, { options: [opt('v', ROLE_MEMBER, 'I agree to the rules')] }), menu(4, 'A menu that ended', 'multi', 3, { expires_at: '2020-01-01T00:00:00.000Z' })]
     : [menu(1, 'Colour roles', 'unique', 6), menu(2, 'Notification pings', 'multi', 4)];
 const LEVELS = [

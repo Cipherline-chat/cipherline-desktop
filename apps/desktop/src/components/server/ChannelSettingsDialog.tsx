@@ -57,8 +57,11 @@ import { isSecondGeneral, requestMoment } from '../../utils/moments';
 import { channelNameDraftError, CHANNEL_NAME_INPUT_MAX_UNITS } from '../../utils/displayName';
 import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
 import * as i18n from '../../i18n';
+import { canManageWebhooks } from '@cipherline/shared';
+import { useAppsUsable } from '../apps/useApps';
+import { WebhooksPanel } from './webhooks/WebhooksPanel';
 
-type Tab = 'overview' | 'permissions';
+type Tab = 'overview' | 'permissions' | 'webhooks';
 
 /**
  * How the host list shows a create / edit BEFORE the server has answered.
@@ -622,6 +625,11 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
     ];
     const kindWord = kind === 'huddle' ? i18n.t('Calls channel') : i18n.t('channel');
     const showPermissions = canManage || !isEdit;
+    // Webhooks (bot platform): an existing text channel, bots on for this account, and Manage Webhooks (or the channel
+    // manager). The panel and the API re-check per channel; this only decides whether the tab is offered.
+    const appsOn = useAppsUsable();
+    const showWebhooks = isEdit && kind === 'text' && appsOn && (canManage || (myPermissions !== undefined && canManageWebhooks(myPermissions)));
+    const showTabs = showPermissions || showWebhooks;
 
     const permsBody = () => {
         if (data.rolesState === 'error') {
@@ -675,7 +683,7 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
             <ClModal
                 open={!closing}
                 onClose={requestClose}
-                width={showPermissions ? 860 : 540}
+                width={showTabs ? 860 : 540}
                 label={isEdit ? i18n.t('Edit {kindWord} {name}', { kindWord, name: editing!.name }) : i18n.t('Create {kindWord}', { kindWord })}
                 cardClassName="mcard--panel"
             >
@@ -693,14 +701,14 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
                                 {isEdit ? editing!.name : (kind === 'huddle' ? i18n.t('Create Calls channel') : i18n.t('Create channel'))}
                             </h2>
                         </div>
-                        {showPermissions && (
+                        {showTabs && (
                             <ClSegment<Tab>
                                 value={tab}
                                 onChange={setTab}
                                 options={[
                                     { value: 'overview', label: i18n.t('Overview') },
-                                    {
-                                        value: 'permissions',
+                                    ...(!showPermissions ? [] : [{
+                                        value: 'permissions' as const,
                                         label: (
                                             <span className="inline-flex items-center gap-1.5">
                                                 {i18n.t('Permissions')}{overrideCount > 0 && (
@@ -708,7 +716,8 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
                                                 )}
                                             </span>
                                         ),
-                                    },
+                                    }]),
+                                    ...(showWebhooks ? [{ value: 'webhooks' as const, label: i18n.t('Webhooks') }] : []),
                                 ]}
                             />
                         )}
@@ -885,6 +894,17 @@ export const ChannelSettingsDialog: React.FC<Props> = ({
                                         />
                                     </div>
                                 )}
+                            </div>
+                        )}
+
+                        {tab === 'webhooks' && showWebhooks && editing && (
+                            <div className="relative z-[1] flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar px-5 py-4" data-modal-scroll>
+                                <WebhooksPanel
+                                    serverId={serverId}
+                                    token={token}
+                                    channelId={editing.channel_id}
+                                    channels={[editing, ...(channels ?? []).filter(c => c.channel_id !== editing.channel_id)].map(c => ({ channel_id: c.channel_id, name: c.name, kind: c.kind }))}
+                                />
                             </div>
                         )}
 

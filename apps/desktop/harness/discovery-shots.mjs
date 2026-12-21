@@ -36,6 +36,8 @@ const SCENES = [
     ['settings-notready', 'd=settings&s=notready', ''],
     ['settings-notready-form', 'd=settings&s=notready', 'bottom'],
     ['settings-ready', 'd=settings&s=ready', ''],
+    ['settings-ready-form', 'd=settings&s=ready', 'bottom'],
+    ['settings-confirm-public', 'd=settings&s=ready', 'submit'],
     ['settings-pending', 'd=settings&s=pending', ''],
     ['settings-changes', 'd=settings&s=changes', ''],
     ['settings-listed', 'd=settings&s=listed', ''],
@@ -43,7 +45,6 @@ const SCENES = [
     ['settings-delisted', 'd=settings&s=delisted', ''],
     ['settings-manager', 'd=settings&s=manager', ''],
     ['settings-soon', 'd=settings&s=soon', ''],
-    ['settings-spot-join', 'd=settings&s=notready', 'spot:new_member_age'],
     ['settings-spot-gate', 'd=settings&s=notready', 'spot:rules_screen'],
 ];
 
@@ -59,13 +60,14 @@ for (const [id, qs, act] of SCENES) {
         await p.goto(`${BASE}?${qs}&theme=${t}`, { timeout: 90000 });
         await p.waitForTimeout(1400);
         const card = (slug) => p.locator(`[data-slug="${slug}"] button`).first();
-        if (act === 'bottom') await p.evaluate(() => { for (const b of document.querySelectorAll('.dsc-body, .dock-pane-scroll, [data-testid=scroller]')) b.scrollTop = b.scrollHeight; document.querySelector('[data-testid=dsy-google]')?.scrollIntoView({ block: 'end' }); });
+        if (act === 'bottom') await p.evaluate(() => { for (const b of document.querySelectorAll('.dsc-body, .dock-pane-scroll, [data-testid=scroller]')) b.scrollTop = b.scrollHeight; document.querySelector('[data-testid=dsy-search-note]')?.scrollIntoView({ block: 'end' }); });
         if (act === 'category') { await p.locator('.dsc-chip').filter({ hasText: /^Tech$/ }).click(); await p.waitForTimeout(500); }
         if (act === 'preview' || act === 'report' || act === 'report-child') { await card('retro-game-night').click(); await p.waitForTimeout(800); }
         if (act === 'preview-long') { await p.evaluate(() => { const b = document.querySelector('.dsc-body'); b.scrollTop = b.scrollHeight; }); await p.locator('.dsc-card-btn').last().click(); await p.waitForTimeout(800); }
         if (act === 'preview-member') { await card('pixel-painters').click(); await p.waitForTimeout(800); }
         if (act === 'report' || act === 'report-child') { await p.locator('[data-testid=dsc-report-open]').click(); await p.waitForTimeout(500); }
         if (act === 'report-child') { await p.locator('[data-testid=dsc-report] [role=combobox], [data-testid=dsc-report] .sel, [data-testid=dsc-report] button[aria-haspopup]').first().click(); await p.waitForTimeout(250); await p.getByText('Grooming or targeting children').click(); await p.waitForTimeout(400); }
+        if (act === 'submit') { await p.locator('[data-testid=dsy-status] button').filter({ hasText: 'Send for review' }).click(); await p.waitForTimeout(600); }
         if (act.startsWith('spot:')) { await p.locator(`[data-id="${act.slice(5)}"] button`).filter({ hasText: 'Take me there' }).click(); await p.waitForTimeout(1300); }
         if (process.env.BREAK) await p.evaluate(() => { const x = document.createElement('div'); x.style.width = '1400px'; x.style.height = '4px'; (document.querySelector('.dsc-col, .dsy') ?? document.body).appendChild(x); });
         await p.waitForTimeout(300);

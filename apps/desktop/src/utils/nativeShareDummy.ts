@@ -57,14 +57,30 @@ export function createGeneratorShareTrack(fps: number, width = 128, height = 72)
     };
 }
 
-/** LiveKit publish options for the dummy: H.264, ONE layer, frame rate over resolution, tiny encoder budget (it carries no real picture). */
+/**
+ * The stand-in's maxFramerate. It only paces Chromium's encoder of the tiny dummy (the picture's real rate is the native encoder's), but
+ * Chromium drops a stand-in frame that comes sooner than 1/maxFramerate after the previous one, so it must leave room for the worker's
+ * catch-up ticks after a hitch (nativeShareWorker.ts TICK_MIN_GAP_MS = 5 ms, i.e. up to 200 a second). Measured 2026-12-16 (Chromium 131,
+ * frames 3-5 ms apart): 120 lost a third to a half of them, 240 none.
+ */
+export const STANDIN_MAX_FPS = 240;
+export function standInMaxFps(fps: number): number { return Math.max(STANDIN_MAX_FPS, Math.max(fps, 30) + 30); }
+
+/**
+ * LiveKit publish options for the dummy: H.264, ONE layer, frame rate over resolution. The encoding goes in `screenShareEncoding` as well:
+ * the stand-in is published with source ScreenShare, and for that source LiveKit reads ONLY `screenShareEncoding` (computeVideoEncodings),
+ * so with `videoEncoding` alone it picked its own screen-share preset for a 128x72 track (15 fps, 2.5 Mbps) and a one-layer native share
+ * (720p, or the lighter copy turned off) carried at most 15 of its pictures a second (measured, scripts/call-test/native-sim, 2026-12-16).
+ */
 export function dummyPublishOptions(fps: number, maxBitrate = 400_000) {
+    const encoding = { maxBitrate: Math.max(400_000, maxBitrate), maxFramerate: standInMaxFps(fps), priority: 'high' as RTCPriorityType };
     return {
         videoCodec: 'h264' as const,
         simulcast: false,
         backupCodec: false as const,
         degradationPreference: 'maintain-framerate' as const,
-        videoEncoding: { maxBitrate: Math.max(400_000, maxBitrate), maxFramerate: Math.max(fps, 30) + 30 },
+        videoEncoding: encoding,
+        screenShareEncoding: encoding,
     };
 }
 
@@ -83,7 +99,7 @@ export function dummySimulcastPublishOptions(fps: number, full: { maxBitrate: nu
         simulcast: true,
         backupCodec: false as const,
         degradationPreference: 'maintain-framerate' as const,
-        screenShareEncoding: { maxBitrate: full.maxBitrate, maxFramerate: Math.max(fps, 30) + 30, priority: 'high' as RTCPriorityType },
+        screenShareEncoding: { maxBitrate: full.maxBitrate, maxFramerate: standInMaxFps(fps), priority: 'high' as RTCPriorityType },
         screenShareSimulcastLayers: [new VideoPreset(1280, 720, low.maxBitrate, low.maxFramerate, 'high')],
     };
 }
@@ -114,13 +130,24 @@ export function startNativeBitrateLoop(
     trackId: string,
     intervalMs = 1000,
     ceilingBps: number | null = null,
+    startBps: number | null = null,
+    /** An extra ceiling from the fps-hold governor (nativeShareAdapt.ts): null = none. */
+    capBps: () => number | null = () => null,
+    /** Every target sent to the encoder (the governor steps down from the rate in effect). */
+    onTarget: (bps: number) => void = () => {},
 ): () => void {
-    const ctl = new BitrateController(() => Date.now(), undefined, ceilingBps);
+    const ctl = new BitrateController(() => Date.now(), undefined, ceilingBps, startBps);
+    let lastSent = 0;
     const t = setInterval(async () => {
         try {
             const r = await readEstimateBps();
-            const bps = r === null ? null : typeof r === 'number' ? ctl.update(r) : ctl.update(r.estimateBps, { lossPct: r.lossPct, rttMs: r.rttMs });
-            if (bps !== null) worker.postMessage({ kind: 'cl:native-bitrate', data: { trackId, bps } });
+            let bps = r === null ? null : typeof r === 'number' ? ctl.update(r) : ctl.update(r.estimateBps, { lossPct: r.lossPct, rttMs: r.rttMs });
+            const cap = capBps();
+            // The controller only answers when ITS target moved; a governor step must reach the encoder even when it did not.
+            if (bps === null && cap !== null && lastSent > cap) bps = cap;
+            if (bps === null && cap === null && lastSent > 0 && ctl.current() > lastSent) bps = ctl.current();
+            if (bps !== null && cap !== null) bps = Math.min(bps, cap);
+            if (bps !== null && bps !== lastSent) { lastSent = bps; onTarget(bps); worker.postMessage({ kind: 'cl:native-bitrate', data: { trackId, bps } }); }
         } catch { /* stats unavailable: keep the current target */ }
     }, intervalMs);
     return () => clearInterval(t);

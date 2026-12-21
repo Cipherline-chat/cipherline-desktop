@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "The renderer window. Only the bundled renderer on 127.0.0.1:42937 may call the host. A debug build adds the Vite dev server's origins at startup (src/main.rs, add_capability); a release build never trusts them.",
+  "windows": ["main"],
+  "remote": {
+    "urls": [
+      "http://127.0.0.1:42937", "http://127.0.0.1:42937/*"
+    ]
+  },
+  "permissions": ["core:event:default", "allow-cl-call", "allow-cl-bytes", "allow-cl-put", "allow-cl-host", "allow-cl-near-key"]
+}

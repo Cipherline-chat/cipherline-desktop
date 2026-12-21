@@ -60,8 +60,8 @@ describe('ChatPane render path', () => {
         expect(body).toContain('trackActivity(\'attachment:decrypt\'');
         // The mounted check is the first thing inside the slot, before any read/download/decrypt.
         expect(body.indexOf('if (!paneMountedRef.current)')).toBeGreaterThan(-1);
-        expect(body.indexOf('if (!paneMountedRef.current)')).toBeLessThan(body.indexOf('getEncryptedAttachment('));
-        expect(body.indexOf('getEncryptedAttachment(')).toBeLessThan(body.indexOf('decryptBlob('));
+        expect(body.indexOf('if (!paneMountedRef.current)')).toBeLessThan(body.indexOf('fetchAndDecryptAttachment('));
+        // read / download / decrypt now live in utils/attachmentOpen (cache first, damaged copy dropped).
     });
 
     it('every decrypted attachment URL is minted by the ONE media cache (no raw createObjectURL, no second cache)', () => {

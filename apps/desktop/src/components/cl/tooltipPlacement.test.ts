@@ -39,21 +39,21 @@ describe('computeTooltipPlacement', () => {
     describe('vertical flip — the top-edge case', () => {
         it('flips below when the anchor is too close to the top', () => {
             // A modal header X at y=12 has only 12px above it; the tip needs 35.
-            const p = computeTooltipPlacement(button(600, 12), TIP, VIEWPORT);
+            const p = computeTooltipPlacement(button(600, 12), TIP, VIEWPORT, { highZone: 0 });
             expect(p.side).toBe('bottom');
             expect(p.top).toBe(12 + 32 + TOOLTIP_GAP);
         });
 
         it('does not flip when the top fits by exactly the margin', () => {
             const top = TOOLTIP_MARGIN + TOOLTIP_GAP + TIP.height;
-            const p = computeTooltipPlacement(button(600, top), TIP, VIEWPORT);
+            const p = computeTooltipPlacement(button(600, top), TIP, VIEWPORT, { highZone: 0 });
             expect(p.side).toBe('top');
             expect(p.top).toBe(TOOLTIP_MARGIN);
         });
 
         it('flips one pixel earlier than that', () => {
             const top = TOOLTIP_MARGIN + TOOLTIP_GAP + TIP.height - 1;
-            expect(computeTooltipPlacement(button(600, top), TIP, VIEWPORT).side).toBe('bottom');
+            expect(computeTooltipPlacement(button(600, top), TIP, VIEWPORT, { highZone: 0 }).side).toBe('bottom');
         });
 
         it('flips back to the top when the anchor is near the bottom', () => {
@@ -65,7 +65,7 @@ describe('computeTooltipPlacement', () => {
         it('picks the roomier side and clamps when neither fits', () => {
             // A control taller than the viewport's usable height.
             const tall: TooltipRect = { left: 600, top: 4, width: 32, height: 700 };
-            const p = computeTooltipPlacement(tall, TIP, VIEWPORT);
+            const p = computeTooltipPlacement(tall, TIP, VIEWPORT, { highZone: 0 });
             expect(p.side).toBe('bottom');
             expect(p.top).toBeGreaterThanOrEqual(TOOLTIP_MARGIN);
             expect(p.top + TIP.height).toBeLessThanOrEqual(VIEWPORT.height - TOOLTIP_MARGIN);
@@ -111,7 +111,7 @@ describe('computeTooltipPlacement', () => {
         it('keeps a top-right close button on screen in both axes at once', () => {
             // The exact shape of the reported bug: top-right X in a small window.
             const narrow: TooltipViewport = { width: 720, height: 600 };
-            const p = computeTooltipPlacement(button(676, 10), TIP, narrow);
+            const p = computeTooltipPlacement(button(676, 10), TIP, narrow, { highZone: 0 });
             expect(p.side).toBe('bottom');
             expect(p.left).toBeGreaterThanOrEqual(TOOLTIP_MARGIN);
             expect(p.left + TIP.width).toBeLessThanOrEqual(narrow.width - TOOLTIP_MARGIN);
@@ -269,4 +269,55 @@ describe('computeTooltipPlacement', () => {
             }
         }
     }, 30_000);
+
+    describe('title-bar band — opens sideways, never under the window controls', () => {
+        it('opens to the LEFT for a top-right anchor (right-panel toggle)', () => {
+            const a = button(1200, 1); // 1280 wide: window buttons live at x>1180
+            const p = computeTooltipPlacement(a, TIP, VIEWPORT);
+            expect(p.side).toBe('left');
+            expect(p.left + TIP.width).toBeLessThanOrEqual(a.left - TOOLTIP_GAP);
+        });
+
+        it('opens sideways for any anchor centred in the band, even with a bottom preference', () => {
+            const p = computeTooltipPlacement(button(900, 4), TIP, VIEWPORT, { preferred: 'bottom' });
+            expect(p.side).toBe('left');
+        });
+
+        it('opens to the right for a top-left anchor', () => {
+            const p = computeTooltipPlacement(button(20, 1), TIP, VIEWPORT);
+            expect(p.side).toBe('right');
+        });
+
+        it('leaves anchors below the band alone', () => {
+            const p = computeTooltipPlacement(button(1200, 120), TIP, VIEWPORT);
+            expect(p.side).toBe('top');
+        });
+
+        it('falls back to above/below when no side fits', () => {
+            const tiny: TooltipViewport = { width: 140, height: 600 };
+            const p = computeTooltipPlacement(button(50, 4), TIP, tiny);
+            expect(p.side).toBe('bottom');
+        });
+
+        it('never overlaps the 34px caption-button strip at the right edge, at the three sizes', () => {
+            for (const vp of [{ width: 1000, height: 720 }, { width: 1366, height: 768 }, { width: 1920, height: 1080 }]) {
+                for (const top of [0, 1, 6, 10, 20]) {
+                    const a = button(vp.width - 200, top); // toggle sits left of the 3 caption buttons
+                    const p = computeTooltipPlacement(a, TIP, vp);
+                    const underControls = p.left + TIP.width > vp.width - 140 && p.top < 34 + 4;
+                    expect(underControls).toBe(false);
+                }
+            }
+        });
+
+        it('header-row toggle just under the strip (the reported screenshot) opens left, not above', () => {
+            const a = button(1200, 44); // centre y=60, tip above would span y 7..35
+            const p = computeTooltipPlacement(a, TIP, VIEWPORT);
+            expect(p.side).toBe('left');
+        });
+
+        it('a button further down keeps its tip above', () => {
+            expect(computeTooltipPlacement(button(1200, 90), TIP, VIEWPORT).side).toBe('top');
+        });
+    });
 });

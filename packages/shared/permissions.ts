@@ -175,6 +175,53 @@ export const DEFAULT_EVERYONE_PERMISSIONS: bigint =
 // All operate on bigints so the same code runs on both sides.
 // ──────────────────────────────────────────────────────────────────────────
 
+// ── App platform bits (bot platform, docs/plans/bot-platform.md section 8) ──
+// Bits 35-37 belong to the bot platform (32-34 are the moderation suite's).
+// They are deliberately NOT in `Permissions` yet, the same arrangement as the
+// moderation suite's RESERVED_*_BIT constants (automations.ts): `Permissions`
+// is iterated for ALL_PERMISSIONS, the desktop role editor's one-chip-per-bit
+// grid (and its test that every bit has a chip), the two native role editors,
+// the blueprint schema and the AI connector's permission names. Adding them
+// there is its own change (role editor rows on three clients + the backfill
+// SQL in apps/api/src/migrations/sql/*-bot-platform-*.sql), made when
+// BOTS_ENABLED goes on. Until then the `canUseApplications` /
+// `canManageApplications` / `canManageWebhooks` helpers below fold them onto
+// today's rights, so nothing needs a backfill to work.
+//
+// Because they are outside ALL_PERMISSIONS, the owner and ADMINISTRATOR do
+// NOT resolve to them through `ALL_PERMISSIONS`; the helpers handle that.
+// Never test these bits with a bare `hasPermission`.
+export const AppPermissionBits = {
+    /** Run app commands and press app components (Discord USE_APPLICATION_COMMANDS). Default on for @everyone. */
+    USE_APPLICATIONS:    1n << 35n,
+    /** Add, remove and configure apps in a server. Separate from MANAGE_SERVER so it can be delegated. */
+    MANAGE_APPLICATIONS: 1n << 36n,
+    /** Create, edit and delete webhooks (Discord name). */
+    MANAGE_WEBHOOKS:     1n << 37n,
+} as const;
+
+/** Every app-platform bit, for masking. */
+export const ALL_APP_PERMISSION_BITS: bigint =
+    AppPermissionBits.USE_APPLICATIONS | AppPermissionBits.MANAGE_APPLICATIONS | AppPermissionBits.MANAGE_WEBHOOKS;
+
+/** May run app commands / press app components. Interim: the bit, or SEND_MESSAGES (members may already "talk" here). */
+export const canUseApplications = (perms: bigint): boolean =>
+    (perms & Permissions.ADMINISTRATOR) !== 0n
+    || (perms & AppPermissionBits.USE_APPLICATIONS) !== 0n
+    || (perms & Permissions.SEND_MESSAGES) !== 0n;
+
+/** May add/remove/configure apps. Interim: the bit, or MANAGE_SERVER, or ADMINISTRATOR (the owner resolves to ADMINISTRATOR). */
+export const canManageApplications = (perms: bigint): boolean =>
+    (perms & Permissions.ADMINISTRATOR) !== 0n
+    || (perms & AppPermissionBits.MANAGE_APPLICATIONS) !== 0n
+    || (perms & Permissions.MANAGE_SERVER) !== 0n;
+
+/** May manage webhooks. Interim: the bit, or MANAGE_SERVER, or ADMINISTRATOR. */
+export const canManageWebhooks = (perms: bigint): boolean =>
+    (perms & Permissions.ADMINISTRATOR) !== 0n
+    || (perms & AppPermissionBits.MANAGE_WEBHOOKS) !== 0n
+    || (perms & Permissions.MANAGE_SERVER) !== 0n;
+
 /** Test whether `perms` includes `bit`. Pure bitwise AND. */
 export const hasPermission = (perms: bigint, bit: bigint): boolean =>
     (perms & bit) === bit;

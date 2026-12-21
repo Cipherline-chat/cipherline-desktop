@@ -1,0 +1,2 @@
+win|window:ShareRigGame|40000|
+screen|screen:0:0|40000|

@@ -66,7 +66,6 @@ export const SETTINGS_INDEX: Record<PaneId, SettingsIndexEntry[]> = {
         { get label() { return t('Animated images'); }, keywords: ['gif', 'gifs', 'autoplay', 'auto play', 'animation', 'animated emoji', 'animated avatar', 'banner', 'flashing', 'photosensitive', 'seizure', 'play on hover', 'accessibility', 'a11y'] },
         { get label() { return t('Celebrations and effects'); }, keywords: ['confetti', 'effects', 'celebration', 'animation', 'gift', 'high five', 'mascot', 'pro welcome', 'accessibility', 'a11y'] },
         { get label() { return t('Home ambience'); }, keywords: ['motes', 'ambient motion', 'animations', 'bioluminescence', 'bubbles', 'particles'] },
-        { get label() { return t('Marine snow'); }, keywords: ['seasonal', 'snow', 'effects', 'decorations'] },
         { get label() { return t('Interface size'); }, keywords: ['zoom', 'ui scale', 'scale', 'scaling', 'bigger', 'smaller', 'larger', 'magnify', 'dpi', 'app size', 'window size', 'ctrl +', 'ctrl -', 'accessibility', 'a11y', 'low vision'] },
         { get label() { return t('Message text size'); }, keywords: ['font size', 'text size', 'chat size', 'bigger text', 'larger text', 'small text', 'readability', 'message size', 'accessibility', 'a11y', 'low vision'] },
         { get label() { return t('Message spacing'); }, keywords: ['density', 'cozy', 'compact', 'tight', 'chat density', 'avatars', 'smaller avatars', 'more messages', 'accessibility', 'a11y'] },

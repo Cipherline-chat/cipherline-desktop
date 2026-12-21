@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-cl-near-key"
+description = "Enables the cl_near_key command without any pre-configured scope."
+commands.allow = ["cl_near_key"]
+
+[[permission]]
+identifier = "deny-cl-near-key"
+description = "Denies the cl_near_key command without any pre-configured scope."
+commands.deny = ["cl_near_key"]

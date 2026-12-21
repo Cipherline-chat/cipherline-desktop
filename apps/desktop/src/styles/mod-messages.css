@@ -38,6 +38,8 @@
 @media (prefers-reduced-motion:reduce){.cis-chev{transition:none}}
 .cis-body{display:flex;flex-direction:column;gap:8px;padding:0 12px 12px;max-height:40vh;overflow:auto}
 .cis-body .icard{max-width:none}
+/* The pinned card in its strip fills the strip, styled or plain (owner 2026-12-12): the styled box is fit-content in the chat. */
+.cis-body .icard-shell{width:100%;max-width:none}
 .cis-actions{display:flex;justify-content:flex-end}
 .cis-note{margin:0;font-size:12.5px;font-weight:600;color:var(--cl-muted)}
 .cis-link{border:0;background:none;padding:0;font:inherit;font-weight:800;color:var(--cl-lume-text);cursor:pointer}

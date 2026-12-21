@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PW ?? '/home/antigravity/.local/share/playwright-mcp/node_modules/playwright-core');
+const EXE = process.env.CHROME ?? '/usr/bin/google-chrome';
 const OUT = process.env.OUT;
 fs.mkdirSync(OUT, { recursive: true });
 const PORT = process.env.IG_PORT ?? '5491';
@@ -13,7 +14,7 @@ const SIZES = [['min', 1000, 720, 480, 1], ['laptop', 1366, 768, 760, 1], ['larg
 const LAYOUTS = (process.env.LAYOUTS ?? 'expanded,compact').split(',');
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
 const report = [];
-const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+const b = await chromium.launch({ executablePath: EXE, args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
 for (const layout of LAYOUTS) for (const [name, w, h, col, dpr] of SIZES) {
     if (ONLY && !ONLY.includes(name)) continue;
     const ctx = await b.newContext({ viewport: { width: Math.round(w / dpr), height: Math.round(h / dpr) }, deviceScaleFactor: dpr });

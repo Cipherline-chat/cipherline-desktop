@@ -12,6 +12,16 @@ import { clearCallEvents } from '../utils/callEventLog';
 import { clearDesktopSourceCache } from '../utils/desktopSourceCache';
 import { settleBootRefresh, BOOT_REFRESH_WAIT_MS, isRefreshRejection, REFRESH_REQUEST_TIMEOUT_MS } from '../utils/bootRefresh';
 import { t } from '../i18n';
+import { readCachedSelf, cacheSelf } from '../utils/bootListCache';
+
+/** The signed-in user before `/auth/me` answers: last session's name and picture when known (bootListCache.ts). */
+function bootUser(userId: string) {
+    const c = readCachedSelf(userId);
+    return {
+        user_id: userId, username: '', email: null, discriminator: null, bio: null, avatar_url: null, banner_url: null,
+        ...(c ?? {}),
+    } as { user_id: string; username: string; email: null; discriminator: number | null; bio: null; avatar_url: string | null; banner_url: string | null };
+}
 
 interface AuthState {
     isAuthenticated: boolean;
@@ -136,6 +146,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 { attempts: 4, onRetry: (_e, n) => console.warn(`[auth] profile retry ${n}`) },
             );
             setAuthState(prev => ({ ...prev, user: res.data }));
+            cacheSelf(secureLocalStore.getItem('cipherline_user_id'), res.data);
         } catch (err) {
             console.error('Failed to fetch profile', err);
         }
@@ -311,7 +322,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                                 token: activeToken,
                                 userId,
                                 deviceId,
-                                user: { user_id: userId, username: '', email: null, discriminator: null, bio: null, avatar_url: null, banner_url: null },
+                                user: bootUser(userId),
                                 logoutReason: null,
                             }
                     );
@@ -331,7 +342,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                     token,
                     userId,
                     deviceId,
-                    user: { user_id: userId, username: '', email: null, discriminator: null, bio: null, avatar_url: null, banner_url: null },
+                    user: bootUser(userId),
                     logoutReason: null,
                 });
                 refreshProfile();

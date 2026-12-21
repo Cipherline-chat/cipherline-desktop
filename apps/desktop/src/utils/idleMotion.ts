@@ -177,6 +177,68 @@ export function setGameOpen(open: boolean, doc: Document = document): void {
     }
 }
 
+/** Attribute value on `<html data-cl-scrolling>` while something is being scrolled. */
+export const SCROLLING_ON = 'on';
+/** The page counts as scrolling until this long after the last scroll event. */
+export const SCROLL_REST_MS = 160;
+
+const scrollingListeners = new Set<(scrolling: boolean) => void>();
+
+/**
+ * Fourth reason to stop decoration, and the shortest-lived: something is being
+ * scrolled right now. The Keys mascot's idle sway animates `transform` on SVG
+ * children, which cannot be composited, so each frame is a main-thread style
+ * recalc + layout + paint; the Settings water canvas redraws its motes on the
+ * same thread. Both land in the same frames as the scroll, which is why wheel
+ * scrolling felt like it lagged behind the wheel (measured in
+ * docs/worklog/entries/2026-12-18-invisible-speed-5-scroll-2026-12-18.md).
+ * Nobody watches a mascot's leg while the page is moving, so CSS stops the
+ * loops (`animation: none` — a merely PAUSED sway still cost a layout per frame
+ * while scrolling, measured) and the canvas stops drawing until the scroll has rested for SCROLL_REST_MS.
+ */
+export function setScrolling(scrolling: boolean, doc: Document = document): void {
+    const root = doc.documentElement;
+    if (!root) return;
+    const was = root.getAttribute('data-cl-scrolling') === SCROLLING_ON;
+    if (was === scrolling) return;
+    if (scrolling) root.setAttribute('data-cl-scrolling', SCROLLING_ON);
+    else root.removeAttribute('data-cl-scrolling');
+    for (const cb of [...scrollingListeners]) { try { cb(scrolling); } catch { /* a listener must not break the gate */ } }
+}
+
+export function isScrolling(doc: Document | undefined = typeof document === 'undefined' ? undefined : document): boolean {
+    return doc?.documentElement?.getAttribute('data-cl-scrolling') === SCROLLING_ON;
+}
+
+/** Called when scrolling starts or rests. Returns an unsubscribe. */
+export function onScrollingChange(cb: (scrolling: boolean) => void): () => void {
+    scrollingListeners.add(cb);
+    return () => { scrollingListeners.delete(cb); };
+}
+
+/**
+ * A quieter step before INPUT_IDLE_MS: nobody has touched the app for INPUT_SETTLED_MS.
+ * Not a DOM attribute on purpose (flipping one on <html> restyles the whole page);
+ * JS loops that can draw less while nobody is interacting listen here. The Settings
+ * water motes drop from 30 to 15 drawings a second (SeaBackdrop.tsx); the first input
+ * brings them straight back.
+ */
+export const INPUT_SETTLED_MS = 6_000;
+let inputSettled = false;
+const settledListeners = new Set<(settled: boolean) => void>();
+function setInputSettled(settled: boolean): void {
+    if (inputSettled === settled) return;
+    inputSettled = settled;
+    for (const cb of [...settledListeners]) { try { cb(settled); } catch { /* a listener must not break the gate */ } }
+}
+/** True once nobody has touched the app for INPUT_SETTLED_MS (false before the gate is installed). */
+export function isInputSettled(): boolean { return inputSettled; }
+/** Called when input settles or resumes. Returns an unsubscribe. */
+export function onInputSettledChange(cb: (settled: boolean) => void): () => void {
+    settledListeners.add(cb);
+    return () => { settledListeners.delete(cb); };
+}
+
 let installed = false;
 
 /** Decorative loops rest after this long without pointer/key/wheel input. */
@@ -212,24 +274,51 @@ export function installIdleMotionGate(win: Window = window): () => void {
         applyWindowState(front, doc);
         applyMotionState(front && !inputIdle, doc);
     };
+    // One timer serves both steps: it wakes at INPUT_SETTLED_MS (settled) and again
+    // at INPUT_IDLE_MS (idle), and re-arms itself when input came in meanwhile.
     const armInputTimer = (ms: number) => {
         inputTimer = setTimeout(() => {
             inputTimer = null;
             const quiet = Date.now() - lastInput;
+            if (quiet >= INPUT_SETTLED_MS) setInputSettled(true);
             if (quiet >= INPUT_IDLE_MS) { inputIdle = true; sync(); }
-            else armInputTimer(INPUT_IDLE_MS - quiet);
+            else armInputTimer((quiet >= INPUT_SETTLED_MS ? INPUT_IDLE_MS : INPUT_SETTLED_MS) - quiet);
         }, ms);
     };
     // Cheap on purpose (pointermove is hot): one timestamp write; the timer is
     // only re-armed when it is not already pending.
     const onInput = () => {
         lastInput = Date.now();
+        if (inputSettled) {
+            setInputSettled(false);
+            // The pending wake-up is aimed at INPUT_IDLE_MS; aim it at the next settle instead.
+            // Only on this transition, so pointermove stays a timestamp write.
+            if (inputTimer) { clearTimeout(inputTimer); inputTimer = null; }
+        }
         if (inputIdle) { inputIdle = false; sync(); }
-        if (!inputTimer) armInputTimer(INPUT_IDLE_MS);
+        if (!inputTimer) armInputTimer(INPUT_SETTLED_MS);
     };
-    armInputTimer(INPUT_IDLE_MS);
+    armInputTimer(INPUT_SETTLED_MS);
     const INPUT_EVENTS = ['pointermove', 'pointerdown', 'keydown', 'wheel'] as const;
     for (const ev of INPUT_EVENTS) win.addEventListener(ev, onInput, { capture: true, passive: true });
+    // Scrolling: scroll events do not bubble, so listen in the capture phase on the
+    // window (one passive listener sees every scroller). The handler is a timestamp
+    // write; one timer re-arms itself until the scroll has rested.
+    let lastScroll = 0;
+    let scrollTimer: ReturnType<typeof setTimeout> | null = null;
+    const armScrollTimer = (ms: number) => {
+        scrollTimer = setTimeout(() => {
+            scrollTimer = null;
+            const quiet = Date.now() - lastScroll;
+            if (quiet >= SCROLL_REST_MS) setScrolling(false, doc);
+            else armScrollTimer(SCROLL_REST_MS - quiet);
+        }, ms);
+    };
+    const onScroll = () => {
+        lastScroll = Date.now();
+        if (!scrollTimer) { setScrolling(true, doc); armScrollTimer(SCROLL_REST_MS); }
+    };
+    win.addEventListener('scroll', onScroll, { capture: true, passive: true });
     const onBackground = () => { backgrounded = true; sync(); };
     // Coming back to the window counts as input.
     const onForeground = () => { backgrounded = false; onInput(); sync(); };
@@ -259,6 +348,10 @@ export function installIdleMotionGate(win: Window = window): () => void {
 
     return () => {
         if (inputTimer) clearTimeout(inputTimer);
+        setInputSettled(false);
+        if (scrollTimer) clearTimeout(scrollTimer);
+        win.removeEventListener('scroll', onScroll, { capture: true });
+        setScrolling(false, doc);
         for (const ev of INPUT_EVENTS) win.removeEventListener(ev, onInput, { capture: true });
         win.removeEventListener('focus', domFocus);
         win.removeEventListener('blur', sync);

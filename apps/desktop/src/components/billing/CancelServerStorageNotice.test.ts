@@ -63,7 +63,7 @@ describe('CancelServerStorageNotice', () => {
         expect(t0.host.innerHTML).toBe('');
         t0.unmount();
         const t2 = mount(h(CancelServerStorageNotice, { overCount: 2 }));
-        expect(t2.host.textContent).toBe("2 of your servers use more than 25 MB. After Pro ends you'll have 60 days to transfer them to a Pro member before they're trimmed.");
+        expect(t2.host.textContent).toBe("2 of your servers use more than 100 MB. After Pro ends you'll have 60 days to transfer them to a Pro member before they're trimmed.");
         t2.unmount();
     });
 });
@@ -77,7 +77,7 @@ describe('useOwnedServersOverFreeStorage', () => {
         t.unmount();
     });
 
-    it('on open: one server list, then status for OWNED servers only; counts those over 25 MB', async () => {
+    it('on open: one server list, then status for OWNED servers only; counts those over 100 MB', async () => {
         const t = mount(h(Probe, { open: false }));
         t.rerender(h(Probe, { open: true }));
         await settle();
@@ -85,7 +85,7 @@ describe('useOwnedServersOverFreeStorage', () => {
         expect(urls.filter(u => u.endsWith('/servers'))).toHaveLength(1);
         const statusUrls = urls.filter(u => u.endsWith('/storage-status'));
         expect(statusUrls.map(u => u.split('/').at(-2))).toEqual(['own-big', 'own-small', 'own-big-2']);
-        expect(t.host.textContent).toContain('2 of your servers use more than 25 MB');
+        expect(t.host.textContent).toContain('2 of your servers use more than 100 MB');
         t.unmount();
     });
 

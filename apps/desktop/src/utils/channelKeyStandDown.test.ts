@@ -88,6 +88,6 @@ describe('wiring: Dashboard stand-down path', () => {
 
     it('the epoch-record ladder stops on a non-retryable refusal', () => {
         const ladder = fn.slice(fn.indexOf('for (const delayMs of [0, 500, 1500])'));
-        expect(ladder.slice(0, 1200)).toContain('if (!isRetryableEpochRecordError(e)) break;');
+        expect(ladder.slice(0, 2400)).toContain('if (!isRetryableEpochRecordError(e)) break;');
     });
 });

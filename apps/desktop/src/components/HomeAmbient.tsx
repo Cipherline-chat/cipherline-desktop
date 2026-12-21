@@ -4,7 +4,7 @@ import { moteCount, makeMotes } from '../utils/homeAmbient';
 
 /**
  * HomeAmbient — bioluminescent motes rising through the home deck. The
- * inverse of SeasonalLayer's marine snow (which falls, app-wide, in
+ * inverse of the (removed) marine snow (which fell, app-wide, in
  * December); this rises, lives only inside the home pane, and runs
  * year-round behind its own "Home ambience" toggle.
  *

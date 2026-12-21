@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { Track, type TrackPublishOptions, type VideoPreset } from 'livekit-client';
 import {
-    startCamera, settleCaptureMode, retuneCamera, applyCameraTier, watchHardwareCamera, restartOptions, recoverStalledCamera,
+    startCamera, settleCaptureMode, retuneCamera, applyCameraTier, watchHardwareCamera, watchDeliveredCameraFps, restartOptions, recoverStalledCamera,
     handleCameraDrift, type CameraDriftGate,
     toLiveKitPublishOptions, getCameraPublishState, hasHwCameraFailed, readCameraEncoderInfo,
     __resetCameraPublishForTests, type CameraTrackLike, type CameraParticipantLike, type StartCameraOptions,
@@ -488,5 +488,81 @@ describe('handleCameraDrift - the sender silently switched codec, viewers get a 
         expect(await handleCameraDrift(lp, cam, { published: 'vp8', sent: 'h264', layers: 1 }, gate, { tier: 'auto', codec: vp8Only, log: quiet }, 1)).toBe('none');
         expect(lp.published).toHaveLength(1);
         expect(hasHwCameraFailed()).toBe(false);
+    });
+});
+
+
+describe('watchDeliveredCameraFps - a camera that opens at 30 fps but really delivers 10', () => {
+    const noSleep = async () => {};
+    const modes = [{ width: 2560, height: 1440, frameRate: 30 }, { width: 1920, height: 1080, frameRate: 30 }, { width: 1280, height: 720, frameRate: 30 }];
+    async function live() {
+        const cam = fakeCamera(modes);
+        const lp = fakeParticipant(cam);
+        await startCamera(lp, { tier: 'auto', codec: hwH264, log: quiet, watchHardware: false });
+        return { cam, lp };
+    }
+    const seq = (...v: (number | null)[]) => { let i = 0; return async () => v[Math.min(i++, v.length - 1)]; };
+
+    it('delivers 30: nothing happens', async () => {
+        const { cam, lp } = await live();
+        const n = cam.restarts.length;
+        expect(await watchDeliveredCameraFps(lp, cam, { log: quiet, sleep: noSleep, readFps: seq(29) })).toBe('ok');
+        expect(cam.restarts.length).toBe(n);
+    });
+    it('no stats: leaves the camera alone', async () => {
+        const { cam, lp } = await live();
+        expect(await watchDeliveredCameraFps(lp, cam, { log: quiet, sleep: noSleep, readFps: seq(null) })).toBe('unknown');
+    });
+    it('10 fps at the top mode, 28 one tier lower: keeps the lower tier', async () => {
+        const { cam, lp } = await live();
+        const n = cam.restarts.length;
+        expect(await watchDeliveredCameraFps(lp, cam, { log: quiet, sleep: noSleep, readFps: seq(10, 28) })).toBe('stepped');
+        expect(cam.restarts.length).toBe(n + 1);
+        expect((cam.restarts[n] as { resolution: { height: number } }).resolution.height).toBeLessThan(1440);
+    });
+    it('still 10 fps one tier lower (a dark room): the original tier is restored', async () => {
+        const { cam, lp } = await live();
+        const n = cam.restarts.length;
+        expect(await watchDeliveredCameraFps(lp, cam, { log: quiet, sleep: noSleep, readFps: seq(10, 11) })).toBe('restored');
+        expect(cam.restarts.length).toBe(n + 2);
+        expect((cam.restarts[n + 1] as { resolution: { height: number } }).resolution.height).toBe(1440);
+    });
+    it('the camera was turned off meanwhile: nothing happens', async () => {
+        const { cam, lp } = await live();
+        await lp.unpublishTrack(cam as never);
+        expect(await watchDeliveredCameraFps(lp, cam, { log: quiet, sleep: noSleep, readFps: seq(5) })).toBe('gone');
+    });
+});
+
+describe('watchHardwareCamera - a slow-starting layer gets a second look before the VP8 fallback', () => {
+    const noSleep = async () => {};
+    function senderSeq(cam: ReturnType<typeof fakeCamera>, looks: number[][]) {
+        let i = 0;
+        cam.sender = {
+            getParameters: () => ({ encodings: [{ rid: 'q', active: true }, { rid: 'f', active: true }] }),
+            getStats: async () => {
+                const frames = looks[Math.min(i++, looks.length - 1)];
+                const m = new Map<string, unknown>();
+                ['q', 'f'].forEach((rid, k) => m.set(rid, { type: 'outbound-rtp', kind: 'video', rid, framesEncoded: frames[k], encoderImplementation: 'ExternalEncoder' }));
+                return m;
+            },
+        } as unknown as RTCRtpSender;
+    }
+    it('0 frames on the top layer at first, frames a few seconds later: the camera stays up', async () => {
+        const cam = fakeCamera([{ width: 1280, height: 720, frameRate: 30 }]);
+        const lp = fakeParticipant(cam);
+        await startCamera(lp, { tier: 'auto', codec: hwH264, log: quiet, watchHardware: false });
+        senderSeq(cam, [[180, 0], [300, 120]]);
+        expect(await watchHardwareCamera(lp, cam, { tier: 'auto', codec: hwH264, log: quiet, sleep: noSleep })).toBe('ok');
+        expect(lp.unpublished).toHaveLength(0);
+        expect(hasHwCameraFailed()).toBe(false);
+    });
+    it('still 0 frames on the second look: falls back to VP8 as before', async () => {
+        const cam = fakeCamera([{ width: 1280, height: 720, frameRate: 30 }]);
+        const lp = fakeParticipant(cam);
+        await startCamera(lp, { tier: 'auto', codec: hwH264, log: quiet, watchHardware: false });
+        senderSeq(cam, [[180, 0], [300, 0]]);
+        expect(await watchHardwareCamera(lp, cam, { tier: 'auto', codec: hwH264, log: quiet, sleep: noSleep })).toBe('no-frames');
+        expect(lp.published[1].opts.videoCodec).toBe('vp8');
     });
 });

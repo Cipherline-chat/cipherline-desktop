@@ -1,6 +1,8 @@
 import { emitGiftUpdated } from '../components/billing/gifts/giftEvents';
+import { dispatchMiniappWs } from '../miniapps/runtime/wsBus';
 import { OWN_SLOT_CHANGED_EVENT } from '../utils/muteSync';
-import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
+import { liveTyping, liveReceipts, voiceStateBus, resetLiveEvents } from '../utils/liveEventStore';
 import type { WireGameDetail } from '../utils/richPresence';
 import { presenceBus, type WirePresence } from '../utils/presenceState';
 import { HIGH_FIVE_EVENT } from '../utils/profileMoments';
@@ -12,17 +14,7 @@ import { callTransitions, parseForceDisconnect, parseFromCallId, type ForceDisco
 import { WS_BASE, APP_VERSION } from '../constants';
 import { buildWsConnect, type WsAuthMode } from '../utils/wsAuth';
 import { CALL_SERVER_HOSTS } from '../utils/callServers';
-import {
-    TYPING_EXPIRY_MS,
-    recordTypingStart,
-    typingSendDecision,
-    TYPING_REFRESH_MIN_MS,
-    recordTypingStop,
-    clearTypingForUser,
-    pruneExpiredTyping,
-    toTypingUsersView,
-    type TypingTimestamps,
-} from '../utils/typingStore';
+import { typingSendDecision, TYPING_REFRESH_MIN_MS } from '../utils/typingStore';
 import {
     computeIsAttentive, heartbeatPayload, isSessionInUse, reduceSessionPowerState, nextIdlePollDelayMs,
     SESSION_AVAILABLE, type SessionPowerState,
@@ -63,6 +55,7 @@ import { DISCORD_LINK_CHANGED_EVENT } from '../utils/discordLinkEvents';
 import { sessionRevokedMessage } from '../utils/sessionRevoked';
 import { tapRaidJoin, tapRaidRosterChanged } from '../components/modmode/raidTap';
 import { t } from '../i18n';
+import { APPS_WS_EVENT, APPS_WS_EVENTS, type AppsWsDetail } from '../utils/apps/appsEvents';
 
 /** Matches the application-defined close code in the gateway. */
 const WS_CLOSE_UPGRADE_REQUIRED = 4426;
@@ -239,6 +232,12 @@ export function parseDeviceLinkedEvent(data: unknown): {
     };
 }
 
+/** True when THIS device approved the link, so the "new device" warning would only tell the person
+ *  what they just did. Another device's approval (or an unknown id) still warns. */
+export function isLinkApprovedByThisDevice(approvedById: string, myDeviceId?: string | null): boolean {
+    return !!approvedById && !!myDeviceId && approvedById === myDeviceId;
+}
+
 /**
  * Builds the toast Dashboard shows for a `device:linked` event — a one-line
  * `toast.push({ kind: 'warning', ...formatDeviceLinkedToast(evt) })` at the
@@ -252,8 +251,8 @@ export function formatDeviceLinkedToast(evt: {
     device_label: string;
 }): { title: string; message: string } {
     return {
-        title: t('New device linked'),
-        message: t('Approved by {approved_by_device_name} — reported as "{device_label}"', { approved_by_device_name: evt.approved_by_device_name, device_label: evt.device_label }),
+        title: t('A new device was signed in'),
+        message: t('"{device_label}" (the name it gave itself) was approved on {approved_by_device_name}.', { device_label: evt.device_label, approved_by_device_name: evt.approved_by_device_name }),
     };
 }
 
@@ -351,9 +350,6 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
     // components consume — see that module's header for why an expiry is
     // needed at all (a missed `typing:stop` otherwise sticks forever) and
     // why it's kept pure/timestamp-driven rather than per-user setTimeouts.
-    const [typingTimestamps, setTypingTimestamps] = useState<TypingTimestamps>({});
-    const typingUsers = useMemo(() => toTypingUsersView(typingTimestamps), [typingTimestamps]);
-    const [readReceipts, setReadReceipts] = useState<Record<string, Record<string, number>>>({});
     // { [conversationId]: { [userId]: read_at_timestamp } }
     const [pairingRequest, setPairingRequest] = useState<{ requesting_device_id: string, device_name: string } | null>(null);
     const [approvalRequest, setApprovalRequest] = useState<{ device_id: string, device_name: string, platform: string, created_at: string } | null>(null);
@@ -413,7 +409,6 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
     /** `display_name` is optional: the API and the desktop app roll separately,
      *  so an older API sends none and the consumer must degrade to the seeded
      *  name (or the "Someone" fallback), not render `undefined`. */
-    const [voiceStateEvent, setVoiceStateEvent] = useState<{ channel_id: string; user_id: string; action: 'join' | 'leave'; display_name?: string; avatar_url?: string } | null>(null);
     /** Phase M — Huddles. Each event surfaces as a one-shot state slot
      *  consumed by Dashboard's useEffects, mirroring the voiceStateEvent
      *  pattern. Setters bump even when the same payload arrives twice (the
@@ -882,22 +877,16 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
                             const now = Date.now();
                             // Refreshes within TYPING_REFRESH_MIN_MS keep the same state object (no re-render);
                             // older clients still send a start per keystroke.
-                            setTypingTimestamps(prev => recordTypingStart(prev, conversation_id, user_id, now, TYPING_REFRESH_MIN_MS));
+                            liveTyping.start(conversation_id, user_id, now, TYPING_REFRESH_MIN_MS);
                         } else {
-                            setTypingTimestamps(prev => recordTypingStop(prev, conversation_id, user_id));
+                            liveTyping.stop(conversation_id, user_id);
                         }
                     }
 
                     if (msg.event === 'message:read') {
                         const { conversation_id, reader_user_id, read_at } = msg.data;
                         if (conversation_id && reader_user_id) {
-                            setReadReceipts(prev => ({
-                                ...prev,
-                                [conversation_id]: {
-                                    ...(prev[conversation_id] || {}),
-                                    [reader_user_id]: read_at ?? Date.now(),
-                                }
-                            }));
+                            liveReceipts.set(conversation_id, reader_user_id, read_at ?? Date.now());
                             // Continuity — self-read sync: the server now
                             // includes the reader's OWN other devices in this
                             // broadcast (see isSelfReadEvent's doc comment)
@@ -947,7 +936,8 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
                     // be a server event with no listener anywhere.
                     if (msg.event === 'device:linked') {
                         const parsed = parseDeviceLinkedEvent(msg.data);
-                        if (parsed) setDeviceLinkedEvent(parsed);
+                        // No warning on the device that approved the link: the person just did it here.
+                        if (parsed && !isLinkApprovedByThisDevice(parsed.approved_by_device_id, deviceId)) setDeviceLinkedEvent(parsed);
                     }
 
                     // Device approval (DEVICE_APPROVAL_REQUIRED): a new device is
@@ -986,7 +976,7 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
                         // detection) beats the 5s expiry, e.g. the app was
                         // force-quit right after a keystroke.
                         if (msg.data.status === 'offline') {
-                            setTypingTimestamps(prev => clearTypingForUser(prev, msg.data.user_id));
+                            liveTyping.clearUser(msg.data.user_id);
                         }
                     }
 
@@ -995,11 +985,7 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
                         presenceBus.emit({ kind: 'friends_batch', entries: batch });
                         const offlineIds = batch.filter(f => f.status === 'offline').map(f => f.user_id);
                         if (offlineIds.length > 0) {
-                            setTypingTimestamps(prev => {
-                                let next = prev;
-                                for (const uid of offlineIds) next = clearTypingForUser(next, uid);
-                                return next;
-                            });
+                            liveTyping.clearUsers(offlineIds);
                         }
                     }
 
@@ -1131,7 +1117,7 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
                         if (typeof msg.data?.channel_id === 'string' && typeof msg.data?.user_id === 'string') {
                             clearCallMediaUser(voiceChannelMediaKey(msg.data.channel_id), msg.data.user_id);
                         }
-                        setVoiceStateEvent({
+                        voiceStateBus.emit({
                             channel_id: msg.data.channel_id,
                             user_id: msg.data.user_id,
                             action: msg.data.action as 'join' | 'leave',
@@ -1308,6 +1294,8 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
                         setImportReportedEvent({ server_id: String(msg.data.server_id ?? ''), channel_id: String(msg.data.channel_id ?? ''), message_id: msg.data.message_id, ts: Date.now() });
                     }
                     if (msg.event === 'server:emojis_updated') {
+                        // The picker's "Other servers" lists ask again on their next open.
+                        void import('../utils/otherServerEmojis').then(m => m.markOtherServerEmojisStale());
                         setEmojisChangedEvent({
                             server_id: msg.data.server_id,
                             ts: Date.now(),
@@ -1394,6 +1382,14 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
                     //   server:antinuke_alert  the owner and trusted admins: a moderator went over a limit
                     // Moderation Phase 3b (rules): a moderator saved a new signed rule set. A POLL TRIGGER (ids and numbers
                     // only): RulesHost refetches after a random 0-10 s so a large server does not stampede the API.
+                    // Bot platform T8: every bot event goes to AppsHost (utils/apps/appsEvents.ts), which checks it is allowed and shaped.
+                    if (typeof msg.event === 'string' && APPS_WS_EVENTS.has(msg.event)) {
+                        window.dispatchEvent(new CustomEvent<AppsWsDetail>(APPS_WS_EVENT, { detail: { event: msg.event, data: msg.data } }));
+                    }
+                    // Apps/bots/webhooks dark-launch switch moved (admin): AppsHost asks the access probes again. No payload.
+                    if (msg.event === 'apps:access_changed') window.dispatchEvent(new CustomEvent('cipherline:apps-access-changed'));
+                    // In-chat apps (contract §7.7, §11.5): every `miniapp:*` push goes to the apps runtime, which validates it.
+                    if (typeof msg.event === 'string') dispatchMiniappWs(msg.event, msg.data);
                     if (msg.event === 'server:ruleset') {
                         const detail = parseRulesetEvent(msg.data);
                         if (detail) window.dispatchEvent(new CustomEvent(RULESET_EVENT, { detail }));
@@ -1631,17 +1627,10 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
     // staleness close to the expiry itself rather than to the tick interval.
     // Only while someone IS typing: otherwise this was the app's most frequent
     // idle wakeup (0.8/s, forever) for a map that was empty.
-    const anyoneTyping = useMemo(
-        () => Object.values(typingTimestamps).some(users => Object.keys(users).length > 0),
-        [typingTimestamps],
-    );
-    useEffect(() => {
-        if (!anyoneTyping) return;
-        const id = setInterval(() => {
-            setTypingTimestamps(prev => pruneExpiredTyping(prev, Date.now()));
-        }, TYPING_EXPIRY_MS / 4);
-        return () => clearInterval(id);
-    }, [anyoneTyping]);
+    // The typing expiry timer now lives in utils/liveEventStore.ts (runs only
+    // while someone is typing). Leaving the realtime hook (sign-out) forgets
+    // every live typing/receipt entry so none leaks to the next account.
+    useEffect(() => () => resetLiveEvents(), []);
 
     // ── Continuity — attention wiring ────────────────────────────────────────
     // Mount-once (no [token] dep), same pattern as the OS-resume effect above:
@@ -1808,15 +1797,15 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
 
 
     return {
-        typingUsers, sendTypingEvent,
+        sendTypingEvent,
         // Exposed for the reconnect resync (Dashboard.tsx). typingStore.ts's
         // expiry (TYPING_EXPIRY_MS, pruned on an interval above) is what
         // guarantees a missed typing:stop never sticks forever, but a fresh
         // socket has no way to know whether a still-live entry is still
         // accurate — so reconnect clears eagerly rather than waiting out the
         // expiry.
-        clearTypingUsers: () => setTypingTimestamps({}),
-        readReceipts, sendReadReceipt,
+        clearTypingUsers: () => liveTyping.clearAll(),
+        sendReadReceipt,
         sendCallMediaReport,
         // Continuity — self-read sync (see isSelfReadEvent). Dashboard's
         // consumer clears the conversation's unread/mention badge and does
@@ -1841,7 +1830,6 @@ export const useRealtime = (token: string | null, onNewMessage?: () => void, onC
         avatarUpdatedEvent,
         cosmeticsUpdatedEvent,
         usernameUpdatedEvent,
-        voiceStateEvent,
         huddleSpawnEvent,
         huddleDestroyEvent,
         huddleRenameEvent,

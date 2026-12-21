@@ -4,7 +4,8 @@ import { useEscape } from '../hooks/useEscape';
 import { bestAppForWindow, type AudioApp } from '../utils/appAudioMatch';
 import { shareAudioEventDetail } from '../utils/shareAudioEvent';
 import { PRESETS, detectPreset, type PresetKey } from '../utils/sharePresets';
-import { clampShareFps, maxShareFps, probeHardwareEncoders, decideScreenShareCodec, type ScreenShareCodec } from '../utils/screenShare';
+import { clampFpsForResolution, tierFpsCeiling } from '../utils/shareTiers';
+import { clampShareFpsFor, maxShareFpsFor, probeHardwareEncoders, decideScreenShareCodec, type ScreenShareCodec } from '../utils/screenShare';
 import { nativeShareLikely, useChromiumFpsCap } from '../utils/linuxShareCaps';
 import { capFrameRate, expectSoftwareEncode, planSoftwareStart } from '../utils/linuxShareDefaults';
 import { getScreenShareCodecPref } from '../utils/streamDiagnosticsPrefs';
@@ -31,8 +32,8 @@ import * as i18n from '../i18n';
 
 export interface ScreenShareOptions {
     sourceId: string;
-    resolution: 'source' | '1440p' | '1080p' | '720p' | '480p';
-    frameRate: 15 | 30 | 60 | 90;
+    resolution: 'source' | '2160p' | '1440p' | '1080p' | '720p' | '480p';
+    frameRate: 15 | 30 | 60 | 90 | 120;
     audio: boolean;
     /**
      * Linux Wayland window shares only: the app whose audio is shared (the portal gives a window no
@@ -81,7 +82,7 @@ interface ScreenSharePickerModalProps {
     /**
      * Opened mid-share (Change source): the running share's quality, so picking another source keeps what the
      * user chose instead of snapping back to 1080p / 30 (owner, 2026-11-11, every platform). A fresh share
-     * starts at the defaults. A frame rate the new source cannot do is still clamped (clampShareFps below).
+     * starts at the defaults. A frame rate the new source cannot do is still clamped (clampShareFpsFor below).
      */
     initialResolution?: ScreenShareOptions['resolution'];
     initialFrameRate?: ScreenShareOptions['frameRate'];
@@ -94,6 +95,7 @@ type Preset = PresetKey | null;
 
 const RESOLUTION_LABELS: Record<ScreenShareOptions['resolution'], string> = {
     get source() { return i18n.t('Source (Native)'); },
+    '2160p': '3840×2160',
     '1440p': '2560×1440',
     '1080p': '1920×1080',
     '720p':  '1280×720',
@@ -452,15 +454,16 @@ const LayoutChooser = ({
 );
 
 const QualityControls = ({
-    resolution, setResolution, frameRate, setFrameRate, has1440p, audio, setAudio, activePreset, applyPreset, maxFps = 90, audioBlockedWhy = null, audioSlot,
+    resolution, setResolution, frameRate, setFrameRate, has1440p, has2160p = false, audio, setAudio, activePreset, applyPreset, maxFps = 90, audioBlockedWhy = null, audioSlot,
 }: {
     resolution: ScreenShareOptions['resolution'];
     setResolution: (v: ScreenShareOptions['resolution']) => void;
     frameRate: ScreenShareOptions['frameRate'];
     setFrameRate: (v: ScreenShareOptions['frameRate']) => void;
     /** 90 is for an entire screen only (screenShare.maxShareFps). */
-    maxFps?: 60 | 90;
+    maxFps?: 60 | 90 | 120;
     has1440p: boolean;
+    has2160p?: boolean;
     audio: boolean;
     setAudio: (v: boolean) => void;
     /** Why audio cannot be shared from THIS source (a Wayland window), or null. */
@@ -502,6 +505,7 @@ const QualityControls = ({
                 className="w-36"
                 options={[
                     { value: 'source' as const, label: i18n.t('Source (Native)') },
+                    ...(has2160p ? [{ value: '2160p' as const, label: i18n.t('3840×2160 (4K)') }] : []),
                     ...(has1440p ? [{ value: '1440p' as const, label: '2560×1440' }] : []),
                     { value: '1080p' as const, label: '1920×1080' },
                     { value: '720p' as const, label: '1280×720' },
@@ -518,7 +522,8 @@ const QualityControls = ({
                 onChange={v => setFrameRate(Number(v) as ScreenShareOptions['frameRate'])}
                 className="w-36"
                 options={[
-                    ...(maxFps >= 90 ? [{ value: 90 as const, label: i18n.t('Up to 90 fps') }] : []),
+                    ...(maxFps >= 120 && tierFpsCeiling(resolution) >= 120 ? [{ value: 120 as const, label: i18n.t('Up to 120 fps') }] : []),
+                    ...(maxFps >= 90 && tierFpsCeiling(resolution) >= 90 ? [{ value: 90 as const, label: i18n.t('Up to 90 fps') }] : []),
                     { value: 60 as const, label: i18n.t('60 fps') },
                     { value: 30 as const, label: i18n.t('30 fps') },
                     { value: 15 as const, label: i18n.t('15 fps') },
@@ -793,6 +798,7 @@ export const ScreenSharePickerModal: React.FC<ScreenSharePickerModalProps> = ({ 
 
     // Detect if primary screen is 1440p+
     const has1440p = typeof window !== 'undefined' && window.screen.height >= 1440;
+    const has2160p = typeof window !== 'undefined' && window.screen.height * (window.devicePixelRatio || 1) >= 2160;
 
     // False once the picker is closing or gone: no more source enumerations
     // are started for it (each one is real capture work in the main process —
@@ -1042,10 +1048,10 @@ export const ScreenSharePickerModal: React.FC<ScreenSharePickerModalProps> = ({ 
     const effectiveAudio = appPickerApplies ? !!appPick : audio && !audioBlockedWhy;
     // Linux, Chromium/PipeWire path: 90 is not delivered there (linuxShareDefaults.ts), so it is not offered.
     const chromiumCap = useChromiumFpsCap();
-    const maxFps: 60 | 90 = chromiumCap !== null && chromiumCap < 90 ? 60 : maxShareFps(selectedSourceId);
-    const clampFps = (f: ScreenShareOptions['frameRate'], id: string | null | undefined) => capFrameRate(clampShareFps(f, id), chromiumCap);
+    const maxFps: 60 | 90 | 120 = chromiumCap !== null && chromiumCap < 90 ? 60 : (() => { const m = maxShareFpsFor(selectedSourceId, resolution); return m === 120 && maxRefreshHz > 0 && maxRefreshHz < 100 ? 90 : m; })();   // 120 only where the screen refreshes that fast (a 60 Hz screen cannot deliver it)
+    const clampFps = (f: ScreenShareOptions['frameRate'], id: string | null | undefined, res: ScreenShareOptions['resolution'] = resolution) => capFrameRate(clampShareFpsFor(clampFpsForResolution(f, res) as ScreenShareOptions['frameRate'], id, res), chromiumCap);
     // Picking a window while "90" was selected: it isn't offered there, so show what it will really use.
-    useEffect(() => { setFrameRate(f => clampFps(f, selectedSourceId)); }, [selectedSourceId, chromiumCap]); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => { setFrameRate(f => clampFps(f, selectedSourceId, resolution)); }, [selectedSourceId, chromiumCap, resolution]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // Software encoding (Linux, no hardware encoder for the codec): a quality that is more than the CPU can carry is
     // fitted when it is only the untouched default, and WARNED about up front when the user chose it.
@@ -1250,7 +1256,7 @@ export const ScreenSharePickerModal: React.FC<ScreenSharePickerModalProps> = ({ 
                             <QualityControls
                                 resolution={resolution} setResolution={pickResolution}
                                 frameRate={frameRate} setFrameRate={pickFrameRate} maxFps={maxFps}
-                                has1440p={has1440p} audio={audio} setAudio={setAudio} audioBlockedWhy={audioBlockedWhy} audioSlot={appAudioSlot}
+                                has1440p={has1440p} has2160p={has2160p} audio={audio} setAudio={setAudio} audioBlockedWhy={audioBlockedWhy} audioSlot={appAudioSlot}
                                 activePreset={activePreset} applyPreset={applyPreset}
                             />
                             <div className="flex-1" />
@@ -1289,7 +1295,7 @@ export const ScreenSharePickerModal: React.FC<ScreenSharePickerModalProps> = ({ 
                                 <QualityControls
                                     resolution={resolution} setResolution={pickResolution}
                                     frameRate={frameRate} setFrameRate={pickFrameRate} maxFps={maxFps}
-                                    has1440p={has1440p} audio={portalAudioOn} setAudio={() => {}} audioBlockedWhy={null}
+                                    has1440p={has1440p} has2160p={has2160p} audio={portalAudioOn} setAudio={() => {}} audioBlockedWhy={null}
                                     activePreset={activePreset} applyPreset={applyPreset}
                                     audioSlot={
                                         <PortalAudioChoice
@@ -1403,7 +1409,7 @@ export const ScreenSharePickerModal: React.FC<ScreenSharePickerModalProps> = ({ 
                                 <QualityControls
                                     resolution={resolution} setResolution={pickResolution}
                                     frameRate={frameRate} setFrameRate={pickFrameRate} maxFps={maxFps}
-                                    has1440p={has1440p} audio={audio} setAudio={setAudio} audioBlockedWhy={audioBlockedWhy} audioSlot={appAudioSlot}
+                                    has1440p={has1440p} has2160p={has2160p} audio={audio} setAudio={setAudio} audioBlockedWhy={audioBlockedWhy} audioSlot={appAudioSlot}
                                     activePreset={activePreset} applyPreset={applyPreset}
                                 />
                                 <QualitySummary resolution={resolution} frameRate={frameRate} activePreset={activePreset} audio={effectiveAudio} maxRefreshHz={maxRefreshHz} captureCeiling={captureCeiling} softwareNote={softwareNote} />

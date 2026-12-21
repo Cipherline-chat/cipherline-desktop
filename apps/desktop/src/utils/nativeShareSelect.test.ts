@@ -16,6 +16,18 @@ describe('decideShareBackend', () => {
         expect(decideShareBackend({ flagOn: true, platform: 'linux', probe: null }).path).toBe('chromium');
         expect(decideShareBackend({ flagOn: true, platform: 'linux', probe: { vaapi: false, nvenc: false } }).path).toBe('chromium');
     });
+    it('Cipherline Next on Windows: the host encoder (mf) only with the flag, the Rust host and a hardware encoder', () => {
+        const mf = { vaapi: false, nvenc: false, mf: true };
+        expect(decideShareBackend({ flagOn: true, platform: 'windows', rustHost: true, probe: mf, wantFps: 90 })).toMatchObject({ path: 'native', backend: 'mf', fps: 90 });
+        // NEGATIVE: off, Electron on Windows, no encoder, no probe
+        expect(decideShareBackend({ flagOn: false, platform: 'windows', rustHost: true, probe: mf }).path).toBe('chromium');
+        expect(decideShareBackend({ flagOn: true, platform: 'windows', rustHost: false, probe: mf }).path).toBe('chromium');
+        expect(decideShareBackend({ flagOn: true, platform: 'windows', probe: mf }).path).toBe('chromium');
+        expect(decideShareBackend({ flagOn: true, platform: 'windows', rustHost: true, probe: { vaapi: false, nvenc: false, mf: false } }).path).toBe('chromium');
+        expect(decideShareBackend({ flagOn: true, platform: 'windows', rustHost: true, probe: null }).path).toBe('chromium');
+        // and the Linux decision never picks mf
+        expect(decideShareBackend({ flagOn: true, platform: 'linux', probe: mf }).path).toBe('chromium');
+    });
     it('on linux with the flag, nvenc wins over vaapi', () => {
         expect(decideShareBackend({ flagOn: true, platform: 'linux', probe: both })).toMatchObject({ path: 'native', backend: 'nvenc' });
     });

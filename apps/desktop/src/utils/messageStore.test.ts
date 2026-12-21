@@ -358,3 +358,144 @@ describe('messageStore — yields the main thread on large accounts', () => {
         expect(mem.has(`cipherline_msgs_${USER}`)).toBe(false);
     });
 });
+
+describe('messageStore — long threads are stored in chunks', () => {
+    const many = (n: number) => Array.from({ length: n }, (_, i) => msg(`m${i}`));
+    const writes = (fn: () => void): string[] => {
+        const s = secureLocalStore as any;
+        const orig = s.setItem;
+        const keys: string[] = [];
+        s.setItem = (k: string, v: string) => { keys.push(k); orig(k, v); };
+        try { fn(); } finally { s.setItem = orig; }
+        return keys;
+    };
+
+    it('keeps short threads as one record and long ones as chunks + manifest', () => {
+        messageStore.saveAll('dm', USER, { s: many(500), l: many(1200) });
+        expect(mem.has(dmKey(USER, 's'))).toBe(true);
+        expect(mem.has(dmKey(USER, 'l'))).toBe(false);
+        expect(mem.has(`${dmKey(USER, 'l')}~m`)).toBe(true);
+        expect(mem.has(`${dmKey(USER, 'l')}~k2`)).toBe(true);
+    });
+
+    it('round-trips a chunked thread, in order', async () => {
+        const map = { l: many(1203), s: many(3) };
+        messageStore.saveAll('dm', USER, map);
+        messageStore._resetForTest();
+        expect(await messageStore.loadAll('dm', USER)).toEqual(map);
+    });
+
+    it('a new message rewrites only the last chunk (and the manifest when a chunk is added)', () => {
+        const t1 = many(1200);
+        messageStore.saveAll('dm', USER, { l: t1 });
+        const t2 = [...t1, msg('new')];
+        const w = writes(() => messageStore.saveAll('dm', USER, { l: t2 }));
+        expect(w.sort()).toEqual([`${dmKey(USER, 'l')}~k2`]);
+        const t3 = [...t2.slice(0, 1000), ...many(0)]; // placeholder to keep types simple
+        void t3;
+        const t4 = [...t2, ...many(300).map((m, i) => ({ ...m, id: `x${i}` }))];
+        const w2 = writes(() => messageStore.saveAll('dm', USER, { l: t4 }));
+        expect(w2).toContain(`${dmKey(USER, 'l')}~m`);
+        expect(w2).not.toContain(`${dmKey(USER, 'l')}~k0`);
+    });
+
+    it('an edit rewrites only the chunk that holds the message', () => {
+        const t1 = many(1200);
+        messageStore.saveAll('dm', USER, { l: t1 });
+        const t2 = t1.slice(); t2[700] = { ...t2[700], edited: true };
+        const w = writes(() => messageStore.saveAll('dm', USER, { l: t2 }));
+        expect(w).toEqual([`${dmKey(USER, 'l')}~k1`]);
+    });
+
+    it('migrates a long single record to chunks without losing it, and survives a crash before the cleanup', async () => {
+        const t = many(900);
+        mem.set(dmKey(USER, 'l'), JSON.stringify(t));
+        const loaded = await messageStore.loadAll('dm', USER);
+        messageStore.saveAll('dm', USER, { l: [...loaded.l, msg('new')] });
+        expect(mem.has(dmKey(USER, 'l'))).toBe(false);
+        // Crash model: old record back next to the manifest; the manifest wins.
+        mem.set(dmKey(USER, 'l'), JSON.stringify(t));
+        messageStore._resetForTest();
+        expect((await messageStore.loadAll('dm', USER)).l).toHaveLength(901);
+    });
+
+    it('deleting a thread removes its chunks and manifest', async () => {
+        messageStore.saveAll('dm', USER, { l: many(1200) });
+        await messageStore.removeThread('dm', USER, 'l');
+        expect([...mem.keys()].filter(k => k.includes('_l'))).toEqual([]);
+        messageStore.saveAll('dm', USER, { l: many(1200), k: [msg('a')] });
+        messageStore.saveAll('dm', USER, { k: [msg('a')] });
+        expect([...mem.keys()].filter(k => k.includes('_l'))).toEqual([]);
+    });
+
+    // speed-hunt 2026-12-18: loadAll yields INSIDE a long thread (by parsed size), not only between threads.
+    const big = (n: number, pad: number) => Array.from({ length: n }, (_, i) => ({ ...msg(`b${i}`), pad: 'x'.repeat(pad) }));
+
+    it('loadAll yields inside one long thread and still returns it whole, in order', async () => {
+        const t = big(2000, 300); // ~4 chunks of ~170 KB: past the 256 KB parse budget mid-thread
+        messageStore.saveAll('channel', USER, { l: t });
+        messageStore._resetForTest();
+        const state = { ran: false };
+        setTimeout(() => { state.ran = true; }, 0);
+        const loaded = await messageStore.loadAll('channel', USER);
+        expect(state.ran).toBe(true);
+        expect(loaded.l.map((m: { id: string }) => m.id)).toEqual(t.map(m => m.id));
+    });
+
+    it('a save that lands while loadAll is mid-thread wins, and its chunk layout is kept', async () => {
+        const t = big(2000, 300);
+        messageStore.saveAll('channel', USER, { l: t });
+        messageStore._resetForTest();
+        const pending = messageStore.loadAll('channel', USER);
+        // Runs during the load's first yield: the thread grows by a whole chunk.
+        const grown = [...t, ...big(600, 10).map((m, i) => ({ ...m, id: `g${i}` }))];
+        await new Promise<void>(r => setTimeout(() => { messageStore.saveAll('channel', USER, { l: grown }); r(); }, 0));
+        const loaded = await pending;
+        expect(loaded.l).toBe(grown);
+        // The layout the save wrote (6 chunks) must survive: a next edit in chunk 5 rewrites only that chunk.
+        const edited = grown.slice(); edited[2550] = { ...edited[2550], edited: true };
+        const w = writes(() => messageStore.saveAll('channel', USER, { l: edited }));
+        expect(w).toEqual([`cipherline_channel_msgs_${USER}_l~k5`]);
+    });
+
+    it('mergeThreads works on a chunked thread and reports every key it wrote', async () => {
+        messageStore.saveAll('dm', USER, { l: many(1200) });
+        messageStore._resetForTest();
+        const keys = await messageStore.mergeThreads('dm', USER, { l: [msg('zz')] }, (t, inc) => ({ l: [...t.l, ...inc.l] }));
+        expect(keys).toEqual([`${dmKey(USER, 'l')}~k2`]);
+        expect((await messageStore.loadAll('dm', USER)).l).toHaveLength(1201);
+    });
+});
+
+describe('internMessageStrings', () => {
+    it('shares repeated id strings between parsed messages without changing values', async () => {
+        const { internMessageStrings } = await import('./messageStore');
+        const raw = JSON.stringify([1, 2, 3].map(i => ({ id: `m${i}`, channel_id: 'channel-aaaa', sender_user_id: 'user-bbbb', content: { type: 'text', text: `t${i}` } })));
+        const a = JSON.parse(raw) as Array<Record<string, any>>;
+        const before = JSON.stringify(a);
+        internMessageStrings(a);
+        expect(JSON.stringify(a)).toBe(before);
+        expect(a[1].channel_id).toBe(a[0].channel_id);
+        expect(() => internMessageStrings(null)).not.toThrow();
+        expect(() => internMessageStrings([null, 5, {}])).not.toThrow();
+    });
+});
+
+describe('loadThread (start-up fast path)', () => {
+    it('reads one thread, matches loadAll for it, and writes nothing', async () => {
+        messageStore.saveAll('channel', USER, { c1: [{ id: 'a' }, { id: 'b' }], c2: [{ id: 'z' }] });
+        const before = new Map(mem);
+        const one = await messageStore.loadThread('channel', USER, 'c1');
+        expect(one).toEqual([{ id: 'a' }, { id: 'b' }]);
+        expect(await messageStore.loadThread('channel', USER, 'nope')).toBeNull();
+        expect(new Map(mem)).toEqual(before);
+        const all = await messageStore.loadAll('channel', USER);
+        expect(all.c1).toEqual(one);
+        expect(Object.keys(all).sort()).toEqual(['c1', 'c2']);
+    });
+    it('refuses (null) when the account is not readable', async () => {
+        messageStore.saveAll('channel', USER, { c1: [{ id: 'a' }] });
+        setReady(null);
+        expect(await messageStore.loadThread('channel', USER, 'c1')).toBeNull();
+    });
+});

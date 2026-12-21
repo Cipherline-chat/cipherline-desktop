@@ -37,7 +37,7 @@ interface QuotaInfo {
     limit_bytes: number;
     member_count: number;
     tier_label: string;
-    /** 'flat25' = the server owner is on the Free plan (flat 25 MB);
+    /** 'flat25' = the server owner is on the Free plan (flat 100 MB);
      *  'ladder' = owner has Pro/trial (grows with members). Absent on an older
      *  API, which reads as the ladder. */
     storage_plan?: 'flat25' | 'ladder';
@@ -235,7 +235,7 @@ export const ServerStoragePanel: React.FC<Props> = ({
                                 <div className="px-4 pt-3 pb-2 border-b border-cl-border/30">
                                     <p className="text-[11px] font-semibold text-cl-muted">{t('Storage Tiers')}</p>
                                     <p className="text-[10px] text-cl-faint mt-0.5">
-                                        {(isFlat ? t('The server owner is on the Free plan, so this server has a flat 25 MB of saved storage. With Cipherline Pro the owner\'s limit grows as the server gains members:') : t('Quota grows automatically as your server gains members.'))}
+                                        {(isFlat ? t('The server owner is on the Free plan, so this server has a flat 100 MB of saved storage. With Cipherline Pro the owner\'s limit grows as the server gains members:') : t('Quota grows automatically as your server gains members.'))}
                                     </p>
                                 </div>
 

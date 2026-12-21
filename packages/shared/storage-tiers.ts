@@ -7,28 +7,30 @@
  * One source of truth shared between API (quota enforcement at pin time)
  * and desktop (display in Settings → Overview).
  *
- * Ladder rationale:
- *   - 100 MB at the bottom is enough for ~50 average-sized images or a
- *     handful of recordings — meaningful for friend groups.
- *   - 500 MB at 100+ members maps to active community usage.
- *   - 1 GB at 500+ is a tenfold jump because larger communities pin much
- *     more reference material (announcements, FAQs, asset libraries).
- *   - 2 GB / 5 GB / 10 GB extend the ladder for big servers without an
- *     unbounded climb. Beyond 10k members the ladder caps; growing past
- *     that requires a manual ops decision.
+ * Ladder rationale (raised 2026-12-12; was 100 MB / 500 MB / 1 / 2 / 5 / 10 GB):
+ *   - 500 MB at the bottom (1-100 members) holds a few hundred images or a
+ *     fair number of recordings — plenty for friend groups.
+ *   - 1 GB at 101-500 members maps to active community usage.
+ *   - 2 GB at 501+ is a big jump because larger communities pin much more
+ *     reference material (announcements, FAQs, asset libraries).
+ *   - 5 GB / 10 GB / 20 GB extend the ladder for big servers without an
+ *     unbounded climb. Beyond 10k members the ladder caps at 20 GB; growing
+ *     past that requires a manual ops decision.
  *
  * WHICH quota applies is decided by the server OWNER's plan (2026-10-04):
- *   - owner on the free plan (free/expired)  -> a flat 25 MB, whatever the
- *     member count ('flat25').
+ *   - owner on the free plan (free/expired)  -> a flat 100 MB, whatever the
+ *     member count ('flat25' — the wire value keeps its old name so older
+ *     clients that read `storage_plan` keep working; the size is
+ *     FREE_OWNER_STORAGE_BYTES).
  *   - owner paid / trial / comp              -> the ladder above ('ladder').
  * The plan comes from `BillingService.getEntitlements(owner).serverStorage`
  * — the single source of truth; nothing here re-derives subscription status.
  * Ownership transfer changes the owner, so the new owner's plan applies.
  *
- * A server that is OVER the flat 25 MB while its owner is on the free plan
+ * A server that is OVER the flat free quota (100 MB) while its owner is on the free plan
  * cannot grow (new saves/emojis are refused) and enters the 60-day storage
  * grace described in storage-grace.ts: transfer to a Pro member, resubscribe,
- * or free space — otherwise it is trimmed back to 25 MB at the deadline.
+ * or free space — otherwise it is trimmed back to 100 MB at the deadline.
  */
 
 const MB = 1024 * 1024;
@@ -46,20 +48,20 @@ export interface StorageTier {
 }
 
 export const STORAGE_TIERS: StorageTier[] = [
-    { minMembers: 1,      maxMembers: 100,    bytes: 100 * MB, label: '1–100 members'    },
-    { minMembers: 101,    maxMembers: 500,    bytes: 500 * MB, label: '101–500 members'  },
-    { minMembers: 501,    maxMembers: 1000,   bytes: 1 * GB,   label: '501–1k members'   },
-    { minMembers: 1001,   maxMembers: 5000,   bytes: 2 * GB,   label: '1k–5k members'    },
-    { minMembers: 5001,   maxMembers: 10000,  bytes: 5 * GB,   label: '5k–10k members'   },
-    { minMembers: 10001,  maxMembers: Infinity, bytes: 10 * GB, label: '10k+ members'    },
+    { minMembers: 1,      maxMembers: 100,    bytes: 500 * MB, label: '1–100 members'    },
+    { minMembers: 101,    maxMembers: 500,    bytes: 1 * GB,   label: '101–500 members'  },
+    { minMembers: 501,    maxMembers: 1000,   bytes: 2 * GB,   label: '501–1k members'   },
+    { minMembers: 1001,   maxMembers: 5000,   bytes: 5 * GB,   label: '1k–5k members'    },
+    { minMembers: 5001,   maxMembers: 10000,  bytes: 10 * GB,  label: '5k–10k members'   },
+    { minMembers: 10001,  maxMembers: Infinity, bytes: 20 * GB, label: '10k+ members'    },
 ];
 
 /** Flat saved-storage quota for a server whose OWNER is on the free plan. */
-export const FREE_OWNER_STORAGE_BYTES = 25 * MB;
+export const FREE_OWNER_STORAGE_BYTES = 100 * MB;
 
 /**
  * Which saved-storage quota a server gets, decided by its owner's plan:
- * 'flat25' = free/expired owner, 'ladder' = paid/trial/comp owner. This is the
+ * 'flat25' = free/expired owner (100 MB), 'ladder' = paid/trial/comp owner. This is the
  * `serverStorage` field of the API's entitlements.
  */
 export type ServerStoragePlan = 'flat25' | 'ladder';

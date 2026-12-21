@@ -193,3 +193,15 @@ describe('applyScreenShareSenderParams({ pixelRateBudget }) - the sender side of
         expect(applied().encodings![0].scaleResolutionDownBy).toBe(2);
     });
 });
+
+describe('softwareHoldBudget (CPU-sized software hold)', () => {
+    it('shrinks with fewer cores and never exceeds the old 1080p60 constant', async () => {
+        const { softwareHoldBudget, SOFTWARE_HOLD_PX_RATE } = await import('./shareQualityPlan');
+        expect(softwareHoldBudget(2)).toBe(1280 * 720 * 24);
+        expect(softwareHoldBudget(4)).toBe(1280 * 720 * 30);
+        expect(softwareHoldBudget(8)).toBe(1920 * 1080 * 30);
+        expect(softwareHoldBudget(16)).toBe(SOFTWARE_HOLD_PX_RATE);
+        expect(softwareHoldBudget(Number.NaN)).toBe(SOFTWARE_HOLD_PX_RATE);
+        expect(softwareHoldBudget(0)).toBe(SOFTWARE_HOLD_PX_RATE);
+    });
+});

@@ -42,7 +42,38 @@ export function noteDeliberateShareChange(now: number = Date.now()): void { last
 export function deliberateShareChangeRecent(now: number = Date.now(), windowMs: number = DELIBERATE_SHARE_WINDOW_MS): boolean {
     return now - lastDeliberateShareAt >= 0 && now - lastDeliberateShareAt < windowMs;
 }
+/**
+ * A screen share whose capture track `ended` by itself (Windows stopped giving frames: a permission or
+ * display-change prompt, a GPU reset; report 06a382ba, "every 10-25 min the stream just stops, sometimes a
+ * Windows allow / don't allow window") is started again from the same source, quietly, up to
+ * SHARE_AUTO_RESTART_MAX times per SHARE_AUTO_RESTART_WINDOW_MS. A WINDOW source is never restarted
+ * (its ending is usually the program closing) and neither is anything the user stopped.
+ */
+export const SHARE_AUTO_RESTART_MAX = 2;
+export const SHARE_AUTO_RESTART_WINDOW_MS = 10 * 60_000;
+export function planShareAutoRestart(
+    reason: ShareEndReason | null, sourceId: string | null | undefined, restartedAt: readonly number[], now: number,
+): boolean {
+    if (reason !== 'capture_ended' || !sourceId) return false;
+    if (sourceId.startsWith('window:')) return false;
+    return restartedAt.filter(at => now - at >= 0 && now - at < SHARE_AUTO_RESTART_WINDOW_MS).length < SHARE_AUTO_RESTART_MAX;
+}
+export interface ShareRestarter { sourceId: () => string | null; restart: () => void }
+let shareRestarter: ShareRestarter | null = null;
+let shareRestartTimes: number[] = [];
+/** SidebarConference registers how to start the last live share again. */
+export function registerShareRestarter(r: ShareRestarter | null): void { shareRestarter = r; }
+/** Called by LocalMediaStopGuard on an unprompted share end. True when the share was restarted. */
+export function tryAutoRestartShare(reason: ShareEndReason | null, now: number = Date.now()): boolean {
+    const r = shareRestarter;
+    if (!r || !planShareAutoRestart(reason, r.sourceId(), shareRestartTimes, now)) return false;
+    shareRestartTimes = shareRestartTimes.filter(at => now - at < SHARE_AUTO_RESTART_WINDOW_MS).concat(now);
+    r.restart();
+    return true;
+}
 export function __resetMediaSelfStopForTests(): void {
+    shareRestarter = null;
+    shareRestartTimes = [];
     lastUserCameraAt = Number.NEGATIVE_INFINITY;
     lastDeliberateShareAt = Number.NEGATIVE_INFINITY;
 }

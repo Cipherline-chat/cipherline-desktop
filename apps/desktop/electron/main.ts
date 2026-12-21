@@ -13,8 +13,9 @@ import * as https from 'https';
 import { assertPublicHttpUrl, assertRemoteImageUrlShape, pinnedLookup } from './net-guard';
 import { appOriginsFor, decidePermissionCheck, decidePermissionRequest } from './permission-policy';
 import { isPathInside } from './path-containment';
+import { isImmutableAsset, etagFor, etagMatches, IMMUTABLE as CACHE_IMMUTABLE, REVALIDATE as CACHE_REVALIDATE } from './static-cache';
 import { writePrivatePage } from './private-page-file';
-import { parseInviteUrl, parseReferralUrl, parseThemeDeepLink, parseDiscoverUrl, extractDeepLinkFromArgv, externalUrlToOpen } from './deep-link';
+import { parseInviteUrl, parseInviteSecretFromUrl, parseReferralUrl, parseThemeDeepLink, parseDiscoverUrl, extractDeepLinkFromArgv, externalUrlToOpen } from './deep-link';
 import { decideSmokeTestMode } from './smoke-mode';
 import { stripDebugSwitches } from './debug-switches';
 import { installSmokeReporter } from './smoke-report';
@@ -26,13 +27,15 @@ import { devUploadTrustedCas } from './dev-upload-tls';
 import type { AppUpdater } from 'electron-updater';
 import * as path from 'path';
 import * as fs from 'fs';
+import { findInstalledNext, commandPointsAt, commandFor } from './protocol-owner';
 import { execFile, spawn as spawnChild } from 'child_process';
 import { collectAudioOutputFacts } from './audio-output-facts';
 import * as os from 'os';
 import * as nodeCrypto from 'crypto';
 import { signRuleSetBytes } from './ruleset-sign';
-import { getLocalIdentityPub, migrateSpkPubIfMissing, ensureSignalIdentity, signIdentityMessage, generateRotationBundle, lowestHeldOtpId, type StatusAwareRotationOptions } from './signal-identity';
+import { getLocalIdentityPub, migrateSpkPubIfMissing, ensureSignalIdentity, signIdentityMessage, signIdentityDigest, retainedSignedPrekeyPrivs, generateRotationBundle, lowestHeldOtpId, type StatusAwareRotationOptions } from './signal-identity';
 import { SpkCandidateOrder } from './spk-candidates';
+import { appCrypto, registerAppCryptoIpc } from './app-crypto-ipc';
 import { MediaSessionReader } from './media-session';
 import { MediaWatcher, parseWatchOpts, describeRead, describeWatch } from './media-watch';
 import { MusicPresenceProbe } from './music-detect';
@@ -43,6 +46,9 @@ import { gameNameKey, type RpcPresence } from './rpc-activity';
 import { mergeGameActivity, activityKey, processNameForPid, senderAlias, HeldHintTracker, RpcListenerGate, type GameActivity } from './rich-presence';
 import { GameArtResolver, type ImageLike } from './game-art';
 import { secureStore } from './storage';
+import { resetChannelReplayForNewKey } from './channel-replay';
+import { PROXY_SETTINGS_FILENAME, PROXY_PASSWORD_KEY, PROXY_CALLS_NOTE, DEFAULT_PROXY, readProxyFile, writeProxyFile, validateProxyConfig, proxySwitches, proxyActive, proxyNeedsRelay, proxyServerUrl, isValidProxySecret, type ProxyConfig } from './proxy-settings';
+import { startSocksRelay, socks5Connect, SocksHttpsAgent, type Upstream } from './proxy-relay';
 import { showKeyringNotice } from './keyring-notice';
 import { keyringPreflight } from './keyring-preflight';
 import { busctlExec } from './keyring-bus';
@@ -50,6 +56,7 @@ import { probeWallet } from './keyring-probe';
 import { AUTO_RETRY_ARG, shouldWatchWallet, startWalletWatcher, type WalletWatcher } from './keyring-autoretry';
 import { OSCRYPT_REPAIR_RELAUNCH_ARG, shouldRelaunchAfterOsCryptRepair } from './oscrypt-duplicate-repair';
 import { keyringNoticeGuard } from './keyring-notice-guard';
+import { readPin, writePin, decidePasswordStore, backendToPin, nextBackendToTry, withTryArgs } from './keyring-backend-pin';
 import { clearMarker, readBootId, readMarker, shouldPreannounce, writeMarker } from './keyring-marker';
 import { registerDiscordImportIpc } from './discord-import/ipc';
 import { registerLinkEmbedIpc } from './media-embed/ipc';
@@ -184,7 +191,8 @@ import { setXdgAutostart, reconcileXdgAutostart } from './linux-autostart';
 import { ensureMainDesktopEntry, MAIN_DESKTOP_FILE } from './linux-identity';
 import { encryptForDevices, validateConversationId, decryptWithRetainedSpks, encryptChannelMessage, decryptChannelMessage, flushReplayCache, type DevicePub } from './e2ee-engine';
 import { setChannelKey, getChannelKey, getLatestEpoch, getLatestEpochRotatesAt, isValidChannelId, listChannelEpochs, rotateChannelKey, pruneOldKeys, getChannelKeyFingerprint, listChannelEpochFingerprints, discardChannelKey, discardChannelKeyIfFingerprint, setProtectedEpochs } from './channel-keys';
-import { makeHistoryLink, openHistoryLink, makeInviteCopy, openInviteCopy } from './key-links';
+import { makeHistoryLink, openHistoryLink, makeInviteCopy, openInviteCopy, fingerprintOfKey } from './key-links';
+import { deriveFromAnchor, makeInviteAnchor, openInviteAnchor, newInviteSecret } from './server-key';
 import { installerSplashHtml } from './installer-splash';
 import { shouldGiveUpOnCrashLoop } from './crashLoopPolicy';
 import { CrashStrikeStore } from './crash-strike';
@@ -248,6 +256,8 @@ import {
 import { validateGlobalShortcutMap } from './global-shortcut-payload';
 import { GlobalHoldKeyWatcher, ForegroundElevationMonitor, holdKeyBackend, holdKeySupport, supportFromResult, backendName, isHoldSlot, comboToAccelerator, HOLD_SLOTS, type HoldSlot, type GlobalPttResult } from './global-ptt';
 import { isTrustedSenderUrl, channelRequiresSenderCheck } from './ipc-guard';
+import { CLAPP_PRIVILEGED_SCHEME, installMiniapps } from './miniapps/register';
+import { APP_BLINK_FEATURE } from './miniapps/member-input';
 import { validateClipboardPng } from './clipboard-image';
 import {
   buildChromiumMediaSwitches, captureLogSwitches, expectedScreenCapturer, captureFpsCeiling, isNativeWaylandClient, capturesViaPortal, portalRestoreMode,
@@ -265,7 +275,9 @@ import {
   prepareCaptureLogFiles, enforceCaptureLogCap,
 } from './startup-flags';
 import { freezeMonitor, DETAIL_RE as FREEZE_DETAIL_RE } from './freeze-monitor';
+import { totalMemoryMb, shouldCaptureMemHigh, writeMemHigh, takeMemHigh, fitRow, MEM_HIGH_FILE } from './memory-high';
 import { startMainLoopDiagnostics } from './main-loop-diagnostics';
+import { startStallStackWatch } from './stall-stack';
 import {
   validateCallMediaActive, CallPriorityBooster, PRIORITY_REAPPLY_MS,
 } from './gaming-video-mode';
@@ -385,6 +397,8 @@ const DEV_SERVER_URL: string | undefined =
 // E-7: the env var alone does not select smoke mode in a packaged build — see
 // smoke-mode.ts. storage.ts makes the same decision with the same function.
 const IS_SMOKE_TEST = decideSmokeTestMode(process.env, process.argv, IS_PACKAGED);
+// First mark of the start-up timeline (Cipherline Next logs the same name): the main module body is running.
+freezeMonitor.event('startup:main', Math.round(process.uptime() * 1000), 'ms since process start');
 // E-6: a packaged build ignores --remote-debugging-port/-pipe (and --inspect*);
 // the CI smoke run reports through smoke-report.ts instead. See debug-switches.ts.
 stripDebugSwitches(app.commandLine, IS_PACKAGED);
@@ -779,7 +793,7 @@ if (devUrl) {
 // rather than the OS stub on a code path we can't override from JS).
 //
 // What we tried that didn't work:
-//   • `rtcConfig.iceServers = []` on the LiveKit Room — affects our
+//   • `rtcConfig.iceServers = []` on the LiveKit Room (REMOVED 2026-12-20: it also threw away the SFU TURN list) — affects our
 //     RTCPeerConnection but not Chromium's internal probes
 //   • `--force-fieldtrials=WebRTC-StunProbe/Disabled/` — doesn't gate this
 //     code path
@@ -805,6 +819,16 @@ if (devUrl) {
 // the minimum at FATAL is exactly what keeps renderer console output and
 // URLs OUT of the log file (measured — see captureLogSwitches).
 app.commandLine.appendSwitch('log-level', '3');
+
+// Linux: keep using the wallet backend that wrapped store.key (electron/keyring-backend-pin.ts). Chromium re-picks it
+// every launch from the desktop environment; a launch that picks another backend cannot unwrap the key and the
+// person lands on the recovery-key screen. Before `ready`, like every Chromium switch.
+if (process.platform === 'linux') {
+  try {
+    const pw = decidePasswordStore({ platform: process.platform, argv: process.argv, pin: readPin(app.getPath('userData')) });
+    if (pw) { app.commandLine.appendSwitch('password-store', pw); console.log(`[keyring] wallet backend fixed to ${pw}`); }
+  } catch { /* no pin = Chromium's own choice, as before */ }
+}
 
 // ── Startup flags (Settings → Advanced → screen capture) ─────────────────
 // The two capture test switches below are Chromium command-line switches,
@@ -837,6 +861,42 @@ const CAPTURE_LOG_ENABLED = STARTUP_FLAGS.captureLog;
 // version recorded repeated hardware-encoder failures (linux-video-encode.ts).
 // The smoke test uses the defaults like every other flag: it never reads the
 // ledger, so a stale file on a runner cannot change what the gate measures.
+// ── Optional SOCKS5 proxy (Settings -> Advanced -> Network proxy; proxy-settings.ts) ──────────────────────────
+// OFF by default. Read here, before app.ready, because it becomes Chromium switches (applied on the next launch).
+// With it on, a launch routes the renderer through the proxy or reaches nothing: there is no direct fallback.
+const PROXY_PATH = path.join(USER_DATA_DIR, PROXY_SETTINGS_FILENAME);
+const PROXY_AT_LAUNCH: ProxyConfig = IS_SMOKE_TEST ? { ...DEFAULT_PROXY } : readProxyFile(PROXY_PATH);
+for (const [name, value] of proxySwitches(PROXY_AT_LAUNCH)) { if (value !== undefined) app.commandLine.appendSwitch(name, value); else app.commandLine.appendSwitch(name); }
+let proxyRelayHandle: { port: number; close: () => void } | null = null;
+let proxyUpstream: Upstream | null = null;
+const readProxyPassword = (): string => { try { return secureStore.get(PROXY_PASSWORD_KEY) ?? ''; } catch { return ''; } };
+/** Called first in app.ready, before any window: finishes what the switches started (login relay, Node requests, fetch). */
+async function startProxyRuntime(): Promise<void> {
+  if (!proxyActive(PROXY_AT_LAUNCH)) return;
+  const up: Upstream = { host: PROXY_AT_LAUNCH.host, port: PROXY_AT_LAUNCH.port, username: PROXY_AT_LAUNCH.username || undefined, password: PROXY_AT_LAUNCH.username ? readProxyPassword() : undefined };
+  proxyUpstream = up;
+  try {
+    if (proxyNeedsRelay(PROXY_AT_LAUNCH)) {
+      proxyRelayHandle = await startSocksRelay(up);
+      await session.defaultSession.setProxy({ proxyRules: proxyServerUrl('127.0.0.1', proxyRelayHandle.port), proxyBypassRules: '<local>' });
+    }
+  } catch (e) {
+    // Stay closed: the dead-port rule from the switches keeps everything off the wire.
+    console.error('[Proxy] could not start the login relay; network stays blocked:', e instanceof Error ? e.message : e);
+  }
+  // Main-process requests: Node https (uploads, link embeds, Drive) and the global fetch must not go out directly.
+  // The real module object (an `import *` namespace is a copy under CommonJS output, so assigning on it would change nothing).
+  (require('https') as { globalAgent: https.Agent }).globalAgent = new SocksHttpsAgent(up) as unknown as https.Agent;
+  globalThis.fetch = ((input: Parameters<typeof net.fetch>[0], init?: Parameters<typeof net.fetch>[1]) => net.fetch(input, init)) as typeof fetch;
+  console.log('[Proxy] SOCKS5 proxy ON for this launch (' + (proxyRelayHandle ? 'with login' : 'no login') + '); calls are TCP-only');
+}
+app.on('will-quit', () => { proxyRelayHandle?.close(); });
+const proxyState = () => {
+  const saved = IS_SMOKE_TEST ? { ...DEFAULT_PROXY } : readProxyFile(PROXY_PATH);
+  return { saved, active: PROXY_AT_LAUNCH, hasPassword: !!readProxyPassword(), restartNeeded: JSON.stringify(saved) !== JSON.stringify(PROXY_AT_LAUNCH) || passwordChangedSinceLaunch, callsNote: PROXY_CALLS_NOTE };
+};
+let passwordChangedSinceLaunch = false;
+
 const LINUX_HW_ENCODE_LEDGER_PATH = path.join(USER_DATA_DIR, LINUX_HW_ENCODE_LEDGER_FILENAME);
 const LINUX_HW_ENCODE = decideLinuxHwEncode({
   platform: process.platform,
@@ -1984,7 +2044,7 @@ async function createWindow(csp: string, startHidden = false, unmapped = false) 
           if (themeCode) sendDeepLinkTheme(themeCode);
           else if (discoverSlug) sendDeepLinkDiscover(discoverSlug);
           else if (deepLink) {
-            const inviteCode = parseInviteUrl(deepLink);
+            const inviteCode = parseInviteLink(deepLink);
             if (inviteCode) sendDeepLinkInvite(inviteCode);
             else {
               const refCode = parseReferralUrl(deepLink);
@@ -2015,14 +2075,26 @@ async function createWindow(csp: string, startHidden = false, unmapped = false) 
         : requested;
       const ext  = path.extname(abs).toLowerCase();
       const mime = MIME[ext] || 'application/octet-stream';
+      // Cache rules (static-cache.ts): hashed build files immutable, the rest revalidated by ETag, so Chromium can
+      // keep each script's compiled code between launches instead of re-parsing the bundle every start.
+      let etag: string | undefined;
+      try { etag = etagFor(fs.statSync(abs)); } catch { /* vanished: the read below ends this response */ }
       // Set CSP directly on every response from our local server. This is the
       // primary CSP mechanism in production — no dependency on onHeadersReceived.
-      res.writeHead(200, {
+      const headers: Record<string, string> = {
         'Content-Type': mime,
         'Content-Security-Policy': csp,
         'X-Content-Type-Options': 'nosniff',
         'Referrer-Policy': 'no-referrer',
-      });
+        'Cache-Control': isImmutableAsset(distDir, abs) ? CACHE_IMMUTABLE : CACHE_REVALIDATE,
+      };
+      if (etag) headers.ETag = etag;
+      if (etag && etagMatches(req.headers['if-none-match'], etag)) {
+        res.writeHead(304, headers);
+        res.end();
+        return;
+      }
+      res.writeHead(200, headers);
       // An 'error' with no listener is an uncaughtException in main (no JS
       // stack, recorded as a crash): a file that vanished between the
       // existsSync above and this open (an update replacing the bundle, an
@@ -2352,15 +2424,27 @@ async function createWindow(csp: string, startHidden = false, unmapped = false) 
     },
   });
   windowDiagnostics = diag;
+  // Same marks Cipherline Next logs (startup:window-built), so the two clients' Performance logs line up.
+  freezeMonitor.event('startup:window-built', Math.round(process.uptime() * 1000), 'ms since process start');
   mainWindow.once('ready-to-show', () => {
-    freezeMonitor.event('startup:ready-to-show', Math.round(process.uptime() * 1000), 'ms since process start');
+    startupMark('ready-to-show');
   });
   mainWindow.webContents.once('did-finish-load', () => {
-    freezeMonitor.event('startup:did-finish-load', Math.round(process.uptime() * 1000), 'ms since process start');
+    startupMark('did-finish-load');
+    // Write the compile cache entries made this launch (entry.ts) once things have settled; Node would
+    // otherwise only write them at a clean exit, which a crash, a kill or an update restart never reaches.
+    setTimeout(() => { try { (require('node:module') as { flushCompileCache?: () => void }).flushCompileCache?.(); } catch { /* none */ } }, 4000).unref();
     // One GPU feature snapshot per session, once things have settled.
     setTimeout(() => {
       try { freezeMonitor.event('gpu:features', 0, summarizeGpuFeatureStatus(app.getGPUFeatureStatus())); } catch { /* unavailable */ }
       sampleMetrics('startup', 0);
+      // The previous session ended while memory was very high: say so once (memory-high.ts).
+      const prev = takeMemHigh(fs, path.join(app.getPath('userData'), MEM_HIGH_FILE));
+      if (prev) {
+        freezeMonitor.event('mem:high_prev', 0, `up ${prev.upMin}min`);
+        const r = fitRow(`prev-high: ${prev.row}`);
+        if (r) freezeMonitor.metrics(r);
+      }
     }, 5000).unref();
   });
 
@@ -2410,6 +2494,19 @@ function sendDeepLinkTheme(code: string) {
  * If it doesn't (or isn't ready yet) the code is stored in
  * pendingDeepLinkCode and the renderer pulls it via getPendingDeepLinkCode().
  */
+// A `#k=` invite secret that arrived on a deep link is held here (memory only, 10 minutes, taken once) until the
+// renderer asks for it by invite code after the person joins. It is never sent in the deep-link event, never logged.
+const deepLinkInviteSecrets = new Map<string, { secret: string; until: number }>();
+function parseInviteLink(url: unknown): string | null {
+  const code = parseInviteUrl(url);
+  const secret = code ? parseInviteSecretFromUrl(url) : null;
+  if (code && secret) {
+    for (const [c, v] of deepLinkInviteSecrets) if (v.until < Date.now()) deepLinkInviteSecrets.delete(c);
+    if (deepLinkInviteSecrets.size < 20) deepLinkInviteSecrets.set(code, { secret, until: Date.now() + 10 * 60_000 });
+  }
+  return code;
+}
+
 function sendDeepLinkInvite(code: string) {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('deep-link:invite', code);
@@ -2478,6 +2575,9 @@ freezeMonitor.startLoopMonitor();
 // GC pauses (named on the stall rows they overlap) and the loop-delay
 // distribution (summarised on the metrics rows). See main-loop-diagnostics.ts.
 const mainLoopDiagnostics = startMainLoopDiagnostics(freezeMonitor);
+// Names the code that blocked main for 3 s or more (`main:stall-stack` event row). Idle cost: a 250 ms timestamp write
+// and a worker that looks twice a second; the debugger is only touched during a stall. See electron/stall-stack.ts.
+if (!IS_SMOKE_TEST) startStallStackWatch(freezeMonitor);
 
 function installIpcSenderGuard(): void {
     const rawHandle = ipcMain.handle.bind(ipcMain);
@@ -2654,24 +2754,42 @@ ipcMain.handle('diag:save-report', async (_e, category: unknown, content: unknow
     defaultPath: path.join(app.getPath('downloads'), defaultReportFileName(v.category, new Date())),
     filters: [{ name: 'JSON', extensions: ['json'] }],
   };
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  }
+  const startedAt = Date.now();
   const result = mainWindow && !mainWindow.isDestroyed()
     ? await dialog.showSaveDialog(mainWindow, opts)
     : await dialog.showSaveDialog(opts);
-  if (result.canceled || !result.filePath) return { status: 'cancelled' as const };
-  await fs.promises.writeFile(result.filePath, v.text, { encoding: 'utf8', mode: 0o600 });
-  return { status: 'saved' as const };
+  let target = result.canceled ? undefined : result.filePath;
+  // "Cancelled" in under a third of a second is not a person choosing: the dialog never showed.
+  // Save to Downloads instead (same rule as Cipherline Next) rather than doing nothing.
+  if (!target && Date.now() - startedAt < 350) target = opts.defaultPath;
+  if (!target) return { status: 'cancelled' as const };
+  await fs.promises.mkdir(path.dirname(target), { recursive: true });
+  await fs.promises.writeFile(target, v.text, { encoding: 'utf8', mode: 0o600 });
+  return { status: 'saved' as const, path: target };
 });
 
 // ── Performance log: lifecycle + resources (see lifecycle-diagnostics.ts) ──
 // Per-process CPU/memory, summed per process TYPE. Throttled so the restore /
 // stall / periodic triggers can never stack up into their own load.
 let lastMetricsAt = 0;
+let lastMemHighAt = 0;
 function sampleMetrics(why: string, minGapMs = 2000): void {
   const t = Date.now();
   if (t - lastMetricsAt < minGapMs) return;
   lastMetricsAt = t;
   try {
-    const row = `${why}: ${summarizeAppMetrics(app.getAppMetrics(), process.memoryUsage())}`;
+    const metrics = app.getAppMetrics();
+    const row = `${why}: ${summarizeAppMetrics(metrics, process.memoryUsage())}`;
+    // Memory very high: keep that row on disk so a report sent after a restart still has it (memory-high.ts).
+    if (shouldCaptureMemHigh(totalMemoryMb(metrics), t, lastMemHighAt)
+        && writeMemHigh(fs, path.join(app.getPath('userData'), MEM_HIGH_FILE), `${summarizeAppMetrics(metrics, process.memoryUsage())}`, process.uptime() / 60)) {
+      lastMemHighAt = t;
+      freezeMonitor.event('mem:high', 0, `up ${Math.round(process.uptime() / 60)}min`);
+    }
     // Loop-delay + GC since the previous sample. Appended when the row stays
     // within DETAIL_RE's length cap, else its own row (metrics() drops a row
     // that fails the pattern, so never risk the resource summary on it).
@@ -2789,7 +2907,11 @@ ipcMain.handle('attribution:peek-clipboard', () => {
 // app's own renderer origin only (createClmediaHandler `allowOrigin`).
 protocol.registerSchemesAsPrivileged([
   { scheme: CLMEDIA_SCHEME, privileges: { standard: true, secure: true, stream: true, supportFetchAPI: false, corsEnabled: true, bypassCSP: false } },
+  CLAPP_PRIVILEGED_SCHEME, // clapp:// — in-chat apps' frames (electron/miniapps/register.ts)
 ]);
+// Apps (contract 4.6): lets an app's frame be refused `focus()`, so it cannot take the keyboard from the message box.
+// It only ever refuses, and only sandboxed or opting-in frames.
+app.commandLine.appendSwitch('enable-blink-features', APP_BLINK_FEATURE);
 
 // Register as the default handler for the cipherline:// URI scheme.
 // On macOS this must happen before app.whenReady.
@@ -2805,7 +2927,21 @@ protocol.registerSchemesAsPrivileged([
 //
 // Not under the update-survival gate: it runs builds from a temp dir on a
 // shared runner, and would point the machine's cipherline:// handler at them.
-if (!IS_UPDATE_SURVIVAL) {
+// Windows with Cipherline Next installed: Next owns the scheme (electron/protocol-owner.ts). Electron
+// never claims it back, and re-points the key at Next if its own installer just rewrote it.
+const NEXT_EXE_PATH = process.platform === 'win32' && !IS_UPDATE_SURVIVAL ? findInstalledNext(process.env.LOCALAPPDATA) : null;
+if (NEXT_EXE_PATH) {
+  const key = 'HKCU\\Software\\Classes\\cipherline\\shell\\open\\command';
+  execFile('reg', ['query', key, '/ve'], { windowsHide: true }, (err, out) => {
+    const line = err ? null : String(out).split(/\r?\n/).find((l) => /REG_SZ/.test(l));
+    const cmd = line ? line.replace(/^.*REG_SZ\s+/, '') : null;
+    if (commandPointsAt(cmd, NEXT_EXE_PATH)) return;
+    const want = commandFor(NEXT_EXE_PATH);
+    execFile('reg', ['add', key, '/ve', '/t', 'REG_SZ', '/d', want, '/f'], { windowsHide: true }, () => { /* best effort */ });
+    execFile('reg', ['add', 'HKCU\\Software\\Classes\\cipherline', '/v', 'URL Protocol', '/t', 'REG_SZ', '/d', '', '/f'], { windowsHide: true }, () => { /* best effort */ });
+  });
+}
+if (!IS_UPDATE_SURVIVAL && !NEXT_EXE_PATH) {
   if (process.defaultApp && process.argv.length >= 2) {
     app.setAsDefaultProtocolClient('cipherline', process.execPath, [path.resolve(process.argv[1])]);
   } else {
@@ -2820,7 +2956,7 @@ app.on('open-url', (event, url) => {
   if (themeCode) { sendDeepLinkTheme(themeCode); return; }
   const discoverSlug = parseDiscoverUrl(url);
   if (discoverSlug) { sendDeepLinkDiscover(discoverSlug); return; }
-  const inviteCode = parseInviteUrl(url);
+  const inviteCode = parseInviteLink(url);
   if (inviteCode) { sendDeepLinkInvite(inviteCode); return; }
   const refCode = parseReferralUrl(url);
   if (refCode) sendDeepLinkRef(refCode);
@@ -2864,7 +3000,7 @@ if (!gotInstanceLock) {
       if (themeCode) { sendDeepLinkTheme(themeCode); return; }
       const discoverSlug = parseDiscoverUrl(url);
       if (discoverSlug) { sendDeepLinkDiscover(discoverSlug); return; }
-      const inviteCode = parseInviteUrl(url);
+      const inviteCode = parseInviteLink(url);
       if (inviteCode) { sendDeepLinkInvite(inviteCode); return; }
       const refCode = parseReferralUrl(url);
       if (refCode) sendDeepLinkRef(refCode);
@@ -3018,11 +3154,21 @@ function makeInstallerGate() {
 // Use stderr here because stdout may be buffered and Playwright captures
 // stderr synchronously — this confirms module loading completed.
 process.stderr.write('[Main] module loaded — waiting for app.ready\n');
+// Start-up marks, parity with Cipherline Next's startup:* rows: ms since the OS created the process,
+// in the Performance log and as one `[Startup]` console line each (so a launch can be timed headless).
+function startupMark(name: string): void {
+  const ms = Math.round(process.uptime() * 1000);
+  freezeMonitor.event('startup:' + name, ms, 'ms since process start');
+  if (process.env.CIPHERLINE_STARTUP_TRACE) process.stderr.write(`[Startup] ${name} ${ms}\n`);
+}
+startupMark('main-loaded');
 
 app.whenReady().then(async () => {
   process.stderr.write('[Main] app.ready fired\n');
   console.log('[Main] app ready — starting initialization');
-  freezeMonitor.event('startup:app-ready', Math.round(process.uptime() * 1000), 'ms since process start');
+  startupMark('app-ready');
+  await startProxyRuntime();
+  startupMark('proxy-ready');
   // An AppImage on a Linux that blocks its sandbox (Ubuntu 24.04+) is started with --no-sandbox by
   // electron-builder's AppRun, silently. Say so (never blocks startup; electron/linux-sandbox.ts).
   if (process.platform === 'linux') {
@@ -3034,6 +3180,7 @@ app.whenReady().then(async () => {
       },
       suppressed: () => fs.existsSync(sandboxNoticeMarker),
       remember: () => fs.writeFileSync(sandboxNoticeMarker, '1'),
+      copyToClipboard: (text) => clipboard.writeText(text),
       showMessageBox: (opts) => dialog.showMessageBox(opts),
       quit: () => app.quit(),
       log: (line) => console.warn(line),
@@ -3227,6 +3374,7 @@ app.whenReady().then(async () => {
   storeReady
     .then(() => {
       console.log('[Main] secureStore initialized');
+      startupMark('store-ready');
       // Linux + Secret Service: safeStorage could not unwrap store.key, and the
       // duplicate-key repair (oscrypt-duplicate-repair.ts) then set aside the
       // keyring item(s) that cannot. safeStorage cached the wrong item for the
@@ -3240,6 +3388,22 @@ app.whenReady().then(async () => {
         app.relaunch(relaunchOptions(process.env, process.argv, [OSCRYPT_REPAIR_RELAUNCH_ARG]));
         app.quit();
         return;
+      }
+      // Linux: record which wallet backend opened store.key, so later launches use it; and when the wallet
+      // answered but could not unwrap the key, try the other backends (one relaunch each) before the person is
+      // shown the recovery-key screen. keyring-backend-pin.ts has the why.
+      if (process.platform === 'linux' && !IS_SMOKE_TEST) {
+        const pinNow = readPin(app.getPath('userData'));
+        const kst = secureStore.keyringStatus().state;
+        const toPin = backendToPin({ platform: process.platform, storeStatus: secureStore.status(), keyringState: kst, backend: secureStore.keyringBackend(), wrappedPrefix: secureStore.wrappedKeyPrefix() });
+        if (toPin && writePin(app.getPath('userData'), toPin, pinNow)) console.log(`[keyring] recorded wallet backend ${toPin}`);
+        const retry = nextBackendToTry({ platform: process.platform, storeStatus: secureStore.status(), keyringState: kst, backend: secureStore.keyringBackend(), wrappedPrefix: secureStore.wrappedKeyPrefix(), pin: pinNow, argv: process.argv });
+        if (retry) {
+          console.log(`[keyring] store.key did not open with ${secureStore.keyringBackend()}: relaunching with --password-store=${retry.next} (tried ${retry.tried.join(',')})`);
+          app.relaunch(relaunchOptions(process.env, withTryArgs(process.argv, retry.next, retry.tried)));
+          app.quit();
+          return;
+        }
       }
       // Linux wallet: remember that this boot's wallet answered (or forget it
       // when it did not), so the next launch knows whether to announce the prompt.
@@ -3305,7 +3469,10 @@ app.whenReady().then(async () => {
   const apiExtra = isDev && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(apiHostOverride)
     ? ` http://${apiHostOverride} ws://${apiHostOverride}`
     : '';
-  const connectExtra = isDev ? ` ${devServer} ${devWs}${apiExtra}` : '';
+  // The same local stack serves object storage on the loopback MinIO port (MINIO_PUBLIC_ENDPOINT=http://127.0.0.1:9000), which
+  // file uploads (app files, attachments) PUT to with a presigned URL. Same loopback-only, isDev-only rule as above.
+  const minioExtra = apiExtra ? ` http://${apiHostOverride.replace(/:\d+$/, '')}:9000` : '';
+  const connectExtra = isDev ? ` ${devServer} ${devWs}${apiExtra}${minioExtra}` : '';
   // KLIPY GIF search (opt-in, off by default — src/utils/klipy.ts). EXACT
   // hosts only, never a wildcard: the API host for fetch (connect-src) and
   // KLIPY's three documented media hosts for <img> (img-src). No media-src —
@@ -3436,7 +3603,7 @@ app.whenReady().then(async () => {
     // the sign-up form embeds; Cloudflare rejects 127.0.0.1 as a widget hostname, so the
     // widget runs there (components/TurnstileFrame.tsx). challenges.cloudflare.com — the
     // widget's own iframe.
-    "frame-src https://www.youtube-nocookie.com https://clips.twitch.tv https://player.twitch.tv https://www.tiktok.com https://www.instagram.com https://open.spotify.com https://w.soundcloud.com https://embed.music.apple.com https://bandcamp.com https://widget.deezer.com https://embed.tidal.com blob: https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://link.com https://*.link.com https://challenges.cloudflare.com https://cipherline.chat",
+    "frame-src clapp: https://www.youtube-nocookie.com https://clips.twitch.tv https://player.twitch.tv https://www.tiktok.com https://www.instagram.com https://open.spotify.com https://w.soundcloud.com https://embed.music.apple.com https://bandcamp.com https://widget.deezer.com https://embed.tidal.com blob: https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://link.com https://*.link.com https://challenges.cloudflare.com https://cipherline.chat",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -4136,7 +4303,10 @@ app.whenReady().then(async () => {
     if (!Array.isArray(devices)) {
       throw new TypeError(`crypto:encrypt-message: devices must be an array, got ${typeof devices} — value: ${JSON.stringify(devices)?.slice(0, 200)}`);
     }
-    const result = await encryptForDevices(contentJson, senderUserId, devices, senderDeviceId, validateConversationId(conversationId));
+    // I1(c): a channel or call key is never wrapped for an app (bot) device.
+    const { allowed, refused } = appCrypto.refuseKeyWrapToAppDevice(contentJson, devices);
+    if (refused.length && !allowed.length) throw new Error('[E2EE:APP_DEVICE_REFUSED] refusing to wrap a key for an app device');
+    const result = await encryptForDevices(contentJson, senderUserId, allowed, senderDeviceId, validateConversationId(conversationId));
     return result.envelope_b64;
   });
 
@@ -4149,8 +4319,16 @@ app.whenReady().then(async () => {
     if (!Array.isArray(devices)) {
       throw new TypeError(`crypto:encrypt-message-v2: devices must be an array, got ${typeof devices} — value: ${JSON.stringify(devices)?.slice(0, 200)}`);
     }
-    return encryptForDevices(contentJson, senderUserId, devices, senderDeviceId, validateConversationId(conversationId));
+    // I1(c): a channel or call key is never wrapped for an app (bot) device; the refused ids are simply not in
+    // wrapped_device_ids, so callers address only the devices that really got it.
+    const { allowed, refused } = appCrypto.refuseKeyWrapToAppDevice(contentJson, devices);
+    if (refused.length && !allowed.length) throw new Error('[E2EE:APP_DEVICE_REFUSED] refusing to wrap a key for an app device');
+    return encryptForDevices(contentJson, senderUserId, allowed, senderDeviceId, validateConversationId(conversationId));
   });
+
+  // Bot protocol v1 (apps): seal to bot devices, open replies and posts, drop-box keys. Off until the renderer
+  // turns it on (server BOTS_ENABLED); see app-crypto-service.ts.
+  registerAppCryptoIpc(ipcMain);
 
   // Decrypt a message envelope received from the server.
   // senderIdentityPubB64 is optional — when provided, the v:2 envelope
@@ -4189,7 +4367,7 @@ app.whenReady().then(async () => {
     });
   });
 
-  ipcMain.handle('channel:decrypt-message', (event, params: {
+  type ChannelDecryptIpc = {
     channel_id: string;
     epoch: number;
     nonce_b64: string;
@@ -4200,18 +4378,30 @@ app.whenReady().then(async () => {
     sender_user_id?: unknown;
     sender_device_id?: unknown;
     created_at?: unknown;
-  }) => {
-    return decryptChannelMessage({
-      channel_id: params.channel_id,
-      epoch: params.epoch,
-      nonce_b64: params.nonce_b64,
-      ciphertext_b64: params.ciphertext_b64,
-      signature_b64: params.signature_b64,
-      sender_identity_pub_b64: params.sender_identity_pub_b64,
-      message_id: optId(params.message_id),
-      sender_user_id: optId(params.sender_user_id),
-      sender_device_id: optId(params.sender_device_id),
-      created_at: typeof params.created_at === 'string' && params.created_at.length <= 64 ? params.created_at : null,
+  };
+  const decryptChannelIpc = (params: ChannelDecryptIpc) => decryptChannelMessage({
+    channel_id: params.channel_id,
+    epoch: params.epoch,
+    nonce_b64: params.nonce_b64,
+    ciphertext_b64: params.ciphertext_b64,
+    signature_b64: params.signature_b64,
+    sender_identity_pub_b64: params.sender_identity_pub_b64,
+    message_id: optId(params.message_id),
+    sender_user_id: optId(params.sender_user_id),
+    sender_device_id: optId(params.sender_device_id),
+    created_at: typeof params.created_at === 'string' && params.created_at.length <= 64 ? params.created_at : null,
+  });
+
+  ipcMain.handle('channel:decrypt-message', (event, params: ChannelDecryptIpc) => decryptChannelIpc(params));
+
+  // A page of rows in ONE round trip (the renderer used to fire one invoke per row). Processed in array order, which
+  // the caller sets oldest-first so a re-post can never claim the replay ledger ahead of the original. A bad row does
+  // not fail the others: each slot is { ok: true, value } or { ok: false, error }.
+  ipcMain.handle('channel:decrypt-messages', (event, rows: unknown) => {
+    if (!Array.isArray(rows) || rows.length > 64) throw new Error('[E2EE:CHANNEL_MALFORMED] rows must be an array of at most 64');
+    return rows.map((row: ChannelDecryptIpc) => {
+      try { return { ok: true as const, value: decryptChannelIpc(row) }; }
+      catch (err) { return { ok: false as const, error: err instanceof Error ? err.message : String(err) }; }
     });
   });
 
@@ -4337,6 +4527,64 @@ app.whenReady().then(async () => {
     key.fill(0);
     await secureStore.whenDurable();
     return r;
+  });
+
+  // Server key (electron/server-key.ts, docs/plans/server-key-build.md). The server key is the anchor channel's own
+  // key at one epoch, so nothing new is stored: these handlers derive from keys this device already holds. A derived
+  // key is only ever installed when it matches the fingerprint the server arbitrated for that epoch.
+  const skKey = (a: unknown, b: unknown, c: unknown, d: unknown): a is string =>
+    isValidChannelId(a) && isValidChannelId(b) && isValidChannelId(c) && kfpEpoch(d);
+
+  /** Mint the next epoch of `channelId` as a key derived from the anchor channel key. null = cannot (anchor key not held). */
+  ipcMain.handle('serverkey:mint', async (_event, serverId: unknown, channelId: unknown, anchorChannelId: unknown, anchorEpoch: unknown, atEpoch?: unknown) => {
+    if (!skKey(serverId, channelId, anchorChannelId, anchorEpoch)) return null;
+    if (atEpoch !== undefined && !kfpEpoch(atEpoch)) return null;
+    const anchor = getChannelKey(anchorChannelId as string, anchorEpoch as number);
+    if (!anchor) return null;
+    try {
+      const r = rotateChannelKey(channelId as string, atEpoch as number | undefined, (e) => deriveFromAnchor(anchor, serverId as string, channelId as string, e));
+      await secureStore.whenDurable();
+      return { epoch: r.epoch, keyB64: r.keyB64, rotatesAt: r.rotatesAt.toISOString() };
+    } catch { return null; } finally { anchor.fill(0); }
+  });
+
+  /** Derive and install `epoch` of `channelId` from the anchor epoch the server names. 'failed' = anchor not held or fingerprint mismatch. */
+  ipcMain.handle('serverkey:derive-install', async (_event, serverId: unknown, channelId: unknown, epoch: unknown, anchorChannelId: unknown, anchorEpoch: unknown, fingerprintB64: unknown, rotatesAtIso: unknown) => {
+    if (!skKey(serverId, channelId, anchorChannelId, anchorEpoch) || !kfpEpoch(epoch) || typeof fingerprintB64 !== 'string') return 'failed';
+    if (channelId === anchorChannelId) return 'failed';
+    const anchor = getChannelKey(anchorChannelId as string, anchorEpoch as number);
+    if (!anchor) return 'failed';
+    let key: Buffer | null = null;
+    try {
+      key = deriveFromAnchor(anchor, serverId as string, channelId as string, epoch as number);
+      if (fingerprintOfKey(key) !== fingerprintB64) return 'failed';
+      const r = setChannelKey(channelId as string, epoch as number, key.toString('base64'), kfpDate(rotatesAtIso));
+      await secureStore.whenDurable();
+      return r;
+    } catch { return 'failed'; } finally { anchor.fill(0); key?.fill(0); }
+  });
+
+  /** A fresh `#k=` invite secret (32 random bytes, base64url). Generated here so it only ever comes from the main process CSPRNG. */
+  ipcMain.handle('serverkey:take-deeplink-invite-secret', (_event, code: unknown) => {
+    if (typeof code !== 'string') return null;
+    const h = deepLinkInviteSecrets.get(code);
+    deepLinkInviteSecrets.delete(code);
+    return h && h.until > Date.now() ? h.secret : null;
+  });
+  ipcMain.handle('serverkey:new-invite-secret', () => newInviteSecret());
+
+  ipcMain.handle('serverkey:make-invite-anchor', (_event, secret: unknown, code: unknown, serverId: unknown, anchorChannelId: unknown, anchorEpoch: unknown) => {
+    if (typeof secret !== 'string' || typeof code !== 'string' || !skKey(serverId, anchorChannelId, anchorChannelId, anchorEpoch)) return null;
+    const anchor = getChannelKey(anchorChannelId as string, anchorEpoch as number);
+    if (!anchor) return null;
+    try { return makeInviteAnchor(secret, code, serverId as string, anchorChannelId as string, anchorEpoch as number, anchor); } catch { return null; } finally { anchor.fill(0); }
+  });
+
+  ipcMain.handle('serverkey:open-invite-anchor', (_event, code: unknown, serverId: unknown, anchorChannelId: unknown, anchorEpoch: unknown, lockedB64: unknown) => {
+    if (typeof code !== 'string' || typeof lockedB64 !== 'string' || !skKey(serverId, anchorChannelId, anchorChannelId, anchorEpoch)) return null;
+    const anchor = getChannelKey(anchorChannelId as string, anchorEpoch as number);
+    if (!anchor) return null;
+    try { return openInviteAnchor(code, serverId as string, anchorChannelId as string, anchorEpoch as number, anchor, lockedB64); } catch { return null; } finally { anchor.fill(0); }
   });
 
   // Prune stale channel keys on startup (keys older than 30 days).
@@ -4754,6 +5002,29 @@ app.whenReady().then(async () => {
     allowOrigin: (origin) => isTrustedSenderUrl(`${origin}/`, DEV_SERVER_URL, CIPHERLINE_PROD_PORT),
   }));
   registerLinkEmbedIpc(ipcMain, { registry: mediaRegistry });
+  // In-chat apps ("miniapps", docs/plans/apps/contract.md): clapp:// frames, signed-release cache, sealing, guards.
+  installMiniapps({
+    isPackaged: IS_PACKAGED,
+    rendererOrigins: () => appOriginsFor(DEV_SERVER_URL, CIPHERLINE_PROD_PORT),
+    allowedApiOrigins: ['https://api.cipherline.chat', 'https://api-staging.cipherline.chat', ...(IS_PACKAGED ? [] : ['http://localhost:3005', 'http://127.0.0.1:3005'])],
+    crypto: { getChannelKey, signDigest: signIdentityDigest },
+    inbox: {
+      store: secureStore, durable: () => secureStore.whenDurable(),
+      identityPub: getLocalIdentityPub, sign: signIdentityDigest, signedPrekeys: retainedSignedPrekeyPrivs,
+    },
+    // The release record and bundle files are fetched from this process; without the version header the API's VersionGuard
+    // treats the request as an outdated client and answers 426, so every app showed "did not start".
+    clientHeaders: () => {
+      const h: Record<string, string> = { 'X-Cipherline-Version': app.getVersion() };
+      if (ATTEST_SECRET) {
+        const ts = Math.floor(Date.now() / 1000).toString();
+        const sig = nodeCrypto.createHmac('sha256', ATTEST_SECRET).update(ts).digest('hex');
+        h['X-Cipherline-Attest'] = Buffer.from(`${ts}:${sig}`, 'utf8').toString('base64');
+      }
+      return h;
+    },
+    log: IS_PACKAGED ? undefined : (line) => console.log(line),
+  });
   // Sender-side link previews (docs/plans/embeds.md phase 3, electron/unfurl/):
   // the SENDER's device visits a link it is about to send and returns a draft
   // preview + image bytes; the renderer re-encodes and encrypts the image and
@@ -4896,7 +5167,8 @@ app.whenReady().then(async () => {
     isCorrupt: () => secureStore.corruptionInfo() !== null,
     isEmpty: () => secureStore.entryCount() === 0,
     confirm: vaultConfirm,
-    factoryReset: () => secureStore.factoryReset(),
+    // The channel replay ledger's files were sealed under the old key: drop them with the vault (security review R2).
+    factoryReset: () => { secureStore.factoryReset(); resetChannelReplayForNewKey(); },
     recoverWithKey: (k) => secureStore.recoverWithKey(k),
     walletDenied: () => secureStore.keyringStatus().state === 'denied',
   });
@@ -7017,6 +7289,34 @@ app.whenReady().then(async () => {
     if (change.gamingVideo !== undefined) syncCallPriority({ enabled: change.gamingVideo });
     return startupFlagsState();
   });
+  // Network proxy (proxy-settings.ts). Saved at once, applied on the next launch. The password goes to SecureStore, never to
+  // the file and never back to the renderer (only "hasPassword").
+  ipcMain.handle('proxy:get', () => proxyState());
+  ipcMain.handle('proxy:set', async (_event, patch: unknown) => {
+    const change = validateProxyConfig(patch);
+    const pw = (patch as { password?: unknown }).password;
+    if (IS_SMOKE_TEST) return proxyState();
+    if (pw !== undefined) {
+      if (!isValidProxySecret(pw)) throw new Error('proxy: bad password');
+      if (pw === '') secureStore.delete(PROXY_PASSWORD_KEY); else secureStore.set(PROXY_PASSWORD_KEY, pw);
+      await secureStore.whenDurable();
+      passwordChangedSinceLaunch = true;
+    }
+    if (!change.username) { secureStore.delete(PROXY_PASSWORD_KEY); }
+    writeProxyFile(PROXY_PATH, change);
+    return proxyState();
+  });
+  // "Test": one TCP connection to the app's own API host through the proxy as it is SAVED (not the launch one).
+  ipcMain.handle('proxy:test', async (_event, host: unknown) => {
+    const saved = readProxyFile(PROXY_PATH);
+    if (!saved.enabled) return { ok: false, error: 'Proxy is off' };
+    const dest = typeof host === 'string' && /^[A-Za-z0-9.-]{1,253}$/.test(host) ? host : 'api.cipherline.chat';
+    try {
+      const s = await socks5Connect({ host: saved.host, port: saved.port, username: saved.username || undefined, password: saved.username ? readProxyPassword() : undefined }, dest, 443, 10000);
+      s.destroy();
+      return { ok: true };
+    } catch (e) { return { ok: false, error: e instanceof Error ? e.message : 'failed' }; }
+  });
   // The renderer says a call started / ended (CallPane mount / unmount).
   // Strict boolean — validateCallMediaActive throws on anything else.
   ipcMain.handle('call:set-media-active', (_event, active: unknown) => {
@@ -7362,6 +7662,22 @@ app.whenReady().then(async () => {
     }
   };
 
+  // ── Windows: Electron → Cipherline Next move cohort ──
+  // The page decides (it holds the user/device ids; src/utils/nextMoveCohort.ts) from the server's
+  // client-status and tells us over `updater:set-next-move-cohort`. We keep the last answer for
+  // NEXT_MOVE_COHORT_TTL_MS so a device that stops hearing from the server stops moving, and every
+  // refusal below is fail-closed: no answer / stale / false → read `<channel>-next.yml` (Electron)
+  // and never hand a profile over. Only `<channel>-move.yml` names the Next installer.
+  const NEXT_MOVE_COHORT_TTL_MS = 72 * 60 * 60 * 1000;
+  const nextMoveCohort = (): boolean => {
+    if (process.platform !== 'win32') return false;
+    try {
+      const raw = secureStore.get('nextMoveCohort');
+      const o = typeof raw === 'string' ? JSON.parse(raw) as { v?: unknown; at?: unknown } : null;
+      return !!o && o.v === true && typeof o.at === 'number' && Date.now() - o.at >= 0 && Date.now() - o.at < NEXT_MOVE_COHORT_TTL_MS;
+    } catch { return false; }
+  };
+
   // Cached so a renderer that mounts after the event already fired (a
   // reload, or a fresh window on reconnect) can ask for the current state
   // instead of missing it — same cold-start problem pendingDeepLinkCode
@@ -7602,6 +7918,8 @@ app.whenReady().then(async () => {
     const userData = app.getPath('userData');
     const attempt = async () => {
       nextHandoverTimer = null;
+      // Re-checked at the moment of no return: a rollback must stop a pending hand-over.
+      if (!nextMoveCohort()) { console.warn('[Main/Handover] move cohort withdrawn; not handing over'); return; }
       const r = await runHandover(file, {
         isBusy: () => callMediaActive || sharingActive || cameraLiveActive,
         collectRows: collectHandoverRows,
@@ -7616,10 +7934,18 @@ app.whenReady().then(async () => {
           fs.renameSync(dst + '.tmp', dst);
         },
         removeExportSync: () => fs.rmSync(path.join(userData, NEXT_HANDOVER_FILE), { force: true }),
-        spawnInstaller: (exe, args) => { spawnChild(exe, args, { detached: true, stdio: 'ignore', windowsHide: false }).unref(); },
+        spawnInstaller: (exe, args) => {
+          // A spawn that fails (blocked, needs elevation, file gone) gives the child NO pid and reports through an
+          // 'error' event that nobody would see once the app exits right after. Say so now: that is a failed hand-over,
+          // not a started one (three silent ones used the owner's attempts up on 2026-12-19 with Next never installed).
+          const child = spawnChild(exe, args, { detached: true, stdio: 'ignore', windowsHide: false });
+          child.on('error', (e) => { console.warn('[Main/Handover] installer spawn error:', (e as NodeJS.ErrnoException)?.code ?? e); });
+          if (child.pid === undefined) throw new Error('the Next installer did not start');
+          child.unref();
+        },
         exit: () => app.exit(0),
         now: () => Date.now(),
-        log: (m) => console.log(`[Main/Handover] ${m}`),
+        log: (m) => { console.log(`[Main/Handover] ${m}`); freezeMonitor.event('handover:log', 0, toDiagnosticDetail(m.slice(0, 160))); },
       });
       freezeMonitor.event('handover:attempt', 0, toDiagnosticDetail(`result=${r}`));
       if (r === 'busy' || r === 'no_rows') nextHandoverTimer = setTimeout(() => { void attempt(); }, 60_000);
@@ -7714,7 +8040,7 @@ app.whenReady().then(async () => {
     updaterConfigured = true;
     const initialChannel = readChannel();
     // Windows: `<channel>-next.yml`, the feed that may deliver Cipherline Next (next-handover.ts feedChannelFor).
-    autoUpdater.channel = feedChannelFor(initialChannel, process.platform);
+    autoUpdater.channel = feedChannelFor(initialChannel, process.platform, nextMoveCohort());
     autoUpdater.allowPrerelease = initialChannel === 'staging';
     autoUpdater.autoDownload = true;
     autoUpdater.autoInstallOnAppQuit = true;
@@ -7876,6 +8202,13 @@ app.whenReady().then(async () => {
       // installing it on quit (electron/next-handover.ts). No "restart to update"
       // tile either: its click would run the installer without the export.
       if (isNextHandoverUpdate(info, process.platform)) {
+        // Not (or no longer) in the move cohort — e.g. rolled back, or a cached download from
+        // before: do nothing with it, and never install it on quit (no export = empty profile).
+        if (!nextMoveCohort()) {
+          autoUpdater.autoInstallOnAppQuit = false;
+          console.warn('[Main/Handover] Next installer downloaded but this install is not in the move cohort; leaving Electron as it is');
+          return;
+        }
         startNextHandover((info as { downloadedFile?: unknown }).downloadedFile);
         return;
       }
@@ -8187,11 +8520,26 @@ app.whenReady().then(async () => {
     return ch;
   });
 
+  ipcMain.handle('updater:set-next-move-cohort', (_event, inCohort: unknown): boolean => {
+    if (process.platform !== 'win32') return false;
+    const want = inCohort === true;
+    const was = nextMoveCohort();
+    // Refreshing a `true` keeps the clock moving; a `false` is stored so the withdrawal is immediate.
+    secureStore.set('nextMoveCohort', JSON.stringify({ v: want, at: Date.now() }));
+    if (UPDATER_ENABLED && updaterConfigured && was !== want) {
+      freezeMonitor.event('updater:next-move-cohort', 0, toDiagnosticDetail(`in=${want}`));
+      // Same path as a channel switch: re-reads the feed name (now with the new cohort), re-pins
+      // allowDowngrade, and re-checks at once.
+      applyUpdateChannel(readChannel());
+    }
+    return want;
+  });
+
   function applyUpdateChannel(ch: UpdateChannel): void {
     secureStore.set('updateChannel', ch);
     if (UPDATER_ENABLED) {
       configureUpdater();
-      autoUpdater.channel = feedChannelFor(ch, process.platform);
+      autoUpdater.channel = feedChannelFor(ch, process.platform, nextMoveCohort());
       // electron-updater's `channel` SETTER flips allowDowngrade to true (see
       // its AppUpdater.ts doc). configureUpdater pins it false, but every
       // switch after that silently undid the pin — so a replayed OLDER (even
@@ -8276,7 +8624,9 @@ app.whenReady().then(async () => {
   const loginWindowUnmapped = keepLoginWindowUnmapped(process.platform, startMinimizedNow);
 
   console.log('[Main] all IPC handlers registered — creating window');
+  startupMark('handlers-registered');
   await createWindow(csp, showInstaller, loginWindowUnmapped);
+  startupMark('window-created');
   startUpdateSchedule().catch((e) => console.warn('[Main/Updater] could not start the update schedule:', (e as Error)?.message || e));
 
   // When the installer splash is up, the main window starts hidden. Treat its
@@ -8372,7 +8722,7 @@ app.whenReady().then(async () => {
   // the useEffect listener is registered in the renderer.
   const coldStartUrl = extractDeepLinkFromArgv(process.argv);
   if (coldStartUrl) {
-    const inviteCode = parseInviteUrl(coldStartUrl);
+    const inviteCode = parseInviteLink(coldStartUrl);
     const themeCode = parseThemeDeepLink(coldStartUrl);
     const discoverSlug = parseDiscoverUrl(coldStartUrl);
     if (themeCode) { pendingDeepLinkTheme = themeCode; }

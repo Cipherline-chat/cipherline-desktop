@@ -49,7 +49,8 @@ describe('GIF wording — "favorites", not "saved"', () => {
     const read = (f: string) => readEn(resolve(__dirname, f));
     const picker = read('./GifPicker.tsx');
     it('the picker tab, empty states and search placeholder say Favorites', () => {
-        expect(picker).toContain("`Favorites${gifs.length ? ` · ${gifs.length}` : ''}`");
+        // The tab reads "Favorites · <count>" (and comes first: the picker opens on it).
+        expect(picker).toMatch(/\[\['saved', gifs\.length \? `\$\{[^}]*Favorites[^}]*\} · \$\{gifs\.length\}`/);
         expect(picker).toContain('Show favorites');
         expect(picker).toContain("'Search your favorites'");
         expect(picker).not.toMatch(/saved GIFs/i);

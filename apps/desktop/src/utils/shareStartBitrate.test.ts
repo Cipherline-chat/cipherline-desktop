@@ -3,7 +3,8 @@ import { readFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-    shareStartKbps, withVideoStartBitrate, availableOutgoingBps, installShareStartBitrate,
+    shareStartKbps, shareMinKbps, rearmShareFloor, withVideoStartBitrate, availableOutgoingBps, installShareStartBitrate,
+    readUplinkHintKbps, nextUplinkHint, recordUplinkSample, __resetUplinkHintThrottleForTests, UPLINK_HINT_KEY, UPLINK_HINT_TTL_MS,
     SHARE_START_CAP_KBPS, type PublisherTransportLike, type StartBitrateParticipant,
 } from './shareStartBitrate';
 
@@ -278,5 +279,104 @@ describe('livekit-client facts', () => {
         const j = lp.indexOf('await this.engine.negotiate();', i);
         expect(i).toBeGreaterThan(0);
         expect(j).toBeGreaterThan(i);
+    });
+});
+
+describe('uplink hint (start at what this connection carried last time)', () => {
+    it('a fast link starts a 20 Mbps share near its ceiling instead of at half', () => {
+        // 2026-12-12: 50 Mbps uplink, 1440p90 H.265 ceiling 20.2 Mbps: 10.1 Mbps blind start -> 17.2 Mbps with the hint.
+        expect(shareStartKbps(20_240_000, 8_565_000, null)).toBe(10_120);
+        expect(shareStartKbps(20_240_000, 8_565_000, 50_000)).toBe(17_204);
+    });
+    it('a slow or unknown hint changes nothing (never below the blind start)', () => {
+        expect(shareStartKbps(20_240_000, null, 4_000)).toBe(10_120);
+        expect(shareStartKbps(20_240_000, null, null)).toBe(10_120);
+        expect(shareStartKbps(20_240_000, null, NaN)).toBe(10_120);
+        expect(shareStartKbps(20_240_000, null, -5)).toBe(10_120);
+    });
+    it('still never lowers an estimate already at the target', () => {
+        expect(shareStartKbps(20_240_000, 20_000_000, 50_000)).toBeNull();
+    });
+    it('a hint can raise a small ceiling only up to 85 % of it', () => {
+        expect(shareStartKbps(2_500_000, null, 100_000)).toBe(2_125);
+    });
+    it('reads a stored hint only while fresh', () => {
+        const now = 1_000_000_000_000;
+        const store = (v: string | null) => (k: string) => (k === UPLINK_HINT_KEY ? v : null);
+        expect(readUplinkHintKbps(store(JSON.stringify({ kbps: 40_000, at: now - 1000 })), now)).toBe(40_000);
+        expect(readUplinkHintKbps(store(JSON.stringify({ kbps: 40_000, at: now - UPLINK_HINT_TTL_MS - 1 })), now)).toBeNull();
+        expect(readUplinkHintKbps(store('not json'), now)).toBeNull();
+        expect(readUplinkHintKbps(store(JSON.stringify({ kbps: -1, at: now })), now)).toBeNull();
+        expect(readUplinkHintKbps(store(null), now)).toBeNull();
+    });
+    it('keeps the larger of the new reading and the faded old one', () => {
+        expect(JSON.parse(nextUplinkHint(null, 30_000, 5)!)).toEqual({ kbps: 30_000, at: 5 });
+        expect(JSON.parse(nextUplinkHint(40_000, 1_000, 5)!).kbps).toBe(38_000); // a dead-capture reading barely moves it
+        expect(JSON.parse(nextUplinkHint(10_000, 50_000, 5)!).kbps).toBe(50_000);
+        expect(nextUplinkHint(40_000, NaN, 5)).toBeNull();
+        expect(nextUplinkHint(40_000, 0, 5)).toBeNull();
+    });
+    it('writes at most every 30 s', () => {
+        __resetUplinkHintThrottleForTests();
+        const writes: string[] = [];
+        const read = () => null;
+        const write = (_k: string, v: string) => { writes.push(v); };
+        recordUplinkSample(read, write, 50_000, 100_000);
+        recordUplinkSample(read, write, 60_000, 110_000);
+        recordUplinkSample(read, write, 60_000, 131_000);
+        expect(writes.length).toBe(2);
+    });
+});
+
+describe('delay-dip floor (x-google-min-bitrate)', () => {
+    it('no floor without a remembered link, or when the remembered link is small', () => {
+        expect(shareMinKbps(23_000_000, null)).toBeNull();
+        expect(shareMinKbps(23_000_000, 0)).toBeNull();
+        expect(shareMinKbps(23_000_000, 4_000)).toBeNull(); // 30 % of 4 Mbps = 1.2 Mbps, below the 1.5 Mbps floor minimum
+    });
+    it('a clean 41 Mbps link under a 23 Mbps ceiling gets 30 % of the ceiling', () => {
+        expect(shareMinKbps(23_000_000, 41_000)).toBe(6900);
+    });
+    it('the floor never exceeds 30 % of what the link carried', () => {
+        expect(shareMinKbps(23_000_000, 25_000)).toBe(6900);
+        expect(shareMinKbps(23_000_000, 20_000)).toBe(6000);
+    });
+    it('tiny ceilings give no floor', () => {
+        expect(shareMinKbps(3_000_000, 50_000)).toBeNull();
+    });
+    it('adds the floor next to (or instead of) the start bitrate', () => {
+        const both = withVideoStartBitrate(ANSWER, '8', 8000, 2200);
+        expect(both.result).toBe('applied');
+        expect(both.sdp).toContain('x-google-start-bitrate=8000;x-google-min-bitrate=2200');
+        const onlyMin = withVideoStartBitrate(ANSWER, '8', null, 2200);
+        expect(onlyMin.result).toBe('applied');
+        expect(onlyMin.sdp).toContain('x-google-min-bitrate=2200');
+        expect(onlyMin.sdp).not.toContain('x-google-start-bitrate');
+        expect(withVideoStartBitrate(ANSWER, '8', null, null).result).toBe('present');
+    });
+});
+
+describe('rearmShareFloor (mid-share collapse, report 5bb01fe7)', () => {
+    it('asks for a fresh offer and puts start bitrate + floor on the next answer, from what the link recently carried', async () => {
+        const f = fakes(8_600_000);
+        const negotiate = vi.fn();
+        f.transport.negotiate = negotiate;
+        installShareStartBitrate(f.participant, () => 23_000_000, () => {});
+        f.emit(f.shareSender, 'screen_share');
+        await f.transport.setRemoteDescription(answer(), 1);              // the share's own start answer
+        expect(rearmShareFloor(f.participant, f.shareSender, 23_000_000, 57_000)).toBe(true);
+        expect(negotiate).toHaveBeenCalledTimes(1);
+        await f.transport.setRemoteDescription(answer(), 2);
+        expect(f.applied[1]).toContain('x-google-start-bitrate=19550');   // 0.85 x ceiling (0.6 x 57 Mbps is higher)
+        expect(f.applied[1]).toContain('x-google-min-bitrate=6900');      // 0.3 x ceiling
+        await f.transport.setRemoteDescription(answer(), 3);
+        expect(f.applied[2]).toBe(ANSWER);                                // once
+    });
+    it('does nothing where the start munge was never installed or LiveKit cannot renegotiate', () => {
+        const f = fakes();
+        expect(rearmShareFloor(f.participant, f.shareSender, 23_000_000, 57_000)).toBe(false);
+        installShareStartBitrate(f.participant, () => 23_000_000, () => {});
+        f.emit(f.shareSender, 'screen_share');
+        expect(rearmShareFloor(f.participant, f.shareSender, 23_000_000, 57_000)).toBe(false); // no negotiate()
     });
 });

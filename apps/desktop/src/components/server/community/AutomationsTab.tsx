@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { Zap, ShieldAlert, Plus } from 'lucide-react';
-import { fromApiDoc, isAutomationV2, storedForm, type AnyAutomationDoc, type AutomationDoc, type AutomationDocV2 } from '@cipherline/shared';
+import { Permissions, hasPermission, automationTriggers, fromApiDoc, isAppTriggerKind, isAutomationV2, storedForm, type AnyAutomationDoc, type AutomationDoc, type AutomationDocV2 } from '@cipherline/shared';
 import { ClButton, ClConfirm, ClSegment } from '../../cl';
 import { useToast } from '../../../contexts/ToastContext';
 import { apiUrl } from '../../../utils/apiPath';
@@ -10,7 +10,7 @@ import { KitNote, PageHeader } from '../kit/ModKit';
 import { HelpButton } from '../safety/parts';
 import { useRolesAndChannels, type ServerRef } from './communityParts';
 import {
-    VIEW_ONLY_NOTE, canManageAutomationsClient, canViewAutomationsClient, createBody, grantableRoles, mapAutomationError, setEnabledBody, setModeBody, simulateBody, statusOf, tryBody,
+    VIEW_ONLY_NOTE, canManageAutomationsClient, canViewAutomationsClient, codeWords, createBody, mapAutomationError, setEnabledBody, setModeBody, simulateBody, statusOf, tryBody,
     type AutomationListView, type AutomationRowView, type SimulateResult, type TryInput,
 } from './automationsModel';
 import { duplicateDoc, newDoc, problemsFromError } from './automationBuilderModel';
@@ -18,15 +18,15 @@ import type { Recipe } from './automationRecipes';
 import { AutomationBuilder } from './automationBuilder/AutomationBuilder';
 import { RecipeGallery } from './automationBuilder/RecipeGallery';
 import { RunLog } from './automationBuilder/RunLog';
+import { CreateRoleDialog } from './automationBuilder/CreateRoleDialog';
+import { createServerRole } from '../roles/createRole';
 import { YoursList, type RowActions } from './automationBuilder/YoursList';
-import type { BuilderCtx, SaveResult } from './automationBuilder/types';
+import type { SaveResult } from './automationBuilder/types';
+import { useBuilderCtx } from './automationBuilder/useBuilderCtx';
 import { MessagesPanel } from './messages/MessagesPanel';
 import { hasCardDraft } from './messages/cardHandoff';
 import { useUnsavedGuardAction } from '../../../hooks/useUnsavedChangesGuard';
 import { NewScheduledDialog } from './messages/NewScheduledDialog';
-import { formatInZone, deviceZone, scheduledChoiceLabel, toItems } from './scheduleModel';
-import { defaultSourceStore, listScheduled, parseSource, sourceKey, type SourceStore } from '../../../utils/scheduledMessages';
-import { loadServerTemplate, saveServerTemplate } from '../../../utils/serverTemplatesIo';
 import '../../../styles/mod-kit.css';
 import '../../../styles/mod-community.css';
 import '../../../styles/mod-automations-builder.css';
@@ -39,6 +39,8 @@ export interface AutomationsTabProps {
     myPermissions: bigint;
     /** Opens the audit log (settings history lives there). No link without it. */
     onOpenAudit?: () => void;
+    /** May create roles (owner, administrator or MANAGE_ROLES): the role pickers then offer "+ Create a role…". Defaults to reading `myPermissions`. */
+    canManageRoles?: boolean;
     /** Shows the "raw document" fold in the builder. A developer aid: the page never sets it, tests do. */
     showRawDocument?: boolean;
 }
@@ -73,7 +75,7 @@ const StateBox: React.FC<{ icon: React.ReactNode; title: string; body?: string; 
  * Run log is the tab that shows what ran. Enforcement is the API's (roles, hierarchy, caps); this page only shows its answers in words.
  * Contract: docs/plans/mod-automations-api.md section 3.
  */
-export const AutomationsTab: React.FC<AutomationsTabProps> = ({ server, token, userId, myPermissions, onOpenAudit, showRawDocument }) => {
+export const AutomationsTab: React.FC<AutomationsTabProps> = ({ server, token, userId, myPermissions, canManageRoles, onOpenAudit, showRawDocument }) => {
     const toast = useToast();
     const serverId = server.server_id;
     const canManage = canManageAutomationsClient(myPermissions);
@@ -82,38 +84,31 @@ export const AutomationsTab: React.FC<AutomationsTabProps> = ({ server, token, u
     const [serverCanEdit, setServerCanEdit] = useState<boolean | null>(null);
     const readOnly = !canManage || serverCanEdit === false;
     const headers = useMemo(() => ({ Authorization: `Bearer ${token}` }), [token]);
-    const { roles, channels, names, error: lookupError, reload: reloadLookup } = useRolesAndChannels(serverId, token, canView);
+    const lookup = useRolesAndChannels(serverId, token, canView);
+    const { roles, channels, error: lookupError, reload: reloadLookup } = lookup;
     // "Write a new one" from the builder's scheduled-message step: the card builder in a dialog; resolves with the new message id.
     const [newSched, setNewSched] = useState<{ resolve: (id: string | null) => void } | null>(null);
-    const ctx: BuilderCtx = useMemo(() => {
-        const all = roles ?? [];
-        const chName = (id: string) => { const c = (channels ?? []).find(x => x.channel_id === id); return c ? `#${c.name}` : i18n.t('a deleted channel'); };
-        return {
-            serverName: server.name, names, grantable: grantableRoles(all), anyRole: all.filter(r => !r.is_everyone).sort((a, b) => b.position - a.position), allRoles: all, channels: channels ?? [],
-            templates: { save: (kind, text) => saveServerTemplate(serverId, kind, text), load: (id, kind) => loadServerTemplate(serverId, id, kind) },
-            scheduled: token ? {
-                list: async () => {
-                    const once = toItems(await listScheduled(serverId, token)).filter(i => i.kind === 'once' && !i.released && !i.failed);
-                    // The title is the card's own name, kept on the device that wrote it (the server never reads message text).
-                    let st: SourceStore | null = null;
-                    try { st = await defaultSourceStore(); } catch { st = null; }
-                    return once.map(i => {
-                        let card: { title?: string; body?: string } | null = null;
-                        if (st && userId) { try { card = parseSource(st.get(sourceKey(userId, i.id)))?.card ?? null; } catch { card = null; } }
-                        return { id: i.id, label: scheduledChoiceLabel(card, chName(i.channel_id), i.next ? formatInZone(i.next, deviceZone()) : 'no time set') };
-                    });
-                },
-                create: () => new Promise<string | null>(resolve => setNewSched({ resolve })),
-            } : undefined,
-            // "Try it on a member": the member list, read only when that panel opens.
-            members: token ? {
-                list: async () => {
-                    const r = await axios.get<Array<{ user_id: string; username?: string | null; nickname?: string | null }>>(apiUrl`/servers/${serverId}/members`, { headers: { Authorization: `Bearer ${token}` } });
-                    return (Array.isArray(r.data) ? r.data : []).map(m => ({ user_id: m.user_id, label: m.nickname || m.username || i18n.t('A member') }));
-                },
-            } : undefined,
-        };
-    }, [roles, channels, names, serverId, server.name, token, userId]);
+    const createScheduled = useCallback(() => new Promise<string | null>(resolve => setNewSched({ resolve })), []);
+    // The server's apps are read only when a row starts from one, to name it.
+    const [fromApps, setFromApps] = useState(false);
+    // "+ Create a role…" in a role picker: the same request as Server Settings > Roles, then the roles are re-read so the new one is pickable.
+    const mayCreateRoles = (canManageRoles ?? (hasPermission(myPermissions, Permissions.ADMINISTRATOR) || hasPermission(myPermissions, Permissions.MANAGE_ROLES))) && !!token;
+    const [newRole, setNewRole] = useState<{ resolve: (id: string | null) => void } | null>(null);
+    const closeNewRole = (id: string | null) => { newRole?.resolve(id); setNewRole(null); };
+    const createRole = async (name: string): Promise<string | null> => {
+        if (!token) return i18n.t('Failed to create role');
+        try {
+            const created = await createServerRole(serverId, token, name);
+            await reloadLookup();
+            closeNewRole(created?.role_id ?? null);
+            return null;
+        } catch (e) {
+            return mapAutomationError(e, i18n.t('Failed to create role')).message;
+        }
+    };
+    const onCreateRole = useMemo(() => mayCreateRoles ? () => new Promise<string | null>(resolve => setNewRole({ resolve })) : undefined, [mayCreateRoles]);
+    const ctx = useBuilderCtx({ server, token, userId, lookup, needsApps: fromApps, onNewScheduled: createScheduled, onCreateRole, readLadder: canManage });
+    const { names } = ctx;
     const closeNewSched = (id: string | null) => { newSched?.resolve(id); setNewSched(null); };
 
     // "Post the rules as a card" (Rules & filters) lands straight in Messages with the card builder open.
@@ -149,6 +144,7 @@ export const AutomationsTab: React.FC<AutomationsTabProps> = ({ server, token, u
             // A v2 document comes back with a v1 view added for older clients; strip it so what is edited is exactly what was stored.
             const list = (Array.isArray(r.data?.automations) ? r.data.automations : []).map(row => ({ ...row, automation: fromApiDoc(row.automation) }));
             setRows(list);
+            setFromApps(list.some(row => automationTriggers(row.automation).some(t => isAppTriggerKind(t.kind))));
             setServerCanEdit(typeof r.data?.can_edit === 'boolean' ? r.data.can_edit : null);
             setUsed(r.data?.used && r.data?.limits ? { total: r.data.used.total, limit: r.data.limits.automations } : null);
             setPhase('ready');
@@ -197,8 +193,11 @@ export const AutomationsTab: React.FC<AutomationsTabProps> = ({ server, token, u
     const saveDoc = useCallback(async (doc: AutomationDocV2, row: AutomationRowView | null): Promise<SaveResult> => {
         const body: AnyAutomationDoc = row && isAutomationV2(row.automation) ? doc : storedForm(doc);
         try {
-            if (row) await axios.put(apiUrl`/servers/${serverId}/automations/${row.id}`, { automation: body, expected_version: row.version }, { headers });
-            else await axios.post(apiUrl`/servers/${serverId}/automations`, createBody(body), { headers });
+            const res = row
+                ? await axios.put<{ warnings?: string[] }>(apiUrl`/servers/${serverId}/automations/${row.id}`, { automation: body, expected_version: row.version }, { headers })
+                : await axios.post<{ warnings?: string[] }>(apiUrl`/servers/${serverId}/automations`, createBody(body), { headers });
+            // Saved, but something will stop it doing part of its job (email not switched on, a server name mail cannot carry).
+            for (const code of res?.data?.warnings ?? []) { const words = code === 'APP_EMAIL_OFF' || code === 'EMAIL_SERVER_NAME' ? codeWords(code) : null; if (words) toast.push({ kind: 'info', message: words }); }
             toast.push({ kind: 'success', message: row ? i18n.t('Saved {docName}.', { docName: doc.name }) : (doc.mode === 'test' ? i18n.t('Added {docName}. It is in Test only, so it changes nothing yet.', { docName: doc.name }) : i18n.t('Added {docName}.', { docName: doc.name })) });
             await loadList(true);
             setEditing(null); setTab('yours');
@@ -332,6 +331,7 @@ export const AutomationsTab: React.FC<AutomationsTabProps> = ({ server, token, u
                 <RunLog key={presetAutomation ?? 'all'} serverId={serverId} token={token} rows={rows} presetAutomation={presetAutomation} refreshKey={runsKey} onOpenAudit={onOpenAudit} />
             )}
 
+            <CreateRoleDialog open={newRole !== null} onCreate={createRole} onClose={() => closeNewRole(null)} existing={ctx.grantable} onUseExisting={id => closeNewRole(id)} />
             {newSched && <NewScheduledDialog server={server} token={token} userId={userId} channels={channels ?? []} onClose={closeNewSched} />}
 
             <ClConfirm

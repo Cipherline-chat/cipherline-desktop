@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { MonitorX } from 'lucide-react';
 import { ClButton } from '../cl';
 import { useEscape } from '../../hooks/useEscape';
-import { dismissGpuRestartPrompt, useGpuRestartPrompt } from '../../utils/gpuRecovery';
+import { acceptNativeOffer, dismissGpuRestartPrompt, useGpuRestartPrompt } from '../../utils/gpuRecovery';
 import './reportProblem.css';
 import * as i18n from '../../i18n';
 
@@ -61,7 +61,8 @@ export const GpuRestartPrompt: React.FC<{
                 <div className="rp-prompt-head">
                     <div className="rp-tile rp-tile--flash" style={{ width: 38, height: 38, borderRadius: 12 }} aria-hidden><MonitorX size={18} /></div>
                     <div style={{ minWidth: 0 }}>
-                        <h3 id="gpu-restart-title">{i18n.t('Video stopped after a graphics driver reset')}</h3>
+                        <h3 id="gpu-restart-title">{prompt.reason === 'encoder' ? i18n.t('Screen sharing lost the graphics card’s encoder') : i18n.t('Video stopped after a graphics driver reset')}</h3>
+                        {prompt.reason === 'encoder' && <p>{i18n.t('A graphics driver reset left your share on the CPU, which is slow next to a game.')}</p>}
                         <p id="gpu-restart-desc">
                             {(canRelaunch ? (rejoin && canRelaunch ? i18n.t('Restart Cipherline to fix it. You’ll be able to rejoin this call right after.') : i18n.t('Restart Cipherline to fix it.')) : (rejoin && canRelaunch ? i18n.t('Quit and reopen Cipherline to fix it. You’ll be able to rejoin this call right after.') : i18n.t('Quit and reopen Cipherline to fix it.')))}
                         </p>
@@ -69,6 +70,9 @@ export const GpuRestartPrompt: React.FC<{
                 </div>
                 <div className="rp-prompt-actions">
                     <ClButton variant="ghost" onClick={dismissGpuRestartPrompt} disabled={busy}>{i18n.t('Not now')}</ClButton>
+                    {prompt.nativeOffer && (
+                        <ClButton onClick={() => { acceptNativeOffer(); }} disabled={busy}>{i18n.t('Use the graphics card now')}</ClButton>
+                    )}
                     {canRelaunch && (
                         <div ref={primaryRef} style={{ display: 'contents' }}>
                             <ClButton onClick={() => { void restart(); }} disabled={busy}>

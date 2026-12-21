@@ -1,5 +1,5 @@
 /**
- * The cancel-confirmation line for owned servers over the free 25 MB
+ * The cancel-confirmation line for owned servers over the free 100 MB
  * (desktop BillingTab). Renders nothing when none are — the count comes from
  * useOwnedServersOverFreeStorage, which only runs while the confirmation is open.
  */

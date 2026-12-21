@@ -71,9 +71,14 @@
 .ccr-badge{padding:1px 7px;border-radius:999px;font-size:11px;font-weight:800;line-height:1.5;white-space:nowrap;color:var(--cl-muted);background:rgb(var(--cl-border-rgb) / .45)}
 .ccr-badge[data-b="red"]{color:var(--cl-flash-text, var(--cl-flash));background:rgb(var(--cl-flash-rgb) / .16)}
 .ccr-badge[data-b="decide"]{color:var(--cl-glow-text, var(--cl-glow));background:rgb(var(--cl-glow-rgb) / .16)}
-.ccr-drop-right{flex:none;padding-right:12px}
+.ccr-drop-right{flex:none;display:flex;align-items:center;align-self:stretch;padding-right:12px}
+/* a tick beside a title: its wrapper is a flex row, so the box sits on the row's centre line, not on the text baseline (owner 2026-12-12) */
+.ccr-drop-right > span{display:flex;align-items:center}
 .ccr-drop-body{padding:2px 12px 12px 34px;display:flex;flex-direction:column;gap:10px;min-width:0}
-.ccr-tick-label{display:inline-flex;align-items:center;gap:6px;margin-left:8px;min-width:0}
+.ccr-tick-label{display:inline-flex;align-items:center;gap:6px;margin-left:8px;min-width:0;line-height:18px}
+/* a long label that wraps: the box lines up with its FIRST line, not the middle of the block */
+.ccr-item-line .clc,.ccr-del-line .clc{align-items:flex-start;text-align:left}
+.ccr-item-line .clc .ccr-tick-label,.ccr-del-line .clc .ccr-tick-label{padding-top:2px}
 .ccr-tick-label--sm{font-size:12px;font-weight:800;color:var(--cl-muted)}
 
 /* ── rows ── */

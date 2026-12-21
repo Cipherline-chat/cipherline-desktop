@@ -1,0 +1,12 @@
+base|window:ShareRigGame|20000|
+nv_open_fail|window:ShareRigGame|20000|--fault nvenc:open_fail!
+nv_stall_once|window:ShareRigGame|20000|--fault nvenc:stall@4
+nv_stall_always|window:ShareRigGame|20000|--fault nvenc:stall@3!
+mf_never_started|window:ShareRigGame|20000|--fault nvenc:open_fail!,mf:zero_frames@0!
+hw_off|window:ShareRigGame|20000|--fault hw:off
+sim_amd|window:ShareRigGame|20000|--fault adapter:amd
+sim_intel|window:ShareRigGame|20000|--fault adapter:intel
+sim_nogpu|window:ShareRigGame|20000|--fault adapter:software
+device_lost|window:ShareRigGame|20000|--fault nvenc:device_lost@4
+display_change|window:ShareRigGame|20000|--fault nvenc:display_change@4
+real_amd|window:ShareRigGame|20000|--adapter-vendor 1002

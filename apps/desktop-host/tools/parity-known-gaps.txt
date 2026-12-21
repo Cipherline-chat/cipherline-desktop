@@ -1,0 +1,4 @@
+# Electron preload members that Next does not handle yet (reads as undefined).
+# `node tools/inventory.mjs --check` (CI) fails on any NEW gap; add a line here only for a deliberate, documented gap.
+# Empty since 2026-12-12: the last six (Discover deep link, key-link/invite copies) were ported.
+setNextMoveCohort           # Windows Electron -> Next move cohort setter: Electron-only by design (a Next user has already moved)

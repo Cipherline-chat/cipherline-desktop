@@ -1,10 +1,11 @@
 import React, { useEffect, useRef } from 'react';
-import { isMotionActive, onMotionChange } from '../../utils/idleMotion';
+import { isInputSettled, isMotionActive, isScrolling, onInputSettledChange, onMotionChange, onScrollingChange } from '../../utils/idleMotion';
 import { computeCanvasBackingSize } from '../../utils/canvasSizing';
 import { useTheme } from '../../theme/engine';
 import { ambientCount, ambientPaletteFor, drawMote } from '../../utils/ambientPalette';
 import { useAmbientActive } from '../../hooks/useAmbientMotion';
 import { createFramePacer } from '../../utils/framePacer';
+import { borrowSwayClock, swayFrame } from '../../utils/swayStepper';
 
 /**
  * The water column behind the Descent settings: one tall gradient that pans
@@ -32,6 +33,12 @@ const MOTE_COUNT = [26, 20, 12, 6];
 const MOTE_SPEED = [1, 0.8, 0.55, 0.35];
 /** Drawings per second (utils/framePacer.ts). */
 export const SEA_FPS = 30;
+/**
+ * Drawings per second once nobody has touched the app for INPUT_SETTLED_MS (6 s,
+ * utils/idleMotion.ts). Motion is scaled by elapsed time, so the drift speed is the
+ * same; each step is at most ~1.7 px instead of ~0.8. The first input restores SEA_FPS.
+ */
+export const SEA_SETTLED_FPS = 15;
 
 export const SeaBackdrop: React.FC<SeaBackdropProps> = ({ zone }) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -141,7 +148,10 @@ export const SeaBackdrop: React.FC<SeaBackdropProps> = ({ zone }) => {
         // Motion is scaled by ELAPSED time below rather than assumed per
         // frame, so the drift speed on screen is unchanged — this is the same
         // ambience running at a fraction of the redraw cost, not a slower one.
-        const pacer = createFramePacer((_now, dt) => {
+        const draw = (now: number, dt: number) => {
+            // The footer mascot's sway steps inside these frames (utils/swayStepper.ts),
+            // so the page renders one frame for both, not two unaligned ones.
+            swayFrame(now);
             // Steps per 60Hz-frame-equivalent, so the visual speed is the same
             // whatever rate we actually end up drawing at (and a long stall
             // can't teleport the field).
@@ -159,7 +169,11 @@ export const SeaBackdrop: React.FC<SeaBackdropProps> = ({ zone }) => {
                 const x = m.x + Math.sin(m.p) * 14;
                 drawMote(cx, pal, x, m.y, m.r, m.a, m.warm);
             }
-        }, SEA_FPS);
+        };
+        // Two pacers over the same drawing: full rate while someone is using the
+        // app, half rate once input has settled. At most one runs.
+        const fast = createFramePacer(draw, SEA_FPS);
+        const slow = createFramePacer(draw, SEA_SETTLED_FPS);
 
         // Focus/visibility/on-screen gate. The CSS decorative loops stop when
         // the window is blurred or hidden (utils/idleMotion.ts); this canvas
@@ -173,13 +187,16 @@ export const SeaBackdrop: React.FC<SeaBackdropProps> = ({ zone }) => {
         let intersecting = true;
         let io: IntersectionObserver | undefined;
 
-        const start = () => pacer.start();
-        const stop = () => pacer.stop();
+        let releaseSway: (() => void) | null = null;
+        const stop = () => { fast.stop(); slow.stop(); releaseSway?.(); releaseSway = null; };
         const sync = () => {
             // isMotionActive: the shared gate, which also hears the main
             // process's minimise / hide-to-tray (utils/idleMotion.ts).
-            if (isMotionActive() && intersecting) start();
-            else stop();
+            if (!(isMotionActive() && intersecting && !isScrolling())) { stop(); return; }
+            const [on, off] = isInputSettled() ? [slow, fast] : [fast, slow];
+            off.stop();
+            on.start();
+            releaseSway ??= borrowSwayClock();
         };
 
         if (typeof IntersectionObserver !== 'undefined') {
@@ -194,11 +211,18 @@ export const SeaBackdrop: React.FC<SeaBackdropProps> = ({ zone }) => {
         window.addEventListener('blur', sync);
         document.addEventListener('visibilitychange', sync);
         const offMotion = onMotionChange(sync);
+        // A scroll in flight stops the mote drawing (it shares the main thread
+        // with the scroll); it resumes 160 ms after the last scroll event.
+        const offScrolling = onScrollingChange(sync);
+        // Nobody touching the app for a few seconds: draw at SEA_SETTLED_FPS.
+        const offSettled = onInputSettledChange(sync);
         sync();
 
         return () => {
             stop();
             offMotion();
+            offScrolling();
+            offSettled();
             window.removeEventListener('focus', sync);
             window.removeEventListener('blur', sync);
             document.removeEventListener('visibilitychange', sync);

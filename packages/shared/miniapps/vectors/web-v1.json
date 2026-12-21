@@ -1,0 +1,775 @@
+{
+ "_doc": "Web slot rules (contract 9.7). Run by packages/shared, apps/api, apps/desktop/electron (vitest/jest), apps/desktop-host and the phones' core (cargo test). Change all or none.",
+ "hosts_ok": [
+  "club.org",
+  "www.harbor.net",
+  "xn--bcher-kva.de",
+  "a.b.c.example.com",
+  "t.co"
+ ],
+ "hosts_bad": [
+  "",
+  "org",
+  "CLUB.org",
+  "club.org.",
+  "10.0.0.1",
+  "[::1]",
+  "127.1",
+  "0x7f.1",
+  "localhost",
+  "printer.local",
+  "nas.lan",
+  "router.home.arpa",
+  "api.cipherline.chat",
+  "cipherline.app",
+  "club.org:8443",
+  "https://club.org",
+  "club..org",
+  "-a.org",
+  "a_b.org",
+  "*.club.org",
+  "club.org/x",
+  "user@club.org",
+  "bücher.de",
+  "intranet.corp"
+ ],
+ "sites": [
+  {
+   "host": "club.org",
+   "subdomains": false
+  },
+  {
+   "host": "www.harbor.net",
+   "subdomains": true
+  },
+  {
+   "host": "news.site.co.uk",
+   "subdomains": false
+  }
+ ],
+ "site_for": [
+  [
+   "club.org",
+   "club.org"
+  ],
+  [
+   "www.club.org",
+   "club.org"
+  ],
+  [
+   "shop.club.org",
+   null
+  ],
+  [
+   "evilclub.org",
+   null
+  ],
+  [
+   "club.org.evil.com",
+   null
+  ],
+  [
+   "harbor.net",
+   "www.harbor.net"
+  ],
+  [
+   "a.b.harbor.net",
+   "www.harbor.net"
+  ],
+  [
+   "notharbor.net",
+   null
+  ],
+  [
+   "news.site.co.uk",
+   "news.site.co.uk"
+  ],
+  [
+   "site.co.uk",
+   null
+  ],
+  [
+   "co.uk",
+   null
+  ]
+ ],
+ "account": [
+  [
+   "https://club.org/login",
+   "signin"
+  ],
+  [
+   "https://club.org/Login.php",
+   "signin"
+  ],
+  [
+   "https://club.org/en/sign-in/",
+   "signin"
+  ],
+  [
+   "https://club.org/wp-login.php?x=1",
+   "signin"
+  ],
+  [
+   "https://club.org/%6cogin",
+   "signin"
+  ],
+  [
+   "https://club.org/#/login",
+   "signin"
+  ],
+  [
+   "https://club.org/#!/account/edit",
+   "signin"
+  ],
+  [
+   "https://club.org/#login-help",
+   null
+  ],
+  [
+   "https://club.org/blog/login-tips",
+   null
+  ],
+  [
+   "https://accounts.google.com/",
+   "signin"
+  ],
+  [
+   "https://tenant.okta.com/x",
+   "signin"
+  ],
+  [
+   "https://login.club.org/",
+   "signin"
+  ],
+  [
+   "https://club.org/checkout?x=1",
+   "payment"
+  ],
+  [
+   "https://www.paypal.com/donate",
+   "payment"
+  ],
+  [
+   "https://pay.club.org/",
+   "payment"
+  ],
+  [
+   "https://club.org/payments-explained",
+   null
+  ],
+  [
+   "https://club.org/",
+   null
+  ],
+  [
+   "https://club.org/calendar/2026",
+   null
+  ],
+  [
+   "https://club.org/login;jsessionid=1",
+   "signin"
+  ]
+ ],
+ "nav": [
+  {
+   "url": "https://club.org/a",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": true,
+   "host": "club.org"
+  },
+  {
+   "url": "https://www.club.org/a",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": true,
+   "host": "club.org"
+  },
+  {
+   "url": "http://club.org/a",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": false,
+   "why": "not_listed"
+  },
+  {
+   "url": "https://club.org:8443/",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": false,
+   "why": "not_listed"
+  },
+  {
+   "url": "https://club.org:443/x",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": true,
+   "host": "club.org"
+  },
+  {
+   "url": "https://user:pw@club.org/",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": false,
+   "why": "not_listed"
+  },
+  {
+   "url": "https://club.org./",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": false,
+   "why": "not_listed"
+  },
+  {
+   "url": "https://CLUB.org/",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": true,
+   "host": "club.org"
+  },
+  {
+   "url": "https://club.org@evil.com/",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": false,
+   "why": "not_listed"
+  },
+  {
+   "url": "https://club.org\\@evil.com/",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": true,
+   "host": "club.org"
+  },
+  {
+   "url": "https://harbor.net/",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": false,
+   "why": "not_listed"
+  },
+  {
+   "url": "https://harbor.net/",
+   "links": "listed",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": true,
+   "host": "www.harbor.net"
+  },
+  {
+   "url": "https://deep.harbor.net/",
+   "links": "listed",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": true,
+   "host": "www.harbor.net"
+  },
+  {
+   "url": "https://evil.com/",
+   "links": "listed",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": false,
+   "why": "not_listed"
+  },
+  {
+   "url": "https://accounts.google.com/o",
+   "links": "listed",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": false,
+   "why": "signin"
+  },
+  {
+   "url": "https://club.org/login",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": false,
+   "why": "signin"
+  },
+  {
+   "url": "https://club.org/checkout",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": false,
+   "why": "payment"
+  },
+  {
+   "url": "javascript:alert(1)",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": false,
+   "why": "not_listed"
+  },
+  {
+   "url": "data:text/html,x",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": false,
+   "why": "not_listed"
+  },
+  {
+   "url": "blob:https://club.org/123",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": false,
+   "why": "not_listed"
+  },
+  {
+   "url": "file:///etc/passwd",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": false,
+   "why": "not_listed"
+  },
+  {
+   "url": "about:blank",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": false,
+   "why": "not_listed"
+  },
+  {
+   "url": "mailto:a@club.org",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": false,
+   "why": "not_listed"
+  },
+  {
+   "url": "clapp://abc/",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": false,
+   "why": "not_listed"
+  },
+  {
+   "url": "ws://club.org/",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": false,
+   "why": "not_listed"
+  },
+  {
+   "url": "chrome://gpu",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": false,
+   "why": "not_listed"
+  },
+  {
+   "url": "view-source:https://club.org/",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": false,
+   "why": "not_listed"
+  },
+  {
+   "url": "",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": false,
+   "why": "not_listed"
+  },
+  {
+   "url": "https://127.0.0.1/",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": false,
+   "why": "not_listed"
+  },
+  {
+   "url": "https://2130706433/",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": false,
+   "why": "not_listed"
+  },
+  {
+   "url": "https://[::ffff:127.0.0.1]/",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": false,
+   "why": "not_listed"
+  },
+  {
+   "url": "https://localhost/",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": false,
+   "why": "not_listed"
+  },
+  {
+   "url": "https://club.org/cal/x",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": true,
+   "within": "/cal",
+   "host": "club.org"
+  },
+  {
+   "url": "https://club.org/cal",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": true,
+   "within": "/cal/",
+   "host": "club.org"
+  },
+  {
+   "url": "https://club.org/calendar",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": false,
+   "within": "/cal",
+   "why": "not_listed"
+  },
+  {
+   "url": "https://club.org/cal/../admin",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": false,
+   "within": "/cal",
+   "why": "not_listed"
+  },
+  {
+   "url": "https://club.org/cal/%2e%2e/admin",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": false,
+   "within": "/cal",
+   "why": "not_listed"
+  },
+  {
+   "url": "https://harbor.net/x",
+   "links": "listed",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": true,
+   "within": "/cal",
+   "host": "www.harbor.net"
+  },
+  {
+   "url": "https://club.org/?a=1#x",
+   "links": "page",
+   "start": "https://club.org/?a=1",
+   "kind": "link",
+   "ok": true,
+   "host": "club.org"
+  },
+  {
+   "url": "https://club.org/b",
+   "links": "page",
+   "start": "https://club.org/",
+   "kind": "link",
+   "ok": false,
+   "why": "not_listed"
+  },
+  {
+   "url": "https://club.org/b",
+   "links": "page",
+   "start": "https://club.org/",
+   "kind": "open",
+   "ok": true,
+   "host": "club.org"
+  },
+  {
+   "url": "https://www.club.org/b",
+   "links": "page",
+   "start": "https://club.org/",
+   "kind": "open",
+   "ok": true,
+   "host": "club.org"
+  },
+  {
+   "url": "https://evil.com/",
+   "links": "listed",
+   "start": "https://club.org/",
+   "kind": "open",
+   "ok": false,
+   "why": "not_listed"
+  },
+  {
+   "url": "https://harbor.net/",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "open",
+   "ok": false,
+   "why": "not_listed"
+  },
+  {
+   "url": "about:blank",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "frame",
+   "ok": true,
+   "host": ""
+  },
+  {
+   "url": "about:srcdoc",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "frame",
+   "ok": true,
+   "host": ""
+  },
+  {
+   "url": "https://deep.harbor.net/w",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "frame",
+   "ok": true,
+   "host": "www.harbor.net"
+  },
+  {
+   "url": "https://ads.example.com/",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "frame",
+   "ok": false,
+   "why": "not_listed"
+  },
+  {
+   "url": "data:text/html,x",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "frame",
+   "ok": false,
+   "why": "not_listed"
+  },
+  {
+   "url": "blob:https://club.org/1",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "frame",
+   "ok": false,
+   "why": "not_listed"
+  },
+  {
+   "url": "https://club.org/login",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "frame",
+   "ok": false,
+   "why": "signin"
+  },
+  {
+   "url": "https://checkout.stripe.com/x",
+   "links": "site",
+   "start": "https://club.org/",
+   "kind": "frame",
+   "ok": false,
+   "why": "payment"
+  },
+  {
+   "url": "https://club.org/",
+   "links": "site",
+   "start": "https://evil.com/",
+   "kind": "link",
+   "ok": false,
+   "why": "not_listed"
+  },
+  {
+   "url": "https://club.org/",
+   "links": "site",
+   "start": "http://club.org/",
+   "kind": "link",
+   "ok": false,
+   "why": "not_listed"
+  }
+ ],
+ "strict": [
+  [
+   "www.google.com",
+   "forcesafesearch.google.com"
+  ],
+  [
+   "www.google.de",
+   "forcesafesearch.google.com"
+  ],
+  [
+   "www.google.co.uk",
+   "forcesafesearch.google.com"
+  ],
+  [
+   "www.google.com.au",
+   "forcesafesearch.google.com"
+  ],
+  [
+   "maps.google.com",
+   "maps.google.com"
+  ],
+  [
+   "www.google.com.evil.com",
+   "www.google.com.evil.com"
+  ],
+  [
+   "google.cat",
+   "forcesafesearch.google.com"
+  ],
+  [
+   "google.com",
+   "forcesafesearch.google.com"
+  ],
+  [
+   "youtube.com",
+   "restrict.youtube.com"
+  ],
+  [
+   "www.youtube-nocookie.com",
+   "restrict.youtube.com"
+  ],
+  [
+   "th.bing.com",
+   "th.bing.com"
+  ],
+  [
+   "WWW.Bing.com",
+   "strict.bing.com"
+  ],
+  [
+   "m.youtube.com",
+   "restrict.youtube.com"
+  ],
+  [
+   "www.bing.com",
+   "strict.bing.com"
+  ],
+  [
+   "duckduckgo.com",
+   "safe.duckduckgo.com"
+  ],
+  [
+   "club.org",
+   "club.org"
+  ]
+ ],
+ "shows_others": [
+  [
+   "https://www.google.com/amp/s/evil.com/x",
+   true
+  ],
+  [
+   "https://google.de/AMP/s/evil.com",
+   true
+  ],
+  [
+   "https://www.google.com/search?q=amp",
+   false
+  ],
+  [
+   "https://docs.google.com/viewer?url=https://evil.com/a.pdf",
+   true
+  ],
+  [
+   "https://docs.google.com/gview?url=x",
+   true
+  ],
+  [
+   "https://docs.google.com/document/d/1/pub",
+   false
+  ],
+  [
+   "https://club.org/amp/s/x",
+   false
+  ]
+ ],
+ "presented": [
+  {
+   "url": "https://club.org/a?b=1",
+   "link": true,
+   "press_ms": 200,
+   "typed": false,
+   "out": "https://club.org/a?b=1"
+  },
+  {
+   "url": "https://club.org/?q=my+secret",
+   "link": false,
+   "press_ms": 200,
+   "typed": false,
+   "out": null
+  },
+  {
+   "url": "https://club.org/search/my+secret",
+   "link": true,
+   "press_ms": 200,
+   "typed": true,
+   "out": null
+  },
+  {
+   "url": "https://club.org/a",
+   "link": true,
+   "press_ms": null,
+   "typed": false,
+   "out": null
+  },
+  {
+   "url": "https://club.org/a",
+   "link": true,
+   "press_ms": 1001,
+   "typed": false,
+   "out": null
+  },
+  {
+   "url": "https://evil.com/",
+   "link": true,
+   "press_ms": 5,
+   "typed": false,
+   "out": null
+  },
+  {
+   "url": "https://club.org/login",
+   "link": true,
+   "press_ms": 5,
+   "typed": false,
+   "out": null
+  },
+  {
+   "url": "https://club.org/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "link": true,
+   "press_ms": 5,
+   "typed": false,
+   "out": null
+  },
+  {
+   "url": "https://deep.harbor.net/x",
+   "link": true,
+   "press_ms": 0,
+   "typed": false,
+   "out": "https://deep.harbor.net/x"
+  }
+ ]
+}

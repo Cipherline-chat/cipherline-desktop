@@ -178,6 +178,8 @@ export function noticeAppealStillApplies(n: ModNotice, all: readonly ModNotice[]
     if (!n.appealable || (n.kind !== 'ban' && n.kind !== 'timeout')) return false;
     if (n.expiresAt !== null && n.expiresAt <= now) return false;
     if (n.kind === 'ban' && all.some(o => o.serverId === n.serverId && (o.kind === 'unban' || o.kind === 'appeal_ok') && o.createdAt >= n.createdAt)) return false;
+    // An accepted appeal lifted this case: a timeout row kept offering "Appeal…" (and its old end time) after the decision.
+    if (n.caseNumber !== null && all.some(o => o.serverId === n.serverId && o.kind === 'appeal_ok' && o.caseNumber === n.caseNumber && o.createdAt >= n.createdAt)) return false;
     return true;
 }
 

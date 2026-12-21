@@ -15,7 +15,7 @@ import { getGroupRowPosition, getGroupRowRoundingClass, type GroupRowPosition } 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import axios from 'axios';
-import { Minus, Volume2, MoreVertical, ChevronDown, ChevronRight, User, MessageSquare, PhoneCall, UserMinus, UserPlus, Ban, Flag, Link as LinkIcon, LogOut, Radio, Edit3, Folder, Plus, Pencil, Trash2, Crown, Shield, VolumeX, Gavel, Clock, History, Lock, Pin, X, Search, MicOff, VideoOff, MonitorOff, HeadphoneOff, PencilOff, PenLine, PhoneOff, Music } from 'lucide-react';
+import { Minus, Volume2, MoreVertical, ChevronDown, ChevronRight, User, MessageSquare, PhoneCall, UserMinus, UserPlus, Ban, Flag, Link as LinkIcon, LogOut, Radio, Edit3, Folder, Plus, Pencil, Trash2, Crown, Shield, VolumeX, Lock, Pin, X, Search, MicOff, VideoOff, MonitorOff, HeadphoneOff, PencilOff, PenLine, PhoneOff, Music } from 'lucide-react';
 import {
     annotationStore, ownedGrantTracks, selectCanGrantAnnotation, selectGrantTarget, isScreenShareTrack,
 } from '../../utils/annotationStore';
@@ -50,6 +50,12 @@ import { HoverPlayRow } from './HoverPlayRow';
 import { StatusIcon } from '../StatusPicker';
 import { GameControllerIcon } from '../GameControllerIcon';
 import { StatusLine } from '../StatusLine';
+// ── Bot status line + bio (contract 9.5.f): bots in the member list get the BOT tag, their status line and their card ──
+import { useServerBots } from '../apps/useApps';
+import { AppAvatar, AppTag, BotStatusLine } from '../apps/AppIdentity';
+import { appIconSource } from '../apps/useAppImage';
+import { AppProfilePopover } from '../apps/AppProfilePopover';
+import type { ServerBot } from '../../utils/apps/serverBots';
 import { STATUS_CONFIG, type UserStatus, type FriendStatusEntry } from '../../hooks/useUserStatus';
 import { resolvePresence } from '../../utils/presenceState';
 import { useContextMenu } from '../../hooks/useContextMenu';
@@ -64,7 +70,7 @@ import { CategoryFormDialog } from './CategoryFormDialog';
 import { CategoryDeleteDialog } from './CategoryDeleteDialog';
 import { categoryDeleteConfirm, categoryContents, expectedCounts, type CategoryContents } from './categoryDelete';
 import { CategoryHeading } from './CategoryHeading';
-import { categoryDividerLook, CATEGORY_HEADER_ACTIONS_CLASS } from './categoryHeadingStyle';
+import { categoryDividerLook, CATEGORY_HEADER_ACTIONS_CLASS, CATEGORY_LABEL_CLASS, CATEGORY_LABEL_STYLE } from './categoryHeadingStyle';
 import { ChannelSettingsDialog, type ChannelOptimism } from './ChannelSettingsDialog';
 import { ConfirmDialog, type ConfirmOptions } from '../primitives/ConfirmDialog';
 import { RenameCallDialog, NicknameDialog } from './ServerTextPromptDialogs';
@@ -121,6 +127,7 @@ import { MemberGroupSection } from './MemberGroupSection';
 import { canStartCallsIn, isJoinOnlyIn } from '../../utils/startCallsGate';
 import { endsWhenNotice } from '../../utils/endCallOnLeave';
 import { requestMoment } from '../../utils/moments';
+import { buildModerationMenuItems } from './moderate/moderationMenu';
 import { listMoveDestinations } from '../../utils/callMoveDestinations';
 import { noteGuestMove } from '../../utils/guestCallKey';
 import { PresenceRoster } from '../call/presenceMotion';
@@ -376,6 +383,8 @@ interface Props {
     onRenameHuddleCall?: (callId: string, name: string) => void | Promise<unknown>;
     /** Called when the user clicks a search hit — jumps to that message in ChatPane. */
     onJumpToMessage?: (messageId: string) => void;
+    /** Search bar's "Search older messages": pull the next older page into the channel. */
+    onSearchOlder?: () => Promise<'loaded' | 'none'>;
     /** Called after any category/channel mutation so Dashboard can reload. */
     onChannelsChanged?: () => void;
     /** Every divider of this server (text list AND Calls panel); this panel draws the `calls` ones. */
@@ -432,7 +441,22 @@ interface Props {
     pinnedSearchQuery?: string;
     /** Called whenever the user types in the pinned-search input. */
     onPinnedSearchChange?: (q: string) => void;
+    /**
+     * Which part of the panel this instance draws (collapsible panel, owner
+     * 2026-12-12). Calls now live at the bottom of the channel list, like the
+     * phone apps: `ServerCallsSection` renders this component with 'calls'
+     * there, and the right-hand panel renders it with 'members' (search,
+     * pinned messages, members). 'all' is the old combined panel.
+     *
+     * One component rather than two because the Calls rows and the member
+     * list share their menus, moderation actions and dialogs (a participant's
+     * right-click IS the member menu plus the call actions); splitting the
+     * state would mean keeping two copies of it in step.
+     */
+    section?: 'all' | 'calls' | 'members';
 }
+
+export type ServerContextPanelProps = Props;
 
 export const ServerContextPanel: React.FC<Props> = ({
     server,
@@ -467,6 +491,7 @@ export const ServerContextPanel: React.FC<Props> = ({
     onLeaveHuddleCall,
     onRenameHuddleCall,
     onJumpToMessage,
+    onSearchOlder,
     callCooldownSecs = 0,
     categories = [],
     onChannelsChanged,
@@ -483,7 +508,10 @@ export const ServerContextPanel: React.FC<Props> = ({
     onClosePinnedPanel,
     pinnedSearchQuery = '',
     onPinnedSearchChange,
+    section = 'all',
 }) => {
+    const showCallsPart = section !== 'members';
+    const showMembersPart = section !== 'calls';
     // The roster lives in utils/serverRosterCache (stale-while-revalidate, LRU
     // over servers), not in this component: a server switch or a roster event
     // used to throw it away and put the whole list behind a spinner. Reading it
@@ -571,6 +599,9 @@ export const ServerContextPanel: React.FC<Props> = ({
     // viewer set, so it never paints all N members and then shrinks to two.
     const listLoading = loading || memberFilter.kind === 'loading';
     const [voiceCollapsed, setVoiceCollapsed] = useState(false);
+    /** The whole Calls block in the channel list (section 'calls'); collapsed
+     *  still shows the channel you are in, like the phone apps. */
+    const [callsBlockCollapsed, setCallsBlockCollapsed] = useState(false);
     /** Per-huddle expand state for the active-calls list under each button.
      *  Auto-expands when there are calls; user can manually collapse. */
     const [huddleExpanded, setHuddleExpanded] = useState<Record<string, boolean>>({});
@@ -684,18 +715,6 @@ export const ServerContextPanel: React.FC<Props> = ({
         hasPermission(myPermissions, Permissions.MANAGE_CHANNELS) ||
         hasPermission(myPermissions, Permissions.ADMINISTRATOR)
     );
-    const canKick = !!userId && (
-        hasPermission(myPermissions, Permissions.KICK_MEMBERS) ||
-        hasPermission(myPermissions, Permissions.ADMINISTRATOR)
-    );
-    const canBan = !!userId && (
-        hasPermission(myPermissions, Permissions.BAN_MEMBERS) ||
-        hasPermission(myPermissions, Permissions.ADMINISTRATOR)
-    );
-    const canTimeout = !!userId && (
-        hasPermission(myPermissions, Permissions.MUTE_MEMBERS) ||
-        hasPermission(myPermissions, Permissions.ADMINISTRATOR)
-    );
     const canChangeOwnNick = !!userId && (
         hasPermission(myPermissions, Permissions.CHANGE_NICKNAME) ||
         hasPermission(myPermissions, Permissions.ADMINISTRATOR)
@@ -745,7 +764,10 @@ export const ServerContextPanel: React.FC<Props> = ({
     useServerVoiceModerationVersion(canServerMute ? server.server_id : null);
     useServerVoiceModerationFeed({
         serverId: server.server_id,
-        enabled: canServerMute && !!token,
+        // One poller per server view: the instance that draws the calls (always
+        // on screen in the server view). The store is shared, so the member
+        // menus in the right panel read the same entries.
+        enabled: canServerMute && !!token && showCallsPart,
         load: () => fetchServerVoiceModeration(axios, API_BASE, token!, server.server_id),
     });
 
@@ -1058,6 +1080,15 @@ export const ServerContextPanel: React.FC<Props> = ({
                     onSelect: () => { annotationStore.grantOnOwnedSurface(me, uid); },
                 });
             }
+            // Moderate: the same shared rows as the member list (empty without the permission, for yourself and for the owner).
+            items.push(...buildModerationMenuItems({
+                perms: myPermissions,
+                viewerUserId: userId,
+                ownerUserId: server.owner_user_id,
+                target: { userId: uid, displayName, avatarUrl: members.find(x => x.user_id === uid)?.avatar_url ?? null },
+                openAction: (action, t) => setMemberAction({ action, userId: t.userId, displayName: t.displayName, avatarUrl: t.avatarUrl ?? null }),
+                onOpenModHistory,
+            }));
             // Report — this menu (unlike buildMemberMenu) has no Block, since
             // it's the lightweight preview menu for someone in a call you are
             // NOT currently in (or whose member record hasn't loaded yet);
@@ -1079,7 +1110,7 @@ export const ServerContextPanel: React.FC<Props> = ({
             });
             return items;
         },
-        [canServerMute, userId, onOpenProfile, server.server_id, serverMuteCallParticipant, participantMetadata, onReport, buildMoveToSubmenu, buildDisconnectItems, toast],
+        [canServerMute, userId, onOpenProfile, server.server_id, server.owner_user_id, myPermissions, members, onOpenModHistory, setMemberAction, serverMuteCallParticipant, participantMetadata, onReport, buildMoveToSubmenu, buildDisconnectItems, toast],
     );
 
 
@@ -1462,6 +1493,9 @@ export const ServerContextPanel: React.FC<Props> = ({
             ? { status: myStatus as UserStatus, onMobile: false }
             : resolvePresence(friendStatuses[m.user_id] as FriendStatusEntry | undefined, m, presenceAuthoritative);
     const liveStatus = (m: ServerMember): UserStatus => livePresence(m).status;
+    // 9.5.f: which members are bots (server app list; empty / null while bots are off here).
+    const serverBots = useServerBots(server.server_id);
+    const [botCard, setBotCard] = useState<{ bot: ServerBot; anchor: HTMLElement } | null>(null);
     const liveOnMobile = (m: ServerMember): boolean => livePresence(m).onMobile;
 
     // Games are a desktop signal — none while only on a phone.
@@ -1482,6 +1516,16 @@ export const ServerContextPanel: React.FC<Props> = ({
 
     // Voice channels with participants
     const voiceChannels = useMemo(() => allChannels.filter(c => c.kind === 'voice'), [allChannels]);
+    // Calls block folded (channel list only): keep the channel you are in on
+    // screen, the Calls channel holding your call or the voice channel you
+    // are connected to, and nothing else.
+    const callsBlockFolded = section === 'calls' && callsBlockCollapsed;
+    const shownVoiceChannels = callsBlockFolded
+        ? voiceChannels.filter(vc => vc.channel_id === activeVoiceChannelId)
+        : voiceChannels;
+    const myCallsChannel = activeHuddleCallId
+        ? localHuddles.find(h => (huddleCalls[h.channel_id] ?? []).some(c => c.call_id === activeHuddleCallId)) ?? null
+        : null;
 
     // Huddle categories: use localHuddleCats (DnD-aware), preserve user order.
     const huddleCategories = useMemo(() => localHuddleCats, [localHuddleCats]);
@@ -1595,7 +1639,8 @@ export const ServerContextPanel: React.FC<Props> = ({
         const allOffline:   ServerMember[] = [];
 
         for (const m of listMembers) {
-            const isOffline = liveStatus(m) === 'offline';
+            // 9.5.f: a bot has no presence; it is listed with the members who are here, not under Offline.
+            const isOffline = liveStatus(m) === 'offline' && !serverBots?.has(m.user_id.toLowerCase());
             if (isOffline) { allOffline.push(m); continue; }
             const top = getTopHoistedRole(m.role_ids ?? [], serverRoles);
             if (top) {
@@ -1623,7 +1668,7 @@ export const ServerContextPanel: React.FC<Props> = ({
 
         return { roleGroups, onlineNoRole, allOffline };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [listMembers, serverRoles, friendStatuses, myStatus, presenceAuthoritative]);
+    }, [listMembers, serverRoles, friendStatuses, myStatus, presenceAuthoritative, serverBots]);
 
     const { roleGroups, onlineNoRole, allOffline } = memberGroups;
 
@@ -1662,7 +1707,6 @@ export const ServerContextPanel: React.FC<Props> = ({
         const isSelf = m.user_id === userId;
         const isFriend = !!globalFriends?.accepted.some(f => f.user_id === m.user_id);
         const isIgnored = ignoredUsers.has(m.user_id);
-        const isOwner = m.user_id === server.owner_user_id;
 
         // Role ids as every surface shows them: an in-flight toggle from the
         // shared role picker wins over the roster row.
@@ -1778,36 +1822,15 @@ export const ServerContextPanel: React.FC<Props> = ({
                     },
                 },
             ] : []),
-            // ── Moderate: one section, one dialog (Warn / Time out / Kick / Ban), then history ──
-            ...((canKick || canBan || canTimeout) && !isSelf && !isOwner ? [
-                { divider: true as const },
-                { custom: <div className="mk-menu-label" role="presentation">{i18n.t('Moderate')}</div> },
-                // Warn is always offered to MUTE_MEMBERS holders (the dialog explains if the server has no cases table yet).
-                ...(canTimeout ? [{
-                    icon: <Flag />, label: i18n.t('Warn…'),
-                    onSelect: () => setMemberAction({ action: 'warn', userId: m.user_id, displayName, avatarUrl: m.avatar_url ?? null }),
-                }] : []),
-                ...(canTimeout ? [{
-                    icon: <Clock />, label: i18n.t('Time out…'),
-                    onSelect: () => setMemberAction({ action: 'timeout', userId: m.user_id, displayName, avatarUrl: m.avatar_url ?? null }),
-                }] : []),
-                ...(canKick ? [{
-                    icon: <Gavel />,
-                    label: i18n.t('Kick {displayName}…', { displayName }),
-                    danger: true,
-                    onSelect: () => setMemberAction({ action: 'kick', userId: m.user_id, displayName, avatarUrl: m.avatar_url ?? null }),
-                }] : []),
-                ...(canBan ? [{
-                    icon: <Ban />,
-                    label: i18n.t('Ban {displayName}…', { displayName }),
-                    danger: true,
-                    onSelect: () => setMemberAction({ action: 'ban', userId: m.user_id, displayName, avatarUrl: m.avatar_url ?? null }),
-                }] : []),
-                ...(onOpenModHistory ? [{
-                    icon: <History />, label: i18n.t('Mod history'),
-                    onSelect: () => onOpenModHistory(m.user_id),
-                }] : []),
-            ] : []),
+            // ── Moderate: one shared builder (moderationMenu.tsx), same rows as the chat and profile menus ──
+            ...buildModerationMenuItems({
+                perms: myPermissions,
+                viewerUserId: userId,
+                ownerUserId: server.owner_user_id,
+                target: { userId: m.user_id, displayName, avatarUrl: m.avatar_url ?? null },
+                openAction: (action, t) => setMemberAction({ action, userId: t.userId, displayName: t.displayName, avatarUrl: t.avatarUrl ?? null }),
+                onOpenModHistory,
+            }),
         ];
         // "Move to ▸" — only materialises when they're actually in a call and
         // we hold MANAGE_CALL_MEMBERS, so it stays absent from the ordinary member
@@ -1829,6 +1852,8 @@ export const ServerContextPanel: React.FC<Props> = ({
     const renderMemberTile = (m: ServerMember, groupPos: GroupRowPosition | null = null) => {
         const isMe = m.user_id === userId;
         const isOwner = m.user_id === server.owner_user_id;
+        // 9.5.f: a bot has no presence; it shows the BOT tag and its developer-set status line instead.
+        const bot = serverBots?.get(m.user_id.toLowerCase()) ?? null;
         const status = liveStatus(m);
         const onMobile = liveOnMobile(m);
         const game = liveGame(m);
@@ -1859,6 +1884,7 @@ export const ServerContextPanel: React.FC<Props> = ({
                 className={`flex items-center gap-2.5 px-2 py-1.5 hover:bg-white/[0.04] [--status-backing:var(--cl-abyss)] hover:[--status-backing:color-mix(in_srgb,var(--cl-abyss),rgb(var(--cl-bright-rgb))_4%)] transition-colors relative group cursor-pointer ${groupClasses}`}
                 onClick={(e) => {
                     if ((e.target as HTMLElement).closest('button')) return;
+                    if (bot) { setBotCard({ bot, anchor: e.currentTarget as HTMLElement }); return; }
                     onOpenProfile(m.user_id, { x: e.clientX, y: e.clientY }, {
                         roleIds: m.role_ids ?? [],
                         roles: serverRoles.filter(r => !r.is_everyone),
@@ -1873,8 +1899,11 @@ export const ServerContextPanel: React.FC<Props> = ({
             >
                 {(playing) => (<>
                 {/* Avatar + status dot — dim entire block when offline */}
-                <div className={`relative w-8 h-8 shrink-0 transition-opacity ${status === 'offline' ? 'opacity-35' : ''}`}>
+                <div className={`relative w-8 h-8 shrink-0 transition-opacity ${status === 'offline' && !bot ? 'opacity-35' : ''}`}>
                     <div className="w-full h-full rounded-full overflow-hidden">
+                        {bot ? (
+                            <AppAvatar id={bot.appId} name={bot.name} size={32} image={bot.icon} source={bot.icon ? appIconSource(bot.appId) : null} />
+                        ) : (
                         <EncryptedAvatar
                             attachmentId={m.avatar_url}
                             userId={m.user_id}
@@ -1884,8 +1913,9 @@ export const ServerContextPanel: React.FC<Props> = ({
                             bypassFriendGate
                             playing={playing}
                         />
+                        )}
                     </div>
-                    {showController ? (
+                    {bot ? null : showController ? (
                         /* Controller badge — no ring needed, icon reads on its own */
                         <span className="absolute -bottom-1 -right-1 flex items-center justify-center">
                             <GameControllerIcon
@@ -1904,7 +1934,7 @@ export const ServerContextPanel: React.FC<Props> = ({
                 {/* Name + activity */}
                 <div className="flex-1 min-w-0">
                     {/* div (not p) so overflow:hidden doesn't clip the Crown tooltip */}
-                    <div className={`flex items-center gap-1.5 font-semibold leading-tight min-w-0 ${showController ? 'text-[13px]' : 'text-[14px]'}`} style={{ color: status === 'offline' ? 'rgb(var(--cl-bright-rgb) / var(--cl-offline-name-alpha, 0.30))' : (readableNameColor(memberRoleColors[m.user_id]) ?? 'rgb(var(--cl-bright-rgb) / 0.88)') }}>
+                    <div className={`flex items-center gap-1.5 font-semibold leading-tight min-w-0 ${showController ? 'text-[13px]' : 'text-[14px]'}`} style={{ color: status === 'offline' && !bot ? 'rgb(var(--cl-bright-rgb) / var(--cl-offline-name-alpha, 0.30))' : (readableNameColor(memberRoleColors[m.user_id]) ?? 'rgb(var(--cl-bright-rgb) / 0.88)') }}>
                         {(() => {
                             // Gradient on the NAME only (offline rows stay the dimmed solid).
                             const decor = memberRoleDecor[m.user_id];
@@ -1919,7 +1949,7 @@ export const ServerContextPanel: React.FC<Props> = ({
                                             icon={decor.icon}
                                             token={token}
                                             size={showController ? 14 : 16}
-                                            className={status === 'offline' ? 'opacity-40' : undefined}
+                                            className={status === 'offline' && !bot ? 'opacity-40' : undefined}
                                         />
                                     )}
                                 </>
@@ -1933,8 +1963,9 @@ export const ServerContextPanel: React.FC<Props> = ({
                             </span>
                         )}
                         {isMe && <span className="text-[10px] text-cl-faint font-normal shrink-0">{i18n.t('(you)')}</span>}
+                        {bot && <span className="shrink-0 inline-flex"><AppTag kind="app" verified={bot.verified} /></span>}
                     </div>
-                    {status !== 'offline' && (
+                    {bot ? <BotStatusLine status={bot.status} className="app-member-status" /> : status !== 'offline' && (
                         <StatusLine
                             entry={isMe
                                 ? { status, custom_status_text: myCustom?.text ?? null, custom_status_emoji: myCustom?.emoji ?? null, custom_status_expires_at: myCustom?.expiresAt ?? null, current_game: game }
@@ -2269,6 +2300,8 @@ export const ServerContextPanel: React.FC<Props> = ({
                                             const displayName = m?.nickname || m?.username || 'Unknown User';
                                             const isMe = uid === userId;
                                             const roleColor = memberRoleColors[uid] ?? null;
+                                            const callSecondary = memberRoleDecor[uid]?.secondary;
+                                            const callNs = callSecondary ? roleNameStyle(roleColor, callSecondary, 'rgb(var(--cl-bright-rgb) / 0.8)') : null;
                                             return (
                                                 <DraggableParticipant
                                                     key={uid}
@@ -2346,8 +2379,8 @@ export const ServerContextPanel: React.FC<Props> = ({
                                                         )}
                                                     </SpeakingRing>
                                                     <span
-                                                        className="flex-1 text-[13px] truncate"
-                                                        style={{ color: readableNameColor(roleColor) ?? 'rgb(var(--cl-bright-rgb) / 0.8)' }}
+                                                        className={`flex-1 text-[13px] truncate ${callNs?.className ?? ''}`}
+                                                        style={callNs ? callNs.style : { color: readableNameColor(roleColor) ?? 'rgb(var(--cl-bright-rgb) / 0.8)' }}
                                                     >
                                                         {(isMe ? i18n.t('{displayName} (you)', { displayName }) : i18n.t('{displayName}', { displayName }))}
                                                     </span>
@@ -2431,15 +2464,16 @@ export const ServerContextPanel: React.FC<Props> = ({
             {/* Search bar — always first so it stays above the pinned panel
                 regardless of call state or panel visibility. Text-channel mode
                 only; voice/huddle channels have no message history to search. */}
-            {showSearch && (
+            {showMembersPart && showSearch && (
                 /* 8px gutter on ALL FOUR sides — same rhythm as the DM panel, whose
                    search row is `px-2 py-2`, so the field lands in the same place in
                    both panels. This was `pt-3 pb-2`: 12px above against 8px below,
                    which sat the field 4px low and read as "the server search isn't
                    centred like the DM one". The horizontal half already matched; only
                    the vertical had drifted. Keep both axes symmetric. */
-                <div className="px-2 py-2">
-                    {showPinnedPanel ? (
+                <div className="px-2 py-2 flex items-center gap-1.5">
+                    <div className="flex-1 min-w-0">
+                    {!showSearch ? null : showPinnedPanel ? (
                         <div className="relative">
                             {/* Kit search field — `.srch` owns icon slot + input padding
                                 (a Tailwind pl-9 on raw ClInput loses to the kit `.inp` rule). */}
@@ -2475,8 +2509,10 @@ export const ServerContextPanel: React.FC<Props> = ({
                                     : m;
                             })}
                             onJumpToMessage={(id) => onJumpToMessage?.(id)}
+                            onSearchOlder={onSearchOlder}
                         />
                     )}
+                    </div>
                 </div>
             )}
 
@@ -2484,7 +2520,7 @@ export const ServerContextPanel: React.FC<Props> = ({
                 AnimatePresence drives the open/close height animation so the
                 content below smoothly makes room rather than snapping. */}
             <AnimatePresence>
-            {showPinnedPanel && (
+            {showMembersPart && showPinnedPanel && (
                 <motion.div
                     key="pinned-panel"
                     initial={{ height: 0, opacity: 0 }}
@@ -2517,8 +2553,16 @@ export const ServerContextPanel: React.FC<Props> = ({
                 Always rendered so call video, voice/huddle rows, and the member list
                 remain visible regardless of pinned panel state. */}
             <div
-                className={`px-2 pb-3 space-y-4 ${showSearch ? 'pt-1' : 'pt-3'}`}
+                className={section === 'calls'
+                    // Inside the channel list, which has its own px-2 gutter.
+                    ? 'pt-4 pb-2'
+                    : `px-2 pb-3 space-y-4 ${showSearch ? 'pt-1' : 'pt-3'}`}
+                data-testid={section === 'calls' ? 'server-calls-block' : undefined}
                 onContextMenu={(e) => {
+                    if (!showCallsPart) return;
+                    // Inside the channel list: never also open the list's own
+                    // "Create Channel" menu behind this one.
+                    e.stopPropagation();
                     if (!canManage) return;
                     // Huddles must always live under a category — create from the
                     // category's + button or right-click menu. Blank-space only
@@ -2536,6 +2580,31 @@ export const ServerContextPanel: React.FC<Props> = ({
                 }}
             >
 
+                {showCallsPart && (<div className={section === 'calls' ? 'space-y-3' : 'space-y-4'}>
+                {/* ── The Calls block header (channel list only) — the phone's one
+                    "Calls" block closing the list. Collapsed, it still shows the
+                    channel you are in (ServersView.swift callsCollapsed). ── */}
+                {section === 'calls' && (
+                    <div
+                        role="button"
+                        tabIndex={0}
+                        aria-expanded={!callsBlockCollapsed}
+                        aria-label={i18n.t('Calls, category')}
+                        data-testid="server-calls-header"
+                        className="group flex items-center gap-2 w-full px-2 py-px min-h-[18px] rounded cursor-pointer select-none transition-colors outline-none hover:bg-cl-raise/40 focus-visible:ring-1 focus-visible:ring-cl-lume/60"
+                        onClick={() => setCallsBlockCollapsed(v => !v)}
+                        onKeyDown={(e) => {
+                            if (e.target !== e.currentTarget) return;
+                            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setCallsBlockCollapsed(v => !v); }
+                        }}
+                    >
+                        <span className="shrink-0 text-cl-faint group-hover:text-cl-text transition-colors w-4 h-4 flex items-center justify-center">
+                            {callsBlockCollapsed ? <ChevronRight size={16} /> : <ChevronDown size={16} />}
+                        </span>
+                        <Volume2 size={13} className="shrink-0 text-cl-muted group-hover:text-cl-text transition-colors" />
+                        <span className={CATEGORY_LABEL_CLASS} style={CATEGORY_LABEL_STYLE}>{i18n.t('Calls')}</span>
+                    </div>
+                )}
                 {/* ── Huddles (Phase M) — DnD-sortable categories + huddles ─ */}
                 <DndContext
                     sensors={huddleSensors}
@@ -2543,6 +2612,10 @@ export const ServerContextPanel: React.FC<Props> = ({
                     onDragOver={onHuddleDragOver}
                     onDragEnd={onHuddleDragEnd}
                 >
+                    {callsBlockFolded ? (
+                        // Folded Calls block: only the Calls channel holding your call.
+                        myCallsChannel ? <div className="space-y-1.5">{renderHuddle(myCallsChannel)}</div> : null
+                    ) : (<>
                     <SortableContext
                         items={huddleCategories.map(c => `hcat:${c.category_id}`)}
                         strategy={verticalListSortingStrategy}
@@ -2739,6 +2812,7 @@ export const ServerContextPanel: React.FC<Props> = ({
                             overHere={huddleOverId === CALLS_TOP_END_ID}
                         />
                     )}
+                    </>)}
 
                     <DragOverlay dropAnimation={null}>
                         {huddleActiveId?.startsWith('hd:') && (() => {
@@ -2767,6 +2841,8 @@ export const ServerContextPanel: React.FC<Props> = ({
                         })()}
                         {movingParticipant && (() => {
                             const m = memberMap.get(movingParticipant.userId);
+                            const moveSecondary = memberRoleDecor[movingParticipant.userId]?.secondary;
+                            const moveNs = moveSecondary ? roleNameStyle(memberRoleColors[movingParticipant.userId], moveSecondary, 'var(--cl-text)') : null;
                             const name = m?.nickname || m?.username || 'Unknown User';
                             return (
                                 <div className="cl-move-chip">
@@ -2782,8 +2858,8 @@ export const ServerContextPanel: React.FC<Props> = ({
                                         />
                                     </div>
                                     <span
-                                        className="cl-move-chip-name"
-                                        style={{ color: readableNameColor(memberRoleColors[movingParticipant.userId]) ?? 'var(--cl-text)' }}
+                                        className={`cl-move-chip-name ${moveNs?.className ?? ''}`}
+                                        style={moveNs ? moveNs.style : { color: readableNameColor(memberRoleColors[movingParticipant.userId]) ?? 'var(--cl-text)' }}
                                     >
                                         {name}
                                     </span>
@@ -2794,7 +2870,7 @@ export const ServerContextPanel: React.FC<Props> = ({
                 </DndContext>
 
                 {/* ── Voice Channels ─────────────────────────────────────── */}
-                {voiceChannels.length > 0 && (
+                {shownVoiceChannels.length > 0 && (
                     <div>
                         <ClButton
                             variant="ghost"
@@ -2812,7 +2888,7 @@ export const ServerContextPanel: React.FC<Props> = ({
                                 {i18n.t('Voice Channels')}</h4>
                         </ClButton>
                         {!voiceCollapsed && <div className="space-y-1">
-                            {voiceChannels.map(vc => {
+                            {shownVoiceChannels.map(vc => {
                                 const participants = voiceParticipants[vc.channel_id] ?? [];
                                 const isActive = participants.length > 0;
                                 const isMine = activeVoiceChannelId === vc.channel_id;
@@ -2824,7 +2900,7 @@ export const ServerContextPanel: React.FC<Props> = ({
                                        the clip handles the top-left/top-right/bottom-left/
                                        bottom-right curves automatically regardless of how many
                                        participants are in the channel. */
-                                    <div key={vc.channel_id} className="rounded-xl overflow-hidden">
+                                    <div key={vc.channel_id} className="rounded-xl overflow-hidden" data-channel-id={vc.channel_id}>
                                         {/* Channel name row */}
                                         <div
                                             className={`flex items-center gap-2 px-2 py-1.5 transition-colors group
@@ -2963,7 +3039,10 @@ export const ServerContextPanel: React.FC<Props> = ({
                     </div>
                 )}
 
+                </div>)}
+
                 {/* ── Members ────────────────────────────────────────────── */}
+                {showMembersPart && (
                 <div className="space-y-3">
                     {listLoading ? (
                         <div className="flex justify-center py-6">
@@ -3038,6 +3117,7 @@ export const ServerContextPanel: React.FC<Props> = ({
                         </div>
                     )}
                 </div>
+                )}
             </div>
 
             {/* Rename-call dialog — kit modal, not the old native window.prompt. */}
@@ -3217,6 +3297,20 @@ export const ServerContextPanel: React.FC<Props> = ({
                     onOpenProfile={onOpenProfile}
                     serverId={server.server_id}
                     onServerMuteAction={serverMuteCallParticipant}
+                />
+            )}
+            {/* 9.5.f: a bot's card (status line, bio, report) from the member list. */}
+            {botCard && (
+                <AppProfilePopover
+                    appId={botCard.bot.appId}
+                    name={botCard.bot.name}
+                    verified={botCard.bot.verified}
+                    icon={botCard.bot.icon}
+                    status={botCard.bot.status}
+                    description={botCard.bot.bio}
+                    botUserId={botCard.bot.botUserId}
+                    anchor={botCard.anchor}
+                    onClose={() => setBotCard(null)}
                 />
             )}
         </div>

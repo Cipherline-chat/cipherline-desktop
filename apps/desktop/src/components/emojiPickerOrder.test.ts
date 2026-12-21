@@ -49,7 +49,9 @@ describe('EmojiPicker wiring', () => {
     const src = readFileSync(resolve(__dirname, './EmojiPicker.tsx'), 'utf8');
     it('passes the order to emoji-mart and keeps its original-category list current', () => {
         expect(src).toMatch(/categories=\{categoryOrder\}/);
-        expect(src).toMatch(/syncOriginalCategories\(built\.categories\)/);
+        // Every custom category of this open (server, My Emojis and the Other-servers group).
+        expect(src).toMatch(/const categories = \[\.\.\.built\.categories, \.\.\.others\.categories\]/);
+        expect(src).toMatch(/syncOriginalCategories\(categories\)/);
         expect(src).toMatch(/emptySectionHideCss\(emptyTabs\)/);
     });
 });

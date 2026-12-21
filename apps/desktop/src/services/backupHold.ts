@@ -57,7 +57,9 @@ export function holdFromUnreadable(keys: readonly string[], userId: string): Bac
     const dmBase = `cipherline_msgs_${userId}`;
     const chBase = `cipherline_channel_msgs_${userId}`;
 
-    for (const key of keys) {
+    for (const rawKey of keys) {
+        // A long thread is stored as `<thread>~k<N>` chunks + `~m`: the hold is the whole thread.
+        const key = rawKey.replace(/~(?:m|k\d+)$/, '');
         if (key === dmBase) { prefixes.add('dm:'); continue; }
         if (key === chBase) { prefixes.add('ch:'); continue; }
         if (key.startsWith(`${dmBase}_`)) { prefixes.add(`dm:${key.slice(dmBase.length + 1)}:`); continue; }

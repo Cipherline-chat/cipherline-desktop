@@ -1,4 +1,6 @@
+import { rememberInviteSecretFromUrl } from '../utils/inviteKeySecret';
 import { groupPredecessor } from '../utils/messageGrouping';
+import { useReadReceipts, useTypingUsers } from '../utils/liveEventStore';
 import secureLocalStore from '../utils/secureLocalStore';
 import { senderDisplayName } from '../utils/senderDisplayName';
 import { replyQuoteLine } from '../utils/replyQuoteLine';
@@ -61,7 +63,10 @@ import { formatClockShort } from '../utils/a11y/timeFormat';
 import { systemRowTime } from '../utils/systemRowTime';
 import { ClButton } from './ClButton';
 import { createPortal, flushSync } from 'react-dom';
-import { useMessagePagination, MESSAGE_PAGE_SIZE } from '../hooks/useMessagePagination';
+import { useMessagePagination, MESSAGE_PAGE_SIZE, TRIM_ABOVE_ROWS } from '../hooks/useMessagePagination';
+import { feedTrims, needsMoreBelow, shouldWarm, deferTrim, FEED_WARM_QUIET_MS } from '../utils/feedWindow';
+/** Chat search shows this many matches at a time (newest first at the bottom); "Show more" adds another page. */
+const SEARCH_PAGE = 50;
 import { HistoryGapRow } from './HistoryGapRow';
 import { ChannelKeyWait, ChannelKeyWaitBanner } from './ChannelKeyWait';
 import { keyMissingRuns, keyMissingRunLabel } from '../utils/channelKeyWait';
@@ -73,7 +78,7 @@ import { welcomeLineText } from '../utils/welcomeLines';
 import { MemberWelcomeRow } from './MemberWelcomeRow';
 import { systemRowDeleteMode, systemRowDeleteLabel, parseHiddenSystemRows, addHiddenSystemRow, hiddenSystemRowsKey } from '../utils/systemRowDelete';
 import { mousedownIsActivationClick, installWindowActivationTracking } from '../utils/windowActivationClick';
-import { isStaleEpochError } from '../utils/pendingSend';
+import { isStaleEpochError, unregisteredEpochRefusal } from '../utils/pendingSend';
 import { reportBeta } from '../utils/betaDiagnostics/reporter';
 import { sendFailureDetail } from '../utils/betaDiagnostics/sanitize';
 import { watchPendingSend, reportStaleEpochRefused } from '../utils/betaDiagnostics/detectors';
@@ -114,14 +119,16 @@ import { useChannelMutes } from '../contexts/ChannelMuteContext';
 import { buildMuteItems } from './server/muteMenu';
 import { useOpenProfile } from '../contexts/ProfileOpenContext';
 import { useRolePicker } from '../contexts/RolePickerContext';
+import { useModerationMenu } from '../contexts/ModerationMenuContext';
 import { rolesMenuItem } from './server/roles/rolesMenuItem';
 import { scheduleProfilePrefetch, fetchProfileForDisplay, ProfileUnavailableError } from '../utils/profileCache';
 import { classifyUserLookupFailure, userLookupRetryDelayMs } from '../utils/userLookupRetry';
 import { useToast } from '../contexts/ToastContext';
 import { useSubscription } from '../contexts/SubscriptionContext';
-import { generateAesGcmKey, encryptBlob, decryptBlob, exportKeyToBase64, importKeyFromBase64, generateCallKey } from '../utils/crypto';
-import { getEncryptedAttachment, putEncryptedAttachment, hasEncryptedAttachment, deleteEncryptedAttachment } from '../utils/attachmentCache';
+import { generateAesGcmKey, encryptBlob, exportKeyToBase64, generateCallKey } from '../utils/crypto';
+import { putEncryptedAttachment, hasEncryptedAttachment, deleteEncryptedAttachment } from '../utils/attachmentCache';
 import { downloadEncryptedAttachment, AttachmentDownloadError, describeDownloadError, isAttachmentGone } from '../utils/attachmentDownload';
+import { fetchAndDecryptAttachment, AttachmentOpenError, describeOpenError } from '../utils/attachmentOpen';
 import { getRemovedAttachmentIds, markAttachmentRemoved } from '../utils/removedAttachmentTracker';
 import { PrioritySemaphore } from '../utils/avatarWarmQueue';
 import { trackActivity } from '../utils/freezeLog';
@@ -132,7 +139,7 @@ import { Permissions, parseKlipyGifRef } from '@cipherline/shared';
 import { requestMoment, mentionMoment, selfReact } from '../utils/moments';
 import { noteAchievementMessage } from '../utils/achievements/tracker';
 import { mentionTokenMatcher, type MentionTokenMatch, extractMentionsFromText, parseMentionToken, mentionsToDisplayText, messageTextMentionsUser, messageTextMentionsRole, mentionTokenLabel } from '../utils/mentionTokens';
-import { displayTextOf, toPlainText, messageTextMatches } from '../utils/messagePreviewText';
+import { displayTextOf, toPlainText, messageTextMatches, clearSearchTextCache } from '../utils/messagePreviewText';
 import { isLongMessage, previewSnippet } from '../utils/longMessage';
 import { LongMessageBody } from './LongMessage';
 import { UNDECRYPTABLE_KIND, placeholderText } from '../utils/dmInbound';
@@ -164,6 +171,7 @@ import { UnverifiedDeviceBanner } from './UnverifiedDeviceBanner';
 import { encryptAndAddress } from '../utils/encryptAndAddress';
 import { guardDmRecipients, callKeyRecipients } from '../utils/newDeviceHold';
 import { frankForSend, frankingHeaders, hashFileForCommitment, type ReportedMessageRef } from '../utils/franking';
+import { notifyHintHeaders } from '../utils/notifyHint';
 import {
     classifySubmit, decideViewportAction, correctedScrollTop,
     shouldFollow, followAfterScroll, countsAsUnseen, appendedRows, newMessagesLabel, type LastRowMark,
@@ -213,13 +221,15 @@ import { ChannelInfoStrip } from './messageCard/ChannelInfoStrip';
 import { PinnedCardStub, usePinnedCard } from './messageCard/PinnedCardStub';
 import { ChannelRoleMenus } from './server/community/ChannelRoleMenus';
 import { GiftCardEmbed } from './billing/gifts/GiftCardEmbed';
+import { MiniappCardView } from '../miniapps/cards/MiniappCardView';
+import { AppLinkChip, AppLinkText } from '../miniapps/cards/AppLinkChip';
 import { SafetyNumberEmbed } from './SafetyNumberEmbed';
 import { settledSafetyCardIds } from '../utils/safetyNumberEmbed';
 import { shareOwnContactCode, type ShareOwnCodeOutcome } from '../utils/ownContactCode';
 import type { EmojiSuggestion } from './EmojiPicker';
 import { SuggestionMenu, type SuggestionMenuItem } from './composer/SuggestionMenu';
 import { nextSuggestionIndex, resolveCustomEmojiHint } from './composer/suggestionNav';
-import GifPicker from './GifPicker';
+import { GifPicker } from './lazyScreens';
 import StickerPicker, { type StickerPick } from './stickers/StickerPicker';
 import { StickerMessage } from './stickers/StickerMessage';
 import { addToMyStickersItem } from './stickers/stickerActions';
@@ -249,16 +259,27 @@ import {
     Play, FileText, Flag, HelpCircle, Copy, Download, Volume2,
     ArrowBigUp, Square, Palette, Mic,
 } from "lucide-react";
+import { PanelToggleButton, ChatHeaderSearch } from './server/ChatHeaderPanelControls';
 import '../styles/member-groups.css';
 import type { FriendStatusEntry } from '../hooks/useUserStatus';
 import { EncryptedAvatar } from './EncryptedAvatar';
 import { AuthorHoverAvatar } from './AuthorHoverAvatar';
 import { enterAuthorName, leaveAuthorName } from '../utils/authorNameHover';
-import { preloadAvatars } from '../hooks/useEncryptedAvatar';
+import { preloadAvatars, preloadAvatarsBackground } from '../hooks/useEncryptedAvatar';
 import { peekRoster, refreshRoster, type Roster } from '../utils/serverRosterCache';
 import { useMentionRoster } from '../hooks/useMentionRoster';
+import { AppMessageRow, AppChannelTail } from './apps/AppMessageRow';
+import { useCommandComposer } from './apps/CommandComposer';
+import type { AppTextNames } from './apps/AppText';
+import { channelTypeOfKind, publishPickerDirectory } from '../utils/apps/pickerDirectory';
+import { isAppRowContent, type AppRowContent } from '../utils/apps/appRowMessages';
+// ── bot reactions (claude/bot-parity-reactions, contract 9.5.b) ──
+import { botReactionsFor, botReactionsVersion, botReactorName, mergeBotReactions, subscribeBotReactions } from '../utils/apps/botReactions';
+import { appRow as appRowView, handOffReaction } from '../utils/apps/appsClient';
+import { ReactorsTooltip, type ReactorsTip } from './ReactorsTooltip';
 import { typingLabel } from '../utils/typingLabel';
 import { useServerRoster } from '../hooks/useServerRoster';
+import { memberFacts } from '../utils/rules/authorFacts';
 import { useChannelMemberFilter } from '../hooks/useChannelMemberFilter';
 import {
     rememberIdentities,
@@ -303,7 +324,7 @@ import { inviteCodeFromUrl, stripBareCardLinks } from '../utils/formatting/invit
 import { embedKindOf } from '../utils/formatting/embedKind';
 import { ThemeLinkEmbed } from './themeShare/ThemeLinkEmbed';
 import { fontField, fontStackFor, messageFontOf } from '../utils/formatting/messageFont';
-import { shortenLinkText, shortLinkAnchorProps, handleMessageCopy } from '../utils/formatting/linkDisplay';
+import { shortenLinkText, shortLinkAnchorProps, handleMessageCopy, appLinkInText } from '../utils/formatting/linkDisplay';
 import { MESSAGE_BODY_CLASS, MESSAGE_BODY_LINE_HEIGHT, messageSizeOf, sizeField, sizeScaleFor } from '../utils/formatting/messageSize';
 import { messageBodyFontSize, msgTextEm, msgTextPx } from '../utils/a11y/messageTextSize';
 import { MessageCard } from './messageCard/MessageCard';
@@ -461,8 +482,10 @@ function renderSegmentWithEmojis(segment: string, keyPrefix: string): React.Reac
 
 /** Render a message body string with clickable inline hyperlinks and sized emojis.
  *  @param onInviteClick  When provided, Cipherline invite URLs call this with the
- *                        extracted code instead of opening the system browser. */
-function renderTextWithLinks(text: string, onInviteClick?: (code: string) => void): React.ReactNode[] {
+ *                        extracted code instead of opening the system browser.
+ *  @param authToken      For an app link (contract §9.5): it reads `cipherline.chat/app/…` and a click opens
+ *                        the app like its chip's Open (miniapps/cards/AppLinkChip.tsx), never the browser. */
+function renderTextWithLinks(text: string, onInviteClick?: (code: string) => void, authToken?: string | null): React.ReactNode[] {
     const parts: React.ReactNode[] = [];
     let lastIndex = 0;
     const regex = new RegExp(URL_REGEX.source, 'g');
@@ -474,10 +497,16 @@ function renderTextWithLinks(text: string, onInviteClick?: (code: string) => voi
             parts.push(...renderSegmentWithEmojis(segment, `seg-${segIdx++}`));
         }
         const url = match[0];
+        if (appLinkInText(url)) {
+            parts.push(<AppLinkText key={`link-${match.index}`} url={url} token={authToken ?? null} />);
+            lastIndex = match.index + url.length;
+            continue;
+        }
         const inviteCode = onInviteClick ? inviteCodeFromUrl(url) : null;
         const handleClick = (e: React.MouseEvent | React.KeyboardEvent) => {
             e.stopPropagation();
             if (inviteCode && onInviteClick) {
+                rememberInviteSecretFromUrl(inviteCode, url);
                 onInviteClick(inviteCode);
             } else {
                 openUrl(url);
@@ -1131,7 +1160,7 @@ export function renderTextWithMentions(
             // `seg-<n>`), so spreading runs into one flat array repeated keys within a
             // long message (React warns, and a re-render can drop or duplicate
             // children). One keyed Fragment per run keeps every key unique.
-            else parts.push(<React.Fragment key={`run-${seg.from}`}>{renderTextWithLinks(text.slice(seg.from, seg.to), onInviteClick)}</React.Fragment>);
+            else parts.push(<React.Fragment key={`run-${seg.from}`}>{renderTextWithLinks(text.slice(seg.from, seg.to), onInviteClick, authToken)}</React.Fragment>);
         }
     };
 
@@ -1420,7 +1449,12 @@ interface ChatPaneProps {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt
     onMessageSent: (msg: any) => void;
     onAddToGroup?: () => void;
-    typingUsers: Set<string>;
+    /** Fixed set (harnesses). In the app pass `typingKey` instead so the indicator subscribes itself. */
+    typingUsers?: Set<string>;
+    /** Conversation/channel id whose typers the indicator shows (live store). */
+    typingKey?: string;
+    /** Conversation/channel id whose read receipts to show (live store). */
+    receiptsKey?: string;
     sendTypingEvent: (event: 'typing:start' | 'typing:stop', cid: string) => void;
     activeCall: { id: string, conversation_id?: string, livekit_url: string, livekit_token: string, e2ee_key_b64: string, videoByDefault?: boolean, mode?: 'p2p' | 'sfu', isInitiator?: boolean } | null;
     onCallChange: (callData: { id: string, conversation_id?: string, livekit_url: string, livekit_token: string, e2ee_key_b64: string, videoByDefault?: boolean, mode?: 'p2p' | 'sfu', isInitiator?: boolean } | null) => void;
@@ -1459,10 +1493,21 @@ interface ChatPaneProps {
     onServerUnsaveMessage?: (msgId: string) => void;
     pinnedSidebarExpanded: boolean;
     onTogglePinnedSidebar: () => void;
+    /** Server channels whose right panel can collapse (collapsible panel, owner
+     *  2026-12-12/13): the header's quiet collapse / expand toggle. Absent while
+     *  a call needs the panel. */
+    rightPanelToggle?: { open: boolean; onToggle: () => void };
+    /** The right panel is collapsed (strip or hidden), so its search bar is
+     *  gone: the header shows a Search button with a drop-down instead. */
+    headerSearch?: boolean;
     onOpenPinnedCallOverlay: () => void;
     pinnedSearchQuery: string;
     /** Dashboard provides this ref so it can call jumpToMessage from the call overlay. */
     jumpToMessageRef?: React.MutableRefObject<((id: string) => void) | null>;
+    /** Dashboard provides this ref so the channel search bars can pull older history into the loaded set. */
+    searchOlderRef?: React.MutableRefObject<(() => Promise<'loaded' | 'none'>) | null>;
+    /** Clears the "Search in chat" filter (a click on a filtered result leaves the filter and jumps to it). */
+    onClearChatSearch?: () => void;
     /** Opens the profile modal for the given user id. */
     onOpenProfile?: (userId: string) => void;
     /** Forwarded from useRealtime via Dashboard. When a peer changes their
@@ -1616,13 +1661,41 @@ const NOOP_TYPING: (event: 'typing:start' | 'typing:stop', cid: string) => void 
 /** A reply whose original is in the channel it was posted in (or not a reply at all): today's quote. */
 const SAME_CHANNEL_REPLY = { kind: 'same' } as const;
 
-const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, keyChangedSenders, senderWarnings = {}, onKeyChangeResolved, messages, messagesFetching = false, onMessageSent, onAddToGroup, typingUsers, sendTypingEvent: sendTypingEventProp, activeCall, onCallChange, getCallKey, onStartingCallChange, chatSearch = '', friendRemovedEvent, onCloseChatRequest, notifPref = 'all', onSetNotifMode, retention, friendStatuses, pinnedMsgIds, onPinMessage, onUnpinMessage, serverSavedIds = [], onServerSaveMessage, onServerUnsaveMessage, pinnedSidebarExpanded, onTogglePinnedSidebar, onOpenPinnedCallOverlay, pinnedSearchQuery, jumpToMessageRef, onOpenProfile, avatarUpdatedEvent, activeChannel = null, emojisChangedEvent, serverChannels, serverCategories, onNavigateToChannel, onChannelMessageSent, onPatchSentMessage, readThread, memberRoleColors, serverMemberNicknames, channelMessageRetention, channelAttachmentRetention, convType, servers = [], onInviteJoin, onInviteCodeClick, channelPermissions: channelPermissionsProp, channelKeyMissing = false, channelKeyCoolingOff = false, onChannelKeyMissing, onRetryChannelKeys, historyGaps = NO_HISTORY_GAPS, historyStart = false, onFillHistoryGap, onLoadMessageContext, pendingReply, onPendingReplyChange, crossReplies, pendingJump, onPendingJumpConsumed, readReceipts = {}, sendReadReceipt, showReadReceipts = true, myUserId = '', onReport }) => {
+const NO_RECEIPTS: Record<string, number> = Object.freeze({}) as Record<string, number>;
+const NO_TYPERS: ReadonlySet<string> = new Set<string>();
+
+/** "X is typing…" line. Subscribes to its own conversation's typers so a typing
+ *  change re-renders this line, not ChatPane or Dashboard (audit 2026-12-18 #4). */
+const TypingLine: React.FC<{
+    typingKey?: string;
+    fixed?: ReadonlySet<string>;
+    userIdToUsername: Record<string, string>;
+    roomOthers: number | undefined;
+}> = React.memo(({ typingKey, fixed, userIdToUsername, roomOthers }) => {
+    const live = useTypingUsers(typingKey);
+    const typingUsers = typingKey ? live : (fixed ?? NO_TYPERS);
+    if (typingUsers.size === 0) return <div className="h-4" />;
+    return (
+        <div className="text-[12px] text-cl-muted mb-2 italic pl-4 font-medium h-4 truncate">
+            {typingLabel(Array.from(typingUsers).map(uid => userIdToUsername[uid] ?? 'Someone'), roomOthers)}
+        </div>
+    );
+});
+
+function describeAttachmentFailure(err: unknown): { code: string; message: string } {
+    if (err instanceof AttachmentDownloadError) return { code: err.code, message: describeDownloadError(err) };
+    if (err instanceof AttachmentOpenError) return { code: err.reason, message: describeOpenError(err) };
+    return { code: 'decrypt_failed', message: i18n.t('Decryption failed') };
+}
+
+const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, keyChangedSenders, senderWarnings = {}, onKeyChangeResolved, messages, messagesFetching = false, onMessageSent, onAddToGroup, typingUsers: typingUsersProp, typingKey, receiptsKey, sendTypingEvent: sendTypingEventProp, activeCall, onCallChange, getCallKey, onStartingCallChange, chatSearch = '', friendRemovedEvent, onCloseChatRequest, notifPref = 'all', onSetNotifMode, retention, friendStatuses, pinnedMsgIds, onPinMessage, onUnpinMessage, serverSavedIds = [], onServerSaveMessage, onServerUnsaveMessage, pinnedSidebarExpanded, onTogglePinnedSidebar, rightPanelToggle, headerSearch = false, onOpenPinnedCallOverlay, pinnedSearchQuery, jumpToMessageRef, searchOlderRef, onClearChatSearch, onOpenProfile, avatarUpdatedEvent, activeChannel = null, emojisChangedEvent, serverChannels, serverCategories, onNavigateToChannel, onChannelMessageSent, onPatchSentMessage, readThread, memberRoleColors, serverMemberNicknames, channelMessageRetention, channelAttachmentRetention, convType, servers = [], onInviteJoin, onInviteCodeClick, channelPermissions: channelPermissionsProp, channelKeyMissing = false, channelKeyCoolingOff = false, onChannelKeyMissing, onRetryChannelKeys, historyGaps = NO_HISTORY_GAPS, historyStart = false, onFillHistoryGap, onLoadMessageContext, pendingReply, onPendingReplyChange, crossReplies, pendingJump, onPendingJumpConsumed, readReceipts: readReceiptsProp, sendReadReceipt, showReadReceipts = true, myUserId = '', onReport }) => {
     // Timestamps are formatted on render: re-render them when the Time format setting changes.
     useTimeFormatRevision();
     const { token, deviceId, user, userId: authUserId } = useAuth();
     const chatMute = useChannelMutes();
     const openProfileCtx = useOpenProfile();
     const rolePicker = useRolePicker();
+    const moderationMenu = useModerationMenu();
     /** In a server channel, profiles open with the server attached so the card
      *  shows the member's roles (and, for managers, the "+" role button). */
     const serverProfileCtx = activeChannel
@@ -2243,6 +2316,10 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const hasSentOnce = useRef(false); // guard: don't steal focus on mount
     const autoDecryptingRef = useRef<Set<string>>(new Set()); // in-flight auto-decrypt guard
+    const manualFresh = useRef<Set<string>>(new Set()); // Retry: skip the local copy
+    const autoRetried = useRef<Set<string>>(new Set()); // one silent retry per message before the red card
+    const autoRetryFresh = useRef<Set<string>>(new Set()); // next attempt skips the local copy
+    const [decryptRetryTick, setDecryptRetryTick] = useState(0);
 
     // ── Message entrance-animation bookkeeping ────────────────────────────
     // We animate ONLY genuinely-new messages (just-sent + freshly-arrived),
@@ -2475,6 +2552,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     /** Which way the reader last scrolled — decides which side of a gap
      *  between two loaded stretches to fill from. */
     const lastScrollDirRef = useRef<'up' | 'down'>('up');
+    /** When the READER last scrolled (our own scrollTop writes excluded): far-row trims wait for a pause (feedWindow deferTrim). */
+    const lastReaderScrollAtRef = useRef(0);
     /** The row the reader is looking at while a fill is in flight, and where
      *  it sat in the viewport; the layout effect further down holds it there
      *  when rows land ABOVE it (see captureFillAnchor). */
@@ -2534,7 +2613,23 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                 if (fillAnchorRef.current === anchorAtStart) fillAnchorRef.current = null;
             }, 300);
         }
+        return progressed;
     }, [channelId, onFillHistoryGap, stalledGapKeys, captureFillAnchor]);
+
+    // The channel search bars' "Search older messages": one older page per press.
+    const searchOlderGapRef = useRef<HistoryGap | null>(null);
+    const searchOlderGap = olderHistoryGap ?? topGap;
+    useEffect(() => { searchOlderGapRef.current = searchOlderGap; }, [searchOlderGap]);
+    useEffect(() => {
+        if (!searchOlderRef) return;
+        searchOlderRef.current = async () => {
+            const gap = searchOlderGapRef.current;
+            if (!gap) return 'none';
+            // undefined = a load was already running; only a fill that moved nothing means "no older rows".
+            return (await fillGap(gap, 'click')) === false ? 'none' : 'loaded';
+        };
+        return () => { searchOlderRef.current = null; };
+    }, [searchOlderRef, fillGap]);
 
     // Prefetch: once the reader is within two local pages of the top of what
     // is loaded, fetch the next server page in the background. Its rows land
@@ -2641,7 +2736,10 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     // Server rules that cannot run here yet (a custom list waiting for its key, or a rule this app is too old for) hold EVERY way of
     // posting in the channel, not just the text box: stickers, GIFs, files, voice notes and reactions never went through the text check,
     // so they used to slip past "Getting this server's rules…" (owner report 2026-12-11).
-    const rulesHold = useChannelRulesHold(rulesServerId, activeChannel?.channel_id ?? null, user?.user_id ?? null, mentionView.myRoleIds, isServerChannel && !!activeChannel);
+    // The rules engine reads "when did this member join" for age rules; a missing fact makes an age rule hit EVERYONE (see utils/rules/authorFacts.ts).
+    const rulesRoster = useServerRoster(activeChannel?.server_id);
+    const myJoinedAt = useMemo(() => memberFacts(rulesRoster?.members.find(x => x.user_id === user?.user_id)).member_joined_at, [rulesRoster, user?.user_id]);
+    const rulesHold = useChannelRulesHold(rulesServerId, activeChannel?.channel_id ?? null, user?.user_id ?? null, mentionView.myRoleIds, isServerChannel && !!activeChannel, myJoinedAt);
     /**
      * Why NOTHING may be posted or reacted in this channel right now, or null. Covers the accept-the-rules gate (the server refuses
      * posts, edits and reactions until accepted), a rules hold, and every state that replaces the message box (timeout, hold, lockdown...).
@@ -2810,11 +2908,10 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     const keyHelpButtonRef = useRef<HTMLButtonElement>(null);
     const keyHelpPopoverRef = useRef<HTMLDivElement>(null);
     const [gifAnchorRect, setGifAnchorRect] = useState<DOMRect | null>(null);
-    const [reactionTooltip, setReactionTooltip] = useState<{
-        emoji: string;
-        names: string[];
-        rect: DOMRect;
-    } | null>(null);
+    // `bots`: parallel to `names`, true for a bot (shown with the BOT tag).
+    const [reactionTooltip, setReactionTooltip] = useState<ReactorsTip | null>(null);
+    // Bots' reactions (utils/apps/botReactions.ts) are laid over member reactions at render time.
+    useSyncExternalStore(subscribeBotReactions, botReactionsVersion, botReactionsVersion);
     const reactionHoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
     const pendingScrollMsgIdRef = useRef<string | null>(null);
@@ -2888,8 +2985,50 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         token,
     );
     const mentionRoles = mentionView.roles;
+    // Bot platform T8: the `/` command palette + command form (hidden unless bots are on for this account and host).
+    const appTextNames = useMemo<AppTextNames>(() => ({
+        user: (id: string) => userIdToUsername[id],
+        role: (id: string) => mentionRoles.find(r => r.role_id === id)?.name,
+        channel: (id: string) => serverChannels?.find(c => c.channel_id === id)?.name,
+    }), [userIdToUsername, mentionRoles, serverChannels]);
+    const appPickerLists = useMemo(() => ({
+        members: mentionMembers.map(m => ({ id: m.user_id, name: m.username })),
+        roles: mentionRoles.map(r => ({ id: r.role_id, name: r.name })),
+        channels: (serverChannels ?? []).filter(c => c.kind === 'text').map(c => ({ id: c.channel_id, name: c.name })),
+    }), [mentionMembers, mentionRoles, serverChannels]);
+    // Bot menus (contract 9.5.d): publish the lists this chat already shows (members, roles, the channels this member
+    // can see) for a bot's user / role / channel menu. Memory only; nothing is fetched for it.
+    const appDirRoster = useServerRoster(activeChannel?.server_id);
+    useEffect(() => {
+        const sid = activeChannel?.server_id;
+        if (!sid) return;
+        const cats = serverCategories ?? [];
+        publishPickerDirectory(sid, {
+            serverId: sid,
+            loading: !appDirRoster,
+            members: (appDirRoster?.members ?? []).map(m => ({ id: m.user_id, username: m.username, nick: m.nickname, roleIds: [...(m.role_ids ?? [])] })),
+            roles: (appDirRoster?.roles ?? []).filter(r => !r.is_everyone).map(r => ({ id: r.role_id, name: r.name, color: r.color >= 0 ? r.color : null, position: r.position })),
+            channels: [
+                ...cats.map(c => ({ id: c.category_id, name: c.name, type: 4, parentId: null, parentName: null, position: c.position })),
+                ...(serverChannels ?? []).filter(c => c.server_id === sid).map(c => ({
+                    id: c.channel_id, name: c.name, type: channelTypeOfKind(c.kind), parentId: c.parent_category_id,
+                    parentName: cats.find(k => k.category_id === c.parent_category_id)?.name ?? null, position: c.position,
+                })),
+            ],
+        });
+    }, [activeChannel?.server_id, appDirRoster, serverChannels, serverCategories]);
+    const appCommands = useCommandComposer({
+        serverId: activeChannel?.server_id ?? null,
+        channelId: activeChannel?.channel_id ?? null,
+        text: inputText,
+        clearText: () => setInputText(''),
+        anchorEl: composerEl,
+        lists: appPickerLists,
+    });
     /** How many OTHER members a server channel has, for the "Everyone is typing"
      *  line. Server channels only (DMs and groups don't hand ChatPane a roster). */
+    const liveReadReceipts = useReadReceipts(receiptsKey);
+    const readReceipts: Record<string, number> = receiptsKey ? (liveReadReceipts as Record<string, number>) : (readReceiptsProp ?? NO_RECEIPTS);
     const typingRoomOthers = useMemo(
         () => (activeChannel ? (mentionAudienceCount(mentionMembers, everyoneAudienceFilter, user?.user_id) ?? 0) : undefined),
         [activeChannel, mentionMembers, everyoneAudienceFilter, user?.user_id],
@@ -2917,7 +3056,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     );
     const composerRules = useComposerRules({
         serverId: rulesServerId, channelId: activeChannel?.channel_id ?? null, text: inputText, userId: user?.user_id ?? null,
-        roleIds: mentionView.myRoleIds, mentions: composerMentions, attachments: composerAttachments, enabled: isServerChannel && !!activeChannel && !editingId,
+        roleIds: mentionView.myRoleIds, memberJoinedAt: myJoinedAt, mentions: composerMentions, attachments: composerAttachments, enabled: isServerChannel && !!activeChannel && !editingId,
     });
     const blockedByRules = composerRules.blocked;
     // A link the server's filters stop is never fetched or previewed (owner 2026-12-02); the calm note and the text stay as they are.
@@ -2927,13 +3066,16 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         hasUrlInInput && !blockedByEmbed && !blockedByLinkRule && linkPreviewsEnabled() && typeof window !== 'undefined' && !!window.electronAPI?.unfurlLink,
     );
     // The SENDER's roles for receiver-side exemptions come from the member store, never the viewer's own roles.
-    const rulesRoster = useServerRoster(activeChannel?.server_id);
     const senderRoleIds = useCallback((uid: string) => {
         const m = rulesRoster?.members.find(x => x.user_id === uid);
         return m ? (Array.isArray(m.role_ids) ? m.role_ids : []) : undefined;
     }, [rulesRoster]);
+    const senderFacts = useCallback((uid: string) => {
+        const m = rulesRoster?.members.find(x => x.user_id === uid);
+        return m ? memberFacts(m) : undefined;
+    }, [rulesRoster]);
     const receiverRules = useReceiverRules({
-        serverId: rulesServerId, channelId: activeChannel?.channel_id ?? null, userId: user?.user_id ?? null, senderRoleIds,
+        serverId: rulesServerId, channelId: activeChannel?.channel_id ?? null, userId: user?.user_id ?? null, senderRoleIds, senderFacts,
         enabled: isServerChannel && !!activeChannel,
         flag: (cid, mid) => { if (rulesServerId) flagMessageForMods(rulesServerId, cid, mid); },
     });
@@ -3026,8 +3168,12 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     // Ticker forces a re-render every 30s so "will be deleted in Xh" badges count down.
     const [nowTick, setNowTick] = useState(0);
     useEffect(() => {
-        const id = setInterval(() => setNowTick(t => t + 1), 30_000);
-        return () => clearInterval(id);
+        // Re-renders every row that draws a relative time, so it never runs while
+        // the window is hidden or minimised; one catch-up tick when it comes back.
+        const id = setInterval(() => { if (!document.hidden) setNowTick(t => t + 1); }, 30_000);
+        const onVisible = () => { if (!document.hidden) setNowTick(t => t + 1); };
+        document.addEventListener('visibilitychange', onVisible);
+        return () => { clearInterval(id); document.removeEventListener('visibilitychange', onVisible); };
     }, []);
     // The key-help popover is portaled to document.body (fixed-positioned off
     // the trigger button's rect), so the trigger and the panel don't share a
@@ -3129,7 +3275,11 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         // still runs, it just no longer blocks the paint.
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped cast across a dynamic boundary (REST/WS payload, DOM, or third-party type gap)
         const avatarIds = (mRes.data as any[]).map((m: any) => m.avatar_url).filter(Boolean);
-        if (token) void preloadAvatars(avatarIds, token);
+        // BACKGROUND lane, not foreground: a big server has thousands of members and most never post in this
+        // channel. As foreground work this queue competed with the pictures actually on screen for the request
+        // gate and the load slots, which is how chat avatars took ages (owner 2026-12-18). The rows on screen load
+        // through the hook, ahead of this; this still fills the cache behind them, paced, and from disk for free.
+        if (token) void preloadAvatarsBackground(avatarIds, token);
     }, [token]);
     const liveMentionRoster = useServerRoster(activeChannel?.server_id);
     // userId -> gradient end colour for author names (gradient role colours).
@@ -3457,7 +3607,21 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     // false = user has scrolled up; stop following until they return.
     const followBottomRef = useRef(true);
     const isAtBottomRef   = useRef(true);
-    const [showScrollBtn, setShowScrollBtn] = useState(false);
+    const trimTimerRef    = useRef<number | null>(null);
+    const paginationRef   = useRef(pagination);
+    paginationRef.current = pagination;
+    useEffect(() => () => { if (trimTimerRef.current !== null) window.clearTimeout(trimTimerRef.current); }, []);
+    const [showScrollBtn, setShowScrollBtnState] = useState(false);
+    // Called on EVERY scroll event (checkBottom), almost always with the value it already has. React only skips a
+    // same-value set cheaply while the pane has no other update pending; during a scroll it usually has one (a
+    // window page, a late image), so each of those calls re-ran the whole ChatPane body and bailed out after it:
+    // 11 of 26 pane renders in 8,000 px of feed-bench scrolling. The ref makes a same-value call free.
+    const showScrollBtnRef = useRef(false);
+    const setShowScrollBtn = useCallback((v: boolean) => {
+        if (showScrollBtnRef.current === v) return;
+        showScrollBtnRef.current = v;
+        setShowScrollBtnState(v);
+    }, []);
 
     // ── Unseen messages while scrolled up (the top NewMessagesBar) ────────────
     // Ids of rows that landed at the end of the feed while the reader was
@@ -3609,14 +3773,36 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         // Within 60 px → user is at (or returned to) the bottom, re-engage.
         // (utils/feedScrollDecision.ts followAfterScroll — hysteresis between.)
         const wasFollowing = followBottomRef.current;
-        followBottomRef.current = followAfterScroll(wasFollowing, dist);
-        isAtBottomRef.current = dist < 120;
-        setShowScrollBtn(dist > 1500);
+        // A window that stops short of the newest row has its DOM bottom somewhere in the history: being at THAT
+        // is not being at the present (the end is extended as the reader nears it, see maintainFeedWindow).
+        const bounded = paginationRef.current.hasNewer;
+        followBottomRef.current = bounded ? false : followAfterScroll(wasFollowing, dist);
+        isAtBottomRef.current = !bounded && dist < 120;
+        setShowScrollBtn(dist > 1500 || bounded);
         if (wasFollowing && !followBottomRef.current) {
             // Scrolled away: stop the default window following new messages, so
             // one arriving cannot push a row off the top of the window (and the
             // reader's place with it).
             pagination.freeze();
+        }
+        if (!followBottomRef.current || pagination.visibleCount <= TRIM_ABOVE_ROWS) {
+            if (trimTimerRef.current !== null) { window.clearTimeout(trimTimerRef.current); trimTimerRef.current = null; }
+        } else if (trimTimerRef.current === null && !chatSearch.trim()) {
+            // Back at the bottom with a long window mounted: once the feed has
+            // been still for a moment, drop the rows far above (the window
+            // returns to the newest page). Nothing on screen moves: the rows
+            // removed are above the reader, and the feed is re-pinned below.
+            trimTimerRef.current = window.setTimeout(() => {
+                trimTimerRef.current = null;
+                const feed = feedRef.current;
+                if (!feed || !followBottomRef.current) return;
+                if (feed.scrollHeight - feed.scrollTop - feed.clientHeight > 8) return;
+                paginationRef.current.release();
+                requestAnimationFrame(() => requestAnimationFrame(() => {
+                    const f = feedRef.current;
+                    if (f && followBottomRef.current) f.scrollTop = f.scrollHeight;
+                }));
+            }, 900);
         }
         if (followBottomRef.current) {
             // Back at the bottom: everything is seen, and the FLIP reveal's
@@ -3635,6 +3821,53 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             captureReadAnchor();
         }
     };
+
+    /**
+     * Keep the mounted window near the reader (window past the reader's reach is un-mounted; see utils/feedWindow).
+     * Below: another page is mounted as the reader nears the window's end (instant, rows land under the fold, nothing
+     * above moves). Far rows above and below go after the feed has been still for a moment; the rows removed above
+     * shift what is under the reader, so the reading anchor is re-captured first and holdReadAnchor (every commit)
+     * puts the row back exactly where it was.
+     */
+    const windowTrimTimerRef = useRef<number | null>(null);
+    const maintainFeedWindow = () => {
+        const el = feedRef.current;
+        if (!el || chatSearch.trim()) return;
+        if (paginationRef.current.hasNewer && needsMoreBelow(el.scrollHeight - el.scrollTop - el.clientHeight, el.clientHeight)) {
+            paginationRef.current.loadNewer();
+        }
+        // A throttle, not a debounce: a reader who never stops scrolling must still get the far rows released.
+        if (windowTrimTimerRef.current === null) windowTrimTimerRef.current = window.setTimeout(trimFeedWindow, 250);
+    };
+    const trimFeedWindow = () => {
+        windowTrimTimerRef.current = null;
+        const el = feedRef.current;
+        if (!el || chatSearch.trim() || followBottomRef.current) return;
+        // Something else owns the viewport right now (a jump, its smooth scroll, the FLIP slide): try again shortly.
+        if (pendingScrollMsgIdRef.current || feedNow() < jumpScrollUntilRef.current || flipCleanupRef.current) {
+            windowTrimTimerRef.current = window.setTimeout(trimFeedWindow, 400);
+            return;
+        }
+        // Mid-flick: the trim's commit would land in the scroll; take it in the next pause (bounded, see deferTrim).
+        if (deferTrim(feedNow() - lastReaderScrollAtRef.current, paginationRef.current.visibleCount)) {
+            windowTrimTimerRef.current = window.setTimeout(trimFeedWindow, 250);
+            return;
+        }
+        const fr = el.getBoundingClientRect();
+        const boxes = Array.from(el.querySelectorAll<HTMLElement>('[id^="msg-"]')).map(row => {
+            const r = row.getBoundingClientRect();
+            return { id: row.id.slice(4), top: r.top - fr.top, bottom: r.bottom - fr.top };
+        });
+        const { aboveId, belowId } = feedTrims(boxes, el.clientHeight);
+        if (!aboveId && !belowId) return;
+        // Fresh anchor either way: the commit's hold-the-reader pass would otherwise measure against the last scroll
+        // EVENT's position and undo whatever the reader scrolled since (rows removed below move nothing).
+        captureReadAnchor();
+        if (aboveId) paginationRef.current.trimAbove(aboveId);
+        if (belowId) paginationRef.current.trimBelow(belowId);
+    };
+    useEffect(() => () => { if (windowTrimTimerRef.current !== null) window.clearTimeout(windowTrimTimerRef.current); }, []);
+
 
     /**
      * Remember the row being read and its offset from the feed's top edge: the
@@ -3661,6 +3894,54 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         }
         readAnchorRef.current = peeking;
     };
+
+    /**
+     * Idle warm-up of the next page (utils/feedWindow shouldWarm). Mounting a history page is one long block on a slow
+     * PC (20 rich rows: render, DOM, layout), and it used to start only when the reader hit the window's edge, i.e. in
+     * the middle of their scroll. Once the feed has been still for FEED_WARM_QUIET_MS within 1.5 screens of an edge,
+     * the next page is mounted in idle time, so it is already there when the reader scrolls on. A reader who never
+     * pauses still gets the page at the edge, exactly as before. Rows land above the reader through the same
+     * load-earlier correction as the edge path, so nothing on screen moves.
+     */
+    const warmTimerRef = useRef<number | null>(null);
+    const warmIdleRef = useRef<number | null>(null);
+    const warmNow = () => {
+        const el = feedRef.current;
+        const p = paginationRef.current;
+        if (!el || chatSearch.trim() || keyWait.holdList || followBottomRef.current) return;
+        // Something else owns the viewport (a jump, its smooth scroll, the FLIP slide): it gets the next pause.
+        if (pendingScrollMsgIdRef.current || feedNow() < jumpScrollUntilRef.current || flipCleanupRef.current) return;
+        if (p.hasMore && preservedScrollHeightRef.current === null && shouldWarm(el.scrollTop, el.clientHeight)) {
+            captureReadAnchor();
+            preservedScrollHeightRef.current = el.scrollHeight;
+            p.loadMore();
+        } else if (p.hasNewer && shouldWarm(el.scrollHeight - el.scrollTop - el.clientHeight, el.clientHeight)) {
+            p.loadNewer();
+        }
+    };
+    // The timers below run the LATEST warmNow (this render's chatSearch / keyWait), not the one they were armed with.
+    const warmNowRef = useRef(warmNow);
+    useLayoutEffect(() => { warmNowRef.current = warmNow; });
+    const cancelWarm = () => {
+        if (warmTimerRef.current !== null) { window.clearTimeout(warmTimerRef.current); warmTimerRef.current = null; }
+        if (warmIdleRef.current !== null) {
+            if (typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(warmIdleRef.current);
+            else window.clearTimeout(warmIdleRef.current);
+            warmIdleRef.current = null;
+        }
+    };
+    /** (Re)start the quiet timer: called on every scroll and after every window change, so warm-ups chain through a long pause. */
+    const scheduleWarm = () => {
+        cancelWarm();
+        warmTimerRef.current = window.setTimeout(() => {
+            warmTimerRef.current = null;
+            const run = () => { warmIdleRef.current = null; warmNowRef.current(); };
+            warmIdleRef.current = typeof window.requestIdleCallback === 'function'
+                ? window.requestIdleCallback(run, { timeout: 2000 })
+                : window.setTimeout(run, 0);
+        }, FEED_WARM_QUIET_MS);
+    };
+    useEffect(() => cancelWarm, []);
 
     /**
      * Correct scrollTop so the reading-anchor row sits exactly where it was.
@@ -3708,7 +3989,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         readAnchorRef.current         = null;
         setShowScrollBtn(false);
         clearUnseen();
-    }, [activeChat?.id, clearUnseen]);
+    }, [activeChat?.id, clearUnseen, setShowScrollBtn]);
 
     // ── Snap to bottom after loading gate lifts ───────────────────────────────
     // chatLoading / membersFetching block message rendering while avatars
@@ -3735,7 +4016,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         readAnchorRef.current         = null;
         setShowScrollBtn(false);
         clearUnseen();
-    }, [chatLoading, membersFetching, messagesFetching, keyWait.holdList, clearUnseen]);
+    }, [chatLoading, membersFetching, messagesFetching, keyWait.holdList, clearUnseen, setShowScrollBtn]);
 
     // ── A new row landed at the end: follow it, or hold and count it ─────────
     // This effect used to be "snap to bottom on every new message (any
@@ -3827,6 +4108,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
 
     /** "Jump to present": straight to the bottom, following again. */
     const jumpToPresent = () => {
+        // The newest page only: whatever was mounted between the reader and the present is not needed for a snap.
+        paginationRef.current.release();
         followBottomRef.current = true;
         isAtBottomRef.current   = true;
         readAnchorRef.current   = null;
@@ -3873,6 +4156,15 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         // the reader replies from) rather than on <body>.
         inputRef.current?.focus();
     };
+
+    // Following the newest rows (an own send, a jump to present, scrolling back down) needs the window to reach
+    // them: drop its end bound, then the pinned-bottom effects below snap onto the real bottom.
+    useLayoutEffect(() => {
+        if (followBottomRef.current && paginationRef.current.hasNewer) paginationRef.current.releaseEnd();
+    });
+
+    // After a jump or a trim the window may be longer than it needs to be and no scroll event follows.
+    useEffect(() => { maintainFeedWindow(); scheduleWarm(); }, [pagination.startIdx, pagination.endIdx]);   // eslint-disable-line react-hooks/exhaustive-deps
 
     // ── Follow-bottom: synchronous snap for new messages ─────────────────────
     // Fires when the message poll delivers new content (~every 5 s). Polls are
@@ -3968,19 +4260,21 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     // scrolled near.
     const stablePinnedMsgIds = useShallowStable(pinnedMsgIds);
     const decryptScope = useMemo(() => {
-        const start = Math.max(0, messages.length - pagination.visibleCount - MESSAGE_PAGE_SIZE);
-        if (start === 0) return { inScope: messages, outOfScope: [] as typeof messages };
+        // The mounted window plus a page each side (a bounded window leaves rows below it unmounted too).
+        const start = Math.max(0, pagination.startIdx - MESSAGE_PAGE_SIZE);
+        const end = Math.min(messages.length, pagination.endIdx + MESSAGE_PAGE_SIZE);
+        if (start === 0 && end === messages.length) return { inScope: messages, outOfScope: [] as typeof messages };
         const pinned = new Set(stablePinnedMsgIds);
         const inScope: typeof messages = [];
         const outOfScope: typeof messages = [];
-        for (let i = 0; i < start; i++) {
+        for (let i = 0; i < messages.length; i++) {
             const m = messages[i];
+            if (i >= start && i < end) { inScope.push(m); continue; }
             if (m?.content?.type !== 'attachment') continue;
             (pinned.has(m.id) ? inScope : outOfScope).push(m);
         }
-        for (let i = start; i < messages.length; i++) inScope.push(messages[i]);
         return { inScope, outOfScope };
-    }, [messages, pagination.visibleCount, stablePinnedMsgIds]);
+    }, [messages, pagination.startIdx, pagination.endIdx, stablePinnedMsgIds]);
 
     useEffect(() => {
         for (const msg of decryptScope.outOfScope) {
@@ -4073,24 +4367,9 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                             }
                             return;
                         }
-                        // 1. Prefer the local encrypted-bytes cache — zero-network path.
-                        let encBlob: Blob | null = await getEncryptedAttachment(content.attachment_id);
-
-                        // 2. Fall back to MinIO download via the centralised util that
-                        //    enforces timeouts and structured errors. ALWAYS cache on
-                        //    success — the user's local retention window can outlast the
-                        //    server's 14-day MinIO sweep.
-                        if (!encBlob) {
-                            encBlob = await downloadEncryptedAttachment(
-                                content.attachment_id,
-                                token!,
-                                API_BASE,
-                            );
-                            putEncryptedAttachment(content.attachment_id, encBlob).catch(e => console.warn('[cache] write failed', e));
-                        }
-
-                        const key = await importKeyFromBase64(content.file_key_b64);
-                        const decryptedBlob = await decryptBlob(encBlob, key, content.file_nonce_b64, content.mime);
+                        // Local copy first, a damaged one is dropped and refetched; a
+                        // fetched copy is cached only once it decrypts (attachmentOpen).
+                        const decryptedBlob = await fetchAndDecryptAttachment(content, token!, API_BASE, { fresh: autoRetryFresh.current.delete(msgId) });
                         if (content.attachment_id) {
                             const objUrl = putDecryptedMediaBlob(content.attachment_id, decryptedBlob);
                             if (!paneMountedRef.current) { releaseDecryptedMedia(content.attachment_id); return; }
@@ -4124,10 +4403,16 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         // "Decrypt & View" button (less alarming than a red card).
                         setManualDecryptIds(prev => new Set([...prev, msgId]));
                     } else {
-                        const code = err instanceof AttachmentDownloadError ? err.code : 'decrypt_failed';
-                        const message = err instanceof AttachmentDownloadError
-                            ? describeDownloadError(err)
-                            : (err instanceof Error ? err.message : i18n.t('Decryption failed'));
+                        // One silent automatic retry (fresh copy) before the red card:
+                        // a first failure right after sign-in is often transient.
+                        if (!autoRetried.current.has(msgId) && !(err instanceof AttachmentDownloadError && err.code === 'aborted')) {
+                            autoRetried.current.add(msgId);
+                            autoRetryFresh.current.add(msgId);
+                            setTimeout(() => setDecryptRetryTick(n => n + 1), 1500);
+                            return;
+                        }
+                        const { code, message } = describeAttachmentFailure(err);
+                        reportBeta('key_decrypt_failed', { scope: 'attachment', reason: code });
                         setDecryptErrors(prev => ({ ...prev, [msgId]: { code, message } }));
                     }
                 } finally {
@@ -4135,7 +4420,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                 }
             }
         });
-    }, [messages, decryptScope, token, objectUrls, manualDecryptIds, decryptErrors, removedAttachmentMsgIds, user?.user_id, queueObjectUrl]);
+    }, [messages, decryptScope, token, objectUrls, manualDecryptIds, decryptErrors, removedAttachmentMsgIds, user?.user_id, queueObjectUrl, decryptRetryTick]);
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt
     const decryptManual = async (msg: any) => {
@@ -4155,36 +4440,19 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
 
         setDecryptingIds(prev => ({ ...prev, [msgId]: 0 }));
         try {
-            // 1. Prefer the local encrypted-bytes cache. Saved attachments land here
-            //    the first time they're downloaded, so this path keeps them viewable
-            //    forever even after the server has purged the MinIO object.
-            let encryptedBlob: Blob | null = await getEncryptedAttachment(content.attachment_id);
-
-            // 2. Network fetch — only if cache miss. Bounded by hard timeouts via
-            //    downloadEncryptedAttachment (10s metadata / 60s blob default).
-            if (!encryptedBlob) {
-                setDecryptingIds(prev => ({ ...prev, [msgId]: 5 }));
-                encryptedBlob = await downloadEncryptedAttachment(
-                    content.attachment_id,
-                    token!,
-                    API_BASE,
-                    {
-                        signal: aborter.signal,
-                        onProgress: (pct) => {
-                            // Reserve the last 10% for the decrypt step.
-                            setDecryptingIds(prev => ({ ...prev, [msgId]: Math.min(90, Math.round(pct * 0.9)) }));
-                        },
+            // Local copy first (a damaged one is dropped and refetched); Retry
+            // (fresh) always downloads again. Download is bounded by hard timeouts.
+            const decryptedBlob = await fetchAndDecryptAttachment(content, token!, API_BASE, {
+                fresh: manualFresh.current.delete(msgId),
+                onFetching: () => setDecryptingIds(prev => ({ ...prev, [msgId]: 5 })),
+                download: {
+                    signal: aborter.signal,
+                    onProgress: (pct) => {
+                        // Reserve the last 10% for the decrypt step.
+                        setDecryptingIds(prev => ({ ...prev, [msgId]: Math.min(90, Math.round(pct * 0.9)) }));
                     },
-                );
-                // Always cache — respects the user's local retention window even if
-                // longer than the server's 14-day purge. Evicted by the retention sweeper.
-                putEncryptedAttachment(content.attachment_id, encryptedBlob).catch(e => console.warn('[cache] write failed', e));
-            }
-
-            // 3. Decrypt
-            setDecryptingIds(prev => ({ ...prev, [msgId]: 90 }));
-            const key = await importKeyFromBase64(content.file_key_b64);
-            const decryptedBlob = await decryptBlob(encryptedBlob, key, content.file_nonce_b64, content.mime);
+                },
+            });
 
             // 4. Create object URL and clean up
             setDecryptingIds(prev => ({ ...prev, [msgId]: 100 }));
@@ -4219,10 +4487,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             // Surface a structured error in the UI. The error card replaces the
             // alert() that was here before — it's persistent until the user clicks
             // Retry, and it tells them WHY ("Download timed out", "HTTP 404", …).
-            const code = err instanceof AttachmentDownloadError ? err.code : 'decrypt_failed';
-            const message = err instanceof AttachmentDownloadError
-                ? describeDownloadError(err)
-                : (err instanceof Error ? err.message : i18n.t('Decryption failed'));
+            const { code, message } = describeAttachmentFailure(err);
+            reportBeta('key_decrypt_failed', { scope: 'attachment', reason: code });
             setDecryptErrors(prev => ({ ...prev, [msgId]: { code, message } }));
         } finally {
             decryptAbortRef.current.delete(msgId);
@@ -4251,9 +4517,13 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped cast across a dynamic boundary (REST/WS payload, DOM, or third-party type gap)
         const content = msg.content as any;
         const isLarge = content?.byte_size >= LARGE_FILE_BYTES;
+        autoRetried.current.delete(msgId); // a user Retry earns a fresh silent retry too
         if (isLarge) {
             // Manual decrypt path.
+            manualFresh.current.add(msgId);
             decryptManual(msg);
+        } else {
+            autoRetryFresh.current.add(msgId); // Retry means "download it again", not "re-read the same local copy"
         }
         // Small files: clearing decryptErrors above is enough — the auto-decrypt
         // useEffect's dep array includes decryptErrors, so it re-runs and tries again.
@@ -4949,7 +5219,19 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                     ...(opts?.bounded ? { timeout: SEND_POST_TIMEOUT_MS } : {}),
                     ...(opts?.signal ? { signal: opts.signal } : {}),
                 });
-            const resp = await (opts?.bounded ? withRateLimitRetry(postChannel) : postChannel());
+            let resp;
+            try {
+                resp = await (opts?.bounded ? withRateLimitRetry(postChannel) : postChannel());
+            } catch (postErr) {
+                // The server never registered this epoch: it is a key this device minted and kept (an older
+                // build, or a lost registration). Drop our copy so the next send uses the registered key.
+                const refusal = unregisteredEpochRefusal(postErr);
+                if (refusal && refusal.latestEpoch !== null && epoch > refusal.latestEpoch) {
+                    await window.electronAPI?.discardChannelKey(channelId, epoch).catch(() => undefined);
+                    if (activeChannel) onChannelKeyMissing?.(activeChannel.server_id, channelId);
+                }
+                throw postErr;
+            }
 
             onChannelMessageSent?.({
                 id: resp.data.id ?? content.client_msg_id!,
@@ -4978,7 +5260,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             ciphertext_b64,
             sent_at_client: new Date().toISOString()
         }, {
-            headers: { Authorization: `Bearer ${token}`, 'x-device-id': deviceId, ...frankingHeaders(franked) },
+            headers: { Authorization: `Bearer ${token}`, 'x-device-id': deviceId, ...frankingHeaders(franked), ...notifyHintHeaders(content) },
             ...(opts?.bounded ? { timeout: SEND_POST_TIMEOUT_MS } : {}),
             ...(opts?.signal ? { signal: opts.signal } : {}),
         });
@@ -5337,7 +5619,9 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             const copy = await copyRemovedMessageDetailed({
                 facts: {
                     status: modCopy, isServerChannel, canManageMessages, isOwnMessage: isOwnRow(target),
-                    isRealMessage: !(target as { system_event?: unknown }).system_event,
+                    // A bot / webhook post's row holds only its envelope (the opened body lives in the apps store), so there is
+                    // no member message to copy into the mod log; the removal itself is still audited server-side.
+                    isRealMessage: !(target as { system_event?: unknown }).system_event && !isAppRowContent(target.content),
                 },
                 content: target.content,
                 authorName: senderDisplayName(target, {
@@ -5431,7 +5715,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         setHighlightedMsgId(id);
         setTimeout(() => setHighlightedMsgId(prev => (prev === id ? null : prev)), 1800);
         return true;
-    }, []);
+    }, [setShowScrollBtn]);
 
     /** Scroll the feed to centre a message row by id, flash it, expand pagination if needed. */
     const jumpToMessage = useCallback((targetId: string) => {
@@ -5476,6 +5760,29 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             if (doScroll(pending)) pendingScrollMsgIdRef.current = null;
         }, 200);
     }, [pagination, messages, isServerChannel, channelId, onLoadMessageContext, toast, centreMessageRow]);
+
+    // "Search in chat" shows only the matching messages. A click on one leaves the
+    // filter and lands on that message in the full conversation (loading the page
+    // around it when it is far up), flashing it.
+    const searchJumpIdRef = useRef<string | null>(null);
+    const onFeedClickWhileSearching = (e: React.MouseEvent<HTMLDivElement>) => {
+        if (!chatSearch.trim() || !onClearChatSearch) return;
+        const target = e.target as HTMLElement;
+        if (target.closest('a,button,input,textarea,video,audio,img,canvas,[role="button"],[contenteditable="true"]')) return;
+        if (window.getSelection()?.toString()) return; // the reader is selecting text to copy
+        const row = target.closest<HTMLElement>('[id^="msg-"]');
+        if (!row) return;
+        searchJumpIdRef.current = row.id.slice(4);
+        onClearChatSearch();
+    };
+    useEffect(() => {
+        const id = searchJumpIdRef.current;
+        if (!id || chatSearch.trim()) return;
+        searchJumpIdRef.current = null;
+        // Next frame: the unfiltered feed has to commit before the row can be centred.
+        const raf = requestAnimationFrame(() => jumpToMessage(id));
+        return () => cancelAnimationFrame(raf);
+    }, [chatSearch, jumpToMessage]);
 
     // Keep the jumpToMessage function accessible to Dashboard (for call-overlay jump).
     useEffect(() => {
@@ -5556,6 +5863,11 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
         const channel = activeChannel;
         try {
             await sendClientContent({ type: 'reaction', target_id: msgId, emoji, action: intent }, { bounded: true, signal });
+            // A bot's own post: hand the reaction to that bot, sealed to it (appsClient.handOffReaction decides; any
+            // other message is never handed). Best effort: the reaction itself has landed.
+            if (channel && appRowView(channel.channel_id, msgId)?.raw.app) {
+                void handOffReaction({ channelId: channel.channel_id, serverId: channel.server_id ?? null, messageId: msgId, emoji, action: intent });
+            }
         } catch (err) {
             if (!signal.aborted) console.error('Failed to send reaction:', err instanceof Error ? `${err.name}: ${err.message}` : String(err));
             // This device's channel key is behind: start fetching it so Retry can work.
@@ -5890,7 +6202,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                 post: async (prepared) => {
                     if (!prepared) return;
                     const { ciphertext_b64, recipient_device_ids, franked } = prepared;
-                    Object.assign(headers, frankingHeaders(franked));
+                    Object.assign(headers, frankingHeaders(franked), notifyHintHeaders(job.content));
                     if (wasDelivered(clientMsgId) || wasCancelled(clientMsgId)) return;
                     const resp = await trackActivity('send:post', () => withRateLimitRetry(() => axios.post(`${API_BASE}/messages/send`, {
                         conversation_id: job.conversationId,
@@ -6790,9 +7102,21 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     // author -> claimant map once, and re-render when a claim changes.
     const [, setReactorClaimsTick] = useState(0);
     useEffect(() => subscribeReactorClaims(() => setReactorClaimsTick(t => t + 1)), []);
-    const displayMessages = (chatSearch.trim()
+    // Chat search: the matches are worked out once per (messages, query), not on every render, and only the newest
+    // SEARCH_PAGE are mounted (a common word in a long channel used to mount every match at once).
+    const searchQuery = chatSearch.trim();
+    const [searchLimit, setSearchLimit] = useState(SEARCH_PAGE);
+    useEffect(() => { setSearchLimit(SEARCH_PAGE); }, [searchQuery]);
+    useEffect(() => { if (!searchQuery) clearSearchTextCache(); }, [searchQuery]);
+    const searchMatches = useMemo(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt
-        ? messages.filter((m: any) => typeof m.content?.text === 'string' && messageTextMatches(m.content.text, chatSearch))
+        () => (searchQuery ? messages.filter((m: any) => typeof m.content?.text === 'string' && messageTextMatches(m.content.text, chatSearch)) : null),
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- chatSearch only matters through its trimmed form
+        [messages, searchQuery],
+    );
+    const searchHidden = searchMatches ? Math.max(0, searchMatches.length - searchLimit) : 0;
+    const displayMessages = (searchMatches
+        ? (searchHidden > 0 ? searchMatches.slice(-searchLimit) : searchMatches)
         : pagination.displayed
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped REST/WS payload or third-party shape; modelling it is tracked typing debt
     ).filter((m: any) =>
@@ -6919,7 +7243,23 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
     useEffect(() => {
         const content = contentRef.current;
         if (!content || typeof ResizeObserver === 'undefined') return;
-        const ro = new ResizeObserver(() => holdReadAnchor());
+        const ro = new ResizeObserver(() => {
+            holdReadAnchor();
+            // Following the bottom while a row grows in place with NO new message (a bot editing its status card: the
+            // list is unchanged, so no commit-time snap runs): keep the end in view, unless the reader already
+            // scrolled away (same one-frame test as the attachment snap above).
+            if (!followBottomRef.current || snapScheduledRef.current) return;
+            snapScheduledRef.current = true;
+            requestAnimationFrame(() => {
+                snapScheduledRef.current = false;
+                const el = feedRef.current;
+                if (!el || !followBottomRef.current) return;
+                if (el.scrollTop < lastSnapBottomRef.current - 30) return;
+                el.scrollTop                  = el.scrollHeight;
+                lastKnownScrollTopRef.current = el.scrollHeight - el.clientHeight;
+                lastSnapBottomRef.current     = el.scrollHeight - el.clientHeight;
+            });
+        });
         ro.observe(content);
         return () => ro.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -6927,8 +7267,9 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
 
     const handleAddReaction = (msgId: string, emoji: string) => {
         const msg = messages.find(m => m.id === msgId);
-        // Member-event lines take no reactions, by any entry point (the server refuses too).
-        if (msg?.content?.type === 'system') return;
+        // Member-event lines take no reactions, by any entry point (the server refuses too). Bot / webhook posts
+        // (local system-typed app rows) do.
+        if (msg?.content?.type === 'system' && !isAppRowContent(msg.content)) return;
         const ids = Array.isArray(msg?.reactions?.[emoji]) ? msg!.reactions![emoji] as string[] : [];
         // Shared with the pill's own `hasMine` — see isMyReaction for why
         // these must not be two separate expressions.
@@ -7223,6 +7564,14 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                 userId: nameTargetId,
                 displayName: authorName,
             }));
+        }
+        // Server channels: the same Warn / Time out / Kick / Ban rows as the member list (one shared builder;
+        // empty unless the viewer holds the permission and the author is another non-owner member).
+        if (nameTargetId && !isMe && activeChannel && moderationMenu) {
+            const authorName = (serverMemberNicknames?.[nameTargetId]) ?? userIdToUsername[nameTargetId] ?? 'this member';
+            const modItems = moderationMenu.items(activeChannel.server_id, nameTargetId, authorName);
+            // A group never starts with a divider (the menu draws one between groups).
+            authorGroup.push(...(authorGroup.length ? modItems : modItems.slice(1)));
         }
         if (authorGroup.length) groups.push(authorGroup);
 
@@ -7814,6 +8163,29 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         >
                             <Pin className="w-5 h-5" />
                         </ClButton>
+                        {headerSearch && (
+                            <ChatHeaderSearch
+                                channelId={activeChannel.channel_id}
+                                // Same client-side search the panel's bar runs, over the
+                                // messages already decrypted on this device.
+                                // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the loose message shape (see `messages`)
+                                getMessages={() => messages.map((m: any) => ({
+                                    id: m.id,
+                                    sender_user_id: m.sender_user_id,
+                                    sender_display_name: senderDisplayName(m, {
+                                        inServerChannel: true, nicknames: serverMemberNicknames, userIdToUsername, deviceToUsername,
+                                        myUserId: user?.user_id, myUsername: user?.username, myDeviceIds,
+                                    }) ?? undefined,
+                                    text: typeof m.content?.text === 'string' ? m.content.text : '',
+                                    created_at: m.created_at,
+                                }))}
+                                onJumpToMessage={jumpToMessage}
+                                onSearchOlder={isServerChannel ? async () => (await searchOlderRef?.current?.()) ?? 'none' : undefined}
+                            />
+                        )}
+                        {rightPanelToggle && (
+                            <PanelToggleButton open={rightPanelToggle.open} onToggle={rightPanelToggle.onToggle} />
+                        )}
                     </>) : (
                     /* 3-dot More menu — items built fresh on each open so all
                         the context-aware state (friendStatus, isMuted, pin counts,
@@ -8056,6 +8428,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             <div
                 ref={feedRef}
                 data-chat-feed=""
+                onClick={onFeedClickWhileSearching}
+                title={chatSearch.trim() && onClearChatSearch ? i18n.t('Click a result to jump to it in the conversation') : undefined}
                 onScroll={() => {
                     const el = feedRef.current;
                     // Every scrollTop this component sets is recorded in
@@ -8075,7 +8449,10 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         const row = anchor ? findMsgRow(anchor.msgId) : null;
                         if (anchor && row) anchor.top = row.getBoundingClientRect().top - el.getBoundingClientRect().top;
                     }
+                    if (!programmatic) lastReaderScrollAtRef.current = feedNow();
                     checkBottom(programmatic);
+                    maintainFeedWindow();
+                    scheduleWarm();
                     if (el && el.scrollTop < 80 && !chatSearch.trim() && Date.now() >= jumpScrollUntilRef.current) {
                         if (pagination.hasMore) {
                             preservedScrollHeightRef.current = el.scrollHeight;
@@ -8119,6 +8496,15 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                 {/* Search runs over the messages loaded on this device (they are
                     end-to-end encrypted; the server cannot search them). Offer
                     to pull in the next older page while a search is open. */}
+                {searchHidden > 0 && (
+                    <div className="flex items-center justify-center gap-2 select-none" style={{ margin: '0 0 12px' }}>
+                        <span className="text-[11px]" style={{ color: 'var(--cl-faint)' }}>
+                            {i18n.t('Showing the newest {shown} of {total} matches.', { shown: searchLimit, total: searchMatches?.length ?? 0 })}
+                        </span>
+                        <ClButton variant="ghost" size="sm" onClick={() => setSearchLimit(n => n + SEARCH_PAGE)} style={{ fontSize: 11, borderRadius: 999, padding: '6px 12px' }}>
+                            {i18n.t('Show more')}</ClButton>
+                    </div>
+                )}
                 {isServerChannel && chatSearch.trim() && !keyWait.holdList && (
                     <div className="flex items-center justify-center gap-2 select-none" style={{ margin: '0 0 12px' }}>
                         <span className="text-[11px]" style={{ color: 'var(--cl-faint)' }}>
@@ -8169,7 +8555,11 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         // already focused, so a button would be a second route to
                         // one keystroke away.
                         <div className="flex-1 flex items-center justify-center">
-                            <MascotEmpty size={56} {...emptyChatCopy} />
+                            <MascotEmpty size={56} {...(isServerChannel && activeChannel && !composerReplaced && channelPermissions !== undefined && !(channelPermissions & Permissions.SEND_MESSAGES)
+                                // A read-only channel (#rules, #announcements, a role picker): "First message sets the tone" invited a newcomer to
+                                // post where they cannot, right above "You can't send messages here".
+                                ? { title: i18n.t('Nothing posted in #{activeChannelName} yet', { activeChannelName: activeChannel.name }), sub: i18n.t('Only staff can post in this channel.') }
+                                : emptyChatCopy)} />
                         </div>
                     )
                 ) : (
@@ -8258,8 +8648,10 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         // This message's pending / failed reactions: the array's
                         // identity changes only when one of THEM does.
                         const pendingRx = reactionStore.forMessage(reactionConvKey, msg.id);
+                        // Bots' reactions on this message (same object until one changes).
+                        const botRx = isServerChannel && channelId ? botReactionsFor(channelId, msg.id) : null;
                         const rowDeps = [
-                            ...rowGlobals, msg, index > 0 ? displayMessages[index - 1] : null, groupPrev[index], undelivered, pendingRx,
+                            ...rowGlobals, msg, index > 0 ? displayMessages[index - 1] : null, groupPrev[index], undelivered, pendingRx, botRx,
                             index === lastSeenMsgIndex, entering,
                             hoveredMsgId === msg.id, highlightedMsgId === msg.id,
                             showEmojiPicker === msg.id ? (reactionPickerAnchor ?? 'open') : null,
@@ -8299,7 +8691,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         const rxMerged = rxBlock?.reactions?.length
                             ? mergeImportedReactions(msg.reactions, rxBlock, reactorClaimsFor(msg.import_mark.import_id))
                             : null;
-                        const rxView = applyPendingReactions(rxMerged ? rxMerged.reactions : msg.reactions, pendingRx, reactionMineKeys, reactionSelfId);
+                        const rxBase = rxMerged ? rxMerged.reactions : msg.reactions;
+                        const rxView = applyPendingReactions(botRx ? mergeBotReactions(rxBase, botRx) : rxBase, pendingRx, reactionMineKeys, reactionSelfId);
 
                         // ── Imported history (plan B6.2) ───────────────────────
                         // Non-null ONLY for a row the server marked as imported whose
@@ -8317,7 +8710,9 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         // ("Mara joined · Today at 3:42 PM"), so it can never be clipped at the
                         // narrowest chat pane the way a label beside the pill would. The pill's
                         // title carries the full date.
-                        const sysTime = systemRowTime(msgMs);
+                        // Only system lines and call bars show it (the branches below): a full date+time format per
+                        // ordinary row was ~5 % of a history page's mount at 4x CPU.
+                        const sysTime = msg.content?.type === 'system' || msg.content?.type === 'call_key' ? systemRowTime(msgMs) : null;
                         const SysTimeLabel = sysTime ? (
                             <span
                                 data-system-row-time
@@ -8375,7 +8770,10 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                 const canReact = isServerChannel
                                                     ? canReactServer
                                                     : (isFriend || activeChat?.type === 'group');
-                                                const reactorNames: string[] = ids.map(id => {
+                                                const reactorBots: boolean[] = ids.map(id => !!botRx?.[emoji]?.includes(id));
+                                                const reactorNames: string[] = ids.map((id, i) => {
+                                                    // A bot: its app's name (with the BOT tag in the list), never "app".
+                                                    if (reactorBots[i]) return botReactorName(id) ?? userIdToUsername[id] ?? i18n.t('Bot');
                                                     if (rxMerged && rxMerged.names[id] !== undefined) {
                                                         const claimant = rxMerged.claimed[id];
                                                         if (claimant) return claimant === user?.user_id ? (user?.username ?? 'You') : (userIdToUsername[claimant] ?? rxMerged.names[id]);
@@ -8417,7 +8815,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                         }}
                                                         onHoverStart={(rect) => {
                                                             reactionHoverTimer.current = setTimeout(() => {
-                                                                setReactionTooltip({ emoji, names: reactorNames, rect });
+                                                                setReactionTooltip({ emoji, names: reactorNames, bots: reactorBots, rect });
                                                             }, 400);
                                                         }}
                                                         onHoverEnd={() => {
@@ -8425,7 +8823,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                             setReactionTooltip(null);
                                                         }}
                                                         onContextMenuShow={(rect) => {
-                                                            setReactionTooltip({ emoji, names: reactorNames, rect });
+                                                            setReactionTooltip({ emoji, names: reactorNames, bots: reactorBots, rect });
                                                         }}
                                                     />
                                                 );
@@ -8445,6 +8843,64 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         //      Previously fell into the same render branch but with
                         //      no text, producing the "lines with nothing in them"
                         //      bug: just the divider rules and an empty pill.
+                        // Bot platform T8: a bot / webhook post. Drawn by AppMessageRow from the apps store (opened + verified in main).
+                        if (isAppRowContent(msg.content)) {
+                            return (
+                                <React.Fragment key={rowKey}>
+                                    {DateDivider}
+                                    <AppMessageRow
+                                        channelId={msg.content.raw.channel_id}
+                                        rowId={msg.id}
+                                        serverId={activeChannel?.server_id ?? null}
+                                        cardCtx={cardCtx}
+                                        names={appTextNames}
+                                        timeLabel={(ms) => {
+                                            const d = new Date(ms);
+                                            return d.toDateString() === new Date().toDateString() ? i18n.t('Today at {time}', { time: formatHourMinute(d) }) : `${formatNumericDate(d)} ${formatHourMinute(d)}`;
+                                        }}
+                                        // Reported as the bot account with the shown text, AND to this server's moderators (bot gap 12: the
+                                        // message ref carries the row id, so they can find and remove the post). Proof (franking) for bot
+                                        // posts is not attached yet: the opened body's kf stays inside the apps store.
+                                        onReport={onReport && msg.content.raw.app ? (r) => {
+                                            if (!r.botUserId) return;
+                                            const raw = (msg.content as AppRowContent).raw;
+                                            onReport(r.botUserId, r.appName, r.snippet, {
+                                                sender_user_id: r.botUserId,
+                                                ...(activeChannel && /^[0-9a-f-]{36}$/i.test(r.messageId) ? {
+                                                    id: r.messageId, channelId: raw.channel_id, serverId: activeChannel.server_id,
+                                                    serverName: servers.find(sv => sv.server_id === activeChannel.server_id)?.name ?? null,
+                                                } : {}),
+                                            });
+                                        } : undefined}
+                                        // Bot gap 12: a moderator removes a bot or webhook post with the ordinary delete marker; the server
+                                        // empties the row and tells every member (channel:app_message_delete), phones included.
+                                        onOpenProfile={onOpenProfile}
+                                        onDelete={isServerChannel && canDeleteMessage({ canCompose: canComposeInThisChat, isOwnMessage: false, canManageMessages })
+                                            ? (a) => requestDelete(msg, { entryPoint: a.keyboard ? 'msgbar-keyboard' : 'msgbar-mouse', shiftKey: a.shiftKey }, false)
+                                            : undefined}
+                                        // Reactions (contract 9.5.b): members react like on any message; on a bot's own post
+                                        // the reaction is also handed to that bot (sendReactionFor).
+                                        reactions={reactionChips() || null}
+                                        onReact={canReactServer ? (el) => { setShowEmojiPicker(msg.id); setReactionPickerAnchor(el); } : undefined}
+                                    />
+                                    {showEmojiPicker === msg.id && reactionPickerAnchor && (
+                                        <EmojiPickerPopover
+                                            anchorEl={reactionPickerAnchor}
+                                            customEmojis={serverEmojis}
+                                            serverContext={!!emojiServerId}
+                                            token={token}
+                                            onEmojiSelect={(emoji) => {
+                                                const key = emojiSelectionToToken(emoji);
+                                                if (key) handleAddReaction(msg.id, key);
+                                                setShowEmojiPicker(null);
+                                                setReactionPickerAnchor(null);
+                                            }}
+                                            onClose={() => { pickerJustClosedRef.current = true; setShowEmojiPicker(null); setReactionPickerAnchor(null); }}
+                                        />
+                                    )}
+                                </React.Fragment>
+                            );
+                        }
                         if (msg.content?.type === 'system') {
                             // Member joined / left / kicked / banned: a persisted history
                             // row (utils/systemMessages.ts). The server stores ids only and
@@ -9006,9 +9462,12 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                 pinned — the pin icon is the only persistent status shown.
                                                 The save state is surfaced in the hover action menu instead. */}
                                             {!pinnedMsgIds.includes(msg.id) && (saved || compactExpiry) && (
-                                                <span className="flex items-center opacity-0 group-hover:opacity-100 transition-opacity duration-150">
+                                                <span className={saved
+                                                    ? 'flex items-center opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-[opacity,visibility] duration-150'
+                                                    // The expiry label is read by screen readers (aria-label): keep it in the tree.
+                                                    : 'flex items-center opacity-0 group-hover:opacity-100 transition-opacity duration-150'}>
                                                     {saved ? (
-                                                        <Save className="w-3 h-3 text-cl-muted" strokeWidth={2} />
+                                                        <span className="cl-row-save-glyph w-3 h-3 text-cl-muted" aria-hidden="true" />
                                                     ) : (
                                                         <ChromeText className="text-[10px] text-cl-glow-text/70 whitespace-nowrap" text={compactExpiry!} label={deletionText ?? undefined} />
                                                     )}
@@ -9098,7 +9557,10 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                     <ChromeText className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2 py-1 text-[11px] bg-cl-deep border border-white/10 rounded-md text-cl-text whitespace-nowrap opacity-0 group-hover/cd:opacity-100 transition-opacity duration-150 z-50 shadow-lg" text={deletionText} />
                                                 </span>
                                             ) : saved ? (
-                                                <Save className="w-3 h-3 text-cl-muted shrink-0 self-center translate-y-px opacity-0 group-hover:opacity-100 transition-opacity duration-150" strokeWidth={2} />
+                                                // `invisible` as well as opacity 0: a hidden row icon still cost paint
+                                                // and layer work on every scroll frame (decorative, aria-hidden). Visibility
+                                                // is transitioned too, so the 150 ms fade-out is unchanged.
+                                                <span className="cl-row-save-glyph w-3 h-3 text-cl-muted shrink-0 self-center translate-y-px opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-[opacity,visibility] duration-150" aria-hidden="true" />
                                             ) : null)}
                                         </div>
                                         );
@@ -9320,9 +9782,12 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                                         {unique.map((u, i) => {
                                                             // A theme link renders from its own fragment, on this device:
                                                             // decided first, so it never reaches the image / link fetchers.
+                                                            // An app link: a chip drawn from its own fragment; only a click opens the app (contract §9.5).
+                                                            if (embedKindOf(u) === 'applink') return <AppLinkChip key={i} url={u} token={token} currentServerId={activeChannel?.server_id ?? null} />;
                                                             if (embedKindOf(u) === 'theme') return <ThemeLinkEmbed key={i} url={u} />;
                                                             const code = inviteCodeFromUrl(u);
                                                             if (code) {
+                                                                rememberInviteSecretFromUrl(code, u);
                                                                 return (
                                                                     <ServerInviteEmbed
                                                                         key={i}
@@ -9484,6 +9949,9 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                             onJoin={(serverId, serverName) => onInviteJoin?.(serverId, serverName)}
                                             onOpenInvite={onInviteCodeClick}
                                         />
+                                    ) : (msg.content as { type?: string } | undefined)?.type === 'miniapp_card' ? (
+                                        // In-chat app card (miniapps/cards): re-validated by the view; the button opens the app channel.
+                                        <MiniappCardView content={msg.content} serverId={activeChannel?.server_id ?? null} />
                                     ) : msg.content?.type === 'pro_gift' ? (
                                         // Gift id only; the card fetches the gift's real state from
                                         // the buyer/recipient-only API read (contentValidation.ts
@@ -9792,6 +10260,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                         customEmojis={serverEmojis}
                                         serverContext={!!emojiServerId}
                                         token={token}
+                                        otherServers={servers}
+                                        currentServerId={emojiServerId}
                                         onEmojiSelect={(emoji) => {
                                             const key = emojiSelectionToToken(emoji);
                                             if (key) handleAddReaction(msg.id, key);
@@ -9825,6 +10295,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         });
                         return withHistoryGaps(rowEls, displayMessages);
                     })()}
+                    {activeChannel && <AppChannelTail channelId={activeChannel.channel_id} serverId={activeChannel.server_id} names={appTextNames} />}
                     </div>
                 )}
                 </div>
@@ -9875,24 +10346,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                     </div>
                 ) : (
                     <div className="flex flex-col gap-2 pointer-events-auto">
-                        {typingUsers.size > 0 ? (
-                            <div className="text-[12px] text-cl-muted mb-2 italic pl-4 font-medium h-4 truncate">
-                                {(() => {
-                                    // Resolve display names. Fall back to "Someone" when the user
-                                    // hasn't been hydrated into userIdToUsername yet (e.g. a server
-                                    // member who hasn't sent a message this session). The indicator
-                                    // still shows — better than disappearing on a name lookup miss.
-                                    const names = Array.from(typingUsers).map(
-                                        uid => userIdToUsername[uid] ?? 'Someone'
-                                    );
-                                    // Counts and names only (utils/typingLabel.ts): "Several"
-                                    // from 4, "Everyone" from 8 or when it is the whole room.
-                                    return typingLabel(names, typingRoomOthers);
-                                })()}
-                            </div>
-                        ) : (
-                            <div className="h-4" />
-                        )}
+                        <TypingLine typingKey={typingKey} fixed={typingUsersProp} userIdToUsername={userIdToUsername} roomOthers={typingRoomOthers} />
 
                         {editingId && (
                             <div className="flex items-center justify-between px-3 py-2 bg-cl-surface border border-cl-lume/30 rounded-[14px] relative">
@@ -9959,6 +10413,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                         )}
                         <RulesDialog open={rulesDialogOpen} onClose={() => setRulesDialogOpen(false)} serverName={rulesServerName} rules={rulesAccept.card?.rules ?? []} />
                         <div className={`flex flex-col gap-1.5 relative z-10 w-full ${!canSend ? 'opacity-70' : ''}`} style={composerReplaced ? { display: 'none' } : undefined} data-composer-hidden={composerReplaced ? '' : undefined}>
+                            {appCommands.element}
                             {stagedFiles.length > 0 && (
                                 <div className="flex gap-2.5 flex-wrap px-0.5 pb-0.5">
                                     {stagedFiles.map((f, i) => {
@@ -10218,6 +10673,7 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                     onKeyDown={(e) => {
                                         // An IME composition owns every key until it commits.
                                         if (e.nativeEvent.isComposing) return;
+                                        if (appCommands.handleKey(e)) return;
                                         if (channelSuggestions.length > 0) {
                                             if (e.key === 'ArrowUp') { e.preventDefault(); setSelectedChannelIdx(i => nextSuggestionIndex(i, channelSuggestions.length, 'up')); return; }
                                             if (e.key === 'ArrowDown') { e.preventDefault(); setSelectedChannelIdx(i => nextSuggestionIndex(i, channelSuggestions.length, 'down')); return; }
@@ -10585,6 +11041,8 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
                                             customEmojis={serverEmojis}
                                             serverContext={!!emojiServerId}
                                             token={token}
+                                            otherServers={servers}
+                                            currentServerId={emojiServerId}
                                             onEmojiSelect={(emoji) => {
                                                 // Same clean-display-form rule as insertEmojiSuggestion: a
                                                 // custom pick inserts ":name:" and registers the wire-token
@@ -10775,43 +11233,11 @@ const ChatPane: React.FC<ChatPaneProps> = ({ bundleReady = false, activeChat, ke
             )}
 
             {/* Reaction "who reacted" tooltip — portal so it's never clipped */}
-            {reactionTooltip && createPortal(
-                <div
-                    style={{
-                        position:      'fixed',
-                        // Centred ON the pill (translateX(-50%)): the box is 120-220px wide, so the old
-                        // fixed "-90" offset put a narrow tooltip ~30px left of its pill, over the avatar column.
-                        left:          Math.max(118, Math.min(
-                                           reactionTooltip.rect.left + reactionTooltip.rect.width / 2,
-                                           window.innerWidth - 118
-                                       )),
-                        top:           reactionTooltip.rect.top > 80
-                                           ? reactionTooltip.rect.top - 8
-                                           : reactionTooltip.rect.bottom + 8,
-                        transform:     reactionTooltip.rect.top > 80 ? 'translate(-50%, -100%)' : 'translateX(-50%)',
-                        zIndex:        9999,
-                        background:    'var(--cl-deep)',
-                        border:        '1px solid rgb(var(--cl-bright-rgb) / 0.10)',
-                        borderRadius:  10,
-                        boxShadow:     '0 4px 20px rgb(var(--cl-shade-rgb) / 0.55)',
-                        padding:       '8px 12px',
-                        minWidth:      120,
-                        maxWidth:      220,
-                        pointerEvents: 'none',
-                    }}
-                >
-                    <div style={{ fontSize: 22, textAlign: 'center', marginBottom: 4 }}>
-                        {renderReactionGlyph(reactionTooltip.emoji, resolveEmoji, token, serverEmojisLoading, noServerEmojiContext)}
-                    </div>
-                    <div style={{ fontSize: 11, color: 'var(--cl-faint)', marginBottom: 4, textAlign: 'center', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                        {i18n.t('Reacted')}</div>
-                    {reactionTooltip.names.map((name, i) => (
-                        <div key={i} style={{ fontSize: 13, color: 'var(--cl-text)', padding: '1px 0', textAlign: 'center' }}>
-                            {name}
-                        </div>
-                    ))}
-                </div>,
-                document.body,
+            {reactionTooltip && (
+                <ReactorsTooltip
+                    tip={reactionTooltip}
+                    glyph={renderReactionGlyph(reactionTooltip.emoji, resolveEmoji, token, serverEmojisLoading, noServerEmojiContext)}
+                />
             )}
 
             {/* Portal: render the pinned panel into the Pane 4 target div in Dashboard.

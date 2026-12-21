@@ -28,7 +28,16 @@ export const SETTINGS_HELP: Partial<Record<ServerSettingsTab, { title: string; l
     discovery: { get title() { return t('Discovery'); }, lines: [
         'Discover is where people find public servers to join. Cipherline checks every server by hand before it is listed, and checks the list of requirements again before each listing is shown.',
         'A listed server is still end-to-end encrypted. Discover and the public page show only the name, icon, banner, member count and what you write in your listing; never messages or who is a member.',
+        'A listed server’s public page can show up in search results on Google, Bing, Yahoo and other search engines. Messages never do.',
         'Only the owner can apply or change the listing. Take it out of Discover any time; members stay.',
+    ]},
+    miniapps: { get title() { return t('Apps'); }, lines: ['Apps draw a screen in their own channel and run on members\' own computers, sealed off from messages, calls and keys.', 'App settings (also on right-click in the channel list) holds who can see and use each app, what each role may do in it, its own settings and its storage.', 'An app that asks for more in a new version stays on the old one until you approve.'] },
+    apps: { get title() { return t('Bots'); }, lines: ['Bots added to this server each list what they are allowed to do; you can narrow that or remove a bot at any time.', 'Messages stay end-to-end encrypted: a bot only gets what is sent to it, such as a command and its options.', 'Only adults can add or manage bots.'] },
+    webhooks: { get title() { return t('Webhooks'); }, lines: [
+        'A webhook is a link another service (a build server, a feed reader) uses to post into one channel. Anyone with the link can post there, so treat it like a password.',
+        'Sealed webhooks are signed on the sender\'s side with a key made on your device, so Cipherline cannot fake their posts. Plain webhooks work exactly like Discord\'s and show up only once Cipherline turns them on.',
+        'The link is shown once, and this device remembers it. On another device use New URL: the old link stops at once.',
+        'Webhook posts follow this server\'s rules, slowmode, lockdown and 18+ channels, like a member\'s. Only adults can make webhooks.',
     ]},
     automations: { get title() { return t('Automations'); }, lines: ['Recipes are ready-made automations. New ones start in Test only, so you can see what they would do before they act.', 'Automations run on Cipherline\'s servers and only see metadata (who joined, when), never message text.'] },
 };

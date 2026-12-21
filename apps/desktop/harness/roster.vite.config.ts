@@ -11,7 +11,11 @@ const app = path.resolve(__dirname, '..')
 export default defineConfig({
   root: app,
   cacheDir: path.join(os.tmpdir(), 'cipherline-roster-bench-vite-cache'),
-  plugins: [react()],
+  plugins: [{
+    name: 'harness-virtual-null',
+    resolveId: (id: string) => (id.startsWith('virtual:') ? '\0' + id : null),
+    load: (id: string) => (id.startsWith('\0virtual:') ? 'export default null' : null),
+  }, react()],
   // `vite build --config harness/roster.vite.config.ts` -> a PRODUCTION bundle (no
   // jsxDEV / dev-mode React), which is what the timings should be taken from.
   base: './',

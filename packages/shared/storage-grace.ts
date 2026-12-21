@@ -3,18 +3,18 @@
  *
  * Policy (owner decision 2026-10-12):
  *   - A server's saved storage (server-saved/pinned messages + their files,
- *     plus custom emojis) is capped by its OWNER's plan: 25 MB for a free
+ *     plus custom emojis) is capped by its OWNER's plan: 100 MB for a free
  *     owner, the member-count ladder for a Pro owner (see storage-tiers.ts).
- *   - If a server uses MORE than the free 25 MB while its owner is on the free
+ *   - If a server uses MORE than the free 100 MB while its owner is on the free
  *     plan (they lost Pro, a trial ended, etc.), it enters a 60-day GRACE
  *     period. During grace nothing is removed and nothing new can be added.
  *   - Grace ends early, with nothing removed, when the owner gets Pro again,
- *     ownership moves to a member who has Pro, or usage drops to 25 MB or
+ *     ownership moves to a member who has Pro, or usage drops to 100 MB or
  *     less. Moving ownership to a FREE member keeps the same clock running.
- *   - At the deadline the server is TRIMMED back to 25 MB: custom emojis go
+ *   - At the deadline the server is TRIMMED back to 100 MB: custom emojis go
  *     first (oldest first) until none remain, then saved messages (pinned ones
  *     included) with their files, oldest message first, stopping as soon as
- *     usage is at or below 25 MB.
+ *     usage is at or below 100 MB.
  *
  * The API decides everything; clients only render what they are sent. All
  * timestamps are ISO-8601 strings.
@@ -49,7 +49,7 @@ export const SERVER_STORAGE_STATUS_EVENT = 'server:storage_status_changed';
 /**
  * - `ok`       nothing to show.
  * - `pending`  the owner still has Pro, but it is scheduled to end
- *              (`pro_ends_at`) and the server uses more than 25 MB. Heads-up only.
+ *              (`pro_ends_at`) and the server uses more than 100 MB. Heads-up only.
  * - `grace`    the 60-day clock is running (`grace_deadline`).
  * - `pruned`   the deadline passed and the server was trimmed (`prune_summary`).
  * - `resolved` a grace/heads-up ended with nothing removed (`resolved_reason`).
@@ -60,7 +60,7 @@ export type ServerStorageGraceState = 'ok' | 'pending' | 'grace' | 'pruned' | 'r
  * Why a grace ended without removing anything:
  * - `owner_pro`     the owner has Pro again.
  * - `transfer_pro`  ownership moved to a member who has Pro.
- * - `under_limit`   usage dropped to 25 MB or less.
+ * - `under_limit`   usage dropped to 100 MB or less.
  */
 export type ServerStorageResolvedReason = 'owner_pro' | 'transfer_pro' | 'under_limit';
 
@@ -118,7 +118,7 @@ export interface ServerStorageStatus {
     usage_bytes: number | null;
     /** The quota that applies right now (owner's plan). null for `member`. */
     limit_bytes: number | null;
-    /** What the server is trimmed back to: 25 MB. */
+    /** What the server is trimmed back to: 100 MB. */
     target_bytes: number;
     /** `pending` only: when the owner's Pro ends. */
     pro_ends_at: string | null;

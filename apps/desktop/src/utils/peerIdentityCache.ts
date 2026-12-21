@@ -105,7 +105,7 @@
  *   insertion-ordered eviction at MAX_ENTRIES per map. On disk:
  *   MAX_PERSISTED_ENTRIES per map (the youngest, since a touch re-inserts) plus
  *   a PERSIST_TTL_MS age bound on the record as a whole. Both disk numbers are
- *   deliberately copied from `pruneAvatarCache`'s 500 entries / 90 days: an id
+ *   deliberately copied from `pruneAvatarCache`'s avatar count / 90 days: an id
  *   whose blob that pruner has already evicted is worth nothing on the next
  *   boot except a stale-id risk, so there is no reason for the two stores to
  *   disagree about how much history to keep.
@@ -128,8 +128,11 @@ import secureLocalStore from './secureLocalStore';
 /** Per map, counted in identities. Two short strings each. */
 const MAX_ENTRIES = 4_000;
 
-/** Per map, on disk. Matches `pruneAvatarCache`'s 500-blob cap — see above. */
-const MAX_PERSISTED_ENTRIES = 500;
+/** Per map, on disk. Matches `pruneAvatarCache`'s avatar cap (AVATAR_CACHE_BUDGET.avatars) — see above. Was 500 while
+ *  that cap was 500; it went to 1,500 on 2026-12-15 and this stayed behind, so in a 1,000-member server the member
+ *  list pushed the people who actually write in chat out of the record, and after a restart every chat row waited
+ *  for the roster fetch to learn whose picture to draw (2026-12-19). */
+const MAX_PERSISTED_ENTRIES = 1500;
 /** Record age bound. Matches `pruneAvatarCache`'s 90 days — see above. */
 const PERSIST_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 /** Longest id / username we will store. A hostile handle cannot bloat the record. */

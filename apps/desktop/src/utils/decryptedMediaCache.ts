@@ -117,3 +117,24 @@ export function __decryptedMediaStats(): { entries: number; bytes: number; held:
 }
 
 export const __decryptedMediaBudget = { MAX_BYTES, MAX_ENTRIES } as const;
+
+// ── Hidden-window trim (RAM round 2) ────────────────────────────────────────
+// Decrypted media sits in the BROWSER process as Blob bytes (up to 64 + 16 MB). While the window is hidden
+// for a minute nobody is looking at the released entries (chats the user left), so keep only the most
+// recently used few and let the rest go. Held entries (the open chat) are never touched, and the trim
+// happens while hidden, so coming back shows the open chat instantly; only an old chat reopened much later
+// re-reads its pictures, as it already did after normal eviction.
+export const HIDDEN_TRIM_AFTER_MS = 60_000;
+export const HIDDEN_KEEP_BYTES = 16 * 1024 * 1024;
+export const HIDDEN_KEEP_THUMB_BYTES = 4 * 1024 * 1024;
+export function trimDecryptedMediaCache(): void {
+    cache.trimTo(HIDDEN_KEEP_BYTES);
+    thumbs.trimTo(HIDDEN_KEEP_THUMB_BYTES);
+}
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    document.addEventListener('visibilitychange', () => {
+        if (timer) { clearTimeout(timer); timer = null; }
+        if (document.visibilityState === 'hidden') timer = setTimeout(() => { timer = null; trimDecryptedMediaCache(); }, HIDDEN_TRIM_AFTER_MS);
+    });
+}

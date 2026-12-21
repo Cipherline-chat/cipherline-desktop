@@ -1,0 +1,53 @@
+{
+  "manifest_version": 1,
+  "id": "cl.kiosk",
+  "name": "Kiosk",
+  "version": "0.0.1",
+  "description": "Test rig: drives the host web slot on a phone through the hostile website. Never shipped, never signed with a real key.",
+  "icon": "icon.png",
+  "age_rating": "13+",
+  "kind": "on_device",
+  "bridge": 1,
+  "entry": "index.html",
+  "platforms": [
+    "desktop",
+    "phone"
+  ],
+  "sessions": {
+    "shared": true
+  },
+  "layouts": [
+    "center",
+    "split",
+    "right_panel"
+  ],
+  "shape": "full",
+  "capabilities": [
+    "web.page",
+    "members.names",
+    "ui.fullscreen"
+  ],
+  "web": {
+    "manage_action": "kiosk.manage"
+  },
+  "actions": [
+    {
+      "id": "kiosk.manage",
+      "label": "Choose the websites",
+      "description": "Add and remove websites, and decide how they are shown.",
+      "default": "managers"
+    },
+    {
+      "id": "kiosk.control",
+      "label": "Use the controls",
+      "description": "Switch between pages and use the ones that allow clicking. Without it a member can only watch and scroll.",
+      "default": "everyone"
+    },
+    {
+      "id": "kiosk.present",
+      "label": "Show a page to everyone",
+      "description": "Open a page for everyone who has Kiosk open, and lead them through it.",
+      "default": "managers"
+    }
+  ]
+}

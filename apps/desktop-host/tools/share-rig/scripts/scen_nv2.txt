@@ -1,0 +1,1 @@
+nv-pace|window:ShareRigGame|40000|--enc nv

@@ -144,8 +144,33 @@ const INSTAGRAM_PHOTO_MAX = 1.91;
  */
 export function instagramAspect(kind: 'p' | 'reel', known: number | null | undefined): number {
     const a = typeof known === 'number' && Number.isFinite(known) && known > 0 ? known : null;
-    if (kind === 'reel') return a ?? 9 / 16;
+    // A reel is a vertical video. Its preview picture is not always the video's shape: Instagram also serves square
+    // and wide social-card crops (owner 2026-12-12: a reel drawn in a landscape box), so only a portrait shape is
+    // believed and anything wider than 4:5 is drawn 9:16.
+    if (kind === 'reel') return verticalAspect(a);
     return Math.min(INSTAGRAM_PHOTO_MAX, Math.max(INSTAGRAM_PHOTO_MIN, a ?? INSTAGRAM_PHOTO_MIN));
+}
+
+/** Instagram's tallest photo is 4:5; anything taller is a video (a `/p/` link to a reel). */
+export const INSTAGRAM_TALLEST_PHOTO = INSTAGRAM_PHOTO_MIN;
+
+/**
+ * The shape a vertical-video player is drawn in (an Instagram reel, a TikTok): the known shape when it is portrait
+ * (at most 4:5), else 9:16. A preview picture that is square or wide is a crop of the video, not its shape.
+ */
+export function verticalAspect(known: number | null | undefined): number {
+    const a = typeof known === 'number' && Number.isFinite(known) && known > 0 ? known : null;
+    return a !== null && a <= INSTAGRAM_PHOTO_MIN + 1e-9 ? a : 9 / 16;
+}
+
+/**
+ * Which of Instagram's two embed-page layouts a link shows: a `/reel/` link is a video; a `/p/` link is a video too
+ * when its picture is taller than any Instagram photo can be (a reel shared from the feed as `/p/<code>`). The frame
+ * URL still follows the link itself; only the crop and the box's shape follow this.
+ */
+export function instagramLayout(kind: 'p' | 'reel', known: number | null | undefined): 'p' | 'reel' {
+    if (kind === 'reel') return 'reel';
+    return typeof known === 'number' && Number.isFinite(known) && known > 0 && known < INSTAGRAM_TALLEST_PHOTO - 0.02 ? 'reel' : 'p';
 }
 
 export interface InstagramCrop {

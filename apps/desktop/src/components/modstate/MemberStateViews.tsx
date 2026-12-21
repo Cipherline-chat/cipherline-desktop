@@ -121,6 +121,21 @@ export function AppealButton({ appealable, serverId, serverName, caseNumber }: {
     );
 }
 
+/**
+ * "See their answer" on an appeal decision in Home: opens the same appeal sheet, which shows the decision and the moderators' private answer
+ * (opened on this device). The decision row used to have only "Got it", and the only way to the answer was the old timeout row's "Appeal…".
+ */
+export function AppealDecisionButton({ serverId, serverName, caseNumber }: { serverId?: string | null; serverName?: string; caseNumber?: number | null }) {
+    const [open, setOpen] = useState(false);
+    if (!serverId || caseNumber == null) return null;
+    return (
+        <>
+            <ModStateButton onClick={() => setOpen(true)}>{copy.APPEAL_SEE_ANSWER}</ModStateButton>
+            {open && <AppealSheet open onClose={() => setOpen(false)} serverId={serverId} serverName={serverName ?? 'this server'} caseNumber={caseNumber} />}
+        </>
+    );
+}
+
 /** The live composer's hint for slowmode: "Slowmode is on in #general. You can send again in 12 s. Your message stays here." */
 export function SlowmodeHint({ channelName, leftMs }: { channelName: string; leftMs: number }) {
     const t = copy.slowmodeHint(channelName, formatLeft(leftMs)); // the lead sentence; the live figure below ticks silently
@@ -228,9 +243,30 @@ export function TimelineNotices({ notices, onDismiss, onRules }: { notices: read
     // kept on the newest card (nearest the composer). flexShrink 0 so the chat column cannot squeeze the cards instead.
     useEffect(() => { const el = box.current; if (el) el.scrollTop = el.scrollHeight; }, [newest, notices.length]);
     if (!notices.length) return null;
+    // Several warnings in a row: only the newest is drawn in full (its count and "what happens next" are the current ones); the earlier
+    // ones fold into one line above it. Four full cards used to fill the chat, each still saying "2 more mean a timeout" after the
+    // timeout had started. "Got it" on the newest card clears the earlier ones too. Every warning stays listed in Home.
+    const warns = notices.filter(n => n.kind === 'warn');
+    const lastWarn = warns.length ? warns[warns.length - 1] : null;
+    const earlier = warns.slice(0, -1);
+    const dismissWarns = () => { for (const w of warns) onDismiss(w.id); };
     return (
         <div ref={box} style={{ padding: '0 8px', display: 'grid', gap: 4, flexShrink: 0, maxHeight: 'min(40vh, 320px)', overflowY: 'auto', overscrollBehavior: 'contain' }} data-testid="ms-timeline">
-            {notices.map(n => <TimelineCard key={n.id} n={n} onDismiss={() => onDismiss(n.id)} onRules={onRules} />)}
+            {notices.map(n => {
+                if (n.kind === 'warn' && n !== lastWarn) return null;
+                if (n === lastWarn && earlier.length) {
+                    return (
+                        <div key={n.id} style={{ display: 'grid', gap: 4 }}>
+                            <div className="ms ms-tomb" role="status" data-testid="ms-notice-warn-earlier" style={{ padding: '2px 4px' }}>
+                                <AlertCircle size={14} aria-hidden="true" />
+                                {copy.earlierWarnings(earlier.length, earlier.map(w => w.caseNumber).filter((c): c is number => typeof c === 'number'))}
+                            </div>
+                            <TimelineCard n={n} onDismiss={dismissWarns} onRules={onRules} />
+                        </div>
+                    );
+                }
+                return <TimelineCard key={n.id} n={n} onDismiss={() => onDismiss(n.id)} onRules={onRules} />;
+            })}
         </div>
     );
 }

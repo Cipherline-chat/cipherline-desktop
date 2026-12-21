@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { windowStart, MESSAGE_PAGE_SIZE } from './useMessagePagination';
+import { windowStart, windowEnd, MESSAGE_PAGE_SIZE } from './useMessagePagination';
 
 const rows = (from: number, to: number) =>
     Array.from({ length: to - from + 1 }, (_, i) => ({ id: `m${from + i}`, timestamp: 1_000 + (from + i) * 10 }));
@@ -58,5 +58,44 @@ describe('useMessagePagination freeze — a scrolled-up reader\'s window stops f
         const frozen = { id: before[start].id, ts: before[start].timestamp }; // what freeze() stores
         const after = [...before, ...rows(60, 89)];
         expect(after[windowStart(after, frozen)].id).toBe('m40');
+    });
+});
+
+describe('release (back at the bottom) returns the window to the newest page', () => {
+    it('dropping the anchor trims a widened window to PAGE_SIZE rows, newest kept', () => {
+        const all = rows(0, 299);
+        const widened = windowStart(all, { id: 'm50', ts: 1_500 });
+        expect(all.length - widened).toBe(250);
+        const released = windowStart(all, null);
+        expect(all.length - released).toBe(MESSAGE_PAGE_SIZE);
+        expect(all[all.length - 1].id).toBe('m299');
+    });
+    it('the trim threshold is above the default window so a fresh channel is never trimmed', async () => {
+        const { TRIM_ABOVE_ROWS } = await import('./useMessagePagination');
+        expect(TRIM_ABOVE_ROWS).toBeGreaterThan(MESSAGE_PAGE_SIZE);
+    });
+});
+
+describe('useMessagePagination windowEnd — a bounded window below the reader', () => {
+    it('no end anchor: every row to the newest', () => {
+        expect(windowEnd(rows(0, 99), null, 0)).toBe(100);
+    });
+    it('anchored by row identity, including rows arriving after it', () => {
+        const rs = rows(0, 99); const a = { id: 'm59', ts: 1_590 };
+        expect(windowEnd(rs, a, 40)).toBe(60);
+        expect(windowEnd([...rs, ...rows(100, 120)], a, 40)).toBe(60); // new rows do not extend it
+    });
+    it('rows inserted in the middle keep the last row where it was', () => {
+        const before = rows(0, 99); const a = { id: 'm59', ts: 1_590 };
+        const filled = [...before.slice(0, 50), ...Array.from({ length: 30 }, (_, i) => ({ id: `g${i}`, timestamp: 1_505 })), ...before.slice(50)];
+        expect(filled[windowEnd(filled, a, 40) - 1].id).toBe('m59');
+    });
+    it('a vanished end row falls back to the last row at/before its time', () => {
+        const rs = rows(0, 99).filter(r => r.id !== 'm59');
+        expect(rs[windowEnd(rs, { id: 'm59', ts: 1_590 }, 10) - 1].id).toBe('m58');
+    });
+    it('never fewer than PAGE_SIZE rows from the start, never past the data', () => {
+        expect(windowEnd(rows(0, 99), { id: 'm45', ts: 1_450 }, 40)).toBe(40 + MESSAGE_PAGE_SIZE);
+        expect(windowEnd(rows(0, 29), { id: 'm5', ts: 1_050 }, 20)).toBe(30);
     });
 });

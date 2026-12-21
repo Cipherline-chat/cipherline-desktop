@@ -1,0 +1,443 @@
+{
+  "description": "Signing chain vectors (docs/plans/apps/signing-chain.md). Public data only. Each case: does a release signed by `signer` at `signed_at` verify given the chain, `now` (ms) and `fresh`?",
+  "roots": [
+    "u2BcG1fy/nxBHh1FWdfFZUvPE6pSnTmiw/lQd5m3Fj4="
+  ],
+  "legacy": [
+    "SltWLDMkat/84ewcU4nSlZFMRuw0G9NqcEH4DaszOuM="
+  ],
+  "signers": {
+    "A": "A5CW7zZS6q1yWHxH5fL5Af06G1iILwI1AwQRoZO6bYg=",
+    "B": "F+QKN5ymgu7dh4odl3EzZaOlaNOAILgBIO/b0CahOMI=",
+    "legacy": "SltWLDMkat/84ewcU4nSlZFMRuw0G9NqcEH4DaszOuM="
+  },
+  "revoked_releases_in": {
+    "rev1": [
+      "11111111-2222-4333-8444-555555555555"
+    ]
+  },
+  "cases": [
+    {
+      "name": "store key inside its window",
+      "chain": {
+        "v": 1,
+        "certs": [
+          {
+            "v": 1,
+            "kind": "store-cert",
+            "key_id": "3d06ffaeda178431",
+            "pubkey": "A5CW7zZS6q1yWHxH5fL5Af06G1iILwI1AwQRoZO6bYg=",
+            "serial": 1,
+            "not_before": "2026-12-14T00:00:00.000Z",
+            "not_after": "2027-03-14T00:00:00.000Z",
+            "sig": "XuIvYjzUO+AmJJ8hp887vHar8USKts15m2xX/mDMSHBIIYsHEpdpBRRWBoc5LYo0Wuoz0xExEv7CJ0spvB58CQ=="
+          }
+        ],
+        "revocation": null
+      },
+      "now": 1799539200000,
+      "fresh": true,
+      "signer": "A",
+      "signed_at": "2027-01-01T00:00:00.000Z",
+      "expect": true
+    },
+    {
+      "name": "signed before not_before",
+      "chain": {
+        "v": 1,
+        "certs": [
+          {
+            "v": 1,
+            "kind": "store-cert",
+            "key_id": "3d06ffaeda178431",
+            "pubkey": "A5CW7zZS6q1yWHxH5fL5Af06G1iILwI1AwQRoZO6bYg=",
+            "serial": 1,
+            "not_before": "2026-12-14T00:00:00.000Z",
+            "not_after": "2027-03-14T00:00:00.000Z",
+            "sig": "XuIvYjzUO+AmJJ8hp887vHar8USKts15m2xX/mDMSHBIIYsHEpdpBRRWBoc5LYo0Wuoz0xExEv7CJ0spvB58CQ=="
+          }
+        ],
+        "revocation": null
+      },
+      "now": 1799539200000,
+      "fresh": false,
+      "signer": "A",
+      "signed_at": "2026-12-13T23:59:59.000Z",
+      "expect": false
+    },
+    {
+      "name": "signed after not_after",
+      "chain": {
+        "v": 1,
+        "certs": [
+          {
+            "v": 1,
+            "kind": "store-cert",
+            "key_id": "3d06ffaeda178431",
+            "pubkey": "A5CW7zZS6q1yWHxH5fL5Af06G1iILwI1AwQRoZO6bYg=",
+            "serial": 1,
+            "not_before": "2026-12-14T00:00:00.000Z",
+            "not_after": "2027-03-14T00:00:00.000Z",
+            "sig": "XuIvYjzUO+AmJJ8hp887vHar8USKts15m2xX/mDMSHBIIYsHEpdpBRRWBoc5LYo0Wuoz0xExEv7CJ0spvB58CQ=="
+          }
+        ],
+        "revocation": null
+      },
+      "now": 1805500800000,
+      "fresh": false,
+      "signer": "A",
+      "signed_at": "2027-03-14T00:00:01.000Z",
+      "expect": false
+    },
+    {
+      "name": "expired key, cached release signed inside its window still opens",
+      "chain": {
+        "v": 1,
+        "certs": [
+          {
+            "v": 1,
+            "kind": "store-cert",
+            "key_id": "3d06ffaeda178431",
+            "pubkey": "A5CW7zZS6q1yWHxH5fL5Af06G1iILwI1AwQRoZO6bYg=",
+            "serial": 1,
+            "not_before": "2026-12-14T00:00:00.000Z",
+            "not_after": "2027-03-14T00:00:00.000Z",
+            "sig": "XuIvYjzUO+AmJJ8hp887vHar8USKts15m2xX/mDMSHBIIYsHEpdpBRRWBoc5LYo0Wuoz0xExEv7CJ0spvB58CQ=="
+          }
+        ],
+        "revocation": null
+      },
+      "now": 1819756800000,
+      "fresh": false,
+      "signer": "A",
+      "signed_at": "2027-02-01T00:00:00.000Z",
+      "expect": true
+    },
+    {
+      "name": "expired key more than 30 days, new download refused",
+      "chain": {
+        "v": 1,
+        "certs": [
+          {
+            "v": 1,
+            "kind": "store-cert",
+            "key_id": "3d06ffaeda178431",
+            "pubkey": "A5CW7zZS6q1yWHxH5fL5Af06G1iILwI1AwQRoZO6bYg=",
+            "serial": 1,
+            "not_before": "2026-12-14T00:00:00.000Z",
+            "not_after": "2027-03-14T00:00:00.000Z",
+            "sig": "XuIvYjzUO+AmJJ8hp887vHar8USKts15m2xX/mDMSHBIIYsHEpdpBRRWBoc5LYo0Wuoz0xExEv7CJ0spvB58CQ=="
+          }
+        ],
+        "revocation": null
+      },
+      "now": 1819756800000,
+      "fresh": true,
+      "signer": "A",
+      "signed_at": "2027-02-01T00:00:00.000Z",
+      "expect": false
+    },
+    {
+      "name": "signed_at more than 24 h in the future",
+      "chain": {
+        "v": 1,
+        "certs": [
+          {
+            "v": 1,
+            "kind": "store-cert",
+            "key_id": "3d06ffaeda178431",
+            "pubkey": "A5CW7zZS6q1yWHxH5fL5Af06G1iILwI1AwQRoZO6bYg=",
+            "serial": 1,
+            "not_before": "2026-12-14T00:00:00.000Z",
+            "not_after": "2027-03-14T00:00:00.000Z",
+            "sig": "XuIvYjzUO+AmJJ8hp887vHar8USKts15m2xX/mDMSHBIIYsHEpdpBRRWBoc5LYo0Wuoz0xExEv7CJ0spvB58CQ=="
+          }
+        ],
+        "revocation": null
+      },
+      "now": 1798761600000,
+      "fresh": false,
+      "signer": "A",
+      "signed_at": "2027-01-03T00:00:00.000Z",
+      "expect": false
+    },
+    {
+      "name": "certificate signed by a key that is not a root",
+      "chain": {
+        "v": 1,
+        "certs": [
+          {
+            "v": 1,
+            "kind": "store-cert",
+            "key_id": "5337b386491e4492",
+            "pubkey": "F+QKN5ymgu7dh4odl3EzZaOlaNOAILgBIO/b0CahOMI=",
+            "serial": 3,
+            "not_before": "2027-03-01T00:00:00.000Z",
+            "not_after": "2027-05-30T00:00:00.000Z",
+            "sig": "8wXh7H2phYFhka/UqgZ/rwPIhoCPu3L4PVpWp36oiIvOP8cjg3fehyBc/My9ngbLnKjaSTISgQKb9G9rDnxMAw=="
+          }
+        ],
+        "revocation": null
+      },
+      "now": 1804636800000,
+      "fresh": true,
+      "signer": "B",
+      "signed_at": "2027-03-05T00:00:00.000Z",
+      "expect": false
+    },
+    {
+      "name": "certificate longer than 100 days",
+      "chain": {
+        "v": 1,
+        "certs": [
+          {
+            "v": 1,
+            "kind": "store-cert",
+            "key_id": "5337b386491e4492",
+            "pubkey": "F+QKN5ymgu7dh4odl3EzZaOlaNOAILgBIO/b0CahOMI=",
+            "serial": 4,
+            "not_before": "2027-03-01T00:00:00.000Z",
+            "not_after": "2027-09-01T00:00:00.000Z",
+            "sig": "w6UyRH/gheYXa6nPBA/yZVSdbDn7s6XZcyN6Csg2MZ9R39CyyV4OtaliLI3UuGedapo6dH77DWLVC+H8Bz9CCw=="
+          }
+        ],
+        "revocation": null
+      },
+      "now": 1804636800000,
+      "fresh": true,
+      "signer": "B",
+      "signed_at": "2027-03-05T00:00:00.000Z",
+      "expect": false
+    },
+    {
+      "name": "no certificate for the signing key",
+      "chain": {
+        "v": 1,
+        "certs": [
+          {
+            "v": 1,
+            "kind": "store-cert",
+            "key_id": "3d06ffaeda178431",
+            "pubkey": "A5CW7zZS6q1yWHxH5fL5Af06G1iILwI1AwQRoZO6bYg=",
+            "serial": 1,
+            "not_before": "2026-12-14T00:00:00.000Z",
+            "not_after": "2027-03-14T00:00:00.000Z",
+            "sig": "XuIvYjzUO+AmJJ8hp887vHar8USKts15m2xX/mDMSHBIIYsHEpdpBRRWBoc5LYo0Wuoz0xExEv7CJ0spvB58CQ=="
+          }
+        ],
+        "revocation": null
+      },
+      "now": 1804636800000,
+      "fresh": true,
+      "signer": "B",
+      "signed_at": "2027-03-05T00:00:00.000Z",
+      "expect": false
+    },
+    {
+      "name": "revoked key id",
+      "chain": {
+        "v": 1,
+        "certs": [
+          {
+            "v": 1,
+            "kind": "store-cert",
+            "key_id": "3d06ffaeda178431",
+            "pubkey": "A5CW7zZS6q1yWHxH5fL5Af06G1iILwI1AwQRoZO6bYg=",
+            "serial": 1,
+            "not_before": "2026-12-14T00:00:00.000Z",
+            "not_after": "2027-03-14T00:00:00.000Z",
+            "sig": "XuIvYjzUO+AmJJ8hp887vHar8USKts15m2xX/mDMSHBIIYsHEpdpBRRWBoc5LYo0Wuoz0xExEv7CJ0spvB58CQ=="
+          }
+        ],
+        "revocation": {
+          "v": 1,
+          "kind": "revocation",
+          "seq": 2,
+          "issued_at": "2027-02-01T00:00:00.000Z",
+          "revoked_key_ids": [
+            "3d06ffaeda178431"
+          ],
+          "revoked_releases": [
+            "11111111-2222-4333-8444-555555555555"
+          ],
+          "sig": "Suxj4/SDDx4Pi83/pUYqqJrXtdUg7gA2ZlzZmKXNmQya5hoQTr9+90SmYjdd649Tjkbl36hdFG2Dox9G+9ndBA=="
+        }
+      },
+      "now": 1802217600000,
+      "fresh": false,
+      "signer": "A",
+      "signed_at": "2027-01-01T00:00:00.000Z",
+      "expect": false
+    },
+    {
+      "name": "revocation list not signed by a root is ignored",
+      "chain": {
+        "v": 1,
+        "certs": [
+          {
+            "v": 1,
+            "kind": "store-cert",
+            "key_id": "5337b386491e4492",
+            "pubkey": "F+QKN5ymgu7dh4odl3EzZaOlaNOAILgBIO/b0CahOMI=",
+            "serial": 2,
+            "not_before": "2027-03-01T00:00:00.000Z",
+            "not_after": "2027-05-30T00:00:00.000Z",
+            "sig": "iMKuIP1AO7lyMWpW2Kp2cdV+Zg3U+wZlrkPI7pepT1CQGBEI6PYJW7DoY4XpmX3eA4J/7D5VAf0VTXDp8CtEAg=="
+          }
+        ],
+        "revocation": {
+          "v": 1,
+          "kind": "revocation",
+          "seq": 9,
+          "issued_at": "2027-02-01T00:00:00.000Z",
+          "revoked_key_ids": [
+            "5337b386491e4492"
+          ],
+          "revoked_releases": [],
+          "sig": "gKriS4D2XP5w+MslX8mRNk+vcUoilefvNGdi6Cb/H6Jm+5KKzop6dKTf4aCGdi7adWNvdjc9MDnxtb1Nn5bXBQ=="
+        }
+      },
+      "now": 1804636800000,
+      "fresh": true,
+      "signer": "B",
+      "signed_at": "2027-03-05T00:00:00.000Z",
+      "expect": true
+    },
+    {
+      "name": "legacy key still works with no window",
+      "chain": null,
+      "now": 1804636800000,
+      "fresh": true,
+      "signer": "legacy",
+      "signed_at": "2026-12-01T00:00:00.000Z",
+      "expect": true
+    },
+    {
+      "name": "two certificates, second key works",
+      "chain": {
+        "v": 1,
+        "certs": [
+          {
+            "v": 1,
+            "kind": "store-cert",
+            "key_id": "3d06ffaeda178431",
+            "pubkey": "A5CW7zZS6q1yWHxH5fL5Af06G1iILwI1AwQRoZO6bYg=",
+            "serial": 1,
+            "not_before": "2026-12-14T00:00:00.000Z",
+            "not_after": "2027-03-14T00:00:00.000Z",
+            "sig": "XuIvYjzUO+AmJJ8hp887vHar8USKts15m2xX/mDMSHBIIYsHEpdpBRRWBoc5LYo0Wuoz0xExEv7CJ0spvB58CQ=="
+          },
+          {
+            "v": 1,
+            "kind": "store-cert",
+            "key_id": "5337b386491e4492",
+            "pubkey": "F+QKN5ymgu7dh4odl3EzZaOlaNOAILgBIO/b0CahOMI=",
+            "serial": 2,
+            "not_before": "2027-03-01T00:00:00.000Z",
+            "not_after": "2027-05-30T00:00:00.000Z",
+            "sig": "iMKuIP1AO7lyMWpW2Kp2cdV+Zg3U+wZlrkPI7pepT1CQGBEI6PYJW7DoY4XpmX3eA4J/7D5VAf0VTXDp8CtEAg=="
+          }
+        ],
+        "revocation": {
+          "v": 1,
+          "kind": "revocation",
+          "seq": 1,
+          "issued_at": "2027-02-01T00:00:00.000Z",
+          "revoked_key_ids": [],
+          "revoked_releases": [
+            "11111111-2222-4333-8444-555555555555"
+          ],
+          "sig": "SFxbR/uCeabiGzixhDDeM/t0VugT/Dnko5YUNNr3GFGv7x+ScBv4ZSfpRAG72E9ZVhxtzP3WW0rb8iuv6iosCw=="
+        }
+      },
+      "now": 1804636800000,
+      "fresh": true,
+      "signer": "B",
+      "signed_at": "2027-03-05T00:00:00.000Z",
+      "expect": true
+    }
+  ],
+  "revocation_rollback": {
+    "kept": {
+      "v": 1,
+      "kind": "revocation",
+      "seq": 2,
+      "issued_at": "2027-02-01T00:00:00.000Z",
+      "revoked_key_ids": [
+        "3d06ffaeda178431"
+      ],
+      "revoked_releases": [
+        "11111111-2222-4333-8444-555555555555"
+      ],
+      "sig": "Suxj4/SDDx4Pi83/pUYqqJrXtdUg7gA2ZlzZmKXNmQya5hoQTr9+90SmYjdd649Tjkbl36hdFG2Dox9G+9ndBA=="
+    },
+    "incoming": {
+      "v": 1,
+      "kind": "revocation",
+      "seq": 1,
+      "issued_at": "2027-02-01T00:00:00.000Z",
+      "revoked_key_ids": [],
+      "revoked_releases": [
+        "11111111-2222-4333-8444-555555555555"
+      ],
+      "sig": "SFxbR/uCeabiGzixhDDeM/t0VugT/Dnko5YUNNr3GFGv7x+ScBv4ZSfpRAG72E9ZVhxtzP3WW0rb8iuv6iosCw=="
+    },
+    "expect_seq": 2
+  },
+  "bad_certs": [
+    {
+      "name": "tampered serial",
+      "cert": {
+        "v": 1,
+        "kind": "store-cert",
+        "key_id": "3d06ffaeda178431",
+        "pubkey": "A5CW7zZS6q1yWHxH5fL5Af06G1iILwI1AwQRoZO6bYg=",
+        "serial": 9,
+        "not_before": "2026-12-14T00:00:00.000Z",
+        "not_after": "2027-03-14T00:00:00.000Z",
+        "sig": "XuIvYjzUO+AmJJ8hp887vHar8USKts15m2xX/mDMSHBIIYsHEpdpBRRWBoc5LYo0Wuoz0xExEv7CJ0spvB58CQ=="
+      }
+    },
+    {
+      "name": "key_id mismatch",
+      "cert": {
+        "v": 1,
+        "kind": "store-cert",
+        "key_id": "0000000000000000",
+        "pubkey": "A5CW7zZS6q1yWHxH5fL5Af06G1iILwI1AwQRoZO6bYg=",
+        "serial": 1,
+        "not_before": "2026-12-14T00:00:00.000Z",
+        "not_after": "2027-03-14T00:00:00.000Z",
+        "sig": "XuIvYjzUO+AmJJ8hp887vHar8USKts15m2xX/mDMSHBIIYsHEpdpBRRWBoc5LYo0Wuoz0xExEv7CJ0spvB58CQ=="
+      }
+    },
+    {
+      "name": "unknown field",
+      "cert": {
+        "v": 1,
+        "kind": "store-cert",
+        "key_id": "3d06ffaeda178431",
+        "pubkey": "A5CW7zZS6q1yWHxH5fL5Af06G1iILwI1AwQRoZO6bYg=",
+        "serial": 1,
+        "not_before": "2026-12-14T00:00:00.000Z",
+        "not_after": "2027-03-14T00:00:00.000Z",
+        "sig": "XuIvYjzUO+AmJJ8hp887vHar8USKts15m2xX/mDMSHBIIYsHEpdpBRRWBoc5LYo0Wuoz0xExEv7CJ0spvB58CQ==",
+        "extra": 1
+      }
+    },
+    {
+      "name": "wrong prefix (signed as a release would be)",
+      "cert": {
+        "v": 1,
+        "kind": "store-cert",
+        "key_id": "5337b386491e4492",
+        "pubkey": "F+QKN5ymgu7dh4odl3EzZaOlaNOAILgBIO/b0CahOMI=",
+        "serial": 5,
+        "not_before": "2027-03-01T00:00:00.000Z",
+        "not_after": "2027-05-30T00:00:00.000Z",
+        "sig": "B6lw0/5/h4Yk6ByzkT9Mac8Uveh+v+RICKzHUxJ7YbfiqHUipMuivOKWpaDIZOzdotL4ARKlQpxUJ81aBTQ4AA=="
+      }
+    }
+  ],
+  "other_root": "rBe16PEvQMQjwbCNBiMC4Nm5lcbletELFVaOLR/Owaw="
+}

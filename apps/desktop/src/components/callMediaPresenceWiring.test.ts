@@ -73,8 +73,10 @@ describe('rendering', () => {
     });
 
     it('Home "Happening now" shows the summary for each live call', () => {
-        // One tile, a line per call (HomeCallsTile), each with the summary.
-        expect(home).toContain('<HomeCallsTile');
+        // The Spotlight's big card carries the summary (home/HomeSpotlight);
+        // HomeCallsTile keeps its own for anywhere it is still used.
+        expect(home).toContain('<SpotlightCalls');
+        expect(readFileSync(join(__dirname, 'home', 'HomeSpotlight.tsx'), 'utf8')).toContain('<CallMediaSummary');
         expect(homeCallsTile).toContain('<CallMediaSummary');
     });
 });

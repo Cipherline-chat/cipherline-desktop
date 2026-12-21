@@ -190,11 +190,10 @@ describe('the CSS layers', () => {
     };
     const selectors = (block: string) => [...block.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim());
 
-    it('no theme rule for the home motes or marine snow matches plain Dark', () => {
+    it('no theme rule for the home motes matches plain Dark', () => {
         const home = blockOf(read('styles/home-deck.css'), 'The ambient motes in the other themes', '/* ── Light theme');
-        const snow = blockOf(read('index.css'), 'Marine snow in the other themes', '/* Composer paperclip');
-        const sels = [...selectors(home), ...selectors(snow)];
-        expect(sels.length).toBeGreaterThanOrEqual(10);
+        const sels = [...selectors(home)];
+        expect(sels.length).toBeGreaterThanOrEqual(5);
         for (const s of sels) expect(s, s).toMatch(/data-theme="midnight"|data-scheme="light"|data-contrast="high"/);
     });
 
@@ -202,10 +201,6 @@ describe('the CSS layers', () => {
         expect(read('styles/home-deck.css')).toContain(
             'background: radial-gradient(circle, rgb(var(--cl-lume-rgb) / .9) 0%, rgb(var(--cl-lume-rgb) / .25) 55%, transparent 75%);',
         );
-    });
-
-    it('high contrast drops marine snow (the one layer drawn over text)', () => {
-        expect(read('index.css')).toMatch(/:root\[data-contrast="high"\] \.season-layer \{ display: none; \}/);
     });
 });
 

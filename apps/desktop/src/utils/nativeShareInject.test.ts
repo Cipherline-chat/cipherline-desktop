@@ -71,6 +71,7 @@ describe('key/IDR alignment', () => {
         tick(500);
         inj.onAu(au(false)); inj.onAu(au(false)); inj.onAu(au(false));   // overflow -> oldest dropped -> gap
         expect(inj.stats.gaps).toBe(1);
+        expect(inj.stats.gapOverflow).toBe(1); expect(inj.stats.gapAge).toBe(0); expect(inj.stats.maxDepth).toBe(3);
         expect(reqs.length).toBe(2);
         expect(inj.next().kind).toBe('drop'); expect(inj.next().kind).toBe('drop');
         inj.onAu(au(true));
@@ -89,6 +90,13 @@ describe('key/IDR alignment', () => {
         inj.onAu(au(true)); inj.next();
         inj.onAu(au(false)); tick(700);
         expect(inj.next().kind).toBe('drop'); expect(inj.stats.gaps).toBe(1);
+        expect(inj.stats.gapAge).toBe(1); expect(inj.stats.gapOverflow).toBe(0);
+    });
+    it('records how long the slowest emitted AU waited', () => {
+        const { inj, tick } = mk();
+        inj.onAu(au(true)); tick(120);
+        expect(inj.next().kind).toBe('replace');
+        expect(inj.stats.maxWaitMs).toBe(120);
     });
     it('a mislabelled AU (flag says delta, bytes are IDR) is trusted by its bytes', () => {
         const { inj } = mk();
@@ -108,6 +116,25 @@ describe('key/IDR alignment', () => {
         tick(1300); inj.next(); expect(reqs.length).toBe(2);                // interval elapsed: the held demand becomes ONE request
         tick(10); inj.needKey(); inj.needKey(); inj.needKey(); expect(reqs.length).toBe(2);
         expect(inj.stats.pliCoalesced).toBeGreaterThan(2);
+    });
+    it('PAUSED SENDER: overflow while nothing pulls frames asks for no IDR; the first pull after the pause asks once', () => {
+        const { inj, reqs, tick } = mk({ ...DEFAULT_INJECTOR_OPTIONS, maxQueue: 2 });
+        inj.onAu(au(true)); expect(inj.next().kind).toBe('replace');
+        tick(1500);                                                         // the SFU paused the layer: no next() for 1.5 s
+        for (let i = 0; i < 30; i++) { inj.onAu(au(false)); tick(33); }     // 28 overflow gaps
+        expect(inj.stats.gaps).toBeGreaterThan(20);
+        expect(reqs.length).toBe(1);                                        // only the start-up ask
+        expect(inj.next().kind).toBe('drop');                               // resumes: out of sync, delta discarded ...
+        expect(reqs.length).toBe(2);                                        // ... and ONE IDR asked
+        inj.onAu(au(true));
+        expect(inj.next().kind).toBe('replace');
+    });
+    it('NEGATIVE CONTROL: the same overflow while frames ARE pulled still asks for an IDR at once', () => {
+        const { inj, reqs, tick } = mk({ ...DEFAULT_INJECTOR_OPTIONS, maxQueue: 2 });
+        inj.onAu(au(true)); inj.next(); tick(300);
+        inj.next(); tick(10);                                               // the sender is pulling
+        inj.onAu(au(false)); inj.onAu(au(false)); inj.onAu(au(false));      // overflow -> gap
+        expect(reqs.length).toBe(2);
     });
     it('a gap still gets its IDR quickly (200 ms), independent of the PLI throttle', () => {
         const { inj, reqs, tick } = mk({ ...DEFAULT_INJECTOR_OPTIONS, maxQueue: 1 });
@@ -412,5 +439,56 @@ describe('AccessUnitParser: the preview flag', () => {
         expect(got[0].preview).toBe(true); expect(got[0].key).toBe(false); expect(got[0].low).toBe(false);
         const au = new AccessUnitParser().push(rec(1, new Uint8Array([0, 0, 0, 1, 0x65])));
         expect(au[0].preview).toBeUndefined();
+    });
+});
+
+describe('BitrateController learns what congested it (owner 2026-12-13: start clear, stay clear)', () => {
+    /** A link of capacity `capBps`: congestion (loss 3 %) whenever the target exceeds it; the estimate follows GCC (x1.08 per s up to 1.5x the sent rate, x0.85 of the sent rate on congestion). */
+    function simulate(learn: boolean, capBps: number, secs: number) {
+        let t = 0, est = 3e6, sent = 8e6, congested = 0, sumTarget = 0, trailing = 0;
+        const c = new BitrateController(() => t, undefined, 24e6, 8e6, learn);
+        const events: number[] = [];
+        for (let s = 0; s < secs; s++) {
+            const over = sent > capBps;
+            const sig = { lossPct: over ? 3 : 0, rttMs: over ? 120 : 30 };
+            if (over) { congested++; events.push(s); est = Math.min(est, 0.85 * capBps); } else est = Math.min(est * 1.08, 1.5 * sent);
+            const n = c.update(est, sig); if (n !== null) sent = n;
+            sumTarget += Math.min(sent, capBps); if (s >= secs / 2 && over) trailing++;
+            t += 1000;
+        }
+        return { congested, avg: sumTarget / secs, trailing, events, c };
+    }
+    it('a steady 10 Mbps link: far fewer congested seconds than re-probing every 5 s, and no loss of average rate', () => {
+        const old = simulate(false, 10e6, 300), neu = simulate(true, 10e6, 300);
+        expect(old.congested).toBeGreaterThan(20);
+        expect(neu.congested).toBeLessThan(old.congested / 2);
+        expect(neu.avg).toBeGreaterThan(old.avg * 0.85);
+        expect(neu.c.learnedBps()).not.toBeNull();
+    });
+    it('the second half of a long share (the steady state) is mostly clean', () => {
+        const neu = simulate(true, 10e6, 600);
+        expect(neu.trailing).toBeLessThanOrEqual(6);
+    });
+    it('NEGATIVE CONTROL: on a link that carries the whole ceiling it never congests and never learns', () => {
+        const r = simulate(true, 40e6, 120);
+        expect(r.congested).toBe(0); expect(r.c.learnedBps()).toBeNull();
+    });
+    it('a link that got better is found again (creeps up past the learned rate within a few minutes)', () => {
+        let t = 0, cap = 6e6, est = 3e6, sent = 8e6;
+        const c = new BitrateController(() => t, undefined, 24e6, 8e6);
+        let learnedAtSwitch = 0;
+        for (let s = 0; s < 600; s++) {
+            if (s === 120) { cap = 20e6; learnedAtSwitch = c.learnedBps() ?? 0; }
+            const over = sent > cap;
+            if (over) est = Math.min(est, 0.85 * cap); else est = Math.min(est * 1.08, 1.5 * sent);
+            const n = c.update(est, { lossPct: over ? 3 : 0, rttMs: over ? 120 : 30 }); if (n !== null) sent = n;
+            t += 1000;
+        }
+        expect(learnedAtSwitch).toBeLessThanOrEqual(6e6);
+        expect(c.learnedBps()!).toBeGreaterThan(learnedAtSwitch * 1.5);
+    });
+    it('starts AT the rate the encoder was opened with (startBps), not a step away from it', () => {
+        let t = 0; const c = new BitrateController(() => t, undefined, 24e6, 9e6);
+        expect(c.update(1.4e6, { lossPct: 0, rttMs: 40 })).toBe(9e6);
     });
 });

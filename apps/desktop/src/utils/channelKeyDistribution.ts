@@ -31,7 +31,8 @@ export interface ChannelKeyStatusInput {
 // 'policy' (moderation Phase 3b): the hidden channel whose one message holds a server's E2EE custom word lists.
 // 'mod_inbox' (appeals, build 3C): the hidden moderators-only carrier of the appeals drop-box key. It was added to the API's list and never to this one,
 // so rotation (which gates on this) refused it as skip_not_keyed_channel.
-export const KEYED_CHANNEL_KINDS = ['text', 'huddle', 'voice', 'policy', 'mod_inbox'] as const;
+// 'app' (in-chat apps, contract §7.2): each installed app lives in its own app channel, keyed exactly like a text channel. API half: work package P2.
+export const KEYED_CHANNEL_KINDS = ['text', 'huddle', 'voice', 'policy', 'mod_inbox', 'app'] as const;
 
 /** True iff this channel kind carries a Sender Key. */
 export function channelCarriesSenderKeys(kind: string): boolean {
@@ -184,6 +185,28 @@ export function chunkEnvelopes<T>(items: T[], size = 20): T[][] {
     const out: T[][] = [];
     for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
     return out;
+}
+
+/**
+ * Bots invariant I1(c): a channel key is never wrapped for an app (bot) device. The server already leaves app
+ * users out of every recipient-device query (I1(a)) and refuses such an envelope (I1(b)); this is the client's
+ * own check, so a server that slipped a bot device into a recipient list still gets nothing. `appUserIds` are
+ * lower-cased ids of users the client knows are apps (`User.bot === true`); `appDeviceIds` are lower-cased device
+ * ids from any app device list.
+ * The main process enforces the same rule again on every key wrap (app-crypto-service refuseKeyWrapToAppDevice).
+ */
+export function withoutAppDevices<T extends { user_id?: string; device_id: string }>(
+    recipients: readonly T[],
+    appUserIds: ReadonlySet<string>,
+    appDeviceIds: ReadonlySet<string> = new Set(),
+): { keep: T[]; refused: T[] } {
+    const keep: T[] = [];
+    const refused: T[] = [];
+    for (const r of recipients) {
+        const isApp = (r.user_id !== undefined && appUserIds.has(r.user_id.toLowerCase())) || appDeviceIds.has(r.device_id.toLowerCase());
+        (isApp ? refused : keep).push(r);
+    }
+    return { keep, refused };
 }
 
 /**

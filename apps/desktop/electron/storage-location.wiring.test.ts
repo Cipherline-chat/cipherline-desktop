@@ -32,7 +32,7 @@ describe('entry.ts: the storage decision is made before main.ts loads', () => {
         expect(decide).toBeLessThan(main);
     });
     it('the shell runs INSTEAD of main for a missing folder or a pending move', () => {
-        expect(ENTRY).toMatch(/if \(boot\.decision\.kind === 'missing' \|\| boot\.decision\.kind === 'move'\) \{[\s\S]*?runStorageShell[\s\S]*?\} else \{\s*require\('\.\/main'\);/);
+        expect(ENTRY).toMatch(/if \(boot\.decision\.kind === 'missing' \|\| boot\.decision\.kind === 'move'\) \{[\s\S]*?runStorageShell[\s\S]*?\} else \{\s*(?:enableMainCompileCache\(\);\s*)?(?:\/\/[^\n]*\n\s*)*require\('\.\/main'\);/);
     });
 });
 

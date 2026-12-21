@@ -1,0 +1,662 @@
+{
+ "channel_id": "0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d",
+ "install_id": "5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22",
+ "identities": [
+  {
+   "n": 0,
+   "device_id": "00000000-0000-4000-8000-000000000200",
+   "user_id": "00000000-0000-4000-8000-000000000100",
+   "seed_hex": "282f363d444b525960676e757c838a91989fa6adb4bbc2c9d0d7dee5ecf3fa01",
+   "pub_b64": "b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c="
+  },
+  {
+   "n": 1,
+   "device_id": "00000000-0000-4000-8000-000000000201",
+   "user_id": "00000000-0000-4000-8000-000000000101",
+   "seed_hex": "353c434a51585f666d747b828990979ea5acb3bac1c8cfd6dde4ebf2f900070e",
+   "pub_b64": "J1eHvGStYlY80M+oklr07ymAoYk4ZIutnKCOZp4bI8o="
+  },
+  {
+   "n": 2,
+   "device_id": "00000000-0000-4000-8000-000000000202",
+   "user_id": "00000000-0000-4000-8000-000000000102",
+   "seed_hex": "424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ff060d141b",
+   "pub_b64": "SSSt1tbqTvaXynpg28mtrzylSxUhUKjdix/XyF77mOk="
+  },
+  {
+   "n": 3,
+   "device_id": "00000000-0000-4000-8000-000000000203",
+   "user_id": "00000000-0000-4000-8000-000000000103",
+   "seed_hex": "4f565d646b727980878e959ca3aab1b8bfc6cdd4dbe2e9f0f7fe050c131a2128",
+   "pub_b64": "7Bs4CFYA6l5SW7AVhR83gy9n3s3aFy5kFMrA0PrsZAY="
+  },
+  {
+   "n": 4,
+   "device_id": "00000000-0000-4000-8000-000000000204",
+   "user_id": "00000000-0000-4000-8000-000000000104",
+   "seed_hex": "5c636a71787f868d949ba2a9b0b7bec5ccd3dae1e8eff6fd040b121920272e35",
+   "pub_b64": "+09gcPvWxB/NbCUKkdc9KS3zBrYTBmC0Q2XzjH89KRE="
+  },
+  {
+   "n": 5,
+   "device_id": "00000000-0000-4000-8000-000000000205",
+   "user_id": "00000000-0000-4000-8000-000000000105",
+   "seed_hex": "6970777e858c939aa1a8afb6bdc4cbd2d9e0e7eef5fc030a11181f262d343b42",
+   "pub_b64": "2u7nrfXF/tcC4uGpWY8AehO/8HYAVi4B8bjElHyQkRQ="
+  }
+ ],
+ "signed_prekeys": [
+  {
+   "n": 0,
+   "seed_hex": "0910171e252c333a41484f565d646b727980878e959ca3aab1b8bfc6cdd4dbe2",
+   "pub_b64": "cy7fq5I66k0o8YehEg1rHNCyrLM3Y+RQ1915E+EiYE0="
+  },
+  {
+   "n": 1,
+   "seed_hex": "1a21282f363d444b525960676e757c838a91989fa6adb4bbc2c9d0d7dee5ecf3",
+   "pub_b64": "Schc0GdRJ0QUb6U/9NzD+hGTNupeJya0aUInFJfrSzs="
+  },
+  {
+   "n": 2,
+   "seed_hex": "2b323940474e555c636a71787f868d949ba2a9b0b7bec5ccd3dae1e8eff6fd04",
+   "pub_b64": "Awqp4/nHBYMZxABcN7gh8YSAJaBfCSJm2FL3Y5kbhmQ="
+  },
+  {
+   "n": 3,
+   "seed_hex": "3c434a51585f666d747b828990979ea5acb3bac1c8cfd6dde4ebf2f900070e15",
+   "pub_b64": "ORI8UXog/KcM1+ALLLI/t5n/Tdnxj0Cw7VNh8u+VvXQ="
+  },
+  {
+   "n": 4,
+   "seed_hex": "4d545b626970777e858c939aa1a8afb6bdc4cbd2d9e0e7eef5fc030a11181f26",
+   "pub_b64": "QB7cWl8lU1oMR9ld7hvlQH37ugGp5eoHThtcnmz9vzE="
+  },
+  {
+   "n": 5,
+   "seed_hex": "5e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ff060d141b22293037",
+   "pub_b64": "YYUy16/Rl38E0zeMbkq3jsNQnGes1wGcwu/1B7O9zW0="
+  }
+ ],
+ "form_keys": [
+  {
+   "generation": 1,
+   "seed_hex": "3d444b525960676e757c838a91989fa6adb4bbc2c9d0d7dee5ecf3fa01080f16",
+   "pub_b64": "rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=",
+   "pub_hash": "17e5f5099628dabe4b1d477793dddc2bc55cea3300e5bcd69a8dca50df087426"
+  },
+  {
+   "generation": 2,
+   "seed_hex": "5b626970777e858c939aa1a8afb6bdc4cbd2d9e0e7eef5fc030a11181f262d34",
+   "pub_b64": "1jbKtZNCuYOx5MD442HO4AR0OjPpBGHP8kIZFx1qjDQ=",
+   "pub_hash": "d9ec78f512ded6234e2b646a56e81fc26ce3077b7e13ed95930f9310d7703544"
+  },
+  {
+   "generation": 3,
+   "seed_hex": "7980878e959ca3aab1b8bfc6cdd4dbe2e9f0f7fe050c131a21282f363d444b52",
+   "pub_b64": "dPOSN4ToBWE/Wax1MsHf/pEqS+6BUtK9m92l6RuLxTQ=",
+   "pub_hash": "263986267c6bfcebdec6d0af672c3c3def95a4a738c32599d44dd401657d3cea"
+  }
+ ],
+ "chain_cases": [
+  {
+   "name": "genesis alone",
+   "chain": [
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"genesis\",\"n\":1,\"prev\":null,\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"}],\"t\":1800000000000}",
+     "sig": "W2R3DI18I+vlaTXhyyl6IbajxbWpdnMU+5pHO3nac9DtPZMLWKGm3k6NWG/w4GutByOk4ShPJ04z+3s4YkhYBQ=="
+    }
+   ],
+   "expect": "ok"
+  },
+  {
+   "name": "a reader added by a reader",
+   "chain": [
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"genesis\",\"n\":1,\"prev\":null,\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"}],\"t\":1800000000000}",
+     "sig": "W2R3DI18I+vlaTXhyyl6IbajxbWpdnMU+5pHO3nac9DtPZMLWKGm3k6NWG/w4GutByOk4ShPJ04z+3s4YkhYBQ=="
+    },
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"change\",\"n\":2,\"prev\":\"42a88b0a99808a9ddb17c3e8a8e05a9e385799943645ff6a5bdb16c334295db9\",\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"},{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000201\",\"ik\":\"J1eHvGStYlY80M+oklr07ymAoYk4ZIutnKCOZp4bI8o=\"}],\"u\":\"00000000-0000-4000-8000-000000000101\"}],\"t\":1800000000100}",
+     "sig": "jOS9dVmkOsPhCROMkt0Et8RJgU3ZQfTtXZgegS/XdQtMrt8Rx91tdN43z9bvgoTH/enJ3RgiZuGFPmlWKNUMCg=="
+    }
+   ],
+   "expect": "ok"
+  },
+  {
+   "name": "a removal makes a new key",
+   "chain": [
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"genesis\",\"n\":1,\"prev\":null,\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"}],\"t\":1800000000000}",
+     "sig": "W2R3DI18I+vlaTXhyyl6IbajxbWpdnMU+5pHO3nac9DtPZMLWKGm3k6NWG/w4GutByOk4ShPJ04z+3s4YkhYBQ=="
+    },
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"change\",\"n\":2,\"prev\":\"42a88b0a99808a9ddb17c3e8a8e05a9e385799943645ff6a5bdb16c334295db9\",\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"},{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000201\",\"ik\":\"J1eHvGStYlY80M+oklr07ymAoYk4ZIutnKCOZp4bI8o=\"}],\"u\":\"00000000-0000-4000-8000-000000000101\"}],\"t\":1800000000100}",
+     "sig": "jOS9dVmkOsPhCROMkt0Et8RJgU3ZQfTtXZgegS/XdQtMrt8Rx91tdN43z9bvgoTH/enJ3RgiZuGFPmlWKNUMCg=="
+    },
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":2,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"change\",\"n\":3,\"prev\":\"03bf4f143d9bc7c1e259ba81f8d9493181387ddbc47fc0504a814429a04527a0\",\"pub\":\"1jbKtZNCuYOx5MD442HO4AR0OjPpBGHP8kIZFx1qjDQ=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"}],\"t\":1800000000200}",
+     "sig": "8zbhtGCfqCGRlpWQl4SdV7qLQEGDR09EAkemsrTAswhba+DA0CTerypGHi//lMGi96HWbwCOPv+MSi6Q18cUBQ=="
+    }
+   ],
+   "expect": "ok"
+  },
+  {
+   "name": "a reset is accepted and named",
+   "chain": [
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"genesis\",\"n\":1,\"prev\":null,\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"}],\"t\":1800000000000}",
+     "sig": "W2R3DI18I+vlaTXhyyl6IbajxbWpdnMU+5pHO3nac9DtPZMLWKGm3k6NWG/w4GutByOk4ShPJ04z+3s4YkhYBQ=="
+    },
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"change\",\"n\":2,\"prev\":\"42a88b0a99808a9ddb17c3e8a8e05a9e385799943645ff6a5bdb16c334295db9\",\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"},{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000201\",\"ik\":\"J1eHvGStYlY80M+oklr07ymAoYk4ZIutnKCOZp4bI8o=\"}],\"u\":\"00000000-0000-4000-8000-000000000101\"}],\"t\":1800000000100}",
+     "sig": "jOS9dVmkOsPhCROMkt0Et8RJgU3ZQfTtXZgegS/XdQtMrt8Rx91tdN43z9bvgoTH/enJ3RgiZuGFPmlWKNUMCg=="
+    },
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":2,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"change\",\"n\":3,\"prev\":\"03bf4f143d9bc7c1e259ba81f8d9493181387ddbc47fc0504a814429a04527a0\",\"pub\":\"1jbKtZNCuYOx5MD442HO4AR0OjPpBGHP8kIZFx1qjDQ=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"}],\"t\":1800000000200}",
+     "sig": "8zbhtGCfqCGRlpWQl4SdV7qLQEGDR09EAkemsrTAswhba+DA0CTerypGHi//lMGi96HWbwCOPv+MSi6Q18cUBQ=="
+    },
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000102\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000202\",\"g\":3,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"reset\",\"n\":4,\"prev\":\"f347d952a3989593ecee8f3925b9661b1f7fe857b6bad6fed961f6fb214d0ed8\",\"pub\":\"dPOSN4ToBWE/Wax1MsHf/pEqS+6BUtK9m92l6RuLxTQ=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000202\",\"ik\":\"SSSt1tbqTvaXynpg28mtrzylSxUhUKjdix/XyF77mOk=\"}],\"u\":\"00000000-0000-4000-8000-000000000102\"}],\"t\":1800000000300}",
+     "sig": "BDlJqR/A5I3vo/aDeiJ60bCZUmAo490E/S7UMqQKgE3TFpsxC9QTn87lyWf433AzUD+K5J6imLCHbKpwp6zsBg=="
+    }
+   ],
+   "expect": "ok",
+   "resets": [
+    4
+   ]
+  },
+  {
+   "name": "pinned at 2, served 3",
+   "chain": [
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"genesis\",\"n\":1,\"prev\":null,\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"}],\"t\":1800000000000}",
+     "sig": "W2R3DI18I+vlaTXhyyl6IbajxbWpdnMU+5pHO3nac9DtPZMLWKGm3k6NWG/w4GutByOk4ShPJ04z+3s4YkhYBQ=="
+    },
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"change\",\"n\":2,\"prev\":\"42a88b0a99808a9ddb17c3e8a8e05a9e385799943645ff6a5bdb16c334295db9\",\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"},{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000201\",\"ik\":\"J1eHvGStYlY80M+oklr07ymAoYk4ZIutnKCOZp4bI8o=\"}],\"u\":\"00000000-0000-4000-8000-000000000101\"}],\"t\":1800000000100}",
+     "sig": "jOS9dVmkOsPhCROMkt0Et8RJgU3ZQfTtXZgegS/XdQtMrt8Rx91tdN43z9bvgoTH/enJ3RgiZuGFPmlWKNUMCg=="
+    },
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":2,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"change\",\"n\":3,\"prev\":\"03bf4f143d9bc7c1e259ba81f8d9493181387ddbc47fc0504a814429a04527a0\",\"pub\":\"1jbKtZNCuYOx5MD442HO4AR0OjPpBGHP8kIZFx1qjDQ=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"}],\"t\":1800000000200}",
+     "sig": "8zbhtGCfqCGRlpWQl4SdV7qLQEGDR09EAkemsrTAswhba+DA0CTerypGHi//lMGi96HWbwCOPv+MSi6Q18cUBQ=="
+    }
+   ],
+   "pin": {
+    "n": 2,
+    "hash": "03bf4f143d9bc7c1e259ba81f8d9493181387ddbc47fc0504a814429a04527a0"
+   },
+   "expect": "ok"
+  },
+  {
+   "name": "rollback: pinned at 3, served 2",
+   "chain": [
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"genesis\",\"n\":1,\"prev\":null,\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"}],\"t\":1800000000000}",
+     "sig": "W2R3DI18I+vlaTXhyyl6IbajxbWpdnMU+5pHO3nac9DtPZMLWKGm3k6NWG/w4GutByOk4ShPJ04z+3s4YkhYBQ=="
+    },
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"change\",\"n\":2,\"prev\":\"42a88b0a99808a9ddb17c3e8a8e05a9e385799943645ff6a5bdb16c334295db9\",\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"},{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000201\",\"ik\":\"J1eHvGStYlY80M+oklr07ymAoYk4ZIutnKCOZp4bI8o=\"}],\"u\":\"00000000-0000-4000-8000-000000000101\"}],\"t\":1800000000100}",
+     "sig": "jOS9dVmkOsPhCROMkt0Et8RJgU3ZQfTtXZgegS/XdQtMrt8Rx91tdN43z9bvgoTH/enJ3RgiZuGFPmlWKNUMCg=="
+    }
+   ],
+   "pin": {
+    "n": 3,
+    "hash": "f347d952a3989593ecee8f3925b9661b1f7fe857b6bad6fed961f6fb214d0ed8"
+   },
+   "expect": "rollback"
+  },
+  {
+   "name": "fork: another certificate at the pinned n",
+   "chain": [
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"genesis\",\"n\":1,\"prev\":null,\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"}],\"t\":1800000000000}",
+     "sig": "W2R3DI18I+vlaTXhyyl6IbajxbWpdnMU+5pHO3nac9DtPZMLWKGm3k6NWG/w4GutByOk4ShPJ04z+3s4YkhYBQ=="
+    },
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"change\",\"n\":2,\"prev\":\"42a88b0a99808a9ddb17c3e8a8e05a9e385799943645ff6a5bdb16c334295db9\",\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"},{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000201\",\"ik\":\"J1eHvGStYlY80M+oklr07ymAoYk4ZIutnKCOZp4bI8o=\"}],\"u\":\"00000000-0000-4000-8000-000000000101\"}],\"t\":1}",
+     "sig": "zFxfrNurXPZli01noO1hjU5lZzSqlI3M7smO6/cSH8Hfn7LjAv0vkIx6/v5B+dwTkXxm516dSi1OhunmacHwBA=="
+    }
+   ],
+   "pin": {
+    "n": 2,
+    "hash": "03bf4f143d9bc7c1e259ba81f8d9493181387ddbc47fc0504a814429a04527a0"
+   },
+   "expect": "fork"
+  },
+  {
+   "name": "change signed by someone who was not a reader",
+   "chain": [
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"genesis\",\"n\":1,\"prev\":null,\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"}],\"t\":1800000000000}",
+     "sig": "W2R3DI18I+vlaTXhyyl6IbajxbWpdnMU+5pHO3nac9DtPZMLWKGm3k6NWG/w4GutByOk4ShPJ04z+3s4YkhYBQ=="
+    },
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000101\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000201\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"change\",\"n\":2,\"prev\":\"42a88b0a99808a9ddb17c3e8a8e05a9e385799943645ff6a5bdb16c334295db9\",\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"},{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000201\",\"ik\":\"J1eHvGStYlY80M+oklr07ymAoYk4ZIutnKCOZp4bI8o=\"}],\"u\":\"00000000-0000-4000-8000-000000000101\"}],\"t\":1800000000100}",
+     "sig": "ZXGFEln/rCnUGhr0KtZyC6ZzUF9nt3mQMV/TB4JQd/1cxcsUHjAN78ohcz/G0+YZNZ4ZubNiutoFW3VOV77qAg=="
+    }
+   ],
+   "expect": "signer"
+  },
+  {
+   "name": "change signed with a key that is not the listed one (directory substitution)",
+   "chain": [
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"genesis\",\"n\":1,\"prev\":null,\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"}],\"t\":1800000000000}",
+     "sig": "W2R3DI18I+vlaTXhyyl6IbajxbWpdnMU+5pHO3nac9DtPZMLWKGm3k6NWG/w4GutByOk4ShPJ04z+3s4YkhYBQ=="
+    },
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"change\",\"n\":2,\"prev\":\"42a88b0a99808a9ddb17c3e8a8e05a9e385799943645ff6a5bdb16c334295db9\",\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"},{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000201\",\"ik\":\"J1eHvGStYlY80M+oklr07ymAoYk4ZIutnKCOZp4bI8o=\"}],\"u\":\"00000000-0000-4000-8000-000000000101\"}],\"t\":1800000000100}",
+     "sig": "Vr9QDWhhbnGYVOPjyuV6gPsBUIRz9S1xZHOX6sRhxmidXNnMrhsRx1z0EWo6RLZOCAJwfPjpfeCj1IgOmuE6DQ=="
+    }
+   ],
+   "expect": "signature"
+  },
+  {
+   "name": "substituted key in the signer’s own entry, signed with it",
+   "chain": [
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"genesis\",\"n\":1,\"prev\":null,\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"}],\"t\":1800000000000}",
+     "sig": "W2R3DI18I+vlaTXhyyl6IbajxbWpdnMU+5pHO3nac9DtPZMLWKGm3k6NWG/w4GutByOk4ShPJ04z+3s4YkhYBQ=="
+    },
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"change\",\"n\":2,\"prev\":\"42a88b0a99808a9ddb17c3e8a8e05a9e385799943645ff6a5bdb16c334295db9\",\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"7Bs4CFYA6l5SW7AVhR83gy9n3s3aFy5kFMrA0PrsZAY=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"},{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000201\",\"ik\":\"J1eHvGStYlY80M+oklr07ymAoYk4ZIutnKCOZp4bI8o=\"}],\"u\":\"00000000-0000-4000-8000-000000000101\"}],\"t\":1800000000100}",
+     "sig": "YTh7yHcLIrIyeHkN1JKMQs7m1iMCvfjNjNDnr9z0inAIg4m13ZSyh3DHfetPqDxNus8yuIFzv/ga5w4hN8l3DQ=="
+    }
+   ],
+   "expect": "signature"
+  },
+  {
+   "name": "signature of another certificate",
+   "chain": [
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"genesis\",\"n\":1,\"prev\":null,\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"}],\"t\":1800000000000}",
+     "sig": "W2R3DI18I+vlaTXhyyl6IbajxbWpdnMU+5pHO3nac9DtPZMLWKGm3k6NWG/w4GutByOk4ShPJ04z+3s4YkhYBQ=="
+    },
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"change\",\"n\":2,\"prev\":\"42a88b0a99808a9ddb17c3e8a8e05a9e385799943645ff6a5bdb16c334295db9\",\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"},{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000201\",\"ik\":\"J1eHvGStYlY80M+oklr07ymAoYk4ZIutnKCOZp4bI8o=\"}],\"u\":\"00000000-0000-4000-8000-000000000101\"}],\"t\":1800000000100}",
+     "sig": "W2R3DI18I+vlaTXhyyl6IbajxbWpdnMU+5pHO3nac9DtPZMLWKGm3k6NWG/w4GutByOk4ShPJ04z+3s4YkhYBQ=="
+    }
+   ],
+   "expect": "signature"
+  },
+  {
+   "name": "wrong prev",
+   "chain": [
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"genesis\",\"n\":1,\"prev\":null,\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"}],\"t\":1800000000000}",
+     "sig": "W2R3DI18I+vlaTXhyyl6IbajxbWpdnMU+5pHO3nac9DtPZMLWKGm3k6NWG/w4GutByOk4ShPJ04z+3s4YkhYBQ=="
+    },
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"change\",\"n\":2,\"prev\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"},{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000201\",\"ik\":\"J1eHvGStYlY80M+oklr07ymAoYk4ZIutnKCOZp4bI8o=\"}],\"u\":\"00000000-0000-4000-8000-000000000101\"}],\"t\":1800000000100}",
+     "sig": "u4coBZpqXw8i9tD8w5/4u3tHwf2VjjhIiRRlktBzaojoBE/O76VISIDpG6jukclEeTmejRw/Y9fpsTVODenmCg=="
+    }
+   ],
+   "expect": "link"
+  },
+  {
+   "name": "n skips",
+   "chain": [
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"genesis\",\"n\":1,\"prev\":null,\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"}],\"t\":1800000000000}",
+     "sig": "W2R3DI18I+vlaTXhyyl6IbajxbWpdnMU+5pHO3nac9DtPZMLWKGm3k6NWG/w4GutByOk4ShPJ04z+3s4YkhYBQ=="
+    },
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"change\",\"n\":3,\"prev\":\"42a88b0a99808a9ddb17c3e8a8e05a9e385799943645ff6a5bdb16c334295db9\",\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"},{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000201\",\"ik\":\"J1eHvGStYlY80M+oklr07ymAoYk4ZIutnKCOZp4bI8o=\"}],\"u\":\"00000000-0000-4000-8000-000000000101\"}],\"t\":1800000000100}",
+     "sig": "pSLFeeuDnlg6H5CUpiSIAjGtyYV/7vUFH86ePPnnHi+Q0Pqkoggwl+7WVL3ljILtuMnjMFA6BH/DYHSLJstUBw=="
+    }
+   ],
+   "expect": "link"
+  },
+  {
+   "name": "new key without a new generation",
+   "chain": [
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"genesis\",\"n\":1,\"prev\":null,\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"}],\"t\":1800000000000}",
+     "sig": "W2R3DI18I+vlaTXhyyl6IbajxbWpdnMU+5pHO3nac9DtPZMLWKGm3k6NWG/w4GutByOk4ShPJ04z+3s4YkhYBQ=="
+    },
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"change\",\"n\":2,\"prev\":\"42a88b0a99808a9ddb17c3e8a8e05a9e385799943645ff6a5bdb16c334295db9\",\"pub\":\"1jbKtZNCuYOx5MD442HO4AR0OjPpBGHP8kIZFx1qjDQ=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"},{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000201\",\"ik\":\"J1eHvGStYlY80M+oklr07ymAoYk4ZIutnKCOZp4bI8o=\"}],\"u\":\"00000000-0000-4000-8000-000000000101\"}],\"t\":1800000000100}",
+     "sig": "vASEc/wIRcpfeg5PKzYrfC5bJv1U7xLmi1bqGewt6AMgbec8Q9Ks4Saz1W29O9XDhDCgaM0Z1qI0tGDYiVSpBg=="
+    }
+   ],
+   "expect": "link"
+  },
+  {
+   "name": "generation jumps two",
+   "chain": [
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"genesis\",\"n\":1,\"prev\":null,\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"}],\"t\":1800000000000}",
+     "sig": "W2R3DI18I+vlaTXhyyl6IbajxbWpdnMU+5pHO3nac9DtPZMLWKGm3k6NWG/w4GutByOk4ShPJ04z+3s4YkhYBQ=="
+    },
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":3,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"change\",\"n\":2,\"prev\":\"42a88b0a99808a9ddb17c3e8a8e05a9e385799943645ff6a5bdb16c334295db9\",\"pub\":\"1jbKtZNCuYOx5MD442HO4AR0OjPpBGHP8kIZFx1qjDQ=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"},{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000201\",\"ik\":\"J1eHvGStYlY80M+oklr07ymAoYk4ZIutnKCOZp4bI8o=\"}],\"u\":\"00000000-0000-4000-8000-000000000101\"}],\"t\":1800000000100}",
+     "sig": "U+rY4oO21sLxcvwn7t4y/YtEQIhJXzP71wFs+pz3KEqxsFrO9BRkdQSuS0GcOgrHvsA/ZlpHS3wvVgfZ9LQBAQ=="
+    }
+   ],
+   "expect": "link"
+  },
+  {
+   "name": "a second genesis",
+   "chain": [
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"genesis\",\"n\":1,\"prev\":null,\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"}],\"t\":1800000000000}",
+     "sig": "W2R3DI18I+vlaTXhyyl6IbajxbWpdnMU+5pHO3nac9DtPZMLWKGm3k6NWG/w4GutByOk4ShPJ04z+3s4YkhYBQ=="
+    },
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000101\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000201\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"genesis\",\"n\":2,\"prev\":\"42a88b0a99808a9ddb17c3e8a8e05a9e385799943645ff6a5bdb16c334295db9\",\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000201\",\"ik\":\"J1eHvGStYlY80M+oklr07ymAoYk4ZIutnKCOZp4bI8o=\"}],\"u\":\"00000000-0000-4000-8000-000000000101\"}],\"t\":1800000000100}",
+     "sig": "luItjedi1mjKWBU2gZv5HQQLR9KJkeHIMEREH4l0mNgj6yBmGv6wHHkJx2bdgBx5WhdCUSYhzSAMEFeSIiUsDw=="
+    }
+   ],
+   "expect": "link"
+  },
+  {
+   "name": "reset without a new key",
+   "chain": [
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"genesis\",\"n\":1,\"prev\":null,\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"}],\"t\":1800000000000}",
+     "sig": "W2R3DI18I+vlaTXhyyl6IbajxbWpdnMU+5pHO3nac9DtPZMLWKGm3k6NWG/w4GutByOk4ShPJ04z+3s4YkhYBQ=="
+    },
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"reset\",\"n\":2,\"prev\":\"42a88b0a99808a9ddb17c3e8a8e05a9e385799943645ff6a5bdb16c334295db9\",\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"},{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000201\",\"ik\":\"J1eHvGStYlY80M+oklr07ymAoYk4ZIutnKCOZp4bI8o=\"}],\"u\":\"00000000-0000-4000-8000-000000000101\"}],\"t\":1800000000100}",
+     "sig": "UvyBp82dvgmZDrHzrt3cVJVC9haePyMbzepUiTRsRq+/ZEN6SGtfM2A7Ymc1i20GZKTWy8itiVTTN8ChdsiiCw=="
+    }
+   ],
+   "expect": "link"
+  },
+  {
+   "name": "does not start at a genesis",
+   "chain": [
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"change\",\"n\":2,\"prev\":\"42a88b0a99808a9ddb17c3e8a8e05a9e385799943645ff6a5bdb16c334295db9\",\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"},{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000201\",\"ik\":\"J1eHvGStYlY80M+oklr07ymAoYk4ZIutnKCOZp4bI8o=\"}],\"u\":\"00000000-0000-4000-8000-000000000101\"}],\"t\":1800000000100}",
+     "sig": "jOS9dVmkOsPhCROMkt0Et8RJgU3ZQfTtXZgegS/XdQtMrt8Rx91tdN43z9bvgoTH/enJ3RgiZuGFPmlWKNUMCg=="
+    }
+   ],
+   "expect": "link"
+  },
+  {
+   "name": "another install",
+   "chain": [
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"00000000-0000-4000-8000-000000000999\",\"kind\":\"genesis\",\"n\":1,\"prev\":null,\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"}],\"t\":1800000000000}",
+     "sig": "9Fd4BnBTFh9Es1blmZ5qWjnDC5J0e78fgI8IdVSPhVGVHD8bBC6ErMSiCP1jATZtZRGTBCIdQD48fyIjwxT0AQ=="
+    }
+   ],
+   "expect": "link"
+  },
+  {
+   "name": "not canonical",
+   "chain": [
+    {
+     "cert": "{ \"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"genesis\",\"n\":1,\"prev\":null,\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"}],\"t\":1800000000000}",
+     "sig": "W2R3DI18I+vlaTXhyyl6IbajxbWpdnMU+5pHO3nac9DtPZMLWKGm3k6NWG/w4GutByOk4ShPJ04z+3s4YkhYBQ=="
+    }
+   ],
+   "expect": "shape"
+  },
+  {
+   "name": "unsorted readers",
+   "chain": [
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"genesis\",\"n\":1,\"prev\":null,\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"}],\"t\":1800000000000}",
+     "sig": "W2R3DI18I+vlaTXhyyl6IbajxbWpdnMU+5pHO3nac9DtPZMLWKGm3k6NWG/w4GutByOk4ShPJ04z+3s4YkhYBQ=="
+    },
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"change\",\"n\":2,\"prev\":\"42a88b0a99808a9ddb17c3e8a8e05a9e385799943645ff6a5bdb16c334295db9\",\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000201\",\"ik\":\"J1eHvGStYlY80M+oklr07ymAoYk4ZIutnKCOZp4bI8o=\"}],\"u\":\"00000000-0000-4000-8000-000000000101\"},{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"}],\"t\":1800000000100}",
+     "sig": "B4dH4q3hisw1YkoEwOO0elJVAdtP22+G8/6x5X+ScVH858icO8i7iNUW4uOZH0cPTwrJhyMlRyw6ZHX7BVnHAg=="
+    }
+   ],
+   "expect": "shape"
+  },
+  {
+   "name": "extra field",
+   "chain": [
+    {
+     "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"genesis\",\"n\":1,\"note\":\"x\",\"prev\":null,\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"}],\"t\":1800000000000}",
+     "sig": "399jokL2ffFfNpziAtA3xYWfyva2fYzym5EMOTAh9H+/m1Z8iHUAh8Tb8zFTkgyMiTAwsClnd1Sqe6/Mn+JRDA=="
+    }
+   ],
+   "expect": "shape"
+  }
+ ],
+ "good_chain": [
+  {
+   "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"genesis\",\"n\":1,\"prev\":null,\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"}],\"t\":1800000000000}",
+   "sig": "W2R3DI18I+vlaTXhyyl6IbajxbWpdnMU+5pHO3nac9DtPZMLWKGm3k6NWG/w4GutByOk4ShPJ04z+3s4YkhYBQ=="
+  },
+  {
+   "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":1,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"change\",\"n\":2,\"prev\":\"42a88b0a99808a9ddb17c3e8a8e05a9e385799943645ff6a5bdb16c334295db9\",\"pub\":\"rsaY6IS+5xGrNd46jY3f2biMd3P8G7q7kIQR6/G5fwE=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"},{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000201\",\"ik\":\"J1eHvGStYlY80M+oklr07ymAoYk4ZIutnKCOZp4bI8o=\"}],\"u\":\"00000000-0000-4000-8000-000000000101\"}],\"t\":1800000000100}",
+   "sig": "jOS9dVmkOsPhCROMkt0Et8RJgU3ZQfTtXZgegS/XdQtMrt8Rx91tdN43z9bvgoTH/enJ3RgiZuGFPmlWKNUMCg=="
+  },
+  {
+   "cert": "{\"by\":\"00000000-0000-4000-8000-000000000100\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000200\",\"g\":2,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"change\",\"n\":3,\"prev\":\"03bf4f143d9bc7c1e259ba81f8d9493181387ddbc47fc0504a814429a04527a0\",\"pub\":\"1jbKtZNCuYOx5MD442HO4AR0OjPpBGHP8kIZFx1qjDQ=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000200\",\"ik\":\"b8PTb+nGNsB8McIi4NAN49694kSML3QW7WMXOzP4O6c=\"}],\"u\":\"00000000-0000-4000-8000-000000000100\"}],\"t\":1800000000200}",
+   "sig": "8zbhtGCfqCGRlpWQl4SdV7qLQEGDR09EAkemsrTAswhba+DA0CTerypGHi//lMGi96HWbwCOPv+MSi6Q18cUBQ=="
+  },
+  {
+   "cert": "{\"by\":\"00000000-0000-4000-8000-000000000102\",\"c\":\"0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d\",\"d\":\"miniapp-inbox-keys/v1\",\"dv\":\"00000000-0000-4000-8000-000000000202\",\"g\":3,\"i\":\"5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22\",\"kind\":\"reset\",\"n\":4,\"prev\":\"f347d952a3989593ecee8f3925b9661b1f7fe857b6bad6fed961f6fb214d0ed8\",\"pub\":\"dPOSN4ToBWE/Wax1MsHf/pEqS+6BUtK9m92l6RuLxTQ=\",\"readers\":[{\"d\":[{\"id\":\"00000000-0000-4000-8000-000000000202\",\"ik\":\"SSSt1tbqTvaXynpg28mtrzylSxUhUKjdix/XyF77mOk=\"}],\"u\":\"00000000-0000-4000-8000-000000000102\"}],\"t\":1800000000300}",
+   "sig": "BDlJqR/A5I3vo/aDeiJ60bCZUmAo490E/S7UMqQKgE3TFpsxC9QTn87lyWf433AzUD+K5J6imLCHbKpwp6zsBg=="
+  }
+ ],
+ "submission": {
+  "ctx": {
+   "channel_id": "0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d",
+   "install_id": "5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22",
+   "box": "f12",
+   "submission_id": "00000000-0000-4000-8000-000000000500",
+   "author_user_id": "00000000-0000-4000-8000-000000000104",
+   "author_device_id": "00000000-0000-4000-8000-000000000204",
+   "generation": 1,
+   "pub_hash": "17e5f5099628dabe4b1d477793dddc2bc55cea3300e5bcd69a8dca50df087426",
+   "cert_hash": "03bf4f143d9bc7c1e259ba81f8d9493181387ddbc47fc0504a814429a04527a0",
+   "sent_at": 1800000000500
+  },
+  "key_hex": "c9d0d7dee5ecf3fa01080f161d242b323940474e555c636a71787f868d949ba2",
+  "body": {
+   "sv": 1,
+   "name": "Zoë ✓",
+   "answers": {
+    "q1": "yes"
+   }
+  },
+  "files": [
+   {
+    "id": "00000000-0000-4000-8000-000000000600",
+    "name": "proof.webp",
+    "mime": "image/webp",
+    "size": 20,
+    "key": "ISgvNj1ES1JZYGdudXyDipGYn6attLvCydDX3uXs8/o=",
+    "nonce": "LDM6QUhPVl1ka3J5",
+    "sha256": "e79469220db94975b193f7f20420f8565631752e2551ed3bd95a496175a2831a"
+   }
+  ],
+  "h": {
+   "a": "mfrggzdfmztwq2lknnwg23tpoa"
+  },
+  "aad_hex": "7b2262223a22663132222c2263223a2230623766366330652d356430612d346533632d396134332d316432663361346235633664222c2264223a226d696e696170702d696e626f782f7631222c226476223a2230303030303030302d303030302d343030302d383030302d303030303030303030323034222c2267223a312c2268223a2230336266346631343364396263376331653235396261383166386439343933313831333837646462633437666330353034613831343432396130343532376130222c2269223a2235633165306136342d386633312d346231652d386137372d326636643963306231613232222c2270223a2231376535663530393936323864616265346231643437373739336464646332626335356365613333303065356263643639613864636135306466303837343236222c2273223a2230303030303030302d303030302d343030302d383030302d303030303030303030353030222c2274223a313830303030303030303530302c2275223a2230303030303030302d303030302d343030302d383030302d303030303030303030313034227d",
+  "plaintext_hex": "7b22626f6479223a7b22616e7377657273223a7b227131223a22796573227d2c226e616d65223a225a6fc3ab20e29c93222c227376223a317d2c2266696c6573223a5b7b226964223a2230303030303030302d303030302d343030302d383030302d303030303030303030363030222c226b6579223a22495367764e6a314553314a5a5947647564587944697047596e366174744c76437964445833755873382f6f3d222c226d696d65223a22696d6167652f77656270222c226e616d65223a2270726f6f662e77656270222c226e6f6e6365223a224c444d3651556850566c316b61334a35222c22736861323536223a2265373934363932323064623934393735623139336637663230343230663835363536333137353265323535316564336264393561343936313735613238333161222c2273697a65223a32307d5d2c2268223a7b2261223a226d667267677a64666d7a747771326c6b6e6e7767323374706f61227d2c22706164223a222020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020227d",
+  "nonce_hex": "4d545b626970777e858c939a",
+  "ct_hex": "a058e65a3e9f91dc5578262af81c8292fb06db3db0babcb5616a69d7fa3556ccfc277717deac600a17b6f9b555eb690a61d344b8d4f5d21192841b93b22aab8c5082b3284d3e1f011e078a6fff2d09aad0f7f864636e032db86dea5a22f5d10fb4d4069c8ebaa71b34328402a54084e85c2ecf7632af26c9dbdbaa0e936c04ca25d6b164e69db267215faf6054460b02d8390d7a2b7ca11dfb9b314561ab6ff2dd5b75db7a744a5de9ab29d3f62ec2d1616485c2fca346d0dc73b19b6c817bb0e0f35947e0ef4eea117866912b509e3a0b18a0e5a81f6e79fda8fa16e7c611c0d10a88d5d6ef3c94551dd5ecc7ee82c92e824192d6023b22fd154916bc7bc860fd7de1d40935af36c9d17e41ea130576e23a54f487bb5e951e98748145846ec76d20f260bdd2ded5661a9b7ffa0c3340502f7fbe6f1991d5f989a948541ad9d2886b28cc72c522ae1a7fd44a84af178e93e60f50eac7076bf09cfe25fd270bbf93c14284ef41d710db2c50313a312542ba646b9a124b4c5783153d2e4dd205d8e715c9fb29773c48a75579a8d1254d24258db78689fc7df5a18cdfe08bc599fdc13a8a6769b16db3bf2f4ec6dc3cb8701ce3d05cd8916a1d74d3cd60246e57508f6291c781523270f74cb30fb25f17839a60a4229d6827e6e359611eafaffa87fe90f3881581f030e4b7144f4f7689d7df5e99bac169811013ea6d3419203c5b3af895e3cfd44e895933f7fe409546232a57d9bc211c5ca355bbcedb0ea91d2dba8abef13503b9a921e57f653e554688cd3e90f3e65d7f22039db27ac833d1396434e6d9956200779257553a36c2670b2d90b1d0d30195bef2b9606d20d559d3ca36ba14e271b34f6bf9538f5541ab89cc00baf954e3d61e07f0a77ec86be0dd7438edf0363edf9e925061ec6221a2a326372586d23c66f797b6e06e13f7064647290884002beb8d8d53dd0ef5c7801041465ae19334dd42eb7cdaff925762413f5fbd035a652a1627cbfedd9f25391122cb3d769ab0f56abf63079081d7a971924424e6edcee329e983f118d6ef3ae570b3ebcf6c2bb38dc9cae892df2549474e349c845a00b91ec2001138bdd1ab6e7612b18d41a45f4576992443e5ad2807b39d4198de608bf9ca3b1bf8f72c4c39057b8d97d12045ff7a73169517677d6268842df47c3d8701b567a762903d079b773b4ae2f4694ee7e41775562e5618bc60fa15e8b2ac048876e151293c503efe02dd6f3063cb87c230dab8ae8731620ef9fae42ccbeb22f9016247df57d4f6bb95ae3a986725d25f6d7faf5806158d5fd26d781b337400151fb19b9c63bd86319e6c16cd8a1b055e60ca52d8534a2e44fa66e56370db53b1b19246905926f6c79d5c2f03c3880f6cd0c09fc985e699c47445aa2af038148a12e2beb69b4d0b47629e57d4083f370984cf353fb47521833e3bbc7a231d6a09431f7186fb0a06490e49cc302abf5394b717f36965d4989530d31d91b025a2d6ae7ed78ed9c6592088b021a66e35f825fd8913409d25bdb111fc5b0c98d3690f97b9996846fe22386129516d90a40a90b11c933c3358a7b0f791bfa976b9c2c71ccacc95db8bc9f7179f214fc73985924614f8f5ccb8bc52a5d28fa2d35a0cad463e5acd8b4848d8dc27e0f2b579d35ec21c5143eaba011e306abc76684c54d1bde9fe3bcc15f126e261b808ceb769465498823f74475a1b3591d32c190d3f93dde7e44ef397e335b5150d525ba041e139ee60ebdd22b8f4ac530e23941e28d005d4ac1d4ad792fd357d523c320f09f30302075256be7a2d452be46e1946508bb3961070898a1141d3913f42c0e29a47a76e0e52d0eba48a92ca09764a4c07cfb905e5e3f5896069c739fcc115f0be212057c18309fd585ad2e2bd8b64062ef5ff1072f455ba06582056bb70fe05e3916d05106b1e8bc4ad918c165b9feb92a8f808f12512893fb5ef89eec67f93fe8ca1172f208832085b7ef2c99e6e9325abc179052ebde27eb5b6382b5c7823e75a19681e03c332c3a705fc321d16abb7b2d054f2d7295476b1b85a469fcb3aa99e4710e6cdb18c35dbfe699f6252a172312e2ea98c90842eac4e223fceb168cbf6b560cd59da0a8d0a017d345086071a6c01aebebf2d8fd08c419e9ff8d9a5f380f170376e5def98f9afc8f8bf54462f771cf12ea33ad941f62c84db48fa990e9f4eb59ec2b9c2c0cdc2b46c47b9aa37039ca99afd2e0b53d08e686f7cd817ce3f21d6ed5ab138fb6c8e9bd277826a8560e064892c04491ce6455ea7f3fa38d031179198b9d14b54071063e16bf10118ae7f9b08c952ae00732133a8328745505ed18aef8b2c1f11f97c8177d5aff960fb6ed56178a6dee76f258c1b9631be26e4c9e505e12d24730fa494bb118763cf4f3651c3724a83dec85632f79dc964c6cac07365ebab10e7d78e46d709888c43a8218d1e1ff999419d028f347e5b35a15baa38db2bb37434981bd56c88551e7d370c592cccf222a2882f8ffc1610783092a7fad45323ccc6da0237371ecc54d4314afb63b24ef3ff2beff1820f90a5f236978dbcad107002849154936807d11e7ea2b802e5c1c03dffa0c1cda9b162946038b77ba09c398740c44194d81a9d89399d53f6be2a37048110a3cbc96674863eaa1c00bfc13b67cac1615713fb18debbed91ee3a9d811abb4e9594258813dc491068d08abf58fd3215433c222efdbaf2db40b63fac57a0153d82f55a73d6f2435f4758094d6c86c673d2d1875f34d360cc3cd62cb1a5cb5c690438bfb3cd3f9a03e15571233916ea17435183e0148029b08eb7c6209cab1a17874758d41713d163b328ebb5c731c5bf64d61b94e2912bc9528c90a66550ca0367a18c5c35465759629c53bbe4d5822b7dbf39eb6f6f60748d797c4c403325d9f1153fe8f7026026cfc2fe6c71b1c29ffdec76bb7f4632d1baf0c4da6c93f6825f98b2cf7b698c823d5ee73b4d1ddfe26d3dcdee6828013972005f93b632979b83d316e74d897456f27d379430220c80da96bc8bb0b75529fc2739b33bf071ac0abe6886b751d06c3d0e948ac391417253d70c8fa43e6b9bd52fdaacbeb00778f1b35793079dbaaeff32d55fa8691624adc1cf8669fd1b69387c271f3e932a26a2600c789735a7e392cad3695f4f421876693c1adb198a881117aeb198ab0adbf388004f95402d574e0f4a9c333450a9222145bae9fe5c2077d607f6d8722c3314bd701e21350aa2061179d61543c74f0d0c77622326461b4f7e7546c3b48363d5dfb777ccd3fbfaf0fa7af53b5acdfc34f68197ec0cb693e087a9cb5d7f507199eeb700572d02a71f6819f4bd6498ee17b59b662ed7c713b18c0ece60b9a357be391a9666cf724cad60b1463f274577a18eeb981d9608aa0cb7cd76b9a8ab3b00fda5c718889bfa525a4a11555200c36a0d6f2c333334961e0f301e8d99767fa5ea9510d5c1c678b2ee08693b6954349afb26817afe5ffb8efa6521f7a538f2aafd9cf343defaaa4c4a6fc1904a8d37f143ca5314f9353d2354abbbee8834c40db292abd981989fa80c5ea9599d9803e399b00c08104369dd2e7d5b8552c27098daaf551e8f1dc97d4d43de433079be08890736ec8cb7b2b11e248b3a161b7b368fc2440299ebefa368b626d5470a22108be1790fd1d8f4166ef30aa562d8465632cf630f53eaba0b7f8eb4e5ba60657785e9e6f21b4250a94f300275564a0ee6aad465bd531f636b494776bf50fde635e7010b390e8eb913b9e4790c609f861512c73a1d15e0aa286091a18400b014ceff6a800cd40734831ef8c9c7f60dcb4cc6d2e89d65e66e8debff5a67f086b6aadebfbe314c00bc867c14568f2519dfee2950737b302ac8be2ca90740dc3f4269082141dd5cd23f8b239c7725027431a88842690365c143df931b3ce092ed7c5c0246ebef318fd47d03f6c6b409e5fa5e6d87f1cba387e61b7226001bc19eeef804d11b0afda3e7bc07d68a6d206f86402450ccd4d2cee7d728cb633398dcdb116ad619a7e03d567e011da563f9eeec809fa336983a22d9628214866b45c014028fbdbb22ee03a2ad4ddfdfd44badd728bbd733f1939ca6eda8c6989855d32662d283e12e327c5b704d5c9750adce320b2de9308bcb4614a4ce60e0cc68ff9c9a0223015026b8c07ab1dc208bb932252d90460f167293c95554c3e6d43b94a19db3b817e6b6229da0db1f944f52f3f1a1ae88ff84882869f2c291ba9b73f477970f9c640c2d841aa346e51ab2e1d3006418eaa6b1ab139f25da1b9bc500c4dfe2c9c97a22caef8ff0ddb01727b61395730399a23f72978bdbf806d6019117c9b7b53ed4780121431e3b95d139c0df1981321cdb1110be8e5c665a1e0575fc9b933dd7ee5ea094ac8de41acd5134672ab95241e00eeead589738a442ba83e8e9048caf6f3d762bab1e4c22c5e7f8edb9e859dfae2230ee151c476f16fdea76fd9b1b58b552f20cb7d27d906db7e975a540179acad7d81865448ce4a126d4bf62435d9c09e522f263460e7c9ef6230d034b3efcae9c564845bcf01d5e3351430485d05dbd88d3d0c05f9583913fd5b956d6d8ccceb8a501cec6631923c940b4d83d7c4b14b1125e0174136b40e57be58e28d5c9b7684ef6bf3fcd69b9f8270150ebb531f3775d57f63f97257b48e212aaceb50a008ed5f1b0bdd261e80a1e8a5a3052362edbf10079d9af8fbea35b04a8b2dddb99fa1baee3bb940011f8d7ee4e95da52c9d4a3f0df40d86c067f4eff6210a2fe065a838da3c5ad763117225db89fcda4c75da528135f3ba036383216bd36bff91775533c3d1e20923a55b7e0883ee7ac7e6b6141619f644b8a34a6a99ad95d1a458c543a866fdc0112e346aefc1bee53c6bd96cf0ef2c2c10d46444678a7071b499a602a9e5884e2ebd913f56042a7c907f57c63be578a5a974b71e0a931782adef8bb4bbb143313057050a191b12f43bd87eb443d6bf954ba229576edf6e1b89ce03ace78eefdcc33ecd2bd7f6ef462bada4c85f0edca10a150a02cecf26719502815b98e55f233b5ef870e8734f4e2bab497a63061b105c98463655138d8693c0063797b835942c91cd2164749516793f8edeb654f5cefd6939be9bc71c707a360afadf5c02ea33705376549dcf9afc415dbc988298e18bab9e4b1474ba47063b9f64ef829b16d37fc94f81208ad5b4e55f9afe1a25cb120c156ec4cf776364191ed7429482c0150d8c2e8880fa88b9a8e38101d9f473699364db7dfba8c43209106a2f1cf5726b31e60fccfe652b5d742ac91938f1e8109016b2443f5068ea869751b31bd77e1be910d8f5473f699402faae21ba14fb4b0874ca509b8f674f3fb632f309b1359a3ed5773ce27c75c42833f166c7b4f6a2b871002766a3b4ed9977dd41d058ece4e1e7ff65bab50de436522fcbced566bbc1e2ecd7b99686ead98fb91dded022d19e860570ee636360dbdd73545acabd6fa1e822e724b89353426a3df33e9257f1e4a22bf47d381f9a55d3c79d415f6754803d79914024f1bd47d6cb43e792fc35f6a2b9d06333b1f1c006bad840668d497b6a45b10c68232ad15b5b58ba6e16fc001317fefd6a5014b2f46c14a2ec06cecdce1d85dc33f89a289af999a7a31849f8f790dbcf27e381786268db3b38858a6afc6c611066571c76ccb82713a6212ca04866776351dc677cb52fc5d20388f707cd7855fedd02b6b707e1e6da1352c85aa0378da060b0a8f329cdc58f6381b6a5fcaf65887a61f543fdeb36dac24542e4b7ba0ef34b1d196828abd5d36f5ec99c2d20b",
+  "w_hex": "4f20d2634c4743ccdb695195ee00803baba319a1e80a19beafdb2750b7e5e847636a71787f868d949ba2a9b0434c75f0d6f2652724a4f2a8d38d2552747310915907be28b01a64e4c3b6675d31e7a82c52f665f67209a07d1368ad6e",
+  "w_eph_seed_hex": "585f666d747b828990979ea5acb3bac1c8cfd6dde4ebf2f900070e151c232a31",
+  "w_nonce_hex": "636a71787f868d949ba2a9b0",
+  "digest_hex": "bd4b4947b607fed5466ef03ee99156c11d29ff12535947d51ce040f99af6de1f",
+  "sig_hex": "8191ffd5a1e4cfd701133112260a030419e204b377bb20d5892c682539474fc42f18339c5f24c0187fc8958ccfc7b4105febaec54901fe16f0d1601e1efb9404"
+ },
+ "open_fail": [
+  {
+   "name": "another box",
+   "ctx": {
+    "channel_id": "0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d",
+    "install_id": "5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22",
+    "box": "f13",
+    "submission_id": "00000000-0000-4000-8000-000000000500",
+    "author_user_id": "00000000-0000-4000-8000-000000000104",
+    "author_device_id": "00000000-0000-4000-8000-000000000204",
+    "generation": 1,
+    "pub_hash": "17e5f5099628dabe4b1d477793dddc2bc55cea3300e5bcd69a8dca50df087426",
+    "cert_hash": "03bf4f143d9bc7c1e259ba81f8d9493181387ddbc47fc0504a814429a04527a0",
+    "sent_at": 1800000000500
+   }
+  },
+  {
+   "name": "another author",
+   "ctx": {
+    "channel_id": "0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d",
+    "install_id": "5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22",
+    "box": "f12",
+    "submission_id": "00000000-0000-4000-8000-000000000500",
+    "author_user_id": "00000000-0000-4000-8000-000000000105",
+    "author_device_id": "00000000-0000-4000-8000-000000000204",
+    "generation": 1,
+    "pub_hash": "17e5f5099628dabe4b1d477793dddc2bc55cea3300e5bcd69a8dca50df087426",
+    "cert_hash": "03bf4f143d9bc7c1e259ba81f8d9493181387ddbc47fc0504a814429a04527a0",
+    "sent_at": 1800000000500
+   }
+  },
+  {
+   "name": "another device",
+   "ctx": {
+    "channel_id": "0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d",
+    "install_id": "5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22",
+    "box": "f12",
+    "submission_id": "00000000-0000-4000-8000-000000000500",
+    "author_user_id": "00000000-0000-4000-8000-000000000104",
+    "author_device_id": "00000000-0000-4000-8000-000000000205",
+    "generation": 1,
+    "pub_hash": "17e5f5099628dabe4b1d477793dddc2bc55cea3300e5bcd69a8dca50df087426",
+    "cert_hash": "03bf4f143d9bc7c1e259ba81f8d9493181387ddbc47fc0504a814429a04527a0",
+    "sent_at": 1800000000500
+   }
+  },
+  {
+   "name": "another submission id",
+   "ctx": {
+    "channel_id": "0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d",
+    "install_id": "5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22",
+    "box": "f12",
+    "submission_id": "00000000-0000-4000-8000-000000000501",
+    "author_user_id": "00000000-0000-4000-8000-000000000104",
+    "author_device_id": "00000000-0000-4000-8000-000000000204",
+    "generation": 1,
+    "pub_hash": "17e5f5099628dabe4b1d477793dddc2bc55cea3300e5bcd69a8dca50df087426",
+    "cert_hash": "03bf4f143d9bc7c1e259ba81f8d9493181387ddbc47fc0504a814429a04527a0",
+    "sent_at": 1800000000500
+   }
+  },
+  {
+   "name": "another install",
+   "ctx": {
+    "channel_id": "0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d",
+    "install_id": "00000000-0000-4000-8000-000000000999",
+    "box": "f12",
+    "submission_id": "00000000-0000-4000-8000-000000000500",
+    "author_user_id": "00000000-0000-4000-8000-000000000104",
+    "author_device_id": "00000000-0000-4000-8000-000000000204",
+    "generation": 1,
+    "pub_hash": "17e5f5099628dabe4b1d477793dddc2bc55cea3300e5bcd69a8dca50df087426",
+    "cert_hash": "03bf4f143d9bc7c1e259ba81f8d9493181387ddbc47fc0504a814429a04527a0",
+    "sent_at": 1800000000500
+   }
+  },
+  {
+   "name": "another channel",
+   "ctx": {
+    "channel_id": "00000000-0000-4000-8000-000000000998",
+    "install_id": "5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22",
+    "box": "f12",
+    "submission_id": "00000000-0000-4000-8000-000000000500",
+    "author_user_id": "00000000-0000-4000-8000-000000000104",
+    "author_device_id": "00000000-0000-4000-8000-000000000204",
+    "generation": 1,
+    "pub_hash": "17e5f5099628dabe4b1d477793dddc2bc55cea3300e5bcd69a8dca50df087426",
+    "cert_hash": "03bf4f143d9bc7c1e259ba81f8d9493181387ddbc47fc0504a814429a04527a0",
+    "sent_at": 1800000000500
+   }
+  },
+  {
+   "name": "another generation",
+   "ctx": {
+    "channel_id": "0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d",
+    "install_id": "5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22",
+    "box": "f12",
+    "submission_id": "00000000-0000-4000-8000-000000000500",
+    "author_user_id": "00000000-0000-4000-8000-000000000104",
+    "author_device_id": "00000000-0000-4000-8000-000000000204",
+    "generation": 2,
+    "pub_hash": "17e5f5099628dabe4b1d477793dddc2bc55cea3300e5bcd69a8dca50df087426",
+    "cert_hash": "03bf4f143d9bc7c1e259ba81f8d9493181387ddbc47fc0504a814429a04527a0",
+    "sent_at": 1800000000500
+   }
+  },
+  {
+   "name": "another certificate",
+   "ctx": {
+    "channel_id": "0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d",
+    "install_id": "5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22",
+    "box": "f12",
+    "submission_id": "00000000-0000-4000-8000-000000000500",
+    "author_user_id": "00000000-0000-4000-8000-000000000104",
+    "author_device_id": "00000000-0000-4000-8000-000000000204",
+    "generation": 1,
+    "pub_hash": "17e5f5099628dabe4b1d477793dddc2bc55cea3300e5bcd69a8dca50df087426",
+    "cert_hash": "f347d952a3989593ecee8f3925b9661b1f7fe857b6bad6fed961f6fb214d0ed8",
+    "sent_at": 1800000000500
+   }
+  },
+  {
+   "name": "another time",
+   "ctx": {
+    "channel_id": "0b7f6c0e-5d0a-4e3c-9a43-1d2f3a4b5c6d",
+    "install_id": "5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22",
+    "box": "f12",
+    "submission_id": "00000000-0000-4000-8000-000000000500",
+    "author_user_id": "00000000-0000-4000-8000-000000000104",
+    "author_device_id": "00000000-0000-4000-8000-000000000204",
+    "generation": 1,
+    "pub_hash": "17e5f5099628dabe4b1d477793dddc2bc55cea3300e5bcd69a8dca50df087426",
+    "cert_hash": "03bf4f143d9bc7c1e259ba81f8d9493181387ddbc47fc0504a814429a04527a0",
+    "sent_at": 1800000000501
+   }
+  }
+ ],
+ "share": {
+  "ctx": {
+   "install_id": "5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22",
+   "generation": 1,
+   "pub_hash": "17e5f5099628dabe4b1d477793dddc2bc55cea3300e5bcd69a8dca50df087426",
+   "to_user_id": "00000000-0000-4000-8000-000000000101",
+   "to_device_id": "00000000-0000-4000-8000-000000000201",
+   "by_user_id": "00000000-0000-4000-8000-000000000100",
+   "by_device_id": "00000000-0000-4000-8000-000000000200"
+  },
+  "aad_hex": "7b226279223a2230303030303030302d303030302d343030302d383030302d303030303030303030313030222c2264223a226d696e696170702d696e626f782d73686172652f7631222c226476223a2230303030303030302d303030302d343030302d383030302d303030303030303030323030222c2267223a312c2269223a2235633165306136342d386633312d346231652d386137372d326636643963306231613232222c2270223a2231376535663530393936323864616265346231643437373739336464646332626335356365613333303065356263643639613864636135306466303837343236222c22746f5f6476223a2230303030303030302d303030302d343030302d383030302d303030303030303030323031222c22746f5f75223a2230303030303030302d303030302d343030302d383030302d303030303030303030313031227d",
+  "recipient": 1,
+  "out_hex": "f6f5c4125cc409d8d38bb3cbadefdbefe6872ffea5fa004dd0be99df8f90151b7a81888f969da4abb2b9c0c72f12d6908000ce6bd3ee9dce898a40dfaf3e05c443042a6384250f0faf610b061fb66c678473acf89d681be4ab025f90",
+  "eph_seed_hex": "6f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb020910171e252c333a4148",
+  "nonce_hex": "7a81888f969da4abb2b9c0c7",
+  "secret_hex": "3d444b525960676e757c838a91989fa6adb4bbc2c9d0d7dee5ecf3fa01080f16"
+ },
+ "file": {
+  "file_id": "00000000-0000-4000-8000-000000000600",
+  "key_hex": "21282f363d444b525960676e757c838a91989fa6adb4bbc2c9d0d7dee5ecf3fa",
+  "nonce_hex": "2c333a41484f565d646b7279",
+  "aad_hex": "7b2262223a22663132222c2264223a226d696e696170702d696e626f782d66696c652f7631222c226476223a2230303030303030302d303030302d343030302d383030302d303030303030303030323034222c2266223a2230303030303030302d303030302d343030302d383030302d303030303030303030363030222c2269223a2235633165306136342d386633312d346231652d386137372d326636643963306231613232222c2275223a2230303030303030302d303030302d343030302d383030302d303030303030303030313034227d",
+  "plaintext_hex": "6e6f74207265616c6c7920612070696374757265",
+  "ct_hex": "56908fa15c6346e657e37aaf05f2928e549303cebf1a2679a13fcbbd1565cc2483060725",
+  "sha256": "e79469220db94975b193f7f20420f8565631752e2551ed3bd95a496175a2831a"
+ },
+ "reason": {
+  "ctx": {
+   "install_id": "5c1e0a64-8f31-4b1e-8a77-2f6d9c0b1a22",
+   "submission_id": "00000000-0000-4000-8000-000000000500",
+   "rev": 1,
+   "by_user_id": "00000000-0000-4000-8000-000000000100",
+   "by_device_id": "00000000-0000-4000-8000-000000000200"
+  },
+  "text": "Welcome aboard",
+  "aad_hex": "7b226279223a2230303030303030302d303030302d343030302d383030302d303030303030303030313030222c2264223a226d696e696170702d696e626f782d726561736f6e2f7631222c226476223a2230303030303030302d303030302d343030302d383030302d303030303030303030323030222c2269223a2235633165306136342d386633312d346231652d386137372d326636643963306231613232222c22726576223a312c2273223a2230303030303030302d303030302d343030302d383030302d303030303030303030353030227d",
+  "plaintext_hex": "7b22706164223a2220202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020222c22726561736f6e223a2257656c636f6d652061626f617264227d",
+  "nonce_hex": "858c939aa1a8afb6bdc4cbd2",
+  "ct_hex": "f0109188506412c5ae4c6dd7344233c97538d0cc15175287936ce9fd3b86389ed1f159d1814e7fa5a1563b5fe16d1a25e532d435b18fb385bb549410aad6807ff3b731fe066b74c23c3ac920cfdeb93288416efc7690ec4e53c7f29b9955d9e71695b857c7ae0895ab1d6eba998b7be7c53404a8eb7e6b64f559c1ed5001b3766ed37b0f93ccd36635fa1ec6a5e58355094c94ae8ad6a70f961d9455d7dcadde54d1ed7fdbd04e5fcb2a30f50527e84ae53bc63cee7a8e29bcd22ef533988d94d6f218b883cc43e718e932e74fa46e669d924036494c9bf9e31f3a3e9feecd095d91cb21b1f2483b84eb7312e956e23830a3a94d89ce930e3a35425a7c89cf8befc0da0173d61b9ff0811e026d5c6a6d5064b9024869c61f6ba8c6be6850d6fa960ef790b454de9adaf8a3510da4daa24736eca3c9e83259ae9085a1bce541bacabf8816e818ae7d681fe3154cdd01203080e9ad5a701f15c3799e21c6b784bde12fb53d9bd1236f6af64c5ceb20dce6a436c8d206e090b2f8d860baed4fb9883fd0ce1bab88945adc2a1c7e39e5bd25eea0ffca60990a48fbe1c4c8f2db45a5b6ee5b5c83de21ea9d73cf02f004d6e19239a270fa6ca2d71173e39abc44e78c9c69d7cce2d39ff0e2c849972762b6465c8ee9a8bc3f92b8fade89045b757f77db307d06eb8acc286056ac5795a689d90a4abad136e5da2c1a18010eb22c462339ca4ea76d9e47fb2fda634ea43b4dcca92b85c3f07ec8450fd5304597a91faa9eff25172a9131d2633cf036a7303d9b1114e0d62990bd7422926272025dc431769341a460a1923b80b3f2250f402b6f38587876ccb579d129f95803becaf8973bb7098e4639c720a87989d0400cb65ef2ff36d58faf04b08bbc72928ab3ca9df7f49805b5b52eab9f86877efb9e545dcf48aa25bce2d90e78a2d8c143d76e45da20c4ff1f1161eaaa104dd9ceb97adf7dd3c2eb17308a6f3d25b039b18862776d3b94aac2bd0139c26d5198d2baf06435d4698e1181c91e3e9c91979b9ce2303d5288ea165adc96e5591e7ccdebf3c70e66229c2254aaa0b9bf95951e3c6a4db4806c25549ee6b83202ac884eaacc129cb198300811ac9626fbed59e4331e42ec8d8304dba9ebc07b839a2c1d57b25fd48901b55ced3a1f0a3e46480e8e94450c4cdae8c7cebcb37a124ececf45c26b665686fc8210c3544e0808eeeba78bad5ce6c9669830b47312cbf487e21601f0a07932d3ce35a9ac8013979bc29b98ba2909ba2aa3898172bd4133df190c27c3346b7a395dbfbd072416526c707491e7c69adfe7f529b5d5f76693624d5cb21e9cbef742dc4f1c03c4e0f15019bea3340e6f575901327d1d947629e7a480436d0ff5240042a9c765ca833bccdcbbf8f34cbb05249d84c3f781d29a33e85e7fec6658f71349a606bbf852384032360c80f3c9932ed23221782d3ababf1f301a1c",
+  "sig_hex": "f43a6a093819fca5a18650e30be8a26fd3365983ce863e029365c7056a1768b9bfdd91ff06d3f3d1fdffc3cfcc89627f2121dbc1de72741c9a428dc11adbff08"
+ }
+}

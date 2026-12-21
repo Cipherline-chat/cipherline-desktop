@@ -65,7 +65,8 @@ import * as i18n from '../../i18n';
  *           cannot eat card height (`.cl-fs-strip-row`).
  *   CHROME  the app's ONE real <ControlBar>, which SidebarConference
  *           re-portals into `#call-fullscreen-controls-root` while this is
- *           up. index.css parks it bottom-RIGHT as a 3x2 block (see
+ *           up. index.css parks it bottom-RIGHT as the call dock, ping + Leave
+ *           over five controls (see
  *           `fullscreenConsoleBox`) rather than a strip across the bottom —
  *           ALWAYS DOCKED inside the STRIP whenever there is one, at every
  *           strip height, SCALING DOWN to fit rather than floating over the
@@ -523,7 +524,7 @@ export const FullscreenOverlay = ({
     // the strip's own band is set from `strip.height` verbatim, and the
     // console is `position: fixed` against the viewport, whose bottom edge IS
     // the strip's bottom edge. `fullscreenConsoleBox()` is a NOMINAL figure
-    // derived from the control/gap/padding constants (3x2 at 44/8/10 = 168x116)
+    // derived from the control/gap/padding constants (the dock: 312x114)
     // — a claim about what CSS will paint, never an observation of it. If the
     // rendered block is ever a different height (a live-share segment that
     // reflows, a seventh control, an OS text-scale setting, a stray padding
@@ -789,7 +790,7 @@ export const FullscreenOverlay = ({
             for (const prop of [
                 '--cl-fs-console-bottom', '--cl-call-dock-bottom',
                 '--cl-fs-console-cs', '--cl-fs-console-cg', '--cl-fs-console-cp',
-                '--cl-fs-console-cols', '--cl-fs-console-w',
+                '--cl-fs-console-cols', '--cl-fs-console-w', '--cl-fs-console-sh',
             ]) root.style.removeProperty(prop);
         };
     }, [isFullscreen]);
@@ -814,7 +815,8 @@ export const FullscreenOverlay = ({
         root.style.setProperty('--cl-fs-console-cg', `${consoleMetrics.gap}px`);
         root.style.setProperty('--cl-fs-console-cp', `${consoleMetrics.pad}px`);
         root.style.setProperty('--cl-fs-console-w', `${consoleMetrics.width}px`);
-    }, [isFullscreen, consoleMetrics.control, consoleMetrics.gap, consoleMetrics.pad, consoleMetrics.width]);
+        root.style.setProperty('--cl-fs-console-sh', `${consoleMetrics.status}px`);
+    }, [isFullscreen, consoleMetrics.control, consoleMetrics.gap, consoleMetrics.pad, consoleMetrics.width, consoleMetrics.status]);
 
     React.useEffect(() => {
         if (!isFullscreen) return;
@@ -1236,7 +1238,8 @@ export const FullscreenOverlay = ({
                     fullscreen gets the exact same capsule (same right-click device
                     menus, same screen-share options, same entitlement gating)
                     instead of a second, thinner copy that drifted from it. It is
-                    parked bottom-right and stacked 3x2 by index.css; see
+                    parked bottom-right as the call dock (ping + Leave over five
+                    controls) by index.css; see
                     `fullscreenConsoleBox`.
 
                     Its vertical position (`--cl-fs-console-bottom`, computed above

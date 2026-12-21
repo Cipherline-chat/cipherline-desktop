@@ -119,10 +119,10 @@ describe('bandwidth round: 1:1 layering, H.265 negotiation, lighter share copy, 
         expect(sidebar).toMatch(/swapShareCodec\(lp as unknown as ShareParticipantLike/);
         // Never H.265 decode advertised after a GPU process restart (gpuRecovery.ts).
         expect(sidebar).toMatch(/lp\.setAttributes\(\{ \[HEVC_ATTR\]: formatDecodeCaps\(\{ h265: h265 && !hasHevcGpuLost\(\) \}\) \}\)/);
-        expect(sidebar).toMatch(/single: initialLayering\(remoteParticipants\.length\) === 'single'/);
+        expect(sidebar).toMatch(/single: initialLayering\(remotePeopleCount\) === 'single'/);
     });
     it('the share uses H.265 only through the negotiation, and the lighter copy only when asked + hardware', () => {
-        expect(sidebar).toMatch(/const hevcShare = hevcShareOkRef\.current && hevcEncodeRef\.current && !hasHevcFailed\(\) && !hasHevcGpuLost\(\);/);
+        expect(sidebar).toMatch(/const hevcShare = !crashStruck && hevcShareOkRef\.current && hevcEncodeRef\.current && !hasHevcFailed\(\) && !hasHevcGpuLost\(\);/);
         // The share asks the room NOW (shareWantsHevc), not the camera's 30 s hysteresis:
         // a share that starts while everyone qualifies is H.265 from its first frame
         // (reports 923a0b23 / dd3e84e3: H.264 first, republished 30 s after the room qualified).

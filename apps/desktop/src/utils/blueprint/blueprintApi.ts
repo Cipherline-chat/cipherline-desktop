@@ -108,3 +108,27 @@ export async function fetchLiveLayout(serverId: string, token: string | null): P
         })),
     };
 }
+
+/** What deleting channels / categories would destroy (GET servers/:sid/delete-impact, API 2026-12-12). Counts only. */
+export interface DeleteImpact { messages: number; channels: Array<{ channel_id: string; messages: number }> }
+/**
+ * Asked once when a person presses Apply on a review that deletes channels. Null when it cannot be answered (an API that predates the route,
+ * offline, no permission): the confirmation then says plainly that the count is unknown. Never throws.
+ */
+export async function fetchDeleteImpact(serverId: string, token: string | null, ids: { channels: string[]; categories: string[] }): Promise<DeleteImpact | null> {
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const ch = [...new Set(ids.channels.filter((x) => uuid.test(x)))].slice(0, 50);
+    const cats = [...new Set(ids.categories.filter((x) => uuid.test(x)))].slice(0, 50);
+    if (!ch.length && !cats.length) return null;
+    const q = [ch.length ? `channels=${ch.join(',')}` : '', cats.length ? `categories=${cats.join(',')}` : ''].filter(Boolean).join('&');
+    try {
+        const r = await axios.get(`${apiUrl`/servers/${serverId}/delete-impact`}?${q}`, { headers: { Authorization: `Bearer ${token ?? ''}` } });
+        const d = r.data as { messages?: unknown; channels?: unknown };
+        if (typeof d?.messages !== 'number' || !Number.isFinite(d.messages) || !Array.isArray(d.channels)) return null;
+        const channels = d.channels.flatMap((c) => {
+            const o = c as { channel_id?: unknown; messages?: unknown };
+            return typeof o?.channel_id === 'string' && typeof o.messages === 'number' && Number.isFinite(o.messages) ? [{ channel_id: o.channel_id, messages: Math.max(0, Math.floor(o.messages)) }] : [];
+        });
+        return { messages: Math.max(0, Math.floor(d.messages)), channels };
+    } catch { return null; }
+}

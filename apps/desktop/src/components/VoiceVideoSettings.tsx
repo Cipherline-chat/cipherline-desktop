@@ -59,6 +59,7 @@ import { VvRow as Row } from './settings/VvRow';
 import { AudioDeviceList } from './settings/AudioDeviceList';
 import { requestAudioDeviceResync, type ActiveAudioDevice } from '../hooks/useAudioDeviceProfiles';
 import * as i18n from '../i18n';
+import { SoundboardVolumeSlider } from '../miniapps/callsound/SoundboardVolumeSlider';
 
 /**
  * Twilight · Voice & Video. The two device cards first (Input, Output — where
@@ -966,6 +967,9 @@ export const VoiceVideoSettings: React.FC<VoiceVideoSettingsProps> = ({ voice })
                     info={i18n.t('Evens out how loud each person sounds to you, so the loud ones stop blasting and the quiet ones stop disappearing. Your per-person sliders still work, and screen-share audio is left alone. Remembered per speaker or headset.')}
                 >
                     <ClToggle checked={settings.normalizeIncomingVolume !== false} onChange={voice.setNormalizeIncomingVolume} aria-label={i18n.t('Normalize voice volume')} />
+                </Row>
+                <Row label={i18n.t('Soundboard volume')} info={i18n.t("How loud other people's soundboard sounds play for you. Off stops them reaching you at all. Their voice is not affected.")}>
+                    <SoundboardVolumeSlider />
                 </Row>
             </div>
 

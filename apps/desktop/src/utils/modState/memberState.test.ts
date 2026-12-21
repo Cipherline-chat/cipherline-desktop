@@ -129,6 +129,11 @@ describe('noticeAppealStillApplies: no dead-end "Appeal…" after the ban is ove
         expect(noticeAppealStillApplies(row({}), [row({}), row({ id: 'a', kind: 'appeal_ok', createdAt: T + 1 })], T + 10)).toBe(false);
         expect(noticeAppealStillApplies(row({}), [row({}), row({ id: 'u', kind: 'unban', serverId: 'other', createdAt: T + 5 })], T + 10)).toBe(true);
     });
+    it('an accepted appeal for THIS case hides "Appeal…" on a timeout row; one for another case does not', () => {
+        const to = row({ kind: 'timeout', caseNumber: 4, expiresAt: T + 3_600_000 });
+        expect(noticeAppealStillApplies(to, [to, row({ id: 'a', kind: 'appeal_ok', caseNumber: 4, createdAt: T + 1 })], T + 10)).toBe(false);
+        expect(noticeAppealStillApplies(to, [to, row({ id: 'a', kind: 'appeal_ok', caseNumber: 9, createdAt: T + 1 })], T + 10)).toBe(true);
+    });
     it('an earlier unban (before a re-ban) does not hide the new ban', () => {
         expect(noticeAppealStillApplies(row({ createdAt: T }), [row({ createdAt: T }), row({ id: 'u', kind: 'unban', createdAt: T - 50 })], T + 10)).toBe(true);
     });

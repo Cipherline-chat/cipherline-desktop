@@ -67,6 +67,30 @@ export function formatDateTime(d: Date | number, locales: Intl.LocalesArgument, 
     return f.format(d);
 }
 
+/**
+ * = formatDateTime(d, [], { hour: '2-digit', minute: '2-digit' }), the chat row's clock, made cheap: every row
+ * of every history page formats one, and the general path builds a JSON cache key per call. The text depends only
+ * on the minute (and the time format), so it is kept per minute; both caches drop when the time format changes.
+ * The formatter resolves the time zone when it is built, exactly like the shared cache above.
+ */
+const HOUR_MINUTE: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' };
+let hmFormat: Intl.DateTimeFormat | null = null;
+let hmRevision = -1;
+const hmByMinute = new Map<number, string>();
+export function formatHourMinuteFast(d: Date | number): string {
+    const ms = typeof d === 'number' ? d : d.getTime();
+    if (!Number.isFinite(ms)) return formatDateTime(d, [], HOUR_MINUTE);
+    if (hmRevision !== revision) { hmRevision = revision; hmFormat = null; hmByMinute.clear(); }
+    const minute = Math.floor(ms / 60_000);
+    const hit = hmByMinute.get(minute);
+    if (hit !== undefined) return hit;
+    hmFormat ??= new Intl.DateTimeFormat([], withTimeFormat(HOUR_MINUTE));
+    const text = hmFormat.format(ms);
+    if (hmByMinute.size >= 4000) hmByMinute.clear();
+    hmByMinute.set(minute, text);
+    return text;
+}
+
 /** Time of day only, in the user's format ("9:41 PM" / "21:41"). */
 export function formatClock(d: Date | number, locales: Intl.LocalesArgument = undefined, options: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit' }): string {
     return formatDateTime(d, locales, options);

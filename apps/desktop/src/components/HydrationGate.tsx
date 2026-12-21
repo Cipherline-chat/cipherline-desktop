@@ -2,6 +2,9 @@ import React from 'react';
 import { AppLoadingScreen, type LoadingPhase } from './AppLoadingScreen';
 import { useHydration, HYDRATION_GATE_TIMEOUT_MS } from '../contexts/HydrationContext';
 import { useScreenLockEngaged } from '../utils/screenLockEngaged';
+import { useHomeSnapshotShowing } from '../hooks/useHomeSnapshot';
+import { releaseHomeSnapshot } from '../utils/homeSnapshot';
+import { markHomeBoot } from '../utils/homeBootMarks';
 
 /**
  * Covers the app until its core data has landed.
@@ -57,7 +60,16 @@ export const HydrationGate: React.FC = () => {
     // "adjust state while rendering" form; settles in one extra render).
     if (ready && locked && !gone) setGone(true);
 
-    if (gone || locked) return null;
+    // INSTANT HOME: last session's Home is painted over the boot (utils/homeSnapshot.ts). Nothing to show under it,
+    // and once the live app is ready it simply replaces the copy: no loading screen, no ascent.
+    const snapshot = useHomeSnapshotShowing();
+    if (ready && snapshot && !gone) setGone(true);
+    // A LAYOUT effect (home-interactive 2026-12-18): in the very commit that makes the app ready, not in its passive
+    // effects, which wait behind every other task queued at start-up (measured 1-3 s at 4x CPU). The copy is still
+    // removed only on the next frame (releaseHomeSnapshot), after the live app under it has painted.
+    React.useLayoutEffect(() => { if (ready) { markHomeBoot('ready'); releaseHomeSnapshot('ready'); } }, [ready]);
+
+    if (gone || locked || snapshot) return null;
 
     // z-index sits above the Dashboard but below the entry curtain (200) and
     // the window drag bar (9999), so neither is disturbed. pointer-events are

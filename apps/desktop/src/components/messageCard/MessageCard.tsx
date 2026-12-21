@@ -28,6 +28,7 @@
 import React from 'react';
 import type { ResolvedCardStyle } from '@cipherline/shared';
 import { cardElementProps } from '../../utils/cardStyle/cardStyleReact';
+import { watchCardMotion } from '../../utils/cardMotion';
 import '../../styles/message-card.css';
 
 /** How far a frame may borrow into the row's gutters (avatar gap / right padding). */
@@ -42,10 +43,18 @@ export interface MessageCardProps {
 }
 
 export const MessageCard: React.FC<MessageCardProps> = ({ resolved, children, className }) => {
+    const animated = !!resolved?.animation;
+    const cardRef = React.useRef<HTMLDivElement | null>(null);
+    // An animated card animates only while it is on screen (utils/cardMotion.ts).
+    React.useEffect(() => {
+        const el = cardRef.current;
+        if (!animated || !el) return;
+        return watchCardMotion(el);
+    }, [animated]);
     if (!resolved) return <>{children}</>;
     // Class, data-* hooks and inline style come from cardElementProps, which
     // the composer's live preview (ComposerCardSurface) uses too.
-    const card = <div {...cardElementProps(resolved, className)}>{children}</div>;
+    const card = <div ref={cardRef} {...cardElementProps(resolved, className)}>{children}</div>;
     const reach = resolved.shadowReach;
     // Miniatures (swatches, template tiles) need no frame.
     if (!reach || className) return card;

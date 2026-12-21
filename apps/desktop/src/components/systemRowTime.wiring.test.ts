@@ -8,7 +8,7 @@ const pane = readFileSync(resolve(__dirname, 'ChatPane.tsx'), 'utf8');
 
 describe('system rows show their time on hover', () => {
     it('builds the label from systemRowTime, inside the pill, only on hover or focus', () => {
-        expect(pane).toMatch(/const sysTime = systemRowTime\(msgMs\);/);
+        expect(pane).toMatch(/const sysTime = [^;]*systemRowTime\(msgMs\)[^;]*;/);
         expect(pane).toMatch(/data-system-row-time[\s\S]{0,120}className="hidden group-hover:inline group-focus-within:inline/);
     });
     it('the member-event, plain system and call pills each carry it, plus the full date as a title', () => {

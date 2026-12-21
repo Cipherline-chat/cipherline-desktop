@@ -78,6 +78,13 @@ export interface RulesRuntimeOptions {
     api: RulesApi;
     cache: RulesCache;
     now?: () => number;
+    /**
+     * What this device knows about an author in this server (unix seconds): the join date from the member list (any member), and the
+     * account age (only the signed-in user's own). Omitted fields are unknown, never guessed.
+     */
+    authorFacts?: (userId: string) => { memberJoinedAt?: number; accountCreatedAt?: number } | null;
+    /** The signed-in user's id, for `selfFactsMissing`. */
+    selfUserId?: () => string | null;
 }
 
 const RECENT_PER_CHANNEL = 64;
@@ -324,7 +331,32 @@ export class RulesRuntime {
     }
 
     private ctx(channelId: string, author?: RuleEvalAuthor) {
-        return { channel_id: channelId, now: this.now(), author, recent: this.recent.get(channelId) ?? [] };
+        return { channel_id: channelId, now: this.now(), author: this.withFacts(author), recent: this.recent.get(channelId) ?? [] };
+    }
+
+    /**
+     * Fill in the join date / account age this device knows. The engine treats a missing fact as "the condition holds", so a "newer
+     * than 1 day" rule hit every member whose join date nobody sent. Facts the caller already set are kept.
+     */
+    private withFacts(author?: RuleEvalAuthor): RuleEvalAuthor | undefined {
+        const f = author?.user_id ? this.o.authorFacts?.(author.user_id) : null;
+        if (!author || !f) return author;
+        return {
+            ...author,
+            ...(author.member_joined_at === undefined && f.memberJoinedAt !== undefined ? { member_joined_at: f.memberJoinedAt } : {}),
+            ...(author.account_created_at === undefined && f.accountCreatedAt !== undefined ? { account_created_at: f.accountCreatedAt } : {}),
+        };
+    }
+
+    /**
+     * True while `author` is the signed-in user and a fact an age rule needs is not known on this device yet. Judging the message now
+     * would block a long-time member, so callers wait ("getting the rules ready") instead.
+     */
+    selfFactsMissing(author?: RuleEvalAuthor): boolean {
+        if (!author?.user_id || author.user_id !== this.o.selfUserId?.()) return false;
+        const needs = (t: string) => !!this.doc?.rules.some(r => r.conditions?.some(c => c.type === t));
+        const a = this.withFacts(author)!;
+        return (needs('member_age') && a.member_joined_at === undefined) || (needs('account_age') && a.account_created_at === undefined);
     }
 
     /**
@@ -336,11 +368,21 @@ export class RulesRuntime {
     }
 
     /**
+     * How OTHER members' apps judge one of your own messages ("Others see this message as hidden"): `on_receipt` with an empty
+     * recent-message window. A receiver never remembers other people's messages (only what it sent itself), so it never counts your
+     * repeats; judging with THIS device's window counted the message itself plus everything you sent after it and told the sender a
+     * repeated message was hidden from everyone while nobody else hid it (server settings audit 2026-12-19). Never throws.
+     */
+    evaluateAsReceiver(channelId: string, message: RuleEvalMessage, author?: RuleEvalAuthor): RuleVerdict | null {
+        return this.run(() => ({ channel_id: channelId, now: this.now(), author: this.withFacts(author), recent: [] }), message, 'on_receipt');
+    }
+
+    /**
      * Automod on a moderator's device (utils/rules/automodVerdict.ts): the same verified set, but with NO recent-message window (a
      * re-check must not depend on what this device happened to see) and the owner's content kick / ban opt-in. Never throws.
      */
     evaluateForVerifier(channelId: string, message: RuleEvalMessage, mode: RuleEvalMode, author: RuleEvalAuthor, allowKickBan: boolean): RuleVerdict | null {
-        return this.run(() => ({ channel_id: channelId, now: this.now(), author, recent: [], allow_content_kick_ban: allowKickBan }), message, mode);
+        return this.run(() => ({ channel_id: channelId, now: this.now(), author: this.withFacts(author), recent: [], allow_content_kick_ban: allowKickBan }), message, mode);
     }
 
     /**
@@ -349,6 +391,7 @@ export class RulesRuntime {
      * files and reactions are held exactly like text. null = nothing held (a Block match is per message and is not a hold).
      */
     channelHold(channelId: string, author?: RuleEvalAuthor): 'lists' | 'update' | null {
+        if (this.selfFactsMissing(author)) return 'lists';
         const v = this.evaluate(channelId, { text: '' }, 'pre_send', author);
         if (!v || v.outcome !== 'fail_closed') return null;
         return v.fail_closed.some(f => f.reason.startsWith('unsupported')) ? 'update' : 'lists';

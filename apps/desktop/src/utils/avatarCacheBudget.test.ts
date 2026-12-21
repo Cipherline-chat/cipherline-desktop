@@ -111,4 +111,23 @@ describe('decrypted image cache', () => {
             vi.useRealTimers();
         }
     });
+    it('also caps total bytes: evicts least-recently-used until the store fits', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        try {
+            vi.setSystemTime(new Date('2026-10-01T00:00:00Z'));
+            const cache = await boot();
+            const big = () => new Blob([new Uint8Array(1000)]);
+            await cache.putAvatarBlob('old', big());
+            vi.setSystemTime(new Date('2026-10-02T00:00:00Z'));
+            await cache.putAvatarBlob('mid', big());
+            vi.setSystemTime(new Date('2026-10-03T00:00:00Z'));
+            await cache.putAvatarBlob('new', big());
+            // Each wrapped record is a little over 1000 bytes: room for two, not three.
+            await cache.pruneAvatarCache(cache.AVATAR_CACHE_BUDGET.maxAgeMs, 500, 2000, 150, 2200);
+            expect([...(await rawRecords(cache)).keys()].sort()).toEqual(['mid', 'new']);
+            expect(cache.AVATAR_CACHE_BUDGET.maxBytes).toBe(64 * 1024 * 1024);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
 });

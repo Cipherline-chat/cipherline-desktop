@@ -54,10 +54,14 @@ export const CALL_EVENT_KINDS = [
     // (alone | join | uncertain | reconnect | device | publish | stop) - no ids, no durations, no counts.
     'upstream_paused', 'upstream_resumed',
     'ice_route', 'reconnecting', 'reconnected',
-    'camera_capture', 'camera_codec', 'camera_start_check', 'camera_fallback', 'camera_ladder',
+    'camera_capture', 'camera_codec', 'camera_start_check', 'camera_fps_slow', 'camera_fps_stepdown', 'camera_fallback', 'camera_ladder',
     'camera_layering', 'camera_tier', 'camera_encoder_stall',
     // The camera's top layer was held to 720p30 / released while a software share ran (cameraShareCap.ts): to = capped|restored, height, fps.
     'camera_share_cap',
+    // The share's top-layer ceiling was lowered / raised under its configured one after congestion (shareCeilingGovernor.ts): to (kbps), reason, kbps sent, rtt/loss, cap.
+    'share_ceiling',
+    // The send estimate collapsed mid-share on a clean link and the start bitrate + floor were re-applied (shareCollapseWatch.ts): estimate and recent peak (kbps), the share's cap, the share ref.
+    'share_floor_rearm',
     // The camera CAPTURE delivered far below its nominal rate for a sustained
     // stretch while the encoder was healthy (CallPerformanceGuard,
     // callLoadMonitor.CameraCaptureStarveDetector): delivered / nominal fps,
@@ -88,6 +92,7 @@ export const CALL_EVENT_KINDS = [
     // offer was taken), with the DOMException type, a failure class, and the window's
     // state as booleans (minimised / visible / cloaked / covers its monitor). Never a title.
     'share_window_fallback',
+    'share_window_starve',
     // The share's SYSTEM-AUDIO side, one row per step (shareAudioEvent.ts): step = skipped
     // (why: off / no_native / no_pid / no_api), starting, refused (main said no), first_chunk,
     // no_chunks (3 s of nothing), failed (reason enum), exited, stopped (cause enum), picked
@@ -221,7 +226,13 @@ export const CALL_EVENT_KINDS = [
     // Linux hardware (NVENC) screen share (SidebarConference tryStartNativeShare, utils/nativeSharePipeline.ts): `select` = which path a
     // share took and why (backend, GPU, driver, sustained fps, sizes); `fallback` = native failed and the share went the normal way
     // (reason + phase start|publish|live); `ended`, `fps_limited` (the card could not hold the asked rate), `helper_error`.
-    'native_share_select', 'native_share_fallback', 'native_share_stats', 'native_share_ended', 'native_share_fps_limited', 'native_share_helper_error', 'native_share_sender_params_failed', 'native_share_low', 'native_share_low_failed',
+    'native_share_select', 'native_share_fallback', 'native_share_stats', 'native_share_ended', 'native_share_fps_limited', 'native_share_helper_error', 'native_share_sender_params_failed', 'native_share_low', 'native_share_low_failed', 'native_share_ladder',
+    // The E2EE worker's injector counters for a native share, every 10 s (replaced / dropped / gaps / key-frame asks): why a share stutters.
+    'native_share_inject',
+    // The stand-in track starved (the native encoder fine, Chromium's encoder of the stand-in emitting a fraction of the frames): what the watchdog did.
+    'native_standin_starved', 'native_standin_stalled', 'native_share_flow', 'native_share_adapt',
+    // Where a hardware share's start-up time went (nativeSharePipeline.ts): host session start, encoder open, the page's waits.
+    'native_share_start_timing',
     'dynacast_layers', 'quality_limitation', 'freeze_start', 'freeze_end',
     // Receive side (CallEventMonitor): a remote video's decoded size changed
     // (layer switch); a 10 s window with loss / keyframe requests (counts and
@@ -246,6 +257,8 @@ export const CALL_EVENT_KINDS = [
     'load_trigger', 'offer_shown', 'offer_answer',
     // H.265 was latched off by a failure and its retry window (hevcNegotiation.ts HEVC_RETRY_MS) ended.
     'h265_caps', 'h265_switch', 'h265_retry',
+    // The admin H.265 kill switch flipped as seen by this client (utils/hevcNegotiation.ts): the new state only.
+    'h265_remote_switch',
     // E2EE frame health (utils/e2eeAnnexB.ts, CallEventMonitor): counts and a
     // reason enum only — a viewer's decrypt failures, a sender's rewritten
     // 3-byte start codes.
@@ -306,6 +319,9 @@ export const CALL_EVENT_KINDS = [
     // about it (utils/gpuRecovery.ts): restart count, Electron's reason enum,
     // Chromium's exit code, step enums, booleans and counts only.
     'gpu_process_restarted', 'video_recovery',
+    // Our share's hardware encoder lost to a GPU process restart (gpuRecovery.ts EncoderLostWatch): one enum; the foreground exe is the
+    // same fg_exe field share_fps carries (restart count + fg_state/fg_exe/fg_cover).
+    'share_encoder_lost', 'gpu_restart_foreground',
     // A renderer frame that blocked the UI for 200 ms or more (freezeLog.ts,
     // from the Long Animation Frames API): durations, plus the longest
     // script's file BASENAME on our own origin, function name, character

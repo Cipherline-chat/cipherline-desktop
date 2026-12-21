@@ -29,7 +29,9 @@
  *                        / share follow on SidebarConference's next tick.
  *          3. reattach — every remote video element gets a fresh srcObject
  *                        (new media player / frame sink in the renderer).
- *          4. share    — reported only: a screen share cannot be re-acquired
+ *          4. share    — a NATIVE share (host capture + encode) is republished so its
+ *                        stand-in track gets a fresh hardware encoder; any other share is
+ *                        reported only: it cannot be re-acquired
  *                        without the picker; its encoder falls back to software
  *                        (H.264/VP8) or is moved off H.265 by step 2.
  *          5. verify   — remote video still not decoding over 3 s?
@@ -49,6 +51,9 @@
  */
 import { useSyncExternalStore } from 'react';
 import { logCallEvent } from './callEventLog';
+import { chromiumToNativeAvailability, runChromiumToNative } from './nativeShareRecovery';
+import { setNextNativeShareSessionOverride } from './nativeSharePrefs';
+import { fetchForegroundDiag, foregroundLogFields } from './foregroundInfo';
 
 // ── Payload (main → renderer) ───────────────────────────────────────────────
 
@@ -134,6 +139,8 @@ export interface GpuRecoveryDeps {
     reattachRemoteVideo(): number;
     /** Our screen share, if any: 'live' | 'ended' | 'none'. */
     shareState(): 'live' | 'ended' | 'none';
+    /** A NATIVE share (host-side capture and encode) restarts its stand-in track on a fresh hardware encoder (nativeShareRecovery.ts). Absent = nothing to do. */
+    recoverNativeShare?(): 'republished' | 'none';
     sampleRemoteVideo(): Promise<RemoteVideoSample[]>;
     /** Pause + resume at the SFU (keyframe on resume). Returns how many. */
     requestKeyframes(keys: readonly string[]): Promise<number>;
@@ -207,7 +214,9 @@ export async function runGpuVideoRecovery(deps: GpuRecoveryDeps): Promise<'recov
 
     // 4. Our screen share (report only).
     const share = deps.shareState();
-    if (share !== 'none') logCallEvent('video_recovery', { step: 'share', ok: share === 'live' });
+    let nativeShare: 'republished' | 'none' = 'none';
+    try { nativeShare = deps.recoverNativeShare?.() ?? 'none'; } catch { /* counted as none */ }
+    if (share !== 'none') logCallEvent('video_recovery', { step: 'share', ok: share === 'live' || nativeShare === 'republished', to: nativeShare === 'republished' ? 'native_republish' : 'none' });
 
     // 5. Verify → keyframe → verify → resubscribe.
     let frozen = await frozenOver(deps, VERIFY_MS);
@@ -254,9 +263,12 @@ export async function handleGpuRestarted(
     const signal = parseGpuRestartedPayload(raw);
     if (!signal) return null;
     const handler = callHandler;
+    encoderLost.noteRestart();
     logCallEvent('gpu_process_restarted', {
         count: signal.seq, reason: signal.reason, exit_code: signal.exitCode ?? -1, ctx_lost: signal.ctxLost, in_call: !!handler,
     });
+    // What was in front when it crashed (the 2026-12-17 crash came with a game in front; whether the game triggers it is unproven).
+    void fetchForegroundDiag(undefined).then(fg => { if (fg) logCallEvent('gpu_restart_foreground', { count: signal.seq, ...foregroundLogFields(fg) }); }).catch(() => {});
     console.warn(`[GPU] GPU process restarted (#${signal.seq}, ${signal.reason}, exit ${signal.exitCode}${signal.ctxLost ? ' = context lost' : ''})${handler ? ' — recovering call video' : ''}`);
     let outcome: GpuRecoveryOutcome | null;
     if (!handler) {
@@ -280,7 +292,13 @@ export function installGpuRestartListener(api: GpuRecoveryBridge | undefined): (
 
 // ── The restart prompt (store) ─────────────────────────────────────────────
 
-export interface GpuRestartPromptState { inCall: boolean }
+export interface GpuRestartPromptState {
+    inCall: boolean;
+    /** 'video' (default): remote video froze after a reset. 'encoder': our share lost its hardware encoder for good (see EncoderLostWatch). */
+    reason?: 'video' | 'encoder';
+    /** 'encoder' only: Next can move the share to the host's NVENC without a restart, but the person switched that off: ask. */
+    nativeOffer?: boolean;
+}
 let promptState: GpuRestartPromptState | null = null;
 const promptListeners = new Set<() => void>();
 const emitPrompt = () => { for (const l of [...promptListeners]) { try { l(); } catch { /* isolate */ } } };
@@ -296,7 +314,68 @@ export function useGpuRestartPrompt(): GpuRestartPromptState | null {
     return useSyncExternalStore(subscribeGpuRestartPrompt, getGpuRestartPrompt, () => null);
 }
 
+// ── Hardware encoder lost for the session ──────────────────────────────────
+
+/** Consecutive software samples (after a GPU process restart) that mean the hardware encoder is not coming back. */
+export const ENCODER_LOST_SAMPLES = 3;
+
+/**
+ * Owner report 2026-12-17 (Next 0.2.5-113, RTX 2080 Ti, CS2): the GPU process crashed (0xC000001D) in the middle of a share that was
+ * running on Chromium's D3D12 hardware encoder. The renderer's WebRTC encoder factory keeps the dead GPU channel, so every
+ * later share on that page (three of them) ran 2560x1440@90 on OpenH264 on the CPU, next to the game: 3-25 fps sent against
+ * 59-80 before the crash. Nothing in-page can bring the hardware encoder back; a new page (relaunch) does.
+ *
+ * Counts samples only: hardware seen in this app session, a GPU process restart since, then software for ENCODER_LOST_SAMPLES in a
+ * row. Fires at most twice per restart (a first move that did not stick gets a second answer). `hw: null` (unknown) changes nothing. A person who never had a hardware encoder never sees it.
+ */
+export class EncoderLostWatch {
+    private sawHardware = false;
+    private restarts = 0;
+    /** Times it fired since the last restart: the 2nd is the answer to a first move (native) that did not stick. */
+    fires = 0;
+    private softRun = 0;
+
+    /** A GPU process restart happened (main's signal). */
+    noteRestart(): void { this.restarts++; this.softRun = 0; this.fires = 0; }
+    /** One share-encoder sample. Returns true exactly when the prompt should be shown now. */
+    observe(hw: boolean | null | undefined): boolean {
+        if (hw === true) { this.sawHardware = true; this.softRun = 0; return false; }
+        if (hw !== false) return false;
+        if (this.restarts === 0 || !this.sawHardware || this.fires >= 2) return false;
+        this.softRun++;
+        if (this.softRun < ENCODER_LOST_SAMPLES) return false;
+        this.fires++;
+        this.softRun = 0;
+        return true;
+    }
+}
+const encoderLost = new EncoderLostWatch();
+
+/** SidebarConference's share sample hook. Shows the restart prompt when the hardware encoder is lost. Returns true when it did. */
+export function noteShareEncoderForGpuLoss(hw: boolean | null | undefined): boolean {
+    if (!encoderLost.observe(hw)) return false;
+    const native = encoderLost.fires > 1 ? 'none' : chromiumToNativeAvailability();   // a second fire means the native move did not stick: ask for the restart
+    if (native === 'auto' && runChromiumToNative()) {
+        logCallEvent('share_encoder_lost', { why: 'gpu_restart_software', action: 'native' });
+        return true;
+    }
+    logCallEvent('share_encoder_lost', { why: 'gpu_restart_software', action: native === 'offer' ? 'offer_native' : 'prompt_restart' });
+    showGpuRestartPrompt({ inCall: true, reason: 'encoder', nativeOffer: native === 'offer' });
+    return true;
+}
+
+/** The prompt's "use the graphics card" button (Next, setting off): this app run only; true when the share was moved. */
+export function acceptNativeOffer(): boolean {
+    setNextNativeShareSessionOverride(true);
+    const ok = runChromiumToNative();
+    logCallEvent('share_encoder_lost', { why: 'gpu_restart_software', action: ok ? 'native_accepted' : 'native_failed' });
+    if (!ok) setNextNativeShareSessionOverride(false);
+    else dismissGpuRestartPrompt();
+    return ok;
+}
+
 export function __resetGpuRecoveryForTests(): void {
+    Object.assign(encoderLost, { sawHardware: false, restarts: 0, fires: 0, softRun: 0 });
     callHandler = null;
     promptState = null;
     promptListeners.clear();

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-    ShareAvSyncController, applyShareVideoDelay,
+    ShareAvSyncController, applyShareVideoDelay, applyShareAudioDelay, SHARE_BUFFER_FLOOR_MS,
     MAX_TARGET_MS, MIN_APPLY_MS, STEP_MS, MIN_CHANGE_GAP_MS, SENDER_AUDIO_LEAD_MS,
 } from './shareAvSync';
 
@@ -98,6 +98,38 @@ describe('applyShareVideoDelay — screen-share VIDEO only', () => {
     });
 });
 
+describe('the share playout floor (viewer-side buffer for a 40 Mbps share)', () => {
+    it('the controller never asks for less than the floor, and reaches it at once', () => {
+        const c = new ShareAvSyncController(SHARE_BUFFER_FLOOR_MS);
+        expect(c.observe(S(0), 0)).toBe(SHARE_BUFFER_FLOOR_MS);
+        expect(c.targetMs).toBe(SHARE_BUFFER_FLOOR_MS);
+        // a fast audio path afterwards keeps the floor; a slower one lifts it
+        expect(c.observe(S(0), MIN_CHANGE_GAP_MS + 1)).toBeNull();
+        let t = 0, last: number | null = null;
+        for (let i = 0; i < 20; i++) { t += MIN_CHANGE_GAP_MS; last = c.observe(S(450), t) ?? last; }
+        expect(last).toBeGreaterThan(SHARE_BUFFER_FLOOR_MS);
+        expect(last).toBeLessThanOrEqual(MAX_TARGET_MS);
+    });
+    it('without a floor the controller is unchanged (0 stays 0)', () => {
+        expect(new ShareAvSyncController().observe(S(0), 0)).toBeNull();
+    });
+    it('applyShareAudioDelay sets the floor on the screen_share_audio receiver only', () => {
+        const r = { jitterBufferTarget: null as number | null };
+        expect(applyShareAudioDelay({ source: 'screen_share_audio', kind: 'audio', track: { receiver: r } }, SHARE_BUFFER_FLOOR_MS)).toBe(true);
+        expect(r.jitterBufferTarget).toBe(SHARE_BUFFER_FLOOR_MS);
+    });
+    it.each([
+        ['microphone', 'audio'],
+        ['screen_share', 'video'],
+        ['camera', 'video'],
+        ['screen_share_audio', 'video'],
+    ])('applyShareAudioDelay NEVER touches %s (%s)', (source, kind) => {
+        const r = { jitterBufferTarget: null as number | null };
+        expect(applyShareAudioDelay({ source, kind, track: { receiver: r } }, 250)).toBe(false);
+        expect(r.jitterBufferTarget).toBeNull();
+    });
+});
+
 describe('no playout delay is ever set on a microphone (or any other) receiver anywhere in the app', () => {
     const root = join(__dirname, '..');
     const files: string[] = [];
@@ -109,7 +141,7 @@ describe('no playout delay is ever set on a microphone (or any other) receiver a
         }
     };
     walk(root);
-    it('jitterBufferTarget / playoutDelayHint are written only by shareAvSync.applyShareVideoDelay', () => {
+    it('jitterBufferTarget / playoutDelayHint are written only by shareAvSync (applyShareVideoDelay / applyShareAudioDelay)', () => {
         const writers = files.filter(f => /\.(jitterBufferTarget|playoutDelayHint)\s*=(?!=)/.test(readFileSync(f, 'utf8')));
         expect(writers.map(f => f.slice(root.length + 1))).toEqual(['utils/shareAvSync.ts']);
     });

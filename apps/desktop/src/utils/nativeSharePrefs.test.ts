@@ -9,7 +9,7 @@ vi.mock('./secureLocalStore', () => ({
     },
 }));
 
-import { getNativeShareEnabled, setNativeShareEnabled, getNativeShareRestoreToken, setNativeShareRestoreToken, nativeRestoreTokenFor } from './nativeSharePrefs';
+import { getNativeShareEnabled, setNativeShareEnabled, getNativeShareRestoreToken, setNativeShareRestoreToken, nativeRestoreTokenFor, getNextNativeShareEnabled, setNextNativeShareEnabled, setNextNativeShareDefault, primeNextNativeShareDefault, hasNextNativeShareChoice } from './nativeSharePrefs';
 
 describe('hardware screen share preference: on unless switched off', () => {
     beforeEach(() => store.clear());
@@ -45,5 +45,43 @@ describe('nativeRestoreTokenFor: a new share always shows the chooser', () => {
     });
     it('NEGATIVE: a new share or a change of source never offers the stored token', () => {
         expect(nativeRestoreTokenFor(false, 'tok_1')).toBeNull();
+    });
+});
+
+describe('Cipherline Next hardware screen share: OFF unless switched on', () => {
+    beforeEach(() => store.clear());
+    it('never touched = OFF; only an explicit on turns it on; independent of the Linux switch', () => {
+        expect(getNextNativeShareEnabled()).toBe(false);
+        setNativeShareEnabled(true);
+        expect(getNextNativeShareEnabled()).toBe(false);
+        setNextNativeShareEnabled(true);
+        expect(store.get('cipherline_native_share_next')).toBe('1');
+        expect(getNextNativeShareEnabled()).toBe(true);
+        setNextNativeShareEnabled(false);
+        expect(getNextNativeShareEnabled()).toBe(false);
+        store.set('cipherline_native_share_next', 'yes');
+        expect(getNextNativeShareEnabled()).toBe(false);
+    });
+});
+
+describe('Next hardware share default: on only where direct NVENC opens, the person\'s choice always wins', () => {
+    beforeEach(() => { store.clear(); setNextNativeShareDefault(false); });
+    it('untouched and no NVENC answer = OFF (AMD / Intel keep the browser encoder)', () => {
+        expect(getNextNativeShareEnabled()).toBe(false);
+        expect(hasNextNativeShareChoice()).toBe(false);
+    });
+    it('untouched on an NVIDIA GPU where NVENC opens = ON', async () => {
+        await primeNextNativeShareDefault({ probe: async () => ({ nvDirect: true }) });
+        expect(getNextNativeShareEnabled()).toBe(true);
+    });
+    it('NEGATIVE: an explicit OFF stays off even when NVENC opens', () => {
+        setNextNativeShareDefault(true);
+        setNextNativeShareEnabled(false);
+        expect(getNextNativeShareEnabled()).toBe(false);
+        expect(hasNextNativeShareChoice()).toBe(true);
+    });
+    it('an explicit ON stays on without NVENC', () => {
+        setNextNativeShareEnabled(true);
+        expect(getNextNativeShareEnabled()).toBe(true);
     });
 });

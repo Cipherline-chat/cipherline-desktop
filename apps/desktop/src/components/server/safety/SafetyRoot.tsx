@@ -26,6 +26,8 @@ import {
 } from './safetyLogic';
 import { errText, useSafety } from './useSafety';
 import { useLockdownShortcut } from './useLockdownShortcut';
+import { WarningsCard } from './WarningsCard';
+import { ProtectedRolesCard, ReasonsCard } from './ModToolsCards';
 import { t } from '../../../i18n';
 
 /**
@@ -269,8 +271,11 @@ export function SafetyRoot({ server, token, userId = null, myPermissions, modInb
                             <ModuleCards ctx={c} ids={['rogue']} onOpen={m => setPage(m)} />
                             <RecoveryRows onOpen={() => setPage('recovery')} />
                         </HomeSection>
-                        <HomeSection id="ms-sec-mods" title={t('Who moderates')} hint={t('Warnings, timeouts, cases and the escalation ladder live in Moderation.')} testId="safety-sec-mods">
+                        <HomeSection id="ms-sec-mods" title={t('Who moderates')} hint={t('Who can moderate, and what happens when someone keeps getting warned. Each case is in Moderation.')} testId="safety-sec-mods">
                             <WhoModeratesCard ctx={c} onRoles={onGoToTab ? () => onGoToTab('roles') : undefined} onCreateRole={() => setWizard({ startAt: 'mods' })} />
+                            <WarningsCard ctx={c} />
+                            <ReasonsCard ctx={c} />
+                            <ProtectedRolesCard ctx={c} />
                             {ladderNoteLines(c.view).map(line => <KitNote key={line}>{line}</KitNote>)}
                         </HomeSection>
                         <HomeSection id="ms-sec-logs" title={t('Logs & appeals')} testId="safety-sec-logs">

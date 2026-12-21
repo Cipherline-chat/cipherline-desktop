@@ -50,6 +50,18 @@ export type ShareFallbackCause =
  * If even this is too much, the encoder-overload suggestion measures it and offers the next step down.
  */
 export const SOFTWARE_HOLD_PX_RATE = 1920 * 1080 * 60; // 124,416,000
+/**
+ * The same budget sized to the CPU (the host's ladder does the same for its software rung, apps/desktop-host/src/share_ladder.rs software_tier):
+ * a software encode of 1080p60 costs several cores, which a 2- or 4-thread PC does not have to spare while it also runs the shared game.
+ * 2 threads: 720p24, 4: 720p30, up to 8: 1080p30, more: 1080p60 (the old constant). Unknown core count = the old constant.
+ */
+export function softwareHoldBudget(cores: number | undefined = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency : undefined): number {
+    if (!Number.isFinite(cores) || !cores || cores < 1) return SOFTWARE_HOLD_PX_RATE;
+    if (cores <= 2) return 1280 * 720 * 24;
+    if (cores <= 4) return 1280 * 720 * 30;
+    if (cores <= 8) return 1920 * 1080 * 30;
+    return SOFTWARE_HOLD_PX_RATE;
+}
 /** The hold never makes the picture's short side smaller than this (if the capture is larger). */
 export const SOFTWARE_HOLD_MIN_SHORT_SIDE = 720;
 

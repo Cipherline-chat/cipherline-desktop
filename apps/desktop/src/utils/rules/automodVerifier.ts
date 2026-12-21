@@ -60,7 +60,7 @@ export interface AutomodIo {
     decrypt(serverId: string, channelId: string, row: AutomodRow): Promise<unknown | null>;
     /** The rules this device runs for the server, loaded; null = not available right now (try later). */
     rules(serverId: string): Promise<VerifierRules | null>;
-    author(serverId: string, userId: string): Promise<{ roles: readonly string[] | null; isOwner: boolean; isAdmin?: boolean }>;
+    author(serverId: string, userId: string): Promise<{ roles: readonly string[] | null; isOwner: boolean; isAdmin?: boolean; joinedAt?: number }>;
     report(serverId: string, alertId: string, body: AutomodReport): Promise<'ok' | 'lease_lost'>;
     act(serverId: string, userId: string, action: AutomodAction, reason: string): Promise<void>;
     schedule(fn: () => void, ms: number): () => void;
@@ -182,6 +182,7 @@ export class AutomodVerifier {
             stampedVersion: typeof row.ruleset_version === 'number' ? row.ruleset_version : null,
             authorUserId: authorId, authorRoles: serverRoles ?? author.roles, authorIsOwner: author.isOwner,
             authorRolesStable: item.author_roles_stable === true && serverRoles !== null,
+            ...('joinedAt' in author && author.joinedAt !== undefined ? { authorJoinedAt: author.joinedAt } : {}),
             ...('isAdmin' in author && author.isAdmin !== undefined ? { authorIsAdmin: author.isAdmin } : {}),
         }, rules, settings);
 

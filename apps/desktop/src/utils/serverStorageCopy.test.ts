@@ -17,28 +17,28 @@ import { fileURLToPath } from 'node:url';
 const MB = 1024 * 1024;
 
 describe('shared storage limit by owner plan (what the server enforces, mirrored for display)', () => {
-    it('free-owner flat quota is 25 MB', () => {
-        expect(FREE_OWNER_STORAGE_BYTES).toBe(25 * MB);
+    it('free-owner flat quota is 100 MB', () => {
+        expect(FREE_OWNER_STORAGE_BYTES).toBe(100 * MB);
     });
 
-    it('flat25: 25 MB at any member count', () => {
+    it('flat25: 100 MB at any member count', () => {
         for (const n of [1, 2, 100, 101, 5000, 100000]) {
-            expect(storageLimitForServer(n, 'flat25')).toBe(25 * MB);
+            expect(storageLimitForServer(n, 'flat25')).toBe(100 * MB);
         }
     });
 
-    it('ladder: unchanged 100 MB to 10 GB', () => {
-        expect(storageLimitForServer(1, 'ladder')).toBe(100 * MB);
-        expect(storageLimitForServer(101, 'ladder')).toBe(500 * MB);
-        expect(storageLimitForServer(10001, 'ladder')).toBe(10 * 1024 * MB);
+    it('ladder: 500 MB to 20 GB', () => {
+        expect(storageLimitForServer(1, 'ladder')).toBe(500 * MB);
+        expect(storageLimitForServer(101, 'ladder')).toBe(1024 * MB);
+        expect(storageLimitForServer(10001, 'ladder')).toBe(20 * 1024 * MB);
         for (const n of [1, 50, 101, 501, 1001, 5001, 10001]) {
             expect(storageLimitForServer(n, 'ladder')).toBe(storageLimitForMembers(n));
         }
     });
 
     it('anything that is not exactly "ladder" fails closed to the free quota', () => {
-        expect(storageLimitForServer(5000, undefined as never)).toBe(25 * MB);
-        expect(storageLimitForServer(5000, 'bogus' as never)).toBe(25 * MB);
+        expect(storageLimitForServer(5000, undefined as never)).toBe(100 * MB);
+        expect(storageLimitForServer(5000, 'bogus' as never)).toBe(100 * MB);
     });
 
     it('labels: "Free plan" for flat25, the member tier for the ladder', () => {
@@ -55,9 +55,9 @@ describe('serverStorageCopy', () => {
         expect(isFlatStoragePlan('anything')).toBe(false);
     });
 
-    it('free-owner toast names the 25 MB limit and the Free plan, not the member-count ladder', () => {
-        const msg = quotaExceededMessage({ limit_bytes: 25 * MB, storage_plan: 'flat25' });
-        expect(msg).toContain('25 MB');
+    it('free-owner toast names the 100 MB limit and the Free plan, not the member-count ladder', () => {
+        const msg = quotaExceededMessage({ limit_bytes: 100 * MB, storage_plan: 'flat25' });
+        expect(msg).toContain('100 MB');
         expect(msg).toContain('Free plan');
         expect(msg).not.toMatch(/member count|next tier/i);
     });
@@ -80,9 +80,9 @@ describe('serverStorageCopy', () => {
 
 describe('custom emojis share the server storage quota', () => {
     it('emoji over-quota toast says storage, not a count cap, and shows usage', () => {
-        const msg = emojiQuotaExceededMessage({ used_bytes: 25 * MB, limit_bytes: 25 * MB, storage_plan: 'flat25' });
+        const msg = emojiQuotaExceededMessage({ used_bytes: 100 * MB, limit_bytes: 100 * MB, storage_plan: 'flat25' });
         expect(msg).toContain("doesn't fit in the server's storage");
-        expect(msg).toContain('25 MB of 25 MB used');
+        expect(msg).toContain('100 MB of 100 MB used');
         expect(msg).toMatch(/Pro/);
         expect(msg).not.toMatch(/\b50\b|maximum/);
     });
@@ -100,7 +100,7 @@ describe('custom emojis share the server storage quota', () => {
     });
 
     it('the save toasts and near-limit warning mention emojis as something to remove', () => {
-        expect(quotaExceededMessage({ limit_bytes: 25 * MB, storage_plan: 'flat25' })).toMatch(/custom emojis/);
+        expect(quotaExceededMessage({ limit_bytes: 100 * MB, storage_plan: 'flat25' })).toMatch(/custom emojis/);
         expect(nearLimitMessage('ladder')).toMatch(/custom emojis/);
     });
 });
@@ -131,9 +131,9 @@ describe('the 1,000-emoji backstop copy', () => {
 describe('over-limit copy follows the storage grace policy (2026-10-12)', () => {
     it('free-owner server: paused, 60-day grace, then trimmed oldest emojis first', () => {
         const msg = overLimitMessage('flat25');
-        expect(msg).toContain('Over the 25 MB free limit');
+        expect(msg).toContain('Over the 100 MB free limit');
         expect(msg).toContain('60-day grace period');
-        expect(msg).toContain('trimmed back to 25 MB');
+        expect(msg).toContain('trimmed back to 100 MB');
         expect(msg.indexOf('oldest custom emojis')).toBeLessThan(msg.indexOf('oldest saved messages'));
         expect(msg).not.toMatch(/keeps everything|nothing already saved is removed/i);
     });

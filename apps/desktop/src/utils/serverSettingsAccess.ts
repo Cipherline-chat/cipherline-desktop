@@ -1,4 +1,4 @@
-import { Permissions, hasPermission } from '@cipherline/shared';
+import { Permissions, canManageApplications, canManageWebhooks, hasPermission } from '@cipherline/shared';
 
 /**
  * Who may open Server Settings, and which tabs they see.
@@ -25,7 +25,7 @@ import { Permissions, hasPermission } from '@cipherline/shared';
 
 export type ServerSettingsTab =
     | 'overview' | 'storage' | 'roles' | 'members' | 'invites' | 'audit' | 'emojis' | 'stickers' | 'moderation' | 'safety' | 'rules'
-    | 'welcome' | 'automations' | 'insights' | 'discovery';
+    | 'welcome' | 'automations' | 'insights' | 'discovery' | 'miniapps' | 'apps' | 'webhooks';
 
 /**
  * Which tabs this permission set can act in.
@@ -86,6 +86,13 @@ export function serverSettingsTabVisibility(
         // Community (welcome, starting / sticky roles, role menus). Managers only: the API maps the automation rights onto owner /
         // ADMINISTRATOR / MANAGE_SERVER (`canManageAutomations`, docs/plans/mod-automations-api.md section 1).
         welcome:  all || has(Permissions.MANAGE_SERVER),
+        // Apps (bot platform T8): add, remove and configure apps. The interim rule is the API's canManageApplications (the new bit,
+        // MANAGE_SERVER or ADMINISTRATOR). The modal ALSO hides it unless bots are on for this account (appsUsable).
+        apps:     all || canManageApplications(perms),
+        // Apps (built-in mini apps, apps-store S1): the same Manage Apps rule as Bots; the modal also hides it unless apps are on.
+        miniapps: all || canManageApplications(perms),
+        // Webhooks: the API's canManageWebhooks (the Manage Webhooks bit, MANAGE_SERVER or ADMINISTRATOR). Hidden with Apps when bots are off.
+        webhooks: all || canManageWebhooks(perms),
         // Automations: managers change them; moderators (kick, ban or delete others' messages, the mod inbox's bar) get a view-only page,
         // exactly the API's `canViewAutomations` (owner decision, gallery problem 14).
         automations: all

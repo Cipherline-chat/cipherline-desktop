@@ -1,0 +1,41 @@
+{
+ "master": "3333333333333333333333333333333333333333333333333333333333333333",
+ "vault": {
+  "identity_priv": {
+   "iv": "cC192Xxh8UrrSK9x",
+   "authTag": "wOWHeKY8kEUjD8E2NgKduA==",
+   "ciphertext": "QiNnqlm5+rP6FEookfCtn91ouWgZxgL2S9h288GvC9lVQeBM0orN+ZEWHL07/DBbdYu3C2nBxye0AWav33wWJA==",
+   "a": 1
+  },
+  "otp_pub_7": {
+   "iv": "aBApulUawiZq3j1F",
+   "authTag": "FusMwSdjTwjzP7P7LnbWUg==",
+   "ciphertext": "fLEj0geuPLI=",
+   "a": 1
+  },
+  "__eph_replay__": {
+   "iv": "eyMEb+YD0ZgT2qxX",
+   "authTag": "+Hr62HMaGLAshw5V2a/8sA==",
+   "ciphertext": "XweuV/qDnAJ5",
+   "a": 1
+  },
+  "é 🌊": {
+   "iv": "Ph9MLesbQtrKY9CN",
+   "authTag": "wxH5KuusELE/IdR04LqUmA==",
+   "ciphertext": "iA==",
+   "a": 1
+  },
+  "legacy_unbound": {
+   "iv": "0v7oDt0VhqyTwhcx",
+   "authTag": "3Ua2x3wkVxQEF309vHWRJg==",
+   "ciphertext": "pH93"
+  }
+ },
+ "expect": {
+  "identity_priv": "abababababababababababababababababababababababababababababababab",
+  "otp_pub_7": "AAAA+/==",
+  "__eph_replay__": "[\"x\",\"y\"]",
+  "é 🌊": "v",
+  "legacy_unbound": "old"
+ }
+}

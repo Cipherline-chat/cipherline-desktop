@@ -104,6 +104,10 @@ export function warnLadderLine(open: number, next: LadderNext | null): string {
 }
 export const warnExpiresLine = (expires: Ts | null, caseNumber: number | null) =>
     [expires === null ? null : `This warning stops counting on ${formatDate(expires)}.`, caseNumber === null ? null : `Case #${caseNumber}.`].filter(Boolean).join(' ');
+/** The line above the newest warning when earlier ones are still unread: they fold into it (TimelineNotices). */
+export const earlierWarnings = (n: number, cases: readonly number[]) => (cases.length
+    ? t('{n, plural, one {# earlier warning (case {cases}) is listed in Home.} other {# earlier warnings (cases {cases}) are listed in Home.}}', { n, cases: cases.map(c => `#${c}`).join(', ') })
+    : t('{n, plural, one {# earlier warning is listed in Home.} other {# earlier warnings are listed in Home.}}', { n }));
 export const WARN_ACK = msg('Got it');
 
 // ── Voice while timed out ──────────────────────────────────────────────────────────────────────
@@ -261,25 +265,26 @@ export function noticeRow(n: ModNotice, now: number): { title: string; sub: stri
     switch (n.kind) {
         case 'ban':
             return {
-                title: n.expiresAt === null ? `You’re banned from ${n.serverName}` : `You’re banned from ${n.serverName} until ${formatDayTime(n.expiresAt, now)}`,
+                title: n.expiresAt === null ? t('You’re banned from {server}', { server: n.serverName }) : t('You’re banned from {server} until {when}', { server: n.serverName, when: formatDayTime(n.expiresAt, now) }),
                 sub: join(reason ?? tDynamic(NO_REASON_GIVEN).replace(/\.$/, ''), caseLine),
             };
         case 'kick':
-            return { title: `You were removed from ${n.serverName}`, sub: n.reasonPublic ? join(reason, caseLine) : `${tDynamic(NO_REASON_GIVEN)} You can rejoin with a new invite.` };
+            return { title: t('You were removed from {server}', { server: n.serverName }), sub: n.reasonPublic ? join(reason, caseLine) : `${tDynamic(NO_REASON_GIVEN)} ${t('You can rejoin with a new invite.')}` };
         case 'warn':
-            return { title: `A warning in ${n.serverName}`, sub: join(reason, n.expiresAt === null ? null : `stops counting on ${formatDate(n.expiresAt)}`, caseLine) };
+            return { title: t('A warning in {server}', { server: n.serverName }), sub: join(reason, n.expiresAt === null ? null : t('stops counting on {date}', { date: formatDate(n.expiresAt) }), caseLine) };
         case 'timeout':
-            return { title: `You were in a timeout in ${n.serverName}`, sub: join(reason, n.expiresAt === null ? null : `until ${formatWhen(n.expiresAt, now)}`, caseLine) };
+            return { title: n.expiresAt !== null && n.expiresAt > now ? t('You’re in a timeout in {server}', { server: n.serverName }) : t('You were in a timeout in {server}', { server: n.serverName }), sub: join(reason, n.expiresAt === null ? null : t('until {when}', { when: formatWhen(n.expiresAt, now) }), caseLine) };
         case 'hold':
-            return { title: `You were on hold in ${n.serverName}`, sub: 'A moderator had a look. Nothing for you to do.' };
+            return { title: t('You were on hold in {server}', { server: n.serverName }), sub: t('A moderator had a look. Nothing for you to do.') };
         case 'unban':
-            return { title: `Your ban in ${n.serverName} has ended`, sub: 'You can rejoin with an invite.' };
+            return { title: t('Your ban in {server} has ended', { server: n.serverName }), sub: t('You can rejoin with an invite.') };
         case 'appeal_ok':
-            return { title: `${n.serverName} accepted your appeal`, sub: join('The action was lifted', caseLine) };
+            return { title: t('{server} accepted your appeal', { server: n.serverName }), sub: join(t('The action was lifted'), caseLine) };
         case 'appeal_no':
-            return { title: `${n.serverName} looked at your appeal again`, sub: join('They decided to keep it in place', caseLine) };
+            return { title: t('{server} looked at your appeal again', { server: n.serverName }), sub: join(t('They decided to keep it in place'), caseLine) };
     }
 }
+export const APPEAL_SEE_ANSWER = msg('See their answer');
 export const NOTICE_GOT_IT = msg('Got it');
 export const NOTICE_CLEAR_ALL = msg('Clear all');
 

@@ -2,7 +2,7 @@ import secureLocalStore from '../../utils/secureLocalStore';
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { useIsSpeaking, useConnectionState, useMaybeRoomContext } from '@livekit/components-react';
-import { isRemoteTrackTrusted } from '../../utils/remoteTrackTrust';
+import { isRemoteTrackTrusted, isRemoteMediaLabelledEncrypted } from '../../utils/remoteTrackTrust';
 import { Track, RemoteTrackPublication, VideoQuality, Participant, ParticipantEvent } from 'livekit-client';
 import { usePttUiState, selfMicShownMuted } from '../../utils/pushToTalk';
 import { shouldShowMuteBadge, type CallConnectionState } from '../../utils/muteBadge';
@@ -45,7 +45,9 @@ import { useCallPersonalization } from '../../utils/callPersonalizationStore';
 import { speakingShadow } from '../../utils/callPersonalizationStyle';
 import { shouldPlayShareAudio } from '../../utils/screenShareAudioWatch';
 import { useShareHoldFrame } from '../../hooks/useShareHold';
-import { ShareHoldPicture, ShareHoldNote } from './ShareHoldPlaceholder';
+import { useShareViewFrame } from '../../hooks/useShareViewFrame';
+import { ShareHoldPicture, ShareHoldNote, ShareIdleNote } from './ShareHoldPlaceholder';
+import { SHARE_IDLE_ATTR } from '../../utils/windowShareStarve';
 import { useCameraSwapHold } from '../../hooks/useCameraSwapHold';
 import { ShareFallbackNoteFor } from './ShareFallbackNote';
 import { t } from '../../i18n';
@@ -732,11 +734,24 @@ export const VideoTile = ({
         trackName: (() => { const sid = p.getTrackPublication(source)?.trackSid; return sid ? trackPlaceholder(sid, 'remote-video') : null; })(),
     });
     const captureCameraHold = camHold.capture;
+    // A remote share keeps its last picture across a change of VIEW (focus, fullscreen):
+    // the new tile's <video> starts black and a static screen sends nothing to fill it.
+    const viewHold = useShareViewFrame({
+        enabled: !isLocal && isScreenShare,
+        participant: p, source, videoRef,
+        liveTrack: p.getTrackPublication(source)?.track ?? null,
+    });
+    const stashViewFrame = viewHold.stash;
     // A remote SCREEN SHARE not labelled GCM (or failing to decrypt) in an E2EE
     // call is never shown: the label is the publisher's claim (utils/remoteTrackTrust.ts).
     const trustRoom = useMaybeRoomContext();
-    const shareUntrusted = !isLocal && isScreenShare
-        && !isRemoteTrackTrusted(trustRoom, p.identity, p.getTrackPublication(source));
+    // A remote CAMERA not labelled GCM is never shown either (owner 2026-12-12: no
+    // unencrypted media is ever accepted). Camera uses the label alone: a camera
+    // that merely fails to decrypt is dropped by the E2EE worker (a frozen tile),
+    // never displayed, so it needs no extra gate here.
+    const shareUntrusted = !isLocal && (isScreenShare
+        ? !isRemoteTrackTrusted(trustRoom, p.identity, p.getTrackPublication(source))
+        : !isRemoteMediaLabelledEncrypted(trustRoom, p.getTrackPublication(source)));
     React.useEffect(() => {
         const trackPub = p.getTrackPublication(source);
         const track = trackPub?.track;
@@ -752,6 +767,8 @@ export const VideoTile = ({
                 muted: !!cur?.isMuted || !!trackPub?.isMuted,
                 replacementKnown: !!cur && !cur.isMuted && !!cur.track && cur.track !== track,
             });
+            // Same track still live (a view change, not a stop): leave the picture for the next tile.
+            if (!cur?.isMuted && cur?.track === track) stashViewFrame(el, trackPub?.trackSid);
             track.detach(el);
         };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the live track publication is deliberately evaluated in the dependency list so the effect re-attaches when the track is (un)published or replaced
@@ -1026,7 +1043,16 @@ export const VideoTile = ({
     // takes the last frame and keeps it up, in the place and at the size the
     // picture had, until the new track paints.
     const hold = useShareHoldFrame({ identity: isScreenShare ? p.identity : undefined, videoRef, wrapperRef, liveTrack });
-    const heldFrame = hold.placeholder ? hold.frame : camHold.frame;
+    const heldFrame = hold.placeholder ? hold.frame : (viewHold.frame ?? camHold.frame);
+    // The sharer's window stopped sending pictures (windowShareStarve.ts): a flag on their participant.
+    const [shareIdle, setShareIdle] = React.useState(() => !!p.attributes?.[SHARE_IDLE_ATTR]);
+    React.useEffect(() => {
+        if (!isScreenShare) return;
+        const read = () => setShareIdle(!!p.attributes?.[SHARE_IDLE_ATTR]);
+        read();
+        p.on(ParticipantEvent.AttributesChanged, read);
+        return () => { p.off(ParticipantEvent.AttributesChanged, read); };
+    }, [p, isScreenShare]);
     // A hold starting or ending changes what the picture is without the <video>
     // telling anyone, so tell them: the zoom clip, the annotation layout and the
     // focused banner's fit all listen for this, and nothing else needs wiring.
@@ -1333,7 +1359,7 @@ export const VideoTile = ({
                 return (
                     <div className="absolute inset-0 z-[3] flex items-center justify-center pointer-events-none">
                         <div
-                            className={`relative rounded-full overflow-hidden transition-all ${
+                            className={`relative rounded-full overflow-hidden transition-[width,height] ${
                                 isFocusedView ? 'w-28 h-28 sm:w-32 sm:h-32' : 'w-14 h-14'
                             } ${
                                 showAvatarSpeaking
@@ -1416,7 +1442,7 @@ export const VideoTile = ({
                 // element rides inside the zoom/pan transform. See fitClipPath.
                 style={!usesZoomPan && fitClipPath ? { clipPath: fitClipPath } : undefined}
             />
-            {heldFrame && <ShareHoldPicture frame={heldFrame} clipPath={fitClipPath} subtle={!hold.placeholder} />}
+            {heldFrame && <ShareHoldPicture frame={heldFrame} clipPath={fitClipPath} subtle={!hold.placeholder} plain={!hold.placeholder && !!viewHold.frame} />}
             <AnnotationOverlay
                 videoRef={videoRef}
                 trackKey={annotKey}
@@ -1493,6 +1519,10 @@ export const VideoTile = ({
                     </div>
                 );
             })()}
+
+            {isScreenShare && !isLocal && !hold.placeholder && shareIdle && (
+                <ShareIdleNote />
+            )}
 
             {hold.placeholder && (
                 <ShareHoldNote belowAvatar={!heldFrame} avatarPx={isFocusedView ? 128 : 56} />

@@ -28,7 +28,12 @@ export function cameraShareCapPlan(i: {
     /** true = the camera's encoder is a CPU one; null = not known yet (never capped on a guess). */
     cameraSoftware: boolean | null;
     tier: CameraQualityTier;
+    /** A native (hardware-encoded, Next/Windows) share is live: its stand-in tracks need uplink headroom the camera must not eat (call test 2026-12-15). */
+    nativeShare?: boolean;
 }): CameraCapPlan | null {
+    // Call-level test 2026-12-15 (scripts/call-test): with a 1440p camera and a collapsed uplink estimate the camera fell to 3 fps and the share's
+    // full layer waited 4-6 s longer for the estimate to cover both. Held to 720p30 the camera stays at 20 fps and the share starts sooner.
+    if (i.nativeShare && i.shareLive && i.cameraLive && i.tier === 'auto') return { maxHeight: CAMERA_CAP_HEIGHT, maxFps: CAMERA_CAP_FPS };
     if (i.platform !== 'linux') return null;
     if (!i.shareLive || !i.cameraLive) return null;
     if (!i.shareSoftware || i.cameraSoftware !== true) return null;

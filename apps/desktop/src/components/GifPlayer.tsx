@@ -30,6 +30,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Play, Pause } from 'lucide-react';
 import { useGifPlayback } from '../hooks/useGifPlayback';
+import { useInViewport } from '../hooks/useInViewport';
 import { safeClmediaUrl } from '../utils/safeMediaUrl';
 import { safeBlobUrl, safeImageSrc } from '../utils/safeMediaUrl';
 import { t } from '../i18n';
@@ -84,12 +85,19 @@ export const GifPlayer: React.FC<GifPlayerProps> = ({
 
     // Video loop: the GIF rule plays / pauses it (a paused video keeps its frame).
     const videoRef = useRef<HTMLVideoElement>(null);
+    const wrapRef = useRef<HTMLDivElement>(null);
+    // A looping <video> started with play() keeps decoding while scrolled out of
+    // view (measured: 20 off-screen loops ~140% of a core in Chromium). Pause it
+    // until it is near the viewport again; it holds its frame, so nothing shifts.
+    // GIF <img>s need no gate: Chromium already stops advancing off-screen ones.
+    const inView = useInViewport(wrapRef);
+    const playVideo = shouldPlay && inView;
     useEffect(() => {
         const v = videoRef.current;
         if (!v || !safeVideo) return;
-        if (shouldPlay) void v.play().catch(() => { /* not ready yet; autoPlay / the next change retries */ });
+        if (playVideo) void v.play().catch(() => { /* not ready yet; autoPlay / the next change retries */ });
         else v.pause();
-    }, [shouldPlay, safeVideo, imgLoaded]);
+    }, [playVideo, safeVideo, imgLoaded]);
 
     const imgRef    = useRef<HTMLImageElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -135,6 +143,7 @@ export const GifPlayer: React.FC<GifPlayerProps> = ({
 
     return (
         <div
+            ref={wrapRef}
             style={{ position: 'relative', display: 'inline-block', ...wrapperStyle }}
             onClick={onClick}
             {...hoverProps}
@@ -146,7 +155,7 @@ export const GifPlayer: React.FC<GifPlayerProps> = ({
                     muted
                     loop
                     playsInline
-                    autoPlay={shouldPlay}
+                    autoPlay={playVideo}
                     preload="auto"
                     disablePictureInPicture
                     aria-label={alt || 'GIF'}

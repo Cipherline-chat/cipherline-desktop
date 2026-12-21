@@ -3,13 +3,12 @@ import { useToast } from '../../contexts/ToastContext';
 import { isLockdownActive, mergeLockdownEvent, setLockdownActive } from './lockdown/lockdownModStore';
 import { RULESET_EVENT, type RulesetEventDetail } from '../../utils/rules/rulesEvents';
 import {
-    RULES_SEND_REFUSED_EVENT, bindRulesSession, installRulesAxiosInterceptor, noteServerChannels, onRulesetChanged, openRulesRuntime, peekRuntime, requestPolicyKey,
+    RULES_SEND_REFUSED_EVENT, bindRulesSession, setRulesAccountCreatedAt, installRulesAxiosInterceptor, noteServerChannels, onRulesetChanged, openRulesRuntime, peekRuntime, requestPolicyKey,
 } from '../../utils/rules/rulesRegistry';
+import { onChannelKeyStored } from '../../utils/channelKeyEvents';
 import { startAutomodVerifier } from '../../utils/rules/automodVerifierHost';
 import { t } from '../../i18n';
-
-/** How often a rule set that is waiting for its custom lists (channel keys still syncing) tries again. */
-const LISTS_RETRY_MS = 15_000;
+import { listsRetryDelay } from '../../utils/rules/rulesRetry';
 
 /**
  * The always-mounted rules host, rendered once by Dashboard next to SafetyHost (moderation Phase 3b-1). No UI of its own beyond
@@ -17,7 +16,7 @@ const LISTS_RETRY_MS = 15_000;
  * runtime for the server you are looking at (cache first, then the network), refetches on `server:ruleset` (after the jitter the
  * registry adds), retries custom lists while keys sync, and tells you plainly when the server refused a send for a rules reason.
  */
-export function RulesHost({ token, userId, deviceId, serverId, channelIds, ownerOf }: {
+export function RulesHost({ token, userId, deviceId, serverId, channelIds, ownerOf, accountCreatedAt }: {
     token: string | null;
     userId: string | null;
     deviceId: string | null;
@@ -25,10 +24,14 @@ export function RulesHost({ token, userId, deviceId, serverId, channelIds, owner
     channelIds: readonly string[];
     /** Each server's owner (automod never punishes the owner). */
     ownerOf?: (serverId: string) => string | null;
+    /** This account's creation time (ISO), for rules that look at account age. */
+    accountCreatedAt?: string | null;
 }) {
     const toast = useToast();
     const ownerRef = useRef(ownerOf);
     useEffect(() => { ownerRef.current = ownerOf; });
+
+    useEffect(() => { setRulesAccountCreatedAt(accountCreatedAt); }, [accountCreatedAt]);
 
     useEffect(() => {
         installRulesAxiosInterceptor();
@@ -48,12 +51,51 @@ export function RulesHost({ token, userId, deviceId, serverId, channelIds, owner
 
     useEffect(() => {
         if (!serverId || !token || !userId || !deviceId) return;
-        void openRulesRuntime(serverId);
-        const retry = setInterval(() => {
+        let stopped = false;
+        let offKey: (() => void) | null = null;
+        let attempt = 0;
+        let timer: ReturnType<typeof setTimeout> | null = null;
+        let unsub: (() => void) | null = null;
+        let watched: unknown = null;
+        // The runtime tells us when lists become pending, so an idle server costs no timer wakeups
+        // (this was a 1 s poll for as long as the window lived).
+        const attach = () => {
             const rt = peekRuntime(serverId);
-            if (rt?.getState().listsPending) void requestPolicyKey(serverId).then(() => rt.retryLists()).catch(() => undefined);
-        }, LISTS_RETRY_MS);
-        return () => clearInterval(retry);
+            if (!rt || rt === watched) return;
+            unsub?.();
+            watched = rt;
+            unsub = rt.subscribe(() => {
+                if (stopped || !rt.getState().listsPending) return;
+                if (timer) clearTimeout(timer);
+                timer = setTimeout(tick, 0);
+            });
+        };
+        const tick = () => {
+            if (stopped) return;
+            attach();
+            const rt = peekRuntime(serverId);
+            if (rt?.getState().listsPending) {
+                const next = listsRetryDelay(++attempt);
+                void requestPolicyKey(serverId).then(() => rt.retryLists()).catch(() => undefined).finally(() => { if (!stopped) timer = setTimeout(tick, next); });
+            } else {
+                attempt = 0;
+                // Slow safety poll only for a runtime that did not exist yet; pending lists wake us via subscribe.
+                timer = setTimeout(tick, 15_000);
+            }
+        };
+        // Rules come first: fetch the set, and when it says its lists wait for the policy channel's key, ask for the key and retry at once.
+        void openRulesRuntime(serverId).then(async (rt) => {
+            if (stopped || !rt) return;
+            // The key landing is the real trigger: retry the lists the instant the policy channel's key is stored (the backoff timer is the fallback).
+            offKey = onChannelKeyStored((cid) => {
+                if (cid !== rt.getPolicyChannelId() || !rt.getState().listsPending) return;
+                void rt.retryLists().catch(() => undefined);
+            });
+            await rt.refresh();
+            if (!stopped && rt.getState().listsPending) { if (timer) clearTimeout(timer); timer = setTimeout(tick, 0); }
+        });
+        timer = setTimeout(tick, 500);
+        return () => { stopped = true; if (timer) clearTimeout(timer); unsub?.(); offKey?.(); };
     }, [serverId, token, userId, deviceId]);
 
     useEffect(() => {

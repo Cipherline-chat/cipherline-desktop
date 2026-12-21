@@ -58,3 +58,20 @@ export function oldestFirst<T extends { created_at: string }>(rows: readonly T[]
         .sort((a, b) => (a.ms === b.ms ? a.i - b.i : a.ms < b.ms ? -1 : 1))
         .map(x => x.r);
 }
+
+/**
+ * Pair the results of one batched decrypt call with the rows that were sent.
+ *
+ * The host returns results BY POSITION. Pair them by position and key them on
+ * the row OBJECT, never on the message id: the id is server-supplied, and a
+ * server that serves two rows with the same id (different senders, different
+ * genuine ciphertexts) would otherwise make the later result win for both,
+ * showing one member's plaintext under another member's name.
+ *
+ * Returns undefined when the result list does not line up with the rows (the
+ * caller then decrypts each row by itself).
+ */
+export function pairBatchResults<R extends object, V>(sent: readonly R[], results: unknown): Map<R, V> | undefined {
+    if (!Array.isArray(results) || results.length !== sent.length) return undefined;
+    return new Map(sent.map((row, j) => [row, results[j] as V]));
+}

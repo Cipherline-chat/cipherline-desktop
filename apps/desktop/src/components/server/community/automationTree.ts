@@ -5,7 +5,7 @@
  * Words live in automationBuilderModel.ts; this file has none but the limit reasons. Pure (no React, no I/O): automationTree.test.ts.
  */
 import {
-    AUTOMATION_V2_LIMITS, SERVER_TRIGGER_KINDS, asV2, conditionLeaves, flattenActions, isIfStep, narrowTriggers, triggerHasMember,
+    AUTOMATION_V2_LIMITS, SERVER_TRIGGER_KINDS, asV2, conditionLeaves, flattenActions, isAppTriggerKind, isIfStep, narrowTriggers, triggerHasMember,
     type AnyAutomationDoc, type AutomationAction, type AutomationCategory, type AutomationConditionLeaf, type AutomationDocV2, type AutomationIfStep,
     type AutomationStep, type AutomationTrigger, type ConditionNode, type ServerTriggerKind,
 } from '@cipherline/shared';
@@ -241,7 +241,7 @@ export function liveMap(doc: AutomationDocV2): Map<string, KindSet> {
 }
 
 /** What a set of live triggers allows: member steps need every one to carry a member, a channel condition needs voice or call, a voice-linked role needs "joins voice". */
-export interface LiveInfo { live: KindSet; allMember: boolean; someMember: boolean; allVoiceCall: boolean; someVoiceCall: boolean; allVoiceJoined: boolean; someVoiceJoined: boolean }
+export interface LiveInfo { live: KindSet; allMember: boolean; someMember: boolean; allVoiceCall: boolean; someVoiceCall: boolean; allVoiceJoined: boolean; someVoiceJoined: boolean; allApp: boolean; someApp: boolean }
 export function liveInfo(live: KindSet): LiveInfo {
     const ks = [...live];
     const vc = (k: string) => k === 'voice_joined' || k === 'call_started';
@@ -249,6 +249,7 @@ export function liveInfo(live: KindSet): LiveInfo {
         live, allMember: ks.length > 0 && ks.every(triggerHasMember), someMember: ks.some(triggerHasMember),
         allVoiceCall: ks.length > 0 && ks.every(vc), someVoiceCall: ks.some(vc),
         allVoiceJoined: ks.length > 0 && ks.every(k => k === 'voice_joined'), someVoiceJoined: ks.some(k => k === 'voice_joined'),
+        allApp: ks.length > 0 && ks.every(isAppTriggerKind), someApp: ks.some(isAppTriggerKind),
     };
 }
 

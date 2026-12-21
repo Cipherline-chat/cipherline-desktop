@@ -60,6 +60,9 @@ export const KV_RULES: KvRule[] = [
     { pattern: 'cipherline_channel_notif_prefs_{uid}',  match: 'exact',  include: true,  why: 'Per-channel notification overrides' },
     { pattern: 'cipherline_mutes_{uid}',                match: 'exact',  include: true,  why: 'Mutes of channels, categories, servers, DMs and group chats (utils/muteSync.ts, v2: stamped entries + tombstones; also synced live through the `mutes` slot); lapsed entries become tombstones on read' },
     { pattern: 'cipherline_home_pins_{uid}',            match: 'exact',  include: true,  why: 'Home-screen pins' },
+    { pattern: 'cipherline_miniapps_prefs_{uid}',       match: 'exact',  include: true,  why: 'In-chat apps: each app\'s own small preferences for this member (≤ 16 KB per app, set by the app, kept on this device)' },
+    { pattern: 'cipherline_mapp_redacted_',             match: 'prefix', include: true,  why: 'In-chat apps: which erased topic posts this member\'s device has seen (ids only), so a server cannot show one again. A restore keeps it' },
+    { pattern: 'cipherline_miniapps_ui_{uid}',          match: 'exact',  include: true,  why: 'In-chat apps: the layout each app was last used in, and first-use consents (no usage, no app content)' },
     { pattern: 'cipherline_voice_note_speed_{uid}',     match: 'exact',  include: true,  why: 'Voice-note playback speed (1x / 1.5x / 2x), a preference (utils/voiceNote/playback.ts)' },
     // Messages builder (Automations -> Messages): the author's own saved card drafts and the source card of each message/series THEY scheduled. Both are
     // the author's plain words, so they go only into the ENCRYPTED backup. The scheduled-source copy is what lets a restored device top a repeating
@@ -114,6 +117,7 @@ export const KV_RULES: KvRule[] = [
     { pattern: 'cipherline_privacy_settings',           match: 'exact',  include: true,  why: 'Privacy toggles (incl. Generate link previews and Show embeds: portable privacy preferences)' },
     { pattern: 'cipherline_screenlock_settings',        match: 'exact',  include: true,  why: 'Screen-lock PIN verifier (user-set)' },
     { pattern: 'cipherline_gif_settings',               match: 'exact',  include: true,  why: 'GIF picker prefs incl. the KLIPY opt-in (a preference, not media)' },
+    { pattern: 'cipherline_gif_folders_{uid}',          match: 'exact',  include: true,  why: 'Folders for saved GIFs (names + tombstones); which GIF is in which folder rides on vault.gifFavorites (entry.folderId)' },
     { pattern: 'cipherline_explicit_blur_settings',    match: 'exact',  include: true,  why: 'Explicit images: mode, profile-image toggle, sensitivity, blur or block (a preference; the on-device filter never stores or reports any verdict)' },
     { pattern: 'cipherline_explicit_blur_unavailable_notice', match: 'exact',  include: false, why: 'Device-local flag: the one-time blur-not-working notice was shown. Per-device by nature, never travels' },
     // Included, unlike the F2 trust state above (safety-number pins, identity
@@ -136,7 +140,6 @@ export const KV_RULES: KvRule[] = [
     { pattern: 'cipherline_custom_themes_{uid}',        match: 'exact',  include: true,  why: 'Custom themes: the library of named custom themes (colours only, data not CSS; re-validated on read)' },
     { pattern: 'cipherline_custom_themes_meta_{uid}',   match: 'exact',  include: true,  why: 'Custom themes sync stamps (per-theme created/at + delete tombstones) so a restore keeps delete history; re-stamped on restore' },
     { pattern: 'cipherline_active_theme_{uid}',         match: 'exact',  include: true,  why: 'Which theme this device had applied when the backup was made (builtin id, or custom id + a validated snapshot) so a restore re-applies it ON THAT DEVICE ONLY; a device-choice mirror, never part of the `themes` sync slot (re-validated on read)' },
-    { pattern: 'cipherline_seasonal_effects',           match: 'exact',  include: true,  why: 'Appearance' },
     { pattern: 'cipherline_msg_text_px',                match: 'exact',  include: true,  why: 'Accessibility: message text size (validated step on read)' },
     { pattern: 'cipherline_a11y_density', match: 'exact',  include: true,  why: 'Accessibility: message spacing (Cozy / Compact) (validated on read; portable)' },
     { pattern: 'cipherline_a11y_group_gap', match: 'exact',  include: true,  why: 'Accessibility: space between message groups (0-24 px) (validated on read; portable)' },
@@ -149,11 +152,14 @@ export const KV_RULES: KvRule[] = [
     { pattern: 'cipherline_a11y_toast', match: 'exact',  include: true,  why: 'Accessibility: pop-up duration (validated on read; portable)' },
     { pattern: 'cipherline_left_sidebar_ratio',         match: 'exact',  include: true,  why: 'Layout' },
     { pattern: 'cipherline_right_sidebar_ratio',        match: 'exact',  include: true,  why: 'Layout' },
+    { pattern: 'cipherline_right_panel_mode',           match: 'exact',  include: true,  why: 'Layout: server right panel full / strip / hidden (validated on read)' },
     { pattern: 'cipherline_call_banner_ratio',          match: 'exact',  include: true,  why: 'Layout' },
     { pattern: 'cipherline_speaker_device_id',          match: 'exact',  include: true,  why: 'Output device (best-effort on another machine)' },
     { pattern: 'cipherline_master_speaker_volume',      match: 'exact',  include: true,  why: 'Master volume' },
     { pattern: 'cipherline_vol_',                       match: 'prefix', include: true,  why: 'Per-participant volumes' },
     { pattern: 'cipherline_ns_enabled_',                match: 'prefix', include: true,  why: 'Per-participant noise suppression' },
+    { pattern: 'cipherline_soundboard_volume',          match: 'exact',  include: true,  why: 'How loud other people\'s soundboard sounds play for me (apps P8)' },
+    { pattern: 'cipherline_bot_voice_muted_',           match: 'prefix', include: true,  why: 'Voice bots I muted for myself' },
 
     // ── Excluded: retention is PER DEVICE (owner decision, 2026-09) ───────
     // "Your storage settings are set per device … this doesn't get synced
@@ -191,6 +197,7 @@ export const KV_RULES: KvRule[] = [
     { pattern: 'cipherline_embed_prefs',                  match: 'exact',  include: false, why: 'Appearance → Compact embeds (utils/embedPrefs.ts): how dense link previews are on THIS screen; per device by the owner\'s choice, never travels' },
     { pattern: 'cipherline_screenshare_codec',          match: 'exact',  include: false, why: 'Screen-share encoder override — about this device’s GPU, never travels' },
     { pattern: 'cipherline_entrance_prefs_{uid}',   match: 'exact',  include: true,  why: 'Listener settings for other people\'s call entrance sounds: the global switch + the people you muted (utils/entrancePrefs.ts). Personal preference, nothing sent anywhere' },
+    { pattern: 'cipherline_miniapps_yt_consent_{uid}',  match: 'exact',  include: true,  why: 'Watch Party: the servers where this member said yes to loading YouTube (miniapps/media/youtubeConsent.ts). Only a yes is stored; the member\'s own choice, so a restore keeps it' },
     { pattern: 'cipherline_egg_progress_{uid}',        match: 'exact',  include: true,  why: 'Easter eggs FOUND (distinct ids, utils/eggProgress.ts) for the Egg hunter badge: account progress, so a restore on a new machine keeps it (the server also holds it; the union can only grow)' },
     { pattern: 'cipherline_calls_connected_{uid}',  match: 'exact',  include: true,  why: 'Count of calls that connected (an integer; utils/milestones.ts) — account progress toward the 100th-call moment, so a restore on a new machine neither resets it nor replays the 100th. Never who, when or how long' },
     { pattern: 'cipherline_egg_seen',                  match: 'exact',  include: false, why: 'Easter-egg ledger (which fired, how often, when — utils/easterEggs.ts): device-local rate-limit bookkeeping, a restore onto a new machine may happily re-tease you' },
@@ -227,6 +234,7 @@ export const KV_RULES: KvRule[] = [
     { pattern: 'cipherline_e2ee_idr_pps_retry',     match: 'exact',  include: false, why: 'Runtime kill switch for the call E2EE worker\u2019s H.264 keyframe pps-id retry (utils/e2eeIdrPpsRetry.ts) — a device-local testing/safety switch, never travels' },
     { pattern: 'cipherline_share_low_layer',            match: 'exact',  include: false, why: 'Screen share lighter copy for viewers — about this device’s encoder, never travels' },
     { pattern: 'cipherline_native_share_hw',            match: 'exact',  include: false, why: 'Hardware screen share (Linux) switch — about this device’s GPU/desktop, never travels' },
+    { pattern: 'cipherline_native_share_next',          match: 'exact',  include: false, why: 'Hardware screen share (Cipherline Next, Windows) switch — about this device’s GPU, never travels' },
     { pattern: 'cipherline_nvidia_vaapi_prompt_shown', match: 'exact',  include: false, why: 'One-time NVIDIA video-driver card dismissed — about THIS machine\u2019s GPU/packages, never travels' },
     { pattern: 'cipherline_video_encode_driver_prompt_shown', match: 'exact',  include: false, why: 'One-time Intel/AMD video-encoder-driver card dismissed \u2014 about THIS machine\u2019s GPU/packages, never travels' },
     { pattern: 'cipherline_native_share_token',         match: 'exact',  include: false, why: 'Screen-capture portal grant (restore token) — a permission on THIS desktop session, must never be restored elsewhere' },
@@ -247,6 +255,7 @@ export const KV_RULES: KvRule[] = [
     // "Not now" on the one-month birthday claim (utils/monthOne.ts): one day, this device only.
     { pattern: 'cipherline_month_one_dismissed',        match: 'exact',  include: false, why: 'A one-day "Not now" on this device; the claim itself is server-side' },
     { pattern: 'cipherline_whats_new_seen',             match: 'exact',  include: false, why: 'Last app version whose What’s new was shown — describes this install, never travels' },
+    { pattern: 'cipherline_next_welcome_seen',          match: 'exact',  include: false, why: 'The Cipherline Next welcome was shown on this install — describes this install, never travels' },
     // Crash / issue reporter (utils/diagnostics/autoSend.ts). Per account (the
     // report is linked to the account that sends it) but EXCLUDED: consent to
     // upload crash reports automatically is given on each device and must
@@ -330,6 +339,7 @@ export const KV_RULES: KvRule[] = [
     // setup with backups and device data transfer"). It is only ids + names: a
     // personal sticker's image comes back through the emoji index / `emoji:<id>`
     // records above, a server sticker's is fetched from its server as usual.
+    { pattern: 'cipherline_hidden_emoji_servers_{uid}', match: 'exact',  include: true,  why: 'Emoji picker: servers whose emojis are hidden from "Other servers" (utils/otherServerEmojis/hidden.ts); ids only' },
     { pattern: 'cipherline_recent_stickers_{uid}',      match: 'exact',  include: true,  why: 'Sticker picker "Recent" row (utils/stickers/recent.ts): ids + names only, restored with My stickers' },
     // Custom entrance sound: this record holds the per-file AES key of the
     // sealed `esound-<id>.enc` + an LWW stamp. The SOUND travels as
@@ -355,6 +365,8 @@ export const KV_RULES: KvRule[] = [
     { pattern: 'cipherline_channel_mentions_',          match: 'prefix', include: false, why: 'Counter' },
     { pattern: 'cipherline_servers_{uid}',              match: 'exact',  include: false, why: 'Server-list cache' },
     { pattern: 'cipherline_conv_cache_{uid}',           match: 'exact',  include: false, why: 'Conversation-list cache for a fast cold start (utils/bootListCache.ts); rebuilt from the server' },
+    { pattern: 'cipherline_self_cache_{uid}',           match: 'exact',  include: false, why: 'Own name + picture from the last /auth/me for an instant greeting (utils/bootListCache.ts); rebuilt from the server' },
+    { pattern: 'cipherline_home_snapshot_{uid}',        match: 'exact',  include: false, why: 'Copy of Home as last shown, painted over the next launch (utils/homeSnapshot.ts); a per-device picture, rebuilt as Home is used' },
     { pattern: 'cipherline_friends_cache_{uid}',        match: 'exact',  include: false, why: 'Friends-list cache for a fast cold start (utils/bootListCache.ts); rebuilt from the server' },
     { pattern: 'cipherline_game_art_v1',                match: 'exact',  include: false, why: 'Per-device cache of game pictures (own executable icons read from THIS computer + store pictures): derived, device-specific, rebuilt the next time the game is seen (utils/gameArt.ts)' },
     { pattern: 'cipherline_srv_channels_{uid}',         match: 'prefix', include: false, why: 'Channel-list cache (channels, categories incl. sub-categories, dividers)' },
@@ -382,6 +394,7 @@ export const KV_RULES: KvRule[] = [
     { pattern: 'cipherline_last_dm_{uid}',              match: 'exact',  include: false, why: 'Navigation state' },
     { pattern: 'cipherline_last_group_{uid}',           match: 'exact',  include: false, why: 'Navigation state' },
     { pattern: 'cipherline_last_channel_{uid}',         match: 'exact',  include: false, why: 'Navigation state' },
+    { pattern: 'cipherline_last_server_{uid}',          match: 'exact',  include: false, why: 'Navigation state' },
     { pattern: 'cipherline_drive_last_backup_{uid}',    match: 'exact',  include: false, why: 'Backup bookkeeping' },
     { pattern: 'cipherline_backup_last_ts_{uid}',       match: 'exact',  include: false, why: 'Backup bookkeeping' },
     { pattern: 'cipherline_backup_fp_{uid}',            match: 'exact',  include: false, why: 'Backup bookkeeping (per-destination)' },
@@ -460,6 +473,8 @@ export const KV_RULES: KvRule[] = [
     // announcements.ts) restoring it could evict recent, still-relevant
     // dismissals in favor of stale ones.
     { pattern: 'cipherline_announcement_dismissed_{uid}', match: 'exact', include: false, why: 'Announcement-banner dismissal state (ephemeral per-device UI state)' },
+    { pattern: 'cipherline_popup_closed_{uid}', match: 'exact', include: false, why: 'Announcement pop-ups closed on this device (the server keeps the per-account flag)' },
+    { pattern: 'cipherline_popup_app_ms_{uid}', match: 'exact', include: false, why: 'App-open time counted for the new-account pop-up delay (per-device)' },
     // Server storage-grace notice dismissals (components/server/ServerStorageBanner.tsx),
     // keyed by the API's notice_id. Same class as the announcement list above:
     // only the after-the-fact notices (trimmed / all set) are dismissible, the
@@ -496,6 +511,9 @@ export const KV_RULES: KvRule[] = [
     { pattern: 'cl_rules_cache_v1_',                    match: 'prefix', include: false, why: 'Cache of a server’s signed rule set + decrypted custom lists; re-fetched and re-verified from the server, never restored' },
     // Appeal reply keys (utils/modAppeals/appealFlow.ts): a 32-byte key per appeal that only lets THIS device read the moderators' answer. Secret
     // key material with a 30-day life: excluded (a restore that lost it only loses the sealed reply, never the appeal itself).
+    // Bot DMs (utils/apps/appDms.ts): the opened text of DMs with bots, one record per DM. Excluded: the server keeps the sealed copies
+    // for 30 days and bots are a new surface; carrying a bot conversation into a backup file is a decision for later, not a default.
+    { pattern: 'cipherline_appdm_{uid}_',               match: 'prefix', include: false, why: 'Opened bot DM messages (local only, 30-day server copies)' },
     { pattern: 'cl_appeal_rk_v1_',                      match: 'prefix', include: false, why: 'Per-appeal reply key (key material, short-lived); never backed up' },
     // Mod mode "Watch this wave" (components/modmode/raidWatch.ts): accounts a moderator flagged from a join wave, kept 30 days on
     // THIS device. Excluded: a moderator's local suspicion list about other people is not account data and must not travel in a file.
@@ -508,6 +526,7 @@ export const KV_RULES: KvRule[] = [
     { pattern: 'cl_join_denied_seen_v1',                match: 'exact',  include: false, why: 'Turned-down join requests already read (ids only, one-day notice, device-local)' },
     { pattern: 'cl_mi_read_v1_',                        match: 'prefix', include: false, why: 'Mod inbox read / unread marks (device-local triage state about open moderation items, pruned as they close)' },
     { pattern: 'sent_avatar_',                         match: 'prefix', include: false, why: 'Legacy marker' },
+    { pattern: 'cipherline_webhook_urls_{uid}',        match: 'exact',  include: false, why: 'Webhook URLs this device made (each holds a webhook token, and a Sealed one its signing seed): credentials, device-local; another device uses "New URL" (components/server/webhooks)' },
     { pattern: 'kv_verify_',                            match: 'prefix', include: false, why: 'Legacy v1 verification keys (v2 above is included)' },
     { pattern: 'cipherline_rcv_jwk_',                   match: 'prefix', include: false, why: 'Dead key' },
 ];
@@ -522,10 +541,15 @@ export const APP_PREF_KEYS = [
  *  so the source-scan test can prove every `secureStore.set(` is classified. */
 export const SECURE_STORE_EXCLUDED = [
     '__canary__', 'identity_priv', 'identity_pub', 'registration_id', 'signed_prekey_', 'otp_',
+    // Apps inbox (electron/miniapps/inbox.ts): form private keys, per-answer keys and reader-list pins. Device-only
+    // by design (contract §16.4): a reader's other device is let in on a host sheet, never through a backup.
+    'miniapp_inbox_',
     'needs_bundle_reupload', '__eph_replay__', 'channel_keys:', 'protected_epochs:', 'avatar_key:',
     'backup_derived_keys', 'drive_backup_password', 'oauth:google:', 'loginItemDefaultApplied',
     // The removed local AI bridge's saved switch (deleted at startup, electron/main.ts); never restored from a backup.
     'mcp_assistant',
+    // The Windows-to-Next move cohort's remembered answer (electron/main.ts): per machine, never restored from a backup.
+    'nextMoveCohort',
     // Excluded on purpose, and it is a security exclusion rather than a size
     // one. Restoring it would let a backup file silently move a machine onto
     // the staging update channel — autoDownload and autoInstallOnAppQuit are

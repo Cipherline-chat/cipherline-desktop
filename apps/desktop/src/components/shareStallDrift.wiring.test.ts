@@ -48,8 +48,8 @@ describe('a fallback that must change the encoder republishes FRESH (never the r
     it('every fallback passes { fresh: true }: none of them changes the user\'s resolution or frame rate by itself', () => {
         // (`screenShare`: not a fallback the app takes by itself - the user clicked "Share the whole screen
         //  instead" after Windows refused a window, windowShareFallback.ts; a new share of a new source)
-        const calls = [...SC.matchAll(/republishShareRef\.current\?\.\(([^;]*)\);/g)].map(m => m[1]).filter(c => c !== 'screenShare');
-        expect(calls.length).toBe(5);
+        const calls = [...SC.matchAll(/republishShareRef\.current\?\.\(([^;]*)\);/g)].map(m => m[1]).filter(c => c !== 'screenShare' && !c.includes('sourceId: screenId'));   // `screenId`: the user clicked the window-starve notice's "Share the screen" action (windowShareStarve.ts)
+        expect(calls.length).toBe(6);   // 6: + the capture-ended auto restart (tryAutoRestartShare), same encoder rule: fresh
         // The software guard's clamp / step-down used to be the two non-fresh ones (a lower frame rate or a smaller
         // picture, republished by itself). They are gone: a slow CPU encoder is the overload SUGGESTION's business.
         expect(calls.filter(c => !c.includes('{ fresh: true }'))).toEqual([]);
@@ -59,7 +59,7 @@ describe('a fallback that must change the encoder republishes FRESH (never the r
 
 describe('codec drift: the sender silently switched codec, viewers get nothing', () => {
     it('a drift watch runs for every share publication and republishes with the failed codec marked', () => {
-        const body = block('const watch = new ShareCodecDriftWatch({', 3500);
+        const body = block('const watch = new ShareCodecDriftWatch({', 6000);
         expect(body).toContain("logCallEvent('share_codec_drift'");
         expect(body).toContain("if (published === 'h265') markHevcFailed();");
         expect(body).toContain('else if (high) markH264HighFailed();');

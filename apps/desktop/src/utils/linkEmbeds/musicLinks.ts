@@ -20,7 +20,7 @@
  * that service inside the player may get more; the app never shares a session with the frame).
  */
 
-export type MusicProvider = 'spotify' | 'soundcloud' | 'applemusic' | 'bandcamp' | 'deezer' | 'tidal';
+export type MusicProvider = 'spotify' | 'soundcloud' | 'applemusic' | 'bandcamp' | 'deezer' | 'tidal' | 'youtubemusic';
 
 /** What the link points at, as the provider names it. */
 export type MusicKind = 'track' | 'album' | 'playlist' | 'artist' | 'episode' | 'show' | 'profile';
@@ -36,6 +36,7 @@ export interface MusicRef {
      *   bandcamp    `<artist>.bandcamp.com/<track|album>/<slug>` (the page; id resolved on play)
      *   deezer      digits
      *   tidal       digits, or a playlist uuid
+     *   youtubemusic the 11-char video id (music.youtube.com/watch?v=…; 2026-12-12)
      */
     id: string;
 }
@@ -48,6 +49,8 @@ export const MUSIC_FRAME_ORIGINS: Record<MusicProvider, readonly string[]> = {
     bandcamp: ['https://bandcamp.com'],
     deezer: ['https://widget.deezer.com'],
     tidal: ['https://embed.tidal.com'],
+    // YouTube's own player, as for every YouTube link (utils/youtubeLink.ts youTubeEmbedSrc).
+    youtubemusic: ['https://www.youtube-nocookie.com'],
 };
 
 export const MUSIC_SITE: Record<MusicProvider, { site: string; host: string; color: string }> = {
@@ -57,6 +60,7 @@ export const MUSIC_SITE: Record<MusicProvider, { site: string; host: string; col
     bandcamp: { site: 'Bandcamp', host: 'bandcamp.com', color: '#1da0c3' },
     deezer: { site: 'Deezer', host: 'deezer.com', color: '#a238ff' },
     tidal: { site: 'TIDAL', host: 'tidal.com', color: '#33ffee' },
+    youtubemusic: { site: 'YouTube Music', host: 'music.youtube.com', color: '#ff0033' },
 };
 
 function parseHttps(raw: unknown): URL | null {
@@ -177,11 +181,20 @@ function tidalRef(u: URL): MusicRef | null {
     return null;
 }
 
+const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+
+/** music.youtube.com/watch?v=<id> (2026-12-12: a music card, not the video player). */
+function youTubeMusicRef(u: URL): MusicRef | null {
+    if (u.hostname.toLowerCase() !== 'music.youtube.com' || u.pathname !== '/watch') return null;
+    const v = u.searchParams.get('v');
+    return v && YT_ID_RE.test(v) ? { provider: 'youtubemusic', kind: 'track', id: v } : null;
+}
+
 /** A music link the app can play, or null. Short share links (spotify.link, on.soundcloud.com…) are not: their target is unknown without a request. */
 export function musicRefOf(raw: unknown): MusicRef | null {
     const u = parseHttps(raw);
     if (!u) return null;
-    return spotifyRef(u) ?? soundCloudRef(u) ?? appleRef(u) ?? bandcampRef(u) ?? deezerRef(u) ?? tidalRef(u);
+    return spotifyRef(u) ?? soundCloudRef(u) ?? appleRef(u) ?? bandcampRef(u) ?? deezerRef(u) ?? tidalRef(u) ?? youTubeMusicRef(u);
 }
 
 /** Bandcamp's numeric id for the page's album / track, as main reads it on play. */
@@ -203,6 +216,8 @@ export function musicFrameHeight(ref: MusicRef): number {
         case 'bandcamp': return 120;
         case 'deezer': return single ? 152 : 300;
         case 'tidal': return single ? 120 : 400;
+        // YouTube's minimum player (its rules: at least 200 × 200, visible), in the card's cover square.
+        case 'youtubemusic': return 200;
     }
 }
 
@@ -215,7 +230,7 @@ const enc = encodeURIComponent;
  */
 export function musicFrameSrc(
     ref: MusicRef,
-    opts: { scheme?: 'dark' | 'light'; bandcamp?: BandcampPlayerId | null; accent?: string | null } = {},
+    opts: { scheme?: 'dark' | 'light'; bandcamp?: BandcampPlayerId | null; accent?: string | null; origin?: string } = {},
 ): string | null {
     const dark = opts.scheme !== 'light';
     let src: string;
@@ -262,6 +277,12 @@ export function musicFrameSrc(
             src = `https://embed.tidal.com/${plural}/${ref.id}`;
             break;
         }
+        case 'youtubemusic': {
+            if (!YT_ID_RE.test(ref.id) || !opts.origin) return null;
+            const q = new URLSearchParams({ autoplay: '1', origin: opts.origin, rel: '0', playsinline: '1' });
+            src = `https://www.youtube-nocookie.com/embed/${ref.id}?${q}`;
+            break;
+        }
         default:
             return null;
     }
@@ -281,7 +302,7 @@ function decodeSafe(s: string): string {
 export function musicNoun(ref: MusicRef): string {
     const site = MUSIC_SITE[ref.provider].site;
     const word: Record<MusicKind, string> = {
-        track: ref.provider === 'applemusic' || ref.provider === 'deezer' ? 'song' : 'track',
+        track: ref.provider === 'applemusic' || ref.provider === 'deezer' || ref.provider === 'youtubemusic' ? 'song' : 'track',
         album: 'album', playlist: 'playlist', artist: 'artist', episode: 'episode', show: 'podcast', profile: 'profile',
     };
     return `${site} ${word[ref.kind]}`;
@@ -353,6 +374,10 @@ export function musicCardText(ref: MusicRef, title: string | undefined, descript
         if (m) { t = m[1]; d = d ? `${m[2]} · ${d}` : m[2]; }
     }
     if (ref.provider === 'deezer' && d) d = d.replace(/ - /g, ' · ');
+    if (ref.provider === 'youtubemusic' && d) {
+        // The sender's `author` is the channel: "Rick Astley - Topic", "RickAstleyVEVO".
+        d = d.replace(/\s+-\s+Topic$/, '').replace(/VEVO$/, '').trim() || undefined;
+    }
     if (ref.provider === 'tidal') {
         if (d && /^Listen to .+ on TIDAL$/.test(d)) d = undefined;
         const m = t ? /^(.+?) - (.+)$/.exec(t) : null;
@@ -371,7 +396,7 @@ export function musicCardText(ref: MusicRef, title: string | undefined, descript
  *   - SoundCloud's widget answers only what it is asked (its documented Widget API): on `ready` we subscribe
  *     to play / pause / finish / playProgress and ask for the duration (`soundcloudSubscribe`).
  */
-export interface PlayerState { playing?: boolean; pos?: number; dur?: number; ready?: boolean }
+export interface PlayerState { playing?: boolean; pos?: number; dur?: number; ready?: boolean; /** SoundCloud set: the track playing (0-based). */ index?: number }
 
 const secs = (ms: unknown): number | undefined =>
     typeof ms === 'number' && Number.isFinite(ms) && ms >= 0 && ms < 24 * 3600 * 1000 ? ms / 1000 : undefined;
@@ -396,8 +421,12 @@ export function readPlayerMessage(provider: MusicRef['provider'], data: unknown)
             case 'ready': return { ready: true };
             case 'play': return { playing: true };
             case 'pause': case 'finish': return { playing: false };
-            case 'playProgress': return { playing: true, pos: secs(v.currentPosition) };
+            // Position only: SoundCloud also sends this after a seek while paused (measured 2026-12-12), so it
+            // must not flip the button to Pause. play / pause / finish and isPaused carry the state.
+            case 'playProgress': return { pos: secs(v.currentPosition) };
+            case 'isPaused': return typeof o.value === 'boolean' ? { playing: !o.value } : null;
             case 'getDuration': return { dur: secs(o.value) };
+            case 'getCurrentSoundIndex': return typeof o.value === 'number' && Number.isInteger(o.value) && o.value >= 0 && o.value < 10000 ? { index: o.value } : null;
             default: return null;
         }
     }
@@ -408,7 +437,20 @@ export function readPlayerMessage(provider: MusicRef['provider'], data: unknown)
 export const SOUNDCLOUD_SUBSCRIBE: readonly string[] = [
     ...['play', 'pause', 'finish', 'playProgress'].map((value) => JSON.stringify({ method: 'addEventListener', value })),
     JSON.stringify({ method: 'getDuration' }),
+    JSON.stringify({ method: 'isPaused' }), // in case it started before we listened
 ];
+
+/**
+ * Our own controls for SoundCloud's player (2026-12-12): its documented Widget API commands, sent only to
+ * our frame on w.soundcloud.com. SoundCloud's API guidance allows a custom player when the sound is
+ * credited to its uploader with a link back and SoundCloud's mark (MusicEmbed's credit line).
+ */
+export type SoundCloudCommand = { method: 'play' | 'pause' | 'getDuration' | 'getCurrentSoundIndex' } | { method: 'seekTo'; ms: number } | { method: 'skip'; index: number };
+export function soundCloudCommand(c: SoundCloudCommand): string {
+    if (c.method === 'seekTo') return JSON.stringify({ method: 'seekTo', value: Math.max(0, Math.round(c.ms)) });
+    if (c.method === 'skip') return JSON.stringify({ method: 'skip', value: Math.max(0, Math.floor(c.index)) });
+    return JSON.stringify({ method: c.method });
+}
 
 /** 0:07, 3:33, 1:02:05 */
 export function formatPlayTime(s: number): string {
@@ -416,4 +458,15 @@ export function formatPlayTime(s: number): string {
     const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
     const mm = h ? String(m).padStart(2, '0') : String(m);
     return `${h ? `${h}:` : ''}${mm}:${String(sec).padStart(2, '0')}`;
+}
+
+/** The waveform's bars: `count` values 0-1 from the sender's 0-100 outline, stretched so quiet and loud parts differ. */
+
+export function waveBars(wave: readonly number[], count: number): number[] {
+    const lo = Math.min(...wave), hi = Math.max(...wave);
+    const span = hi - lo;
+    return Array.from({ length: count }, (_, i) => {
+        const v = wave[Math.min(wave.length - 1, Math.floor((i * wave.length) / count))];
+        return span < 4 ? 0.6 : 0.14 + 0.86 * Math.pow((v - lo) / span, 2.2);
+    });
 }

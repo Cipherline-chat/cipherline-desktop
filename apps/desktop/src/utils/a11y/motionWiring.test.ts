@@ -22,7 +22,6 @@ const GATED: [string, RegExp][] = [
     ['components/billing/BillingTab.tsx', /celebrationReducedNow/],
     ['components/AuthScreen.tsx', /celebrationReducedNow/],
     ['components/OnboardingChecklist.tsx', /useEffectsEnabled/],
-    ['components/SeasonalLayer.tsx', /useEffectsEnabled/],
     ['components/HomeAmbient.tsx', /useEffectsEnabled/],
     ['components/settings/SeaBackdrop.tsx', /useAmbientActive/],
     ['components/server/DockBackdrop.tsx', /useAmbientActive/],

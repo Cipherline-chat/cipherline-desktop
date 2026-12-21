@@ -21,6 +21,8 @@ export const BREADCRUMB_KINDS: ReadonlySet<string> = new Set([
     'call_join', 'call_leave',
     'share_picker', 'share_codec', 'share_hdr', 'share_start', 'share_window_fallback', 'share_start_check', 'share_fallback',
     'share_low_layer', 'share_fps', 'share_clamp', 'h265_switch',
+    // Hardware (native) screen share: which path, why it fell back or ended, and the injector's counters.
+    'native_share_select', 'native_share_fallback', 'native_share_ended', 'native_share_helper_error', 'native_share_low_failed', 'native_share_ladder', 'native_share_inject', 'native_standin_starved',
     'share_codec_drift', 'share_capture_stall', 'share_crop',
     // Share rates at both ends (shareNetStats.ts / shareRxStats.ts): numbers, a
     // refresh rate and a decoder name only. share_rx_snap / share_tx_snap are

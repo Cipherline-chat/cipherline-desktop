@@ -145,7 +145,9 @@ const CASES = {
         { id: 'video', url: 'scene=dmcall&kind=video&rw=max' },
         { id: 'joining', url: 'scene=dmcall&kind=joining' },
         { id: 'dm-light', url: 'scene=dmcall&kind=dm&theme=light&rw=max' },
-        { id: 'hover', url: 'scene=dmcall&kind=dm&ping=187', prep: async (p) => { await p.locator('[data-testid="call-ping-corner"]:visible [data-testid="ping-readout"]').first().hover(); await settle(p, 500); } },
+        { id: 'hover', url: 'scene=dmcall&kind=dm&ping=187', prep: async (p) => { await p.locator('[data-testid="call-console-ping"]:visible [data-testid="ping-readout"]').first().hover(); await settle(p, 500); } },
+        { id: 'muted-deaf', url: 'scene=dmcall&kind=group&muted=1&deaf=1' },
+        { id: 'share-live', url: 'scene=dmcall&kind=dm&share=1' },
     ],
     call: [
         { id: 'gate-cut-pill', url: 'scene=call' },

@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
     EMOJI_TABS, MY_EMOJI_TAB, PLACEHOLDER_HIDE_CSS, SERVER_EMOJI_TAB, buildEmojiTabCategories, emptyTabForLabel, isEmptyPlaceholderId,
+    OTHER_SERVERS_CATEGORY_ID, OTHER_SERVERS_PLACEHOLDER, buildOtherServerCategories,
 } from './emojiPickerTabs';
 import { useEmptyTabOverlay } from './useEmptyTabOverlay';
 import { EmojiPickerEmptyState } from './EmojiPickerEmptyState';
@@ -207,10 +208,10 @@ describe('the one picker component uses all of it', () => {
         expect(src).toMatch(/isEmptyPlaceholderId\(e\.id\)\) return/);
         expect(src).toContain('${PLACEHOLDER_HIDE_CSS}');
     });
-    it('only the two ChatPane pickers (composer + message reactions; join/kick lines take no reactions since 2026-11-11) pass serverContext (derived from the open server); the status editor never does', () => {
+    it('only the three ChatPane pickers (composer, message reactions, and reactions on a bot/app post (system-typed row); join/kick lines take no reactions since 2026-11-11) pass serverContext (derived from the open server); the status editor never does', () => {
         const chat = readFileSync(resolve(__dirname, './ChatPane.tsx'), 'utf8');
         const status = readFileSync(resolve(__dirname, './CustomStatusInline.tsx'), 'utf8');
-        expect(chat.match(/serverContext=\{!!emojiServerId\}/g)!.length).toBe(2);
+        expect(chat.match(/serverContext=\{!!emojiServerId\}/g)!.length).toBe(3);
         expect(status).not.toContain('serverContext');
         expect(src).toMatch(/serverContext = false/);
     });
@@ -222,7 +223,40 @@ describe('the one picker component uses all of it', () => {
     it('composer, reactions and the status editor all go through that same component', () => {
         const chat = readFileSync(resolve(__dirname, './ChatPane.tsx'), 'utf8');
         const status = readFileSync(resolve(__dirname, './CustomStatusInline.tsx'), 'utf8');
-        expect(chat.match(/<EmojiPickerPopover/g)!.length).toBe(2);
+        expect(chat.match(/<EmojiPickerPopover/g)!.length).toBe(3);
         expect(status).toContain("from './emojiPickerLazy'");
+    });
+});
+
+describe('Other servers group (owner 2026-12-12)', () => {
+    const em = (id: string) => ({ id, name: id, src: `blob:${id}` });
+    const servers = [
+        { serverId: 's-z', name: 'Zebra', emojis: [em('z1')] },
+        { serverId: 's-a', name: 'Alpha', emojis: [em('a1'), em('a2')] },
+        { serverId: 's-empty', name: 'Empty', emojis: [] },
+        { serverId: 's-h', name: 'Hidden one', emojis: [em('h1')] },
+    ];
+    it('an anchor tab, then one icon-less section per shown server by name; empty servers left out', () => {
+        const b = buildOtherServerCategories(servers, new Set(['s-h']), 'ph');
+        expect(b.categories.map(c => c.id)).toEqual([OTHER_SERVERS_CATEGORY_ID, 'other_server_s-a', 'other_server_s-z']);
+        expect(b.categories[0].icon).toBeTruthy();
+        // No icon = emoji-mart files the section under the anchor's single tab.
+        expect(b.categories.slice(1).every(c => !(c as { icon?: unknown }).icon)).toBe(true);
+        expect(b.shown).toEqual([{ serverId: 's-a', name: 'Alpha' }, { serverId: 's-z', name: 'Zebra' }]);
+        expect(b.hidden).toEqual([{ serverId: 's-h', name: 'Hidden one' }]);
+        expect((b.categories[1].emojis as { id: string }[]).map(e => e.id)).toEqual(['a1', 'a2']);
+        // The anchor holds only the never-matching placeholder.
+        expect(b.categories[0].emojis).toEqual([expect.objectContaining({ id: OTHER_SERVERS_PLACEHOLDER, search: ',' })]);
+    });
+    it('every server hidden still keeps the anchor (the only way back to them)', () => {
+        const b = buildOtherServerCategories(servers, new Set(['s-a', 's-z', 's-h']), 'ph');
+        expect(b.categories.map(c => c.id)).toEqual([OTHER_SERVERS_CATEGORY_ID]);
+        expect(b.hidden.map(h => h.serverId)).toEqual(['s-a', 's-h', 's-z']);
+    });
+    it('no other server with emojis: no group at all', () => {
+        expect(buildOtherServerCategories([{ serverId: 'x', name: 'X', emojis: [] }], new Set(), 'ph').categories).toEqual([]);
+    });
+    it('the anchor placeholder is hidden like the other placeholders', () => {
+        expect(PLACEHOLDER_HIDE_CSS).toContain(`button[title="${OTHER_SERVERS_PLACEHOLDER}"]`);
     });
 });

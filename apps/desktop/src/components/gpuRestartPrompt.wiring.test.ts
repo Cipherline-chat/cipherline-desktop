@@ -49,7 +49,7 @@ describe('GPU restart → prompt → relaunch wiring', () => {
 
     it('SidebarConference: H.265 is gated on hasHevcGpuLost everywhere it is chosen, and our own decode is logged', () => {
         const sc = read('SidebarConference.tsx');
-        expect(sc.match(/!hasHevcFailed\(\) && !hasHevcGpuLost\(\)/g)?.length).toBe(3); // camera start, policy, share start
+        expect(sc.match(/!hasHevcFailed\(\) && !hasHevcGpuLost\(\)/g)?.length).toBe(2); // camera start, share start (the policy check passes whether a share is live: hasHevcFailed(Date.now(), live))
         expect(sc).toContain('formatDecodeCaps({ h265: h265 && !hasHevcGpuLost() })');
         expect(sc).toContain('self_decode: selfDecode');
     });

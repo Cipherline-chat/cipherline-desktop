@@ -263,6 +263,27 @@ export interface BuiltRules {
     extraClientLists?: Record<string, string[]>;
 }
 
+/**
+ * A channel exception on "Block invite links" (scope: every channel EXCEPT these) is the owner saying "invites are fine there". A separate
+ * hold-all-links rule (links, mode allow, nothing on the allow list: e.g. "Hold links from brand-new members") still blocks an invite in that
+ * channel, so the exception did nothing for the people the hold rule covers. Rules are judged one by one, so reconcile at build time: such a hold
+ * rule gets the same channels added to its own exceptions. In place; a hold rule scoped to chosen channels simply drops them.
+ */
+export function reconcileInviteExceptions(rules: RuleDef[]): void {
+    const inv = rules.find(r => r.id === ruleId('invite_links'));
+    if (!inv || inv.scope?.channels !== 'exclude' || !inv.scope.channel_ids?.length) return;
+    const ex = inv.scope.channel_ids;
+    for (const r of rules) {
+        const p = (r.params ?? {}) as { mode?: string; domains?: unknown[]; lists?: unknown[]; block_invites?: boolean };
+        const holdsAllLinks = r.kind === 'links' && r.id !== inv.id && p.mode === 'allow' && !(p.domains?.length) && !(p.lists?.length);
+        if (!holdsAllLinks) continue;
+        const sc = r.scope;
+        if (!sc || sc.channels === 'all') r.scope = { channels: 'exclude', channel_ids: [...ex] };
+        else if (sc.channels === 'exclude') r.scope = { channels: 'exclude', channel_ids: [...new Set([...(sc.channel_ids ?? []), ...ex])] };
+        else r.scope = { channels: 'include', channel_ids: (sc.channel_ids ?? []).filter(c => !ex.includes(c)) };
+    }
+}
+
 /** Presets that are on and actually have something to enforce become rules, in the stable PRESET_IDS order. */
 export function buildRules(state: PresetState, foreign: { rules: RuleDef[]; lists: RuleListDecl[]; listEntries?: Record<string, string[]> } = { rules: [], lists: [] }): BuiltRules {
     const rules: RuleDef[] = [];
@@ -284,13 +305,14 @@ export function buildRules(state: PresetState, foreign: { rules: RuleDef[]; list
     // Rules this screen does not manage (authored elsewhere, e.g. a phone builder) are carried through untouched, never dropped.
     const customList = rules.some(r => r.id === ruleId('custom_words')) ? words : null;
     const slurList = rules.some(r => r.id === ruleId('slurs')) ? [...SLUR_SEED] : null;
-    for (const r of foreign.rules) if (!rules.some(x => x.id === r.id)) rules.push(r);
+    for (const r of foreign.rules) if (!rules.some(x => x.id === r.id)) rules.push({ ...r });
     for (const l of foreign.lists) {
         if (lists.some(x => x.id === l.id)) continue;
         lists.push(l);
         const entries = l.source === 'client_part' ? foreign.listEntries?.[l.id] : undefined;
         if (entries) extraClientLists[l.id] = entries;
     }
+    reconcileInviteExceptions(rules);
     return { rules, lists, customList, slurList, ...(Object.keys(extraClientLists).length ? { extraClientLists } : {}), ...(mediaFor(state) ? { media: mediaFor(state) } : {}) };
 }
 

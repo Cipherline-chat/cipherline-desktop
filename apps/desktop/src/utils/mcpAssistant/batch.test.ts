@@ -277,3 +277,37 @@ describe('roles drafted without a position', () => {
         expect(pos['r:first']).toBeGreaterThan(pos['r:second']);
     });
 });
+
+describe('applyRulesPatch exemptions', () => {
+    it('an explicit empty exempt_roles clears them; absent keeps them', async () => {
+        const { applyRulesPatch } = await import('./batch');
+        const { emptyPresetState } = await import('../rules/rulePresets');
+        const st = { ...emptyPresetState(), advanced: { invite_links: { exempt_roles: ['r1'] } } } as never;
+        const cleared = applyRulesPatch(st, { set: [{ preset: 'invite_links', mode: 'on', exempt_roles: [] }], off: [], list: null } as never);
+        expect((cleared.advanced as any).invite_links?.exempt_roles).toBeUndefined();
+        const kept = applyRulesPatch(st, { set: [{ preset: 'invite_links', mode: 'on' }], off: [], list: null } as never);
+        expect((kept.advanced as any).invite_links?.exempt_roles).toEqual(['r1']);
+    });
+    it('a channel scope excludes channels from a filter; "all" removes it', async () => {
+        const { applyRulesPatch } = await import('./batch');
+        const { emptyPresetState } = await import('../rules/rulePresets');
+        const st = emptyPresetState() as never;
+        const a = applyRulesPatch(st, { set: [{ preset: 'invite_links', mode: 'on', scope: { channels: 'exclude', channel_ids: ['c1'] } }], off: [], list: null } as never);
+        expect((a.advanced as any).invite_links.scope).toEqual({ channels: 'exclude', channel_ids: ['c1'] });
+        const b = applyRulesPatch(a, { set: [{ preset: 'invite_links', mode: 'on', scope: { channels: 'all' } }], off: [], list: null } as never);
+        expect((b.advanced as any).invite_links?.scope).toBeUndefined();
+    });
+    it('cards from a template are not pinned', async () => {
+        const { TEMPLATES } = await import('@cipherline/shared');
+        const t = (TEMPLATES as any[]).find((x) => (x.blueprint.info_cards ?? []).some((c: any) => c.pin));
+        expect(t).toBeTruthy();
+        const b = buildBatch({ items: [{ key: 'a', tool: 'apply_blueprint', args: { template_id: t.id } }], current: null, template: () => t.blueprint });
+        expect((b.bundle?.info_cards ?? []).every((c) => c.pin === undefined)).toBe(true);
+    });
+    it('activity and sticky_roles reject made-up fields instead of dropping them', async () => {
+        const { validateBlueprint, BLUEPRINT_SCHEMA } = await import('@cipherline/shared');
+        const base = { schema: BLUEPRINT_SCHEMA, meta: { title: 'X', features: ['activity@1'] } };
+        const v = validateBlueprint({ ...base, activity: { enabled: true, leaderboard: true, tz: 'UTC', level_roles: [] } } as never, { where: 'server' } as never);
+        expect(v.errors.map((e: any) => e.code + ':' + e.path)).toContain('UNKNOWN_FIELD:activity.level_roles');
+    });
+});

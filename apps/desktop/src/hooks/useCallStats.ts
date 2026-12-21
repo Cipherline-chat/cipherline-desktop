@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRoomContext } from '@livekit/components-react';
+import { pushPingSample, resetPingHistory } from '../utils/callPingHistory';
 
 export interface CallStats {
     pingMs: number | null;
@@ -31,6 +32,8 @@ export function useCallStats(): CallStats {
     const prevRef = useRef({ packetsLost: 0, packetsReceived: 0, seeded: false });
 
     useEffect(() => {
+        // A new call (room) starts a fresh graph.
+        resetPingHistory();
         const poll = async () => {
             // Nobody can read the ping while the window is minimised / in the tray; getStats() on the subscriber walks
             // every inbound stream. One poll on return (below) refreshes it.
@@ -96,6 +99,8 @@ export function useCallStats(): CallStats {
                 const rawUrl = (room as any).engine?.url;
                 const serverUrl: string | null = typeof rawUrl === 'string' && rawUrl ? rawUrl : null;
 
+                // The insights card's graph (utils/callPingHistory.ts): this same sample, memory only.
+                pushPingSample({ t: Date.now(), pingMs: rttMs, lossPercent });
                 setStats(prev => {
                     if (prev.pingMs === rttMs && prev.packetLossPercent === lossPercent && prev.serverUrl === serverUrl) return prev;
                     return { pingMs: rttMs, packetLossPercent: lossPercent, serverUrl };

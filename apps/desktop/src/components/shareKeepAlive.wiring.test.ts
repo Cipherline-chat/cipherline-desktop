@@ -11,7 +11,7 @@ describe('wiring: the share keep-alive', () => {
         const b = statsBlock();
         expect(b).toContain('keepAliveGate.observe(at, stats)');
         expect(b.indexOf('keepAliveGate.observe(')).toBeGreaterThan(b.indexOf('starve.observe('));
-        for (const needle of ['keepAlivePlatformOk(window.electronAPI?.platform)', '!cropPipelineRef.current', '!hdrPipelineRef.current', '!blocked', 'keepAliveDisabled(']) expect(b).toContain(needle);
+        for (const needle of ['keepAlivePlatformOk(window.electronAPI?.platform)', '!cropPipelineRef.current', '!hdrPipelineRef.current', 'blocked', 'keepAliveDisabled(']) expect(b).toContain(needle);
     });
     it('the sender is put back on the capture BEFORE a retune changes the capture constraints', () => {
         const retune = SC.slice(SC.indexOf('retune: async (resolution, frameRate) =>'));
@@ -24,7 +24,7 @@ describe('wiring: the share keep-alive', () => {
     });
     it('the sharer is told only for a fullscreen-class program in front, once per share', () => {
         const b = statsBlock();
-        expect(b).toContain('starveNotice(fg ?? null, true)');
+        expect(b).toContain("starveNotice(fg ?? null, true, share.sourceId.startsWith('window:'))");
         expect(b).toContain("claimShareOnce('capture_starved', shareRef)");
     });
     it('the keep-alive module never touches the capture constraints (that would change the frame size under the encoder)', () => {

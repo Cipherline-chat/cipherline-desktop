@@ -20,6 +20,7 @@ import { EMOJI_LIBRARY_SLOT, emojiRepublishReason, publishEmojis, pullEmojis, ty
 import { createEmojiSyncEnv, getEmojiSlotView, setEmojiSlotView } from '../services/personalEmojiSyncEnv';
 import { createStickerSyncEnv, getStickerSlotView, setStickerSlotView, STICKER_LIBRARY_SLOT } from '../services/personalStickerSyncEnv';
 import { resetStickerSession } from '../utils/stickers/serverStickers';
+import { resetOtherServerEmojis } from '../utils/otherServerEmojis';
 import { ownEntranceSound } from '../utils/customEntranceSound/ownStore';
 import { receivedSounds } from '../utils/customEntranceSound/receivedCache';
 import type { EmojiLibState } from '../utils/personalEmoji/library';
@@ -174,6 +175,6 @@ export const usePersonalStickerSync = createLibrarySync({
     getView: getStickerSlotView,
     setView: setStickerSlotView,
     // Another account's server sticker lists (key material included) must not linger.
-    onAccountSwitch: () => resetStickerSession(),
+    onAccountSwitch: () => { resetStickerSession(); resetOtherServerEmojis(); },
     maxBytes: PERSONAL_BLOB_MAX_BYTES,
 });

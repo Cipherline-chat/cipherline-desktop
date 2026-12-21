@@ -42,7 +42,7 @@ const MAX_QUERY_LEN = 200;
 export interface LinkableChannel {
     channel_id: string;
     server_id: string;
-    kind: 'text' | 'voice' | 'huddle';
+    kind: 'text' | 'voice' | 'huddle' | 'app'; // 'app' (in-chat apps) is never offered as a link target (see linkable below)
     name: string;
     topic: string | null;
     icon_emoji?: string | null;
@@ -385,7 +385,7 @@ export interface ChannelPillView {
 export function channelPillView(ref: ChannelRef, resolution: ChannelRefResolution): ChannelPillView {
     if (resolution.state === 'visible') {
         const ch = resolution.channel;
-        const isCall = ch.kind !== 'text';
+        const isCall = ch.kind === 'voice' || ch.kind === 'huddle';
         const topic = ch.topic?.trim();
         return {
             label: ch.name,

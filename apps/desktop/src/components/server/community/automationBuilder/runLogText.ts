@@ -63,6 +63,8 @@ const TRIGGER_WORD: Record<string, string> = {
     get member_joined() { return t('a member joining'); }, get member_verified() { return t('a member being verified'); }, get rules_accepted() { return t('a member accepting the rules'); }, get role_added() { return t('a role being given'); },
     get role_removed() { return t('a role being taken away'); }, get warn_count_reached() { return t('a member reaching a number of warnings'); }, get voice_joined() { return t('someone joining voice'); }, get call_started() { return t('a call starting'); },
     get schedule() { return t('a schedule'); }, get report_filed() { return t('a report being filed'); }, get activity_threshold() { return t('a member reaching an activity level'); },
+    get app_submission() { return t('a form being sent'); }, get app_submission_approved() { return t('a form being approved'); }, get app_submission_rejected() { return t('a form being rejected'); },
+    get app_verification_passed() { return t('someone passing an app\'s check'); }, get app_verification_failed() { return t('someone failing an app\'s check'); },
 };
 const DAY = [msg('Sun'), msg('Mon'), msg('Tue'), msg('Wed'), msg('Thu'), msg('Fri'), msg('Sat')];
 const METRIC: Record<string, string> = { messages: 'messages', voice_hours: 'voice hours', active_days: 'active days' };
@@ -122,6 +124,7 @@ function phrase(r: RunRowWithDetail, n: RunNames): Phrase {
         case 'welcome_row': return { give: `post the welcome in ${ch}`, done: `Posted in ${ch}` };
         case 'send_notice': return { give: `send ${who} a notice`, done: `Sent ${who} a notice` };
         case 'post_scheduled_message': return { give: `post a saved message${chId ? ` in ${ch}` : ''}`, done: `Posted a saved message${chId ? ` in ${ch}` : ''}` };
+        case 'send_email': return { give: `send ${r.target_user_id ? `an email about ${who}` : 'an email'}`, done: `Queued ${r.target_user_id ? `an email about ${who}` : 'an email'}` };
         case 'timeout': return { give: `time out ${who}`, done: `Timed out ${who}` };
         case 'kick': return { give: `kick ${who}`, done: `Kicked ${who}` };
         case 'ban': return { give: `ban ${who}`, done: `Banned ${who}` };

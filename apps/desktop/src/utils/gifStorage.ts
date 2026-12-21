@@ -46,7 +46,18 @@ import {
     type GifLedger,
     type GifLibraryState,
     sameKlipyGifIds,
+    moveGifsToFolder,
 } from './gifLibrarySync';
+import {
+    createFolderIn,
+    deleteFolderIn,
+    folderNameProblem,
+    parseFolders,
+    pruneGifFolders,
+    renameFolderIn,
+    type FolderNameProblem,
+    type GifFolder,
+} from './gifFolders';
 import { parseKlipyGifRef, type KlipyGifRef } from '@cipherline/shared';
 
 /**
@@ -82,6 +93,9 @@ export interface FavoriteGif {
      *  `backfillContentHashes`. It is a hash of content that is already
      *  encrypted at rest and in sync; it never leaves the library. */
     contentHash?: string;
+    /** The folder this GIF is filed under (gifFolders.ts). Absent = not in a
+     *  folder. A folderId naming no live folder also reads as "not in one". */
+    folderId?: string;
 }
 
 /** Legacy device-global keys. Read once to migrate, never written again. */
@@ -99,6 +113,7 @@ export const GIF_LIBRARY_CHANGED = 'cipherline:gif-library-changed';
 
 export const favoritesKey = (uid: string) => `cipherline_gif_favorites_${uid}`;
 export const ledgerKey = (uid: string) => `cipherline_gif_ledger_${uid}`;
+export const foldersKey = (uid: string) => `cipherline_gif_folders_${uid}`;
 /** `_<uid>_` in the middle is what makes secureLocalStore file this per account. */
 export const gifKeyKey = (uid: string, gifId: string) => `cipherline_gif_key_${uid}_${gifId}`;
 
@@ -159,15 +174,26 @@ export function loadLedger(): GifLedger {
     return led && typeof led === 'object' ? led : {};
 }
 
+/** Folders (tombstones included) of the signed-in account's GIF library. */
+export function loadFolders(): GifFolder[] {
+    const uid = activeUserId();
+    if (!uid) return [];
+    return parseFolders(parseOr<unknown>(secureLocalStore.getItem(foldersKey(uid)), []));
+}
+
 /** The full state the sync layer merges over. */
 export function loadLibraryState(): GifLibraryState {
-    return { entries: loadFavorites(), ledger: loadLedger() };
+    return { entries: loadFavorites(), ledger: loadLedger(), folders: loadFolders() };
 }
 
 function persist(uid: string, state: GifLibraryState): void {
-    const pruned = pruneGifLedger(state, Date.now(), GIF_LEDGER_TTL_MS);
+    const now = Date.now();
+    const pruned = pruneGifLedger(state, now, GIF_LEDGER_TTL_MS);
     secureLocalStore.setItem(favoritesKey(uid), JSON.stringify(pruned.entries));
     secureLocalStore.setItem(ledgerKey(uid), JSON.stringify(pruned.ledger));
+    if (state.folders !== undefined) {
+        secureLocalStore.setItem(foldersKey(uid), JSON.stringify(pruneGifFolders(state.folders, now)));
+    }
 }
 
 /** Persist a merged state and announce it. Used by the sync service. */
@@ -433,4 +459,79 @@ export async function removeFavorite(id: string): Promise<void> {
 export function deleteGifKey(gifId: string): void {
     const uid = activeUserId();
     if (uid) secureLocalStore.removeItem(gifKeyKey(uid, gifId));
+}
+
+// ── Folders ───────────────────────────────────────────────────────────────────
+
+export type { GifFolder, FolderNameProblem };
+
+/** Why `name` can't be used (empty / duplicate / too many folders), or null. */
+export function gifFolderNameProblem(name: string, exceptId?: string): FolderNameProblem | null {
+    return folderNameProblem(loadFolders(), name, exceptId);
+}
+
+/**
+ * Make a folder. Returns it, or throws with the FolderNameProblem as the
+ * message. Optionally files `gifIds` in it in the same change.
+ */
+export function createGifFolder(name: string, gifIds: readonly string[] = []): GifFolder {
+    const uid = activeUserId();
+    if (!uid) throw new Error('Cannot make a folder while signed out');
+    const state = loadLibraryState();
+    const problem = folderNameProblem(state.folders, name);
+    if (problem) throw new Error(problem);
+    const id = crypto.randomUUID();
+    const now = Date.now();
+    let next: GifLibraryState = { ...state, folders: createFolderIn(state.folders ?? [], id, name, now) };
+    if (gifIds.length) next = moveGifsToFolder(next, expandKlipyDupes(next, gifIds), id, now);
+    persist(uid, next);
+    notifyLibraryChanged();
+    return next.folders!.find(f => f.id === id)!;
+}
+
+export function renameGifFolder(id: string, name: string): void {
+    const uid = activeUserId();
+    if (!uid) return;
+    const state = loadLibraryState();
+    const problem = folderNameProblem(state.folders, name, id);
+    if (problem) throw new Error(problem);
+    persist(uid, { ...state, folders: renameFolderIn(state.folders ?? [], id, name, Date.now()) });
+    notifyLibraryChanged();
+}
+
+/**
+ * Delete a folder. Its GIFs are NOT deleted: they go back to Favorites (no
+ * folder). Other devices that still have the folder get the tombstone; a GIF
+ * still pointing at it there also shows under Favorites.
+ */
+export function deleteGifFolder(id: string): void {
+    const uid = activeUserId();
+    if (!uid) return;
+    const state = loadLibraryState();
+    const now = Date.now();
+    const inside = state.entries.filter(e => e.folderId === id).map(e => e.id);
+    let next: GifLibraryState = { ...state, folders: deleteFolderIn(state.folders ?? [], id, now) };
+    next = moveGifsToFolder(next, inside, null, now);
+    persist(uid, next);
+    notifyLibraryChanged();
+}
+
+/** File GIFs in a folder (null = take them out of any folder). */
+export function moveGifsToGifFolder(gifIds: readonly string[], folderId: string | null): void {
+    const uid = activeUserId();
+    if (!uid) return;
+    const state = loadLibraryState();
+    if (folderId && !(state.folders ?? []).some(f => f.id === folderId && !f.deleted)) return;
+    const next = moveGifsToFolder(state, expandKlipyDupes(state, gifIds), folderId, Date.now());
+    if (next === state) return;
+    persist(uid, next);
+    notifyLibraryChanged();
+}
+
+/** A KLIPY GIF saved on two devices is two entries for one slug; the picker
+ *  shows one tile, so moving it must move every copy. */
+function expandKlipyDupes(state: GifLibraryState, ids: readonly string[]): string[] {
+    const out = new Set<string>();
+    for (const id of ids) for (const dup of sameKlipyGifIds(state.entries, id)) out.add(dup);
+    return [...out];
 }

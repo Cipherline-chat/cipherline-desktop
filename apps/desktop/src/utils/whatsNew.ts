@@ -21,6 +21,14 @@
  *     version string: it shows only when the CHANGELOG has a section for that
  *     exact build, which nobody writes by accident.
  *
+ * Cipherline Next (the Rust host, Windows): the first launch of an account that
+ * already had a version recorded (it came over from Electron through the
+ * hand-over, utils/kvHandover.ts, or it ran an earlier Next) shows the "You're on
+ * Cipherline Next" edition of the dialog once, with this version's notes under
+ * it when there are any. It is recorded under its own key, so it shows once per
+ * account per device. A fresh Next sign-in is a first install: nothing shows.
+ * Electron (Mac, Linux, and Windows until the move) never sees that edition.
+ *
  * The recorded version lives in secureLocalStore (per account, encrypted), is
  * classified in services/backupRegistry.ts as excluded (it describes this
  * install, not the account), and never leaves the device.
@@ -30,9 +38,11 @@ import secureLocalStore from './secureLocalStore';
 import { countItems, type ReleaseNotes, type WhatsNewData } from './changelogParse';
 
 export const WHATS_NEW_SEEN_KEY = 'cipherline_whats_new_seen';
+/** Set once the "You're on Cipherline Next" welcome has been shown (Next only). */
+export const NEXT_WELCOME_SEEN_KEY = 'cipherline_next_welcome_seen';
 /** The public release history. */
 export const CHANGELOG_URL = 'https://cipherline.chat/changelog';
-/** Open the dialog on demand (Settings -> Advanced). Detail: optional `{ version }`. */
+/** Open the dialog on demand (Settings -> Advanced). Detail: optional `{ version, edition }`. */
 export const OPEN_WHATS_NEW_EVENT = 'cipherline:open-whats-new';
 
 const VERSION_RE = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;
@@ -62,19 +72,35 @@ export function compareVersions(a: string, b: string): number | null {
     return 0;
 }
 
+/** `regular`: "What's new in X". `next`: the one-time "You're on Cipherline Next" welcome. */
+export type WhatsNewEdition = 'regular' | 'next';
+
 export type WhatsNewDecision =
     | { action: 'none' }
     | { action: 'record' }
-    | { action: 'show'; notes: ReleaseNotes };
+    | { action: 'show'; notes: ReleaseNotes; edition?: 'regular' }
+    | { action: 'show'; notes: ReleaseNotes | null; edition: 'next' };
+
+/** Running in Cipherline Next (the Rust host's shim says so); false in Electron. */
+export function isNextHost(): boolean {
+    return typeof window !== 'undefined' && window.electronAPI?.isRustHost === true;
+}
 
 /**
  * @param current  the running app's version
  * @param lastSeen the version recorded last time (null = nothing recorded)
  * @param data     the notes baked in at build time
+ * @param next     Cipherline Next only: `{ welcomed }` = the Next welcome was already shown
  */
-export function decideWhatsNew(current: string, lastSeen: string | null, data: WhatsNewData = whatsNewData): WhatsNewDecision {
+export function decideWhatsNew(current: string, lastSeen: string | null, data: WhatsNewData = whatsNewData, next?: { welcomed: boolean }): WhatsNewDecision {
     if (!VERSION_RE.test(current)) return { action: 'none' };
     if (!lastSeen || !VERSION_RE.test(lastSeen)) return { action: 'record' };   // first install
+    // Arriving on Next with history (the hand-over, or an earlier Next): the
+    // welcome, whatever the order of the two versions (Electron's numbering is its own).
+    if (next && !next.welcomed) {
+        const notes = data.releases[current];
+        return { action: 'show', edition: 'next', notes: countItems(notes) > 0 ? notes : null };
+    }
     if (lastSeen === current) return { action: 'none' };
     const order = compareVersions(current, lastSeen);
     // The launch renumbering (1.0.x -> 0.1.x) ranks as a downgrade but is the
@@ -95,6 +121,12 @@ export function readSeenVersion(): string | null {
 }
 export function writeSeenVersion(version: string): void {
     try { secureLocalStore.setItem(WHATS_NEW_SEEN_KEY, version); } catch { /* best effort */ }
+}
+export function readNextWelcomed(): boolean {
+    try { return !!secureLocalStore.getItem(NEXT_WELCOME_SEEN_KEY); } catch { return false; }
+}
+export function writeNextWelcomed(): void {
+    try { secureLocalStore.setItem(NEXT_WELCOME_SEEN_KEY, '1'); } catch { /* best effort */ }
 }
 
 /** "October 14, 2026" from an ISO date; null when there is none. */

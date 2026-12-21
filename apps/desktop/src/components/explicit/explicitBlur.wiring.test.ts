@@ -44,6 +44,7 @@ describe('NOBODY classifies on the viewer\'s device (the model is loaded only by
             'components/server/ServerSettingsModal.tsx', 'components/stickers/ServerStickersTab.tsx', 'components/server/roles/RoleIconPicker.tsx',
             'components/explicit/useIdentityImageGate.ts', 'components/onboarding/OnboardingHost.tsx', 'components/onboarding/steps/ProfileStep.tsx',
             'utils/personalEmoji/service.ts',
+            'utils/apps/appImageUpload.ts', // bot icon/banner upload only (contract 9.5.e); the viewer half is appImages.ts
         ].map(p => path.normalize(p));
         expect(offenders.filter(o => !allowedGateUsers.includes(o))).toEqual([]);
     });
@@ -64,6 +65,27 @@ describe('NOBODY classifies on the viewer\'s device (the model is loaded only by
     it('the model is not warmed at launch or on render: warm() has no caller outside the classifier folder', () => {
         const callers = renderSources().filter(f => /\.warm\(\)/.test(fs.readFileSync(f, 'utf8'))).map(f => path.relative(SRC, f));
         expect(callers.filter(c => !c.startsWith(path.join('utils', 'explicitBlur')))).toEqual([]);
+    });
+});
+
+describe('the ONE viewer-side check: bot pictures (owner 2026-12-11, "yes viewers should recheck")', () => {
+    it('only the bot message body uses it; members\' pictures, avatars, stickers and GIFs stay sender-only', () => {
+        const users = renderSources().map(f => path.relative(SRC, f))
+            .filter(rel => !rel.startsWith(path.join('utils', 'explicitBlur')))
+            .filter(rel => /from ['"][^'"]*explicitBlur\/botPictureCheck['"]/.test(fs.readFileSync(path.join(SRC, rel), 'utf8')));
+        expect(users).toEqual([path.normalize('components/apps/AppMessageBody.tsx')]);
+    });
+
+    it('it runs only where the filter acts, uses the members\' frame model, and never weakens the bot\'s label', () => {
+        const b = read('utils/explicitBlur/botPictureCheck.ts');
+        expect(b).toMatch(/classifyFramesUrl\(url/);
+        expect(b).toMatch(/labelFor\(/);
+        expect(b).toMatch(/if \(!isLocalImageUrl\(url\)\) return null;/);
+        expect(b).toMatch(/stricterLabel\(botLabel, mine\.label\)/);
+        const a = read('components/apps/AppMessageBody.tsx');
+        expect(a).toMatch(/useExplicitActsHere\('media'\)/);
+        expect(a).toMatch(/useBotPictureLabel\(key, [^,]+, image\?\.explicit \?\? null, acts && !!image\)/);
+        expect(a).toMatch(/<ExplicitGuard label=\{label\} pending=\{pending\}/);
     });
 });
 

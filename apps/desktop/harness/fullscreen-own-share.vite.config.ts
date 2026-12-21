@@ -5,6 +5,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { whatsNewPlugin } from '../vite-plugin-whats-new'
+import { rnnoiseWorkletPlugin } from '../vite-plugin-rnnoise-worklet'
 import * as path from 'path'
 import * as os from 'os'
 import { fileURLToPath } from 'url'
@@ -13,7 +14,7 @@ const app = path.resolve(__dirname, '..')
 export default defineConfig({
   root: app,
   cacheDir: path.join(os.tmpdir(), `cipherline-fs-own-share-vite-cache-${process.env.TAG ?? 'x'}`),
-  plugins: [whatsNewPlugin(), react()],
+  plugins: [rnnoiseWorkletPlugin({ fromDir: app }), whatsNewPlugin(), react()],
   server: { host: '127.0.0.1', port: Number(process.env.PORT ?? 5498), strictPort: true, open: false },
   optimizeDeps: { entries: ['harness/fullscreen-own-share.html'] },
   worker: { format: 'es' },

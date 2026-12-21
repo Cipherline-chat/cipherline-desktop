@@ -11,13 +11,11 @@ const panel = readFileSync(join(__dirname, 'HomePanel.tsx'), 'utf8');
 const css = readFileSync(join(__dirname, '..', 'styles', 'home-deck.css'), 'utf8');
 
 describe('Home empty states', () => {
-    it('both sparse tiles use the one HomeEmpty treatment (no hand-rolled .hd-clear left)', () => {
-        expect(panel).toContain('glyph="check"');
-        expect(panel).toContain('glyph="moon"');
-        expect(panel).toContain('glyph="person"');
-        // `.hd-clear` with a <strong> title stays: onboarding's ending scene traces it (onboarding/ending/buildOut.ts).
-        expect((panel.match(/className="hd-clear"/g) ?? []).length).toBe(1);
-        expect(panel).toMatch(/<div className="hd-clear">[\s\S]*?<strong>\{title\}<\/strong>/);
+    it('the Spotlight Home says "all caught up" with one shared treatment, no porthole per tile (owner pick 2026-12-12)', () => {
+        const spot = readFileSync(join(__dirname, 'home', 'HomeSpotlight.tsx'), 'utf8');
+        expect(panel).not.toContain('glyph="check"');
+        expect((spot.match(/className="hd-caught"/g) ?? []).length).toBe(1);
+        expect(spot).toMatch(/<CaughtUp sub=/);
     });
 
     it('an empty tile centres its content in the tile instead of floating under the header', () => {

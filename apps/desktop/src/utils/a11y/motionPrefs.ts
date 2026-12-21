@@ -170,9 +170,18 @@ function build(): MotionSnapshot {
  */
 let lastKey: string | null = null;
 let snap: MotionSnapshot = build();
+// The snapshot is checked again at most once per task (like osQuery above). useSyncExternalStore asks for it at
+// every render AND again after every commit of every motion-aware component, so one history page (20 rows, each
+// with an avatar and pictures) used to build the key (two store reads + the OS query) hundreds of times
+// (feed bench, 2026-12-18). Within one task nothing can change it except a write through this module, and every
+// such write goes through refreshMotionPrefs, which drops the hold first.
+let checkedThisTask = false;
 function current(): MotionSnapshot {
+    if (checkedThisTask) return snap;
     const key = `${rawOf(MOTION_PREFS_KEY)}|${rawOf('cipherline_gif_settings')}|${osReduced()}`;
     if (key !== lastKey) { lastKey = key; snap = build(); }
+    checkedThisTask = true;
+    queueMicrotask(() => { checkedThisTask = false; });
     return snap;
 }
 const compute = current;
@@ -185,6 +194,7 @@ function same(a: MotionSnapshot, b: MotionSnapshot): boolean {
 }
 
 export function refreshMotionPrefs(): void {
+    checkedThisTask = false;
     const prev = snap;
     const next = compute();
     if (next === prev || same(next, prev)) return;

@@ -14,7 +14,7 @@ const store = readFileSync(join(__dirname, '..', 'utils', 'friendActivityStore.t
 const model = readFileSync(join(__dirname, '..', 'utils', 'friendActivity.ts'), 'utf8');
 
 function friendsBranch(): string {
-    const i = dashboard.indexOf("activeTab === 'friends' ? (\n");
+    const i = dashboard.indexOf("(activeTab === 'friends' || activeTab === 'home' || activeTab === 'discover') ? (\n");
     expect(i, 'friends branch of the right panel not found').toBeGreaterThan(-1);
     const end = dashboard.indexOf(') : activeChannel ? (() => {', i);
     expect(end).toBeGreaterThan(i);

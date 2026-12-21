@@ -1,0 +1,2634 @@
+{
+ "methods": {
+  "access.get": {
+   "needs": null,
+   "params": {},
+   "result": {
+    "actions": {
+     "list(0..32)": {
+      "description?": "text(0..200)",
+      "id": "match ^[a-z][a-z0-9_.]{1,31}$",
+      "label": "text(1..48)"
+     }
+    },
+    "who": {
+     "list(0..34)": {
+      "action": {
+       "any": [
+        "match ^[a-z][a-z0-9_.]{1,31}$",
+        "one(@manage|@use)"
+       ]
+      },
+      "everyone": "bool",
+      "members": {
+       "list(0..250)": {
+        "id": "match ^[a-z2-7]{26}$",
+        "name": "text(0..64)"
+       }
+      },
+      "roles": {
+       "list(0..250)": {
+        "color": {
+         "any": [
+          "int(0..16777215)",
+          "null"
+         ]
+        },
+        "id": "match ^[A-Za-z0-9-]{8,64}$",
+        "name": "text(0..100)"
+       }
+      }
+     }
+    }
+   }
+  },
+  "app.ready": {
+   "needs": null,
+   "params": {},
+   "result": {
+    "app": {
+     "id": "text(0..64)",
+     "release_id": "match ^[A-Za-z0-9-]{8,64}$",
+     "version": "text(0..20)"
+    },
+    "features": {
+     "list(0..64)": "text(0..64)"
+    },
+    "install_id": "match ^[A-Za-z0-9-]{8,64}$",
+    "layout": "one(call_stage|center|right_panel|split)",
+    "limits": {
+     "event_bytes": "int(1..)",
+     "file_bytes": "int(0..)",
+     "snapshot_bytes": "int(1..)"
+    },
+    "locale": "text(2..20)",
+    "me": {
+     "actions": {
+      "list(0..32)": "match ^[a-z][a-z0-9_.]{1,31}$"
+     },
+     "can_manage?": "bool",
+     "id": "match ^[a-z2-7]{26}$"
+    },
+    "platform": "one(desktop|phone)",
+    "session": {
+     "created_by": "match ^[a-z2-7]{26}$",
+     "id": "match ^[A-Za-z0-9-]{8,64}$",
+     "mode": "one(private|shared)",
+     "players": {
+      "list(0..64)": "match ^[a-z2-7]{26}$"
+     },
+     "spectators": "bool",
+     "title?": "text(0..64)"
+    },
+    "surface?": "one(settings)",
+    "theme": {
+     "mode": "one(dark|light)",
+     "tokens": {
+      "map(..200) ^--[a-z0-9-]{1,48}$": "text(0..200)"
+     }
+    }
+   }
+  },
+  "automations.edit": {
+   "needs": "automations",
+   "params": {
+    "box?": "match ^[A-Za-z0-9_.:-]{1,64}$",
+    "door?": "match ^[a-z0-9]{2,16}$",
+    "on": "one(approved|failed|passed|rejected|submission)",
+    "why?": "one(lost|timeout)"
+   },
+   "result": {
+    "saved": "bool"
+   }
+  },
+  "automations.summary": {
+   "needs": "automations",
+   "params": {
+    "box?": "match ^[A-Za-z0-9_.:-]{1,64}$",
+    "door?": "match ^[a-z0-9]{2,16}$",
+    "on": "one(approved|failed|passed|rejected|submission)",
+    "why?": "one(lost|timeout)"
+   },
+   "result": {
+    "can_edit": "bool",
+    "lines": {
+     "list(0..50)": "text(0..200)"
+    }
+   }
+  },
+  "call.playSound": {
+   "needs": "call.sound",
+   "params": {
+    "file_id": "match ^[A-Za-z0-9-]{8,64}$",
+    "volume?": "num(0..1)"
+   },
+   "result": {}
+  },
+  "call.state": {
+   "needs": "call.sound",
+   "params": {},
+   "result": {
+    "can_speak": "bool",
+    "in_call": "bool"
+   }
+  },
+  "call.stopSound": {
+   "needs": "call.sound",
+   "params": {},
+   "result": {}
+  },
+  "chat.copyLink": {
+   "needs": "chat.post_card",
+   "params": {
+    "payload": "json(..1024)",
+    "title": "text(1..80)"
+   },
+   "result": {
+    "copied": "bool"
+   }
+  },
+  "chat.postCard": {
+   "needs": "chat.post_card",
+   "params": {
+    "body": "text(0..500)",
+    "button": {
+     "label": "text(1..32)",
+     "payload": "json(..1024)"
+    },
+    "image_file_id?": "match ^[A-Za-z0-9-]{8,64}$",
+    "title": "text(1..80)"
+   },
+   "result": {}
+  },
+  "email.set": {
+   "needs": "email",
+   "params": {
+    "on": "bool"
+   },
+   "result": {
+    "confirmed": "bool",
+    "on": "bool"
+   }
+  },
+  "email.status": {
+   "needs": "email",
+   "params": {
+    "box?": "match ^[A-Za-z0-9_.:-]{1,64}$"
+   },
+   "result": {
+    "available": "bool",
+    "confirmed": "bool",
+    "on": "bool"
+   }
+  },
+  "files.delete": {
+   "needs": "files",
+   "params": {
+    "id": "match ^[A-Za-z0-9-]{8,64}$"
+   },
+   "result": {}
+  },
+  "files.get": {
+   "needs": "files",
+   "params": {
+    "id": "match ^[A-Za-z0-9-]{8,64}$"
+   },
+   "result": {
+    "bytes": "bytes(..104857600)",
+    "mime": "text(0..64)"
+   }
+  },
+  "files.label": {
+   "needs": "files",
+   "params": {
+    "id": "match ^[A-Za-z0-9-]{8,64}$",
+    "labels": {
+     "list(0..8)": "text(1..64)"
+    }
+   },
+   "result": {}
+  },
+  "files.list": {
+   "needs": "files",
+   "params": {
+    "label?": "text(1..64)"
+   },
+   "result": {
+    "list(0..1000)": {
+     "bytes": "int(0..)",
+     "class": "one(audio|image)",
+     "created": "text(0..40)",
+     "id": "match ^[A-Za-z0-9-]{8,64}$",
+     "labels": {
+      "list(0..8)": "text(1..64)"
+     },
+     "name": "text(1..128)",
+     "seconds?": "num(0..600)",
+     "uploader": "match ^[a-z2-7]{26}$"
+    }
+   }
+  },
+  "files.rename": {
+   "needs": "files",
+   "params": {
+    "id": "match ^[A-Za-z0-9-]{8,64}$",
+    "name": "text(1..128)"
+   },
+   "result": {}
+  },
+  "files.report": {
+   "needs": "files",
+   "params": {
+    "id": "match ^[A-Za-z0-9-]{8,64}$"
+   },
+   "result": {}
+  },
+  "files.upload": {
+   "needs": "files",
+   "params": {
+    "bytes": "bytes(..26214400)",
+    "labels?": {
+     "list(0..8)": "text(1..64)"
+    },
+    "name": "text(1..128)"
+   },
+   "result": {
+    "bytes": "int(0..)",
+    "class": "one(audio|image)",
+    "created": "text(0..40)",
+    "id": "match ^[A-Za-z0-9-]{8,64}$",
+    "labels": {
+     "list(0..8)": "text(1..64)"
+    },
+    "name": "text(1..128)",
+    "seconds?": "num(0..600)",
+    "uploader": "match ^[a-z2-7]{26}$"
+   }
+  },
+  "inbox.access": {
+   "needs": "inbox",
+   "params": {},
+   "result": {
+    "changed": "bool",
+    "ready": "bool"
+   }
+  },
+  "inbox.attach": {
+   "needs": "inbox",
+   "params": {
+    "box": "match ^[A-Za-z0-9_-]{1,64}$",
+    "bytes": "bytes(..26214400)",
+    "name": "text(1..128)"
+   },
+   "result": {
+    "file_id": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+   }
+  },
+  "inbox.clear": {
+   "needs": "inbox",
+   "params": {
+    "box": "match ^[A-Za-z0-9_-]{1,64}$"
+   },
+   "result": {}
+  },
+  "inbox.configure": {
+   "needs": "inbox",
+   "params": {
+    "box": "match ^[A-Za-z0-9_-]{1,64}$",
+    "closes_at?": {
+     "any": [
+      "int(0..)",
+      "null"
+     ]
+    },
+    "max_total?": {
+     "any": [
+      "int(1..5000)",
+      "null"
+     ]
+    },
+    "open": "bool",
+    "opens_at?": {
+     "any": [
+      "int(0..)",
+      "null"
+     ]
+    },
+    "per_member?": "int(0..50)",
+    "per_member_counts?": "one(all|open)"
+   },
+   "result": {}
+  },
+  "inbox.counts": {
+   "needs": "inbox",
+   "params": {
+    "boxes": {
+     "list(1..100)": "match ^[A-Za-z0-9_-]{1,64}$"
+    }
+   },
+   "result": {
+    "counts": {
+     "list(0..100)": {
+      "approved": "int(0..)",
+      "archived": "int(0..)",
+      "box": "match ^[A-Za-z0-9_-]{1,64}$",
+      "open": "int(0..)",
+      "rejected": "int(0..)"
+     }
+    }
+   }
+  },
+  "inbox.delete": {
+   "needs": "inbox",
+   "params": {
+    "ids": {
+     "list(1..100)": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    }
+   },
+   "result": {}
+  },
+  "inbox.file": {
+   "needs": "inbox",
+   "params": {
+    "file_id": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+    "id": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+   },
+   "result": {
+    "bytes": "bytes(..10485760)",
+    "mime": "text(0..64)",
+    "name": "text(1..128)"
+   }
+  },
+  "inbox.get": {
+   "needs": "inbox",
+   "params": {
+    "id": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+   },
+   "result": {
+    "author": {
+     "any": [
+      "match ^[a-z2-7]{26}$",
+      "null"
+     ]
+    },
+    "body": {
+     "any": [
+      "json(..65536)",
+      "null"
+     ]
+    },
+    "box": "match ^[A-Za-z0-9_-]{1,64}$",
+    "claimed_author": "match ^[a-z2-7]{26}$",
+    "created": "int(0..)",
+    "files": {
+     "list(0..5)": {
+      "bytes": "int(0..)",
+      "file_id": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "mime": "text(0..64)",
+      "name": "text(1..128)"
+     }
+    },
+    "id": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+    "reason": {
+     "any": [
+      "null",
+      "text(1..500)"
+     ]
+    },
+    "rev": "int(0..)",
+    "status": "one(approved|archived|open|rejected)",
+    "unfamiliar": "bool",
+    "updated": "int(0..)",
+    "verified": "bool"
+   }
+  },
+  "inbox.info": {
+   "needs": "inbox",
+   "params": {
+    "box": "match ^[A-Za-z0-9_-]{1,64}$"
+   },
+   "result": {
+    "can_manage": "bool",
+    "can_open_here": "bool",
+    "can_read": "bool",
+    "closes_at?": "int(0..)",
+    "max_total?": "int(1..)",
+    "may_submit": "bool",
+    "mine": "int(0..)",
+    "needs_access": "bool",
+    "open": "bool",
+    "opens_at?": "int(0..)",
+    "per_member": "int(0..)",
+    "per_member_counts": "one(all|open)",
+    "ready": "bool",
+    "total?": "int(0..)",
+    "why_not?": "one(action|closed|full|limit|not_available|not_ready|not_yet|over)"
+   }
+  },
+  "inbox.list": {
+   "needs": "inbox",
+   "params": {
+    "before?": "text(1..128)",
+    "box": "match ^[A-Za-z0-9_-]{1,64}$",
+    "limit?": "int(1..100)",
+    "status?": "one(approved|archived|open|rejected)"
+   },
+   "result": {
+    "items": {
+     "list(0..100)": {
+      "author": {
+       "any": [
+        "match ^[a-z2-7]{26}$",
+        "null"
+       ]
+      },
+      "body": {
+       "any": [
+        "json(..65536)",
+        "null"
+       ]
+      },
+      "box": "match ^[A-Za-z0-9_-]{1,64}$",
+      "claimed_author": "match ^[a-z2-7]{26}$",
+      "created": "int(0..)",
+      "files": {
+       "list(0..5)": {
+        "bytes": "int(0..)",
+        "file_id": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        "mime": "text(0..64)",
+        "name": "text(1..128)"
+       }
+      },
+      "id": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "reason": {
+       "any": [
+        "null",
+        "text(1..500)"
+       ]
+      },
+      "rev": "int(0..)",
+      "status": "one(approved|archived|open|rejected)",
+      "unfamiliar": "bool",
+      "updated": "int(0..)",
+      "verified": "bool"
+     }
+    },
+    "next": {
+     "any": [
+      "null",
+      "text(1..128)"
+     ]
+    }
+   }
+  },
+  "inbox.mine": {
+   "needs": "inbox",
+   "params": {
+    "before?": "text(1..128)",
+    "box?": "match ^[A-Za-z0-9_-]{1,64}$",
+    "limit?": "int(1..100)"
+   },
+   "result": {
+    "items": {
+     "list(0..100)": {
+      "body": {
+       "any": [
+        "json(..65536)",
+        "null"
+       ]
+      },
+      "box": "match ^[A-Za-z0-9_-]{1,64}$",
+      "created": "int(0..)",
+      "files": {
+       "list(0..5)": {
+        "bytes": "int(0..)",
+        "file_id": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        "mime": "text(0..64)",
+        "name": "text(1..128)"
+       }
+      },
+      "id": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "reason": {
+       "any": [
+        "null",
+        "text(1..500)"
+       ]
+      },
+      "rev": "int(0..)",
+      "status": "one(approved|archived|open|rejected)",
+      "updated": "int(0..)"
+     }
+    },
+    "next": {
+     "any": [
+      "null",
+      "text(1..128)"
+     ]
+    }
+   }
+  },
+  "inbox.setStatus": {
+   "needs": "inbox",
+   "params": {
+    "ids": {
+     "list(1..100)": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "reason?": "text(1..500)",
+    "status": "one(approved|archived|open|rejected)"
+   },
+   "result": {
+    "changed": {
+     "list(0..100)": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    }
+   }
+  },
+  "inbox.submit": {
+   "needs": "inbox",
+   "params": {
+    "body": "json(..65536)",
+    "box": "match ^[A-Za-z0-9_-]{1,64}$",
+    "client_id": "match ^[A-Za-z0-9_-]{8,64}$",
+    "files?": {
+     "list(0..5)": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "labels?": {
+     "fields?": {
+      "map(..600) ^[A-Za-z0-9_-]{1,64}$": "text(0..160)"
+     },
+     "values?": {
+      "map(..600) ^[A-Za-z0-9_-]{1,64}$": "text(0..160)"
+     }
+    }
+   },
+   "result": {
+    "created": "int(0..)",
+    "id": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+   }
+  },
+  "media.youtube.close": {
+   "needs": "media.youtube",
+   "params": {},
+   "result": {}
+  },
+  "media.youtube.info": {
+   "needs": "media.youtube",
+   "params": {
+    "video_id": "match ^[A-Za-z0-9_-]{11}$"
+   },
+   "result": {
+    "any": [
+     "null",
+     {
+      "author": "text(0..100)",
+      "title": "text(0..200)"
+     }
+    ]
+   }
+  },
+  "media.youtube.load": {
+   "needs": "media.youtube",
+   "params": {
+    "start?": "num(0..86400)",
+    "video_id": "match ^[A-Za-z0-9_-]{11}$"
+   },
+   "result": {}
+  },
+  "media.youtube.pause": {
+   "needs": "media.youtube",
+   "params": {},
+   "result": {}
+  },
+  "media.youtube.play": {
+   "needs": "media.youtube",
+   "params": {},
+   "result": {}
+  },
+  "media.youtube.rate": {
+   "needs": "media.youtube",
+   "params": {
+    "rate": "num(0.25..2)"
+   },
+   "result": {}
+  },
+  "media.youtube.seek": {
+   "needs": "media.youtube",
+   "params": {
+    "seconds": "num(0..86400)"
+   },
+   "result": {}
+  },
+  "members.actions": {
+   "needs": null,
+   "params": {
+    "ids": {
+     "list(1..100)": "match ^[a-z2-7]{26}$"
+    }
+   },
+   "result": {
+    "list(0..100)": {
+     "actions": {
+      "list(0..32)": "match ^[a-z][a-z0-9_.]{1,31}$"
+     },
+     "id": "match ^[a-z2-7]{26}$"
+    }
+   }
+  },
+  "members.get": {
+   "needs": "members.names",
+   "params": {
+    "ids": {
+     "list(1..100)": "match ^[a-z2-7]{26}$"
+    }
+   },
+   "result": {
+    "list(0..100)": {
+     "avatar?": {
+      "bytes": "bytes(..262144)",
+      "mime": "one(image/jpeg|image/png|image/webp)"
+     },
+     "id": "match ^[a-z2-7]{26}$",
+     "name": "text(0..64)"
+    }
+   }
+  },
+  "members.list": {
+   "needs": "members.names",
+   "params": {},
+   "result": {
+    "list(0..500)": {
+     "id": "match ^[a-z2-7]{26}$",
+     "name": "text(0..64)"
+    }
+   }
+  },
+  "mentions.open": {
+   "needs": "mentions",
+   "params": {
+    "token": "match ^(?:<#[0-9a-fA-F-]{36}>|<@[a-z2-7]{26}>)$"
+   },
+   "result": {}
+  },
+  "mentions.pick": {
+   "needs": "mentions",
+   "params": {
+    "kinds": {
+     "list(1..2)": "one(channel|member)"
+    }
+   },
+   "result": {
+    "any": [
+     "null",
+     {
+      "kind": "one(channel|member)",
+      "label": "text(0..64)",
+      "ref": "text(0..64)"
+     }
+    ]
+   }
+  },
+  "mentions.resolve": {
+   "needs": "mentions",
+   "params": {
+    "tokens": {
+     "list(1..50)": "match ^(?:<#[0-9a-fA-F-]{36}>|<@[a-z2-7]{26}>)$"
+    }
+   },
+   "result": {
+    "list(0..50)": {
+     "available": "bool",
+     "kind": "one(channel|member)",
+     "label": "text(0..64)",
+     "ref": "text(0..64)"
+    }
+   }
+  },
+  "notify.send": {
+   "needs": "notify",
+   "params": {
+    "direct?": "bool",
+    "open?": "json(..1024)",
+    "tag?": "match ^[A-Za-z0-9_.:-]{1,64}$",
+    "text": "match ^[^\\r\\n\\t]*$",
+    "to": {
+     "list(1..50)": "match ^[a-z2-7]{26}$"
+    }
+   },
+   "result": {}
+  },
+  "prefs.get": {
+   "needs": null,
+   "params": {},
+   "result": {
+    "value": {
+     "any": [
+      "json(..16384)",
+      "null"
+     ]
+    }
+   }
+  },
+  "prefs.set": {
+   "needs": null,
+   "params": {
+    "value": "json(..16384)"
+   },
+   "result": {}
+  },
+  "session.create": {
+   "needs": null,
+   "params": {
+    "mode": "lit(private)",
+    "players": {
+     "list(1..8)": "match ^[a-z2-7]{26}$"
+    },
+    "spectators?": "bool",
+    "title?": "text(0..64)"
+   },
+   "result": {
+    "created_by": "match ^[a-z2-7]{26}$",
+    "id": "match ^[A-Za-z0-9-]{8,64}$",
+    "mode": "one(private|shared)",
+    "players": {
+     "list(0..64)": "match ^[a-z2-7]{26}$"
+    },
+    "spectators": "bool",
+    "title?": "text(0..64)"
+   }
+  },
+  "session.invite": {
+   "needs": "chat.post_card",
+   "params": {
+    "session_id": "match ^[A-Za-z0-9-]{8,64}$"
+   },
+   "result": {}
+  },
+  "session.leave": {
+   "needs": null,
+   "params": {
+    "session_id": "match ^[A-Za-z0-9-]{8,64}$"
+   },
+   "result": {}
+  },
+  "session.list": {
+   "needs": null,
+   "params": {
+    "heads?": "bool"
+   },
+   "result": {
+    "list(0..100)": {
+     "created_by": "match ^[a-z2-7]{26}$",
+     "head_seq?": "int(0..)",
+     "id": "match ^[A-Za-z0-9-]{8,64}$",
+     "mode": "one(private|shared)",
+     "players": {
+      "list(0..64)": "match ^[a-z2-7]{26}$"
+     },
+     "spectators": "bool",
+     "title?": "text(0..64)"
+    }
+   }
+  },
+  "session.open": {
+   "needs": null,
+   "params": {
+    "session_id": "match ^[A-Za-z0-9-]{8,64}$"
+   },
+   "result": {}
+  },
+  "settings.get": {
+   "needs": null,
+   "params": {},
+   "result": {
+    "values": {
+     "map(..16)": {
+      "any": [
+       "bool",
+       "num(..)",
+       "text(0..200)"
+      ]
+     }
+    }
+   }
+  },
+  "settings.set": {
+   "needs": null,
+   "params": {
+    "values": {
+     "map(..16) ^[a-z][a-z0-9_]{0,31}$": {
+      "any": [
+       "bool",
+       "num(..)",
+       "text(0..200)"
+      ]
+     }
+    }
+   },
+   "result": {
+    "values": {
+     "map(..16)": {
+      "any": [
+       "bool",
+       "num(..)",
+       "text(0..200)"
+      ]
+     }
+    }
+   }
+  },
+  "state.append": {
+   "needs": null,
+   "params": {
+    "body": "json(..16384, sv)",
+    "client_event_id": "match ^[A-Za-z0-9_-]{8,64}$",
+    "type": "match ^[a-z][a-z0-9_.]{0,63}$"
+   },
+   "result": {
+    "seq": "int(1..)"
+   }
+  },
+  "state.load": {
+   "needs": null,
+   "params": {},
+   "result": {
+    "events": {
+     "list(0..10000)": {
+      "author": "match ^[a-z2-7]{26}$",
+      "body": "json(..16384, sv)",
+      "client_event_id": "match ^[A-Za-z0-9_-]{8,64}$",
+      "seq": "int(1..)",
+      "type": "match ^[a-z][a-z0-9_.]{0,63}$"
+     }
+    },
+    "head_seq": "int(0..)",
+    "snapshot?": {
+     "seq": "int(0..)",
+     "state": "json(..1048576, sv)"
+    }
+   }
+  },
+  "state.snapshot": {
+   "needs": null,
+   "params": {
+    "state": "json(..1048576, sv)",
+    "upto_seq": "int(1..)"
+   },
+   "result": {}
+  },
+  "time.now": {
+   "needs": null,
+   "params": {},
+   "result": {
+    "server_ms": "int(0..)"
+   }
+  },
+  "topic.append": {
+   "needs": "topics",
+   "params": {
+    "as?": "match ^[a-z][a-z0-9_.]{1,31}$",
+    "body": "json(..16384, sv)",
+    "card?": "bool",
+    "client_event_id": "match ^[A-Za-z0-9_-]{8,64}$",
+    "replaces?": "int(1..)",
+    "reply?": "bool",
+    "topic_id": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+    "type": "match ^[a-z][a-z0-9_.]{0,63}$"
+   },
+   "result": {
+    "seq": "int(1..)"
+   }
+  },
+  "topic.config": {
+   "needs": "topics",
+   "params": {},
+   "result": {
+    "create_every_s": "int(0..3600)",
+    "reply_every_s": "int(0..3600)"
+   }
+  },
+  "topic.configure": {
+   "needs": "topics",
+   "params": {
+    "create_every_s": "int(0..3600)",
+    "reply_every_s": "int(0..3600)"
+   },
+   "result": {}
+  },
+  "topic.create": {
+   "needs": "topics",
+   "params": {
+    "client_topic_id": "match ^[A-Za-z0-9_-]{8,64}$"
+   },
+   "result": {
+    "topic_id": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+   }
+  },
+  "topic.delete": {
+   "needs": "topics",
+   "params": {
+    "topic_id": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+   },
+   "result": {}
+  },
+  "topic.list": {
+   "needs": "topics",
+   "params": {
+    "before?": "text(1..128)",
+    "ids?": {
+     "list(1..50)": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "limit?": "int(1..100)",
+    "order?": "one(activity|created)"
+   },
+   "result": {
+    "next": {
+     "any": [
+      "null",
+      "text(1..128)"
+     ]
+    },
+    "topics": {
+     "list(0..100)": {
+      "card": {
+       "any": [
+        "null",
+        {
+         "as?": "match ^[a-z][a-z0-9_.]{1,31}$",
+         "at": "int(0..)",
+         "author": "match ^[a-z2-7]{26}$",
+         "body": "json(..16384)",
+         "replaces?": "int(1..)",
+         "reply?": "bool",
+         "seq": "int(1..)",
+         "type": "match ^[a-z][a-z0-9_.]{0,63}$"
+        }
+       ]
+      },
+      "created": "int(0..)",
+      "created_by": {
+       "any": [
+        "match ^[a-z2-7]{26}$",
+        "null"
+       ]
+      },
+      "last_at": "int(0..)",
+      "last_by": {
+       "any": [
+        "match ^[a-z2-7]{26}$",
+        "null"
+       ]
+      },
+      "last_seq": "int(0..)",
+      "locked": "bool",
+      "replies": "int(0..)",
+      "topic_id": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+     }
+    }
+   }
+  },
+  "topic.load": {
+   "needs": "topics",
+   "params": {
+    "after_seq?": "int(0..)",
+    "before_seq?": "int(1..)",
+    "limit?": "int(1..200)",
+    "topic_id": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+   },
+   "result": {
+    "events": {
+     "list(0..200)": {
+      "as?": "match ^[a-z][a-z0-9_.]{1,31}$",
+      "at": "int(0..)",
+      "author": "match ^[a-z2-7]{26}$",
+      "body": "json(..16384)",
+      "replaces?": "int(1..)",
+      "reply?": "bool",
+      "seq": "int(1..)",
+      "type": "match ^[a-z][a-z0-9_.]{0,63}$"
+     }
+    },
+    "first_seq?": "int(1..)",
+    "head_seq": "int(0..)",
+    "last_seq?": "int(1..)",
+    "locked": "bool",
+    "more": "bool"
+   }
+  },
+  "topic.lock": {
+   "needs": "topics",
+   "params": {
+    "locked": "bool",
+    "topic_id": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+   },
+   "result": {}
+  },
+  "topic.redact": {
+   "needs": "topics",
+   "params": {
+    "seqs": {
+     "list(1..50)": "int(1..)"
+    },
+    "topic_id": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+   },
+   "result": {
+    "redacted": {
+     "list(0..10000)": "int(1..)"
+    }
+   }
+  },
+  "topic.unwatch": {
+   "needs": "topics",
+   "params": {
+    "topic_id": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+   },
+   "result": {}
+  },
+  "topic.watch": {
+   "needs": "topics",
+   "params": {
+    "topic_id": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+   },
+   "result": {}
+  },
+  "ui.exitFullscreen": {
+   "needs": null,
+   "params": {},
+   "result": {}
+  },
+  "ui.openPermissions": {
+   "needs": null,
+   "params": {
+    "action?": {
+     "any": [
+      "match ^[a-z][a-z0-9_.]{1,31}$",
+      "one(@manage|@use)"
+     ]
+    }
+   },
+   "result": {}
+  },
+  "ui.openSettings": {
+   "needs": null,
+   "params": {},
+   "result": {}
+  },
+  "ui.requestFullscreen": {
+   "needs": "ui.fullscreen",
+   "params": {},
+   "result": {}
+  },
+  "ui.saveFile": {
+   "needs": null,
+   "params": {
+    "bytes": "bytes(..20971520)",
+    "mime": "one(application/json|text/csv|text/plain)",
+    "name": "text(1..128)"
+   },
+   "result": {
+    "saved": "bool"
+   }
+  },
+  "ui.setBadge": {
+   "needs": null,
+   "params": {
+    "count": "int(0..99)"
+   },
+   "result": {}
+  },
+  "ui.setTitle": {
+   "needs": null,
+   "params": {
+    "title": "text(0..64)"
+   },
+   "result": {}
+  },
+  "ui.toast": {
+   "needs": null,
+   "params": {
+    "kind?": "one(error|info)",
+    "message": "text(1..140)"
+   },
+   "result": {}
+  },
+  "verify.askAgain": {
+   "needs": "verify",
+   "params": {},
+   "result": {
+    "count": "int(0..)"
+   }
+  },
+  "verify.cancel": {
+   "needs": "verify",
+   "params": {},
+   "result": {
+    "attempt": {
+     "any": [
+      "null",
+      {
+       "door": "match ^[a-z0-9]{2,16}$",
+       "ends_at": "text(0..40)",
+       "state": "one(open|waiting)",
+       "steps": {
+        "list(0..10)": {
+         "checks": {
+          "list(0..8)": {
+           "at?": "text(0..40)",
+           "count?": "int(1..3)",
+           "days?": "int(1..)",
+           "have?": "int(0..9)",
+           "id": "match ^[a-z0-9]{2,16}$",
+           "items?": {
+            "list(0..10)": {
+             "id": "match ^[a-z0-9]{2,16}$",
+             "long?": "bool",
+             "q": "text(0..300)"
+            }
+           },
+           "kind": "one(age|code|declare|linked|member|picture|questions|quiz|review|rules|two_step|vouch|word)",
+           "level?": "one(easy|hard)",
+           "minutes?": "int(1..)",
+           "pass?": "int(1..)",
+           "rules?": {
+            "list": {
+             "list(0..64)": {
+              "text": "text(0..4000)",
+              "title": "text(0..400)"
+             }
+            },
+            "version": "int(0..)"
+           },
+           "state": "one(done|later|no|staff|todo)",
+           "text?": "text(0..300)",
+           "total?": "int(1..)",
+           "which?": {
+            "list(0..2)": "one(discord|steam)"
+           }
+          }
+         },
+         "done": "bool",
+         "need": "one(all|any)"
+        }
+       },
+       "tries_left": "int(0..20)",
+       "work": {
+        "any": [
+         "null",
+         {
+          "bits": "int(1..22)",
+          "challenge": "match ^[0-9a-f]{32}$"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "can": {
+     "manage": "bool",
+     "review": "bool",
+     "vouch": "bool"
+    },
+    "doors": {
+     "list(0..8)": {
+      "about": "text(0..160)",
+      "id": "match ^[a-z0-9]{2,16}$",
+      "kinds": {
+       "list(0..40)": "one(age|code|declare|linked|member|picture|questions|quiz|review|rules|two_step|vouch|word)"
+      },
+      "name": "text(0..40)",
+      "state": "one(open|passed|waiting)",
+      "until?": "text(0..40)"
+     }
+    },
+    "help": "bool",
+    "keep_days": "int(1..366)",
+    "look": {
+     "accent": "match ^(#[0-9a-f]{6})?$",
+     "scene": "one(desk|garden|gate|harbour|night|plain)",
+     "texts": {
+      "map(..9)": {
+       "done": "text(0..300)",
+       "intro": "text(0..600)",
+       "title": "text(0..60)"
+      }
+     }
+    },
+    "me": "one(blocked|exempt|needed|passed|waiting)",
+    "next_at": {
+     "any": [
+      "null",
+      "text(0..40)"
+     ]
+    },
+    "note": {
+     "any": [
+      "null",
+      "text(0..200)"
+     ]
+    },
+    "on": "bool",
+    "raid": "bool",
+    "server_name": "text(0..120)"
+   }
+  },
+  "verify.challenge": {
+   "needs": "verify",
+   "params": {
+    "check": "match ^[a-z0-9]{2,16}$",
+    "lang?": "one(de|en|es|fr|it|nl|pl|pt)",
+    "plain?": "bool"
+   },
+   "result": {
+    "any": [
+     {
+      "ask": {
+       "exactly?": "int(1..9)",
+       "shape": "one(bell|boat|cup|fish|house|key|kite|lamp|leaf|mushroom|snail|umbrella)"
+      },
+      "cells": "int(4..16)",
+      "columns": "int(2..4)",
+      "ends_at": "text(0..40)",
+      "image": "match ^data:image/png;base64,[A-Za-z0-9+/=]+$",
+      "kind": "lit(picture)",
+      "ref": "match ^[0-9a-f]{8}$"
+     },
+     {
+      "ends_at": "text(0..40)",
+      "image": "match ^data:image/png;base64,[A-Za-z0-9+/=]+$",
+      "kind": "lit(code)",
+      "length": "int(4..8)",
+      "ref": "match ^[0-9a-f]{8}$"
+     },
+     {
+      "ends_at": "text(0..40)",
+      "kind": "lit(plain)",
+      "lists": {
+       "list(1..5)": {
+        "group": "one(animal|body|clothing|colour|food|vehicle)",
+        "words": {
+         "list(2..9)": "text(1..40)"
+        }
+       }
+      },
+      "ref": "match ^[0-9a-f]{8}$",
+      "work": {
+       "bits": "int(1..22)",
+       "challenge": "match ^[0-9a-f]{32}$"
+      }
+     },
+     {
+      "ends_at": "text(0..40)",
+      "kind": "lit(quiz)",
+      "questions": {
+       "list(0..10)": {
+        "options": {
+         "list(0..8)": {
+          "id": "match ^[a-z0-9]{2,16}$",
+          "t": "text(0..120)"
+         }
+        },
+        "pick": "int(1..8)",
+        "q": "text(0..300)"
+       }
+      },
+      "ref": "match ^[0-9a-f]{8}$"
+     },
+     {
+      "ends_at": "text(0..40)",
+      "kind": "lit(word)",
+      "ref": "match ^[0-9a-f]{8}$",
+      "work": {
+       "bits": "int(1..22)",
+       "challenge": "match ^[0-9a-f]{32}$"
+      }
+     }
+    ]
+   }
+  },
+  "verify.config": {
+   "needs": "verify",
+   "params": {},
+   "result": {
+    "answers": {
+     "quiz": {
+      "map(..64) ^[a-z0-9]{2,16}$": {
+       "map(..10) ^[a-z0-9]{2,16}$": {
+        "list(1..8)": "match ^[a-z0-9]{2,16}$"
+       }
+      }
+     },
+     "words": {
+      "map(..64) ^[a-z0-9]{2,16}$": {
+       "any": [
+        "null",
+        {
+         "list(1..20)": "text(1..64)"
+        }
+       ]
+      }
+     }
+    },
+    "config": {
+     "after_fails": "int(0..20)",
+     "again_days": "int(0..730)",
+     "deadline_hours": "int(0..720)",
+     "doors": {
+      "list(1..8)": {
+       "about": "text(0..160)",
+       "id": "match ^[a-z0-9]{2,16}$",
+       "name": "text(1..40)",
+       "steps": {
+        "list(1..6)": {
+         "checks": {
+          "list(1..5)": {
+           "any": [
+            {
+             "adult?": "bool",
+             "id": "match ^[a-z0-9]{2,16}$",
+             "kind": "lit(declare)",
+             "statement": "text(1..300)"
+            },
+            {
+             "count": "int(1..3)",
+             "id": "match ^[a-z0-9]{2,16}$",
+             "kind": "lit(vouch)"
+            },
+            {
+             "days": "int(1..365)",
+             "else": "one(staff|wait)",
+             "id": "match ^[a-z0-9]{2,16}$",
+             "kind": "lit(age)"
+            },
+            {
+             "id": "match ^[a-z0-9]{2,16}$",
+             "items": {
+              "list(1..10)": {
+               "id": "match ^[a-z0-9]{2,16}$",
+               "long?": "bool",
+               "q": "text(1..300)"
+              }
+             },
+             "kind": "lit(questions)"
+            },
+            {
+             "id": "match ^[a-z0-9]{2,16}$",
+             "kind": "lit(code)"
+            },
+            {
+             "id": "match ^[a-z0-9]{2,16}$",
+             "kind": "lit(linked)",
+             "which": {
+              "list(1..2)": "one(discord|steam)"
+             }
+            },
+            {
+             "id": "match ^[a-z0-9]{2,16}$",
+             "kind": "lit(member)",
+             "minutes": "int(1..10080)"
+            },
+            {
+             "id": "match ^[a-z0-9]{2,16}$",
+             "kind": "lit(picture)",
+             "level": "one(easy|hard)"
+            },
+            {
+             "id": "match ^[a-z0-9]{2,16}$",
+             "kind": "lit(quiz)",
+             "pass": "int(1..10)",
+             "questions": {
+              "list(1..10)": {
+               "id": "match ^[a-z0-9]{2,16}$",
+               "options": {
+                "list(2..8)": {
+                 "id": "match ^[a-z0-9]{2,16}$",
+                 "t": "text(1..120)"
+                }
+               },
+               "q": "text(1..300)"
+              }
+             }
+            },
+            {
+             "id": "match ^[a-z0-9]{2,16}$",
+             "kind": "lit(review)"
+            },
+            {
+             "id": "match ^[a-z0-9]{2,16}$",
+             "kind": "lit(rules)"
+            },
+            {
+             "id": "match ^[a-z0-9]{2,16}$",
+             "kind": "lit(two_step)"
+            },
+            {
+             "id": "match ^[a-z0-9]{2,16}$",
+             "kind": "lit(word)",
+             "prompt": "text(1..200)"
+            }
+           ]
+          }
+         },
+         "need": "one(all|any)"
+        }
+       }
+      }
+     },
+     "exempt_role_ids": {
+      "list(0..10)": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+     },
+     "help": "bool",
+     "keep_days": "int(7..90)",
+     "look": {
+      "accent": "match ^(#[0-9a-f]{6})?$",
+      "scene": "one(desk|garden|gate|harbour|night|plain)",
+      "texts": {
+       "map(..9) ^(default|[a-z]{2})$": {
+        "done": "text(0..300)",
+        "intro": "text(0..600)",
+        "title": "text(0..60)"
+       }
+      }
+     },
+     "on": "bool",
+     "preset": "one(balanced|custom|easy|strict)",
+     "raid": {
+      "auto": "bool",
+      "minutes": "int(15..1440)",
+      "staff": "bool",
+      "with_lockdown": "bool"
+     },
+     "time_limit_minutes": "int(5..60)",
+     "tries": "int(2..10)",
+     "v": "lit(1)",
+     "vouch": {
+      "min_days": "int(0..365)",
+      "per_week": "int(1..50)"
+     },
+     "wait_minutes": "int(1..1440)",
+     "work": "one(heavy|light|normal)"
+    },
+    "inbox": "bool",
+    "raid_by": {
+     "any": [
+      "null",
+      "one(auto|lockdown|staff)"
+     ]
+    },
+    "raid_until": {
+     "any": [
+      "null",
+      "text(0..40)"
+     ]
+    },
+    "roles": {
+     "list(0..250)": {
+      "id": "text(0..64)",
+      "name": "text(0..120)",
+      "staff": "bool"
+     }
+    },
+    "stored_words": {
+     "map(..64)": "int(0..)"
+    },
+    "version": "int(0..)"
+   }
+  },
+  "verify.decide": {
+   "needs": "verify",
+   "params": {
+    "decision": "one(again|end|pass|refuse|rerun|role)",
+    "door": "match ^[a-z0-9]{2,16}$",
+    "member": "match ^[a-z2-7]{26}$",
+    "note?": "text(0..200)",
+    "tab": "one(failed|missing|passed|waiting)"
+   },
+   "result": {}
+  },
+  "verify.get": {
+   "needs": "verify",
+   "params": {},
+   "result": {
+    "attempt": {
+     "any": [
+      "null",
+      {
+       "door": "match ^[a-z0-9]{2,16}$",
+       "ends_at": "text(0..40)",
+       "state": "one(open|waiting)",
+       "steps": {
+        "list(0..10)": {
+         "checks": {
+          "list(0..8)": {
+           "at?": "text(0..40)",
+           "count?": "int(1..3)",
+           "days?": "int(1..)",
+           "have?": "int(0..9)",
+           "id": "match ^[a-z0-9]{2,16}$",
+           "items?": {
+            "list(0..10)": {
+             "id": "match ^[a-z0-9]{2,16}$",
+             "long?": "bool",
+             "q": "text(0..300)"
+            }
+           },
+           "kind": "one(age|code|declare|linked|member|picture|questions|quiz|review|rules|two_step|vouch|word)",
+           "level?": "one(easy|hard)",
+           "minutes?": "int(1..)",
+           "pass?": "int(1..)",
+           "rules?": {
+            "list": {
+             "list(0..64)": {
+              "text": "text(0..4000)",
+              "title": "text(0..400)"
+             }
+            },
+            "version": "int(0..)"
+           },
+           "state": "one(done|later|no|staff|todo)",
+           "text?": "text(0..300)",
+           "total?": "int(1..)",
+           "which?": {
+            "list(0..2)": "one(discord|steam)"
+           }
+          }
+         },
+         "done": "bool",
+         "need": "one(all|any)"
+        }
+       },
+       "tries_left": "int(0..20)",
+       "work": {
+        "any": [
+         "null",
+         {
+          "bits": "int(1..22)",
+          "challenge": "match ^[0-9a-f]{32}$"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "can": {
+     "manage": "bool",
+     "review": "bool",
+     "vouch": "bool"
+    },
+    "doors": {
+     "list(0..8)": {
+      "about": "text(0..160)",
+      "id": "match ^[a-z0-9]{2,16}$",
+      "kinds": {
+       "list(0..40)": "one(age|code|declare|linked|member|picture|questions|quiz|review|rules|two_step|vouch|word)"
+      },
+      "name": "text(0..40)",
+      "state": "one(open|passed|waiting)",
+      "until?": "text(0..40)"
+     }
+    },
+    "help": "bool",
+    "keep_days": "int(1..366)",
+    "look": {
+     "accent": "match ^(#[0-9a-f]{6})?$",
+     "scene": "one(desk|garden|gate|harbour|night|plain)",
+     "texts": {
+      "map(..9)": {
+       "done": "text(0..300)",
+       "intro": "text(0..600)",
+       "title": "text(0..60)"
+      }
+     }
+    },
+    "me": "one(blocked|exempt|needed|passed|waiting)",
+    "next_at": {
+     "any": [
+      "null",
+      "text(0..40)"
+     ]
+    },
+    "note": {
+     "any": [
+      "null",
+      "text(0..200)"
+     ]
+    },
+    "on": "bool",
+    "raid": "bool",
+    "server_name": "text(0..120)"
+   }
+  },
+  "verify.help": {
+   "needs": "verify",
+   "params": {},
+   "result": {
+    "attempt": {
+     "any": [
+      "null",
+      {
+       "door": "match ^[a-z0-9]{2,16}$",
+       "ends_at": "text(0..40)",
+       "state": "one(open|waiting)",
+       "steps": {
+        "list(0..10)": {
+         "checks": {
+          "list(0..8)": {
+           "at?": "text(0..40)",
+           "count?": "int(1..3)",
+           "days?": "int(1..)",
+           "have?": "int(0..9)",
+           "id": "match ^[a-z0-9]{2,16}$",
+           "items?": {
+            "list(0..10)": {
+             "id": "match ^[a-z0-9]{2,16}$",
+             "long?": "bool",
+             "q": "text(0..300)"
+            }
+           },
+           "kind": "one(age|code|declare|linked|member|picture|questions|quiz|review|rules|two_step|vouch|word)",
+           "level?": "one(easy|hard)",
+           "minutes?": "int(1..)",
+           "pass?": "int(1..)",
+           "rules?": {
+            "list": {
+             "list(0..64)": {
+              "text": "text(0..4000)",
+              "title": "text(0..400)"
+             }
+            },
+            "version": "int(0..)"
+           },
+           "state": "one(done|later|no|staff|todo)",
+           "text?": "text(0..300)",
+           "total?": "int(1..)",
+           "which?": {
+            "list(0..2)": "one(discord|steam)"
+           }
+          }
+         },
+         "done": "bool",
+         "need": "one(all|any)"
+        }
+       },
+       "tries_left": "int(0..20)",
+       "work": {
+        "any": [
+         "null",
+         {
+          "bits": "int(1..22)",
+          "challenge": "match ^[0-9a-f]{32}$"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "can": {
+     "manage": "bool",
+     "review": "bool",
+     "vouch": "bool"
+    },
+    "doors": {
+     "list(0..8)": {
+      "about": "text(0..160)",
+      "id": "match ^[a-z0-9]{2,16}$",
+      "kinds": {
+       "list(0..40)": "one(age|code|declare|linked|member|picture|questions|quiz|review|rules|two_step|vouch|word)"
+      },
+      "name": "text(0..40)",
+      "state": "one(open|passed|waiting)",
+      "until?": "text(0..40)"
+     }
+    },
+    "help": "bool",
+    "keep_days": "int(1..366)",
+    "look": {
+     "accent": "match ^(#[0-9a-f]{6})?$",
+     "scene": "one(desk|garden|gate|harbour|night|plain)",
+     "texts": {
+      "map(..9)": {
+       "done": "text(0..300)",
+       "intro": "text(0..600)",
+       "title": "text(0..60)"
+      }
+     }
+    },
+    "me": "one(blocked|exempt|needed|passed|waiting)",
+    "next_at": {
+     "any": [
+      "null",
+      "text(0..40)"
+     ]
+    },
+    "note": {
+     "any": [
+      "null",
+      "text(0..200)"
+     ]
+    },
+    "on": "bool",
+    "raid": "bool",
+    "server_name": "text(0..120)"
+   }
+  },
+  "verify.queue": {
+   "needs": "verify",
+   "params": {
+    "before?": "text(0..40)",
+    "tab": "one(failed|missing|passed|waiting)"
+   },
+   "result": {
+    "items": {
+     "list(0..50)": {
+      "at": "text(0..40)",
+      "by?": {
+       "list(0..4)": "match ^[a-z2-7]{26}$"
+      },
+      "checks": {
+       "list(0..50)": {
+        "kind": "one(age|code|declare|linked|member|picture|questions|quiz|review|rules|two_step|vouch|word)",
+        "state": "one(done|no|staff|todo)"
+       }
+      },
+      "door": "text(0..16)",
+      "how?": "text(0..24)",
+      "member": "match ^[a-z2-7]{26}$",
+      "role_missing?": "bool",
+      "state": "one(ended|expired|failed|missing|passed|refused|waiting)",
+      "submission?": "text(0..64)",
+      "tries": "int(0..)",
+      "until?": "text(0..40)"
+     }
+    },
+    "next": {
+     "any": [
+      "null",
+      "text(0..40)"
+     ]
+    }
+   }
+  },
+  "verify.raid": {
+   "needs": "verify",
+   "params": {
+    "minutes": "int(0..1440)"
+   },
+   "result": {
+    "until": {
+     "any": [
+      "null",
+      "text(0..40)"
+     ]
+    }
+   }
+  },
+  "verify.save": {
+   "needs": "verify",
+   "params": {
+    "answers": {
+     "quiz": {
+      "map(..64) ^[a-z0-9]{2,16}$": {
+       "map(..10) ^[a-z0-9]{2,16}$": {
+        "list(1..8)": "match ^[a-z0-9]{2,16}$"
+       }
+      }
+     },
+     "words": {
+      "map(..64) ^[a-z0-9]{2,16}$": {
+       "any": [
+        "null",
+        {
+         "list(1..20)": "text(1..64)"
+        }
+       ]
+      }
+     }
+    },
+    "config": {
+     "after_fails": "int(0..20)",
+     "again_days": "int(0..730)",
+     "deadline_hours": "int(0..720)",
+     "doors": {
+      "list(1..8)": {
+       "about": "text(0..160)",
+       "id": "match ^[a-z0-9]{2,16}$",
+       "name": "text(1..40)",
+       "steps": {
+        "list(1..6)": {
+         "checks": {
+          "list(1..5)": {
+           "any": [
+            {
+             "adult?": "bool",
+             "id": "match ^[a-z0-9]{2,16}$",
+             "kind": "lit(declare)",
+             "statement": "text(1..300)"
+            },
+            {
+             "count": "int(1..3)",
+             "id": "match ^[a-z0-9]{2,16}$",
+             "kind": "lit(vouch)"
+            },
+            {
+             "days": "int(1..365)",
+             "else": "one(staff|wait)",
+             "id": "match ^[a-z0-9]{2,16}$",
+             "kind": "lit(age)"
+            },
+            {
+             "id": "match ^[a-z0-9]{2,16}$",
+             "items": {
+              "list(1..10)": {
+               "id": "match ^[a-z0-9]{2,16}$",
+               "long?": "bool",
+               "q": "text(1..300)"
+              }
+             },
+             "kind": "lit(questions)"
+            },
+            {
+             "id": "match ^[a-z0-9]{2,16}$",
+             "kind": "lit(code)"
+            },
+            {
+             "id": "match ^[a-z0-9]{2,16}$",
+             "kind": "lit(linked)",
+             "which": {
+              "list(1..2)": "one(discord|steam)"
+             }
+            },
+            {
+             "id": "match ^[a-z0-9]{2,16}$",
+             "kind": "lit(member)",
+             "minutes": "int(1..10080)"
+            },
+            {
+             "id": "match ^[a-z0-9]{2,16}$",
+             "kind": "lit(picture)",
+             "level": "one(easy|hard)"
+            },
+            {
+             "id": "match ^[a-z0-9]{2,16}$",
+             "kind": "lit(quiz)",
+             "pass": "int(1..10)",
+             "questions": {
+              "list(1..10)": {
+               "id": "match ^[a-z0-9]{2,16}$",
+               "options": {
+                "list(2..8)": {
+                 "id": "match ^[a-z0-9]{2,16}$",
+                 "t": "text(1..120)"
+                }
+               },
+               "q": "text(1..300)"
+              }
+             }
+            },
+            {
+             "id": "match ^[a-z0-9]{2,16}$",
+             "kind": "lit(review)"
+            },
+            {
+             "id": "match ^[a-z0-9]{2,16}$",
+             "kind": "lit(rules)"
+            },
+            {
+             "id": "match ^[a-z0-9]{2,16}$",
+             "kind": "lit(two_step)"
+            },
+            {
+             "id": "match ^[a-z0-9]{2,16}$",
+             "kind": "lit(word)",
+             "prompt": "text(1..200)"
+            }
+           ]
+          }
+         },
+         "need": "one(all|any)"
+        }
+       }
+      }
+     },
+     "exempt_role_ids": {
+      "list(0..10)": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+     },
+     "help": "bool",
+     "keep_days": "int(7..90)",
+     "look": {
+      "accent": "match ^(#[0-9a-f]{6})?$",
+      "scene": "one(desk|garden|gate|harbour|night|plain)",
+      "texts": {
+       "map(..9) ^(default|[a-z]{2})$": {
+        "done": "text(0..300)",
+        "intro": "text(0..600)",
+        "title": "text(0..60)"
+       }
+      }
+     },
+     "on": "bool",
+     "preset": "one(balanced|custom|easy|strict)",
+     "raid": {
+      "auto": "bool",
+      "minutes": "int(15..1440)",
+      "staff": "bool",
+      "with_lockdown": "bool"
+     },
+     "time_limit_minutes": "int(5..60)",
+     "tries": "int(2..10)",
+     "v": "lit(1)",
+     "vouch": {
+      "min_days": "int(0..365)",
+      "per_week": "int(1..50)"
+     },
+     "wait_minutes": "int(1..1440)",
+     "work": "one(heavy|light|normal)"
+    },
+    "version": "int(0..)"
+   },
+   "result": {
+    "version": "int(0..)"
+   }
+  },
+  "verify.setup": {
+   "needs": "verify",
+   "params": {
+    "do": "one(apply|plan|undo)",
+    "role?": "text(0..64)"
+   },
+   "result": {
+    "blocked": {
+     "any": [
+      "null",
+      "text(0..300)"
+     ]
+    },
+    "can_undo": "bool",
+    "done": "bool",
+    "health": {
+     "list(0..40)": {
+      "code": "text(0..32)",
+      "level": "one(info|stop|warn)",
+      "text": "text(0..400)"
+     }
+    },
+    "lines": {
+     "list(0..40)": "text(0..300)"
+    },
+    "plan": {
+     "list(0..40)": "text(0..300)"
+    },
+    "role": {
+     "any": [
+      "null",
+      {
+       "id": "text(0..64)",
+       "name": "text(0..120)"
+      }
+     ]
+    },
+    "roles": {
+     "list(0..250)": {
+      "id": "text(0..64)",
+      "name": "text(0..120)"
+     }
+    }
+   }
+  },
+  "verify.start": {
+   "needs": "verify",
+   "params": {
+    "door": "match ^[a-z0-9]{2,16}$"
+   },
+   "result": {
+    "attempt": {
+     "any": [
+      "null",
+      {
+       "door": "match ^[a-z0-9]{2,16}$",
+       "ends_at": "text(0..40)",
+       "state": "one(open|waiting)",
+       "steps": {
+        "list(0..10)": {
+         "checks": {
+          "list(0..8)": {
+           "at?": "text(0..40)",
+           "count?": "int(1..3)",
+           "days?": "int(1..)",
+           "have?": "int(0..9)",
+           "id": "match ^[a-z0-9]{2,16}$",
+           "items?": {
+            "list(0..10)": {
+             "id": "match ^[a-z0-9]{2,16}$",
+             "long?": "bool",
+             "q": "text(0..300)"
+            }
+           },
+           "kind": "one(age|code|declare|linked|member|picture|questions|quiz|review|rules|two_step|vouch|word)",
+           "level?": "one(easy|hard)",
+           "minutes?": "int(1..)",
+           "pass?": "int(1..)",
+           "rules?": {
+            "list": {
+             "list(0..64)": {
+              "text": "text(0..4000)",
+              "title": "text(0..400)"
+             }
+            },
+            "version": "int(0..)"
+           },
+           "state": "one(done|later|no|staff|todo)",
+           "text?": "text(0..300)",
+           "total?": "int(1..)",
+           "which?": {
+            "list(0..2)": "one(discord|steam)"
+           }
+          }
+         },
+         "done": "bool",
+         "need": "one(all|any)"
+        }
+       },
+       "tries_left": "int(0..20)",
+       "work": {
+        "any": [
+         "null",
+         {
+          "bits": "int(1..22)",
+          "challenge": "match ^[0-9a-f]{32}$"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "can": {
+     "manage": "bool",
+     "review": "bool",
+     "vouch": "bool"
+    },
+    "doors": {
+     "list(0..8)": {
+      "about": "text(0..160)",
+      "id": "match ^[a-z0-9]{2,16}$",
+      "kinds": {
+       "list(0..40)": "one(age|code|declare|linked|member|picture|questions|quiz|review|rules|two_step|vouch|word)"
+      },
+      "name": "text(0..40)",
+      "state": "one(open|passed|waiting)",
+      "until?": "text(0..40)"
+     }
+    },
+    "help": "bool",
+    "keep_days": "int(1..366)",
+    "look": {
+     "accent": "match ^(#[0-9a-f]{6})?$",
+     "scene": "one(desk|garden|gate|harbour|night|plain)",
+     "texts": {
+      "map(..9)": {
+       "done": "text(0..300)",
+       "intro": "text(0..600)",
+       "title": "text(0..60)"
+      }
+     }
+    },
+    "me": "one(blocked|exempt|needed|passed|waiting)",
+    "next_at": {
+     "any": [
+      "null",
+      "text(0..40)"
+     ]
+    },
+    "note": {
+     "any": [
+      "null",
+      "text(0..200)"
+     ]
+    },
+    "on": "bool",
+    "raid": "bool",
+    "server_name": "text(0..120)"
+   }
+  },
+  "verify.stats": {
+   "needs": "verify",
+   "params": {
+    "days": "int(1..90)"
+   },
+   "result": {
+    "days": {
+     "list(0..91)": {
+      "day": "text(0..10)",
+      "failed": "int(0..)",
+      "passed": "int(0..)",
+      "started": "int(0..)"
+     }
+    },
+    "typical_seconds": {
+     "any": [
+      "int(0..)",
+      "null"
+     ]
+    },
+    "waiting": "int(0..)",
+    "ways": {
+     "list(0..60)": {
+      "n": "int(0..)",
+      "what": "text(0..40)"
+     }
+    }
+   }
+  },
+  "verify.submit": {
+   "needs": "verify",
+   "params": {
+    "answer": {
+     "any": [
+      {
+       "cells": {
+        "list(0..16)": "int(0..15)"
+       },
+       "kind": "lit(picture)",
+       "ref": "match ^[0-9a-f]{8}$"
+      },
+      {
+       "kind": "lit(code)",
+       "ref": "match ^[0-9a-f]{8}$",
+       "text": "text(1..16)"
+      },
+      {
+       "kind": "lit(declare)"
+      },
+      {
+       "kind": "lit(plain)",
+       "picks": {
+        "list(1..5)": "int(0..8)"
+       },
+       "proof": "match ^[0-9a-z]{1,16}$",
+       "ref": "match ^[0-9a-f]{8}$"
+      },
+      {
+       "kind": "lit(questions)",
+       "submission": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      {
+       "kind": "lit(quiz)",
+       "picks": {
+        "list(1..10)": {
+         "list(0..8)": "match ^[a-z0-9]{2,16}$"
+        }
+       },
+       "ref": "match ^[0-9a-f]{8}$"
+      },
+      {
+       "kind": "lit(review)"
+      },
+      {
+       "kind": "lit(rules)",
+       "version": "int(0..)"
+      },
+      {
+       "kind": "lit(vouch)"
+      },
+      {
+       "kind": "lit(word)",
+       "proof": "match ^[0-9a-z]{1,16}$",
+       "ref": "match ^[0-9a-f]{8}$",
+       "text": "text(1..200)"
+      },
+      {
+       "kind": "lit(work)",
+       "proof": "match ^[0-9a-z]{1,16}$"
+      }
+     ]
+    },
+    "check": "match ^([a-z0-9]{2,16})?$"
+   },
+   "result": {
+    "right": "bool",
+    "view": {
+     "attempt": {
+      "any": [
+       "null",
+       {
+        "door": "match ^[a-z0-9]{2,16}$",
+        "ends_at": "text(0..40)",
+        "state": "one(open|waiting)",
+        "steps": {
+         "list(0..10)": {
+          "checks": {
+           "list(0..8)": {
+            "at?": "text(0..40)",
+            "count?": "int(1..3)",
+            "days?": "int(1..)",
+            "have?": "int(0..9)",
+            "id": "match ^[a-z0-9]{2,16}$",
+            "items?": {
+             "list(0..10)": {
+              "id": "match ^[a-z0-9]{2,16}$",
+              "long?": "bool",
+              "q": "text(0..300)"
+             }
+            },
+            "kind": "one(age|code|declare|linked|member|picture|questions|quiz|review|rules|two_step|vouch|word)",
+            "level?": "one(easy|hard)",
+            "minutes?": "int(1..)",
+            "pass?": "int(1..)",
+            "rules?": {
+             "list": {
+              "list(0..64)": {
+               "text": "text(0..4000)",
+               "title": "text(0..400)"
+              }
+             },
+             "version": "int(0..)"
+            },
+            "state": "one(done|later|no|staff|todo)",
+            "text?": "text(0..300)",
+            "total?": "int(1..)",
+            "which?": {
+             "list(0..2)": "one(discord|steam)"
+            }
+           }
+          },
+          "done": "bool",
+          "need": "one(all|any)"
+         }
+        },
+        "tries_left": "int(0..20)",
+        "work": {
+         "any": [
+          "null",
+          {
+           "bits": "int(1..22)",
+           "challenge": "match ^[0-9a-f]{32}$"
+          }
+         ]
+        }
+       }
+      ]
+     },
+     "can": {
+      "manage": "bool",
+      "review": "bool",
+      "vouch": "bool"
+     },
+     "doors": {
+      "list(0..8)": {
+       "about": "text(0..160)",
+       "id": "match ^[a-z0-9]{2,16}$",
+       "kinds": {
+        "list(0..40)": "one(age|code|declare|linked|member|picture|questions|quiz|review|rules|two_step|vouch|word)"
+       },
+       "name": "text(0..40)",
+       "state": "one(open|passed|waiting)",
+       "until?": "text(0..40)"
+      }
+     },
+     "help": "bool",
+     "keep_days": "int(1..366)",
+     "look": {
+      "accent": "match ^(#[0-9a-f]{6})?$",
+      "scene": "one(desk|garden|gate|harbour|night|plain)",
+      "texts": {
+       "map(..9)": {
+        "done": "text(0..300)",
+        "intro": "text(0..600)",
+        "title": "text(0..60)"
+       }
+      }
+     },
+     "me": "one(blocked|exempt|needed|passed|waiting)",
+     "next_at": {
+      "any": [
+       "null",
+       "text(0..40)"
+      ]
+     },
+     "note": {
+      "any": [
+       "null",
+       "text(0..200)"
+      ]
+     },
+     "on": "bool",
+     "raid": "bool",
+     "server_name": "text(0..120)"
+    }
+   }
+  },
+  "verify.vouch": {
+   "needs": "verify",
+   "params": {
+    "member": "match ^[a-z2-7]{26}$",
+    "yes": "bool"
+   },
+   "result": {}
+  },
+  "verify.waiting": {
+   "needs": "verify",
+   "params": {},
+   "result": {
+    "items": {
+     "list(0..100)": {
+      "door": "text(0..40)",
+      "member": "match ^[a-z2-7]{26}$",
+      "since": "text(0..40)"
+     }
+    },
+    "left": "int(0..)"
+   }
+  },
+  "web.addSite": {
+   "needs": "web.page",
+   "params": {
+    "host": "text(4..253)",
+    "subdomains": "bool"
+   },
+   "result": {
+    "any": [
+     {
+      "host": "text(4..253)",
+      "state": "one(off|ok)",
+      "subdomains": "bool",
+      "why?": "one(adult|anything|denied|malware|payment|private|public_suffix|signin|unchecked|unknown_host)"
+     },
+     {
+      "refused": "one(adult|anything|denied|full|host|malware|payment|private|public_suffix|signin|unchecked|unknown_host)"
+     }
+    ]
+   }
+  },
+  "web.area": {
+   "needs": "web.page",
+   "params": {
+    "bar": "one(bottom|top)",
+    "px": "int(0..200)",
+    "show": "one(app|page)"
+   },
+   "result": {}
+  },
+  "web.close": {
+   "needs": "web.page",
+   "params": {},
+   "result": {}
+  },
+  "web.go": {
+   "needs": "web.page",
+   "params": {
+    "to": "one(back|forward|reload|start)"
+   },
+   "result": {}
+  },
+  "web.open": {
+   "needs": "web.page",
+   "params": {
+    "dark?": "bool",
+    "fresh?": "bool",
+    "idle_min?": "int(1..240)",
+    "input": "one(full|scroll|view)",
+    "layout?": "one(auto|desktop|mobile)",
+    "links": "one(listed|page|site)",
+    "present?": "bool",
+    "refresh_min?": "int(1..1440)",
+    "sound?": "bool",
+    "start?": "num(0..100)",
+    "url": "text(12..2048)",
+    "within?": "text(1..512)",
+    "zoom?": "num(0.5..2)"
+   },
+   "result": {}
+  },
+  "web.removeSite": {
+   "needs": "web.page",
+   "params": {
+    "host": "text(4..253)"
+   },
+   "result": {}
+  },
+  "web.set": {
+   "needs": "web.page",
+   "params": {
+    "dark?": "bool",
+    "input?": "one(full|scroll|view)",
+    "present?": "bool",
+    "sound?": "bool",
+    "zoom?": "num(0.5..2)"
+   },
+   "result": {}
+  },
+  "web.share": {
+   "needs": "web.page",
+   "params": {},
+   "result": {
+    "any": [
+     "null",
+     {
+      "url": "text(12..2048)"
+     }
+    ]
+   }
+  },
+  "web.sites": {
+   "needs": "web.page",
+   "params": {},
+   "result": {
+    "available": "bool",
+    "may_edit": "bool",
+    "sites": {
+     "list(0..20)": {
+      "host": "text(4..253)",
+      "state": "one(off|ok)",
+      "subdomains": "bool",
+      "why?": "one(adult|anything|denied|malware|payment|private|public_suffix|signin|unchecked|unknown_host)"
+     }
+    }
+   }
+  }
+ },
+ "events": {
+  "actions.changed": {
+   "at_seq": "int(0..)",
+   "changes": {
+    "list(0..200)": {
+     "actions": {
+      "list(0..32)": "match ^[a-z][a-z0-9_.]{1,31}$"
+     },
+     "id": "match ^[a-z2-7]{26}$"
+    }
+   }
+  },
+  "call.changed": {
+   "can_speak": "bool",
+   "in_call": "bool"
+  },
+  "files.changed": {},
+  "fullscreen.changed": {
+   "on": "bool"
+  },
+  "host.closing": {
+   "reason?": "text(0..80)"
+  },
+  "inbox.changed": {
+   "box": "match ^[A-Za-z0-9_-]{1,64}$",
+   "ids": {
+    "list(0..100)": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+   },
+   "what": "one(config|deleted|new|readers|status)"
+  },
+  "media.state": {
+   "consent?": "one(declined|granted|unknown)",
+   "duration": "num(0..)",
+   "error?": "one(failed|not_embeddable|not_found)",
+   "rate": "num(0.25..2)",
+   "seconds": "num(0..)",
+   "state": "one(buffering|closed|cued|ended|error|paused|playing|unstarted)",
+   "video_id?": {
+    "any": [
+     "match ^[A-Za-z0-9_-]{11}$",
+     "null"
+    ]
+   }
+  },
+  "members.changed": {
+   "ids": {
+    "list(0..200)": "match ^[a-z2-7]{26}$"
+   }
+  },
+  "open": {
+   "payload": "json(..1024)"
+  },
+  "session.changed": {
+   "session": {
+    "created_by": "match ^[a-z2-7]{26}$",
+    "id": "match ^[A-Za-z0-9-]{8,64}$",
+    "mode": "one(private|shared)",
+    "players": {
+     "list(0..64)": "match ^[a-z2-7]{26}$"
+    },
+    "spectators": "bool",
+    "title?": "text(0..64)"
+   }
+  },
+  "settings.changed": {
+   "values": {
+    "map(..16)": {
+     "any": [
+      "bool",
+      "num(..)",
+      "text(0..200)"
+     ]
+    }
+   }
+  },
+  "state.event": {
+   "event": {
+    "author": "match ^[a-z2-7]{26}$",
+    "body": "json(..16384, sv)",
+    "client_event_id": "match ^[A-Za-z0-9_-]{8,64}$",
+    "seq": "int(1..)",
+    "type": "match ^[a-z][a-z0-9_.]{0,63}$"
+   }
+  },
+  "state.reset": {
+   "events": {
+    "list(0..10000)": {
+     "author": "match ^[a-z2-7]{26}$",
+     "body": "json(..16384, sv)",
+     "client_event_id": "match ^[A-Za-z0-9_-]{8,64}$",
+     "seq": "int(1..)",
+     "type": "match ^[a-z][a-z0-9_.]{0,63}$"
+    }
+   },
+   "head_seq": "int(0..)",
+   "snapshot?": {
+    "seq": "int(0..)",
+    "state": "json(..1048576, sv)"
+   }
+  },
+  "theme.changed": {
+   "theme": {
+    "mode": "one(dark|light)",
+    "tokens": {
+     "map(..200) ^--[a-z0-9-]{1,48}$": "text(0..200)"
+    }
+   }
+  },
+  "topic.changed": {
+   "topic": {
+    "card": {
+     "any": [
+      "null",
+      {
+       "as?": "match ^[a-z][a-z0-9_.]{1,31}$",
+       "at": "int(0..)",
+       "author": "match ^[a-z2-7]{26}$",
+       "body": "json(..16384)",
+       "replaces?": "int(1..)",
+       "reply?": "bool",
+       "seq": "int(1..)",
+       "type": "match ^[a-z][a-z0-9_.]{0,63}$"
+      }
+     ]
+    },
+    "created": "int(0..)",
+    "created_by": {
+     "any": [
+      "match ^[a-z2-7]{26}$",
+      "null"
+     ]
+    },
+    "last_at": "int(0..)",
+    "last_by": {
+     "any": [
+      "match ^[a-z2-7]{26}$",
+      "null"
+     ]
+    },
+    "last_seq": "int(0..)",
+    "locked": "bool",
+    "replies": "int(0..)",
+    "topic_id": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+   }
+  },
+  "topic.event": {
+   "event": {
+    "as?": "match ^[a-z][a-z0-9_.]{1,31}$",
+    "at": "int(0..)",
+    "author": "match ^[a-z2-7]{26}$",
+    "body": "json(..16384)",
+    "replaces?": "int(1..)",
+    "reply?": "bool",
+    "seq": "int(1..)",
+    "type": "match ^[a-z][a-z0-9_.]{0,63}$"
+   },
+   "topic_id": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+  },
+  "topic.redacted": {
+   "seqs": {
+    "list(0..10000)": "int(1..)"
+   },
+   "topic_id": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+  },
+  "topic.removed": {
+   "topic_id": "match ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+  },
+  "verify.changed": {},
+  "visibility": {
+   "visible": "bool"
+  },
+  "web.sites": {},
+  "web.state": {
+   "at_start": "bool",
+   "can_back": "bool",
+   "can_forward": "bool",
+   "host?": "text(4..253)",
+   "state": "one(asking|closed|loading|ready|stopped)",
+   "url?": "text(12..2048)",
+   "used": "bool",
+   "why?": "one(adult|broken|declined|heavy|missing|not_listed|offline|payment|refused|signin|switched_off)"
+  }
+ },
+ "setting_types": [
+  "choice",
+  "number",
+  "switch",
+  "text"
+ ]
+}

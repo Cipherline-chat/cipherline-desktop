@@ -13,9 +13,12 @@
  *      lies GCM is run through it, fails, and is dropped by the worker; the
  *      failing set is what lets the UI SAY so instead of showing a silent tile.
  *
- * Applied to screen shares (video + audio, including the share-audio helper).
- * Mic and camera of a plaintext peer are deliberately NOT blocked here: they
- * stay warn-only, the documented interop stance in remoteE2EEWatch.ts.
+ * Applied to screen shares (video + audio, including the share-audio helper)
+ * with the full test, and, since 2026-12-12 (owner: "a call must never accept
+ * unencrypted media"), to microphone and camera by LABEL (`isRemoteMediaLabelledEncrypted`).
+ * That reverses the older warn-only stance for mic/camera: prod's SFU showed
+ * every published track GCM across JS, Swift and Android clients, so nothing
+ * legitimate is lost, and a peer on a pre-E2EE build is no longer played in the clear.
  *
  * Pure (structural types only): testable without LiveKit.
  */
@@ -55,4 +58,18 @@ export function isRemoteTrackTrusted(
     if (!roomExpectsE2EE(room)) return true;
     if (!pub || pub.trackInfo?.encryption !== Encryption_Type.GCM) return false;
     return !decryptFailingIdentities(room as object).has(identity);
+}
+
+/**
+ * Label-only gate for mic and camera: in an E2EE room a remote track the SFU
+ * does not report as GCM is never played or shown. (Decrypt failure needs no
+ * extra gate: the E2EE worker drops frames it cannot decrypt, so they never
+ * reach the speaker or the video element.) Outside an E2EE room nothing to enforce.
+ */
+export function isRemoteMediaLabelledEncrypted(
+    room: { options?: { encryption?: unknown } } | null | undefined,
+    pub: TrustablePublication | null | undefined,
+): boolean {
+    if (!roomExpectsE2EE(room)) return true;
+    return !!pub && pub.trackInfo?.encryption === Encryption_Type.GCM;
 }

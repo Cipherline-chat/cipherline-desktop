@@ -17,6 +17,7 @@ import { AutomodVerifier, type AutomodIo, type AutomodRow } from './automodVerif
 import type { PolicyRow } from './policyLists';
 import { ensureHiddenChannelKey, getRulesSession, openRulesRuntime, policyCrypto, requestPolicyKey } from './rulesRegistry';
 import { AUTOMOD_PENDING_EVENT } from './rulesEvents';
+import { memberFacts } from './authorFacts';
 
 /** This device's automod opt-ins (server ids). Per account (secureLocalStore isolates accounts); never restored from a backup. */
 export const AUTOMOD_SERVERS_KEY = 'cl_automod_verifier_servers_v1';
@@ -125,7 +126,7 @@ function realIo(): AutomodIo {
             const token = getRulesSession()?.token ?? null;
             const roster = await refreshRoster(serverId, token).catch(() => peekRoster(serverId));
             const m = roster?.members.find(x => x.user_id === userId);
-            return { roles: m && Array.isArray(m.role_ids) ? m.role_ids : null, isOwner: ownerOf(serverId) === userId };
+            return { roles: m && Array.isArray(m.role_ids) ? m.role_ids : null, isOwner: ownerOf(serverId) === userId, ...(memberFacts(m).member_joined_at !== undefined ? { joinedAt: memberFacts(m).member_joined_at } : {}) };
         },
         async report(serverId, alertId, body) {
             const deviceId = getRulesSession()?.deviceId ?? '';

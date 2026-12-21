@@ -61,6 +61,8 @@ export interface FlaggedMessage {
     authorIsOwner?: boolean;
     /** Only set when known; a missing fact never exempts anyone. */
     authorIsAdmin?: boolean;
+    /** When the author joined the server (unix seconds). Only set when known; unknown = the engine treats the author as brand new. */
+    authorJoinedAt?: number;
 }
 
 export type AutomodVerdictKind = 'confirmed' | 'bypass' | 'not_confirmed' | 'unverifiable';
@@ -124,6 +126,7 @@ export function decideAutomod(msg: FlaggedMessage, rules: VerifierRules, setting
         ...(roles ? { roles } : {}),
         ...(msg.authorIsOwner ? { is_owner: true } : {}),
         ...(msg.authorIsAdmin ? { is_admin: true } : {}),
+        ...(msg.authorJoinedAt !== undefined ? { member_joined_at: msg.authorJoinedAt } : {}),
     };
     const mentions = ruleMentionsFromContent(c.mentions);
     // Exactly what receivers judged: the text as sent, with its declared mentions.
@@ -141,7 +144,7 @@ export function decideAutomod(msg: FlaggedMessage, rules: VerifierRules, setting
         // The sender's composer checks the DISPLAY text (mention tokens shown as @names) with its own user id and roles, and no owner /
         // admin facts (those never change a pre-send outcome).
         const pre = rules.evaluate(msg.channelId, { text: mentionsToDisplayText(c.text), ...(mentions ? { mentions } : {}) }, 'pre_send',
-            { user_id: msg.authorUserId, roles: roles as string[] }, { allowKickBan: settings.allowKickBan });
+            { user_id: msg.authorUserId, roles: roles as string[], ...(msg.authorJoinedAt !== undefined ? { member_joined_at: msg.authorJoinedAt } : {}) }, { allowKickBan: settings.allowKickBan });
         if (pre?.outcome === 'block') {
             const ruleId = pre.reason?.rule_id ?? hitId;
             const name = (ruleId && rules.ruleName(ruleId)) || pre.reason?.rule_name || 'a server rule';

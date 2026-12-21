@@ -1,0 +1,2 @@
+ab4|window:ShareRigGame|40000|--enc nv --ablate 4
+ab0|window:ShareRigGame|40000|--enc nv

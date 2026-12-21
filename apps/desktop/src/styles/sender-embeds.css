@@ -49,6 +49,11 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .cl-se-site--glass { background: rgba(8, 12, 26, .62); color: #fff; backdrop-filter: blur(8px); }
+/* A known service's own logo (brandMarks.tsx): a bare mark, not a tile. */
+.cl-se-site--brand { padding-left: 6px; gap: 5px; }
+.cl-se-brand { flex: none; display: block; }
+.cl-se-site--brand[data-site-brand="tenor"] { padding: 5px 10px; }
+.cl-se-word { flex: none; display: block; }
 
 .cl-se-title {
   font-family: var(--cl-font-display); font-weight: var(--cl-w-display-bold, 600);

@@ -48,8 +48,8 @@ describe('the warmer is actually mounted', () => {
 
 describe('ChatPane no longer blocks its loading gate on avatar preloading', () => {
     /** The preload call sites, with the ~200 chars of context before each. */
-    const callSites = [...chatPane.matchAll(/preloadAvatars\(avatarIds, token\)/g)]
-        .map(m => chatPane.slice(Math.max(0, m.index! - 200), m.index! + 40));
+    const callSites = [...chatPane.matchAll(/preloadAvatars(?:Background)?\(avatarIds, token\)/g)]
+        .map(m => chatPane.slice(Math.max(0, m.index! - 200), m.index! + 50));
 
     it('still has BOTH preload sites — removing the gate must not remove the warm', () => {
         expect(callSites).toHaveLength(2);
@@ -57,7 +57,7 @@ describe('ChatPane no longer blocks its loading gate on avatar preloading', () =
 
     it('neither site is awaited', () => {
         for (const site of callSites) {
-            expect(site).toContain('void preloadAvatars(avatarIds, token)');
+            expect(site).toMatch(/void preloadAvatars(Background)?\(avatarIds, token\)/);
             // Guard against `await void`, and against the await simply moving
             // to a wrapper on the same line.
             expect(site).not.toMatch(/await\s+(void\s+)?preloadAvatars/);
@@ -184,9 +184,10 @@ describe('"Happening now" can show avatars for a server never opened this sessio
      * already did.
      */
     it('the deck falls back to the cross-server presence avatar map', () => {
-        // The call rows live in HomeCallsTile; HomePanel hands both maps down.
-        expect(homePanel).toContain('voiceUserAvatarIds={voiceUserAvatarIds}');
-        expect(homePanel).toContain('serverMemberAvatarMaps={serverMemberAvatarMaps}');
+        // The Spotlight's faces resolve through HomePanel's callAvatarOf, which
+        // reads both maps (then friends); HomeCallsTile still does the same.
+        expect(homePanel).toContain('serverMemberAvatarMaps?.[serverId]?.[uid] ?? voiceUserAvatarIds?.[uid] ?? friendAvatarById[uid] ?? null');
+        expect(homePanel).toContain('avatarOf={callAvatarOf}');
         expect(homeCallsTile).toContain(
             'attachmentId={serverMemberAvatarMaps?.[call.server.server_id]?.[uid] ?? voiceUserAvatarIds?.[uid] ?? null}',
         );

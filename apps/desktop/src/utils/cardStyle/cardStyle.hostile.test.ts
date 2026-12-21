@@ -95,7 +95,7 @@ const HOSTILE_CSS: [string, string, RegExp][] = [
     ['conic gradient', 'background: conic-gradient(#000, #fff)', /conic/],
     ['radial with a position (could aim outside)', 'background: radial-gradient(circle at 900% 900%, #fff, #000)', /centred/],
     ['multiple backgrounds', 'background: linear-gradient(#000, #fff), #f00', /one background layer/],
-    ['named colour', 'color: red', /named colours/],
+    ['a word that is not a colour', 'color: notacolour', /not an allowed colour/],
     ['selector block', '.row { position: fixed }', /no selectors/],
     ['html smuggling', 'color: #fff</style><script>', /markup|the character/],
     ['quoted font', 'font-family: "x"', /quoted/],

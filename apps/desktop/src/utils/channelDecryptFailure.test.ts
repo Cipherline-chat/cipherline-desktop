@@ -16,6 +16,10 @@ import { isStaleEpochError, sendFailureReason } from './pendingSend';
  * a key is genuinely what is missing.
  */
 
+import * as nodeFs from 'fs';
+import * as nodeOs from 'os';
+import * as nodePath from 'path';
+let profileDir = '';
 const store = new Map<string, string>();
 vi.mock('../../electron/storage', () => ({
     secureStore: {
@@ -27,6 +31,13 @@ vi.mock('../../electron/storage', () => ({
         deleteDeferred: (k: string) => { store.delete(k); },
         batch: <T>(fn: () => T): T => fn(),
         keys: () => [...store.keys()],
+        // The replay ledger keeps segment files beside the vault (stand-in sealer; real sealing: electron/channel-replay.test.ts).
+        flush: () => {},
+        hasPendingWrites: () => false,
+        whenDurable: () => Promise.resolve(),
+        profileDir: () => (profileDir ||= nodeFs.mkdtempSync(nodePath.join(nodeOs.tmpdir(), 'cl-prof-'))),
+        sealBlob: (name: string, plain: string) => JSON.stringify({ name, plain }),
+        openBlob: (name: string, text: string) => { try { const o = JSON.parse(text); return o.name === name ? o.plain as string : null; } catch { return null; } },
     },
 }));
 

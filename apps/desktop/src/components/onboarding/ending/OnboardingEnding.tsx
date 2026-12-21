@@ -66,7 +66,7 @@ const Chips: React.FC = () => (
     <div className="fin-chips">
         <span>{i18n.t('Video & screen share')}</span>
         <span>{i18n.t('2 GB uploads')}{' '}<small>{i18n.t('free: 100 MB')}</small></span>
-        <span>{i18n.t('Server storage up to 10 GB')}{' '}<small>{i18n.t('free: 25 MB')}</small></span>
+        <span>{i18n.t('Server storage up to 20 GB')}{' '}<small>{i18n.t('free: 100 MB')}</small></span>
     </div>
 );
 

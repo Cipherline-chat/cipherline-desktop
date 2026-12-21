@@ -19,7 +19,7 @@ import { useExclusivePlayback } from './embedPlayback';
 import { useEmbedThumb } from './useEmbedThumb';
 import { ClipCard } from './ClipCard';
 import { useEmbedLayout } from '../../utils/embedPrefs';
-import { embeddingHost, instagramAspect, instagramCrop, playerAspect, playerFrameSrc, splitInstagramTitle, type FramePlayerProvider } from '../../utils/linkEmbeds/players';
+import { embeddingHost, instagramAspect, instagramCrop, instagramLayout, playerAspect, playerFrameSrc, splitInstagramTitle, verticalAspect, type FramePlayerProvider } from '../../utils/linkEmbeds/players';
 import { TIKTOK_MIN_WIDTH, aspectOf, pickAspect } from './mediaSize';
 import { t } from '../../i18n';
 
@@ -90,12 +90,15 @@ export const FramePlayerEmbed: React.FC<{ embed: LinkEmbed; player: { provider: 
     // Twitch's 16:9 player whatever the picture (a channel's picture is its avatar).
     // Instagram is cropped to the post's own media (InstagramFrame): a reel is its cover's shape (9:16
     // when unknown), a post its photo's, inside Instagram's 4:5 to 1.91:1.
-    const igKind = player.provider === 'instagram' ? (player.id.startsWith('reel:') ? 'reel' : 'p') : null;
-    const igAspect = igKind
-        ? instagramAspect(igKind, aspectOf(embed.media?.width, embed.media?.height) ?? (embed.thumb && !embed.thumb.designed ? aspectOf(embed.thumb.width, embed.thumb.height) : null))
-        : 0;
+    // A `/p/` link whose picture is taller than any Instagram photo is a reel (shared from the feed): it is drawn and
+    // cropped as one; its frame still loads the link's own `/p/` embed page (same page layout for a video).
+    const known = aspectOf(embed.media?.width, embed.media?.height) ?? (embed.thumb && !embed.thumb.designed ? aspectOf(embed.thumb.width, embed.thumb.height) : null);
+    const igKind = player.provider === 'instagram' ? instagramLayout(player.id.startsWith('reel:') ? 'reel' : 'p', known) : null;
+    const igAspect = igKind ? instagramAspect(igKind, known) : 0;
+    // TikTok is a vertical player: a portrait shape from the files is kept, a square / wide cover is not its shape.
     const shape = player.provider === 'instagram' ? pickAspect({ provider: igAspect })
-        : player.provider === 'tiktok' || twitchKind === 'clip'
+        : player.provider === 'tiktok' ? pickAspect({ provider: verticalAspect(known) })
+        : twitchKind === 'clip'
         ? pickAspect({ media: embed.media, thumb: embed.thumb, providerDefault: playerAspect(player.provider) })
         : pickAspect({ provider: playerAspect(player.provider) });
     return (

@@ -1,5 +1,7 @@
-import { useRef, useState } from 'react';
-import { AtSign, Ban, ChevronDown, FileWarning, Link2, ListFilter, Repeat, ShieldAlert, Smile, Type } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import type { RuleDef } from '@cipherline/shared';
+import { describeOtherRule } from '../../../utils/rules/otherRules';
+import { AtSign, Ban, FlaskConical, Puzzle, Trash2, ChevronDown, FileWarning, Link2, ListFilter, Repeat, ShieldAlert, Smile, Type } from 'lucide-react';
 import { ClInput, ClMenu, ClMenuItem } from '../../cl';
 import {
     PRESET_COPY, TUNE_LIMITS, presetBlurb, responseOf, responsesFor, tuneOf,
@@ -93,7 +95,55 @@ const THEN_TEXT: Record<FilterResponse, string> = {
  *
  * No per-rule hit count: the engine reports hits per message, nothing persists a tally, so there is no honest number to show.
  */
-export function FiltersPanel({ state, channels, roles, unavailable, onResponse, onAdvanced, onTune, onExplicitBlur, onGoWords, onGoTest, disabled }: {
+/**
+ * Rules in the signed set that are not one of the presets above: a template's "Hold links from brand-new members", Discord AutoMod
+ * imports, rules written by a newer app. They used to be kept on save but never shown. Each says what it looks for, what happens, who
+ * and where, and can be paused (test only) or removed. Changes join the page's one Save like every other filter change.
+ */
+function OtherRules({ rules, channels, roles, disabled, onRemove, onTestOnly }: {
+    rules: readonly RuleDef[]; channels: EditorChannel[]; roles: EditorRole[]; disabled?: boolean;
+    onRemove: (id: string) => void; onTestOnly: (id: string, testOnly: boolean) => void;
+}) {
+    const views = useMemo(() => {
+        const ch = new Map(channels.map(c => [c.channel_id, c.name]));
+        const ro = new Map(roles.map(r => [r.role_id, r.name]));
+        return rules.map(r => describeOtherRule(r, { channelName: id => ch.get(id) ?? i18n.t('a deleted channel'), roleName: id => ro.get(id) ?? i18n.t('a deleted role') }));
+    }, [rules, channels, roles]);
+    if (!views.length) return null;
+    return (
+        <section className="mr-other" aria-labelledby="mr-other-h" data-testid="rules-other">
+            <h3 id="mr-other-h" className="mr-other-h">{i18n.t('Other rules')}</h3>
+            <p className="mr-muted">{i18n.t('Added by a server template, a Discord import or another app. They run like the filters above.')}</p>
+            <ul className="mr-filters" aria-label={i18n.t('Other rules')}>
+                {views.map(v => (
+                    <li key={v.id} className={`mr-filter is-on${v.testOnly ? ' is-test' : ''}`} data-other-rule={v.id}>
+                        <div className="mr-filter-head">
+                            <span className="mr-filter-ico" aria-hidden="true"><Puzzle size={18} /></span>
+                            <div className="mr-filter-text">
+                                <div className="mr-filter-name">{v.name}{v.testOnly && <span className="mr-other-tag">{i18n.t('Test only')}</span>}</div>
+                                <div className="mr-filter-desc">{i18n.t('When: {when}.', { when: v.when })}{' '}{v.testOnly ? i18n.t('Then: {then}, once switched on. For now it only counts what it would catch.', { then: v.then }) : i18n.t('Then: {then}.', { then: v.then })}</div>
+                                {(v.who || v.where) && <div className="mr-filter-desc">{[v.who, v.where].filter(Boolean).join('. ')}.</div>}
+                                {v.note && <div className="mr-filter-desc">{i18n.t('Members see: “{note}”', { note: v.note })}</div>}
+                            </div>
+                            <div className="mr-other-acts">
+                                <button type="button" className="mk-pill" disabled={disabled} onClick={() => onTestOnly(v.id, !v.testOnly)}
+                                    aria-label={v.testOnly ? i18n.t('{name}: switch on', { name: v.name }) : i18n.t('{name}: test only', { name: v.name })}>
+                                    <FlaskConical size={14} aria-hidden="true" /> <span className="mk-pill-text">{v.testOnly ? i18n.t('Switch on') : i18n.t('Test only')}</span>
+                                </button>
+                                <button type="button" className="mk-iconbtn" disabled={disabled} onClick={() => onRemove(v.id)}
+                                    aria-label={i18n.t('Remove {name}', { name: v.name })} title={i18n.t('Remove this rule (Save to apply)')}>
+                                    <Trash2 size={16} aria-hidden="true" />
+                                </button>
+                            </div>
+                        </div>
+                    </li>
+                ))}
+            </ul>
+        </section>
+    );
+}
+
+export function FiltersPanel({ state, channels, roles, unavailable, onResponse, onAdvanced, onTune, onExplicitBlur, onGoWords, onGoTest, disabled, otherRules = [], onRemoveOther, onOtherTestOnly }: {
     state: PresetState;
     channels: EditorChannel[];
     roles: EditorRole[];
@@ -105,9 +155,12 @@ export function FiltersPanel({ state, channels, roles, unavailable, onResponse, 
     onGoWords: () => void;
     onGoTest: () => void;
     disabled?: boolean;
+    otherRules?: readonly RuleDef[];
+    onRemoveOther?: (id: string) => void;
+    onOtherTestOnly?: (id: string, testOnly: boolean) => void;
 }) {
     const [open, setOpen] = useState<PresetId | null>(null);
-    const onCount = FILTER_ORDER.filter(p => state.enabled[p]).length;
+    const onCount = FILTER_ORDER.filter(p => state.enabled[p]).length + otherRules.filter(r => r.mode !== 'test').length;
     return (
         <div className="mr-stack" data-testid="rules-filters">
             <KitNote>{i18n.t('Filters run on each member’s own device, because messages are end-to-end encrypted. Cipherline’s servers never read them. A modified app could skip its own check, so everyone else’s app still hides the message and alerts the moderators.')}</KitNote>
@@ -167,6 +220,7 @@ export function FiltersPanel({ state, channels, roles, unavailable, onResponse, 
                     );
                 })}
             </ul>
+            {onRemoveOther && onOtherTestOnly && <OtherRules rules={otherRules} channels={channels} roles={roles} disabled={disabled} onRemove={onRemoveOther} onTestOnly={onOtherTestOnly} />}
             <MediaBlurRow value={state.explicitBlur} channels={channels} disabled={disabled} onChange={onExplicitBlur} />
             {onCount === 0 && <p className="mr-muted" role="status">{i18n.t('Every filter is off. Pick what happens on a row to switch it on. “Test only” is a safe way to start.')}</p>}
         </div>

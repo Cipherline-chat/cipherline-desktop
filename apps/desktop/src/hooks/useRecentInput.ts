@@ -12,11 +12,18 @@ const RECHECK_MS = 5_000;
 export function useRecentInput(): boolean {
     const [recent, setRecent] = useState<boolean>(() => hasRecentInput());
     useEffect(() => {
-        const sync = () => setRecent(hasRecentInput());
+        // The recheck only matters while input is recent (to notice it ageing out); the return of input is
+        // announced by the store, so a quiet window has no timer at all.
+        let id: ReturnType<typeof setInterval> | null = null;
+        const sync = () => {
+            const now = hasRecentInput();
+            setRecent(now);
+            if (now && id === null) id = setInterval(sync, RECHECK_MS);
+            else if (!now && id !== null) { clearInterval(id); id = null; }
+        };
         sync();
         const unsub = subscribeInputRecency(sync);
-        const id = setInterval(sync, RECHECK_MS);
-        return () => { unsub(); clearInterval(id); };
+        return () => { unsub(); if (id !== null) clearInterval(id); };
     }, []);
     return recent;
 }
@@ -27,13 +34,17 @@ export function useOnInputReturn(cb: () => void): void {
     useEffect(() => { ref.current = cb; });
     useEffect(() => {
         let was = hasRecentInput();
+        let id: ReturnType<typeof setInterval> | null = null;
         const check = () => {
             const now = hasRecentInput();
             if (now && !was) ref.current();
             was = now;
+            // Poll only while recent (to notice it ageing out); the store announces its return.
+            if (now && id === null) id = setInterval(check, RECHECK_MS);
+            else if (!now && id !== null) { clearInterval(id); id = null; }
         };
+        check();
         const unsub = subscribeInputRecency(check);
-        const id = setInterval(check, RECHECK_MS);
-        return () => { unsub(); clearInterval(id); };
+        return () => { unsub(); if (id !== null) clearInterval(id); };
     }, []);
 }

@@ -31,6 +31,7 @@ vi.mock('../../utils/openExternalLink', () => ({ openExternalLink: (u: string) =
 
 import { SenderEmbed } from './SenderEmbed';
 import { MessageEmbed } from './MessageEmbed';
+import { waveBars } from '../../utils/linkEmbeds/musicLinks';
 import { EmbedPlaybackContext, PlaybackScope } from './embedPlayback';
 import { bytesToBase64 } from '../../utils/linkEmbeds/thumb';
 
@@ -100,11 +101,11 @@ describe('music cards draw from the message alone', () => {
         expect(sp.querySelector('.cl-se-title')!.textContent).toBe('Never Gonna Give You Up');
         expect(sp.querySelector('.cl-mu-sub')!.textContent).toBe('Rick Astley · Whenever You Need Somebody · Song · 1987');
         expect(sp.querySelector('.cl-mu-cover img')).not.toBeNull();
-        expect(sp.querySelector('.cl-mu-play')!.textContent).toBe('Play preview');
+        expect(sp.querySelector('.cl-mu-play')!.getAttribute('aria-label')).toMatch(/^Play preview: /);
         // SoundCloud's description is plain text: its HTML is gone, its entity decoded.
         expect(card('soundcloud').querySelector('.cl-mu-sub')!.textContent).toBe('From the Soulhack album, recently featured');
         expect(card('soundcloud').querySelector('.cl-mu-sub a')).toBeNull();
-        expect(card('soundcloud').querySelector('.cl-mu-play')!.textContent).toBe('Play');
+        expect(card('soundcloud').querySelector('.cl-mu-play')!.getAttribute('aria-label')).toMatch(/^Play: /);
         expect(card('bandcamp').querySelector('.cl-se-title')!.textContent).toBe('Sweden');
         expect(card('bandcamp').querySelector('.cl-mu-sub')!.textContent).toBe('C418');
         noRequests();
@@ -149,8 +150,10 @@ describe('play', () => {
         expect((f.parentElement as HTMLElement).style.height).toBe('80px');
         // our card stays around the player: cover, title and the site, with Open and Close
         const c = card('spotify');
-        expect(c.querySelector('.cl-mu-row--now .cl-se-title')!.textContent).toBe('Never Gonna Give You Up');
-        expect(c.querySelector('.cl-mu-row--now .cl-mu-site')!.textContent).toContain('Spotify');
+        expect(c.querySelector('.cl-mu-row .cl-se-title')!.textContent).toBe('Never Gonna Give You Up');
+        expect(c.querySelector('.cl-mu-chip')!.textContent).toContain('Spotify');
+        // Spotify's own controls are in its bar now: no second Play button of ours
+        expect(c.querySelector('.cl-mu-play')).toBeNull();
         expect(c.querySelector('.cl-mu-deck iframe')).toBe(f);
         expect(c.querySelector('.cl-mu-deck')!.getAttribute('data-loaded')).toBeNull(); // placeholder until the page loads
         f.dispatchEvent(new Event('load'));
@@ -217,5 +220,130 @@ describe('play', () => {
         await flush();
         expect(api.bandcampPlayer).toHaveBeenCalledTimes(2);
         expect(host.querySelector('iframe')).not.toBeNull();
+    });
+});
+
+// ── redesign 2026-12-12 ───────────────────────────────────────────────────
+const SC_RICH: LinkEmbed = {
+    ...SOUNDCLOUD, description: 'Forss',
+    music: { duration_s: 214, plays: 977316, likes: 2626, reposts: 414, genre: 'Electronic', released: '2003-06-02', wave: Array.from({ length: 96 }, (_, i) => 40 + (i % 9) * 6) },
+};
+const scFrame = () => host.querySelector('.cl-mu-engine iframe') as HTMLIFrameElement;
+const fromSc = (data: unknown, f: HTMLIFrameElement) => window.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(data), origin: 'https://w.soundcloud.com', source: f.contentWindow }));
+
+describe('the card carries the sender\'s music facts (no request)', () => {
+    it('Stage: stats and the waveform from the message', async () => {
+        render([h(SenderEmbed, { key: 1, embed: SC_RICH, layout: 'expanded' })]);
+        await flush();
+        const c = card('soundcloud');
+        expect(c.getAttribute('data-layout')).toBe('stage');
+        expect(c.querySelector('.cl-mu-stats')!.textContent).toMatch(/3:34.*977.*2\.6.*414.*Electronic/);
+        expect(c.querySelectorAll('.cl-mu-wave i').length).toBe(72);
+        expect(c.querySelector('.cl-mu-time')!.textContent).toBe('3:34');
+        expect(c.querySelector('.cl-mu-chip svg')).not.toBeNull(); // SoundCloud's mark
+        noRequests();
+    });
+    it('Strip (compact embeds): one row, Play on the cover, the waveform below', async () => {
+        render([h(SenderEmbed, { key: 1, embed: SC_RICH, layout: 'compact' })]);
+        await flush();
+        const c = card('soundcloud');
+        expect(c.getAttribute('data-layout')).toBe('strip');
+        expect(c.querySelector('.cl-mu-cover .cl-mu-play')).not.toBeNull();
+        expect(c.querySelectorAll('.cl-mu-wave i').length).toBe(96);
+        noRequests();
+    });
+    it('a message without facts still draws (older sender)', async () => {
+        render([h(SenderEmbed, { key: 1, embed: SOUNDCLOUD })]);
+        await flush();
+        expect(card('soundcloud').querySelector('.cl-mu-wave')).toBeNull();
+        expect(card('soundcloud').querySelector('.cl-mu-line')).not.toBeNull();
+    });
+});
+
+describe('SoundCloud plays on our own controls', () => {
+    it('its player runs out of sight; ours plays, pauses and seeks it through the Widget API, only on its origin', async () => {
+        render([h(SenderEmbed, { key: 1, embed: SC_RICH, layout: 'expanded' })]);
+        await flush();
+        click(card('soundcloud').querySelector('.cl-mu-play'));
+        await flush();
+        const f = scFrame();
+        expect(f).not.toBeNull();
+        expect(f.getAttribute('aria-hidden')).toBe('true');
+        expect(new URL(f.src).origin).toBe('https://w.soundcloud.com');
+        expect(card('soundcloud').querySelector('.cl-mu-credit')!.textContent).toMatch(/Streams from SoundCloud.*Listen on SoundCloud/);
+        const sent: string[] = [];
+        const post = vi.fn((m: string, o: string) => { expect(o).toBe('https://w.soundcloud.com'); sent.push(m); });
+        Object.defineProperty(f.contentWindow!, 'postMessage', { value: post, configurable: true });
+        // POSITIVE CONTROL: "ready" from another origin is ignored
+        window.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ method: 'ready' }), origin: 'https://evil.example', source: f.contentWindow }));
+        expect(sent).toEqual([]);
+        fromSc({ method: 'ready' }, f);
+        expect(sent.some((m) => m.includes('playProgress'))).toBe(true);
+        fromSc({ method: 'play' }, f);
+        fromSc({ method: 'playProgress', value: { currentPosition: 97000 } }, f);
+        await flush();
+        expect(card('soundcloud').querySelector('.cl-mu-time')!.textContent).toBe('1:37 / 3:34');
+        expect(card('soundcloud').querySelectorAll('.cl-mu-wave i.on').length).toBeGreaterThan(25);
+        // pause through our button
+        sent.length = 0;
+        click(card('soundcloud').querySelector('.cl-mu-play'));
+        expect(sent).toEqual([JSON.stringify({ method: 'pause' })]);
+        // seek: a click at 50% of the waveform
+        sent.length = 0;
+        const wave = card('soundcloud').querySelector('.cl-mu-wave') as HTMLElement;
+        wave.getBoundingClientRect = () => ({ left: 0, width: 200, top: 0, height: 40, right: 200, bottom: 40, x: 0, y: 0, toJSON() {} });
+        act(() => { wave.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 100 })); });
+        expect(sent).toEqual([JSON.stringify({ method: 'seekTo', value: 107000 })]);
+        // SoundCloud reports the new position after a seek while paused: the button must stay on Play
+        fromSc({ method: 'pause' }, f);
+        fromSc({ method: 'playProgress', value: { currentPosition: 107000 } }, f);
+        await flush();
+        expect(card('soundcloud').querySelector('.cl-mu-play')!.getAttribute('aria-label')).toMatch(/^Play: /);
+        sent.length = 0;
+        click(card('soundcloud').querySelector('.cl-mu-play'));
+        expect(sent).toEqual([JSON.stringify({ method: 'play' })]);
+        // keyboard: → is five seconds on
+        sent.length = 0;
+        act(() => { wave.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); });
+        expect(sent.length).toBe(1);
+    });
+});
+
+describe('YouTube Music', () => {
+    const YTM: LinkEmbed = {
+        url: 'https://music.youtube.com/watch?v=dQw4w9WgXcQ', kind: 'player', site: 'YouTube', title: 'Never Gonna Give You Up',
+        author: 'Rick Astley - Topic', player: { provider: 'youtube', id: 'dQw4w9WgXcQ' }, thumb: pic(1280, 720),
+    };
+    it('a music card, and on play YouTube\'s player takes the cover square at 200 x 200 (no wide video)', async () => {
+        render([h(SenderEmbed, { key: 1, embed: YTM, layout: 'expanded' })]);
+        await flush();
+        const c = card('youtubemusic');
+        expect(c.querySelector('.cl-mu-sub')!.textContent).toBe('Rick Astley');
+        noRequests();
+        click(c.querySelector('.cl-mu-play'));
+        await flush();
+        const f = host.querySelector('.cl-mu-cover--player iframe') as HTMLIFrameElement;
+        expect(new URL(f.src).origin).toBe('https://www.youtube-nocookie.com');
+        expect(new URL(f.src).pathname).toBe('/embed/dQw4w9WgXcQ');
+        expect(host.querySelector('.cl-mu-deck')).toBeNull();
+    });
+    it('a plain YouTube link is still the video player', async () => {
+        render([h(MessageEmbed, { key: 1, url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' })]);
+        await flush();
+        expect(host.querySelector('[data-embed="music"]')).toBeNull();
+    });
+});
+
+describe('waveBars', () => {
+    it('resamples to the bar count and stretches 0..1', () => {
+        const b = waveBars(Array.from({ length: 96 }, (_, i) => 20 + (i % 10) * 5), 72);
+        expect(b.length).toBe(72);
+        expect(Math.max(...b)).toBeLessThanOrEqual(1);
+        expect(Math.min(...b)).toBeGreaterThan(0);
+        expect(Math.max(...b) - Math.min(...b)).toBeGreaterThan(0.5);
+    });
+    it('a flat wave draws flat, not noise', () => {
+        const b = waveBars(Array(96).fill(50), 40);
+        expect(new Set(b).size).toBe(1);
     });
 });

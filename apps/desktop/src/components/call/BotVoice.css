@@ -1,0 +1,21 @@
+/* Speak-only voice bots in a call (spec 20): one compact row per bot above the call controls.
+   House tokens only. Rows never set a fixed width: the name truncates, the volume shrinks first. */
+.bot-voice-strip{display:flex;flex-direction:column;gap:4px;padding:6px 8px;margin:0 0 6px;
+  border-radius:10px;background:rgb(var(--cl-bright-rgb) / .05);box-shadow:inset 0 0 0 1px rgb(var(--cl-bright-rgb) / .08)}
+.bot-voice-row{display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;min-width:0;min-height:28px}
+.bot-voice-avatar{flex:none;border-radius:50%;display:inline-flex;transition:box-shadow .12s ease-out}
+.bot-voice-name{flex:1 1 60px;min-width:40px;font-size:13px;font-weight:600;color:var(--cl-bright, var(--cl-text));
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bot-voice-row--off .bot-voice-name{font-weight:500;color:var(--cl-muted)}
+.bot-voice-volume{flex:1 1 56px;min-width:56px;max-width:96px;accent-color:var(--cl-lume)}
+.bot-voice-volume:disabled{opacity:.4}
+.bot-voice-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;
+  border:0;border-radius:7px;background:transparent;color:var(--cl-text);cursor:pointer;
+  transition:background-color .12s ease-out,color .12s ease-out}
+.bot-voice-btn:hover:not(:disabled){background:rgb(var(--cl-bright-rgb) / .1);color:var(--cl-bright, var(--cl-text))}
+.bot-voice-btn:focus-visible{outline:2px solid var(--cl-lume);outline-offset:1px}
+.bot-voice-btn[aria-pressed="true"]{color:var(--cl-danger)}
+.bot-voice-btn--danger:hover:not(:disabled){color:var(--cl-danger)}
+.bot-voice-btn:disabled{opacity:.45;cursor:default}
+.bot-voice-error{font-size:12px;color:var(--cl-danger);overflow-wrap:anywhere}
+.bot-voice-volume--menu{max-width:none;width:100%;height:18px;margin:0;flex:none}

@@ -65,6 +65,10 @@ export interface ChannelPermissionEditorProps {
     /** Channel inside a category: offer "Sync with category". */
     syncCategoryName?: string | null;
     onSync?: () => void;
+    /** Replace the channel kind's rows with these (App settings: the app channel's rows plus the app's own). */
+    sectionsOverride?: ReadonlyArray<{ section: string; title: string; permissions: ReadonlyArray<{ key: string; bit: bigint; label: string; description?: string }> }>;
+    /** Replace "this channel" in the reasons, e.g. "this app". */
+    tierLabelOverride?: string;
 }
 
 const MiniButton: React.FC<{
@@ -120,9 +124,15 @@ const isTypingTarget = (el: EventTarget | null) => {
 export const ChannelPermissionEditor: React.FC<ChannelPermissionEditorProps> = ({
     serverId, kind, scope, scopeLabel, roles, permRoles, members, ownerUserId, currentUserId,
     inheritedTiers, inheritedNote, state, dispatch, guard, copySources, syncCategoryName, onSync,
+    sectionsOverride, tierLabelOverride,
 }) => {
-    const sections = useMemo(() => channelPermissionSections(kind), [kind]);
-    const mask = useMemo(() => channelPermissionMask(kind), [kind]);
+    const sections = useMemo(() => sectionsOverride ?? channelPermissionSections(kind), [kind, sectionsOverride]);
+    const mask = useMemo(
+        () => sectionsOverride
+            ? sectionsOverride.reduce((m, s) => s.permissions.reduce((mm, p) => mm | p.bit, m), 0n)
+            : channelPermissionMask(kind),
+        [kind, sectionsOverride],
+    );
     const everyone = roles.find(r => r.is_everyone) ?? null;
     const clip = usePermClipboard(serverId);
 
@@ -149,7 +159,7 @@ export const ChannelPermissionEditor: React.FC<ChannelPermissionEditorProps> = (
     const memberById = useMemo(() => new Map(members.map(m => [m.user_id, m])), [members]);
     const roleById = useMemo(() => new Map(roles.map(r => [r.role_id, r])), [roles]);
 
-    const tierLabel = scope === 'channel' ? i18n.t('this channel') : i18n.t('this category');
+    const tierLabel = tierLabelOverride ?? (scope === 'channel' ? i18n.t('this channel') : i18n.t('this category'));
     const editTier = useMemo(() => tierFromDraft(scope, tierLabel, state.draft), [scope, tierLabel, state.draft]);
 
     const subjectFor = (key: string): PermSubject => {

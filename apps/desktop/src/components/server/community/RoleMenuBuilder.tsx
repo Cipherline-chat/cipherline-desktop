@@ -7,7 +7,7 @@ import { useToast } from '../../../contexts/ToastContext';
 import { apiUrl } from '../../../utils/apiPath';
 import { KitNote, SettingRow } from '../kit/ModKit';
 import { RadioCards } from '../safety/parts';
-import { RolePicker } from './communityParts';
+import { RolePicker, StaffRoleWarning } from './communityParts';
 import type { ChannelLite, RoleLite } from './automationsModel';
 import {
     MAX_OPTIONS, MODE_CARDS, STARTERS, addOption, blankDraft, chooseRole, draftProblems, hasMaxPicks, mapMenuError, menuFromDraft, moveOption, offerableRoles, patchOption, removeOption, rolesLeftFor,
@@ -161,6 +161,7 @@ export const RoleMenuBuilder: React.FC<RoleMenuBuilderProps> = ({ serverId, toke
                             <span className="mcb-mini">{t('{count} of {MAX_OPTIONS}. Roles with powerful permissions are never offered.', { count: d.options.length, MAX_OPTIONS })}</span>
                             <ClButton size="sm" variant="ghost" disabled={d.options.length >= MAX_OPTIONS} onClick={() => setD(x => addOption(x))}><Plus size={14} aria-hidden="true" /> {' '}{t('Add a role')}</ClButton>
                         </div>
+                        <StaffRoleWarning roles={offer} ids={d.options.map(o => o.role_id).filter(Boolean)} where={t('Anyone who can use this menu can give themselves those powers. Use a moderator role only if you mean to.')} />
                         {offer.length === 0 && <KitNote tone="caution">{t('No role can be offered yet. Create a role first (powerful roles are never listed).')}</KitNote>}
                     </section>
 

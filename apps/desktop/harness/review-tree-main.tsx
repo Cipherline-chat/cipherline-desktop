@@ -11,7 +11,6 @@ import '../src/styles/cl-kit-fallback.css';
 import '../src/styles/cl-kit-ext.css';
 import '../src/styles/theme-light-kit.css';
 import '../src/styles/theme-light.css';
-import { loadWebFonts } from '../src/utils/webFonts';
 import * as engine from '../src/theme/engine';
 import * as themes from '../src/theme/themes';
 import { AiChangeReview } from '../src/components/mcp/AiChangeReview';
@@ -19,7 +18,6 @@ import type { McpReview } from '../src/utils/mcpAssistant/types';
 import { reviewModel, type ConflictRow } from '../src/utils/blueprint/templateApplyModel';
 import { decisionsFor, rememberConflicts } from '../src/utils/blueprint/changeTree';
 
-loadWebFonts();
 const q = new URLSearchParams(location.search);
 engine.applyTheme(themes.resolveTheme(q.get('theme') ?? 'dark'));
 
@@ -64,7 +62,7 @@ const desired = {
     roles: [{ id: null, ref: 'r:event-host', name: 'Event Host', position: 3 }],
 };
 const initialChoices: Record<string, 'keep_mine' | 'use_template'> = q.get('chosen') === '1' ? { 'moderation.spam': 'use_template' } : {};
-const planFor = (choices: Record<string, 'keep_mine' | 'use_template'>) => {
+const planFor = (choices: Record<string, 'keep_mine' | 'use_template'>, assist: string[] = []) => {
     const use = (ref: string) => choices[ref] === 'use_template';
     const modSections = ['ladder', ...(use('moderation.spam') ? ['spam'] : []), ...(use('moderation.mod_settings') ? ['mod_settings'] : [])];
     return {
@@ -78,6 +76,7 @@ const planFor = (choices: Record<string, 'keep_mine' | 'use_template'>) => {
             { op: 'create_role', ref: 'r:event-host', name: 'Event Host' },
             { op: 'update_role', ref: 'r:moderators', id: ro(2), name: 'Moderators', fields: [{ field: 'permissions', from: ['SEND_MESSAGES', 'MUTE_MEMBERS'], to: ['SEND_MESSAGES', 'MUTE_MEMBERS', 'KICK_MEMBERS', 'BAN_MEMBERS'] }] },
             { op: 'set_overrides', target: 'channel', ref: 'c:rules', id: ch(2), name: 'rules', add: [{ subject: 'r:everyone', allow: [], deny: ['SEND_MESSAGES'] }], change: [], applied_change: true },
+            { op: 'set_safety', level: { from: 'balanced', to: assist.includes('safety') ? 'balanced' : 'relaxed', applied: assist.includes('safety') ? 'balanced' : 'relaxed' }, changes: [], rules_text: false, rules_gate: null },
             { op: 'set_moderation', sections: modSections },
             ...(use('moderation.spam') ? [] : [{ op: 'conflict', kind: 'moderation', ref: 'moderation.spam', name: 'spam', message: 'Your spam settings are already set up differently.', fields: [], resolution: 'keep_mine' }]),
             ...(use('moderation.mod_settings') ? [] : [{ op: 'conflict', kind: 'moderation', ref: 'moderation.mod_settings', name: 'mod_settings', message: 'Your mod settings settings are already set up differently.', fields: [], resolution: 'keep_mine' }]),
@@ -102,19 +101,44 @@ const direct = [
     { key: 'd3', kind: 'delete', text: 'Delete the role “Muted” (3 members have it)', lines: [], red: true, target: { kind: 'role', id: ro(5), name: 'Muted', holders: 3 } },
     { key: 'm1', kind: 'member', text: 'Ban spambot_9000 for 1 week. Reason: posting invite links in every channel', lines: [], red: true },
 ];
-const dangerous = ['The role Moderators would gain: kick members, ban members.', ...direct.filter((d) => d.red).map((d) => d.text)];
-const reviewFor = (choices: Record<string, 'keep_mine' | 'use_template'>, seq: number, answeredFrom?: string): McpReview => ({
+const NOASSIST = q.get('noassist') === '1';
+const below = NOASSIST ? {} : {
+    safety: ['Protection level Relaxed. Cipherline recommends at least Balanced.'],
+    moderation: ['Join checks only alert moderators. A flagged account still gets in.', 'The moderator log leaves out automatic actions.'],
+    filters: ['Switches off “Block invite links”.', '“Block slurs” only tests, it doesn’t block.'],
+};
+const filtersFor = (assist: string[]) => NOASSIST ? [] : assist.includes('filters')
+    ? [{ text: 'Turn on “Block slurs”', kind: 'add', red: false }]
+    : [{ text: 'Turn on “Block slurs” (test only, nothing is blocked)', kind: 'add', red: false }, { text: 'Turn off “Block invite links”', kind: 'remove', red: true }];
+const dangerousFor = (assist: string[]) => ['The role Moderators would gain: kick members, ban members.', ...direct.filter((d) => d.red).map((d) => d.text), ...(NOASSIST || assist.includes('filters') ? [] : ['Turn off “Block invite links”'])];
+const groupsFor = (assist: string[]) => ['structure', ...direct.filter((d) => d.red).map(() => 'direct'), ...(NOASSIST || assist.includes('filters') ? [] : ['filters'])];
+const reviewFor = (choices: Record<string, 'keep_mine' | 'use_template'>, seq: number, answeredFrom?: string, assist: string[] = []): McpReview => ({
     change_set_id: '3f2a9c10-7d4e-4b1a-9c3e-5a6b7c8d9e0f', session_id: 0, client: 'Claude (web)', code: '3F2A', server_id: 's', new_server: false, note: 'Setting up an Events area and cleaning up old channels, as you asked.',
     payload: {
-        can_apply: true, problems: [], plan_fingerprint: 'p', title: 'Changes proposed by an AI assistant', server_name: 'Night Owls', plan: planFor(choices), warnings: [], filters: [], words: null, lockdown: null, direct, dangerous,
-        dangerous_groups: ['structure', ...direct.filter((d) => d.red).map(() => 'direct')], changes: 23, current_structure: current, desired_structure: desired,
+        can_apply: true, problems: [], plan_fingerprint: 'p', title: 'Changes proposed by an AI assistant', server_name: 'Night Owls', plan: planFor(choices, assist), warnings: [], filters: filtersFor(assist), words: null, lockdown: null, direct, dangerous: dangerousFor(assist),
+        dangerous_groups: groupsFor(assist), changes: 23, current_structure: current, desired_structure: desired, below_recommended: below, assist,
     },
     fingerprint: `f${seq}`, requested_at: Date.now(), expires_at: Date.now() + 23 * 3600_000, seq, replanned: false, item_count: 23, ...(answeredFrom ? { answered_from: answeredFrom } : {}),
 });
 
 // The host's side (components/mcp/CloudReviewHost.tsx): remembered decisions, a re-plan per answer that keeps the window (answered_from).
 const Page: React.FC = () => {
-    const [state, setState] = useState(() => ({ choices: initialChoices, review: reviewFor(initialChoices, 1), seen: new Map<string, ConflictRow>() }));
+    const [state, setState] = useState(() => ({ choices: initialChoices, assist: [] as string[], review: reviewFor(initialChoices, 1), seen: new Map<string, ConflictRow>() }));
+    const [assistPending, setAssistPending] = useState(false);
+    const onAssist = (groups: string[]) => {
+        setAssistPending(true);
+        setTimeout(() => {
+            setState((s) => ({ ...s, assist: groups, review: reviewFor(s.choices, s.review.seq + 1, s.review.fingerprint, groups) }));
+            setAssistPending(false);
+            (window as unknown as { __assists: string[][] }).__assists = [...((window as unknown as { __assists?: string[][] }).__assists ?? []), groups];
+        }, 400);
+    };
+    const impactMode = q.get('impact') ?? 'known';
+    const loadDeleteImpact = async () => {
+        await new Promise((r) => setTimeout(r, 300));
+        if (impactMode === 'unknown') return null;
+        return { messages: 10_412, channels: [{ channel_id: ch(6), messages: 8_230 }, { channel_id: ch(12), messages: 1_544 }, { channel_id: ch(13), messages: 638 }] };
+    };
     const [pending, setPending] = useState<string | null>(null);
     const conflicts = reviewModel(state.review.payload.plan as never, 'x').conflicts;
     const seen = rememberConflicts(state.seen, conflicts);
@@ -123,14 +147,15 @@ const Page: React.FC = () => {
     const onChoose = (ref: string, r: 'keep_mine' | 'use_template') => {
         setPending(ref);
         setTimeout(() => {
-            setState((s) => { const choices = { ...s.choices, [ref]: r }; return { choices, seen, review: reviewFor(choices, s.review.seq + 1, s.review.fingerprint) }; });
+            setState((s) => { const choices = { ...s.choices, [ref]: r }; return { choices, assist: s.assist, seen, review: reviewFor(choices, s.review.seq + 1, s.review.fingerprint, s.assist) }; });
             setPending(null);
             (window as unknown as { __replans: number }).__replans = ((window as unknown as { __replans?: number }).__replans ?? 0) + 1;
         }, 500);
     };
     return (
         <div style={{ minHeight: '100vh' }}>
-            <AiChangeReview key={state.review.change_set_id} review={state.review} onDecide={async () => ({ ok: true })} onHide={() => undefined} onChoose={onChoose} decisions={decisions} pendingRef={pending} />
+            <AiChangeReview key={state.review.change_set_id} review={state.review} onDecide={async (d) => { (window as unknown as { __decided: string }).__decided = d; return { ok: true }; }} onHide={() => undefined} onChoose={onChoose} decisions={decisions} pendingRef={pending}
+                onAssist={onAssist as never} assistPending={assistPending} loadDeleteImpact={loadDeleteImpact} />
         </div>
     );
 };

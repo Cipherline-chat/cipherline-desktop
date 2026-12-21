@@ -469,6 +469,7 @@ export function validateBlueprint(doc: unknown, ctx: ValidateCtx): BlueprintVali
         const s = root.sticky_roles;
         if (!isObj(s)) bad('sticky_roles', 'TYPE', 'sticky_roles must be an object.');
         else {
+            for (const k of Object.keys(s)) if (!['enabled', 'window_days', 'restore_after_kick', 'blocked_roles'].includes(k) && !k.startsWith('x-')) bad(`sticky_roles.${k}`, 'UNKNOWN_FIELD', `Unknown field "${k}".`);
             if (typeof s.enabled !== 'boolean') bad('sticky_roles.enabled', 'ENABLED', 'enabled must be true or false.');
             if (!isInt(s.window_days, 7, 30)) bad('sticky_roles.window_days', 'WINDOW', 'window_days must be 7 to 30.');
             if (typeof s.restore_after_kick !== 'boolean') bad('sticky_roles.restore_after_kick', 'KICK', 'restore_after_kick must be true or false.');
@@ -479,6 +480,7 @@ export function validateBlueprint(doc: unknown, ctx: ValidateCtx): BlueprintVali
         const a = root.activity;
         if (!isObj(a)) bad('activity', 'TYPE', 'activity must be an object.');
         else {
+            for (const k of Object.keys(a)) if (!['enabled', 'leaderboard', 'excluded_channels', 'tz'].includes(k) && !k.startsWith('x-')) bad(`activity.${k}`, 'UNKNOWN_FIELD', `Unknown field "${k}". Activity counting has only enabled, leaderboard, excluded_channels and tz. Level roles are automations with an activity_threshold trigger and an add_role action.`);
             if (typeof a.enabled !== 'boolean') bad('activity.enabled', 'ENABLED', 'enabled must be true or false.');
             if (typeof a.leaderboard !== 'boolean') bad('activity.leaderboard', 'LEADERBOARD', 'leaderboard must be true or false.');
             if (typeof a.tz !== 'string' || !isValidTimeZone(a.tz)) bad('activity.tz', 'TZ', 'tz must be a time zone name.');

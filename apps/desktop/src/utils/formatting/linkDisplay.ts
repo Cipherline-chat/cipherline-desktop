@@ -25,7 +25,15 @@
  *  - A link carrying `user:pass@` before the host is left exactly as typed: that
  *    shape is the classic "looks like site A, goes to site B" trick, so we never
  *    rewrite it.
+ *  - An APP link (contract §9.5, `https://cipherline.chat/app/<install>#o=…&t=…`)
+ *    reads `cipherline.chat/app/…` whatever its length (2026-12-15: its ~150
+ *    characters of base64 were noise above the chip that draws it). Its title is
+ *    never used as the link text: a title is the sender's words, and a link's text
+ *    must not be able to name another site. Sentence punctuation the message URL
+ *    grammar kept on the end stays visible after the ellipsis.
  */
+import { Miniapps } from '@cipherline/shared';
+import { stripBidiControls } from '../fileSafety';
 
 export const LINK_SHORTEN_THRESHOLD = 48;
 export const LINK_DISPLAY_MAX = 44;
@@ -43,8 +51,29 @@ export interface ShortLink {
 function isHigh(c: number): boolean { return c >= 0xd800 && c <= 0xdbff; }
 function isLow(c: number): boolean { return c >= 0xdc00 && c <= 0xdfff; }
 
+/** What an app link reads as in message text. */
+export const APP_LINK_SHORT = `cipherline.chat${Miniapps.APP_LINK_PATH}${ELLIPSIS}`;
+/** Sentence punctuation a greedy URL match can carry on its end (shared `findAppLinks` drops the same). */
+const APP_LINK_TRAIL = /[).,!?:;'"*~|]+$/;
+
+/**
+ * The app link `url` stands for, and the punctuation after it, when `url` is one
+ * (as typed, or with sentence punctuation the message URL grammar kept on its end).
+ */
+export function appLinkInText(url: string): { link: Miniapps.AppLink; trail: string } | null {
+    if (typeof url !== 'string' || !url.startsWith(Miniapps.APP_LINK_ORIGIN + Miniapps.APP_LINK_PATH)) return null;
+    const whole = Miniapps.parseAppLink(url);
+    if (whole) return { link: whole, trail: '' };
+    const trail = APP_LINK_TRAIL.exec(url)?.[0] ?? '';
+    if (!trail) return null;
+    const link = Miniapps.parseAppLink(url.slice(0, url.length - trail.length));
+    return link ? { link, trail } : null;
+}
+
 export function shortenLinkText(url: string): ShortLink {
     const asTyped: ShortLink = { text: url, shortened: false, host: '' };
+    const app = appLinkInText(url);
+    if (app) return { text: APP_LINK_SHORT + app.trail, shortened: true, host: 'cipherline.chat' };
     const m = /^(https?):\/\/([^/?#]*)([\s\S]*)$/i.exec(url);
     if (!m) return asTyped;
     let authority = m[2];
@@ -90,6 +119,13 @@ export const FULL_URL_ATTR = 'data-full-url';
  */
 export function shortLinkAnchorProps(url: string, link: ShortLink): Record<string, string> {
     if (!link.shortened) return {};
+    // An app link: its title and the site (where it goes), never ~150 characters of base64. The full
+    // link is still what Ctrl+C copies. Bidi controls out, so a title cannot reorder the site name.
+    const app = appLinkInText(url);
+    if (app) {
+        const name = `${stripBidiControls(app.link.title)} · cipherline.chat`;
+        return { title: name, 'aria-label': name, [FULL_URL_ATTR]: url };
+    }
     return { title: url, 'aria-label': url, [FULL_URL_ATTR]: url };
 }
 

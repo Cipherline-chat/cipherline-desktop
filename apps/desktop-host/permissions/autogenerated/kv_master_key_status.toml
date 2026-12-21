@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-kv-master-key-status"
+description = "Enables the kv_master_key_status command without any pre-configured scope."
+commands.allow = ["kv_master_key_status"]
+
+[[permission]]
+identifier = "deny-kv-master-key-status"
+description = "Denies the kv_master_key_status command without any pre-configured scope."
+commands.deny = ["kv_master_key_status"]

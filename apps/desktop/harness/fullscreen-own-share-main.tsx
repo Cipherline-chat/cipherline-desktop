@@ -7,17 +7,23 @@ import ReactDOM from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { Track } from 'livekit-client';
 import '../src/utils/clPhysics';
+import '../src/styles/brand-fonts.css';
 import '../src/index.css';
 import '../src/styles/cl-kit.css';
 import '../src/styles/cl-kit-fallback.css';
 import '../src/styles/cl-kit-ext.css';
 import '../src/styles/layout-drift.css';
-import { loadWebFonts } from '../src/utils/webFonts';
+// the app's light-theme stylesheets (main.tsx imports them last), so &theme=light is the real Light
+import '../src/styles/theme-light-kit.css';
+import '../src/styles/theme-light.css';
+import { applyTheme } from '../src/theme/engine';
+import { THEMES } from '../src/theme/themes';
 import { CallProvider, useCallContext } from '../src/contexts/CallContext';
 import { FullscreenOverlay } from '../src/components/call/FullscreenOverlay';
 import { ControlBar } from '../src/components/call/ControlBar';
 
-loadWebFonts();
+// fonts: bundled (src/styles/brand-fonts.css), nothing to load
+{ const t = new URLSearchParams(location.search).get('theme'); if (t && t in THEMES) applyTheme((THEMES as any)[t]); }
 const SS = Track.Source.ScreenShare;
 const CAM = Track.Source.Camera;
 
@@ -104,9 +110,12 @@ const bob = new FakeParticipant('bob', 'Bob');
 const amy = new FakeParticipant('amy', 'Amy');
 const cat = new FakeParticipant('cat', 'Cat');
 const q = new URLSearchParams(location.search);
-me.setStream(SS, desktopCanvas(1920, 1080, 'My screen: what you are sending', '#25e0c8'));
+if (q.get('myshare') !== '0') me.setStream(SS, desktopCanvas(1920, 1080, 'My screen: what you are sending', '#25e0c8'));
+// &cams=1: a camera grid (Bob and Cat on camera too)
+if (q.get('cams') === '1') { bob.setStream(CAM, faceCanvas(1280, 720, '#2d4f3a', '#e0b090')); cat.setStream(CAM, faceCanvas(1280, 720, '#4f3a2d', '#8a5a40')); }
 if (q.get('mycam') === '1') me.setStream(CAM, faceCanvas(1280, 720, '#31465f', '#d9a98a'));
 if (q.get('bobshare') !== '0') bob.setStream(SS, desktopCanvas(2560, 1080, "Bob's screen", '#ff8a5c'));
+if (q.get('muted') === '1') me.isMicrophoneEnabled = false;
 amy.setStream(CAM, faceCanvas(1280, 720, '#3a2d4f', '#c98f6f'));
 
 (window as any).__call = {
@@ -146,11 +155,13 @@ function Surface() {
             })}
             {ctx.isFullscreen && controlsRoot && ReactDOM.createPortal(
                 React.createElement(ControlBar as unknown as React.FC<Record<string, unknown>>, {
-                    localParticipant: me, isLocalDeafened: false,
+                    localParticipant: me, isLocalDeafened: q.get('deaf') === '1',
                     onToggleMic: NOOP, onToggleDeafen: NOOP, onToggleCamera: NOOP, onToggleScreenshare: NOOP,
                     onOpenScreenSharePicker: NOOP, onAdjustScreenShareQuality: NOOP, onToggleScreenShareAudio: NOOP,
                     currentShareResolution: '1080p', currentShareFrameRate: 30, currentShareAudio: false,
                     onLeave: NOOP, showFullscreenButton: true,
+                    // the dock's ping row (&ping=, &noping=1 for none)
+                    pingStats: q.get('noping') === '1' ? undefined : { pingMs: Number(q.get('ping') ?? 24), packetLossPercent: 0, serverUrl: 'wss://rtc.cipherline.chat' },
                     localPreviewHidden: ownHidden, onToggleLocalPreview: () => onHide('me', !ownHidden),
                 }),
                 controlsRoot,

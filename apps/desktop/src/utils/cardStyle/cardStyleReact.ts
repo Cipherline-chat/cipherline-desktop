@@ -74,8 +74,25 @@ export function composerCardMode(ctx: CardRenderContext): CardRenderMode {
 
 /** The resolved card for a message's content (any sender kind), or null for plain. */
 export function resolveMessageCard(content: unknown, mode: CardRenderMode, theme: CardTheme = desktopCardTheme()): ResolvedCardStyle | null {
-    return resolveCardStyle(cardStyleOfContent(content), mode, theme);
+    // Most rows have no card: answer before any work.
+    const raw = content !== null && typeof content === 'object' && Object.prototype.hasOwnProperty.call(content, 'card_style')
+        ? (content as { card_style?: unknown }).card_style : undefined;
+    if (raw === undefined) return null;
+    // Validating + resolving a style is the heaviest part of a styled row's render, and a row mounts again every
+    // time the reader scrolls back to it. The result depends only on the stored style (an object that is replaced,
+    // never edited, when the message changes), the mode and the theme, so it is kept per style object.
+    if (raw === null || typeof raw !== 'object') return resolveCardStyle(cardStyleOfContent(content), mode, theme);
+    let byMode = resolvedCards.get(raw);
+    if (!byMode) { byMode = new Map(); resolvedCards.set(raw, byMode); }
+    const key = `${mode}|${theme === DESKTOP_CARD_THEME ? 'd' : theme === DESKTOP_LIGHT_CARD_THEME ? 'l' : ''}`;
+    if (key.endsWith('|')) return resolveCardStyle(cardStyleOfContent(content), mode, theme);
+    const hit = byMode.get(key);
+    if (hit !== undefined) return hit;
+    const out = resolveCardStyle(cardStyleOfContent(content), mode, theme);
+    byMode.set(key, out);
+    return out;
 }
+const resolvedCards = new WeakMap<object, Map<string, ResolvedCardStyle | null>>();
 
 /** Same, for a style object the editor / composer already holds. */
 export function resolveCard(style: CardStyle | null | undefined, mode: CardRenderMode, theme: CardTheme = desktopCardTheme()): ResolvedCardStyle | null {

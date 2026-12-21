@@ -52,3 +52,34 @@ export function readCachedFriends(userId: string | null | undefined): FriendsPay
 export function cacheFriends(userId: string | null | undefined, payload: FriendsPayload): void {
     if (userId) write(friendsKey(userId), payload);
 }
+
+/**
+ * Your own name and picture from the last `GET /auth/me`, so a cold start paints
+ * "Good evening, Dawson." and your own avatar at once instead of a blank name
+ * that fills in after the request (INSTANT HOME, 2026-12-18). Only the display
+ * fields: anything that gates a flow (email, verification, age, plan) still
+ * comes from the server alone.
+ */
+const selfKey = (userId: string) => `cipherline_self_cache_${userId}`;
+const SELF_FIELDS = ['username', 'display_name', 'discriminator', 'avatar_url', 'banner_url'] as const;
+export type CachedSelf = Partial<Record<(typeof SELF_FIELDS)[number], string | number | null>>;
+
+export function readCachedSelf(userId: string | null | undefined): CachedSelf | null {
+    if (!userId) return null;
+    const v = read(selfKey(userId));
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+    const out: CachedSelf = {};
+    for (const f of SELF_FIELDS) {
+        const x = (v as Record<string, unknown>)[f];
+        if (x === null || typeof x === 'string' || typeof x === 'number') out[f] = x;
+    }
+    return typeof out.username === 'string' && out.username ? out : null;
+}
+export function cacheSelf(userId: string | null | undefined, profile: unknown): void {
+    if (!userId || !profile || typeof profile !== 'object') return;
+    const p = profile as Record<string, unknown>;
+    if (p.user_id !== userId || typeof p.username !== 'string') return;
+    const out: Record<string, unknown> = {};
+    for (const f of SELF_FIELDS) if (p[f] === null || typeof p[f] === 'string' || typeof p[f] === 'number') out[f] = p[f];
+    write(selfKey(userId), out);
+}

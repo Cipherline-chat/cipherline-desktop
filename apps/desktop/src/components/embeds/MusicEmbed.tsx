@@ -1,52 +1,77 @@
 /**
- * A music link (Spotify, SoundCloud, Apple Music, Bandcamp, Deezer, TIDAL; 2026-12-08): a card with the
- * cover, the title and the artist, and the service's OWN player mounted in place when the viewer presses
- * play (utils/linkEmbeds/musicLinks.ts).
+ * A music link (Spotify, SoundCloud, YouTube Music, Apple Music, Bandcamp, Deezer, TIDAL): our own card
+ * (redesign 2026-12-12, owner: "completely wrapped in our own", with the SoundCloud waveform in its orange,
+ * Spotify's green and so on). Two shapes, from Settings → Appearance → "Compact embeds":
+ *   - Stage (regular embeds): cover, the service's mark, title, artist, a stats row (length, plays, likes,
+ *     reposts, genre / year), our Play button and a waveform (SoundCloud) or a progress line, an album /
+ *     playlist's first tracks.
+ *   - Strip (compact embeds): one row with Play on the cover, the same facts in one line, the waveform below.
+ *
+ * Who plays the sound, by the services' own rules (checked 2026-12-12):
+ *   - SoundCloud: its player runs out of sight and OUR controls drive it through its documented Widget API
+ *     (play, pause, seek on the waveform, pick a track of a set). SoundCloud's API guidance allows a custom
+ *     player when the sound is credited to its uploader with a link back and its mark: the credit line.
+ *   - Spotify (Widget Terms: shown "without alteration", never obscured) and Apple Music, Bandcamp, Deezer,
+ *     TIDAL: their own compact player appears inside our card on Play. Spotify reports its playback, so our
+ *     green line and time follow it.
+ *   - YouTube Music (YouTube's rules: the player visible, at least 200 × 200, never audio alone): YouTube's
+ *     player takes the cover's square, 200 × 200, on Play. No wide video.
  *
  * Privacy, as for every third-party player here:
  *   - Before play, nothing reaches the service. The card is drawn from the sender's preview inside the
- *     encrypted message (cover, title, description, the site's icon), or, without one, from the link alone.
+ *     encrypted message (cover, title, artist, and the music facts the sender's app read: LinkEmbed.music),
+ *     or, without one, from the link alone.
  *   - The player URL is built HERE from the reader's own parse of the visible link, on that service's exact
  *     player origin (MUSIC_FRAME_ORIGINS == the CSP frame-src). A message cannot point it anywhere else.
  *   - On play the frame loads the service's page and scripts and sees the viewer's IP address (the button's
  *     tooltip says so). Settings → Privacy → "Show embeds" off draws no card at all.
- *   - Bandcamp's player needs an id the link does not carry: main reads it from the artist's Bandcamp page on
- *     play (`embed:bandcamp-player`), the moment the viewer has chosen to contact Bandcamp anyway.
+ *   - Bandcamp's player needs an id the link does not carry: main reads it on play (`embed:bandcamp-player`).
  *
- * One player at a time per chat (useExclusivePlayback): another embed starting unmounts this frame and the
- * card comes back. A frame cannot be paused from outside, so unmounting is how it stops.
+ * One player at a time per chat (useExclusivePlayback): another embed starting unmounts this frame.
  */
-import React, { useEffect, useRef, useState } from 'react';
-import { ExternalLink, Music2, Play, X } from 'lucide-react';
-import type { LinkEmbed } from '@cipherline/shared';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ExternalLink, Headphones, Heart, ListMusic, Music2, Pause, Play, Repeat2, X } from 'lucide-react';
+import type { LinkEmbed, LinkEmbedMusic } from '@cipherline/shared';
 import { useExclusivePlayback } from './embedPlayback';
 import { useEmbedThumb } from './useEmbedThumb';
 import { EmbedPictureViewer } from './EmbedPictureViewer';
 import { isLocalPicture, pictureFilename, pictureOpenProps } from './embedPicture';
 import { openExternalLink } from '../../utils/openExternalLink';
+import { useEmbedLayout } from '../../utils/embedPrefs';
+import { PLATFORM_LOGOS } from '../integrations/platformLogoData';
 import {
     MUSIC_SITE, SOUNDCLOUD_SUBSCRIBE, formatPlayTime, musicCardText, musicFrameHeight, musicFrameSrc, musicNoun,
-    musicTitleFromLink, readPlayerMessage, type BandcampPlayerId, type MusicRef, type PlayerState,
+    musicTitleFromLink, readPlayerMessage, soundCloudCommand, type BandcampPlayerId, type MusicRef, type PlayerState,
+    type SoundCloudCommand,
+    waveBars,
 } from '../../utils/linkEmbeds/musicLinks';
 import '../../styles/sender-embeds.css';
 import '../../styles/music-embeds.css';
-import { t } from '../../i18n';
+import { t, intlLocale } from '../../i18n';
+import { BrandMark } from './brandMarks';
+import { brandForMusic } from './brands';
 
 /** Services whose player gives a viewer who is not signed in to them only a short preview (measured 2026-12-08). */
 const PREVIEW_ONLY = new Set<MusicRef['provider']>(['spotify', 'applemusic', 'deezer', 'tidal']);
 
+/** The brand mark beside the site name (integrations/platformLogoData: Simple Icons, CC0 data). */
+const MARK: Partial<Record<MusicRef['provider'], string>> = {
+    spotify: 'spotify', soundcloud: 'soundcloud', youtubemusic: 'youtube_music', applemusic: 'apple_music', deezer: 'deezer', tidal: 'tidal',
+};
+
 const schemeNow = (): 'dark' | 'light' =>
     typeof document !== 'undefined' && document.documentElement.dataset.scheme === 'light' ? 'light' : 'dark';
 
-/** The app's accent as #rrggbb, for players that take a colour (SoundCloud); null when it can't be read. */
-const accentNow = (): string | null => {
-    if (typeof document === 'undefined') return null;
-    const v = getComputedStyle(document.documentElement).getPropertyValue('--cl-lume-ui').trim();
-    const hex = /^#([0-9a-f]{6})$/i.exec(v);
-    if (hex) return `#${hex[1].toLowerCase()}`;
-    const rgb = /^rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})/i.exec(v);
-    return rgb ? `#${rgb.slice(1, 4).map((n) => Math.min(255, Number(n)).toString(16).padStart(2, '0')).join('')}` : null;
+const compact = (n: number): string => {
+    try { return new Intl.NumberFormat(intlLocale(), { notation: 'compact', maximumFractionDigits: 1 }).format(n); } catch { return String(n); }
 };
+
+function Mark({ provider, size = 14 }: { provider: MusicRef['provider']; size?: number }) {
+    const key = MARK[provider];
+    const l = key ? PLATFORM_LOGOS[key] : null;
+    if (!l) return <span className="cl-mu-dot" aria-hidden="true" />;
+    return <svg className="cl-mu-mark" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">{l.under}<path d={l.d} fill={l.color} /></svg>;
+}
 
 export interface MusicEmbedProps {
     /** The link as it appears in the message. */
@@ -56,24 +81,29 @@ export interface MusicEmbedProps {
     embed?: LinkEmbed;
     /** Own message: a "Remove embed" button. */
     onRemove?: () => void;
+    /** Defaults to Settings → Appearance → "Compact embeds". */
+    layout?: 'expanded' | 'compact';
 }
 
-export const MusicEmbed: React.FC<MusicEmbedProps> = ({ url, ref_, embed, onRemove }) => {
+export const MusicEmbed: React.FC<MusicEmbedProps> = ({ url, ref_, embed, onRemove, layout: layoutProp }) => {
+    const pref = useEmbedLayout();
+    const strip = (layoutProp ?? pref) === 'compact';
     const [playing, claim, release] = useExclusivePlayback();
     const thumb = useEmbedThumb(embed?.thumb && !embed.thumb.designed ? embed.thumb : undefined);
-    const icon = useEmbedThumb(embed?.kind === 'card' ? embed.author_icon : undefined);
     const site = MUSIC_SITE[ref_.provider];
+    const brand = brandForMusic(ref_.provider);
+    const sc = ref_.provider === 'soundcloud';
+    const ytm = ref_.provider === 'youtubemusic';
     const noun = musicNoun(ref_);
-    const fromSender = embed ? musicCardText(ref_, embed.title, embed.description) : {};
+    const fromSender = embed ? musicCardText(ref_, embed.title, ytm ? embed.author : embed.description) : {};
     const fromLink = musicTitleFromLink(ref_);
     const title = fromSender.title ?? fromLink.title ?? noun;
     const subtitle = fromSender.title ? fromSender.subtitle : (fromLink.author ?? (fromLink.title ? noun : undefined));
+    const music: LinkEmbedMusic = embed?.music ?? {};
     const cover = thumb.failed ? null : thumb.url;
     const coverLoading = !!embed?.thumb && !embed.thumb.designed && !thumb.url && !thumb.failed;
-    const iconUrl = icon.failed ? null : icon.url;
 
-    // Bandcamp: the player id, read by main once play is pressed. Each press is a new `attempt`, so a failed
-    // read is asked again on the next press.
+    // Bandcamp: the player id, read by main once play is pressed (each press is a new attempt).
     const [bandcamp, setBandcamp] = useState<{ id?: BandcampPlayerId; failedAt?: number }>({});
     const [attempt, setAttempt] = useState(0);
     const needsBandcamp = playing && ref_.provider === 'bandcamp' && !bandcamp.id;
@@ -87,16 +117,25 @@ export const MusicEmbed: React.FC<MusicEmbedProps> = ({ url, ref_, embed, onRemo
         return () => { live = false; };
     }, [needsBandcamp, url, attempt]);
 
-    const src = playing ? musicFrameSrc(ref_, { scheme: schemeNow(), bandcamp: bandcamp.id ?? null, accent: accentNow() }) : null;
-    // The player fades in over the deck's placeholder once its page has loaded, so no white flash.
+    const src = useMemo(() => (playing
+        ? musicFrameSrc(ref_, { scheme: schemeNow(), bandcamp: bandcamp.id ?? null, origin: typeof window !== 'undefined' ? window.location.origin : undefined })
+        : null), [playing, ref_, bandcamp.id]);
     const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
 
-    // What the player reports about its playback (Spotify, SoundCloud), for the card's "Playing" mark, time
-    // and progress line. Read only from OUR frame on that service's player origin; display only.
+    // What the player reports (Spotify, SoundCloud): playing, position, length, a set's current track.
+    // Read only from OUR frame on that service's player origin; display only.
     const frameRef = useRef<HTMLIFrameElement>(null);
     const [reported, setReported] = useState<PlayerState & { src?: string }>({});
     const live: PlayerState = reported.src === src ? reported : {};
+    const ready = useRef(false);
+    const pendingSeek = useRef<number | null>(null);
+    const send = useCallback((c: SoundCloudCommand) => {
+        const w = frameRef.current?.contentWindow;
+        if (!w || !src || !sc) return;
+        w.postMessage(soundCloudCommand(c), new URL(src).origin);
+    }, [src, sc]);
     useEffect(() => {
+        ready.current = false;
         if (!src) return;
         const origin = new URL(src).origin;
         const onMessage = (e: MessageEvent) => {
@@ -104,7 +143,16 @@ export const MusicEmbed: React.FC<MusicEmbedProps> = ({ url, ref_, embed, onRemo
             if (!frame || e.source !== frame || e.origin !== origin) return;
             const st = readPlayerMessage(ref_.provider, e.data);
             if (!st) return;
-            if (st.ready && ref_.provider === 'soundcloud') for (const m of SOUNDCLOUD_SUBSCRIBE) frame.postMessage(m, origin);
+            if (st.ready && sc) {
+                ready.current = true;
+                setLoadedSrc(src); // the widget says it is up: stop showing "Opening…"
+                for (const m of SOUNDCLOUD_SUBSCRIBE) frame.postMessage(m, origin);
+            }
+            if (sc && st.playing === true && st.pos === undefined) frame.postMessage(soundCloudCommand({ method: 'getCurrentSoundIndex' }), origin);
+            if (sc && st.dur && pendingSeek.current !== null) {
+                frame.postMessage(soundCloudCommand({ method: 'seekTo', ms: pendingSeek.current * st.dur * 1000 }), origin);
+                pendingSeek.current = null;
+            }
             setReported((old) => {
                 const prev = old.src === src ? old : {};
                 const next = {
@@ -112,139 +160,262 @@ export const MusicEmbed: React.FC<MusicEmbedProps> = ({ url, ref_, embed, onRemo
                     playing: st.playing ?? prev.playing,
                     pos: st.pos !== undefined ? Math.floor(st.pos) : prev.pos,
                     dur: st.dur !== undefined ? Math.round(st.dur) : prev.dur,
+                    index: st.index ?? prev.index,
                 };
-                return old.src === src && next.playing === prev.playing && next.pos === prev.pos && next.dur === prev.dur ? old : next;
+                return old.src === src && next.playing === prev.playing && next.pos === prev.pos && next.dur === prev.dur && next.index === prev.index ? old : next;
             });
         };
         window.addEventListener('message', onMessage);
         return () => window.removeEventListener('message', onMessage);
-    }, [src, ref_.provider]);
-    // SoundCloud's mini player already draws its waveform and time, so our line would only repeat them.
-    const showsOwnProgress = ref_.provider === 'soundcloud' && musicFrameHeight(ref_) <= 40;
-    const progress = !showsOwnProgress && live.dur && live.pos !== undefined ? Math.min(1, live.pos / live.dur) : null;
+    }, [src, ref_.provider, sc]);
+
     const waiting = needsBandcamp && bandcamp.failedAt !== attempt;
     const failed = playing && !src && !waiting;
-    const height = musicFrameHeight(ref_);
+    const active = playing && !!(src || waiting);
+    const dur = live.dur ?? music.duration_s;
+    const pos = active ? live.pos : undefined;
+    const progress = active && dur && pos !== undefined ? Math.min(1, pos / dur) : 0;
+
+    const start = (seekFrac?: number) => {
+        setAttempt((n) => n + 1);
+        if (seekFrac !== undefined) pendingSeek.current = seekFrac;
+        if (!playing) claim();
+    };
+    const onPlayButton = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        if (!active) { start(); return; }
+        if (sc && ready.current) send({ method: live.playing ? 'pause' : 'play' });
+    };
+    const seekTo = (frac: number) => {
+        const f = Math.max(0, Math.min(1, frac));
+        if (!active) { start(f); return; }
+        if (sc && dur && ready.current) {
+            send({ method: 'seekTo', ms: f * dur * 1000 });
+            setReported((o) => (o.src === src ? { ...o, pos: Math.floor(f * dur) } : o));
+        }
+    };
 
     const open = (e: React.MouseEvent) => { e.preventDefault(); e.stopPropagation(); openExternalLink(url); };
     const [viewing, setViewing] = useState(false);
     const openable = !!cover && isLocalPicture(cover);
     const pictureProps = openable ? pictureOpenProps(t('Enlarge the cover of {title}', { title }), () => setViewing(true)) : {};
     const preview = PREVIEW_ONLY.has(ref_.provider);
-    const playText = preview ? t('Play preview') : t('Play');
+    const playText = active && sc && live.playing ? t('Pause') : preview ? t('Play preview') : t('Play');
+    const playTip = sc
+        ? t('Plays from SoundCloud. SoundCloud will see your IP address.')
+        : t('Plays in {site}\'s own player. {site} will see your IP address.', { site: site.site });
     const style = { ['--cl-mu-brand' as string]: site.color } as React.CSSProperties;
 
-    const sitePill = (
-        <span className="cl-se-site cl-mu-site">
-            {iconUrl
-                ? <span className="cl-se-mark cl-se-mark--icon" aria-hidden="true" style={{ width: 16, height: 16 }}><img src={iconUrl} alt="" draggable={false} decoding="async" /></span>
-                : <span className="cl-mu-dot" aria-hidden="true" />}
-            {site.site}
+    // ── pieces ─────────────────────────────────────────────────────────────
+    const kindWord = music.tracks ? t('{kind} · {n} tracks', { kind: noun.replace(`${site.site} `, ''), n: music.tracks }) : noun.replace(`${site.site} `, '');
+    const stateChip = active && live.playing !== undefined
+        ? (
+            <span className="cl-mu-state" data-state={live.playing ? 'playing' : 'paused'} role="status">
+                {live.playing && <span className="cl-mu-eq" aria-hidden="true"><i /><i /><i /></span>}
+                {live.playing ? t('Playing') : t('Paused')}
+            </span>
+        )
+        : <span className="cl-mu-kind">{kindWord.charAt(0).toUpperCase() + kindWord.slice(1)}</span>;
+    const released = music.released?.slice(0, 4);
+    const year = released && !(subtitle ?? '').includes(released) ? released : undefined; // Spotify's line already says it
+    const stats = (
+        <>
+            {music.duration_s && !strip ? <span>{formatPlayTime(music.duration_s)}</span> : null}
+            {music.plays !== undefined && <span title={t('{n} plays', { n: music.plays.toLocaleString() })}><Headphones aria-hidden="true" />{compact(music.plays)}</span>}
+            {music.likes !== undefined && <span title={t('{n} likes', { n: music.likes.toLocaleString() })}><Heart aria-hidden="true" />{compact(music.likes)}</span>}
+            {music.reposts !== undefined && !strip && <span title={t('{n} reposts', { n: music.reposts.toLocaleString() })}><Repeat2 aria-hidden="true" />{compact(music.reposts)}</span>}
+            {music.genre ? <span className="cl-mu-tag">{music.genre}</span> : year ? <span>{year}</span> : null}
+        </>
+    );
+    const hasStats = !!(music.duration_s || music.plays !== undefined || music.likes !== undefined || music.genre || year);
+
+    const bars = useMemo(() => (music.wave ? waveBars(music.wave, strip ? 96 : 72) : null), [music.wave, strip]);
+    const onWaveKey = (e: React.KeyboardEvent) => {
+        if (!dur) return;
+        const step = e.key === 'ArrowRight' ? 5 : e.key === 'ArrowLeft' ? -5 : null;
+        if (step !== null) { e.preventDefault(); seekTo(((pos ?? 0) + step) / dur); }
+        else if (e.key === 'Home') { e.preventDefault(); seekTo(0); }
+        else if (e.key === 'End') { e.preventDefault(); seekTo(0.99); }
+    };
+    const seekable = sc && !!dur;
+    const meter = bars ? (
+        <div
+            className="cl-mu-wave"
+            role={seekable ? 'slider' : 'progressbar'}
+            tabIndex={seekable ? 0 : undefined}
+            aria-label={t('Position in {title}', { title })}
+            aria-valuemin={0} aria-valuemax={dur ?? 0} aria-valuenow={pos ?? 0}
+            aria-valuetext={dur ? `${formatPlayTime(pos ?? 0)} / ${formatPlayTime(dur)}` : undefined}
+            onClick={seekable ? (e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); seekTo((e.clientX - r.left) / r.width); } : undefined}
+            onKeyDown={seekable ? onWaveKey : undefined}
+        >
+            {bars.map((h, i) => <i key={i} className={i / bars.length < progress ? 'on' : undefined} style={{ height: `${(h * 100).toFixed(1)}%` }} />)}
+        </div>
+    ) : (
+        <div className="cl-mu-line" role="progressbar" aria-label={t('Position in {title}', { title })} aria-valuemin={0} aria-valuemax={dur ?? 0} aria-valuenow={pos ?? 0}>
+            <span style={{ width: `${(progress * 100).toFixed(2)}%` }} />
+            {active && pos !== undefined && <b style={{ left: `${(progress * 100).toFixed(2)}%` }} />}
+        </div>
+    );
+    const time = (
+        <span className="cl-mu-time">
+            {active && pos !== undefined ? <><b>{formatPlayTime(pos)}</b>{dur ? ` / ${formatPlayTime(dur)}` : ''}</> : dur ? formatPlayTime(dur) : null}
         </span>
     );
+    // Our Play button: always for SoundCloud (ours drives its player); for the others only until their player shows.
+    const ownButton = sc || !active;
+    const playButton = (
+        <button type="button" className="cl-mu-play" onClick={onPlayButton} aria-label={`${playText}: ${title} (${noun})`} title={playTip}>
+            {active && sc && live.playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
+        </button>
+    );
+    const tools = (
+        <div className="cl-mu-tools">
+            <a className="cl-mu-icon-btn" href={url} onClick={open} aria-label={t('Open on {site}', { site: site.site })} title={t('Open on {site}', { site: site.site })}>
+                <ExternalLink />
+            </a>
+            {active && (
+                <button type="button" className="cl-mu-icon-btn cl-mu-close" onClick={(e) => { e.stopPropagation(); release(); }}
+                    aria-label={t('Close the {site} player', { site: site.site })} title={t('Close player')}>
+                    <X />
+                </button>
+            )}
+            {onRemove && !active && (
+                <button type="button" className="cl-mu-icon-btn" aria-label={t('Remove embed')} title={t('Remove embed')}
+                    onClick={(e) => { e.stopPropagation(); onRemove(); }}>
+                    <X />
+                </button>
+            )}
+        </div>
+    );
+    const frame = src && (
+        <iframe
+            key={src}
+            ref={frameRef}
+            src={src}
+            onLoad={() => setLoadedSrc(src)}
+            // Scheme + host only, as for the video players (the page itself is 'no-referrer').
+            referrerPolicy="strict-origin-when-cross-origin"
+            allow="autoplay; encrypted-media; clipboard-write"
+            // The frame may run its own scripts in its own origin; it may not navigate us or open popups unasked.
+            sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation"
+            title={t('{site} player: {title}', { site: site.site, title })}
+            loading="eager"
+            {...(sc ? { tabIndex: -1, 'aria-hidden': true } : {})}
+        />
+    );
+    const loaded = !!src && loadedSrc === src;
+    // YouTube Music: YouTube's player in the cover's square while playing.
+    const ytmFrame = ytm && active;
+    const coverBox = (
+        <div
+            className={`cl-mu-cover${cover ? '' : ' cl-mu-cover--none'}${ytmFrame ? ' cl-mu-cover--player' : ''}`}
+            {...(ytmFrame ? {} : pictureProps)}
+            data-loading={coverLoading ? 'true' : undefined}
+            data-loaded={ytmFrame && loaded ? 'true' : undefined}
+        >
+            {cover ? <img src={cover} alt="" draggable={false} decoding="async" /> : !coverLoading && <Music2 aria-hidden="true" />}
+            {ytmFrame && frame}
+            {strip && !ytmFrame && ownButton && playButton}
+            {strip && !ytmFrame && <span className="cl-mu-badge"><Mark provider={ref_.provider} /></span>}
+        </div>
+    );
+    // The other services' own player, visible in our card (their rules); SoundCloud's runs out of sight.
+    const deck = active && !ytm && (sc
+        ? <div className="cl-mu-engine" aria-hidden="true">{frame}</div>
+        : (
+            <div className="cl-mu-deck" data-provider={ref_.provider} style={{ height: musicFrameHeight(ref_) }} data-loaded={loaded ? 'true' : undefined}>
+                <div className="cl-mu-wait" role="status" aria-hidden={loaded ? true : undefined}>
+                    <span className="cl-cep-spin" aria-hidden="true" />{t('Opening {site}…', { site: site.site })}
+                </div>
+                {frame}
+            </div>
+        ));
+    const opening = active && sc && !loaded && (
+        <span className="cl-mu-opening" role="status"><span className="cl-cep-spin" aria-hidden="true" />{t('Opening {site}…', { site: site.site })}</span>
+    );
+    const list = music.list?.length ? (
+        <ol className="cl-mu-list">
+            {music.list.map((tr, i) => {
+                const now = active && sc && (live.index ?? 0) === i;
+                return (
+                    <li key={i} data-now={now ? 'true' : undefined}>
+                        <button type="button" disabled={!sc} onClick={sc ? (e) => {
+                            e.stopPropagation();
+                            if (!active) { start(); return; }
+                            send({ method: 'skip', index: i });
+                        } : undefined} aria-label={sc ? t('Play {title}', { title: tr.title }) : undefined}>
+                            <span className="cl-mu-n">{now && live.playing ? <span className="cl-mu-eq" aria-hidden="true"><i /><i /><i /></span> : i + 1}</span>
+                            <span className="cl-mu-tt">{tr.title}</span>
+                            {tr.duration_s ? <span className="cl-mu-td">{formatPlayTime(tr.duration_s)}</span> : null}
+                        </button>
+                    </li>
+                );
+            })}
+            {music.tracks && music.tracks > music.list.length && (
+                <li className="cl-mu-more"><a href={url} onClick={open}><ListMusic aria-hidden="true" />{t('{n} more tracks on {site}', { n: music.tracks - music.list.length, site: site.site })}</a></li>
+            )}
+        </ol>
+    ) : null;
+    const credit = sc && active && (
+        <div className="cl-mu-credit">
+            <Mark provider="soundcloud" size={12} />
+            <span>{t('Streams from SoundCloud')}</span>
+            {subtitle && <span className="cl-mu-by">{t('· by {artist}', { artist: subtitle })}</span>}
+            <a href={url} onClick={open}>{t('Listen on SoundCloud')}<ExternalLink aria-hidden="true" /></a>
+        </div>
+    );
+    const err = failed && <p className="cl-mu-err" role="alert">{t('This {site} player can\'t open here. Use Open to listen on {site}.', { site: site.site })}</p>;
+    const titleLink = <a className="cl-se-title cl-mu-title" href={url} onClick={open} title={url}>{title}</a>;
+    const showBar = !(ytm && active);
 
     return (
         <div
-            className={`mt-2 cl-se cl-mu${playing && (src || waiting) ? ' cl-mu--playing' : ''}`}
+            className={`mt-2 cl-se cl-mu ${strip ? 'cl-mu--strip' : 'cl-mu--stage'}${active ? ' cl-mu--playing' : ''}${ytmFrame ? ' cl-mu--ytm-playing' : ''}`}
             data-embed="music" data-music-provider={ref_.provider} data-music-kind={ref_.kind}
+            data-layout={strip ? 'strip' : 'stage'}
             data-playing={src ? 'true' : undefined}
             style={style}
             onClick={(e) => e.stopPropagation()}
         >
             {cover && <div className="cl-se-amb" aria-hidden="true"><img src={cover} alt="" /></div>}
             <div className="cl-se-veil" aria-hidden="true" />
-            {playing && (src || waiting) ? (
-                <div className="cl-mu-player">
-                    <div className="cl-mu-row cl-mu-row--now">
-                        <div className={`cl-mu-cover cl-mu-cover--now${cover ? '' : ' cl-mu-cover--none'}`} {...pictureProps}>
-                            {cover ? <img src={cover} alt="" draggable={false} decoding="async" /> : <Music2 aria-hidden="true" />}
-                        </div>
-                        <div className="cl-mu-meta cl-mu-meta--now">
-                            <div className="cl-mu-now-top">
-                                {sitePill}
-                                {live.playing !== undefined && (
-                                    <span className="cl-mu-state" data-state={live.playing ? 'playing' : 'paused'} role="status">
-                                        {live.playing && <span className="cl-mu-eq" aria-hidden="true"><i /><i /><i /></span>}
-                                        {live.playing ? t('Playing') : t('Paused')}
-                                    </span>
-                                )}
-                            </div>
-                            <a className="cl-se-title cl-mu-now-title cl-se-clamp-1" href={url} onClick={open} title={url}>{title}</a>
-                            {subtitle && <p className="cl-mu-sub cl-se-clamp-1">{subtitle}</p>}
-                        </div>
-                        <div className="cl-mu-tools">
-                            <a className="cl-mu-icon-btn" href={url} onClick={open}
-                                aria-label={t('Open on {site}', { site: site.site })} title={t('Open on {site}', { site: site.site })}>
-                                <ExternalLink />
-                            </a>
-                            <button type="button" className="cl-mu-icon-btn cl-mu-close" onClick={(e) => { e.stopPropagation(); release(); }}
-                                aria-label={t('Close the {site} player', { site: site.site })} title={t('Close player')}>
-                                <X />
-                            </button>
-                        </div>
+            {strip ? (
+                <div className="cl-mu-row">
+                    {coverBox}
+                    <div className="cl-mu-meta">
+                        {titleLink}
+                        {subtitle && <p className="cl-mu-sub">{subtitle}</p>}
+                        <div className="cl-mu-stats">{stateChip}{stats}</div>
                     </div>
-                    {progress !== null && (
-                        <div className="cl-mu-progress">
-                            <div className="cl-mu-track" role="progressbar" aria-label={t('Played')} aria-valuemin={0}
-                                aria-valuemax={live.dur} aria-valuenow={live.pos}>
-                                <span style={{ width: `${(progress * 100).toFixed(2)}%` }} />
-                            </div>
-                            <span className="cl-mu-time">{formatPlayTime(live.pos ?? 0)} / {formatPlayTime(live.dur ?? 0)}</span>
-                        </div>
-                    )}
-                    <div className="cl-mu-deck" data-provider={ref_.provider} style={{ height }} data-loaded={src && loadedSrc === src ? 'true' : undefined}>
-                        <div className="cl-mu-wait" role="status" aria-hidden={src && loadedSrc === src ? true : undefined}>
-                            <span className="cl-cep-spin" aria-hidden="true" />{t('Opening {site}…', { site: site.site })}
-                        </div>
-                        {src && (
-                            <iframe
-                                key={src}
-                                ref={frameRef}
-                                src={src}
-                                onLoad={() => setLoadedSrc(src)}
-                                // Scheme + host only, as for the video players (the page itself is 'no-referrer').
-                                referrerPolicy="strict-origin-when-cross-origin"
-                                allow="autoplay; encrypted-media; clipboard-write"
-                                // The frame may run its own scripts in its own origin; it may not navigate us or open popups unasked.
-                                sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation"
-                                title={t('{site} player: {title}', { site: site.site, title })}
-                                loading="eager"
-                            />
-                        )}
-                    </div>
+                    {tools}
                 </div>
             ) : (
                 <div className="cl-mu-row">
-                    <div className={`cl-mu-cover${cover ? '' : ' cl-mu-cover--none'}`} {...pictureProps} data-loading={coverLoading ? 'true' : undefined}>
-                        {cover ? <img src={cover} alt="" draggable={false} decoding="async" /> : !coverLoading && <Music2 aria-hidden="true" />}
-                    </div>
+                    {coverBox}
                     <div className="cl-mu-meta">
-                        {sitePill}
-                        <a className="cl-se-title cl-se-clamp-2" href={url} onClick={open} title={url}>{title}</a>
-                        {subtitle && <p className="cl-mu-sub cl-se-clamp-1">{subtitle}</p>}
-                        <div className="cl-mu-actions">
-                            <button
-                                type="button"
-                                className="cl-mu-play"
-                                onClick={(e) => { e.stopPropagation(); setAttempt((n) => n + 1); if (!playing) claim(); }}
-                                aria-label={`${playText}: ${title} (${noun})`}
-                                title={t('Plays in {site}\'s own player. {site} will see your IP address.', { site: site.site })}
-                            >
-                                <Play aria-hidden="true" />{playText}
-                            </button>
-                            <a className="cl-mu-open" href={url} onClick={open} title={url}>
-                                <ExternalLink aria-hidden="true" />{t('Open')}</a>
+                        <div className="cl-mu-top">
+                            <span className="cl-mu-chip" title={site.site}>{brand ? <BrandMark brand={brand} className="cl-se-brand" /> : <Mark provider={ref_.provider} />}<b>{site.site}</b></span>
+                            {stateChip}
                         </div>
-                        {failed && <p className="cl-mu-err" role="alert">{t('This {site} player can\'t open here. Use Open to listen on {site}.', { site: site.site })}</p>}
+                        {titleLink}
+                        {subtitle && <p className="cl-mu-sub">{subtitle}</p>}
+                        {hasStats && <div className="cl-mu-stats">{stats}</div>}
                     </div>
+                    {tools}
                 </div>
             )}
-            {onRemove && !(playing && (src || waiting)) && (
-                <button type="button" className="cl-se-remove" aria-label={t('Remove embed')} title={t('Remove embed')}
-                    onClick={(e) => { e.stopPropagation(); onRemove(); }}>
-                    <X />
-                </button>
+            {showBar && (
+                <div className="cl-mu-bar">
+                    {!strip && ownButton && playButton}
+                    {meter}
+                    {opening || time}
+                </div>
             )}
+            {!strip && list}
+            {deck}
+            {credit}
+            {err}
             {viewing && openable && (
                 <EmbedPictureViewer src={cover} pageUrl={url} filename={pictureFilename(url, embed?.thumb?.mime)} onClose={() => setViewing(false)} />
             )}

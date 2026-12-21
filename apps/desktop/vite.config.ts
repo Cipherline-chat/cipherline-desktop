@@ -106,6 +106,37 @@ function asciiWorkletSources(): Plugin {
   }
 }
 
+// ── V8 compile hints for the start-up chunks (dashboard-split, 2026-12-18) ───
+// A signed-in launch calls most functions of the entry chunk and the Dashboard
+// chunk in its first build, and V8 compiled each one lazily on its first call,
+// on the main thread, inside that build: ~1.4 s of parse/compile at 4x CPU,
+// about 40 % of the wait between the painted Home copy and the live app (trace,
+// harness/home-boot-bench.mjs). `//# allFunctionsCalledOnLoad` as the FIRST
+// line asks V8 (Chromium 136+: Electron 43 and WebView2) to compile the whole
+// file eagerly when the script loads, off the main thread where it can, and the
+// compiled code goes into the code cache for the next launch. Measured at 4x
+// (A/B, same box): live Home 5.4-5.9 s -> 4.2-4.4 s, JS heap +7.7 MB (the
+// bytecode of functions not run yet). Only these two chunks: hinting the
+// smaller shared chunks as well bought nothing measurable, and the rarely used
+// chunks must stay lazy. Other engines ignore the comment.
+const COMPILE_HINT = '//# allFunctionsCalledOnLoad'
+const COMPILE_HINT_CHUNKS = new Set(['Dashboard'])
+function compileHints(): Plugin {
+  return {
+    name: 'cl-compile-hints',
+    apply: 'build',
+    generateBundle: {
+      order: 'post',
+      handler(_options, bundle) {
+        for (const chunk of Object.values(bundle)) {
+          if (chunk.type !== 'chunk' || !(chunk.isEntry || COMPILE_HINT_CHUNKS.has(chunk.name))) continue
+          if (!chunk.code.startsWith(COMPILE_HINT)) chunk.code = `${COMPILE_HINT}\n${chunk.code}`
+        }
+      },
+    },
+  }
+}
+
 // index.html's instant-first-paint backdrop takes its colours from the theme
 // data (src/theme/themes.ts `boot.gradient`) instead of literal hex. Runs
 // before Vite's own %ENV% substitution, in the dev server and the build.
@@ -119,7 +150,7 @@ function themeBootHtml(): Plugin {
 // https://vite.dev/config/
 export default defineConfig({
   // tfjsWasmPlugin: the blur's .wasm binaries come from the installed package, not from committed copies.
-  plugins: [themeBootHtml(), asciiWorkletSources(), whatsNewPlugin(), tfjsWasmPlugin({ fromDir: __dirname }), rnnoiseWorkletPlugin({ fromDir: __dirname }), react()],
+  plugins: [themeBootHtml(), asciiWorkletSources(), whatsNewPlugin(), tfjsWasmPlugin({ fromDir: __dirname }), rnnoiseWorkletPlugin({ fromDir: __dirname }), compileHints(), react()],
   // Emit pure-ASCII JavaScript (esbuild's own default; Vite overrides it to
   // utf8). Blink keeps every loaded script's source text alive for lazy
   // compilation, and stores it two bytes per character as soon as it contains

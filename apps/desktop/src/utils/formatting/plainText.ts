@@ -13,6 +13,7 @@
  * Mention / emoji tokens pass through untouched (the token grammar is atomic in
  * the parser), so callers still run `mentionsToDisplayText` afterwards.
  */
+import { Miniapps } from '@cipherline/shared';
 import { parseMessage, type BlockNode, type InlineNode, type ListBlock } from './markdown';
 
 export const SPOILER_PLACEHOLDER = '[spoiler]';
@@ -67,6 +68,9 @@ function trimUrl(u: string): string {
     let end = u.length;
     for (;;) {
         const c = u[end - 1];
+        // An app link ends in base64url, where a last `_` is part of its title, not markup: keep it whole when it
+        // reads as one (contract §9.5; the phones' trim_url does the same).
+        if (c === '_' && Miniapps.parseAppLink(u.slice(0, end))) return u.slice(0, end);
         if ('.,:;!?\'"*_~'.includes(c)) { end--; continue; }
         if (c === ')') {
             const body = u.slice(0, end);

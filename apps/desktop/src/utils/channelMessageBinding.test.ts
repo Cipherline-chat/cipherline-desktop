@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as crypto from 'crypto';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import { isChannelServeRejection, oldestFirst } from './channelIntegrity';
 
 /**
@@ -17,6 +20,9 @@ import { isChannelServeRejection, oldestFirst } from './channelIntegrity';
  */
 
 const store = new Map<string, string>();
+// The replay ledger keeps segment files beside the vault: a fresh temp folder per test, and a stand-in sealer (the real
+// sealing is covered by electron/channel-replay.test.ts).
+const profile = { dir: '' };
 vi.mock('../../electron/storage', () => ({
     secureStore: {
         get: (k: string) => store.get(k) ?? null,
@@ -27,6 +33,12 @@ vi.mock('../../electron/storage', () => ({
         deleteDeferred: (k: string) => { store.delete(k); },
         batch: <T>(fn: () => T): T => fn(),
         keys: () => [...store.keys()],
+        flush: () => {},
+        hasPendingWrites: () => false,
+        whenDurable: () => Promise.resolve(),
+        profileDir: () => profile.dir,
+        sealBlob: (name: string, plain: string) => JSON.stringify({ name, plain }),
+        openBlob: (name: string, text: string) => { try { const o = JSON.parse(text); return o.name === name ? o.plain as string : null; } catch { return null; } },
     },
 }));
 
@@ -111,6 +123,7 @@ const SENDER = { user_id: ALICE_USER, device_id: ALICE_DEV };
 
 beforeEach(async () => {
     store.clear();
+    profile.dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cl-bind-'));
     installIdentity();
     await loadModules();
 });
@@ -220,7 +233,7 @@ describe('G4 — replay (same ciphertext, new server id)', () => {
         const row = engine.encryptChannelMessage(JSON.stringify(CONTENT), ch, SENDER);
         decrypt(row, { channel_id: ch, message_id: 'orig' });
         engine.flushReplayCache(); // before-quit hook
-        expect(store.has('__chan_replay__')).toBe(true);
+        expect(fs.readdirSync(path.join(profile.dir, 'channel-replay-electron')).some(n => n.endsWith('.json'))).toBe(true); // segment files, not the vault entry
 
         await loadModules(); // fresh process: empty in-memory ledger + key cache
         expect(() => decrypt(row, { channel_id: ch, message_id: 'orig' })).not.toThrow();

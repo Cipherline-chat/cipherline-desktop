@@ -244,6 +244,7 @@ export class SecureStore {
     // has run, and for the whole life of a Windows / macOS / smoke-test process.
     private _keyring: KeyringState = 'not-applicable';
     private _keyringBackend: string | null = null;
+    private _wrappedPrefix: string | null = null;
     // The wallet was refused and no key file existed: nothing has been stored
     // or lost yet, and (deliberately) nothing was generated either.
     private _firstRunDenied = false;
@@ -281,6 +282,9 @@ export class SecureStore {
     /** What the system wallet did (see keyring-prompt.ts). Enums and flags only. */
     /** The Chromium secret-store backend the first safeStorage call used (Linux), for the wallet watcher. */
     keyringBackend(): string | null { return this._keyringBackend; }
+
+    /** Linux: first 3 bytes of store.key as found at open ('v11' = wrapped by a wallet, 'v10' = obfuscation fallback), else null. keyring-backend-pin.ts. */
+    wrappedKeyPrefix(): string | null { return this._wrappedPrefix; }
 
     /** Linux + Secret Service: how the wait for Chromium's async key provider
      *  ended (oscrypt-settle.ts); null when it was not waited for. */
@@ -494,6 +498,8 @@ export class SecureStore {
         // readFileIfPresent: treating any other error as absence would
         // regenerate the master key over a readable-but-not-right-now vault.
         const raw = await readFileIfPresent(this.keyPath);
+
+        this._wrappedPrefix = raw !== null && process.platform === 'linux' ? raw.subarray(0, 3).toString('latin1') : null;
 
         // G8: `isEncryptionAvailable()` alone cannot tell a real keyring from
         // Linux's `basic_text` fallback, which "wraps" with a key hard-coded in
@@ -1284,6 +1290,25 @@ export class SecureStore {
                 'cannot tell apart from "never set" and which can regenerate device identity.',
             );
         }
+    }
+
+    /** Seal `plaintext` for a side file next to the vault (the replay-ledger segments): the vault's entry format, always
+     *  name-bound (a new file no older build reads, so the phase-2 rollout rule does not apply), as JSON text. `name`
+     *  must be unique to that file. */
+    sealBlob(name: string, plaintext: string): string {
+        if (!this.masterKey) throw new Error('SecureStore not initialized');
+        return JSON.stringify(encryptEntry(this.masterKey, name, plaintext, true));
+    }
+
+    /** Open text made by {@link sealBlob} under the same `name`; null when it does not open. */
+    openBlob(name: string, json: string): string | null {
+        if (!this.masterKey) return null;
+        try { return decryptEntry(this.masterKey, name, JSON.parse(json) as EncryptedEntry); } catch { return null; }
+    }
+
+    /** Folder the vault lives in (the profile), for files kept beside it. */
+    profileDir(): string {
+        return path.dirname(this.dbPath || path.join(getUserDataPath(), 'secure-store.json'));
     }
 
     get(key: string): string | null {

@@ -1,0 +1,31 @@
+/** API and platform-host refusals of the topic and inbox calls as the bridge's codes (contract §16.7). */
+import { MiniappError, type MiniappErrorCode } from '../contract';
+import { MiniappsApiError } from '../api';
+import { MiniappHostCallError } from '../host';
+
+const API: Record<string, MiniappErrorCode> = {
+    MINIAPP_TOPIC_FULL: 'MINIAPP_TOPIC_FULL', MINIAPP_STORAGE_FULL: 'MINIAPP_STORAGE_FULL', MINIAPP_TOO_LARGE: 'MINIAPP_TOO_LARGE',
+    MINIAPP_RATE_LIMITED: 'MINIAPP_RATE_LIMITED', RATE_LIMITED: 'MINIAPP_RATE_LIMITED', MINIAPP_INBOX_NOT_READY: 'MINIAPP_INBOX_NOT_READY',
+    MINIAPP_ACTION_DENIED: 'MINIAPP_NOT_ALLOWED', FORBIDDEN: 'MINIAPP_NOT_ALLOWED', MINIAPP_INBOX_CLOSED: 'MINIAPP_NOT_ALLOWED',
+    MINIAPP_INBOX_LIMIT: 'MINIAPP_NOT_ALLOWED', MINIAPP_INBOX_FULL: 'MINIAPP_NOT_ALLOWED', NOT_FOUND: 'MINIAPP_NOT_FOUND',
+    BAD_REQUEST: 'MINIAPP_BAD_REQUEST', MIGRATION_PENDING: 'MINIAPP_UNSUPPORTED', OFFLINE: 'MINIAPP_OFFLINE',
+};
+
+export function bridgeError(e: unknown): unknown {
+    if (e instanceof MiniappError) return e;
+    if (e instanceof MiniappsApiError) return new MiniappError(API[e.code] ?? 'MINIAPP_INTERNAL', e.code);
+    if (e instanceof MiniappHostCallError) {
+        if (e.code === 'MINIAPP_INBOX_NOT_READY') return new MiniappError('MINIAPP_INBOX_NOT_READY', 'nobody has set the form up yet');
+        if (e.code === 'MINIAPP_TOO_LARGE') return new MiniappError('MINIAPP_TOO_LARGE', 'too large');
+        if (e.code === 'MINIAPP_NO_KEY') return new MiniappError('MINIAPP_OFFLINE', 'the key has not arrived yet');
+        return new MiniappError('MINIAPP_INTERNAL', e.code);
+    }
+    return e;
+}
+
+/** Wraps every handler so API refusals reach the app as the contract's codes. */
+export function mapped<T extends Record<string, (p: Record<string, unknown>) => unknown>>(handlers: T): T {
+    return Object.fromEntries(Object.entries(handlers).map(([m, h]) => [m, async (p: Record<string, unknown>) => {
+        try { return await h(p); } catch (e) { throw bridgeError(e); }
+    }])) as T;
+}

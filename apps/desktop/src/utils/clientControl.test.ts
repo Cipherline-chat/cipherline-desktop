@@ -57,6 +57,8 @@ describe('parseClientStatus', () => {
             updateUrl: 'https://cipherline.chat/download',
             retryAfterS: 30,
             betaDiagnostics: false,
+            hevcPaused: false,
+            nextMove: { percent: 0, allow: [] },
         });
     });
     it('beta_diagnostics: only a literal true switches it on', () => {

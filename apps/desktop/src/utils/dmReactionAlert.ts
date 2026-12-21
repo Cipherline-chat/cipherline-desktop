@@ -90,6 +90,7 @@ export function reactionTargetPreview(content: { type?: string; text?: string } 
         case 'safety_number': raw = '🔐 Shared their safety code'; break;
         case 'pro_gift': raw = '🎁 Sent you a gift'; break;
         case 'card': raw = cardPreviewText(content); break;
+        case 'miniapp_card': raw = typeof (content as { title?: unknown }).title === 'string' ? (content as { title: string }).title : 'App card'; break;
         default: raw = 'message';
     }
     raw = raw.replace(/\s+/g, ' ').trim();

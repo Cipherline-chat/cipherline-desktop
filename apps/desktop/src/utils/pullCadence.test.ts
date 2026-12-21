@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isPullDue, PULL_TICK_MS, WS_QUIET_LIMIT_MS } from './pullCadence';
+import { isPullDue, nextPullDelay, PULL_TICK_MS, WS_QUIET_LIMIT_MS } from './pullCadence';
 
 describe('isPullDue', () => {
     const now = 1_000_000;
@@ -30,5 +30,12 @@ describe('isPullDue', () => {
             // two ticks drifting opposite ways can differ by twice the drift
             expect(worst).toBeLessThanOrEqual(15_000 + 2 * Math.abs(drift));
         }
+    });
+
+    it('sleeps one tick when in doubt, until the next pull when healthy', () => {
+        const now = 100_000;
+        expect(nextPullDelay(now, now, { confirmed: false, lastInboundAt: now })).toBe(PULL_TICK_MS);
+        expect(nextPullDelay(now, now - 4_000, { confirmed: true, lastInboundAt: now })).toBe(11_000);
+        expect(nextPullDelay(now, now - 20_000, { confirmed: true, lastInboundAt: now })).toBe(PULL_TICK_MS);
     });
 });

@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
-import { PLAYER_FRAME_ORIGINS, instagramAspect, instagramCrop, instagramPlayerFor, playerFrameSrc, playerIdForLink, splitInstagramTitle, trustedPlayer } from './players';
+import { PLAYER_FRAME_ORIGINS, instagramAspect, instagramCrop, instagramLayout, instagramPlayerFor, verticalAspect, playerFrameSrc, playerIdForLink, splitInstagramTitle, trustedPlayer } from './players';
 import { instagramRefOf } from './providerLinks';
 import { FULLSCREEN_EMBED_ORIGINS } from '../../../electron/permission-policy';
 import { postTextParts, compactCount } from './postText';
@@ -156,9 +156,13 @@ describe('Instagram crop (2026-12-11): only the media shows, never Instagram\'s 
         // The whole page fits in the frame (no inner scroll bar): header + media + footer.
         expect(c.frameH).toBeGreaterThan(54 + c.frameW * 1.25 + 160);
     });
-    it('a square reel: full width, shifted past the header and the top bar', () => {
-        const c = covers('reel', 336, 1);
-        expect(c.boxH).toBe(336);
+    it('a reel whose picture is square or wide is drawn 9:16, never in a landscape box (owner 2026-12-12)', () => {
+        // The picture is a square / social-card crop of a 9:16 video: the frame is the 9:16 one, which covers the box.
+        const tall = covers('reel', 252, 9 / 16);
+        expect(tall.boxH).toBeCloseTo(448, 0);
+        for (const a of [1, 1200 / 630, 16 / 9]) expect(instagramCrop('reel', 252, a)).toEqual(tall);
+        // a 4:5 reel keeps its shape
+        expect(covers('reel', 320, 0.8).boxH).toBeCloseTo(400, 0);
     });
     it('a photo post: the photo\'s own box, past the header', () => {
         const c = covers('p', 400, 1.5);
@@ -166,9 +170,24 @@ describe('Instagram crop (2026-12-11): only the media shows, never Instagram\'s 
         covers('p', 391, 0.8);
         covers('reel', 180, 0.6);
     });
+    it('a /p/ link whose picture is taller than any Instagram photo is a reel; vertical players stay vertical', () => {
+        expect(instagramLayout('p', 361 / 640)).toBe('reel');
+        expect(instagramLayout('p', 0.8)).toBe('p');
+        expect(instagramLayout('p', 1.5)).toBe('p');
+        expect(instagramLayout('p', null)).toBe('p');
+        expect(instagramLayout('reel', 2)).toBe('reel');
+        expect(verticalAspect(361 / 640)).toBeCloseTo(361 / 640);
+        expect(verticalAspect(0.8)).toBeCloseTo(0.8);
+        expect(verticalAspect(1)).toBeCloseTo(9 / 16);
+        expect(verticalAspect(16 / 9)).toBeCloseTo(9 / 16);
+        expect(verticalAspect(undefined)).toBeCloseTo(9 / 16);
+        expect(verticalAspect(Number.NaN)).toBeCloseTo(9 / 16);
+    });
     it('shapes: a reel keeps its cover\'s shape (9:16 unknown); a post stays in 4:5..1.91:1', () => {
         expect(instagramAspect('reel', undefined)).toBeCloseTo(9 / 16);
         expect(instagramAspect('reel', 361 / 640)).toBeCloseTo(361 / 640);
+        expect(instagramAspect('reel', 1)).toBeCloseTo(9 / 16);
+        expect(instagramAspect('reel', 1.91)).toBeCloseTo(9 / 16);
         expect(instagramAspect('p', undefined)).toBe(0.8);
         expect(instagramAspect('p', 0.5)).toBe(0.8);
         expect(instagramAspect('p', 3)).toBe(1.91);

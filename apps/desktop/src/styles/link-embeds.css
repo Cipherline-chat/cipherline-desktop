@@ -134,6 +134,11 @@
   white-space: nowrap;
 }
 .cl-ve-site-name { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* The service's own logo (brandMarks.tsx): a bare mark, not a tile, so a little more room on the left. */
+.cl-ve-site--brand { padding-left: 6px; gap: 5px; }
+.cl-ve-mark { flex: none; display: block; }
+.cl-ve-site--brand[data-site-brand="tenor"] { padding: 5px 10px; }
+.cl-ve-word { display: block; flex: none; }
 .cl-ve-title {
   font-family: var(--cl-font-display);
   font-weight: var(--cl-w-display-bold, 600);
@@ -250,8 +255,8 @@
 }
 .cl-ve-grow { flex: 1; }
 .cl-ve-site--glass { background: rgb(var(--cl-ve-glass) / .62); color: rgb(var(--cl-ve-on-pic)); backdrop-filter: blur(8px); flex: 0 1 auto; }
-.cl-ve-site--glass rect { fill: rgb(var(--cl-ve-on-pic) / .2); }
-.cl-ve-site--glass path { fill: rgb(var(--cl-ve-on-pic)); }
+.cl-ve-site--glass .cl-ve-fav rect { fill: rgb(var(--cl-ve-on-pic) / .2); }
+.cl-ve-site--glass .cl-ve-fav path { fill: rgb(var(--cl-ve-on-pic)); }
 .cl-ve-dur--top { position: static; flex: none; }
 .cl-ve-cap {
   position: absolute; left: 0; right: 0; bottom: 0;

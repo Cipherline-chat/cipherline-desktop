@@ -1,0 +1,164 @@
+{
+ "testVerifier": {
+  "alg": "scrypt",
+  "N": 32768,
+  "r": 8,
+  "p": 1,
+  "len": 32,
+  "salt": "00112233445566778899aabbccddeeff",
+  "hash": "4fd49554e2f2bf781e4553bd062fa3a9f42d9568bcd28c88c339ba583aaa40fa"
+ },
+ "verify": [
+  {
+   "pw": "Te5t-Passﬁword",
+   "ok": true
+  },
+  {
+   "pw": "Te5t-Password",
+   "ok": false
+  },
+  {
+   "pw": "te5t-password",
+   "ok": false
+  },
+  {
+   "pw": "",
+   "ok": false
+  },
+  {
+   "pw": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "ok": false
+  },
+  {
+   "pw": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "ok": false
+  },
+  {
+   "pw": 5,
+   "ok": false
+  },
+  {
+   "pw": null,
+   "ok": false
+  }
+ ],
+ "stagingVerifier": {
+  "alg": "scrypt",
+  "N": 32768,
+  "r": 8,
+  "p": 1,
+  "len": 32,
+  "salt": "84b5ce4cf340552875b8359c88cb9f44",
+  "hash": "20a5898347f7e52361a334b6a235a28cfca52433acbaa9a9287d059dc8cb1346"
+ },
+ "fingerprints": [
+  {
+   "v": {
+    "alg": "scrypt",
+    "N": 32768,
+    "r": 8,
+    "p": 1,
+    "len": 32,
+    "salt": "84b5ce4cf340552875b8359c88cb9f44",
+    "hash": "20a5898347f7e52361a334b6a235a28cfca52433acbaa9a9287d059dc8cb1346"
+   },
+   "fp": "8aacc9794fd4df73a28247e2bbad07309d9b4221383824829d820fcaf73484ca"
+  },
+  {
+   "v": {
+    "alg": "scrypt",
+    "N": 32768,
+    "r": 8,
+    "p": 1,
+    "len": 32,
+    "salt": "00112233445566778899aabbccddeeff",
+    "hash": "4fd49554e2f2bf781e4553bd062fa3a9f42d9568bcd28c88c339ba583aaa40fa"
+   },
+   "fp": "d713c8dc56fa0f23e670516037c64c45806c56dbe4a3272d35a4f1043a977e37"
+  }
+ ],
+ "markers": [
+  {
+   "m": "{\"v\":2,\"verifier\":\"8aacc9794fd4df73a28247e2bbad07309d9b4221383824829d820fcaf73484ca\",\"unlockedAt\":1795000000000}",
+   "ok": true
+  },
+  {
+   "m": "{\"v\":2,\"verifier\":\"d713c8dc56fa0f23e670516037c64c45806c56dbe4a3272d35a4f1043a977e37\",\"unlockedAt\":1}",
+   "ok": false
+  },
+  {
+   "m": "",
+   "ok": false
+  },
+  {
+   "m": "{}",
+   "ok": false
+  },
+  {
+   "m": "[]",
+   "ok": false
+  },
+  {
+   "m": "x",
+   "ok": false
+  },
+  {
+   "m": "{\"v\":1,\"verifier\":\"8aacc9794fd4df73a28247e2bbad07309d9b4221383824829d820fcaf73484ca\",\"unlockedAt\":5}",
+   "ok": false
+  },
+  {
+   "m": "{\"v\":2,\"verifier\":\"8aacc9794fd4df73a28247e2bbad07309d9b4221383824829d820fcaf73484ca\",\"unlockedAt\":0}",
+   "ok": false
+  },
+  {
+   "m": "{\"v\":2,\"verifier\":\"ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB\",\"unlockedAt\":5}",
+   "ok": false
+  },
+  {
+   "m": "{\"v\":2,\"verifier\":\"8aacc9794fd4df73a28247e2bbad07309d9b4221383824829d820fcaf73484ca\",\"unlockedAt\":5,\"pad\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}",
+   "ok": false
+  }
+ ],
+ "delays": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  30000,
+  60000,
+  120000,
+  240000,
+  480000,
+  900000,
+  900000,
+  900000,
+  900000,
+  900000,
+  900000,
+  900000,
+  900000,
+  900000,
+  900000,
+  900000,
+  900000,
+  900000,
+  900000,
+  900000,
+  900000,
+  900000,
+  900000,
+  900000,
+  900000,
+  900000,
+  900000,
+  900000,
+  900000,
+  900000,
+  900000,
+  900000,
+  900000,
+  900000,
+  900000
+ ]
+}

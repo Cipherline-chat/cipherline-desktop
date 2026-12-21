@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
+import { noteOwnLockdownStart } from './lockdownBus';
 import { AlertTriangle, Check, ChevronRight, Info, Lock, ShieldCheck, Unlock } from 'lucide-react';
 import { ClButton, ClCheckbox, ClModal, ClSegment, ClToggle } from '../../cl';
 import { DialogBody, DialogCallout, DialogError, DialogFooter, DialogHeader } from '../../dialog/DialogFrame';
@@ -229,6 +230,7 @@ export function LockdownSheet({ open, onClose, serverId, serverName, token, onCh
                 joinMode: choices.joinMode, quarantine: choices.quarantine, slowmodeSeconds: choices.slowmode ? slowSeconds : 0,
                 remember: choices.remember && preview.can.remember,
             });
+            noteOwnLockdownStart(serverId);
             const r = await axios.post(apiUrl`/servers/${serverId}/lockdown`, body, auth);
             const skipped = (r.data?.skipped_parts ?? []) as Array<{ part: string; reason: string }>;
             const locked = r.data?.chat?.locked as number | undefined;
@@ -239,6 +241,7 @@ export function LockdownSheet({ open, onClose, serverId, serverName, token, onCh
             onChanged();
             onClose();
         } catch (e) {
+            noteOwnLockdownStart(serverId, false);
             setError(errMessage(e, i18n.t('Could not start the lockdown.')));
             if ((e as { response?: { data?: { code?: string } } })?.response?.data?.code === 'LOCKDOWN_ALREADY_ACTIVE') onChanged();
         } finally { setBusy(false); }

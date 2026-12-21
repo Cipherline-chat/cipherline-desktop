@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-cl-bytes"
+description = "Enables the cl_bytes command without any pre-configured scope."
+commands.allow = ["cl_bytes"]
+
+[[permission]]
+identifier = "deny-cl-bytes"
+description = "Denies the cl_bytes command without any pre-configured scope."
+commands.deny = ["cl_bytes"]

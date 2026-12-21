@@ -18,7 +18,7 @@ describe('Pro celebration wiring', () => {
     const ctx = read('contexts/SubscriptionContext.tsx');
 
     it('Dashboard renders ProWelcome from the context flag, outside onboarding, with the username', () => {
-        expect(dashboard).toMatch(/const \{ proCelebration, dismissProCelebration \} = useSubscription\(\);/);
+        expect(dashboard).toMatch(/const \{ proCelebration, dismissProCelebration \} = useSubscriptionBasics\(\);/);
         expect(dashboard).toMatch(/showProWelcome && !onboarding\.active && \(\s*<ProWelcome onClose=\{dismissProCelebration\} name=\{user\?\.username\} \/>/);
     });
 

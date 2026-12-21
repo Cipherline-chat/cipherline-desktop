@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     ACTIVITY_PRIVACY, DEFAULT_VIEW, activityBody, menuLine, modeWord, normaliseView, onboardingBody, onboardingSummary, onboardingToggleable, savedWords, sectionProblem, stickyBody, stickySummary,
-    welcomeBody, welcomeSavePatch, welcomeSummary, mapSettingsError, type RoleMenuRow,
+    welcomeBody, welcomeSavePatch, welcomeSummary, mapSettingsError, mergeWelcomeDraft, type RoleMenuRow,
 } from './welcomeModel';
 import { namesFrom } from './automationsModel';
 
@@ -115,5 +115,18 @@ describe('welcomeSavePatch (audit 2026-12-07: saving a set-up welcome left it of
     it('carries the edited fields and the template ids', () => {
         expect(welcomeSavePatch(off, { on: 'rules_accepted', role_ids: ['r1'], channel_id: 'c1' }, ids, false))
             .toEqual({ on: 'rules_accepted', role_ids: ['r1'], channel_id: 'c1', template_id: 'tpl', variant_template_ids: [], enabled: true });
+    });
+});
+
+describe('mergeWelcomeDraft: the on/off switch never wipes an open editor', () => {
+    const saved = { ...DEFAULT_VIEW.welcome, enabled: false, on: 'join' as const, channel_id: null, role_ids: [] as string[] };
+    it('keeps fields the person changed, takes the server value for the rest', () => {
+        const draft = { ...saved, on: 'rules_accepted' as typeof saved.on, channel_id: 'c-welcome' };
+        const next = { ...saved, enabled: true };
+        expect(mergeWelcomeDraft(saved, next, draft)).toEqual({ ...next, on: 'rules_accepted', channel_id: 'c-welcome' });
+    });
+    it('with nothing edited the draft simply becomes the saved value', () => {
+        const next = { ...saved, enabled: true, role_ids: ['r1'] };
+        expect(mergeWelcomeDraft(saved, next, saved)).toEqual(next);
     });
 });

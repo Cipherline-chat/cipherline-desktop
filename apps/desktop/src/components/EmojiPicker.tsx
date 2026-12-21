@@ -18,7 +18,16 @@ import { useMyEmojiContextMenu } from './useMyEmojiContextMenu';
 import { useHoverShortcodePlaceholder } from './useHoverShortcodePlaceholder';
 import { useAddMyEmoji } from './useAddMyEmoji';
 import { ADD_BUTTON_CSS, useMyEmojiAddButton } from './useMyEmojiAddButton';
-import { MY_EMOJI_TAB } from './emojiPickerTabs';
+import { MY_EMOJI_TAB, OTHER_SERVERS_CSS, buildOtherServerCategories, type OtherServerInput } from './emojiPickerTabs';
+import { OTHER_SERVER_BUTTON_CSS, useOtherServerHeaderButtons } from './useOtherServerHeaderButtons';
+import { emojiListCache } from '../utils/emojiListCache';
+import { ensureOtherServerEmojis } from '../utils/otherServerEmojis';
+import { serverEmojiAsPersonal } from '../utils/otherServerEmojis/carry';
+import { setEmojiServerHidden, useHiddenEmojiServers } from '../utils/otherServerEmojis/hidden';
+import { useContextMenu } from '../hooks/useContextMenu';
+import { useToast } from '../contexts/ToastContext';
+import { MenuHost } from './primitives/MenuHost';
+import * as i18n from '../i18n';
 
 // Initialise the picker's own index once at module load (used by the
 // <Picker> component below).
@@ -51,16 +60,43 @@ init({ data });
 let registeredCustomEmojiIds = new Set<string>();
 
 function scopeCustomEmojis(currentIds: Set<string>): void {
-    let prunedAny = false;
+    const pruned = new Set<string>();
     for (const id of registeredCustomEmojiIds) {
         if (!currentIds.has(id)) {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped cast across a dynamic boundary (REST/WS payload, DOM, or third-party type gap)
             delete (Data as any).emojis[id];
-            prunedAny = true;
+            pruned.add(id);
         }
     }
-    if (prunedAny) SearchIndex.reset();
+    if (pruned.size > 0) {
+        SearchIndex.reset();
+        dropFromRenderedCategories(pruned);
+    }
     registeredCustomEmojiIds = currentIds;
+}
+
+/**
+ * An OPEN picker can lose emojis (Hide on an "Other servers" section, a
+ * server's list changing): the prune above runs at once, but emoji-mart's
+ * re-init is async, and until it lands the grid still draws from the OLD
+ * `Data.categories`. Any re-render meanwhile (a hover) then looked up a
+ * deleted id and threw (`emoji.skins` of undefined), killing the picker.
+ * Take the pruned ids out of those old lists too (in place: they are the
+ * arrays the grid reads); an emptied slot renders as a blank cell for that
+ * moment.
+ */
+function dropFromRenderedCategories(pruned: ReadonlySet<string>): void {
+    const cats = (Data as unknown as { categories?: { emojis?: unknown[] }[] } | null)?.categories;
+    if (!Array.isArray(cats)) return;
+    for (const c of cats) {
+        const list = c?.emojis;
+        if (!Array.isArray(list)) continue;
+        for (let i = list.length - 1; i >= 0; i--) {
+            const e = list[i];
+            const id = typeof e === 'string' ? e : (e as { id?: unknown } | null)?.id;
+            if (typeof id === 'string' && pruned.has(id)) list.splice(i, 1);
+        }
+    }
 }
 
 // ── Section order: Frequently used, Server emojis, My Emojis, then the library ──
@@ -138,6 +174,18 @@ export interface PickerProps {
     serverContext?: boolean;
     /** Needed to decrypt customEmojis' blobs — see EmojiPickerCustomResolver. */
     token?: string | null;
+    /** Every server the person is in. Given = the "Other servers" sections
+     *  (owner 2026-12-12): the emojis of each server other than
+     *  `currentServerId`, usable here. A pick from one of them is sent as
+     *  bytes inside the encrypted message (utils/otherServerEmojis/carry.ts),
+     *  so `onEmojiSelect` receives a PERSONAL-style id (`p_...`). Omitted
+     *  (status editor, role icons) = no such sections. */
+    otherServers?: readonly { server_id: string; name: string }[];
+    /** The server the picker was opened in (null/omitted in DMs and groups). */
+    currentServerId?: string | null;
+    /** False = the picker is kept alive but hidden (emojiPickerLazy's host keeps ONE
+     *  instance between opens so a repeat open is a show, not a rebuild). Default true. */
+    active?: boolean;
 }
 
 // Styles injected into emoji-mart's shadow root. emoji-mart's public CSS
@@ -184,9 +232,12 @@ const SHADOW_OVERRIDES = `
     ${PLACEHOLDER_HIDE_CSS}
     /* The "+ Add" in the My Emojis section header (useMyEmojiAddButton). */
     ${ADD_BUTTON_CSS}
+    /* Other servers: the group's anchor row, and its Hide / Hidden buttons. */
+    ${OTHER_SERVERS_CSS}
+    ${OTHER_SERVER_BUTTON_CSS}
 `;
 
-const EmojiPickerPopover: React.FC<PickerProps> = ({ onEmojiSelect, onClose, anchorEl, customEmojis, serverContext = false, token }) => {
+const EmojiPickerPopover: React.FC<PickerProps> = ({ onEmojiSelect, onClose, anchorEl, customEmojis, serverContext = false, token, otherServers, currentServerId = null, active = true }) => {
     const ref = useRef<HTMLDivElement>(null);
     const [style, setStyle] = useState<React.CSSProperties>({ opacity: 0, pointerEvents: 'none', position: 'fixed', top: -9999 });
 
@@ -224,7 +275,40 @@ const EmojiPickerPopover: React.FC<PickerProps> = ({ onEmojiSelect, onClose, anc
         return () => { live = false; };
     }, [myEmojis]);
 
-    const { customCategories, emptyTabs } = useMemo(() => {
+    // ── Other servers' emojis (owner 2026-12-12) ────────────────────────────
+    // Every other server's list, through the same session cache the open
+    // server's list lives in; loaded on open when stale (one GET /v1/emojis).
+    const otherIds = useMemo(
+        () => (otherServers ?? []).map(s => s.server_id).filter(id => id !== currentServerId),
+        [otherServers, currentServerId],
+    );
+    const [listTick, setListTick] = useState(0);
+    useEffect(() => emojiListCache.subscribe(() => setListTick(t => t + 1)), []);
+    useEffect(() => { void ensureOtherServerEmojis(token ?? null, otherIds); }, [token, otherIds]);
+    const hiddenServerIds = useHiddenEmojiServers();
+    const hiddenSet = useMemo(() => new Set(hiddenServerIds), [hiddenServerIds]);
+    const otherLists = useMemo(() => {
+        const names = new Map((otherServers ?? []).map(s => [s.server_id, s.name] as const));
+        return otherIds.map(id => ({ serverId: id, name: names.get(id) ?? '', emojis: emojiListCache.get(id) ?? [] }));
+    // listTick: the cache changed (a list arrived or was refreshed).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [otherIds, otherServers, listTick]);
+    // Images only for the servers that are shown: a hidden server costs nothing.
+    const otherRefs = useMemo(
+        () => otherLists.filter(l => !hiddenSet.has(l.serverId)).flatMap(l => l.emojis.map(e => ({
+            serverId: l.serverId, attachmentId: e.attachment_id, keyB64: e.key_b64, nonceB64: e.nonce_b64,
+        }))),
+        [otherLists, hiddenSet],
+    );
+    const otherUrls = useServerEmojiUrls(otherRefs, token ?? null);
+    /** emoji id -> its row, for every emoji of every OTHER server (the carry on pick). */
+    const otherEmojiById = useMemo(() => {
+        const m = new Map<string, CustomEmojiInput & { server_id: string }>();
+        for (const l of otherLists) for (const e of l.emojis) m.set(e.emoji_id, { ...e, server_id: l.serverId });
+        return m;
+    }, [otherLists]);
+
+    const { customCategories, emptyTabs, otherBuild } = useMemo(() => {
         const list = customEmojis ?? [];
         // Deliberately called here (during render), not in a useEffect: the
         // child <Picker>'s own mount effect (which triggers emoji-mart's
@@ -242,12 +326,22 @@ const EmojiPickerPopover: React.FC<PickerProps> = ({ onEmojiSelect, onClose, anc
             CUSTOM_EMOJI_PLACEHOLDER_SRC,
             serverContext,
         );
+        const others = buildOtherServerCategories(
+            otherLists.map((l): OtherServerInput => ({
+                serverId: l.serverId,
+                name: l.name || i18n.t('A server'),
+                emojis: l.emojis.map(e => ({ id: e.emoji_id, name: e.name, src: otherUrls[e.attachment_id] ?? placeholderSrcFor(e.emoji_id) })),
+            })),
+            hiddenSet,
+            CUSTOM_EMOJI_PLACEHOLDER_SRC,
+        );
+        const categories = [...built.categories, ...others.categories];
         const ids = new Set<string>();
-        for (const c of built.categories) for (const e of c.emojis as { id: string }[]) ids.add(e.id);
+        for (const c of categories) for (const e of c.emojis as { id: string }[]) ids.add(e.id);
         scopeCustomEmojis(ids);
-        syncOriginalCategories(built.categories);
-        return { customCategories: built.categories, emptyTabs: built.emptyTabs };
-    }, [customEmojis, resolvedUrls, myEmojis, myUrls, serverContext]);
+        syncOriginalCategories(categories);
+        return { customCategories: categories, emptyTabs: built.emptyTabs, otherBuild: others };
+    }, [customEmojis, resolvedUrls, myEmojis, myUrls, serverContext, otherLists, otherUrls, hiddenSet]);
 
     // A new `src` does not reach a tile already on screen, like the Frequently Used row.
     const urlById = useMemo(() => {
@@ -256,8 +350,12 @@ const EmojiPickerPopover: React.FC<PickerProps> = ({ onEmojiSelect, onClose, anc
             const url = resolvedUrls[e.attachment_id];
             if (url) out[e.emoji_id] = url;
         }
+        for (const e of otherEmojiById.values()) {
+            const url = otherUrls[e.attachment_id];
+            if (url) out[e.emoji_id] = url;
+        }
         return out;
-    }, [customEmojis, resolvedUrls, myUrls]);
+    }, [customEmojis, resolvedUrls, myUrls, otherEmojiById, otherUrls]);
     useFillResolvedPlaceholders(ref, urlById);
 
     // Frequently used, then Server emojis (server context only), My Emojis, then the library.
@@ -298,6 +396,33 @@ const EmojiPickerPopover: React.FC<PickerProps> = ({ onEmojiSelect, onClose, anc
     // Hovering an emoji shows its :shortcode: in the search box's placeholder.
     useHoverShortcodePlaceholder(ref);
 
+    // "Hide" on each other server's section, "Hidden (N)" to show them again.
+    const toast = useToast();
+    const hiddenMenu = useContextMenu();
+    const onHideServer = useCallback((serverId: string, name: string) => {
+        setEmojiServerHidden(serverId, true);
+        toast.push({
+            kind: 'info',
+            message: i18n.t("Hid {serverName}'s emojis. They're under Hidden in Other servers.", { serverName: name }),
+            durationMs: 6000,
+            action: { label: i18n.t('Undo'), onClick: () => setEmojiServerHidden(serverId, false) },
+        });
+    }, [toast]);
+    const hiddenList = otherBuild.hidden;
+    const onOpenHidden = useCallback((anchor: HTMLElement) => {
+        const r = anchor.getBoundingClientRect();
+        hiddenMenu.open(
+            { clientX: r.left, clientY: r.bottom + 4 },
+            hiddenList.map(h => ({
+                label: i18n.t('Show {serverName}', { serverName: h.name }),
+                onSelect: () => setEmojiServerHidden(h.serverId, false),
+            })),
+            i18n.t('Hidden servers'),
+            260,
+        );
+    }, [hiddenMenu, hiddenList]);
+    useOtherServerHeaderButtons(ref, { shown: otherBuild.shown, hiddenCount: hiddenList.length }, onHideServer, onOpenHidden);
+
     // "+" to add a personal emoji without leaving the picker: the SAME dialog
     // Settings -> Activity & Style -> My Emojis uses (AddEmojiDialog), opened over the picker.
     // The library is live (usePersonalEmojiLibrary), so the new emoji appears
@@ -326,8 +451,13 @@ const EmojiPickerPopover: React.FC<PickerProps> = ({ onEmojiSelect, onClose, anc
 
     // Two-pass positioning: first render off-screen (invisible) so we can measure
     // the picker's actual rendered height, then snap to the correct position.
+    const firstActiveRun = useRef(true);
     useLayoutEffect(() => {
-        if (!anchorEl) return;
+        if (!anchorEl || !active) return;
+        // A kept-alive picker being shown again is already laid out (hidden, not display:none), so
+        // it can be measured and placed right now; a fresh mount measures after its first paint.
+        const reshow = !firstActiveRun.current;
+        firstActiveRun.current = false;
 
         const compute = () => {
             const r = anchorEl.getBoundingClientRect();
@@ -362,10 +492,11 @@ const EmojiPickerPopover: React.FC<PickerProps> = ({ onEmojiSelect, onClose, anc
             });
         };
 
+        if (reshow) { compute(); return; }
         // Run after the browser has painted the off-screen picker so offsetHeight is accurate.
         const raf = requestAnimationFrame(compute);
         return () => cancelAnimationFrame(raf);
-    }, [anchorEl]);
+    }, [anchorEl, active]);
 
     // Close on outside click (exclude the anchor button itself so the button's
     // own toggle handler can close it without immediately reopening). The
@@ -379,7 +510,7 @@ const EmojiPickerPopover: React.FC<PickerProps> = ({ onEmojiSelect, onClose, anc
                 || !!(t as Element).closest?.('.mod'),
             [anchorEl],
         ),
-        true,
+        active,
         onClose,
     );
 
@@ -387,7 +518,25 @@ const EmojiPickerPopover: React.FC<PickerProps> = ({ onEmojiSelect, onClose, anc
     // phase wins over any internal handling emoji-mart's own search input
     // might do (e.g. clearing its query) — a single Escape closes the whole
     // picker, matching the other pickers in the app.
-    useEscape(onClose);
+    useEscape(onClose, active);
+
+    // A kept-alive picker shown again opens like a fresh one: empty search, top of the list, search focused.
+    const wasActive = useRef(active);
+    useEffect(() => {
+        const was = wasActive.current;
+        wasActive.current = active;
+        if (!active || was) return;
+        const root = (ref.current?.querySelector('em-emoji-picker') as (Element & { shadowRoot: ShadowRoot | null }) | null)?.shadowRoot;
+        if (!root) return;
+        const input = root.querySelector<HTMLInputElement>('input[type=search]');
+        if (input && input.value) {
+            input.value = '';
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        const scroller = root.querySelector<HTMLElement>('.scroll');
+        if (scroller && scroller.scrollTop > 0) scroller.scrollTo(0, 0);
+        input?.focus();
+    }, [active]);
 
     // Inject search-input focus styles directly into emoji-mart's shadow root.
     // CSS custom properties can't target :focus states inside shadow DOM, so we
@@ -434,10 +583,33 @@ const EmojiPickerPopover: React.FC<PickerProps> = ({ onEmojiSelect, onClose, anc
     // so a new parent closure doesn't count as a change.
     const onSelectRef = useRef(onEmojiSelect);
     useLayoutEffect(() => { onSelectRef.current = onEmojiSelect; });
+    // Another server's emoji: carried as bytes (utils/otherServerEmojis/carry.ts)
+    // before the caller sees it. The picker stays open the moment that takes
+    // (the image is almost always already decrypted in memory); a second
+    // click meanwhile is ignored.
+    const carryRef = useRef({ otherEmojiById, token, toast });
+    useLayoutEffect(() => { carryRef.current = { otherEmojiById, token, toast }; });
+    const carrying = useRef(false);
     const stableOnSelect = useCallback((e: EmojiSelection) => {
         // The hidden placeholder that keeps an empty tab on the bar is not an emoji.
         if (isEmptyPlaceholderId(e.id)) return;
-        onSelectRef.current(e);
+        const other = e.id && !e.native ? carryRef.current.otherEmojiById.get(e.id) : undefined;
+        if (!other) { onSelectRef.current(e); return; }
+        const { token: tok, toast: tst } = carryRef.current;
+        if (carrying.current || !tok) return;
+        carrying.current = true;
+        void serverEmojiAsPersonal(
+            { serverId: other.server_id, attachmentId: other.attachment_id, keyB64: other.key_b64, nonceB64: other.nonce_b64 },
+            other.name, tok,
+        ).then(res => {
+            if (res.ok) { onSelectRef.current({ id: res.id, name: res.name, src: e.src }); return; }
+            tst.push({
+                kind: 'error',
+                message: res.reason === 'too_large'
+                    ? i18n.t('That emoji is too big to use outside its own server.')
+                    : i18n.t("That emoji couldn't be loaded. Try again."),
+            });
+        }).finally(() => { carrying.current = false; });
     }, []);
     const themeScheme = useTheme().scheme;
     const pickerEl = useMemo(() => (
@@ -470,18 +642,18 @@ const EmojiPickerPopover: React.FC<PickerProps> = ({ onEmojiSelect, onClose, anc
             <div
             ref={ref}
             data-cl-emoji-picker=""
+            data-cl-picker=""
             style={{
                 ...style,
-                background:   '#1e2024',
-                border:       '1px solid rgb(var(--cl-bright-rgb) / 0.08)',
-                borderRadius: 12,
-                boxShadow:    '0 8px 32px rgb(var(--cl-shade-rgb) / 0.6)',
                 overflow:     'hidden',
+                // Hidden, not display:none: the laid-out grid stays warm, so showing it again is a move, not a re-layout.
+                ...(active ? null : { visibility: 'hidden' as const, pointerEvents: 'none' as const, top: -9999, bottom: 'auto' as const }),
             }}
             onClick={e => e.stopPropagation()}
         >
             {pickerEl}
             {myEmojiMenu}
+            <MenuHost>{hiddenMenu.menu}</MenuHost>
             {addEmoji.node}
             {emptyOverlay && <EmojiPickerEmptyState overlay={emptyOverlay} onClose={onClose} onDismiss={dismissEmpty} onAddEmoji={addEmoji.open} addState={addEmoji.state} />}
             {/*
@@ -529,8 +701,7 @@ const EmojiPickerPopover: React.FC<PickerProps> = ({ onEmojiSelect, onClose, anc
                     border-radius: 0 !important;
                 }
                 /* Light: white card, ink text. emoji-mart takes comma-separated channels. */
-                :root[data-scheme="light"] [data-cl-emoji-picker] { background: var(--cl-deep) !important; border-color: var(--cl-border) !important; box-shadow: var(--cl-shadow-pop) !important; }
-                :root[data-scheme="light"] [data-testid="emoji-picker-empty"] { background: var(--cl-deep) !important; }
+                                :root[data-scheme="light"] [data-testid="emoji-picker-empty"] { background: var(--cl-deep) !important; }
                 :root[data-scheme="light"] em-emoji-picker { --rgb-background: 255, 255, 255; --rgb-color: 28, 34, 64; --rgb-accent: 10, 107, 96; }
             `}</style>
         </div>

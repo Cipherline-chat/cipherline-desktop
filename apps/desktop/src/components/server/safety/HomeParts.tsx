@@ -146,7 +146,7 @@ export function LevelSection({ ctx, onChoose, onRunSetup, onReset }: {
                     <strong data-testid="level-heading">{levelHeading(v.level, v.custom)}</strong>
                     {v.custom && <button type="button" className="mk-link" onClick={onReset}><RotateCcw size={12} aria-hidden="true" /> {' '}{i18n.t('Reset to {copyLabel}', { copyLabel: copy.label })}</button>}
                 </div>
-                {v.custom && <p className="ms-muted" data-testid="level-changed">{(changed > 0 ? i18n.t('{changed, plural, one {You changed one setting on the pages below (marked with a dot). {copyLabel} normally does this:} other {You changed # settings on the pages below (marked with a dot). {copyLabel} normally does this:}}', { copyLabel: copy.label, changed }) : i18n.t('{copyLabel} normally does this:', { copyLabel: copy.label }))}</p>}
+                {v.custom && <p className="ms-muted" data-testid="level-changed">{(changed > 0 ? i18n.t('{changed, plural, one {One setting on the pages below differs from {copyLabel} (marked with a dot). {copyLabel} normally does this:} other {# settings on the pages below differ from {copyLabel} (marked with a dot). {copyLabel} normally does this:}}', { copyLabel: copy.label, changed }) : i18n.t('{copyLabel} normally does this:', { copyLabel: copy.label }))}</p>}
                 <ul>{copy.bullets.map(b => <li key={b}><Check size={14} aria-hidden="true" />{b}</li>)}</ul>
             </div>
         </section>

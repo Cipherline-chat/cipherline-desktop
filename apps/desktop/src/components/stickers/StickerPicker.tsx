@@ -286,11 +286,12 @@ export const StickerPicker: React.FC<Props> = ({ anchorRect, token, currentServe
                 ref={containerRef}
                 role="dialog"
                 aria-label={i18n.t('Sticker picker')}
-                className="cl-sticker-picker flex flex-col overflow-hidden rounded-xl border border-cl-border bg-cl-surface text-cl-text shadow-cl-menu"
+                data-cl-picker=""
+                className="cl-sticker-picker flex flex-col overflow-hidden text-cl-text"
                 style={style}
                 onClick={e => e.stopPropagation()}
             >
-                <div className="flex items-center gap-2 px-3 py-2 border-b border-cl-border">
+                <div className="stk-head flex items-center gap-2 px-3 py-2">
                     <div className="relative flex-1">
                         <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-cl-faint" aria-hidden="true" />
                         <input
@@ -302,7 +303,7 @@ export const StickerPicker: React.FC<Props> = ({ anchorRect, token, currentServe
                             placeholder={i18n.t('Search stickers')}
                             aria-label={i18n.t('Search stickers')}
                             maxLength={64}
-                            className="w-full rounded-lg border border-cl-border bg-cl-deep pl-8 pr-7 py-1.5 text-[13px] text-cl-text placeholder:text-cl-faint focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-lume"
+                            className="stk-search w-full rounded-lg pl-8 pr-7 py-1.5 text-[13px] text-cl-text placeholder:text-cl-faint focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-lume"
                         />
                         {query && (
                             <button type="button" aria-label={i18n.t('Clear search')} onClick={() => { setQuery(''); searchRef.current?.focus(); }}
@@ -317,7 +318,7 @@ export const StickerPicker: React.FC<Props> = ({ anchorRect, token, currentServe
                         disabled={mineFull}
                         title={mineFull ? i18n.t('My stickers is full ({PERSONAL_STICKER_LIBRARY_MAX}). Remove one to add another.', { PERSONAL_STICKER_LIBRARY_MAX }) : i18n.t('Add a sticker to My stickers')}
                         aria-label={i18n.t('Add a sticker to My stickers')}
-                        className="inline-flex items-center gap-1 rounded-lg border border-cl-border px-2 py-1.5 text-[12px] text-cl-muted hover:text-cl-text hover:bg-white/5 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cl-lume"
+                        className="stk-add stk-hover inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[12px] text-cl-muted hover:text-cl-text disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cl-lume"
                     >
                         <Plus size={14} aria-hidden="true" /> {' '}{i18n.t('Add')}</button>
                     <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onFilePicked} aria-hidden="true" tabIndex={-1} />
@@ -325,7 +326,7 @@ export const StickerPicker: React.FC<Props> = ({ anchorRect, token, currentServe
                 {fileError && <div className="px-3 py-1.5 text-[12px] text-cl-flash-text border-b border-cl-border" role="alert">{fileError}</div>}
 
                 <div className="flex flex-1 min-h-0">
-                    <nav aria-label={i18n.t('Sticker sections')} className="flex flex-col items-center gap-1 py-2 px-1.5 border-r border-cl-border overflow-y-auto" style={{ width: 48 }}>
+                    <nav aria-label={i18n.t('Sticker sections')} className="stk-rail flex flex-col items-center gap-1 py-2 px-1.5 overflow-y-auto" style={{ width: 48 }}>
                         {sections.map(s => (
                             <button
                                 key={s.id}
@@ -333,7 +334,7 @@ export const StickerPicker: React.FC<Props> = ({ anchorRect, token, currentServe
                                 title={s.title}
                                 aria-label={s.title}
                                 onClick={() => jumpTo(s.id)}
-                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-cl-muted hover:bg-white/5 hover:text-cl-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-cl-lume"
+                                className="stk-hover flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-cl-muted hover:text-cl-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-cl-lume"
                             >
                                 <SectionGlyph section={s} token={token} className="h-7 w-7 shrink-0 overflow-hidden rounded-[7px] text-[10px] leading-none" />
                             </button>
@@ -343,7 +344,7 @@ export const StickerPicker: React.FC<Props> = ({ anchorRect, token, currentServe
                     <div ref={scrollRef} className="relative flex-1 overflow-y-auto px-2 pb-2" role="presentation">
                         {sections.map(sec => (
                             <section key={sec.id} data-sticker-section={sec.id} aria-label={sec.title}>
-                                <h3 className="sticky top-0 z-10 flex items-center gap-1.5 bg-cl-surface py-1.5 text-[11px] font-semibold uppercase tracking-wide text-cl-faint">
+                                <h3 className="stk-sec-head sticky top-0 z-10 flex items-center gap-1.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide">
                                     {sec.server && <SectionGlyph section={sec} token={token} className="h-[18px] w-[18px] shrink-0 overflow-hidden rounded-[5px] text-[8px] leading-none normal-case tracking-normal" />}
                                     <span className="min-w-0 truncate">{sec.title}</span>
                                 </h3>
@@ -377,7 +378,7 @@ export const StickerPicker: React.FC<Props> = ({ anchorRect, token, currentServe
                                                     onClick={() => pick(t)}
                                                     onFocus={() => setFocusKey(t.key)}
                                                     onKeyDown={e => onGridKey(e, t)}
-                                                    className="flex items-center justify-center rounded-lg p-1 hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cl-lume"
+                                                    className="stk-hover flex items-center justify-center rounded-lg p-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cl-lume"
                                                     style={{ height: TILE }}
                                                 >
                                                     <StickerImage
@@ -402,7 +403,7 @@ export const StickerPicker: React.FC<Props> = ({ anchorRect, token, currentServe
                         {indexState === 'error' && (
                             <div className="flex items-center gap-2 px-1 py-3 text-[12px] text-cl-flash-text" role="alert">
                                 {i18n.t('Couldn\'t load server stickers.')}<button type="button" onClick={() => void loadIndex()}
-                                    className="inline-flex items-center gap-1 rounded border border-cl-border px-2 py-0.5 text-cl-text hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cl-lume">
+                                    className="stk-hover inline-flex items-center gap-1 rounded border border-cl-border px-2 py-0.5 text-cl-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-cl-lume">
                                     <RefreshCw size={12} aria-hidden="true" /> {' '}{i18n.t('Retry')}</button>
                             </div>
                         )}

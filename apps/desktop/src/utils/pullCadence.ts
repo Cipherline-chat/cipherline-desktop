@@ -24,3 +24,18 @@ export function isPullDue(now: number, lastPullAt: number, ws: WsHealth): boolea
     // out to the following tick (20 s).
     return now - lastPullAt >= PULL_HEALTHY_INTERVAL_MS - PULL_TICK_MS / 2;
 }
+
+/**
+ * How long to sleep before the next fallback check. In doubt: one tick. Healthy:
+ * straight to the moment the next pull is due, so an idle app wakes once per
+ * 15 s for this instead of three times (speed audit 2026-12-18 #9). A socket that
+ * turns unhealthy mid-sleep is noticed at the next wake, i.e. within the same
+ * 15 s the safety net always allowed for a lost push.
+ */
+export function nextPullDelay(now: number, lastPullAt: number, ws: WsHealth): number {
+    const healthy = ws.confirmed && now - ws.lastInboundAt <= WS_QUIET_LIMIT_MS;
+    if (!healthy) return PULL_TICK_MS;
+    const remaining = PULL_HEALTHY_INTERVAL_MS - (now - lastPullAt);
+    // Overdue (a pull that did not run, e.g. history not loaded yet): retry on the old tick, never a busy loop.
+    return remaining > 0 ? remaining : PULL_TICK_MS;
+}

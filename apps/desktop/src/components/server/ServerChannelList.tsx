@@ -29,10 +29,12 @@
 import secureLocalStore from '../../utils/secureLocalStore';
 import '../../styles/mod-inbox.css';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { AppSettingsTab } from '../../miniapps/ui/AppSettingsDialog';
+import { onAppSettingsRequest } from '../../miniapps/ui/appSettingsRequest';
 import {
     Hash, ChevronDown, ChevronRight, ShieldAlert,
     CheckCheck, Link as LinkIcon, Pencil, Trash2, Plus, Folder,
-    MoreVertical, CornerDownRight, Minus, Ban, Bell, BellDot,
+    MoreVertical, CornerDownRight, Minus, Ban, Bell, BellDot, SlidersHorizontal,
 } from 'lucide-react';
 import { useLockdownState } from './lockdown/lockdownModStore';
 import { badgeText, shieldLabel, shieldTitle } from '../moderation/moderationModel';
@@ -50,8 +52,8 @@ import { CSS } from '@dnd-kit/utilities';
 import type { ChannelInfo, CategoryInfo, DividerInfo, ServerInfo } from '../../hooks/useServers';
 import { UNCATEGORIZED_END_ID } from './channelDrop';
 import { buildChannelTree, channelsIn, dividerAriaLabel, dividerVisibility, parseItemKey, topLevelLeaves, type TreeItem, type TreeLeaf, type TreeSub } from './channelTree';
-import { decideLayoutDrop, layoutOrderFromTree, layoutPatchBody, applyPlanPositions, makeLayoutCollisionDetection, topCategoryOrder, LIST_END_ID, type DropPlace, type LayoutOrder } from './layoutDrop';
-import { isCategoryBandPosition } from '@cipherline/shared';
+import { decideLayoutDrop, layoutOrderFromTree, layoutPatchBody, applyPlanPositions, makeLayoutCollisionDetection, topCategoryOrder, planPlaceNew, destinationOf, LIST_END_ID, TOP, type DropPlace, type LayoutOrder, type LayoutDropPlan, type Placement } from './layoutDrop';
+import { isCategoryBandPosition, TOP_BAND_BASE } from '@cipherline/shared';
 import type { ChannelOptimism } from './ChannelSettingsDialog';
 import { useContextMenu } from '../../hooks/useContextMenu';
 import { useChannelMutes } from '../../contexts/ChannelMuteContext';
@@ -90,6 +92,15 @@ import { CategoryHeading } from './CategoryHeading';
 import { categoryDividerLook, CATEGORY_HEADER_ACTIONS_CLASS } from './categoryHeadingStyle';
 import { overrideFromWire, roleFromWire } from './channelPerms/effectivePermissions';
 import * as i18n from '../../i18n';
+import { AppChannelRow, appRunsOnDesktop, type AppChannelRowData } from '../../miniapps/ui/AppChannelRow';
+import { isAppChannel } from '../../miniapps/ui/MiniappChannelView';
+import { miniappsStore, useMiniapps } from '../../miniapps/store';
+import { hideEmptyAppsCategories } from '../../miniapps/ui/appsCategory';
+import { useMiniappsUsable } from '../../miniapps/usable';
+import { peekInstall } from '../../miniapps/runtime/installData';
+import { canManageApplications } from '@cipherline/shared';
+// Loaded on first use: most sessions never open an app's settings.
+const AppSettingsDialog = React.lazy(() => import('../../miniapps/ui/AppSettingsDialog'));
 
 // ── Sortable wrappers (defined at module level — no re-creation on render) ──
 
@@ -98,7 +109,21 @@ import * as i18n from '../../i18n';
  * `refused`: the dragged item cannot land here (a sub-category over the top of
  * the list), drawn in the danger colour instead of the accent.
  */
-function DropIndicator({ position = 'top', refused = false }: { position?: 'top' | 'bottom'; refused?: boolean }) {
+/** Where a dragged item will land, named on the drop line (owner, 2026-12-16): "No category" at the
+ *  top level, else the category's name. A line under a category's last channel used to look the same
+ *  whether the item went into that category or below it. */
+function DropLabel({ label, inline = false }: { label: string; inline?: boolean }) {
+    return (
+        <span
+            data-drop-label=""
+            className={`shrink-0 max-w-[70%] truncate px-1.5 rounded-full text-[10px] font-bold leading-[15px] tracking-wide bg-cl-lume text-cl-on-lume shadow-sm ${inline ? '' : '-ml-px'}`}
+        >
+            {label}
+        </span>
+    );
+}
+
+function DropIndicator({ position = 'top', refused = false, label = null }: { position?: 'top' | 'bottom'; refused?: boolean; label?: string | null }) {
     const posClass = position === 'top' ? 'top-0 -translate-y-1/2' : 'bottom-0 translate-y-1/2';
     const tone = refused ? 'bg-cl-flash' : 'bg-cl-lume';
     return (
@@ -107,14 +132,16 @@ function DropIndicator({ position = 'top', refused = false }: { position?: 'top'
             data-drop-indicator={refused ? 'refused' : 'ok'}
         >
             <div className={`w-2 h-2 rounded-full ${tone} shrink-0 -ml-1`} />
-            <div className={`flex-1 h-0.5 ${tone} rounded-r-full`} />
+            <div className={`flex-1 h-0.5 ${tone} ${label && !refused ? '' : 'rounded-r-full'}`} />
+            {label && !refused && <DropLabel label={label} />}
         </div>
     );
 }
 
 /** Wraps a channel or divider row — the entire row is draggable, shows the drop line. */
-function SortableLeaf({ id, disabled, isDragging, dropLine, dropRefused = false, children }: {
+function SortableLeaf({ id, disabled, isDragging, dropLine, dropRefused = false, dropLabel = null, children }: {
     id: string;
+    dropLabel?: string | null;
     disabled: boolean;
     isDragging: boolean;
     dropLine: 'top' | 'bottom' | null;
@@ -130,11 +157,11 @@ function SortableLeaf({ id, disabled, isDragging, dropLine, dropRefused = false,
             className="relative"
             {...(disabled ? {} : { ...attributes, ...listeners })}
         >
-            {dropLine === 'top' && <DropIndicator position="top" refused={dropRefused} />}
+            {dropLine === 'top' && <DropIndicator position="top" refused={dropRefused} label={dropLabel} />}
             <div style={{ opacity: isDragging ? 0.35 : 1 }} className={disabled ? '' : 'touch-none select-none'}>
                 {children}
             </div>
-            {dropLine === 'bottom' && <DropIndicator position="bottom" refused={dropRefused} />}
+            {dropLine === 'bottom' && <DropIndicator position="bottom" refused={dropRefused} label={dropLabel} />}
         </div>
     );
 }
@@ -144,8 +171,9 @@ function SortableLeaf({ id, disabled, isDragging, dropLine, dropRefused = false,
  * drag activator. Render prop exposes `setHeaderRef` + `headerDragProps` so
  * the caller puts them on the header (not a separate grip button).
  */
-function SortableSection({ id, disabled, isDragging, dropLine, children }: {
+function SortableSection({ id, disabled, isDragging, dropLine, dropLabel = null, children }: {
     id: string;
+    dropLabel?: string | null;
     disabled: boolean;
     isDragging: boolean;
     dropLine: 'top' | 'bottom' | null;
@@ -161,14 +189,14 @@ function SortableSection({ id, disabled, isDragging, dropLine, children }: {
             style={{ transform: CSS.Transform.toString(transform), transition }}
             className="relative"
         >
-            {dropLine === 'top' && <DropIndicator position="top" />}
+            {dropLine === 'top' && <DropIndicator position="top" label={dropLabel} />}
             <div style={{ opacity: isDragging ? 0.35 : 1 }}>
                 {children(
                     setActivatorNodeRef as (el: HTMLElement | null) => void,
                     disabled ? {} : { ...attributes, ...listeners } as React.HTMLAttributes<HTMLElement>,
                 )}
             </div>
-            {dropLine === 'bottom' && <DropIndicator position="bottom" />}
+            {dropLine === 'bottom' && <DropIndicator position="bottom" label={dropLabel} />}
         </div>
     );
 }
@@ -181,7 +209,8 @@ function SortableSection({ id, disabled, isDragging, dropLine, children }: {
  * sized while a drag is in progress; otherwise it's a hairline that doesn't
  * disturb the resting layout.
  */
-function UncategorizedDropzone({ dragActive, overHere = false, refused = false }: {
+function UncategorizedDropzone({ dragActive, overHere = false, refused = false, label = null }: {
+    label?: string | null;
     dragActive: boolean;
     /** The list's own over-tracking (onDragOver) says the pointer is here - the same signal `refused` comes from. */
     overHere?: boolean;
@@ -203,8 +232,10 @@ function UncategorizedDropzone({ dragActive, overHere = false, refused = false }
                         ? (refused ? 'h-7 my-0.5 bg-cl-flash/10 ring-1 ring-cl-flash/40' : 'h-7 my-0.5 bg-cl-lume/10 ring-1 ring-cl-lume/30')
                         : 'h-5')
                     : 'h-0'
-            }`}
-        />
+            } flex items-center justify-center overflow-hidden`}
+        >
+            {dragActive && isOver && !refused && label && <DropLabel label={label} inline />}
+        </div>
     );
 }
 
@@ -214,6 +245,16 @@ function UncategorizedDropzone({ dragActive, overHere = false, refused = false }
  * ABOVE the category, at the top level, instead of inside it.
  */
 const CATEGORY_ABOVE_STRIP_PX = 28;
+
+/** Bottom edge (client px) of the last drawn row, header or divider in the list. */
+function lastRowBottom(list: HTMLElement): number {
+    let bottom = -Infinity;
+    for (const el of list.querySelectorAll('[data-channel-id], [data-divider-id], [aria-expanded]')) {
+        const r = el.getBoundingClientRect();
+        if (r.height > 0) bottom = Math.max(bottom, r.bottom);
+    }
+    return bottom;
+}
 
 /** Sortable strategy that moves nothing (the drop line alone shows the spot). */
 const noShiftStrategy: SortingStrategy = () => null;
@@ -235,7 +276,8 @@ function dropPlace(active: Active, over: Over | null): DropPlace {
  * category: an uncategorized channel or divider (or a category) dropped here
  * goes below every category. Mounted only while there are categories.
  */
-function ListEndDropzone({ dragActive, overHere = false, refused = false }: {
+function ListEndDropzone({ dragActive, overHere = false, refused = false, label = null }: {
+    label?: string | null;
     dragActive: boolean;
     overHere?: boolean;
     refused?: boolean;
@@ -253,8 +295,10 @@ function ListEndDropzone({ dragActive, overHere = false, refused = false }: {
                         ? (refused ? 'h-7 mt-2 bg-cl-flash/10 ring-1 ring-cl-flash/40' : 'h-7 mt-2 bg-cl-lume/10 ring-1 ring-cl-lume/30')
                         : 'h-8 mt-2')
                     : 'h-0'
-            }`}
-        />
+            } flex items-center justify-center overflow-hidden`}
+        >
+            {dragActive && isOver && !refused && label && <DropLabel label={label} inline />}
+        </div>
     );
 }
 
@@ -337,6 +381,10 @@ interface Props {
     modInboxCount?: number;
     /** Fired after a successful text/voice channel create (not edit). */
     onChannelCreated?: (channel: ChannelInfo) => void | Promise<void>;
+    /** Drawn first in the list: "Happening now" (live calls in every server), like the phone apps. */
+    topSlot?: React.ReactNode;
+    /** Closes the list: the server's Calls block (ServerCallsSection), like the phone apps. */
+    bottomSlot?: React.ReactNode;
 }
 
 const NO_DIVIDERS: DividerInfo[] = [];
@@ -355,10 +403,11 @@ export const ServerChannelList: React.FC<Props> = ({
     onChannelsChanged, onApplyChannels, onApplyCategories, onApplyDividers,
     onDeleteChannelApi, onDeleteCategoryApi, onDeleteCategoryWithContentsApi, onOpenInvite,
     onOpenModInbox, modInboxCount = 0,
-    onChannelCreated, onLeaveServer,
+    onChannelCreated, onLeaveServer, topSlot, bottomSlot,
 }) => {
     // Lockdown: the header's Moderation shield wears a red ring while this server is locked down (styles/mod-inbox.css).
     const serverLockdown = useLockdownState(server.server_id);
+    const miniappsUi = useMiniapps();
     const ctx = useContextMenu();
     const toast = useToast();
     // ── The server menu (the server NAME) ────────────────────────────────
@@ -417,6 +466,7 @@ export const ServerChannelList: React.FC<Props> = ({
         hasPermission(myPermissions, Permissions.MANAGE_CHANNELS) ||
         hasPermission(myPermissions, Permissions.ADMINISTRATOR)
     );
+    const appsUsable = useMiniappsUsable(token);
 
     // ── Local state for optimistic DnD updates ──────────────────────────
     // Sorted by position initially; updated by DnD then re-synced from props.
@@ -475,10 +525,12 @@ export const ServerChannelList: React.FC<Props> = ({
     // ── The tree ─────────────────────────────────────────────────────────
     // Uses the local lists so DnD optimistic updates are reflected.
     const tree = useMemo(() => buildChannelTree(
-        [...localChannels, ...pendingChannels].filter(c => c.kind === 'text'),
-        localCategories,
+        // Text channels, plus installed apps (kind 'app'; an app channel the API did not describe, with no install id, stays
+        // out - it would render as a plain chat). Calls channels have their own list.
+        [...localChannels, ...pendingChannels].filter(c => c.kind === 'text' || isAppChannel(c)),
+        hideEmptyAppsCategories(localCategories, [...localChannels, ...pendingChannels], localDividers, { canManage, appsUsable: appsUsable.enabled }),
         localDividers,
-    ), [localChannels, localCategories, localDividers, pendingChannels]);
+    ), [localChannels, localCategories, localDividers, pendingChannels, canManage, appsUsable.enabled]);
     const visibleDividers = useMemo(() => dividerVisibility(tree), [tree]);
     const topLevelIds = useMemo(() => new Set(tree.categories.map(c => c.category.category_id)), [tree]);
     // A dragged category may land beside any uncategorized item of the top level.
@@ -500,16 +552,150 @@ export const ServerChannelList: React.FC<Props> = ({
         return (items.length ? Math.max(...items.map(i => i.position)) : 0) + 1000;
     };
 
+    // ── Create at a chosen spot ──────────────────────────────────────────
+    // "Create Channel Below" / "Add Divider Below" (a channel, a divider, a
+    // category) and blank space under the list (the very bottom) - owner,
+    // 2026-12-16, community report: a new item no longer has to start inside a
+    // category or above all of them. The server creates it where it always has
+    // (the end of its container; at the top level, above the categories), then
+    // ONE layout write moves it into place. No API change.
+
+    /** Position of an item key in the current tree (null if it is not drawn). */
+    const positionOfKey = (key: string): number | null => {
+        if (key.startsWith('cat:')) return localCategoriesRef.current.find(c => c.category_id === key.slice(4))?.position ?? null;
+        for (const it of tree.top) if (it.key === key) return it.position;
+        for (const c of tree.categories) {
+            for (const it of c.after) if (it.key === key) return it.position;
+            for (const it of c.items) {
+                if (it.key === key) return it.position;
+                if (it.kind === 'subcategory') for (const x of it.items) if (x.key === key) return x.position;
+            }
+        }
+        return null;
+    };
+
+    /** Where the placeholder row draws until the server answers (the final position comes from the layout write). */
+    const provisionalPosition = (pl: Placement): number => {
+        if (pl.after) {
+            const p = positionOfKey(pl.after);
+            if (p !== null) return pl.after.startsWith('cat:') ? TOP_BAND_BASE + p : p + 1;
+        }
+        if (pl.container === null && tree.categories.length > 0) {
+            const keys = [
+                ...tree.categories.map(c => c.category.position),
+                ...topLevelLeaves(tree).filter(l => isCategoryBandPosition(l.position)).map(l => l.position - TOP_BAND_BASE),
+            ];
+            return TOP_BAND_BASE + Math.max(...keys) + 1000;
+        }
+        return endOf(pl.container);
+    };
+
+    /** The layout as the refs hold it right now (a create's answer arrives after the render that started it). */
+    const orderNow = (): LayoutOrder => layoutOrderFromTree(buildChannelTree(
+        localChannelsRef.current.filter(c => c.kind === 'text' || isAppChannel(c)),
+        localCategoriesRef.current,
+        localDividersRef.current,
+    ));
+
+    /**
+     * Apply a layout plan locally and send it. `onFail` runs if the server
+     * refuses (a drag restores its backup; a placement re-reads the list).
+     */
+    const commitPlan = (plan: LayoutDropPlan, onFail: () => void) => {
+        const moves = applyPlanPositions(plan);
+        const patchOf = (key: string) => moves.get(key);
+        const moveChannels = (list: ChannelInfo[]) => list.map(c => {
+            const m = patchOf(`ch:${c.channel_id}`);
+            return m ? { ...c, parent_category_id: m.parent, position: m.position } : c;
+        });
+        const moveCategories = (list: CategoryInfo[]) => list.map(c => {
+            const m = patchOf(`sub:${c.category_id}`);
+            if (m) return { ...c, parent_category_id: m.parent, position: m.position };
+            const t = patchOf(`cat:${c.category_id}`);
+            return t ? { ...c, position: t.position } : c;
+        });
+        const moveDividers = (list: DividerInfo[]) => list.map(d => {
+            const m = patchOf(`div:${d.divider_id}`);
+            return m ? { ...d, parent_category_id: m.parent, position: m.position } : d;
+        });
+        const nextChannels = moveChannels(localChannelsRef.current);
+        const nextCats = moveCategories(localCategoriesRef.current);
+        const nextDividers = moveDividers(localDividersRef.current);
+        setLocalChannels(nextChannels); localChannelsRef.current = nextChannels;
+        setLocalCategories(nextCats); localCategoriesRef.current = nextCats;
+        setLocalDividers(nextDividers); localDividersRef.current = nextDividers;
+
+        axios.patch(apiUrl`/servers/${server.server_id}/channel-layout`, layoutPatchBody(plan), auth)
+            .then(() => {
+                // Keep the parent's state (and cache) in step until the echo lands.
+                onApplyChannels?.(moveChannels);
+                onApplyCategories?.(moveCategories);
+                onApplyDividers?.(moveDividers);
+                onChannelsChanged?.();
+            })
+            .catch(onFail);
+    };
+
+    /**
+     * Move a just-created item to its placement. Returns the item's planned
+     * position (so its row is written there straight away), or null when it
+     * already sits there / the placement does not apply.
+     */
+    const placeCreated = (key: string, container: string | null, pl: Placement | null | undefined): { position: number; send: () => void } | null => {
+        if (!pl || pl.container !== container) return null;
+        // The list may not hold the new row yet: put it where the server did
+        // (the end of its container; at the top level, above the categories),
+        // so an item that is already in place sends nothing.
+        const start = orderNow();
+        const c = container ?? TOP;
+        if (c in start && !start[c].includes(key)) {
+            const list = start[c].slice();
+            const firstCat = c === TOP ? list.findIndex(k => k.startsWith('cat:')) : -1;
+            list.splice(firstCat < 0 ? list.length : firstCat, 0, key);
+            start[c] = list;
+        }
+        const plan = planPlaceNew(start, key, pl);
+        if (!plan) return null;
+        const at = applyPlanPositions(plan).get(key);
+        if (!at) return null;
+        return {
+            position: at.position,
+            send: () => commitPlan(plan, () => {
+                onChannelsChanged?.();
+                toast.push({ kind: 'error', message: i18n.t('Couldn\'t move it to the spot you picked. Drag it there instead.') });
+            }),
+        };
+    };
+
+    /** Placements of channels being created, by placeholder id. */
+    const pendingPlacements = useRef(new Map<string, Placement>());
+
     // ── Inline form dialog state ─────────────────────────────────────────
     const optimism: ChannelOptimism = {
-        addPending: (temp) => setPendingChannels(prev => [...prev, { ...temp, position: endOf(temp.parent_category_id ?? null) }]),
+        addPending: (temp) => {
+            const pl = channelDialog?.mode === 'create' ? channelDialog.placement : undefined;
+            const container = temp.parent_category_id ?? null;
+            const applies = !!pl && pl.container === container;
+            if (applies) pendingPlacements.current.set(temp.channel_id, pl!);
+            setPendingChannels(prev => [...prev, { ...temp, position: applies ? provisionalPosition(pl!) : endOf(container) }]);
+        },
         settle: (tempId, saved) => {
             setPendingChannels(prev => prev.filter(c => c.channel_id !== tempId));
+            const pl = pendingPlacements.current.get(tempId);
+            pendingPlacements.current.delete(tempId);
+            const key = `ch:${saved.channel_id}`;
+            const placed = placeCreated(key, saved.parent_category_id ?? null, pl);
+            const row = placed ? { ...saved, position: placed.position } : saved;
             onApplyChannels?.(list => (list.some(c => c.channel_id === saved.channel_id)
-                ? list.map(c => (c.channel_id === saved.channel_id ? { ...c, ...saved } : c))
-                : [...list, saved]));
+                ? list.map(c => (c.channel_id === saved.channel_id ? { ...c, ...row } : c))
+                : [...list, row]));
+            if (placed) {
+                placed.send();
+                // "Create another": the next one goes below this one, so a batch keeps its order.
+                setChannelDialog(d => (d?.mode === 'create' && d.placement === pl ? { ...d, placement: { ...pl!, after: key } } : d));
+            }
         },
-        dropPending: (tempId) => setPendingChannels(prev => prev.filter(c => c.channel_id !== tempId)),
+        dropPending: (tempId) => { pendingPlacements.current.delete(tempId); setPendingChannels(prev => prev.filter(c => c.channel_id !== tempId)); },
         committed: () => onChannelsChanged?.(),
         patch: (channelId, patch) => onApplyChannels?.(list => list.map(c => (c.channel_id === channelId ? { ...c, ...patch } : c))),
         fail: (message) => toast.push({ kind: 'error', message }),
@@ -541,11 +727,12 @@ export const ServerChannelList: React.FC<Props> = ({
     };
     const pendingSeq = useRef(0);
 
-    const createDivider = (container: string | null, v: DividerValues) => {
+    const createDivider = (container: string | null, v: DividerValues, placement?: Placement) => {
         const tempId = `pending:div:${++pendingSeq.current}`;
+        const pl = placement && placement.container === container ? placement : undefined;
         const temp: DividerInfo = {
             divider_id: tempId, server_id: server.server_id, parent_category_id: container,
-            position: endOf(container), ...v,
+            position: pl ? provisionalPosition(pl) : endOf(container), ...v,
         };
         applyDividers(list => [...list, temp]);
         axios.post(apiUrl`/servers/${server.server_id}/dividers`, {
@@ -555,8 +742,17 @@ export const ServerChannelList: React.FC<Props> = ({
             ...(v.color ? { color: v.color } : {}),
         }, auth)
             .then(res => {
-                applyDividers(list => list.map(d => (d.divider_id === tempId ? (res.data as DividerInfo) : d)));
-                onChannelsChanged?.();
+                const saved = res.data as DividerInfo;
+                // Swap the placeholder in at the server's position first, so the
+                // layout write below sees the real row, then move it into place.
+                applyDividers(list => list.map(d => (d.divider_id === tempId ? saved : d)));
+                const placed = placeCreated(`div:${saved.divider_id}`, saved.parent_category_id ?? null, pl);
+                if (placed) {
+                    applyDividers(list => list.map(d => (d.divider_id === saved.divider_id ? { ...d, position: placed.position } : d)));
+                    placed.send();
+                } else {
+                    onChannelsChanged?.();
+                }
             })
             .catch(e => {
                 applyDividers(list => list.filter(d => d.divider_id !== tempId));
@@ -587,8 +783,17 @@ export const ServerChannelList: React.FC<Props> = ({
             });
     };
 
+    /** Right-click an app → App settings (Overview / Permissions / the app's own Settings). */
+    const [appDialog, setAppDialog] = useState<{ installId: string; categoryId: string | null; tab?: AppSettingsTab; action?: string } | null>(null);
+    // An app asked for its own App Settings (`ui.openSettings` / `ui.openPermissions`, contract §5.5): this server's only.
+    useEffect(() => onAppSettingsRequest(r => {
+        if (r.serverId !== server.server_id) return;
+        const ch = channels.find(c => c.miniapp_install_id === r.installId);
+        if (!ch) return;
+        setAppDialog({ installId: r.installId, categoryId: ch.parent_category_id ?? null, tab: r.tab, ...(r.action ? { action: r.action } : {}) });
+    }), [server.server_id, channels]);
     const [channelDialog, setChannelDialog] = useState<
-        | { mode: 'create'; defaultCategoryId: string | null; defaultKind: 'text' }
+        | { mode: 'create'; defaultCategoryId: string | null; defaultKind: 'text'; placement?: Placement }
         | { mode: 'edit'; channel: ChannelInfo }
         | null
     >(null);
@@ -613,7 +818,7 @@ export const ServerChannelList: React.FC<Props> = ({
         | null
     >(null);
     const [dividerDialog, setDividerDialog] = useState<
-        | { mode: 'create'; container: string | null }
+        | { mode: 'create'; container: string | null; placement?: Placement }
         | { mode: 'edit'; divider: DividerInfo }
         | null
     >(null);
@@ -668,6 +873,8 @@ export const ServerChannelList: React.FC<Props> = ({
     // 'refused'): the drop line / zone and the ghost turn red, the cursor is
     // not-allowed, and releasing there opens `subcatRefusal` instead of moving.
     const [overRefused, setOverRefused] = useState(false);
+    /** The drop line's label: where the dragged item would land (null = no label). */
+    const [dropLabel, setDropLabel] = useState<string | null>(null);
     const [subcatRefusal, setSubcatRefusal] = useState(false);
     useEffect(() => {
         if (!overRefused) return;
@@ -699,8 +906,25 @@ export const ServerChannelList: React.FC<Props> = ({
         const place = dropPlace(active, over);
         setOverPlace(place);
         const startOrder = dragStartOrderRef.current;
-        setOverRefused(!!over && !!startOrder
-            && decideLayoutDrop(startOrder, active.id as string, over.id as string, place, topLevelIds).kind === 'refused');
+        const verdict = over && startOrder ? decideLayoutDrop(startOrder, active.id as string, over.id as string, place, topLevelIds) : null;
+        setOverRefused(verdict?.kind === 'refused');
+        setDropLabel(verdict?.kind === 'move' && startOrder ? dropLabelFor(startOrder, active.id as string, verdict.plan) : null);
+    }
+
+    /**
+     * The drop line names the destination whenever it is the top level (a
+     * server with categories) or a different container than the item's own:
+     * "No category" vs the category's name, so a line under a category's last
+     * channel says whether the item goes into that category or below it.
+     */
+    function dropLabelFor(startOrder: LayoutOrder, key: string, plan: LayoutDropPlan): string | null {
+        if (key.startsWith('cat:') || tree.categories.length === 0) return null;
+        const dest = destinationOf(plan, key);
+        if (dest === null) return null;
+        const source = Object.keys(startOrder).find(c => startOrder[c].includes(key)) ?? null;
+        if (dest === TOP) return i18n.t('No category');
+        if (dest === source) return null;
+        return categoryName(dest);
     }
 
     function restoreBackup() {
@@ -714,6 +938,7 @@ export const ServerChannelList: React.FC<Props> = ({
         setActiveId(null);
         setOverId(null);
         setOverRefused(false);
+        setDropLabel(null);
         const startOrder = dragStartOrderRef.current;
         dragStartOrderRef.current = null;
 
@@ -756,46 +981,10 @@ export const ServerChannelList: React.FC<Props> = ({
             return;
         }
 
-        const moves = applyPlanPositions(plan);
-        const patchOf = (key: string) => moves.get(key);
-        const nextChannels = localChannelsRef.current.map(c => {
-            const m = patchOf(`ch:${c.channel_id}`);
-            return m ? { ...c, parent_category_id: m.parent, position: m.position } : c;
+        commitPlan(plan, () => {
+            restoreBackup();
+            toast.push({ kind: 'error', message: i18n.t('Couldn\'t move that. It\'s back where it was.') });
         });
-        const nextCats = localCategoriesRef.current.map(c => {
-            const m = patchOf(`sub:${c.category_id}`);
-            if (m) return { ...c, parent_category_id: m.parent, position: m.position };
-            const t = patchOf(`cat:${c.category_id}`);
-            return t ? { ...c, position: t.position } : c;
-        });
-        const nextDividers = localDividersRef.current.map(d => {
-            const m = patchOf(`div:${d.divider_id}`);
-            return m ? { ...d, parent_category_id: m.parent, position: m.position } : d;
-        });
-        setLocalChannels(nextChannels); localChannelsRef.current = nextChannels;
-        setLocalCategories(nextCats); localCategoriesRef.current = nextCats;
-        setLocalDividers(nextDividers); localDividersRef.current = nextDividers;
-
-        axios.patch(apiUrl`/servers/${server.server_id}/channel-layout`, layoutPatchBody(plan), auth)
-            .then(() => {
-                // Keep the parent's state (and cache) in step until the echo lands.
-                onApplyChannels?.(list => list.map(c => {
-                    const m = patchOf(`ch:${c.channel_id}`);
-                    return m ? { ...c, parent_category_id: m.parent, position: m.position } : c;
-                }));
-                onApplyCategories?.(list => list.map(c => {
-                    const m = patchOf(`sub:${c.category_id}`);
-                    if (m) return { ...c, parent_category_id: m.parent, position: m.position };
-                    const t = patchOf(`cat:${c.category_id}`);
-                    return t ? { ...c, position: t.position } : c;
-                }));
-                onApplyDividers?.(() => localDividersRef.current);
-                onChannelsChanged?.();
-            })
-            .catch(() => {
-                restoreBackup();
-                toast.push({ kind: 'error', message: i18n.t('Couldn\'t move that. It\'s back where it was.') });
-            });
     }
 
     // ── Drop-line helper ─────────────────────────────────────────────────
@@ -892,7 +1081,48 @@ export const ServerChannelList: React.FC<Props> = ({
             ],
         };
     };
+    /**
+     * "Create Channel Below" / "Add Divider Below" an item (`after` = its key),
+     * in its own container. On a category header these sit next to "... Here"
+     * (inside it): Here = in the category, Below = under it, in no category.
+     */
+    const buildCreateBelowItems = (container: string | null, after: string): ContextMenuItem[] => {
+        const placement: Placement = { container, after };
+        return [
+            {
+                icon: <Plus />, label: i18n.t('Create Channel Below'),
+                onSelect: () => setChannelDialog({ mode: 'create', defaultCategoryId: container, defaultKind: 'text', placement }),
+            },
+            {
+                icon: <Minus />, label: i18n.t('Add Divider Below'),
+                onSelect: () => setDividerDialog({ mode: 'create', container, placement }),
+            },
+        ];
+    };
+
     const buildChannelMenu = (ch: ChannelInfo): ContextMenuItem[] => {
+        // An app channel has no unread state or notification level of its own. Its settings are the app's: App settings
+        // (Overview, Permissions like a channel, the app's own Settings), for whoever may change any of them. The API
+        // checks each change again; a member who may manage only this one app is known from its loaded view.
+        if (isAppChannel(ch)) {
+            const installId = ch.miniapp_install_id ?? null;
+            const mayOpenSettings = !!installId && (canManage || canManageApplications(myPermissions)
+                || (!!userId && userId === server.owner_user_id) || peekInstall(installId)?.me.can_manage === true);
+            return [
+                ...(mayOpenSettings ? [
+                    {
+                        icon: <SlidersHorizontal />, label: i18n.t('App Settings'),
+                        onSelect: () => setAppDialog({ installId: installId!, categoryId: ch.parent_category_id ?? null }),
+                    },
+                    { divider: true as const },
+                ] : []),
+                ...buildMuteItems(mute, ch.channel_id, 'Channel'),
+                {
+                    icon: <LinkIcon />, label: i18n.t('Copy Channel ID'),
+                    onSelect: () => writeToClipboard(ch.channel_id).catch(() => toast.push({ kind: 'error', message: i18n.t('Could not copy — try selecting and copying manually.') })),
+                },
+            ];
+        }
         const hasUnread = ((unreadCounts?.[ch.channel_id] ?? 0) + (mentionCounts?.[ch.channel_id] ?? 0)) > 0;
         return [
             ...(onMarkChannelRead ? [{
@@ -908,6 +1138,7 @@ export const ServerChannelList: React.FC<Props> = ({
             },
             ...(canManage ? [
                 { divider: true as const },
+                ...(isPending(ch) ? [] : buildCreateBelowItems(ch.parent_category_id ?? null, `ch:${ch.channel_id}`)),
                 {
                     icon: <Pencil />, label: i18n.t('Edit Channel'),
                     onSelect: () => setChannelDialog({ mode: 'edit', channel: ch }),
@@ -1039,6 +1270,10 @@ export const ServerChannelList: React.FC<Props> = ({
                     icon: <Minus />, label: i18n.t('Add Divider Here'),
                     onSelect: () => setDividerDialog({ mode: 'create', container: cat.category_id }),
                 },
+                // Outside the category, straight below it (top-level categories only:
+                // below a sub-category is still inside its parent; the last channel's
+                // "Create Channel Below" covers that).
+                ...(!isSub ? [{ divider: true as const }, ...buildCreateBelowItems(null, `cat:${cat.category_id}`)] : []),
                 { divider: true as const },
                 {
                     icon: <Pencil />, label: i18n.t('Edit {noun}', { noun }),
@@ -1083,6 +1318,8 @@ export const ServerChannelList: React.FC<Props> = ({
     };
 
     const buildDividerMenu = (d: DividerInfo): ContextMenuItem[] => (canManage && !d.divider_id.startsWith('pending:') ? [
+        ...buildCreateBelowItems(d.parent_category_id ?? null, `div:${d.divider_id}`),
+        { divider: true as const },
         { icon: <Pencil />, label: i18n.t('Edit Divider'), onSelect: () => setDividerDialog({ mode: 'edit', divider: d }) },
         {
             icon: <Trash2 />, label: i18n.t('Delete Divider'), danger: true,
@@ -1098,14 +1335,19 @@ export const ServerChannelList: React.FC<Props> = ({
     // ── Render helpers ───────────────────────────────────────────────────
     // Menu vocabulary (selm/ctxm): active rows glow lume, hover is a faint
     // lume wash — not the flat raise box.
-    const channelRowCls = (channelId: string) =>
+    // An app open in this server (miniapps/stage.ts): its row is the highlighted one while it fills the chat pane,
+    // and a channel's row only while that channel's chat is on screen (in the chat pane, or beside the app).
+    const stageHere = miniappsUi.stage && miniappsUi.stage.serverId === server.server_id ? miniappsUi.stage : null;
+    const appCoversChat = !!stageHere && stageHere.shape !== 'panel' && !miniappsUi.companion;
+    const channelRowCls = (channelId: string, on = !appCoversChat && activeChannelId === channelId) =>
         `group flex items-center gap-2 px-2 py-1.5 rounded-[9px] cursor-pointer transition-all text-sm select-none relative ${
-            activeChannelId === channelId
+            on
                 ? 'bg-cl-lume/10 text-cl-lume-text font-semibold cl-row-active'
                 : 'text-cl-muted font-medium hover:text-cl-text hover:bg-cl-lume/[0.06]'
         }`;
 
     const renderChannelRow = (ch: ChannelInfo) => {
+        if (isAppChannel(ch)) return appRunsOnDesktop((ch as AppChannelRowData).miniapp_platforms) ? <AppChannelRow key={ch.channel_id} ch={ch as AppChannelRowData} className={channelRowCls(ch.channel_id, stageHere?.installId === ch.miniapp_install_id)} onContextMenu={(e) => ctx.open(e, buildChannelMenu(ch), ch.name)} /> : null;
         const isMuted = mutedSet.has(ch.channel_id);
         const channelMode = channelNotifPrefs?.[ch.channel_id];
         const isChannelMuted = (channelMode ?? serverNotifMode) === 'none' || isMuted;
@@ -1147,7 +1389,9 @@ export const ServerChannelList: React.FC<Props> = ({
                 key={ch.channel_id}
                 /* Target for a clicked #channel link (utils/channelRefs.revealChannelRow). */
                 data-channel-id={ch.channel_id}
-                onClick={() => onSelectChannel(ch)}
+                onClick={() => { onSelectChannel(ch); if (stageHere) miniappsStore.showCompanion(server.server_id); }}
+                // With an app open, a click puts this chat beside it (owner 2026-12-12, miniapps/stage.ts). The app
+                // closes only with a click on its own row or its X (owner 2026-12-13).
                 // Rest the pointer on a restricted channel and its member-sidebar
                 // viewer set is fetched before the click (utils/channelViewerCache).
                 onMouseEnter={() => hoverPrefetchChannelViewers(ch, token)}
@@ -1244,6 +1488,7 @@ export const ServerChannelList: React.FC<Props> = ({
                 isDragging={activeId === leaf.key}
                 dropLine={getDropLine(leaf.key, containerKeys)}
                 dropRefused={overRefused && overId === leaf.key}
+                dropLabel={dropLabel}
             >
                 {leaf.kind === 'channel' ? renderChannelRow(leaf.channel) : renderDividerRow(leaf.divider)}
             </SortableLeaf>
@@ -1264,6 +1509,7 @@ export const ServerChannelList: React.FC<Props> = ({
                 disabled={!canManage}
                 isDragging={activeId === sub.key}
                 dropLine={getDropLine(sub.key, containerKeys)}
+                dropLabel={dropLabel}
             >
                 {(setHeaderRef, headerDragProps) => (
                     // Indented with a guide line (concept): consecutive blocks
@@ -1381,15 +1627,32 @@ export const ServerChannelList: React.FC<Props> = ({
             ? localCategories.find(c => c.category_id === activeParsed.id) ?? null
             : null;
 
+    const hasBanner = !!(server.banner_attachment && server.banner_key_b64 && server.banner_nonce_b64);
     if (loading && channels.length === 0 && categories.length === 0) {
+        // The banner is drawn WHILE the channels load (owner 2026-12-14: a first visit to a server felt slow, mostly the
+        // banner): its image is read from the warm cache or starts loading now, in parallel with the channel request,
+        // instead of starting only after the list lands. Same box as the masthead below, so nothing shifts when it swaps.
         return (
-            <div className="flex-1 flex items-center justify-center" role="status" aria-label={i18n.t('Loading channels')}>
-                <div className="w-5 h-5 border-2 border-white/20 border-t-cl-lume rounded-full animate-spin" />
+            <div className="flex flex-col h-full w-full overflow-hidden min-w-0">
+                {hasBanner && (
+                    <div className="shrink-0 w-full" data-testid="server-masthead-loading">
+                        <div className="relative w-full overflow-hidden srv-banner-fade" style={{ aspectRatio: '5 / 2', minHeight: 72 }}>
+                            <ServerIcon serverId={server.server_id} name={server.name} attachmentId={server.banner_attachment}
+                                keyB64={server.banner_key_b64} nonceB64={server.banner_nonce_b64} token={token}
+                                banner
+                                animate
+                                className="w-full h-full object-cover" />
+                        </div>
+                        <h2 className="m-0 px-3 pt-2 pb-2 text-[18px] font-semibold leading-tight truncate" style={{ fontFamily: 'var(--cl-font-display)', color: 'var(--cl-text)' }}>{server.name}</h2>
+                    </div>
+                )}
+                <div className="flex-1 flex items-center justify-center" role="status" aria-label={i18n.t('Loading channels')}>
+                    <div className="w-5 h-5 border-2 border-white/20 border-t-cl-lume rounded-full animate-spin" />
+                </div>
             </div>
         );
     }
 
-    const hasBanner = !!(server.banner_attachment && server.banner_key_b64 && server.banner_nonce_b64);
     const isEmpty = channels.length === 0 && categories.length === 0 && localDividers.length === 0;
     const topLevelKeys = [
         ...tree.top.map(i => i.key),
@@ -1503,7 +1766,7 @@ export const ServerChannelList: React.FC<Props> = ({
                 onDragStart={onDragStart}
                 onDragOver={onDragOver}
                 onDragEnd={onDragEnd}
-                onDragCancel={() => { setActiveId(null); setOverId(null); setOverRefused(false); dragStartOrderRef.current = null; restoreBackup(); }}
+                onDragCancel={() => { setActiveId(null); setOverId(null); setOverRefused(false); setDropLabel(null); dragStartOrderRef.current = null; restoreBackup(); }}
             >
                 {/* The pills overlay the scroller's edges, so they live in a
                     positioned wrapper OUTSIDE it: they never scroll with the list
@@ -1515,16 +1778,23 @@ export const ServerChannelList: React.FC<Props> = ({
                     className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-2 pb-4 custom-scrollbar outline-none"
                     onContextMenu={(e) => {
                         if (!canManage) return;
+                        // Blank space BELOW the list: a new channel / divider goes there,
+                        // under the last category (owner, 2026-12-16). Anywhere else
+                        // (the gaps between rows) keeps the old spot, above the categories.
+                        const below = e.target === e.currentTarget && tree.categories.length > 0
+                            && e.clientY > lastRowBottom(e.currentTarget);
+                        const placement: Placement | undefined = below ? { container: null, after: null } : undefined;
                         createMenu.open(e, [
                             { icon: <Hash />,   label: i18n.t('Create Channel'),
-                              onSelect: () => setChannelDialog({ mode: 'create', defaultCategoryId: null, defaultKind: 'text' }) },
+                              onSelect: () => setChannelDialog({ mode: 'create', defaultCategoryId: null, defaultKind: 'text', placement }) },
                             { icon: <Folder />, label: i18n.t('Create Category'),
                               onSelect: () => setCategoryDialog({ mode: 'create' }) },
                             { icon: <Minus />, label: i18n.t('Add Divider'),
-                              onSelect: () => setDividerDialog({ mode: 'create', container: null }) },
+                              onSelect: () => setDividerDialog({ mode: 'create', container: null, placement }) },
                         ]);
                     }}
                 >
+                    {topSlot}
                     {isEmpty ? (
                         <MascotEmpty
                             title={i18n.t('No channels yet')}
@@ -1554,7 +1824,7 @@ export const ServerChannelList: React.FC<Props> = ({
                             >
                                 {tree.top.map(leaf => renderLeaf(leaf, topLevelKeys))}
                                 {canManage && (
-                                    <UncategorizedDropzone dragActive={!!activeId} overHere={overId === UNCATEGORIZED_END_ID} refused={overRefused} />
+                                    <UncategorizedDropzone dragActive={!!activeId} overHere={overId === UNCATEGORIZED_END_ID} refused={overRefused} label={dropLabel} />
                                 )}
                                 {tree.categories.map(({ category: cat, items, after }) => {
                                     const collapsed = !!collapsedCats[cat.category_id];
@@ -1570,6 +1840,7 @@ export const ServerChannelList: React.FC<Props> = ({
                                             disabled={!canManage}
                                             isDragging={activeId === catKey}
                                             dropLine={getDropLine(catKey, topLevelKeys)}
+                                            dropLabel={dropLabel}
                                         >
                                             {(setHeaderRef, headerDragProps) => (
                                                 <div className="pt-4">
@@ -1650,11 +1921,12 @@ export const ServerChannelList: React.FC<Props> = ({
                                     );
                                 })}
                                 {canManage && tree.categories.length > 0 && (
-                                    <ListEndDropzone dragActive={!!activeId} overHere={overId === LIST_END_ID} refused={overRefused} />
+                                    <ListEndDropzone dragActive={!!activeId} overHere={overId === LIST_END_ID} refused={overRefused} label={dropLabel} />
                                 )}
                             </SortableContext>
                         </>
                     )}
+                    {bottomSlot}
                 </div>
                 {offscreen.above && (
                     <div className="absolute top-2 inset-x-0 z-40 flex justify-center pointer-events-none">
@@ -1707,6 +1979,25 @@ export const ServerChannelList: React.FC<Props> = ({
             </DndContext>
 
             {/* Inline dialogs */}
+            {appDialog && token && (
+                <React.Suspense fallback={null}>
+                    <AppSettingsDialog
+                        serverId={server.server_id}
+                        token={token}
+                        key={`${appDialog.installId}:${appDialog.tab ?? ''}:${appDialog.action ?? ''}`}
+                        installId={appDialog.installId}
+                        initialTab={appDialog.tab}
+                        initialAction={appDialog.action ?? null}
+                        parentCategoryId={appDialog.categoryId}
+                        parentCategoryName={categoryName(appDialog.categoryId)}
+                        ownerUserId={server.owner_user_id}
+                        currentUserId={userId ?? null}
+                        myPermissions={myPermissions}
+                        onClose={() => setAppDialog(null)}
+                        onChanged={() => onChannelsChanged?.()}
+                    />
+                </React.Suspense>
+            )}
             {channelDialog && (
                 <ChannelSettingsDialog
                     serverId={server.server_id}
@@ -1759,7 +2050,7 @@ export const ServerChannelList: React.FC<Props> = ({
                     containerName={dividerDialog.mode === 'create' ? categoryName(dividerDialog.container) : categoryName(dividerDialog.divider.parent_category_id)}
                     onClose={() => setDividerDialog(null)}
                     onSubmit={(v) => {
-                        if (dividerDialog.mode === 'create') createDivider(dividerDialog.container, v);
+                        if (dividerDialog.mode === 'create') createDivider(dividerDialog.container, v, dividerDialog.placement);
                         else updateDivider(dividerDialog.divider, v);
                     }}
                     onDelete={dividerDialog.mode === 'edit' ? () => deleteDivider(dividerDialog.divider) : undefined}

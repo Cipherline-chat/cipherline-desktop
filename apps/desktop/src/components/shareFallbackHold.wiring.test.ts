@@ -26,7 +26,7 @@ describe('the frame-rate hold applies ONLY after the app took the hardware encod
 
     it('every sender-params application of a share carries the budget while the hold is active', () => {
         const body = block('const shareSenderParamOpts = (codec: ScreenShareCodec, options: ScreenShareOptions): {', 900);
-        expect(body).toContain('...(shareHoldActive(options.sourceId, codec) ? { pixelRateBudget: SOFTWARE_HOLD_PX_RATE } : {}),');
+        expect(body).toContain('...(shareHoldActive(options.sourceId, codec) ? { pixelRateBudget: softwareHoldBudget() } : {}),');
     });
 
     it('the hold is recorded by exactly the three involuntary paths: viewer cannot decode, drift, no frames', () => {
@@ -37,7 +37,7 @@ describe('the frame-rate hold applies ONLY after the app took the hardware encod
         expect(neg).toContain('...(holdBudget ? { pixelRateBudget: holdBudget } : {}),');
         const noFrames = block("logCallEvent('share_fallback', { from: 'h265', to: decision.codec, reason: 'no-frames' });", 1500);
         expect(noFrames).toContain("noteShareFallback(cur.sourceId, 'hw_encoder_no_frames', 'h265', decision.codec)");
-        const drift = block('const watch = new ShareCodecDriftWatch({', 3500);
+        const drift = block('const watch = new ShareCodecDriftWatch({', 6000);
         expect(drift).toContain("shareFallbackHoldRef.current = { sourceId: cur.sourceId, cause: 'hw_encoder_failed', from: published };");
     });
 
@@ -65,7 +65,7 @@ describe('the frame-rate hold applies ONLY after the app took the hardware encod
 
 describe('drift republish and diagnostics', () => {
     it('the drift cooldown is per source AND codec (a second, different codec drift republishes)', () => {
-        const body = block('const watch = new ShareCodecDriftWatch({', 3500);
+        const body = block('const watch = new ShareCodecDriftWatch({', 6000);
         expect(body).toContain('driftRepublishAllowed(driftRepublishRef.current, cur.sourceId, published, now, DRIFT_REPUBLISH_COOLDOWN_MS)');
         expect(body).toContain('driftRepublishRef.current = { sourceId: cur.sourceId, at: now, codec: published };');
     });

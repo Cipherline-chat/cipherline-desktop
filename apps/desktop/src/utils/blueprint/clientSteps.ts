@@ -8,7 +8,7 @@
  * Pure orchestration over injected IO: the order and every failure mapping is unit-tested; the Dashboard / Settings dialogs only call `runClientSteps`.
  */
 import type { RuleDef, RuleListDecl } from '@cipherline/shared';
-import { presetOfRule, cleanWords, CUSTOM_LIST_ID, type PresetAdvanced, type PresetState } from '../rules/rulePresets';
+import { presetOfRule, cleanWords, CUSTOM_LIST_ID, type PresetAdvanced, type PresetId, type PresetState } from '../rules/rulePresets';
 import { STARTER_LISTS } from '../rules/presetLists';
 import type { ClientSteps } from './blueprintApi';
 import { t } from '../../i18n';
@@ -34,7 +34,10 @@ const advancedOf = (r: RuleDef): PresetAdvanced => {
  * added to the server's own list (de-duplicated), never replacing it. Rules this screen does not manage (links from new members, auto-replies) are
  * carried as they are, once.
  */
-export function mergeTemplateRules(existing: ExistingRules, step: RulesStep, starters: Readonly<Record<string, readonly string[]>> = STARTER_LISTS): MergedRules {
+export function mergeTemplateRules(existing: ExistingRules, step: RulesStep, starters: Readonly<Record<string, readonly string[]>> = STARTER_LISTS,
+    /** What the server's protection level turns on (`suggestedPresetsForLevel`): a Balanced or Strict template server also gets "Block slurs",
+     *  so it does not open on "Needs attention: turn on the slur filter" (server settings audit 2026-12-19, F24). Only ever ADDS a missing preset. */
+    suggested: Readonly<Partial<Record<PresetId, boolean>>> = {}): MergedRules {
     const state: PresetState = { ...existing.state, enabled: { ...existing.state.enabled }, advanced: { ...existing.state.advanced }, customWords: [...existing.state.customWords] };
     const rules = [...existing.foreignRules];
     const enabled: string[] = [];
@@ -50,6 +53,11 @@ export function mergeTemplateRules(existing: ExistingRules, step: RulesStep, sta
             rules.push(raw);
             enabled.push(raw.id);
         }
+    }
+    for (const [p, on] of Object.entries(suggested) as Array<[PresetId, boolean | undefined]>) {
+        if (!on || state.enabled[p]) continue;
+        state.enabled[p] = true;
+        enabled.push(`preset.${p}`);
     }
     for (const l of step.lists as Array<{ id: string; name?: string; starter?: string }>) {
         if (l.id !== CUSTOM_LIST_ID) continue;

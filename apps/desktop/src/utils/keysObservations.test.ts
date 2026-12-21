@@ -3,7 +3,7 @@ import { pickObservation, pokeLine, sleepyLine, type KeysContext } from './keysO
 import {
     KEYS_QUIPS, KEYS_SLEEPY_POOL, KEYS_OBS_MENTIONS, KEYS_OBS_CALLS,
     KEYS_OBS_LATENIGHT, KEYS_OBS_NOBACKUP, KEYS_OBS_UNREADS, KEYS_OBS_QUIET,
-    KEYS_OBS_FRIDAY, KEYS_OBS_SNOW, KEYS_OBS_EARLY,
+    KEYS_OBS_FRIDAY, KEYS_OBS_EARLY,
 } from './eggPools';
 
 /** A boring Tuesday noon with everything fine — nothing to observe. */
@@ -46,8 +46,7 @@ describe('pickObservation priority', () => {
         expect(pickObservation({ ...base, friendsOnline: 0, friendsTotal: 0 }, 0)).toBeNull();
     });
 
-    it('calendar small talk: December snow beats Friday', () => {
-        expect(KEYS_OBS_SNOW).toContain(pickObservation({ ...base, month: 11, dayOfWeek: 5, friendsOnline: 1 }, 0));
+    it('calendar small talk: Friday', () => {
         expect(KEYS_OBS_FRIDAY).toContain(pickObservation({ ...base, dayOfWeek: 5 }, 0));
     });
 

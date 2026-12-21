@@ -44,6 +44,20 @@ export class BlobUrlCache {
         }
     }
 
+    /**
+     * Drops RELEASED entries (least recently used first) until at most `keepBytes` remain. Held entries (a
+     * mounted pane is showing them) are never touched, so nothing on screen is ever reloaded.
+     */
+    trimTo(keepBytes: number): void {
+        for (const [key, e] of this.entries) {
+            if (this.bytes <= keepBytes) break;
+            if (e.refs > 0) continue;
+            this.entries.delete(key);
+            this.bytes -= e.size;
+            try { URL.revokeObjectURL(e.url); } catch { /* already gone */ }
+        }
+    }
+
     /** Entry without taking a hold (marks it recently used). */
     peek(key: string): BlobUrlEntry | null {
         const e = this.entries.get(key);

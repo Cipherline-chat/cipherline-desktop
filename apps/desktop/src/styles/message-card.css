@@ -82,6 +82,15 @@
   45%, 100% { transform: translateX(100%); }
 }
 
+/* Only on screen, and not mid-scroll (utils/cardMotion.ts). A card's loop is a
+   main-thread style recalc + repaint every frame; off screen nobody sees it, and
+   during a scroll it held up every scroll frame. Paused, not removed: it resumes
+   from the same frame, so nothing jumps. */
+.cl-msg-card[data-card-off],
+.cl-msg-card[data-card-off]::after,
+:root[data-cl-scrolling="on"] .cl-msg-card[data-card-anim],
+:root[data-cl-scrolling="on"] .cl-msg-card[data-card-anim]::after { animation-play-state: paused; }
+
 /* The OS asked for less motion: no card animation, whatever the mode. */
 @media (prefers-reduced-motion: reduce) {
   .cl-msg-card,

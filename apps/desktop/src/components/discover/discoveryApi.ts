@@ -30,11 +30,13 @@ export interface OwnerListing {
     slug: string;
     status: ListingStatus;
     hidden: boolean;
+    /** The card line (the start of the description). */
     tagline: string;
+    /** The one "about" text: the server description. */
+    description?: string;
     category: string;
     tags: string[];
     language: string;
-    show_on_google: boolean;
     featured: boolean;
     review_note: string | null;
     reviewed_at: string | null;
@@ -54,6 +56,8 @@ export interface OwnerView {
     suggested_slug: string;
     listing: OwnerListing | null;
     public_url: string | null;
+    /** The official Cipherline server: may claim a reserved page name. */
+    official?: boolean;
 }
 
 export interface EncImage { attachment_id: string; key_b64: string; nonce_b64: string }
@@ -93,7 +97,7 @@ export interface DiscoveryMeta {
     categories: Option[];
     languages: Option[];
     report_types: string[];
-    limits: { slug_min: number; slug_max: number; tagline_min: number; tagline_max: number; tags_max: number; tag_max_chars: number };
+    limits: { slug_min: number; slug_max: number; tagline_min: number; tagline_max: number; description_min?: number; description_max?: number; tags_max: number; tag_max_chars: number };
     /** May this account use Discover (tester preview, API common/preview-access.ts)? Absent on an older API = yes. */
     visible?: boolean;
     /** Open to testers only, not public yet. */
@@ -102,11 +106,10 @@ export interface DiscoveryMeta {
 
 export interface CardDraft {
     slug?: string;
-    tagline?: string;
+    description?: string;
     category?: string;
     tags?: string[];
     language?: string;
-    show_on_google?: boolean;
 }
 
 const auth = (token: string | null) => ({ headers: { Authorization: `Bearer ${token ?? ''}` } });
@@ -207,7 +210,38 @@ export const CATEGORY_LABEL: Record<string, string> = {
     get creators() { return t('Creators'); },
     get languages() { return t('Languages'); },
     get sports() { return t('Sports'); },
+    get social() { return t('Social & hangouts'); },
+    get anime() { return t('Anime & manga'); },
+    get movies() { return t('Film & TV'); },
+    get books() { return t('Books & writing'); },
+    get business() { return t('Business & careers'); },
     get other() { return t('Other'); },
 };
+/** The short card line: the start of the description, cut at a word (the API cuts the same way). */
+export function cardLine(text: string, max = 120): string {
+    const s = text.replace(/\s+/g, ' ').trim();
+    if (s.length <= max) return s;
+    const cut = s.slice(0, max - 1);
+    const sp = cut.lastIndexOf(' ');
+    return `${(sp > max * 0.6 ? cut.slice(0, sp) : cut).replace(/[\s.,;:!?-]+$/, '')}…`;
+}
 export const categoryLabel = (id: string, meta?: DiscoveryMeta | null): string =>
     CATEGORY_LABEL[id] ?? meta?.categories.find(c => c.id === id)?.label ?? id;
+
+/** Tag ideas per category, shown as one-click chips in the listing form. Tags stay free words; these only save typing. */
+export const SUGGESTED_TAGS: Readonly<Record<string, readonly string[]>> = {
+    gaming: ['pc gaming', 'co-op', 'competitive', 'indie games', 'retro', 'speedrunning', 'minecraft', 'lfg'],
+    tech: ['privacy', 'encryption', 'open source', 'security', 'programming', 'self-hosting', 'linux', 'cybersecurity'],
+    music: ['producers', 'listening', 'djs', 'guitar', 'beats', 'feedback'],
+    art: ['digital art', 'drawing', 'feedback', 'commissions', '3d', 'photography'],
+    study: ['homework help', 'college', 'exam prep', 'science', 'math', 'study together'],
+    creators: ['streamers', 'youtube', 'collabs', 'feedback', 'video editing', 'growth'],
+    languages: ['language exchange', 'practice', 'beginners', 'conversation', 'immersion'],
+    sports: ['fitness', 'football', 'basketball', 'running', 'training', 'fantasy'],
+    social: ['chill', 'friends', 'hangout', 'memes', 'voice chat', 'new friends'],
+    anime: ['anime', 'manga', 'watch parties', 'cosplay', 'seasonal', 'discussion'],
+    movies: ['movies', 'tv shows', 'watch parties', 'reviews', 'discussion', 'streaming'],
+    books: ['book club', 'writing', 'fantasy', 'sci-fi', 'poetry', 'feedback'],
+    business: ['startups', 'careers', 'freelance', 'networking', 'marketing', 'remote work'],
+    other: ['official', 'announcements', 'support', 'feedback', 'community', 'updates', 'help', 'events'],
+};

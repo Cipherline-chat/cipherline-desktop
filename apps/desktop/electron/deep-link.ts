@@ -19,13 +19,19 @@ export const DEEP_LINK_CODE_RE = /^[A-Za-z0-9_-]{4,64}$/;
 /** No real deep link is anywhere near this long. */
 export const MAX_DEEP_LINK_LENGTH = 512;
 
+/** The invite secret of `cipherline://invite/<code>#k=<secret>`: exactly `#k=` + 43 base64url characters, else null. */
+export const INVITE_SECRET_FRAGMENT_RE = /^#k=([A-Za-z0-9_-]{43})$/;
+
 function codeFor(url: unknown, host: 'invite' | 'ref'): string | null {
     if (typeof url !== 'string' || url.length > MAX_DEEP_LINK_LENGTH) return null;
     try {
         const u = new URL(url);
         if (u.protocol !== 'cipherline:') return null;
         if (u.host !== host) return null;
-        if (u.search || u.hash || u.username || u.password || u.port) return null;
+        // An invite may carry exactly one strictly formed `#k=` secret (it is dropped by parseInviteUrl's caller path
+        // when malformed: a bad fragment makes the whole link not ours, as before). Nothing else may follow.
+        if (u.search || u.username || u.password || u.port) return null;
+        if (u.hash && !(host === 'invite' && INVITE_SECRET_FRAGMENT_RE.test(u.hash))) return null;
         const code = u.pathname.replace(/^\/+/, '').replace(/\/+$/, '').trim();
         return DEEP_LINK_CODE_RE.test(code) ? code : null;
     } catch {
@@ -36,6 +42,12 @@ function codeFor(url: unknown, host: 'invite' | 'ref'): string | null {
 /** `cipherline://invite/<CODE>` → the invite code, or null. */
 export function parseInviteUrl(url: unknown): string | null {
     return codeFor(url, 'invite');
+}
+
+/** The `#k=` secret of a `cipherline://invite/...` link, or null. Never log the result. */
+export function parseInviteSecretFromUrl(url: unknown): string | null {
+    if (typeof url !== 'string' || url.length > MAX_DEEP_LINK_LENGTH || !parseInviteUrl(url)) return null;
+    try { return INVITE_SECRET_FRAGMENT_RE.exec(new URL(url).hash)?.[1] ?? null; } catch { return null; }
 }
 
 /** `cipherline://ref/<CODE>` → the referral code (upper-cased), or null. */

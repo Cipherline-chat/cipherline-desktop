@@ -45,6 +45,13 @@ export const CAPTURE_BOUND_ENCODER_RATIO = 0.9;
 /** The content variant: floor above a static desktop (1-13 fps by design), and consecutive 10 s samples required. */
 export const CAPTURE_CONTENT_MIN_FPS = 15;
 export const CAPTURE_CONTENT_SAMPLES = 2;
+/**
+ * Owner report 2026-12-17 (Next, Windows): a STATIC desktop with the mouse parked delivered ~20-some fps (clock, cursor
+ * blink), the content notice said "your screen isn't changing faster", and the share went back to 90 fps the moment the
+ * mouse moved. A still screen producing few frames is the capturer working, not a limit. The content variant therefore
+ * needs real input within this window (nobody touching the PC = nothing is asking for motion); unknown = not suppressed.
+ */
+export const CAPTURE_CONTENT_MAX_INPUT_IDLE_MS = 5_000;
 
 export interface CaptureBoundSample {
     targetFps: number;
@@ -64,6 +71,8 @@ export interface CaptureBoundSample {
      * the not-focused condition - the steady-middle-rate and encoder-keeps-up ones still apply.
      */
     wide?: boolean;
+    /** ms since the last real input on this PC (utils/inputRecency.getInputIdleMs); undefined = unknown. */
+    inputIdleMs?: number;
 }
 
 const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -85,6 +94,8 @@ export function isCaptureBound(s: CaptureBoundSample): boolean {
  */
 export function isContentLimited(s: CaptureBoundSample): boolean {
     if (!(s.targetFps >= 60)) return false;
+    // A parked mouse / untouched PC: a still screen yields few frames by nature (see CAPTURE_CONTENT_MAX_INPUT_IDLE_MS).
+    if (fin(s.inputIdleMs) && s.inputIdleMs > CAPTURE_CONTENT_MAX_INPUT_IDLE_MS) return false;
     if (s.limit === 'cpu' || s.limit === 'bandwidth') return false;
     if (!fin(s.srcFps) || !fin(s.encFps)) return false;
     if (s.srcFps < CAPTURE_CONTENT_MIN_FPS || s.srcFps > CAPTURE_BOUND_MAX_RATIO * s.targetFps) return false;
@@ -144,7 +155,9 @@ export function captureBoundNotice(fps: number, targetFps: number, kind: ShareKi
     }
     const onWindows = platform === 'windows' || platform === undefined;
     const what = kind === 'window' ? 'window' : 'screen';
-    const head = `Your ${what} is only producing about ${fps} new frames per second here, so viewers can’t get ${targetFps}. `;
+    // Worded as what was MEASURED (what the capturer hands over), not as a claim about the screen or the game: owner report
+    // 2026-12-14 - a game ran ~80 fps, the capture delivered 63 and the old words said "your screen is only producing 63".
+    const head = `Cipherline is only getting about ${fps} new frames per second from your ${what} here, so viewers can’t get ${targetFps}. `;
     if (wide) {
         // Not the game's frame rate: a display this wide is several times the pixels of a normal one and
         // the capturer has to read back and scale every frame (the share of one screen of it still captures all of it).
@@ -154,5 +167,5 @@ export function captureBoundNotice(fps: number, targetFps: number, kind: ShareKi
         ? head + (onWindows
             ? 'Capturing a window is slower than capturing the whole screen on Windows - share the screen to go higher.'
             : 'Capturing a window can be slower than capturing the whole screen - share the screen to go higher.')
-        : head + 'That is usually the game’s own frame rate (a frame cap, V-Sync or windowed mode), not Cipherline or your connection.';
+        : head + 'That is often the game’s own frame rate (a frame cap, V-Sync or windowed mode), or a graphics card so busy with the game that grabbing frames from it slows down. The game’s own FPS counter can read higher than this.';
 }

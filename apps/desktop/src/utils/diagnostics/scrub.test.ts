@@ -349,6 +349,11 @@ describe('scrubDeep', () => {
         expect(out('Debian GNU/Linux 13 (trixie)')).toBe('<invalid>');
         expect(out('6.12;drop table')).toBe('<invalid>');
     });
+    it('keeps the network-timing row kinds (connect / reconnect / server_open ...) so a socket reconnect shows in a report', () => {
+        const out = (v: string) => (scrubDeep({ ws: [{ kind: v }] }, plain, undefined, DIAGNOSTIC_VERBATIM_KEYS) as { ws: Array<{ kind: string }> }).ws[0].kind;
+        for (const v of ['connect', 'reconnect', 'server_open', 'channel_open_first', 'channel_open_revisit']) expect(out(v)).toBe(v);
+        expect(out('someones channel')).toBe('<invalid>');
+    });
     it('scrubs every string, drops bad keys and prototype keys, caps sizes', () => {
         const input = JSON.parse(`{
             "ok": "alice@example.com",

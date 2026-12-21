@@ -1,4 +1,5 @@
 /* eslint-disable -- harness, not shipped */
+import { pushPingSample } from '../src/utils/callPingHistory';
 import { createRoot } from 'react-dom/client';
 import React from 'react';
 import axios from 'axios';
@@ -6,7 +7,7 @@ import { motion } from 'framer-motion';
 import { Pin, Users, Search, Hash, Lock, Mic, Paperclip, SendHorizontal, UserPlus, UserMinus, PhoneCall } from 'lucide-react';
 import { systemRowTime } from '../src/utils/systemRowTime';
 import '../src/utils/clPhysics';
-import { loadWebFonts } from '../src/utils/webFonts';
+import '../src/styles/brand-fonts.css';
 import '../src/index.css';
 import '../src/styles/cl-kit.css';
 import '../src/styles/cl-kit-fallback.css';
@@ -15,6 +16,9 @@ import '../src/styles/settings-descent.css';
 import '../src/styles/layout-drift.css';
 import '../src/styles/formatting.css';
 import '../src/styles/checkout.css';
+// the app's light-theme stylesheets (main.tsx imports them last), so &theme=light is the real Light
+import '../src/styles/theme-light-kit.css';
+import '../src/styles/theme-light.css';
 import { ServerContextPanel } from '../src/components/server/ServerContextPanel';
 import { ServerChannelList } from '../src/components/server/ServerChannelList';
 import { CategoryFormDialog } from '../src/components/server/CategoryFormDialog';
@@ -48,7 +52,6 @@ import { ClButton } from '../src/components/ClButton';
 import { ControlBar } from '../src/components/call/ControlBar';
 import { JoiningControlBar } from '../src/components/call/JoiningControlBar';
 import { JoiningCallView } from '../src/components/call/JoiningCallView';
-import { CallPingCorner, PingReadout } from '../src/components/call/PingReadout';
 import { CallEncryptionIndicator } from '../src/components/server/CallEncryptionIndicator';
 import { CallProvider } from '../src/contexts/CallContext';
 import { ToastProvider } from '../src/contexts/ToastContext';
@@ -94,9 +97,9 @@ import type { ChannelInfo, CategoryInfo, DividerInfo, ServerInfo } from '../src/
  *               &scroll=bottom scrolls the zone to the end; &legacy=1 the positive control: the console CSS as
  *               it was before the narrow tier.
  *   dmcall      a DM / group call in Dashboard's pane4 (2026-12-09 ping move): the REAL JoiningCallView tile skeleton
- *               (pinned to SidebarConference's by joinInPlace.wiring.test.ts) + the REAL CallPingCorner + ControlBar.
- *               &kind=dm|group|ringing|video|joining, &long=1 long names, &before=1 the old layout (the ping line
- *               centred above the controls, tile area pt-3), &ping=<ms>.
+ *               (pinned to SidebarConference's by joinInPlace.wiring.test.ts) + the REAL ControlBar, i.e. the call dock
+ *               with the ping in its top row (2026-12-12). &kind=dm|group|ringing|video|joining, &long=1 long names,
+ *               &ping=<ms>, &muted=1, &deaf=1, &share=1 a live share. (Concepts A/B/C: commit 8df8ef0a0.)
  * Driven by harness/window-sizes-check.mjs.
  */
 import { applyLanguage } from '../src/i18n/load';
@@ -655,7 +658,30 @@ const LEGACY_CONSOLE_CSS = `@container (max-width: 251.98px) {
   .cl-console-sep { margin: 0 calc(var(--cg) * 0.75); }
   .cl-console-sep--leave { margin-left: calc(var(--cg) * 1.6); margin-right: calc(var(--cg) * 1.2); }
 }`;
+/** The dock's noise-suppression switch needs a voice hook: a stand-in with the two settings it reads and writes.
+ *  &ns=off|light|strong picks the starting level. */
+/** The ping insights card's graph: 5 minutes of made-up samples (a 20 ms line with a spike), as useCallStats would
+ *  have pushed them. &pinghist=0 leaves it empty ("Measuring…"). */
+if (q.get('pinghist') !== '0') {
+    const now = Date.now();
+    for (let i = 0; i < 100; i++) {
+        const spike = i > 70 && i < 76 ? 140 + i : 0;
+        pushPingSample({ t: now - (99 - i) * 3000, pingMs: Math.round(19 + Math.sin(i / 5) * 3 + spike), lossPercent: i === 73 ? 4 : 0 });
+    }
+}
+
+const useHarnessVoice = () => {
+    const init = q.get('ns') ?? 'light';
+    const [s, setS] = React.useState({ noiseSuppression: init !== 'off', noiseSuppressionMode: init === 'strong' ? 'strong' : 'light' });
+    return {
+        settings: s,
+        setNoiseSuppression: (v: boolean) => setS(p => ({ ...p, noiseSuppression: v })),
+        setNoiseSuppressionMode: (m: string) => setS(p => ({ ...p, noiseSuppressionMode: m })),
+    } as never;
+};
+
 const InCallScene: React.FC = () => {
+    const voice = useHarnessVoice();
     const share = q.get('share') === '1';
     const cam = q.get('cam') === '1';
     const zoneRef = React.useRef<HTMLDivElement>(null);
@@ -685,16 +711,17 @@ const InCallScene: React.FC = () => {
                 </div>
                 <div id="call-controlbar-root" className="absolute bottom-0 left-0 right-0 z-10 px-2 pb-1 pointer-events-none">
                     {q.get('joining') === '1' ? (
-                        <JoiningControlBar phase="securing" muted={false} deafened={false} canSpeak onToggleMute={noop} onToggleDeafen={noop} onLeave={noop} />
+                        <JoiningControlBar phase="securing" muted={false} deafened={false} canSpeak onToggleMute={noop} onToggleDeafen={noop} onLeave={noop} voice={voice} />
                     ) : (
                         <div>
                             {q.get('enc') === 'mixed' && <CallEncryptionIndicator mode="mixed" unencryptedNames={['Maximilian_the_extremely_long_username_42', 'Riley', 'Sam']} />}
                             <ControlBar
                                 localParticipant={lp as never} isLocalDeafened={false}
+                                pingStats={{ pingMs: Number(q.get('ping') ?? 20), packetLossPercent: 0, serverUrl: 'wss://rtc.cipherline.chat' } as never}
                                 onToggleMic={noop} onToggleDeafen={noop} onToggleCamera={noop} onToggleScreenshare={noop}
                                 onOpenScreenSharePicker={noop} onAdjustScreenShareQuality={noop} onToggleScreenShareAudio={noop}
                                 currentShareResolution="1080p" currentShareFrameRate={30 as never} currentShareAudio={false}
-                                onLeave={noop} showFullscreenButton={share || cam}
+                                onLeave={noop} showFullscreenButton={share || cam} voice={voice} encryption={(q.get("e2ee") as never) ?? "encrypted"}
                             />
                         </div>
                     )}
@@ -708,8 +735,8 @@ const InCallScene: React.FC = () => {
 /** dmcall: see the header. The tile area is JoiningCallView (the same DOM SidebarConference draws for an
  *  audio-only DM / group call); the connected ping corner is drawn over it the way SidebarConference does. */
 const DmCallScene: React.FC = () => {
+    const voice = useHarnessVoice();
     const kind = q.get('kind') ?? 'dm';
-    const before = q.get('before') === '1';
     const long = q.get('long') === '1';
     const ping = Number(q.get('ping') ?? 20);
     const stats = { pingMs: ping, packetLossPercent: 0, serverUrl: 'wss://rtc.cipherline.chat' };
@@ -723,16 +750,12 @@ const DmCallScene: React.FC = () => {
     return (
         <Dash feed={FEED} panelStyle={{ overflowY: 'hidden', position: 'relative', background: 'transparent' }} right={
             <div className="relative w-full h-full flex flex-col" style={{ overflow: 'hidden' }}>
-                {/* the connected view: the joining view's "—" corner is replaced by the live one (SidebarConference) */}
-                {!joining && <style>{'[data-call-joining-view] > [data-testid="call-ping-corner"]{display:none}'}</style>}
-                {before && <style>{'[data-call-joining-view] > .pt-5{padding-top:12px} [data-testid="call-ping-corner"]{display:none!important}'}</style>}
                 <div data-call-scroll-zone className="flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col isolate bg-cl-deep pb-24">
                     <div id="call-sidebar-root" className="shrink-0 w-full flex flex-col relative">
                         {kind === 'video' ? (
                             /* camera on: a 16:9 tile first, the SidebarConference tile-area classes around it */
                             <div className="call-no-select w-full flex flex-col relative" data-call-video-mirror>
-                                {!before && <CallPingCorner stats={stats} />}
-                                <div className={`overflow-x-hidden flex flex-col ${before ? 'pt-3' : 'pt-5'} pb-1 px-0 gap-3`} style={{ scrollbarGutter: 'stable both-edges' }}>
+                                <div className="overflow-x-hidden flex flex-col pt-3 pb-1 px-0 gap-3" style={{ scrollbarGutter: 'stable both-edges' }}>
                                     <div data-testid="video-tile" className="relative mx-0 rounded-xl overflow-hidden" style={{ aspectRatio: '16 / 9', background: 'linear-gradient(135deg,#334155,#0f172a)' }}>
                                         <span className="absolute top-2 right-2 text-[11px] px-2 py-0.5 rounded-full bg-black/55 text-white">{peers[0].name}</span>
                                     </div>
@@ -741,7 +764,6 @@ const DmCallScene: React.FC = () => {
                         ) : (
                             <>
                                 <JoiningCallView layout="tiles" token="harness" self={me} peers={peers} ringing={ringing} />
-                                {!joining && !before && <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}><div style={{ pointerEvents: 'auto' }}><CallPingCorner stats={stats} /></div></div>}
                             </>
                         )}
                     </div>
@@ -749,22 +771,16 @@ const DmCallScene: React.FC = () => {
                 </div>
                 <div id="call-controlbar-root" className="absolute bottom-0 left-0 right-0 z-10 px-2 pb-1 pointer-events-none">
                     {joining ? (
-                        <JoiningControlBar phase="securing" muted={false} deafened={false} canSpeak onToggleMute={noop} onToggleDeafen={noop} onLeave={noop} />
+                        <JoiningControlBar phase="securing" muted={false} deafened={false} canSpeak onToggleMute={noop} onToggleDeafen={noop} onLeave={noop} voice={voice} />
                     ) : (
                         <div>
-                            {before && (
-                                /* the 0.1.11 CallServerLine, verbatim */
-                                <div className="flex items-center justify-center gap-1.5 min-w-0 px-3 pb-1" data-testid="call-server-line">
-                                    <PingReadout stats={stats} />
-                                    <span className="truncate text-[10px] text-cl-muted">CL-Central-01 · Central US</span>
-                                </div>
-                            )}
                             <ControlBar
-                                localParticipant={lp as never} isLocalDeafened={false}
+                                localParticipant={{ ...lp, isMicrophoneEnabled: q.get('muted') !== '1', isScreenShareEnabled: q.get('share') === '1' } as never} isLocalDeafened={q.get('deaf') === '1'}
+                                pingStats={stats}
                                 onToggleMic={noop} onToggleDeafen={noop} onToggleCamera={noop} onToggleScreenshare={noop}
                                 onOpenScreenSharePicker={noop} onAdjustScreenShareQuality={noop} onToggleScreenShareAudio={noop}
                                 currentShareResolution="1080p" currentShareFrameRate={30 as never} currentShareAudio={false}
-                                onLeave={noop} showFullscreenButton={kind === 'video'}
+                                onLeave={noop} showFullscreenButton={kind === 'video'} voice={voice} encryption={(q.get("e2ee") as never) ?? "encrypted"}
                             />
                         </div>
                     )}
@@ -840,7 +856,7 @@ function Scene() {
     // legacy hide flag from the removed switch: the list must show regardless
     if (q.get('state') === 'stalehidden') secureLocalStore.setItem(`cipherline_member_list_hidden_${ME}`, '1');
     if (q.get('state') === 'collapsed') secureLocalStore.setItem(memberGroupsCollapsedKey(ME, 's1'), JSON.stringify(['role:mods', 'offline']));
-    loadWebFonts();
+    // fonts: bundled (src/styles/brand-fonts.css), nothing to load
     // ?lang=de / en-XA (pseudo): the app language, loaded before the first render (src/i18n).
     if (q.get('lang')) await applyLanguage(q.get('lang')!);
     createRoot(document.getElementById('root')!).render(

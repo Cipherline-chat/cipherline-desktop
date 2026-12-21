@@ -15,10 +15,11 @@ import { describeFailure } from '../blueprint/blueprintFailure';
 import type { ClientSteps } from '../blueprint/blueprintApi';
 import type { ClientStepsOutcome } from '../blueprint/clientSteps';
 import { presetUnavailableReason, type PresetId, type PresetState } from '../rules/rulePresets';
-import { reviewModel } from '../blueprint/templateApplyModel';
+import { availableParts, reviewModel } from '../blueprint/templateApplyModel';
 import { compactStructure } from '../blueprint/changeTree';
 import { applyRulesPatch, buildBatch, dangerousPermissions, diffRules, isBatchGroup, type BatchGroup, type DraftItem, type LockdownPlan, type RulesDiff, type RulesPatch } from './batch';
 import { failure, isUuid, rec } from './execShared';
+import { assistOf, belowRecommended, withRecommended, type AssistGroup } from './recommended';
 import { bundleRefs, directItems, flattenRefMap, loadDirectState, prepareDirect, runDirect, type DirectFailure, type DirectIo, type DirectRow, type DirectState } from './directOps';
 import type { McpExecEnvelope } from './types';
 import * as i18n from '../../i18n';
@@ -127,7 +128,7 @@ async function blueprintPlan(d: McpBatchDeps, a: Record<string, unknown>): Promi
 
 // ------------------------------------------------------------------ the change set
 
-interface BatchArgs { change_set_id: string; server_id: string | null; new_server: boolean; items: DraftItem[]; seq?: number; plan_fingerprint?: string | null; idempotency_key?: string; leave_out: BatchGroup[]; choices: Record<string, Resolution> }
+interface BatchArgs { change_set_id: string; server_id: string | null; new_server: boolean; items: DraftItem[]; seq?: number; plan_fingerprint?: string | null; idempotency_key?: string; leave_out: BatchGroup[]; choices: Record<string, Resolution>; /** The security groups the person wants Cipherline's recommended settings for (recommended.ts). */ assist: AssistGroup[] }
 
 /** The person's answers to "Keep yours / Use the assistant's" (plan ref -> resolution). Anything malformed refuses the whole call. */
 export const MAX_CHOICES = 100;
@@ -156,8 +157,10 @@ const parseArgs = (a: Record<string, unknown>): BatchArgs | null => {
     const leave_out = [...new Set((a.leave_out ?? []) as BatchGroup[])];
     const choices = choicesOf(a.choices);
     if (!choices) return null;
+    const assist = assistOf(a.assist);
+    if (!assist) return null;
     return {
-        leave_out, choices,
+        leave_out, choices, assist,
         change_set_id: a.change_set_id, server_id: (a.server_id as string | null), new_server: a.new_server === true, items, seq: typeof a.seq === 'number' ? a.seq : 1,
         plan_fingerprint: typeof a.plan_fingerprint === 'string' ? a.plan_fingerprint : null, idempotency_key: typeof a.idempotency_key === 'string' ? a.idempotency_key : undefined,
     };
@@ -178,7 +181,11 @@ const splitComposite = (c: string | null): { api: string | null; rules: string |
     return { api: api === 'none' ? null : api, rules: rules === 'none' ? null : rules, direct: m ? m[1] : null };
 };
 
-interface Built { build: ReturnType<typeof buildBatch>; current: BlueprintV1 | null; /** Plain names of the sections taken out because this server cannot run them yet. */ droppedFeatures: string[] }
+interface Built {
+    build: ReturnType<typeof buildBatch>; current: BlueprintV1 | null; /** Plain names of the sections taken out because this server cannot run them yet. */ droppedFeatures: string[];
+    /** Where the AI's OWN version is less protective than Cipherline recommends (whatever the person chose), per group. */
+    below: Partial<Record<AssistGroup, string[]>>;
+}
 
 /** Which blueprint part a top-level section is applied under (a part with none of its sections left has nothing to apply). */
 const SECTION_PART: Record<string, BatchGroup> = { automations: 'automations', role_menus: 'automations', sticky_roles: 'automations', activity: 'automations', welcome: 'welcome', info_cards: 'welcome' };
@@ -219,9 +226,11 @@ export function withoutUnavailableSections(build: ReturnType<typeof buildBatch>,
 async function buildFor(api: BlueprintApi, a: BatchArgs): Promise<Built> {
     const current = a.new_server ? null : await api.exportDescribed(String(a.server_id));
     const raw = buildBatch({ items: a.items, current, template: (id) => templateById(id)?.blueprint ?? null });
-    if (!raw.bundle) return { build: raw, current, droppedFeatures: [] };
+    // A new server is a template as it is: Cipherline's own templates are not second-guessed.
+    if (a.new_server) return { build: raw, current, droppedFeatures: [], below: {} };
+    if (!raw.bundle) return { build: withRecommended(raw, a.assist), current, droppedFeatures: [], below: belowRecommended(raw) };
     const cut = withoutUnavailableSections(raw, await api.capabilities());
-    return { build: cut.build, current, droppedFeatures: cut.dropped };
+    return { build: withRecommended(cut.build, a.assist), current, droppedFeatures: cut.dropped, below: belowRecommended(cut.build) };
 }
 
 /** The red rows with their group, first occurrence wins, at most 30 (the same cap as before). `dangerous_groups` is parallel to `dangerous`. */
@@ -238,7 +247,7 @@ async function batchPlan(d: McpBatchDeps, raw: Record<string, unknown>): Promise
     if (!a) return { ok: false, status: 400 };
     const api = d.blueprint();
     if (!api) return { ok: false, status: 401 };
-    const { build, current, droppedFeatures } = await buildFor(api, a);
+    const { build, current, droppedFeatures, below } = await buildFor(api, a);
     const problems = [...build.problems];
     const dangerous = [...build.dangerous];
     const dangerousGroups: BatchGroup[] = [...build.dangerousGroups];
@@ -324,7 +333,9 @@ async function batchPlan(d: McpBatchDeps, raw: Record<string, unknown>): Promise
 
     const planChanges = plan ? plan.ops.filter((o) => o.op !== 'blocked' && o.op !== 'conflict').length : 0;
     const changes = planChanges + (summary ? 1 : 0) + (rulesDiff?.rows.length ?? 0) + (build.lockdown ? 1 : 0) + directRows.length;
-    if (!problems.length && changes === 0) problems.push(i18n.t('Everything in this change set is already how the server is set up, so there is nothing to apply.'));
+    if (!problems.length && changes === 0) problems.push(droppedFeatures.length
+        ? i18n.t('Nothing can be applied: {list} cannot run on this server yet, so they were left out, and nothing else in this change set is a change.', { list: droppedFeatures.join(', ') })
+        : i18n.t('Everything in this change set is already how the server is set up, so there is nothing to apply.'));
 
     const serverName = current?.server?.name ?? null;
     return ok({
@@ -335,6 +346,8 @@ async function batchPlan(d: McpBatchDeps, raw: Record<string, unknown>): Promise
         current_structure: compactStructure(current), desired_structure: compactStructure(build.bundle),
         lockdown: build.lockdown ? { action: build.lockdown.action, text: build.lockdown.action === 'start' ? i18n.t('Start a lockdown') : i18n.t('End the lockdown') } : null,
         ...dedupeDangerous(dangerous, dangerousGroups), changes,
+        // "Use Cipherline's recommended settings": what the AI set lower, per group, and which groups use the recommended settings in THIS plan.
+        below_recommended: below, assist: a.assist,
     });
 }
 
@@ -343,7 +356,7 @@ async function batchApply(d: McpBatchDeps, raw: Record<string, unknown>): Promis
     if (!a || !a.idempotency_key) return { ok: false, status: 400 };
     const api = d.blueprint();
     if (!api) return { ok: false, status: 401 };
-    const { build, current } = await buildFor(api, a);
+    const { build, current, droppedFeatures } = await buildFor(api, a);
     if (build.problems.length) return { ok: false, status: 400, code: 'BLUEPRINT_INVALID' };
     const fp = splitComposite(a.plan_fingerprint ?? null);
     const left = new Set<BatchGroup>(a.leave_out);
@@ -417,6 +430,13 @@ async function batchApply(d: McpBatchDeps, raw: Record<string, unknown>): Promis
             if (direct.failed.length) warnings.push(i18n.t('{failed} of {total} edits, deletes or member actions did not go through. What did go through is listed as done.', { failed: direct.failed.length, total: directItems(a.items).length }));
         }
     }
+    // Nothing the assistant asked for may vanish quietly: every requested section that was NOT sent, and every requested object that is not on the server
+    // afterwards, comes back to the assistant as a `failed` entry (and a warning on the review), so it never reads "done" for work that was not done.
+    if (build.bundle && !a.new_server) {
+        const skipped = await skippedByApply(api, serverId, build.bundle, parts, left, droppedFeatures, current, !!applied && !applied.replayed);
+        direct.failed.push(...skipped.failed);
+        warnings.push(...skipped.warnings);
+    }
     if (applied && !applied.replayed) { try { device = await d.clientSteps(serverId, applied.client_steps); } catch { device = null; } }
 
     let rulesStep: 'none' | 'done' | 'failed' = device ? (device.rules === 'none' ? 'none' : device.rules) : 'none';
@@ -435,13 +455,46 @@ async function batchApply(d: McpBatchDeps, raw: Record<string, unknown>): Promis
             if (lockdown === 'failed') warnings.push((lockdownPlan.action === 'start' ? i18n.t('The lockdown could not be started.') : i18n.t('The lockdown could not be ended.')));
         }
     }
-    return ok(outcomeOf(applied, device, { rules: rulesStep, lockdown }, serverId, warnings, direct));
+    return ok(outcomeOf(applied, device, { rules: rulesStep, lockdown, rulesChanged: rulesStep === 'done' && rulesPatch ? rulesPatch.set.length + rulesPatch.off.length + (rulesPatch.list ? 1 : 0) : 0 }, serverId, warnings, direct));
 }
 
-function outcomeOf(res: Pick<ApplyResult, 'title' | 'counts' | 'ref_map' | 'warnings'> | null, device: ClientStepsOutcome | null, extra: { rules: 'none' | 'done' | 'failed'; lockdown: 'none' | 'started' | 'ended' | 'failed' }, serverId: string, more: string[] = [], direct: { done: string[]; failed: DirectFailure[] } = { done: [], failed: [] }) {
+/**
+ * What was asked for but did not happen on an existing server. Three ways it used to vanish without a word: a section this server cannot run yet is taken
+ * out before planning; a section whose part is not in `parts` is never sent; and a part that was sent but created nothing. The first two are known without
+ * asking the server; the third is checked by exporting the server again and looking for each automation by name and for the welcome channel.
+ * "Leave this out" is the person's own choice, so it is not reported.
+ */
+async function skippedByApply(api: BlueprintApi, serverId: string, bundle: BlueprintV1, sent: readonly string[], left: ReadonlySet<BatchGroup>, dropped: readonly string[], before: BlueprintV1 | null, verify: boolean): Promise<{ failed: DirectFailure[]; warnings: string[] }> {
+    const failed: DirectFailure[] = [];
+    const warnings: string[] = [];
+    const miss = (key: string, code: string, message: string) => { failed.push({ key, code, message }); warnings.push(message); };
+    for (const name of dropped) miss(`section:${name}`, 'FEATURE_NOT_AVAILABLE', i18n.t('Not applied: {name} cannot run on this server yet, so they were left out.', { name }));
+    for (const part of availableParts(bundle)) {
+        if (sent.includes(part) || left.has(part as BatchGroup)) continue;
+        miss(`part:${part}`, 'PART_NOT_APPLIED', i18n.t('Not applied: the “{part}” part of this change set was not sent to the server. Ask the assistant to send it again without a parts list.', { part }));
+    }
+    if (!verify) return { failed, warnings };
+    let after: BlueprintV1 | null = null;
+    try { after = await api.exportDescribed(serverId); } catch { warnings.push(i18n.t('Cipherline could not read the server back to check that everything was added.')); }
+    if (!after) return { failed, warnings };
+    const nameOf = (doc: unknown): string => String(rec(doc).name ?? '').trim().toLowerCase();
+    if (sent.includes('automations')) {
+        const have = new Set((after.automations ?? []).map((x) => nameOf(x.doc)));
+        for (const x of bundle.automations ?? []) if (!have.has(nameOf(x.doc))) miss(`automation:${x.ref}`, 'NOT_APPLIED', i18n.t('Not added: the automation {name} is not on the server after the apply.', { name: `“${String(rec(x.doc).name ?? x.ref)}”` }));
+    }
+    if (sent.includes('welcome') && bundle.welcome) {
+        const w = after.welcome, wanted = bundle.welcome;
+        const had = before?.welcome;
+        const asked = wanted.channel !== undefined || (wanted.starting_roles ?? []).length > 0 || wanted.after !== undefined;
+        if (asked && !w?.channel && !(w?.starting_roles ?? []).length && !had?.channel) miss('welcome', 'NOT_APPLIED', i18n.t('Not set: the welcome is not on the server after the apply.'));
+    }
+    return { failed, warnings };
+}
+
+function outcomeOf(res: Pick<ApplyResult, 'title' | 'counts' | 'ref_map' | 'warnings'> | null, device: ClientStepsOutcome | null, extra: { rules: 'none' | 'done' | 'failed'; lockdown: 'none' | 'started' | 'ended' | 'failed'; rulesChanged?: number }, serverId: string, more: string[] = [], direct: { done: string[]; failed: DirectFailure[] } = { done: [], failed: [] }) {
     return {
         title: res?.title ?? null, counts: res?.counts ?? {}, ref_map: res?.ref_map ?? {}, warnings: [...(res?.warnings ?? []), ...more, ...(device?.pending ? ['Some filters or cards are still to be finished on this device (Server settings, Overview, Finish setting up).'] : [])],
-        steps: { rules: extra.rules, cards_done: device?.cards.filter((c) => c.state === 'done').length ?? 0, cards_failed: device?.cards.filter((c) => c.state === 'failed').length ?? 0, lockdown: extra.lockdown },
+        steps: { rules: extra.rules, rules_changed: extra.rulesChanged ?? 0, cards_done: device?.cards.filter((c) => c.state === 'done').length ?? 0, cards_failed: device?.cards.filter((c) => c.state === 'failed').length ?? 0, lockdown: extra.lockdown },
         server_id: serverId,
         // Edits, deletes and member actions (docs/plans/cloud-mcp.md section 5): the keys that went through, and per-op failures. Partial results are reported as they are.
         done: direct.done, failed: direct.failed,

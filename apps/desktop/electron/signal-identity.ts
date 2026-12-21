@@ -1012,6 +1012,28 @@ export function getLocalIdentityPub(): string | null {
 }
 
 /**
+ * Sign raw bytes (a SHA-256 digest) with the device identity key. Used by the apps host
+ * (electron/miniapps/crypto.ts, contract §7.3) to sign sealed app records. Null when no identity exists.
+ */
+export function signIdentityDigest(digest: Buffer): Buffer | null {
+    const privHex = secureStore.get('identity_priv');
+    const pubB64 = secureStore.get('identity_pub');
+    if (!privHex || !pubB64) return null;
+    return signWithEd25519(privHex, pubB64, digest);
+}
+
+/**
+ * Every signed prekey private this device still holds (raw 32 bytes). Used by the apps inbox
+ * (electron/miniapps/inbox.ts, contract §16.4) to open a form key another reader wrapped to one of them.
+ */
+export function retainedSignedPrekeyPrivs(): Buffer[] {
+    return secureStore.keysWithPrefix('signed_prekey_priv_').flatMap((k) => {
+        const hex = secureStore.get(k);
+        return hex && /^[0-9a-f]{64}$/i.test(hex) ? [Buffer.from(hex, 'hex')] : [];
+    });
+}
+
+/**
  * Sign an arbitrary message with the device's Ed25519 identity private key,
  * returning a base64 signature (or null if the identity isn't generated yet).
  * Used for device-registration proof-of-possession.

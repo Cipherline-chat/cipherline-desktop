@@ -59,6 +59,7 @@ export const StepBlock: React.FC<{
             {cur && cur.fields.length > 0 && (
                 <div className="mab-fields">
                     {cur.fields.map(f => {
+                        if (f.when && !f.when(step)) return null;
                         if (f.key === 'tz' && cur.id === 'schedule') return null;
                         // An option that cannot be used with this trigger is not drawn as a broken-looking field; it is listed once, quietly, below.
                         if (f.blocked && f.kind !== 'toggle') return null;

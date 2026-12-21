@@ -15,7 +15,7 @@ import {
     type AutomationDocV2, type AutomationStep, type AutomationTrigger, type ConditionNode, type ServerTriggerKind,
 } from '@cipherline/shared';
 import { cronPhrase, hm, partsFromCron, WEEKDAYS, type CronParts } from './cronWords';
-import { actionWords, capFirst, codeWords, roleIsDangerous, runActionWord, triggerSummary, actionSummary, type Names, type RoleLite, type SimulateEstimate, type SimulateResult, type TryPlan, simulateWords } from './automationsModel';
+import { actionWords, appTriggerWords, capFirst, codeWords, roleIsDangerous, runActionWord, triggerSummary, actionSummary, type Names, type RoleLite, type SimulateEstimate, type SimulateResult, type TryPlan, simulateWords } from './automationsModel';
 import {
     LIMIT_WORDS, canAddCondition, canWrapInIf, distinctKinds, getAt, groupKids, liveInfo, liveMap, nodeKindOf, triggerKindBlocked, v1PathToV2,
     type KindSet, type LiveInfo,
@@ -35,7 +35,9 @@ import * as i18n from '../../../i18n';
  */
 export type FieldKind = 'role' | 'channel' | 'channels' | 'number' | 'duration' | 'text' | 'choice' | 'toggle' | 'cron' | 'wording' | 'scheduled' | 'zone' | 'slug'
     /** v2 conditions: a clock time ("HH:MM"), days of the week (0 = Sunday), and which of this automation's triggers (from `choices`). */
-    | 'time' | 'days' | 'kinds';
+    | 'time' | 'days' | 'kinds'
+    /** send_email: the admins' note, and who on the team gets it (the person themselves in `members`, outside `addresses`). */
+    | 'email_note' | 'email_team';
 export interface FieldSpec {
     key: string; label: string; kind: FieldKind; required: boolean; hint: string; min?: number; max?: number;
     choices?: Array<{ value: string; label: string }>;
@@ -49,6 +51,8 @@ export interface FieldSpec {
     unit?: string;
     /** Channels: only voice rooms (a voice or call trigger, "in these channels"); every channel when left out. */
     channelKind?: 'voice';
+    /** Draw the field only when this holds for the step. */
+    when?: (step: object) => boolean;
 }
 export interface BuilderOption {
     id: string; label: string; hint: string; fields: FieldSpec[]; available: boolean; blockedReason: string; careful: boolean;
@@ -165,6 +169,20 @@ export function actionOptionsAt(info: LiveInfo): BuilderOption[] {
         opt('unlock_channel', i18n.t('Reopen a channel'), '', [f('channel_id', 'The channel', 'channel', true), delay()]),
         opt('slowmode', 'Set slowmode', '0 turns it off.', [f('channel_id', 'The channel', 'channel', true), f('seconds', i18n.t('Each member waits'), 'number', true, '0 to 21,600 seconds (6 hours) between messages.', { min: 0, max: 21_600, unit: 'seconds' }), delay()]),
     ];
+    // Email is only for things that happen in an app (the person's choice to get it is per app), so it is not listed otherwise.
+    if (info.someApp) {
+        const email = opt('send_email', i18n.t('Send an email'), i18n.t('From Cipherline\'s mail service, with your short note. Never what anyone wrote or answered.'), [
+            f('to', i18n.t('To'), 'choice', true, '', { choices: [{ value: 'subject', label: i18n.t('The person') }, { value: 'team', label: i18n.t('Your team') }] }),
+            f('body', i18n.t('Your note'), 'email_note', true),
+            f('team', i18n.t('Who on your team'), 'email_team', true, '', { when: step => valueOf(step, 'to') === 'team' }),
+            delay(),
+        ]);
+        email.note = step => (valueOf(step, 'to') === 'team'
+            ? i18n.t('Managers who add themselves, and outside addresses that pressed Confirm.')
+            : i18n.t('Only reaches people who ticked “Email me” in this app and have a confirmed address.'));
+        markFor(email, info.someApp, info.allApp, codeWords('EMAIL_APP_ONLY') ?? '');
+        v.push(email);
+    }
     for (const o of v) {
         o.careful = ['timeout', 'kick', 'ban'].includes(o.id);
         if (MEMBER_ACTIONS.includes(o.id)) markFor(o, info.someMember, info.allMember, codeWords('NO_MEMBER') ?? i18n.tDynamic(NO_MEMBER_NOTE));
@@ -185,6 +203,8 @@ export const CATEGORY_OPTIONS: Array<{ value: AutomationCategory; label: string 
     { value: 'schedule', get label() { return i18n.t('Schedule'); } }, { value: 'notify', get label() { return i18n.t('Notify'); } },
 ];
 export const categoryFor = (kind: string): AutomationCategory => (
+    kind === 'app_submission' ? 'notify' : kind === 'app_submission_approved' || kind === 'app_verification_passed' ? 'roles'
+        : kind === 'app_submission_rejected' || kind === 'app_verification_failed' ? 'protect' :
     kind === 'schedule' ? 'schedule' : kind === 'activity_threshold' ? 'activity' : kind === 'role_added' || kind === 'role_removed' || kind === 'voice_joined' || kind === 'call_started' ? 'roles'
         : kind === 'warn_count_reached' ? 'protect' : kind === 'report_filed' ? 'notify' : 'welcome');
 
@@ -219,6 +239,7 @@ export function newAction(type: string): AutomationAction {
         case 'unlock_channel': return { type, channel_id: '' };
         case 'add_role': case 'remove_role': return { type, role_id: '' } as AutomationAction;
         case 'post_scheduled_message': return { type, scheduled_message_id: '' };
+        case 'send_email': return { type, to: 'subject', body: '' };
         case 'alert_mods': case 'kick': case 'ban': return { type } as AutomationAction;
         default: return { type: 'alert_mods' };
     }
@@ -248,6 +269,10 @@ const KEEP_EMPTY: readonly string[] = ['channel_ids', 'days', 'kinds'];
 export function setField<T extends object>(step: T, key: string, value: string | number | boolean | string[] | number[] | undefined): T {
     const next = { ...step } as Record<string, unknown>;
     if (value === undefined || value === '' || value === false || (Array.isArray(value) && value.length === 0 && !KEEP_EMPTY.includes(key))) delete next[key]; else next[key] = value;
+    // An email to the person has no team list; the API refuses one.
+    if (key === 'to' && value === 'subject') { delete next.members; delete next.addresses; }
+    // The note stays while it is being typed, even when emptied, so the step keeps saying one is needed.
+    if (key === 'body' && value === '') next.body = '';
     return next as T;
 }
 export const valueOf = (step: object, key: string): unknown => (step as Record<string, unknown>)[key];
@@ -359,6 +384,7 @@ export function triggerPhrase(t: AutomationTrigger, n: Names): string {
         case 'schedule': return cronPhrase(t.cron ?? '', t.tz ?? 'UTC');
         case 'report_filed': return t.category ? `a report about ${t.category} is filed` : 'a report is filed';
         case 'activity_threshold': return `someone reaches ${metricPhrase(t.metric ?? 'messages', t.at ?? 100)}`;
+        case 'app_submission': case 'app_submission_approved': case 'app_submission_rejected': case 'app_verification_passed': case 'app_verification_failed': return appTriggerWords(t, n);
         default: return i18n.t('something happens');
     }
 }
@@ -366,6 +392,8 @@ const KIND_WORD: Record<string, string> = {
     get member_joined() { return i18n.t('someone joins'); }, get member_verified() { return i18n.t('someone passes the join checks'); }, get rules_accepted() { return i18n.t('someone accepts the rules'); }, get role_added() { return i18n.t('someone gets a role'); },
     get role_removed() { return i18n.t('someone loses a role'); }, get warn_count_reached() { return i18n.t('someone reaches a number of warnings'); }, get voice_joined() { return i18n.t('someone joins voice'); }, get call_started() { return i18n.t('a call starts'); },
     get schedule() { return i18n.t('the schedule'); }, get report_filed() { return i18n.t('a report is filed'); }, get activity_threshold() { return i18n.t('someone reaches an activity level'); },
+    get app_submission() { return i18n.t('a form is sent'); }, get app_submission_approved() { return i18n.t('a form is approved'); }, get app_submission_rejected() { return i18n.t('a form is rejected'); },
+    get app_verification_passed() { return i18n.t('someone passes an app\'s check'); }, get app_verification_failed() { return i18n.t('someone fails an app\'s check'); },
 };
 /** One of this automation's trigger kinds in words: its own trigger's phrase when only one trigger has that kind ("someone gets Member"), else the kind's. */
 export function kindPhrase(doc: AnyAutomationDoc, kind: string, n: Names): string {
@@ -425,7 +453,7 @@ export function nodePhrase(node: ConditionNode, n: Names, kind: (k: string) => s
     return i18n.t('a condition holds');
 }
 /** Said where a step needs a member the trigger does not have: no "them" with nobody for it to mean. */
-const MEMBER_ACTION_TYPES: ReadonlySet<string> = new Set(['add_role', 'remove_role', 'send_notice', 'timeout', 'kick', 'ban']);
+const MEMBER_ACTION_TYPES: ReadonlySet<string> = new Set(['add_role', 'remove_role', 'send_notice', 'timeout', 'kick', 'ban', 'send_email']);
 const NEEDS_MEMBER = i18n.msg(' (this needs a member, which this trigger does not have)');
 /** `memberless`: no trigger of the automation is about one member. Then a member action is worded without "them". */
 export function actionPhrase(a: AutomationAction, n: Names, memberless = false): string {
@@ -445,6 +473,7 @@ export function actionPhrase(a: AutomationAction, n: Names, memberless = false):
         case 'remove_role': core = `take ${nm(a.role_id, n.role, 'a role')} from them`; break;
         case 'send_notice': core = a.to_role_id ? `send a notice to everyone with ${n.role(a.to_role_id)}` : 'send them a notice'; break;
         case 'post_scheduled_message': core = 'post a scheduled message'; break;
+        case 'send_email': core = a.to === 'team' ? i18n.t('email your team') : i18n.t('email them'); break;
         case 'timeout': core = `time them out for ${durationLabel(a.seconds ?? 0)}`; break;
         case 'kick': core = 'remove them from the server (they can rejoin with an invite)'; break;
         case 'ban': core = a.duration_s ? `ban them for ${durationLabel(a.duration_s)}` : 'ban them'; break;
@@ -603,7 +632,7 @@ export function guidanceFor(doc: AutomationDocV2, p: Problem, n: Names, live: Re
 const LIVE_CODES: ReadonlySet<string> = new Set([
     'NO_MEMBER', 'CHANNEL_COND', 'VOICE_LINKED_TRIGGER', 'VOICE_LINKED_EXPIRY', 'VOICE_LINKED_DELAY', 'SELF_LOOP', 'ADD_AND_REMOVE_SAME_ROLE', 'ONE_SCHEDULE',
     'DUPLICATE_TRIGGER', 'UNREACHABLE', 'TRIGGER_IS_NOT_A_TRIGGER', 'GROUP_DEPTH', 'BRANCH_DEPTH', 'IFS', 'CONDITIONS', 'CATEGORY_MISMATCH', 'TIME_EMPTY',
-    'ROLE_DANGEROUS', 'ROLE_IS_EVERYONE', 'CONTENT_TRIGGER_NOT_SERVER_SIDE',
+    'ROLE_DANGEROUS', 'ROLE_IS_EVERYONE', 'CONTENT_TRIGGER_NOT_SERVER_SIDE', 'EMAIL_APP_ONLY',
 ]);
 export const isLiveCode = (code: string): boolean => LIVE_CODES.has(code);
 

@@ -161,6 +161,19 @@ export function isStaleEpochError(err: unknown): boolean {
     return r?.status === 409 && r.data?.code === 'STALE_EPOCH';
 }
 
+/**
+ * The API refused a channel write under an epoch it never registered (409 EPOCH_NOT_REGISTERED,
+ * apps/api servers/unregistered-epoch.ts): this device holds a key it minted and kept without the
+ * server accepting it. Returns the channel's newest REGISTERED epoch (null when the body omits it),
+ * or undefined when this is some other error. The caller drops its own epoch above that and resends.
+ */
+export function unregisteredEpochRefusal(err: unknown): { latestEpoch: number | null } | undefined {
+    const r = (err as { response?: { status?: number; data?: { code?: unknown; latest_epoch?: unknown } } })?.response;
+    if (r?.status !== 409 || r.data?.code !== 'EPOCH_NOT_REGISTERED') return undefined;
+    const n = Number(r.data.latest_epoch);
+    return { latestEpoch: r.data.latest_epoch !== null && r.data.latest_epoch !== undefined && Number.isInteger(n) && n >= 0 ? n : null };
+}
+
 export function sendFailureReason(err: unknown): string {
     // A refused cross-channel reply says what happened to its original (utils/crossChannelReply.ts).
     const crossReply = crossReplySendError(err);
@@ -169,6 +182,7 @@ export function sendFailureReason(err: unknown): string {
     const msg = err instanceof Error ? err.message : String(err ?? '');
     if (/No channel key|Channel key for epoch/.test(msg)) return t('This channel\'s key hasn\'t arrived yet');
     if (isStaleEpochError(err)) return t('This channel\'s newest key hasn\'t arrived yet');
+    if (unregisteredEpochRefusal(err)) return t('This channel\'s key is being refreshed. Send again');
     if (isBacklogFullError(err)) return tDynamic(BACKLOG_FULL_REASON);
     if (isSlowmodeError(err)) {
         const ms = slowmodeRetryMs(err);

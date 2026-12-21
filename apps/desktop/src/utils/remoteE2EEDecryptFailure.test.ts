@@ -61,7 +61,8 @@ describe('labelled GCM but failing to decrypt -> unencrypted', () => {
 
         failN(room, liar, DECRYPT_FAIL_THRESHOLD);
 
-        expect(seen[seen.length - 1]).toEqual({ unencryptedIdentities: ['liar'], anyUnencrypted: true });
+        // Decrypt failure is NOT plaintext: it is named "undecryptable", never "unencrypted" (owner 2026-12-12).
+        expect(seen[seen.length - 1]).toEqual({ unencryptedIdentities: [], anyUnencrypted: false, undecryptableIdentities: ['liar'], anyUndecryptable: true });
         expect(decryptFailingIdentities(room).has('liar')).toBe(true);
     });
 
@@ -71,7 +72,7 @@ describe('labelled GCM but failing to decrypt -> unencrypted', () => {
         const seen: RemoteEncryptionSnapshot[] = [];
         watchRemoteE2EE(room, s => seen.push(s));
         failN(room, liar, DECRYPT_FAIL_THRESHOLD, 'MissingKey');
-        expect(seen[seen.length - 1].unencryptedIdentities).toEqual(['liar']);
+        expect(seen[seen.length - 1].undecryptableIdentities).toEqual(['liar']);
     });
 });
 
@@ -103,9 +104,9 @@ describe('normal call and key rotation do not false-alarm', () => {
         const seen: RemoteEncryptionSnapshot[] = [];
         watchRemoteE2EE(room, s => seen.push(s));
         failN(room, a, DECRYPT_FAIL_THRESHOLD);
-        expect(seen[seen.length - 1].anyUnencrypted).toBe(true);
+        expect(seen[seen.length - 1].anyUndecryptable).toBe(true);
         room.setKey();
-        expect(seen[seen.length - 1].anyUnencrypted).toBe(false);
+        expect(seen[seen.length - 1].anyUndecryptable).toBe(false);
     });
 
     it('evidence ages out when the errors stop', () => {
@@ -114,9 +115,9 @@ describe('normal call and key rotation do not false-alarm', () => {
         const seen: RemoteEncryptionSnapshot[] = [];
         watchRemoteE2EE(room, s => seen.push(s));
         failN(room, a, DECRYPT_FAIL_THRESHOLD);
-        expect(seen[seen.length - 1].anyUnencrypted).toBe(true);
+        expect(seen[seen.length - 1].anyUndecryptable).toBe(true);
         vi.advanceTimersByTime(DECRYPT_FAIL_CLEAR_MS + 100);
-        expect(seen[seen.length - 1].anyUnencrypted).toBe(false);
+        expect(seen[seen.length - 1].anyUndecryptable).toBe(false);
     });
 
     it('ignores non-key errors, unattributed errors, and our own', () => {
@@ -159,7 +160,7 @@ describe('plaintext share-audio helper: named and not played', () => {
         const seen: RemoteEncryptionSnapshot[] = [];
         watchRemoteE2EE(room, s => seen.push(s));
         failN(room, helper, DECRYPT_FAIL_THRESHOLD);
-        expect(unencryptedDisplayNames(seen[seen.length - 1].unencryptedIdentities, [owner])).toEqual(["Sam's shared audio"]);
+        expect(unencryptedDisplayNames(seen[seen.length - 1].undecryptableIdentities, [owner])).toEqual(["Sam's shared audio"]);
     });
 
     it('names a real participant by display name and drops an identity that has left', () => {
@@ -220,5 +221,22 @@ describe('wiring (source pins)', () => {
     });
     it('the sidebar names helpers via unencryptedDisplayNames', () => {
         expect(src('../components/SidebarConference.tsx')).toContain('unencryptedDisplayNames(unencryptedIdentities ?? [], participants)');
+    });
+});
+
+describe('never accept unencrypted media (owner 2026-12-12)', () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const e2eeRoom: any = { options: { encryption: {} } };
+    it('mic/camera not labelled GCM is not playable in an E2EE room; GCM and keyless rooms are unaffected', async () => {
+        const { isRemoteMediaLabelledEncrypted } = await import('./remoteTrackTrust');
+        expect(isRemoteMediaLabelledEncrypted(e2eeRoom, { trackInfo: { encryption: GCM } })).toBe(true);
+        expect(isRemoteMediaLabelledEncrypted(e2eeRoom, { trackInfo: { encryption: NONE } })).toBe(false);
+        expect(isRemoteMediaLabelledEncrypted(e2eeRoom, { trackInfo: {} })).toBe(false);
+        expect(isRemoteMediaLabelledEncrypted({}, { trackInfo: { encryption: NONE } })).toBe(true);
+    });
+    it('the mic and camera playback paths call the gate', () => {
+        const src = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8');
+        expect(src('../hooks/useParticipantAudio.ts')).toContain('isRemoteMediaLabelledEncrypted(micRoom, micPub)');
+        expect(src('../components/call/VideoTile.tsx')).toContain('isRemoteMediaLabelledEncrypted(trustRoom');
     });
 });

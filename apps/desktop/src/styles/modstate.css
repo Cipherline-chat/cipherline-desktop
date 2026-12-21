@@ -65,7 +65,7 @@
 .ms-send-ring b { font-size: 10.5px; font-variant-numeric: tabular-nums; color: var(--cl-glow-text); position: relative; }
 
 /* Notice: a private card in the timeline. */
-.ms-note { max-width: 640px; margin: 6px 0; border-radius: 14px; background: var(--cl-deep); border: 1.5px solid var(--t-line); padding: 12px 14px; display: grid; gap: 8px; }
+.ms-note { margin: 6px 0; border-radius: 14px; background: var(--cl-deep); border: 1.5px solid var(--t-line); padding: 12px 14px; display: grid; gap: 8px; }
 .ms-note__h { display: flex; align-items: center; gap: 10px; }
 .ms-note__h b { font-size: 14px; font-weight: 800; color: var(--cl-text); }
 .ms-note__only { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--cl-faint); font-weight: 700; white-space: nowrap; }

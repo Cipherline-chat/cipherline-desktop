@@ -41,6 +41,9 @@ describe('cards render in the message row only', () => {
             .sort();
         expect(users).toEqual([
             'components/ChatPane.tsx',
+            // Bot posts (bot platform T8): a bot's card_style, re-validated by the reader and allowed by main's reconcile,
+            // drawn inside MessageCard's contained box BELOW the bot's own name / tag / time chrome. The bot message row only.
+            'components/apps/AppMessageRow.tsx',
             'components/composer/FormatToolbar.tsx',
             'components/messageCard/CardStyleEditor.tsx',
             // Info cards (claude/mod-ux-once-over, owner 2026-11-28 "custom look for ... the rules"): InfoCard.style, re-validated by

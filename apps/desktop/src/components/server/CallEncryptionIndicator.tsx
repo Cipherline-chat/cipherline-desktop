@@ -20,6 +20,10 @@ import { t } from '../../i18n';
  *                 something a user can act on. Outranks 'degraded' where both
  *                 could apply — see SidebarConference.
  *
+ *   'undecryptable' — a remote person's media is labelled encrypted but fails to
+ *                 decrypt here (not plaintext; see utils/remoteE2EEWatch.ts).
+ *                 Amber, "Can't read X yet", never says "not encrypted".
+ *
  *   'loading'   — a server Calls-channel call is waiting on its room key.
  *                 CallPane is NOT mounted yet (see the mount gate in
  *                 Dashboard.tsx), so this is rendered standalone in the call
@@ -72,7 +76,7 @@ import { t } from '../../i18n';
  * with no edits under components/cl (which would drag in the website build).
  */
 
-export type CallEncryptionIndicatorMode = 'loading' | 'stalled' | 'connected' | 'degraded' | 'mixed' | 'unverified_device';
+export type CallEncryptionIndicatorMode = 'loading' | 'stalled' | 'connected' | 'degraded' | 'mixed' | 'undecryptable' | 'unverified_device';
 
 interface CallEncryptionIndicatorProps {
     mode: CallEncryptionIndicatorMode;
@@ -149,10 +153,36 @@ export const CallEncryptionIndicator = ({ mode, channelName, onLeave, unencrypte
                 style={{ color: 'rgb(252,165,165)', background: 'rgba(248,113,113,.10)' }}
                 role="status"
                 aria-live="polite"
-                title={t('{who} not end-to-end encrypted: an older version of Cipherline that cannot encrypt call media, or media this device cannot decrypt. Anything unencrypted reaches our server in the clear; yours stays encrypted.', { who })}
+                title={t('{who} not end-to-end encrypted: an older or modified version of Cipherline that cannot encrypt call media. This device does not play or show their audio or video. Yours stays encrypted.', { who })}
             >
                 <ShieldAlert className="w-3 h-3 shrink-0 mt-[1px]" />
                 <span className="min-w-0">{t('{who} not encrypted', { who })}</span>
+            </div>
+        );
+    }
+
+    if (mode === 'undecryptable') {
+        // Amber, and NEVER the words "not encrypted": the SFU labels this person's
+        // media GCM, our device just cannot read it right now (key change or
+        // reconnect in flight, or a different key). Their audio/video is dropped
+        // by the E2EE worker, so nothing is shown or played in the clear.
+        const names = unencryptedNames?.filter(Boolean) ?? [];
+        const who = names.length === 0
+            ? 'someone'
+            : names.length === 1
+                ? names[0]
+                : `${names.slice(0, 2).join(', ')}${names.length > 2 ? ` and ${names.length - 2} other${names.length - 2 === 1 ? '' : 's'}` : ''}`;
+        return (
+            <div
+                className="mx-auto mb-1 w-fit max-w-full flex items-start gap-1.5 px-2 py-1 rounded-md text-[10.5px] font-semibold"
+                style={{ color: 'rgb(252,211,77)', background: 'rgba(255,201,77,.10)' }}
+                role="status"
+                aria-live="polite"
+                data-call-undecryptable
+                title={t('This device cannot read {who} right now. Their media is encrypted; it is dropped, not played. It usually clears after a key change or reconnect. If it stays, leave and rejoin the call.', { who })}
+            >
+                <ShieldAlert className="w-3 h-3 shrink-0 mt-[1px]" />
+                <span className="min-w-0">{t('Can\'t read {who} yet', { who })}</span>
             </div>
         );
     }

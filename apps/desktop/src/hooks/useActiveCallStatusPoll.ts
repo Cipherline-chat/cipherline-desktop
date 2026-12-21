@@ -5,6 +5,8 @@ import { API_BASE } from '../constants';
 import { activeCallIds, type CallStates, type CallStatusEntry } from '../utils/callStatus';
 
 export const CALL_STATUS_POLL_MS = 3000;
+/** Look-again delay while no call is tracked. */
+export const CALL_STATUS_IDLE_MS = 15_000;
 
 /**
  * While any known call is marked active, ask the server about it every 3 s so
@@ -25,10 +27,11 @@ export function useActiveCallStatusPoll(
     useEffect(() => {
         if (!token) return;
         let stopped = false;
-        const poll = async () => {
-            if (document.hidden) return;
+        let timer: ReturnType<typeof setTimeout> | null = null;
+        const poll = async (): Promise<boolean> => {
+            if (document.hidden) return false;
             const ids = activeCallIds(statesRef.current);
-            if (ids.length === 0) return;
+            if (ids.length === 0) return false;
             try {
                 const res = await axios.post(
                     `${API_BASE}/calls/bulk_status`,
@@ -37,13 +40,21 @@ export function useActiveCallStatusPoll(
                 );
                 if (!stopped) onStatusesRef.current(res.data);
             } catch { /* the next tick asks again */ }
+            return true;
         };
+        // Fast cadence only while a call is being tracked; otherwise a slow look (no network, no work) so an idle
+        // window does not wake every 3 s.
+        const loop = () => {
+            timer = setTimeout(() => {
+                void poll().then(() => { if (!stopped) loop(); });
+            }, activeCallIds(statesRef.current).length > 0 ? CALL_STATUS_POLL_MS : CALL_STATUS_IDLE_MS);
+        };
+        loop();
         const onVisibility = () => { if (!document.hidden) void poll(); };
-        const id = setInterval(() => { void poll(); }, CALL_STATUS_POLL_MS);
         document.addEventListener('visibilitychange', onVisibility);
         return () => {
             stopped = true;
-            clearInterval(id);
+            if (timer) clearTimeout(timer);
             document.removeEventListener('visibilitychange', onVisibility);
         };
     }, [token, statesRef]);

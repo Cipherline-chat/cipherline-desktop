@@ -3,7 +3,7 @@
  *
  * Same status, words and buttons as the server banner (ServerStorageBanner),
  * laid out for the settings page: the countdown is the headline, the usage is
- * shown against the 25 MB the server would be trimmed to, and "Manage storage"
+ * shown against the 100 MB the server would be trimmed to, and "Manage storage"
  * is replaced by where space is actually freed (Emojis tab / unsaving messages)
  * since this IS the storage page. Renders nothing when the API says `ok`.
  */

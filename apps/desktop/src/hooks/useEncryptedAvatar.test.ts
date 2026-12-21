@@ -15,11 +15,19 @@ vi.mock('../utils/avatarKeyStore', () => ({
 
 const blobStore = new Map<string, Blob>();
 const putKinds = new Map<string, string | undefined>();
-vi.mock('../utils/attachmentCache', () => ({
+vi.mock('../utils/attachmentCache', () => {
+    const m: any = ({
     getAvatarBlob: async (id: string) => blobStore.get(id) ?? null,
     putAvatarBlob: async (id: string, b: Blob, opts?: { kind?: string }) => { blobStore.set(id, b); putKinds.set(id, opts?.kind); },
     deleteAvatarBlob: async (id: string) => { blobStore.delete(id); },
-}));
+});
+    // Batched display reads (2026-12-19) on top of this double's own getAvatarBlob: an entry from before display
+    // copies, so the loader shrinks it like it always did.
+    m.readAvatarsForDisplay = async (ids: string[]) => { const out = new Map(); for (const id of ids) { const b = await m.getAvatarBlob(id); if (b) out.set(id, { blob: b, display: false }); } return out; };
+    m.putAvatarDisplay = async () => {};
+    m.listCachedAvatarIds = async () => [];
+    return m;
+});
 
 const decryptBlob = vi.fn();
 vi.mock('../utils/crypto', () => ({

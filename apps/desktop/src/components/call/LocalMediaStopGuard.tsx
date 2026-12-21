@@ -32,7 +32,7 @@ import { logCallEvent } from '../../utils/callEventLog';
 import { cameraStopCue } from '../../utils/callTrackCues';
 import { isCameraRepublishing } from '../../utils/cameraPublish';
 import {
-    classifyCameraStop, classifyShareEnd, cameraStopNotice, userCameraActionRecent, deliberateShareChangeRecent,
+    classifyCameraStop, classifyShareEnd, cameraStopNotice, userCameraActionRecent, deliberateShareChangeRecent, tryAutoRestartShare,
     UNPUBLISH_SETTLE_MS,
 } from '../../utils/mediaSelfStop';
 import * as i18n from '../../i18n';
@@ -137,7 +137,11 @@ export const LocalMediaStopGuard: React.FC = () => {
                         roomConnected: connected(), deliberate: deliberateShareChangeRecent(now()),
                         replacementPresent: !!lp.getTrackPublication(Track.Source.ScreenShare), sinceEndedMs: sinceEnded('share'),
                     });
-                    if (reason) logCallEvent('share_end', { reason, ended_ms: sinceEnded('share') ?? -1, camera: !!lp.getTrackPublication(Track.Source.Camera) });
+                    if (reason) {
+                        const restarted = tryAutoRestartShare(reason);
+                        logCallEvent('share_end', { reason, ended_ms: sinceEnded('share') ?? -1, camera: !!lp.getTrackPublication(Track.Source.Camera), restarted });
+                        if (restarted) toastRef.current.push({ kind: 'info', title: i18n.t('Screen share'), message: i18n.t('Your screen share stopped on its own, so it was started again.'), durationMs: 6000 });
+                    }
                 }
             }, UNPUBLISH_SETTLE_MS);
             timers.add(timer);

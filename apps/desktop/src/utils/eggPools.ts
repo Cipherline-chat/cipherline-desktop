@@ -295,13 +295,6 @@ export const KEYS_OBS_FRIDAY = [
     'weekend incoming.',
 ] as const;
 
-/** December — the marine snow window. */
-export const KEYS_OBS_SNOW = [
-    'marine snow. it’s detritus, but festive detritus.',
-    'snowing down here too. don’t think about it too hard.',
-    'the snow sinks 4,000 meters to get to you. commitment.',
-] as const;
-
 /** The sleepy protest (poke 6) — replaces a generic quip. */
 export const KEYS_SLEEPY_POOL = [
     'six pokes past polite. napping now.',
@@ -480,7 +473,6 @@ export const ALL_POOLS: Record<string, readonly string[]> = {
     KEYS_OBS_UNREADS,
     KEYS_OBS_QUIET,
     KEYS_OBS_FRIDAY,
-    KEYS_OBS_SNOW,
     KEYS_SLEEPY_POOL,
     GROUP_OF_TWO_TITLES,
     GROUP_OF_TWO_BODIES,

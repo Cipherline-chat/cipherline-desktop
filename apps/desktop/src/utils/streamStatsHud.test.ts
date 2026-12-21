@@ -268,6 +268,15 @@ describe('bandwidthHint', () => {
         expect(bandwidthHint({ ...owner, ageSec: 45 })).toBe('link settled at 2.9 Mbps — likely your upload; sending 1280×720 to fit');
         expect(bandwidthHint({ ...owner })).toMatch(/settled/); // age unknown → no "ramping" excuse
     });
+    it('a delay spike (ping far above normal) is not blamed on the upload speed', () => {
+        expect(bandwidthHint({ ...owner, availableMbps: 0.3, rttMs: 88, ageSec: 120 }))
+            .toBe('link 0.3 Mbps after a delay spike (ping 88 ms) — not your upload speed; sending 1280×720 to fit');
+        // normal ping, or a high estimate: still the plain uplink message
+        expect(bandwidthHint({ ...owner, rttMs: 24, ageSec: 45 })).toMatch(/settled/);
+        expect(bandwidthHint({ ...owner, availableMbps: 14, rttMs: 90, ageSec: 45 })).toMatch(/settled/);
+        // early ramp wins over everything
+        expect(bandwidthHint({ ...owner, rttMs: 90, ageSec: 6 })).toMatch(/still ramping/);
+    });
     it('full resolution but held back', () => {
         expect(bandwidthHint({ ...owner, encodedWidth: 2560, encodedHeight: 1440, availableMbps: 14.2, ageSec: 30 }))
             .toBe('link settled at 14 Mbps — likely your upload; encoder held back');

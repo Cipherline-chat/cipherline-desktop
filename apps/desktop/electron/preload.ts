@@ -247,6 +247,65 @@ const bootCustomTheme: unknown = bootThemeState && bootThemeState.pref === 'cust
 })();
 
 contextBridge.exposeInMainWorld('electronAPI', {
+    // Apps host (contract §1, electron/miniapps/ipc.ts). Typed results: { ok:true, value } | { ok:false, code, message }.
+    // Nothing here returns key material; sealing and opening happen in the main process.
+    miniapps: {
+        ensureRelease: (a: { release_id: string; api_origin: string; token: string; developer_key?: string; install_id?: string; approved_domains?: string[] }) => ipcRenderer.invoke('miniapps:ensure-release', a),
+        frameOpen: (a: { bundle_hash: string }) => ipcRenderer.invoke('miniapps:frame-open', a),
+        frameClose: (a: { frame_id: string }) => ipcRenderer.invoke('miniapps:frame-close', a),
+        frameVisible: (a: { frame_id: string; visible: boolean }) => ipcRenderer.invoke('miniapps:frame-visible', a),
+        revoke: (a: { release_id: string }) => ipcRenderer.invoke('miniapps:revoke', a),
+        seal: (a: { ctx: unknown; type: string; body: unknown; h?: { a?: string; n?: number } }) => ipcRenderer.invoke('miniapps:seal', a),
+        open: (a: { ctx: unknown; sealed: unknown; author_identity_pub_b64: string }) => ipcRenderer.invoke('miniapps:open', a),
+        // The private inbox (contract §16): keys and seals stay in main.
+        inbox: (a: { op: string; args: unknown }) => ipcRenderer.invoke('miniapps:inbox', a),
+        cacheStatus: () => ipcRenderer.invoke('miniapps:cache-status'),
+        cacheSetBudget: (a: { budget_bytes: number }) => ipcRenderer.invoke('miniapps:cache-set-budget', a),
+        cacheClear: () => ipcRenderer.invoke('miniapps:cache-clear'),
+        shelfPut: (a: { install_id: string; name: string; sealed: Uint8Array }) => ipcRenderer.invoke('miniapps:shelf-put', a),
+        shelfGet: (a: { install_id: string; name: string }) => ipcRenderer.invoke('miniapps:shelf-get', a),
+        shelfRemoveInstall: (a: { install_id: string }) => ipcRenderer.invoke('miniapps:shelf-remove-install', a),
+        onFrameStopped: (cb: (x: { frame_id: string; reason: string }) => void): (() => void) => {
+            const h = (_e: unknown, x: { frame_id: string; reason: string }) => cb({ frame_id: String(x?.frame_id), reason: String(x?.reason) });
+            ipcRenderer.on('miniapps:frame-stopped', h);
+            return () => { ipcRenderer.removeListener('miniapps:frame-stopped', h); };
+        },
+        // Where the member pressed the mouse in this window, from the main process (never from an app frame).
+        onPointerDown: (cb: (x: { x: number; y: number }) => void): (() => void) => {
+            const h = (_e: unknown, p: { x: number; y: number }) => { if (typeof p?.x === 'number' && typeof p?.y === 'number') cb({ x: p.x, y: p.y }); };
+            ipcRenderer.on('miniapps:pointer-down', h);
+            return () => { ipcRenderer.removeListener('miniapps:pointer-down', h); };
+        },
+        // Some key went to an app's frame (not which). Then the focus signals must not count as a click (contract 4.6).
+        onFrameKey: (cb: () => void): (() => void) => {
+            const h = () => cb();
+            ipcRenderer.on('miniapps:frame-key', h);
+            return () => { ipcRenderer.removeListener('miniapps:frame-key', h); };
+        },
+        // Enter or Space was the member's press on an app (which of them, and where, is not said).
+        onPressKey: (cb: () => void): (() => void) => {
+            const h = () => cb();
+            ipcRenderer.on('miniapps:press-key', h);
+            return () => { ipcRenderer.removeListener('miniapps:press-key', h); };
+        },
+        // The web slot (contract 9.7, electron/miniapps/web/ipc.ts): a website an admin listed, drawn over this window in its
+        // own view. Nothing of the page comes back here: a state, the address the member chose to share, a still picture.
+        web: {
+            open: (a: unknown) => ipcRenderer.invoke('miniapps:web-open', a),
+            set: (a: unknown) => ipcRenderer.invoke('miniapps:web-set', a),
+            place: (a: unknown) => ipcRenderer.invoke('miniapps:web-place', a),
+            go: (a: unknown) => ipcRenderer.invoke('miniapps:web-go', a),
+            close: (a: unknown) => ipcRenderer.invoke('miniapps:web-close', a),
+            still: (a: unknown) => ipcRenderer.invoke('miniapps:web-still', a),
+            address: (a: unknown) => ipcRenderer.invoke('miniapps:web-address', a),
+            focus: (a: unknown) => ipcRenderer.invoke('miniapps:web-focus', a),
+            onEvent: (cb: (e: unknown) => void): (() => void) => {
+                const h = (_e: unknown, x: unknown) => cb(x);
+                ipcRenderer.on('miniapps:web-event', h);
+                return () => { ipcRenderer.removeListener('miniapps:web-event', h); };
+            },
+        },
+    },
     bootThemeId,
     // basic template for future IPC
     // The page's callback is never registered directly (see subscribeNoArgs): it would be
@@ -698,6 +757,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
         ipcRenderer.on('share:gpu-sched', listener);
         return () => ipcRenderer.removeListener('share:gpu-sched', listener);
     },
+    // Optional SOCKS5 proxy (electron/proxy-settings.ts). Replies are `unknown`: src/utils/networkProxy.ts narrows them.
+    getProxySettings: (): Promise<unknown> => ipcRenderer.invoke('proxy:get'),
+    setProxySettings: (cfg: { enabled: boolean; host: string; port: number; username: string; password?: string }): Promise<unknown> => ipcRenderer.invoke('proxy:set', cfg),
+    testProxy: (): Promise<unknown> => ipcRenderer.invoke('proxy:test'),
     relaunchApp: (): Promise<void> => ipcRenderer.invoke('app:relaunch'),
 
     // GPU process restart (electron/gpu-restart.ts): main says the GPU process
@@ -1099,6 +1162,20 @@ contextBridge.exposeInMainWorld('electronAPI', {
         created_at?: string | null;
     }): Promise<string> => ipcRenderer.invoke('channel:decrypt-message', params),
 
+    /** A page of channel rows in one round trip (at most 64, oldest first). One slot per row, in order. */
+    decryptChannelMessages: (rows: Array<{
+        channel_id: string;
+        epoch: number;
+        nonce_b64: string;
+        ciphertext_b64: string;
+        signature_b64: string;
+        sender_identity_pub_b64: string;
+        message_id?: string | null;
+        sender_user_id?: string | null;
+        sender_device_id?: string | null;
+        created_at?: string | null;
+    }>): Promise<Array<{ ok: true; value: string } | { ok: false; error: string }>> => ipcRenderer.invoke('channel:decrypt-messages', rows),
+
     /**
      * Store a channel key received via a `channel_key` per-recipient envelope.
      * Call this when the renderer decrypts a `channel_key` ClientContent.
@@ -1146,6 +1223,18 @@ contextBridge.exposeInMainWorld('electronAPI', {
     openInviteCopy: (secret: string, code: string, channelId: string, epoch: number, copyB64: string, fingerprintB64: string, rotatesAtIso?: string): Promise<'stored' | 'duplicate' | 'conflict' | 'failed'> =>
         ipcRenderer.invoke('keylinks:open-invite-copy', secret, code, channelId, epoch, copyB64, fingerprintB64, rotatesAtIso),
 
+    /** Server key (electron/server-key.ts): keys derived from the anchor channel key stay in main. */
+    serverKeyMint: (serverId: string, channelId: string, anchorChannelId: string, anchorEpoch: number, atEpoch?: number): Promise<{ epoch: number; keyB64: string; rotatesAt: string } | null> =>
+        ipcRenderer.invoke('serverkey:mint', serverId, channelId, anchorChannelId, anchorEpoch, atEpoch),
+    serverKeyDeriveInstall: (serverId: string, channelId: string, epoch: number, anchorChannelId: string, anchorEpoch: number, fingerprintB64: string, rotatesAtIso?: string): Promise<'stored' | 'duplicate' | 'conflict' | 'failed'> =>
+        ipcRenderer.invoke('serverkey:derive-install', serverId, channelId, epoch, anchorChannelId, anchorEpoch, fingerprintB64, rotatesAtIso),
+    takeDeepLinkInviteSecret: (code: string): Promise<string | null> => ipcRenderer.invoke('serverkey:take-deeplink-invite-secret', code),
+    newInviteSecret: (): Promise<string> => ipcRenderer.invoke('serverkey:new-invite-secret'),
+    makeInviteAnchor: (secret: string, code: string, serverId: string, anchorChannelId: string, anchorEpoch: number): Promise<string | null> =>
+        ipcRenderer.invoke('serverkey:make-invite-anchor', secret, code, serverId, anchorChannelId, anchorEpoch),
+    openInviteAnchor: (code: string, serverId: string, anchorChannelId: string, anchorEpoch: number, lockedB64: string): Promise<string | null> =>
+        ipcRenderer.invoke('serverkey:open-invite-anchor', code, serverId, anchorChannelId, anchorEpoch, lockedB64),
+
     /**
      * SHA-256 fingerprint (base64) of the key held for this epoch, or null.
      * Compared against the server's arbitrated fingerprint to detect a
@@ -1158,6 +1247,33 @@ contextBridge.exposeInMainWorld('electronAPI', {
     /** epoch → fingerprint for every epoch this device holds. */
     listChannelEpochFingerprints: (channelId: string): Promise<Record<number, string>> =>
         ipcRenderer.invoke('channel:list-fingerprints', channelId),
+
+    /**
+     * Bot protocol v1 (apps, task T9). All secrets stay in main: identity and prekey secrets, reply keys, app root
+     * pins, channel keys. Every call but setEnabled/isEnabled refuses until apps are turned on (server
+     * BOTS_ENABLED). Errors carry `[BOTP:<code>]`. Types: AppsBridge in src/env.d.ts.
+     */
+    apps: {
+        setEnabled: (on: boolean): Promise<boolean> => ipcRenderer.invoke('apps:set-enabled', on),
+        isEnabled: (): Promise<boolean> => ipcRenderer.invoke('apps:is-enabled'),
+        pinRoot: (appId: string, rootPubB64: string) => ipcRenderer.invoke('apps:pin-root', appId, rootPubB64),
+        acceptRootChange: (appId: string, rootPubB64: string) => ipcRenderer.invoke('apps:accept-root-change', appId, rootPubB64),
+        certifiedDeviceKeys: (appId: string, devices: unknown[]) => ipcRenderer.invoke('apps:certified-device-keys', appId, devices),
+        noteAppDevices: (deviceIds: string[]) => ipcRenderer.invoke('apps:note-app-devices', deviceIds),
+        sealInvocation: (req: unknown) => ipcRenderer.invoke('apps:seal-invocation', req),
+        bindInteraction: (pendingId: string, interactionId: string) => ipcRenderer.invoke('apps:bind-interaction', pendingId, interactionId),
+        discardPending: (pendingId: string) => ipcRenderer.invoke('apps:discard-pending', pendingId),
+        openSelfFanout: (req: unknown) => ipcRenderer.invoke('apps:open-self-fanout', req),
+        openReply: (req: unknown) => ipcRenderer.invoke('apps:open-reply', req),
+        makeInboxKey: (channelId: string, scope: 'server' | 'channel', epoch: number) => ipcRenderer.invoke('apps:make-inbox-key', channelId, scope, epoch),
+        verifyInboxKey: (published: unknown) => ipcRenderer.invoke('apps:verify-inbox-key', published),
+        openPost: (req: unknown) => ipcRenderer.invoke('apps:open-post', req),
+        rootFingerprint: (rootPubB64: string) => ipcRenderer.invoke('apps:root-fingerprint', rootPubB64),
+        createSealedWebhookKey: () => ipcRenderer.invoke('apps:create-sealed-webhook-key'),
+        stripKeyFragments: (value: unknown) => ipcRenderer.invoke('apps:strip-key-fragments', value),
+        /** Speak-only voice bots (spec 20): main derives the bot's send key from its own channel key and seals it. No key crosses. */
+        sealVoiceKey: (req: unknown) => ipcRenderer.invoke('apps:seal-voice-key', req),
+    },
 
     /**
      * Discard a locally held epoch key — used by split-brain repair when this
@@ -1243,6 +1359,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
     /** In-app Retry after a failed update attempt: clears the pending
      *  download and starts a fresh one. False in a build with no updater. */
     retryUpdate: (): Promise<boolean> => ipcRenderer.invoke('updater:retry'),
+    /** Windows only: tell main whether this install is in the Electron → Cipherline Next move
+     *  cohort (decided by the page from the server's client-status; src/utils/nextMoveCohort.ts).
+     *  Main picks `<channel>-move.yml` vs `<channel>-next.yml` from it. No-op elsewhere. */
+    setNextMoveCohort: (inCohort: boolean): Promise<boolean> => ipcRenderer.invoke('updater:set-next-move-cohort', inCohort === true),
     // For the Linux-only 'manual' phase's download link, reuse the
     // openExternal exposed above (net:fetch-binary section) rather than adding
     // a second path to the same https-only shell:open-external gate (L2).

@@ -1,13 +1,15 @@
-import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
-import { Check, Clock, Compass, ExternalLink, Hourglass, CircleAlert, X, ArrowRight, Ban } from 'lucide-react';
-import { ClButton, ClConfirm, ClInput, ClSelect, ClToggle } from '../../cl';
+import { Check, Clock, Compass, Copy, ExternalLink, Hourglass, CircleAlert, X, ArrowRight, Ban, Search } from 'lucide-react';
+import { ClButton, ClConfirm, ClInput, ClSelect, ClTextarea } from '../../cl';
+import { copyText } from '../../../utils/clipboard';
+import { openExternalLink } from '../../../utils/openExternalLink';
 import { DialogField } from '../../dialog/DialogExtras';
 import { PageHeader } from '../kit/ModKit';
 import { ServerGuideSwitch } from '../menu/ServerGuideSwitch';
 import { ListingCard } from '../../discover/DiscoverParts';
 import {
-    cleanTagInput, errorCode, errorText, fieldProblems, getMeta, getOwnerView, saveCard, submitListing, withdrawListing, categoryLabel,
+    cleanTagInput, errorCode, errorText, fieldProblems, getMeta, getOwnerView, saveCard, submitListing, withdrawListing, categoryLabel, cardLine, SUGGESTED_TAGS,
     type CardDraft, type DiscoveryMeta, type OwnerView, type ReadinessItem, type ReadinessTarget,
 } from '../../discover/discoveryApi';
 import { useToast } from '../../../contexts/ToastContext';
@@ -17,13 +19,13 @@ import { t } from '../../../i18n';
 import '../../../styles/discover.css';
 
 /** The listing fields staff review: changing one while listed sends the listing back for review (the API decides; this only warns). */
-const REVIEWED: ReadonlyArray<keyof CardDraft> = ['slug', 'tagline', 'category', 'tags', 'language'];
+const REVIEWED: ReadonlyArray<keyof CardDraft> = ['slug', 'description', 'category', 'tags', 'language'];
 
-interface Draft { slug: string; tagline: string; category: string; tags: string[]; language: string }
+interface Draft { slug: string; description: string; category: string; tags: string[]; language: string }
 
 const fromView = (v: OwnerView): Draft => ({
     slug: v.listing?.slug ?? v.suggested_slug ?? '',
-    tagline: v.listing?.tagline ?? '',
+    description: v.listing?.description ?? v.listing?.tagline ?? '',
     category: v.listing?.category ?? 'gaming',
     tags: v.listing?.tags ?? [],
     language: v.listing?.language ?? 'en',
@@ -53,10 +55,10 @@ export const DiscoveryTab: React.FC<{
     const [draft, setDraft] = useState<Draft | null>(null);
     const [tagInput, setTagInput] = useState('');
     const [problems, setProblems] = useState<Record<string, string>>({});
-    const [busy, setBusy] = useState<null | 'save' | 'submit' | 'withdraw' | 'google'>(null);
-    const [confirm, setConfirm] = useState<null | 'review' | 'withdraw'>(null);
+    const [busy, setBusy] = useState<null | 'save' | 'submit' | 'withdraw'>(null);
+    const [confirm, setConfirm] = useState<null | 'review' | 'withdraw' | 'submit'>(null);
     const [adultChannels, setAdultChannels] = useState<string[]>([]);
-    const ids = { slug: useId(), tagline: useId(), tags: useId() };
+    const ids = { slug: useId(), description: useId(), tags: useId() };
 
     const load = useCallback(async () => {
         setLoadError(null);
@@ -95,6 +97,14 @@ export const DiscoveryTab: React.FC<{
     }, [draft, saved]);
     const dirty = dirtyKeys.length > 0 || !listing;
     const reviewedDirty = dirtyKeys.some(k => REVIEWED.includes(k));
+    // One description, two editors: when Server settings changes it while this form is untouched, show the new text.
+    const lastServerDescription = useRef(server.description ?? '');
+    useEffect(() => {
+        const now = server.description ?? '';
+        if (now === lastServerDescription.current) return;
+        lastServerDescription.current = now;
+        if (view && !dirtyKeys.includes('description') && now.trim() !== (view.listing?.description ?? '').trim()) void load();
+    }, [server.description, view, dirtyKeys, load]);
     const missing = view?.readiness.filter(i => !i.met) ?? [];
     const metCount = (view?.readiness.length ?? 0) - missing.length;
 
@@ -170,18 +180,9 @@ export const DiscoveryTab: React.FC<{
         } finally { setBusy(null); }
     };
 
-    const setGoogle = async (on: boolean) => {
-        setBusy('google');
-        try {
-            const v = await saveCard(token, server.server_id, listing ? { show_on_google: on } : { ...draft, show_on_google: on });
-            setView(v); setDraft(d => (d && listing ? d : fromView(v)));
-        } catch (e) {
-            toast.push({ kind: 'error', message: errorText(e, t('Couldn’t change that. Try again.')) });
-        } finally { setBusy(null); }
-    };
-
     const canSubmit = isOwner && view.ready && ['draft', 'changes_requested', 'rejected'].includes(status);
-    const limits = meta?.limits ?? { slug_min: 3, slug_max: 32, tagline_min: 10, tagline_max: 120, tags_max: 5, tag_max_chars: 24 };
+    const limits = meta?.limits ?? { slug_min: 3, slug_max: 32, tagline_min: 10, tagline_max: 120, description_min: 10, description_max: 1000, tags_max: 5, tag_max_chars: 24 };
+    const descMax = limits.description_max ?? 1000;
     const categories = meta?.categories ?? [];
     const languages = meta?.languages ?? [{ id: 'en', label: t('English') }];
 
@@ -190,7 +191,7 @@ export const DiscoveryTab: React.FC<{
             <PageHeader title={t('Discovery')} subtitle={t('List your server in Discover so people can find it and join. Every listing is checked by Cipherline first.')} />
 
             <StatusCard view={view} isOwner={isOwner} busy={busy} canSubmit={canSubmit} missingCount={missing.length}
-                onSubmit={() => void onSubmit()} onWithdraw={() => setConfirm('withdraw')} />
+                onSubmit={() => setConfirm('submit')} onWithdraw={() => setConfirm('withdraw')} />
 
             <section aria-labelledby="dsy-ready-h">
                 <div className="dsy-sec-h"><h3 id="dsy-ready-h">{t('What a listed server needs')}</h3>
@@ -232,10 +233,10 @@ export const DiscoveryTab: React.FC<{
                                     onChange={e => set('slug', e.target.value.toLowerCase().replace(/\s+/g, '-'))} />
                             </div>
                         </DialogField>
-                        <DialogField label={t('One line about your server')} htmlFor={ids.tagline} aside={`${draft.tagline.length}/${limits.tagline_max}`} error={problems.tagline}
-                            help={t('What people do there, in plain words. At least {n} characters.', { n: limits.tagline_min })}>
-                            <ClInput id={ids.tagline} value={draft.tagline} disabled={!isOwner} maxLength={limits.tagline_max} error={!!problems.tagline}
-                                placeholder={t('Weekly retro game nights and speedrun tips')} onChange={e => set('tagline', e.target.value)} />
+                        <DialogField label={t('Server description')} htmlFor={ids.description} aside={`${draft.description.length}/${descMax}`} error={problems.description ?? problems.tagline}
+                            help={t('What people do there, in plain words. It is also your server’s description in Server settings. At least {n} characters.', { n: limits.description_min ?? 10 })}>
+                            <ClTextarea id={ids.description} rows={3} value={draft.description} disabled={!isOwner} maxLength={descMax} error={!!(problems.description ?? problems.tagline)}
+                                placeholder={t('Weekly retro game nights and speedrun tips')} onChange={e => set('description', e.target.value)} />
                         </DialogField>
                         <div className="dsy-field-row">
                             <DialogField label={t('Category')} error={problems.category}>
@@ -255,6 +256,19 @@ export const DiscoveryTab: React.FC<{
                                 onChange={e => setTagInput(e.target.value)}
                                 onKeyDown={e => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addTag(); } }}
                                 onBlur={() => { if (tagInput.trim()) addTag(); }} />
+                            {isOwner && draft.tags.length < limits.tags_max && (() => {
+                                const ideas = (SUGGESTED_TAGS[draft.category] ?? SUGGESTED_TAGS.other).filter(x => !draft.tags.includes(x));
+                                return ideas.length > 0 ? (
+                                    <div className="dsy-taglist" role="group" aria-label={t('Tag ideas')}>
+                                        <span className="dsy-save-hint">{t('Ideas:')}</span>
+                                        {ideas.map(idea => (
+                                            <button key={idea} type="button" className="dsy-tagchip" onClick={() => set('tags', [...draft.tags, cleanTagInput(idea)].slice(0, limits.tags_max))}>
+                                                <span>+ {idea}</span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                ) : null;
+                            })()}
                             {draft.tags.length > 0 && (
                                 <div className="dsy-taglist">
                                     {draft.tags.map(tag => (
@@ -266,13 +280,12 @@ export const DiscoveryTab: React.FC<{
                             )}
                         </DialogField>
 
-                        <div className="dsy-google" data-testid="dsy-google">
+                        <div className="dsy-search-note" data-testid="dsy-search-note" role="note">
+                            <span className="dsy-search-note-ic" aria-hidden="true"><Search size={15} strokeWidth={2.4} /></span>
                             <div>
-                                <div className="dsy-google-label">{t('Show this server on Google')}</div>
-                                <div className="dsy-google-hint">{t('Lets search engines list your public page. Off: the page still works for anyone with the link, and Discover is unchanged.')}</div>
+                                <div className="dsy-search-note-title">{t('Public servers show up in search engines')}</div>
+                                <div className="dsy-search-note-text">{t('Once listed, your server’s public page can appear in results on Google, Bing, Yahoo and other search engines. Messages never do: they stay end-to-end encrypted.')}</div>
                             </div>
-                            <ClToggle checked={listing?.show_on_google ?? true} disabled={!isOwner || busy === 'google' || !listing} onChange={v => void setGoogle(v)}
-                                aria-label={t('Show this server on Google')} />
                         </div>
 
                         {isOwner && view.available && (
@@ -290,7 +303,7 @@ export const DiscoveryTab: React.FC<{
                         <ul>
                             <ListingCard token={token} member={false} onOpen={() => { /* preview only */ }} listing={{
                                 server_id: server.server_id, slug: draft.slug, name: server.name,
-                                tagline: draft.tagline || t('One line about your server'), category: draft.category, tags: draft.tags, language: draft.language,
+                                tagline: cardLine(draft.description, limits.tagline_max) || t('What your server is about'), category: draft.category, tags: draft.tags, language: draft.language,
                                 featured: false, members: view.members ?? 0, members_label: view.members_label ?? '…',
                                 icon: server.icon_attachment && server.icon_key_b64 && server.icon_nonce_b64 ? { attachment_id: server.icon_attachment, key_b64: server.icon_key_b64, nonce_b64: server.icon_nonce_b64 } : null,
                                 banner: server.banner_attachment && server.banner_key_b64 && server.banner_nonce_b64 ? { attachment_id: server.banner_attachment, key_b64: server.banner_key_b64, nonce_b64: server.banner_nonce_b64 } : null,
@@ -304,10 +317,14 @@ export const DiscoveryTab: React.FC<{
                 message={t('You changed what people see in Discover. Your server leaves Discover until Cipherline approves the new version.')}
                 confirmLabel={t('Save and send for review')}
                 onConfirm={() => { setConfirm(null); void save().then(v => { if (v) toast.push({ kind: 'success', message: t('Saved. It’s back in the queue for review.') }); }); }} />
+            <ClConfirm open={confirm === 'submit'} onClose={() => setConfirm(null)} title={t('Make your server public?')}
+                message={t('If Cipherline approves it, anyone can find your server in Discover and on its public page. That page can also show up in search results on Google, Bing, Yahoo and other search engines. Messages stay end-to-end encrypted and never appear.')}
+                confirmLabel={status === 'draft' ? t('Send for review') : t('Send again')}
+                onConfirm={() => { setConfirm(null); void onSubmit(); }} />
             <ClConfirm open={confirm === 'withdraw'} onClose={() => setConfirm(null)} danger
                 title={status === 'listed' ? t('Take your server out of Discover?') : t('Withdraw your application?')}
                 message={status === 'listed'
-                    ? t('It disappears from Discover and Google, and its Discover link stops working. Members stay. To come back, you apply again.')
+                    ? t('It disappears from Discover and its public page stops working. Search engines drop it over the next few days. Members stay. To come back, you apply again.')
                     : t('Cipherline stops reviewing it. You can send it again any time.')}
                 confirmLabel={status === 'listed' ? t('Take it out') : t('Withdraw')}
                 onConfirm={() => void onWithdraw()} />
@@ -319,6 +336,16 @@ const StatusCard: React.FC<{
     view: OwnerView; isOwner: boolean; busy: string | null; canSubmit: boolean; missingCount: number;
     onSubmit: () => void; onWithdraw: () => void;
 }> = ({ view, isOwner, busy, canSubmit, missingCount, onSubmit, onWithdraw }) => {
+    const toast = useToast();
+    const copyLink = async (url: string) => {
+        const ok = await copyText(url);
+        toast.push({ kind: ok ? 'success' : 'error', message: ok ? t('Link copied.') : t('Couldn’t copy. Select the link and copy it by hand.') });
+    };
+    // A destination Cipherline builds itself (never user text): opens in the system browser in Electron and Next alike.
+    const openPage = (url: string) => {
+        const r = openExternalLink(url, { source: 'app' });
+        if (!r.ok) toast.push({ kind: 'error', message: t('Couldn’t open the page. Copy the link instead.') });
+    };
     const l = view.listing;
     const status = l?.status ?? 'draft';
     const send = isOwner && ['draft', 'changes_requested', 'rejected'].includes(status) && (
@@ -348,9 +375,10 @@ const StatusCard: React.FC<{
     } else if (status === 'listed') {
         tone = l?.hidden ? 'warn' : 'ok'; icon = l?.hidden ? <CircleAlert size={18} /> : <Check size={18} />;
         title = l?.hidden ? t('Listed, but hidden right now') : t('Listed in Discover');
-        text = l?.hidden ? t('A requirement below slipped, so your server is hidden from Discover and Google until it is fixed. Nothing else changed.') : t('People can find your server in Discover and join it.');
+        text = l?.hidden ? t('A requirement below slipped, so your server is hidden from Discover and search results until it is fixed. Nothing else changed.') : t('People can find your server in Discover and join it.');
         acts = <>
-            {view.public_url && <a className="clb clb--ghost clb--sm" href={view.public_url} target="_blank" rel="noreferrer noopener"><span className="cap"><ExternalLink size={14} />{t('Open your page')}</span></a>}
+            {view.public_url && <ClButton size="sm" variant="ghost" onClick={() => openPage(view.public_url!)}><ExternalLink size={14} />{t('Open your page')}</ClButton>}
+            {view.public_url && <ClButton size="sm" variant="ghost" onClick={() => void copyLink(view.public_url!)}><Copy size={14} />{t('Copy link')}</ClButton>}
             {withdraw(t('Take it out of Discover'))}
         </>;
     } else if (status === 'delisted') {

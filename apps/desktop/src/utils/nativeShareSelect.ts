@@ -8,6 +8,8 @@ import { t } from '../i18n';
 export interface NativeProbe {
     vaapi: boolean;
     nvenc: boolean;
+    /** Cipherline Next on Windows: the host has a Media Foundation hardware H.264 encoder (share_encode.rs). */
+    mf?: boolean;
     /** Frames/s the encoder sustained unpaced at the requested size in a short calibration run (absent = not measured). */
     sustainedFps?: number;
 }
@@ -19,7 +21,7 @@ export const NATIVE_SUSTAIN_FACTOR = 0.85;
 
 export interface ShareBackendDecision {
     path: 'native' | 'chromium';
-    backend?: 'nvenc' | 'vaapi';
+    backend?: 'nvenc' | 'vaapi' | 'mf';
     reason: string;
     /** The frame rate the native path will run at (<= the requested one): capability-driven, so it lowers instead of stuttering. */
     fps?: number;
@@ -27,10 +29,20 @@ export interface ShareBackendDecision {
 
 export function decideShareBackend(input: {
     flagOn: boolean; platform: string; probe: NativeProbe | null | undefined;
+    /** window.electronAPI.isRustHost: Cipherline Next. Only Next's Windows host encodes natively on Windows. */
+    rustHost?: boolean;
     /** The frame rate being asked for; with probe.sustainedFps it sets the ceiling. */
     wantFps?: number;
 }): ShareBackendDecision {
     if (!input.flagOn) return { path: 'chromium', reason: t('flag off') };
+    // Cipherline Next on Windows (the Rust host): the host's own hardware encoder, opt-in (nativeSharePrefs.ts). The encoder runs
+    // on the GPU at the capture's rate; a share it cannot keep up with drops frames in the host and the stats show it.
+    if (input.platform === 'windows' && input.rustHost === true) {
+        if (!input.probe) return { path: 'chromium', reason: t('no probe result') };
+        if (!input.probe.mf) return { path: 'chromium', reason: t('no native backend available') };
+        const want = input.wantFps;
+        return { path: 'native', backend: 'mf', reason: t('{backend} available', { backend: 'mf' }), ...(typeof want === 'number' && want > 0 ? { fps: want } : {}) };
+    }
     if (input.platform !== 'linux') return { path: 'chromium', reason: t('not linux') };
     if (!input.probe) return { path: 'chromium', reason: t('no probe result') };
     // NVENC first (the one Chromium cannot reach on Linux, and on a hybrid laptop the dGPU encodes regardless of which GPU draws the desktop);

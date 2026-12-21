@@ -1,0 +1,47 @@
+{
+ "master": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+ "records": [
+  {
+   "k": "cipherline_token",
+   "o": null,
+   "v": "eyJhbGciOi.test",
+   "b": "AUsxVcGO8R8wnw4wHPgM4XeRCrifFbxwPQUi0q6RegZKvTUyxBhP1C6gMXY=",
+   "bound": false
+  },
+  {
+   "k": "kv_settings",
+   "o": "user-1234",
+   "v": "{\"theme\":\"night\",\"n\":42}",
+   "b": "AQKsHf8QWMbYvUXfVEyNVwoyhyP7GlZ3aEx0whc7V8TuvFUoUL1ySTch1AOh1wrOm7M8Z3s=",
+   "bound": false
+  },
+  {
+   "k": "unicode",
+   "o": "u-2",
+   "v": "héllo 🌊 \"q\"",
+   "b": "Ac8FXAQvbeBF5fP+iSlsG2UhsNHIhDADFTXChE9kS67p1UrW6feiFswopss=",
+   "bound": false
+  },
+  {
+   "k": "cipherline_token",
+   "o": null,
+   "v": "eyJhbGciOi.test",
+   "b": "Aq+9i6UQzF9hrkGLLY5acBglGpFhGL6Gk4lghAE01gwutzOcOLUz677EaoE=",
+   "bound": true
+  },
+  {
+   "k": "kv_settings",
+   "o": "user-1234",
+   "v": "{\"theme\":\"night\",\"n\":42}",
+   "b": "AuK77iCjimTjDN8SaDnDULBQfAADeR4W45PJDkegDRfA3ezX7lZaA3BZT1XR9HwW2G2olGI=",
+   "bound": true
+  },
+  {
+   "k": "unicode",
+   "o": "u-2",
+   "v": "héllo 🌊 \"q\"",
+   "b": "Ah9BW8C+3dweuGnzO3pjRvrTXnZM220fREJfSkhJtYxELdGafgjoQfwqtEw=",
+   "bound": true
+  }
+ ]
+}

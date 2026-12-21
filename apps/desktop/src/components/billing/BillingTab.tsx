@@ -93,7 +93,7 @@ interface ReferralStatus {
 const proPerks = (): ReadonlyArray<readonly [string, string]> => [
     [t('HD video calls + screen sharing'), t('free: audio calls')],
     [t('2 GB file uploads'), t('free: 100 MB')],
-    [t('Bigger saved storage that grows with your server (100 MB to 10 GB)'), t('free: 25 MB per server')],
+    [t('Bigger saved storage that grows with your server (500 MB to 20 GB)'), t('free: 100 MB per server')],
     // Owner 2026-11-16: "Add custom #0001 Tags to the list of features on pro".
     [t('{feature}: pick the number after your name', { feature: tDynamic(PRO_TAG_FEATURE_TITLE) }), t('free: a random #number')],
 ];
@@ -130,7 +130,7 @@ export const BillingTab: React.FC = () => {
     const armCancel = useCallback(() => setConfirmCancel(true), []);
 
     /**
-     * Servers this user owns that use more than the free 25 MB: those enter the
+     * Servers this user owns that use more than the free 100 MB: those enter the
      * 60-day storage grace once Pro ends (packages/shared/storage-grace.ts).
      * Checked ONLY while the confirmation is open, and only for servers the user
      * owns (the status endpoint is limited to 10 per 10 s; the shared store
@@ -422,7 +422,7 @@ export const BillingTab: React.FC = () => {
                             {status.subscription_status === 'canceled_pending' && !isExpired && !giftLive && <>{t('Active until {current_period_end} — resubscribe anytime before then to keep access uninterrupted.', { current_period_end: formatDate(status.current_period_end) })}</>}
                             {isPastDue && <>{t('Retrying your card — see above to fix it now.')}</>}
                             {isExpired && (hadPro
-                                ? <>{t('Your Pro subscription ended')}{' '}{status.current_period_end ? <>{t('on {current_period_end}', { current_period_end: formatDate(status.current_period_end) })}</> : null} {' '}{t('— you’re on the free tier now. Text, audio calls, and encrypted backups keep working; video, screen share and big uploads are paused until you resubscribe, and servers you own keep a flat 25 MB of saved storage.')}</>
+                                ? <>{t('Your Pro subscription ended')}{' '}{status.current_period_end ? <>{t('on {current_period_end}', { current_period_end: formatDate(status.current_period_end) })}</> : null} {' '}{t('— you’re on the free tier now. Text, audio calls, and encrypted backups keep working; video, screen share and big uploads are paused until you resubscribe, and servers you own keep a flat 100 MB of saved storage.')}</>
                                 : <>{t('Your trial ended')}{' '}{status.trial_ends_at ? <>{t('on {trial_ends_at}', { trial_ends_at: formatDate(status.trial_ends_at) })}</> : null} {' '}{t('— you’re on the free tier now. Text, audio calls, and encrypted backups keep working.')}</>)}
                             {(status.subscription_status !== 'active' && !trialLive && !giftLive && status.subscription_status !== 'canceled_pending' && !isPastDue && !isExpired) && <>{t('Messaging & audio calls are free. Pro adds video, 2 GB uploads, bigger server storage & custom #0001 tags.')}</>}
                         </div>
@@ -518,7 +518,7 @@ export const BillingTab: React.FC = () => {
                             </p>
 
                             <p className="text-[12.5px] leading-relaxed" style={{ color: 'var(--cl-faint)', margin: '0 0 12px' }}>
-                                {t('Servers you own stay yours on the free tier, with 25 MB of saved storage each.')}</p>
+                                {t('Servers you own stay yours on the free tier, with 100 MB of saved storage each.')}</p>
 
                             <CancelServerStorageNotice overCount={serversOverFree} />
 

@@ -18,7 +18,7 @@ describe('share-audio helper is filtered at every call-UI consumer', () => {
         'components/call/FullscreenOverlay.tsx',
     ])('%s reads rosters through useCallParticipants (not raw useParticipants)', (f) => {
         const s = src(f);
-        expect(s).toContain('useCallParticipants(');
+        expect(s).toMatch(/useCallParticipants\(|useCallRoster\(/); // the roster hook keeps voice bots (cards) but drops helpers
         expect(s).not.toMatch(/=\s*useParticipants\(/);
     });
     it.each([
@@ -31,9 +31,9 @@ describe('share-audio helper is filtered at every call-UI consumer', () => {
         expect(s).not.toMatch(/remoteParticipants\.size/);
     });
     it('ring capability, HEVC capability and entrance sounds skip helpers', () => {
-        expect(src('components/E2EEActivator.tsx')).toContain('isShareAudioHelperIdentity');
-        expect(src('components/call/EntranceSoundTransport.tsx')).toContain('isShareAudioHelperIdentity');
-        expect(src('components/SidebarConference.tsx')).toContain('.filter(p => !isShareAudioHelperIdentity(p.identity))');
+        expect(src('components/E2EEActivator.tsx')).toContain('isAuxCallIdentity');
+        expect(src('components/call/EntranceSoundTransport.tsx')).toContain('isAuxCallIdentity');
+        expect(src('components/SidebarConference.tsx')).toContain('.filter(p => !isAuxCallIdentity(p.identity))');
     });
     it('playback takes the share audio from the helper connection when there is one', () => {
         const s = src('hooks/useParticipantAudio.ts');

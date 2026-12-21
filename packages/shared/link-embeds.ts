@@ -187,6 +187,30 @@ export interface LinkEmbedPlayer {
     start_s?: number;
 }
 
+/**
+ * Music facts the SENDER read from the service's page while building the preview (2026-12-12): what the
+ * reader's music card shows before anyone presses play, so the reader contacts no music service to draw it.
+ * Every field is optional; numbers are whole; `wave` is the track's loudness outline, LINK_EMBED_MUSIC_WAVE_MAX
+ * values 0-100 (SoundCloud publishes one per track). Additive: older readers drop it.
+ */
+export interface LinkEmbedMusic {
+    duration_s?: number;
+    plays?: number;
+    likes?: number;
+    reposts?: number;
+    genre?: string;
+    /** Release date as the page says it: YYYY, YYYY-MM or YYYY-MM-DD. */
+    released?: string;
+    album?: string;
+    /** Tracks in an album / playlist. */
+    tracks?: number;
+    wave?: number[];
+    /** An album / playlist's first tracks (at most LINK_EMBED_MUSIC_LIST_MAX). */
+    list?: { title: string; duration_s?: number }[];
+}
+export const LINK_EMBED_MUSIC_WAVE_MAX = 128;
+export const LINK_EMBED_MUSIC_LIST_MAX = 5;
+
 export interface LinkEmbed {
     /** The link exactly as the reader's link finder returns it from `text`. */
     url: string;
@@ -225,6 +249,8 @@ export interface LinkEmbed {
     spoiler?: boolean;
     score?: number;
     comments?: number;
+    /** A music link's facts (card / player kinds only). */
+    music?: LinkEmbedMusic;
 }
 
 // ── helpers ────────────────────────────────────────────────────────────────
@@ -414,6 +440,9 @@ export function sanitizeLinkEmbed(v: unknown): LinkEmbed | undefined {
         const icon = sanitizeEmbedImage(v.author_icon); if (icon) out.author_icon = icon;
         const at = sanitizeInstant(v.published_at); if (at) out.published_at = at;
     }
+    if (kind === 'card' || kind === 'player') {
+        const music = sanitizeMusic(v.music); if (music) out.music = music;
+    }
     // A card with nothing to show is no card. The MINIMAL card (2026-11-23
     // fixes: a page that gave nothing, a bot wall, an unreachable host) is a
     // `card` with only its `site` (+ the site's icon): readers draw the
@@ -421,6 +450,31 @@ export function sanitizeLinkEmbed(v: unknown): LinkEmbed | undefined {
     // (Readers before this rule drop it and show their plain link card.)
     if (!out.title && !out.description && !out.thumb && !out.media && !out.player && !out.images && !(kind === 'card' && out.site)) return undefined;
     return out;
+}
+
+/** A music card's facts: whole numbers in range, short words, a bounded 0-100 outline; anything else dropped. */
+export function sanitizeMusic(v: unknown): LinkEmbedMusic | undefined {
+    if (!isObj(v)) return undefined;
+    const out: LinkEmbedMusic = {};
+    const dur = intIn(v.duration_s, 1, 100 * 3600); if (dur !== undefined) out.duration_s = dur;
+    for (const k of ['plays', 'likes', 'reposts'] as const) { const n = intIn(v[k], 0, 1e12); if (n !== undefined) out[k] = n; }
+    const tracks = intIn(v.tracks, 1, 10000); if (tracks !== undefined) out.tracks = tracks;
+    const genre = cleanEmbedText(v.genre, 40); if (genre) out.genre = genre;
+    const album = cleanEmbedText(v.album, 120); if (album) out.album = album;
+    if (typeof v.released === 'string' && /^\d{4}(-\d{2}(-\d{2})?)?$/.test(v.released)) out.released = v.released;
+    if (Array.isArray(v.wave) && v.wave.length >= 8 && v.wave.length <= LINK_EMBED_MUSIC_WAVE_MAX
+        && v.wave.every((x) => Number.isInteger(x) && (x as number) >= 0 && (x as number) <= 100)) out.wave = v.wave as number[];
+    if (Array.isArray(v.list)) {
+        const list = v.list.slice(0, LINK_EMBED_MUSIC_LIST_MAX).map((t) => {
+            if (!isObj(t)) return null;
+            const title = cleanEmbedText(t.title, 120);
+            if (!title) return null;
+            const d = intIn(t.duration_s, 1, 100 * 3600);
+            return d !== undefined ? { title, duration_s: d } : { title };
+        }).filter((t): t is { title: string; duration_s?: number } => !!t);
+        if (list.length) out.list = list;
+    }
+    return Object.keys(out).length ? out : undefined;
 }
 
 const noInline = (i: EmbedImage | undefined): EmbedImage | undefined => (i?.inline_b64 ? { ...i, inline_b64: '' } : i);

@@ -1,4 +1,6 @@
+import { openInviteKeysAfterJoin } from '../utils/inviteKeySecret';
 import { acceptWithGates } from '../utils/safety';
+import { MINIAPPS_FEATURE_HEADERS } from '../miniapps/api';
 import { shareInflight } from '../utils/inflightShare';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
@@ -41,6 +43,37 @@ import { t } from '../i18n';
  * on these values being fresh.
  */
 const serversCacheKey = (userId: string) => `cipherline_servers_${userId}`;
+/**
+ * The icon attachment ids of the servers cached from last session (rail order),
+ * read synchronously. Dashboard warms these from the on-disk avatar cache before
+ * the loading screen lifts, so the rail's icons paint solid on the first frame
+ * instead of the 2-letter abbreviations swapping to pictures one by one.
+ */
+/** Last session's server list for this account, or [] (none, or a corrupt cache: the network fetch is the source of truth). */
+function readCachedServers(userId: string | null | undefined): ServerInfo[] {
+    if (!userId) return [];
+    try {
+        const cached = secureLocalStore.getItem(serversCacheKey(userId));
+        if (!cached) return [];
+        const parsed = JSON.parse(cached);
+        return Array.isArray(parsed) ? parsed : [];
+    } catch { return []; }
+}
+
+export function readCachedServerIconIds(userId: string): string[] {
+    try {
+        const cached = secureLocalStore.getItem(serversCacheKey(userId));
+        if (!cached) return [];
+        const parsed = JSON.parse(cached);
+        if (!Array.isArray(parsed)) return [];
+        const out: string[] = [];
+        for (const s of parsed) {
+            const id = s && typeof s === 'object' ? (s as { icon_attachment?: unknown }).icon_attachment : null;
+            if (typeof id === 'string' && id) out.push(id);
+        }
+        return out;
+    } catch { return []; }
+}
 const channelsCacheKey = (userId: string, serverId: string) =>
     `cipherline_srv_channels_${userId}_${serverId}`;
 
@@ -85,8 +118,13 @@ export interface ServerInfo {
 export interface ChannelInfo {
     channel_id: string;
     server_id: string;
-    kind: 'text' | 'voice' | 'huddle';
+    /** 'app': an in-chat app's channel (contract §11.1); only sent to clients that advertise `X-CL-Features: miniapps1`. */
+    kind: 'text' | 'voice' | 'huddle' | 'app';
     name: string;
+    /** App channels only: the install that lives here, its app id and where it runs (contract §10). */
+    miniapp_install_id?: string | null;
+    miniapp_app_id?: string | null;
+    miniapp_platforms?: string[] | null;
     /** Description / topic, plaintext metadata. */
     topic: string | null;
     /** Optional emoji rendered before the channel name (legacy). */
@@ -213,7 +251,9 @@ export interface ServerMemberInfo {
 const UNKNOWN_CALL_RECHECK_MS = 1500;
 
 export function useServers(token: string | null, userId?: string | null, deviceId?: string | null) {
-    const [servers, setServers] = useState<ServerInfo[]>([]);
+    // Last session's list is the FIRST render's list (home-interactive 2026-12-18): the rail is drawn in the first
+    // build, not one render later from the cache effect below (which stays, for a userId that arrives later).
+    const [servers, setServers] = useState<ServerInfo[]>(() => readCachedServers(userId));
     // Latest list for synchronous reads (removeServerLocal must return the
     // removed entry without relying on a setState updater having run).
     const serversRef = useRef<ServerInfo[]>([]);
@@ -305,15 +345,8 @@ export function useServers(token: string | null, userId?: string | null, deviceI
      * fresh data won the race and the cache is stale by definition.
      */
     useEffect(() => {
-        if (!userId) return;
-        try {
-            const cached = secureLocalStore.getItem(serversCacheKey(userId));
-            if (!cached) return;
-            const parsed = JSON.parse(cached);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-                setServers(prev => (prev.length > 0 ? prev : parsed));
-            }
-        } catch { /* corrupt cache — the network fetch is the source of truth */ }
+        const cached = readCachedServers(userId);
+        if (cached.length > 0) setServers(prev => (prev.length > 0 ? prev : cached));
     }, [userId]);
 
     /**
@@ -380,7 +413,7 @@ export function useServers(token: string | null, userId?: string | null, deviceI
                 // Shared with the key sweep's list fetch (Dashboard.requestMissingChannelKeys)
                 // when both fire for the same server at once - one request, not two.
                 shareInflight(`ch:${token}:${serverId}`, () => axios.get(apiUrl`/servers/${serverId}/channels`, {
-                    headers: { Authorization: `Bearer ${token}` },
+                    headers: { Authorization: `Bearer ${token}`, ...MINIAPPS_FEATURE_HEADERS },
                 })),
                 // `tree=1`: this build draws sub-categories (without it the API
                 // flattens them for older clients).
@@ -611,6 +644,8 @@ export function useServers(token: string | null, userId?: string | null, deviceI
             livekit_token: string;
             livekit_url: string;
             e2ee_key_b64: string;
+            /** Present (true) when voice bots may join this call: connect in per-person key mode. */
+            bot_voice?: boolean;
         };
     }, [token, deviceId]);
 
@@ -628,6 +663,8 @@ export function useServers(token: string | null, userId?: string | null, deviceI
             livekit_token: string;
             livekit_url: string;
             e2ee_key_b64: string;
+            /** Present (true) when voice bots may join this call: connect in per-person key mode. */
+            bot_voice?: boolean;
         };
     }, [token, deviceId]);
 
@@ -844,6 +881,7 @@ export function useServers(token: string | null, userId?: string | null, deviceI
             }
             // Reload servers list so the new server appears in the rail
             await loadServers();
+            await openInviteKeysAfterJoin(token, (outcome.data as { server_id?: string })?.server_id, code);
             return outcome.data as { server_id: string };
         } catch (err) {
             console.error('[useServers] joinServer failed:', err);

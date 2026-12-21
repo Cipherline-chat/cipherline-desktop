@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { startNativeSharePipeline, startFailureLatchesNative, type NativeShareApi, type NativeShareParams } from './nativeSharePipeline';
+import { windowStarved, starveVerdict, STARVE_WINDOWS, ZERO_FLOW_WINDOWS, backendFacts, startNativeSharePipeline, startFailureLatchesNative, type NativeShareApi, type NativeShareParams } from './nativeSharePipeline';
 import { NATIVE_AU_KIND, NATIVE_STATUS_KIND } from './nativeShareWorker';
 
 // Browser globals the dummy generator track needs (the test runs in node).
@@ -297,5 +297,44 @@ describe('startFailureLatchesNative', () => {
     it('a cancelled / timed-out chooser and a start-time stall do NOT latch native off for the session; real encoder/helper failures do', () => {
         for (const r of ['portal_denied', 'start_timeout', 'injection_watchdog']) expect(startFailureLatchesNative(r)).toBe(false);
         for (const r of ['encode_failed', 'encoder_open_failed', 'driver_too_old', 'no_frames', 'start_rejected', 'no_track_generator']) expect(startFailureLatchesNative(r)).toBe(true);
+    });
+});
+
+describe('windowStarved (the stand-in starvation watchdog)', () => {
+    it('owner report 12-13: ~90 AUs/s in, 1-3 pulls/s out, layer active = starved', () => {
+        expect(windowStarved({ pulls: 6, aus: 180, secs: 2, senderActive: true })).toBe(true);
+    });
+    it('a healthy window is not starved', () => {
+        expect(windowStarved({ pulls: 170, aus: 180, secs: 2, senderActive: true })).toBe(false);
+    });
+    it('a paused layer (nobody watching) is not starved', () => {
+        expect(windowStarved({ pulls: 0, aus: 180, secs: 2, senderActive: false })).toBe(false);
+    });
+    it('a quiet source (few AUs) is not starved', () => {
+        expect(windowStarved({ pulls: 0, aus: 10, secs: 2, senderActive: true })).toBe(false);
+    });
+});
+
+describe('starveVerdict (owner 12-15: 0 RTP packets reached the SFU, "publish time out" twice)', () => {
+    it('four windows (about 8 s) with no stand-in frame at all fire the watchdog (the full layer can take 5-7 s at a 300-500 kbps estimate)', () => {
+        expect(ZERO_FLOW_WINDOWS).toBe(4);
+        expect(starveVerdict(3, 3)).toBe(false);
+        expect(starveVerdict(4, 4)).toBe(true);
+    });
+    it('a trickle (pulls > 0) still needs the full STARVE_WINDOWS, as before', () => {
+        expect(starveVerdict(2, 0)).toBe(false);
+        expect(starveVerdict(STARVE_WINDOWS, 0)).toBe(true);
+    });
+    it('NEGATIVE: one zero window alone, or none, does not fire', () => {
+        expect(starveVerdict(1, 1)).toBe(false);
+        expect(starveVerdict(0, 0)).toBe(false);
+    });
+});
+
+describe('backendFacts (which encoder actually ran)', () => {
+    it('prefers the stats event, takes the reason from format, and says nothing when the host did not', () => {
+        expect(backendFacts({ nv: true, backend: 'NVIDIA NVENC' }, { nv: false, nvReason: 'x' })).toEqual({ nv: true, backend: 'NVIDIA NVENC', nvReason: 'x' });
+        expect(backendFacts(null, { nv: false, backend: 'NVIDIA H.264 Encoder MFT', nvReason: 'nvenc_open: 8' })).toEqual({ nv: false, backend: 'NVIDIA H.264 Encoder MFT', nvReason: 'nvenc_open: 8' });
+        expect(backendFacts(null, null)).toEqual({});
     });
 });

@@ -70,7 +70,7 @@ describe('SidebarConference: registers what is live, and the destination re-publ
         expect(start).toContain('reuseCloneRef.current = carriedCapture'); // a failed start stops it
         expect(start).toContain('await continueShareGrant(options)');
         // the HDR pipeline (its own capture) is not started for a carried capture
-        expect(conf).toContain('if (!sliceLayout && !isWindowSource && !carriedCapture) {');
+        expect(conf).toContain('if (!nativePipe && !sliceLayout && !isWindowSource && !carriedCapture) {');
     });
 
     it('a carried capture that cannot be started is stopped on every early return', () => {

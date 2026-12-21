@@ -1,0 +1,2 @@
+dir|window:ShareRigGame|40000|--enc nv
+diroff|window:ShareRigGame|40000|--enc nv --direct-off 1

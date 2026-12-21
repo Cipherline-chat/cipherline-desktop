@@ -106,6 +106,10 @@ export const AUDIT_FILTER_OPTIONS: AuditFilterOption[] = [
     { value: 'safety.update', get label() { return i18n.t('Safety settings changed'); } },
     { value: 'lockdown.start', get label() { return i18n.t('Lockdown started'); } },
     { value: 'lockdown.end', get label() { return i18n.t('Lockdown ended'); } },
+    { value: 'app.verify_decision', get label() { return i18n.t('Verification: decided about a member'); } },
+    { value: 'app.verify_settings', get label() { return i18n.t('Verification settings changed'); } },
+    { value: 'app.verify_raid', get label() { return i18n.t('Verification raid mode'); } },
+    { value: 'app.verify_setup', get label() { return i18n.t('Verification set-up helper'); } },
     { value: 'raid.detected', get label() { return i18n.t('Raid detected'); } },
     { value: 'antinuke.trip', get label() { return i18n.t('Moderator stopped by anti-nuke'); } },
     { value: 'antinuke.restore', get label() { return i18n.t('Moderator unfrozen'); } },
@@ -214,6 +218,15 @@ export function safetyKnobLabel(path: string): string {
     if (m) return i18n.t('Limit for {count}', { count: BUDGET_WORDS[m[1]] ?? humanize(m[1]).toLowerCase() });
     return humanize(path.split('.').pop() ?? path);
 }
+
+const LADDER_ACTION_WORDS: Record<string, string> = {
+    get timeout() { return i18n.t('a timeout'); }, get kick() { return i18n.t('removal'); }, get ban() { return i18n.t('a ban'); },
+};
+const SETTINGS_SECTION_WORDS: Record<string, string> = {
+    get welcome() { return i18n.t('the welcome settings'); }, get onboarding() { return i18n.t('the join questions'); },
+    get sticky_roles() { return i18n.t('which roles come back when someone rejoins'); }, get activity() { return i18n.t('the activity and leaderboard settings'); },
+    get mod_log_copy() { return i18n.t('where the moderation log is copied'); }, get app_email() { return i18n.t('the app email addresses'); },
+};
 
 function fmtDuration(seconds: number): string {
     if (seconds % 86400 === 0) { const d = seconds / 86400; return i18n.t('{d, plural, one {# day} other {# days}}', { d }); }
@@ -691,6 +704,147 @@ function describe(e: AuditEntryLike): AuditDescription {
         }
         case 'huddle.member.move': return out('phone', 'neutral', `${actor} moved ${target} into a call in ${channelLabel(chanName)}`);
         case 'huddle.member.disconnect': return out('phone', 'danger', `${actor} disconnected ${target} from a call in ${channelLabel(chanName)}`);
+
+        // ── Verification (contract 18): who decided what; a member's answers never reach the log ──
+        case 'app.verify_decision': {
+            if (str(d.door)) details.push(i18n.t('Door: {door}', { door: String(d.door) }));
+            if (str(d.note)) details.push(i18n.t('Note: {note}', { note: String(d.note) }));
+            const v = { actor, target };
+            switch (d.decision) {
+                case 'pass': return out('shield', 'ok', i18n.t('{actor} let {target} through Verification', v));
+                case 'refuse': return out('shield', 'danger', i18n.t('{actor} told {target} "not now" in Verification', v));
+                case 'again': return out('shield', 'neutral', i18n.t('{actor} gave {target} new tries in Verification', v));
+                case 'role': return out('shield', 'neutral', i18n.t('{actor} started the role for {target} again after Verification', v));
+                case 'rerun': return out('shield', 'accent', i18n.t('{actor} asked {target} to verify again', v));
+                case 'end': return out('shield', 'danger', i18n.t('{actor} took the Verification pass of {target} away', v));
+                default: return out('shield', 'accent', i18n.t('{actor} asked everybody to verify again ({count})', { actor, count: num(d.count) ?? 0 }));
+            }
+        }
+        case 'app.verify_settings':
+            return out('shield', 'accent', d.switched === 'on' ? i18n.t('{actor} switched Verification on', { actor }) : d.switched === 'off' ? i18n.t('{actor} switched Verification off', { actor }) : i18n.t('{actor} changed the Verification settings', { actor }));
+        case 'app.verify_raid':
+            return out('shield', d.on ? 'danger' : 'neutral', d.by === 'automatic' ? i18n.t('Verification switched raid mode on by itself') : d.on ? i18n.t('{actor} switched raid mode on in Verification', { actor }) : i18n.t('{actor} switched raid mode off in Verification', { actor }));
+        case 'app.verify_setup':
+            if (str(d.role)) details.push(i18n.t('Role: {role}', { role: String(d.role) }));
+            return out('shield', 'accent', d.did === 'set up' ? i18n.t('{actor} used the Verification helper to set up the server', { actor }) : i18n.t('{actor} took the Verification set-up back', { actor }));
+
+        // ── Warnings, cases and appeals ──
+        case 'member.warn': {
+            const cn = num(d.case_number); if (cn) details.push(i18n.t('Case #{n}', { n: cn }));
+            const step = num(d.ladder_step); const act = str(d.ladder_action);
+            if (step && act) details.push(i18n.t('Reached step {step} of the warning ladder ({action})', { step, action: LADDER_ACTION_WORDS[act] ?? humanizeAction(act).toLowerCase() }));
+            if (!reason) details.push(i18n.t('No reason given'));
+            return out('shield', 'danger', i18n.t('{actor} warned {target}', { actor, target }));
+        }
+        case 'member.warn_clear': {
+            const cn = num(d.case_number); if (cn) details.push(i18n.t('Case #{n}', { n: cn }));
+            return out('shield', 'ok', i18n.t('{actor} cleared a warning for {target}', { actor, target }));
+        }
+        case 'member.softban': {
+            if (!reason) details.push(i18n.t('No reason given'));
+            return out('ban', 'danger', i18n.t('{actor} removed {target} and deleted their recent messages (they can rejoin)', { actor, target }));
+        }
+        case 'case.close': {
+            const many = Array.isArray(d.case_numbers) ? d.case_numbers.length : 0;
+            if (many) return out('shield', 'ok', i18n.t('{actor} closed {n, plural, one {# case} other {# cases}}', { actor, n: many }));
+            const cn = num(d.case_number);
+            return out('shield', 'ok', cn ? i18n.t('{actor} closed case #{n} about {target}', { actor, n: cn, target }) : i18n.t('{actor} closed a case about {target}', { actor, target }));
+        }
+        case 'case.appeal': {
+            const cn = num(d.case_number); if (cn) details.push(i18n.t('Case #{n}', { n: cn }));
+            return out('shield', d.decision === 'accepted' ? 'ok' : 'neutral', d.decision === 'accepted' ? i18n.t('{actor} accepted {target}’s appeal', { actor, target }) : i18n.t('{actor} turned down {target}’s appeal', { actor, target }));
+        }
+        // ── Automatic protection ──
+        case 'honeypot.trip': return out('shield', 'danger', i18n.t('{target} posted in the trap channel {channel}', { target, channel: channelLabel(chanName) }));
+        case 'spam.flood': case 'spam.reaction': {
+            const n = num(d.count), w = num(d.window_s);
+            if (n !== null && w !== null) details.push(i18n.t('{n} in {w} seconds', { n, w }));
+            if (d.test === true) details.push(i18n.t('Test only: nothing was done'));
+            const what = e.action === 'spam.flood' ? i18n.t('sent messages too fast') : i18n.t('added reactions too fast');
+            return out('shield', d.test === true ? 'neutral' : 'danger', i18n.t('Spam protection noticed that {target} {what}', { target, what }));
+        }
+        case 'join.flag': {
+            const c = str(d.check); if (c) details.push(i18n.t('Check: {check}', { check: humanizeAction(c).toLowerCase() }));
+            return out('userPlus', 'accent', i18n.t('Join checks held {target} for a moderator to look at', { target }));
+        }
+        case 'lockdown.extend': {
+            const m = num(d.added_minutes); if (m) details.push(i18n.t('{t} longer', { t: fmtDuration(m * 60) }));
+            const until = str(d.until);
+            if (until && !Number.isNaN(Date.parse(until))) details.push(i18n.t('Until {when}', { when: formatDateTime(new Date(until), undefined, { dateStyle: 'medium', timeStyle: 'short' }) }));
+            return out('shield', 'danger', i18n.t('{actor} extended the lockdown', { actor }));
+        }
+        case 'alert.dismiss': {
+            const n = num(d.count) ?? 1;
+            return out('shield', 'neutral', i18n.t('{actor} dismissed {n, plural, one {a safety alert} other {# safety alerts}}', { actor, n }));
+        }
+        case 'channel.lock': {
+            const exp = str(d.expires_at);
+            if (exp && !Number.isNaN(Date.parse(exp))) details.push(i18n.t('Until {when}', { when: formatDateTime(new Date(exp), undefined, { dateStyle: 'medium', timeStyle: 'short' }) }));
+            return out('hash', 'danger', d.automatic === true ? i18n.t('{channel} was locked automatically', { channel: channelLabel(chanName) }) : i18n.t('{actor} locked {channel}', { actor, channel: channelLabel(chanName) }));
+        }
+        case 'channel.unlock':
+            return out('hash', 'ok', d.automatic === true ? i18n.t('{channel} unlocked on its own (its lock ended)', { channel: channelLabel(chanName) }) : i18n.t('{actor} unlocked {channel}', { actor, channel: channelLabel(chanName) }));
+        case 'invite.use': return out('link', 'ok', e.target_username ? i18n.t('{actor} joined with {target}’s invite link', { actor, target }) : i18n.t('{actor} joined with an invite link', { actor }));
+        // ── Rules and filters ──
+        case 'ruleset.publish': {
+            const v = num(d.version), r = num(d.rules);
+            if (r !== null) details.push(i18n.t('{n, plural, one {# filter} other {# filters}} in force', { n: r }));
+            if (v) details.push(i18n.t('Version {v}', { v }));
+            return out('shield', 'accent', i18n.t('{actor} saved the message filters', { actor }));
+        }
+        case 'rules.gate': {
+            if (d.reaccept === true) details.push(i18n.t('Everyone must accept the rules again'));
+            return out('shield', 'accent', d.gate === false ? i18n.t('{actor} stopped asking new members to accept the rules', { actor }) : d.gate === true ? i18n.t('{actor} now asks new members to accept the rules', { actor }) : i18n.t('{actor} changed who must accept the rules', { actor }));
+        }
+        // ── Automations, role pickers, welcome ──
+        case 'automation.create': return out('info', 'ok', i18n.t('{actor} created the automation "{name}"', { actor, name: str(d.name) ?? i18n.t('Untitled') }));
+        case 'automation.update': return out('info', 'accent', i18n.t('{actor} edited the automation "{name}"', { actor, name: str(d.name) ?? i18n.t('Untitled') }));
+        case 'automation.delete': return out('info', 'danger', i18n.t('{actor} deleted the automation "{name}"', { actor, name: str(d.name) ?? i18n.t('Untitled') }));
+        case 'automation.pause': {
+            const r = str(d.reason); if (r) details.push(i18n.t('Why: {why}', { why: humanizeAction(r).toLowerCase() }));
+            return out('info', 'neutral', e.actor_user_id ? i18n.t('{actor} paused an automation', { actor }) : i18n.t('An automation paused itself'));
+        }
+        case 'automation.resume': return out('info', 'ok', i18n.t('{actor} switched an automation back on', { actor }));
+        case 'automation.settings': {
+            const sec = str(d.section) ?? '';
+            const what = SETTINGS_SECTION_WORDS[sec] ?? humanizeAction(sec).toLowerCase();
+            return out(sec === 'welcome' || sec === 'onboarding' ? 'userPlus' : sec === 'sticky_roles' ? 'role' : 'info', 'accent', i18n.t('{actor} changed {what}', { actor, what }));
+        }
+        case 'rolemenu.update':
+            return out('role', d.before === null ? 'ok' : 'accent', d.before === null ? i18n.t('{actor} created the role picker "{name}"', { actor, name: str(d.name) ?? i18n.t('Untitled') }) : i18n.t('{actor} edited the role picker "{name}"', { actor, name: str(d.name) ?? i18n.t('Untitled') }));
+        case 'rolemenu.delete': return out('role', 'danger', i18n.t('{actor} deleted the role picker "{name}"', { actor, name: str(d.name) ?? i18n.t('Untitled') }));
+        case 'infocard.update':
+            return out('pin', 'accent', d.after === null ? i18n.t('{actor} removed the info card in {channel}', { actor, channel: channelLabel(chanName) }) : i18n.t('{actor} updated the info card in {channel}', { actor, channel: channelLabel(chanName) }));
+        case 'scheduled_message.create': {
+            const n = num(d.count) ?? 1;
+            const first = str(d.first_release_at);
+            if (first && !Number.isNaN(Date.parse(first))) details.push(i18n.t('First one {when}', { when: formatDateTime(new Date(first), undefined, { dateStyle: 'medium', timeStyle: 'short' }) }));
+            if (d.recurring === true) details.push(i18n.t('Repeats'));
+            return out('hash', 'ok', i18n.t('{actor} scheduled {n, plural, one {a message} other {# messages}} in {channel}', { actor, n, channel: channelLabel(chanName) }));
+        }
+        case 'scheduled_message.cancel': return out('hash', 'neutral', d.series_id ? i18n.t('{actor} cancelled a repeating scheduled message', { actor }) : i18n.t('{actor} cancelled a scheduled message', { actor }));
+        // ── Discovery, stickers, apps, webhooks, export ──
+        case 'discovery.listing_update': {
+            if (d.back_to_review === true) details.push(i18n.t('Sent back for review'));
+            return out('server', 'accent', i18n.t('{actor} edited the server’s Discover listing', { actor }));
+        }
+        case 'discovery.submit': return out('server', 'ok', i18n.t('{actor} sent the server to Discover for review', { actor }));
+        case 'discovery.withdraw': return out('server', 'neutral', i18n.t('{actor} took the server out of Discover', { actor }));
+        case 'sticker.create': return out('smile', 'ok', i18n.t('{actor} added the sticker "{name}"', { actor, name: str(d.name) ?? i18n.t('sticker') }));
+        case 'sticker.update': return out('smile', 'accent', i18n.t('{actor} renamed a sticker to "{name}"', { actor, name: str(d.after) ?? str(d.name) ?? i18n.t('sticker') }));
+        case 'sticker.delete': return out('smile', 'danger', i18n.t('{actor} deleted the sticker "{name}"', { actor, name: str(d.name) ?? i18n.t('sticker') }));
+        case 'audit.export': return out('info', 'neutral', i18n.t('{actor} downloaded {n, plural, one {# audit log entry} other {# audit log entries}}', { actor, n: num(d.count) ?? 0 }));
+        case 'app.install': {
+            const perms = strs(d.permissions); if (perms.length) details.push(i18n.t('Can: {perms}', { perms: perms.slice(0, 6).map(p => humanizeAction(p).toLowerCase()).join(', ') }));
+            return out('server', 'ok', i18n.t('{actor} added the app {app}', { actor, app: str(d.app_name) ?? target }));
+        }
+        case 'app.update': return out('server', 'accent', i18n.t('{actor} changed what the app {app} can do', { actor, app: str(d.app_name) ?? target }));
+        case 'app.uninstall': return out('server', 'danger', i18n.t('{actor} removed the app {app}', { actor, app: str(d.app_name) ?? target }));
+        case 'app.quarantine': return out('shield', 'danger', i18n.t('Rogue-moderator protection froze the app {app}', { app: target }));
+        case 'app.command_permissions': return out('permissions', 'accent', i18n.t('{actor} changed who can use the commands of {app}', { actor, app: target }));
+        case 'webhook.create': return out('link', 'ok', i18n.t('{actor} created the webhook "{name}" in {channel}', { actor, name: str(d.webhook_name) ?? i18n.t('webhook'), channel: channelLabel(chanName) }));
+        case 'webhook.update': return out('link', 'accent', i18n.t('{actor} edited the webhook "{name}" in {channel}', { actor, name: str(d.webhook_name) ?? i18n.t('webhook'), channel: channelLabel(chanName) }));
+        case 'webhook.delete': return out('link', 'danger', i18n.t('{actor} deleted the webhook "{name}"', { actor, name: str(d.webhook_name) ?? i18n.t('webhook') }));
 
         default:
             return fallback(e);

@@ -1,8 +1,29 @@
 /* Welcome & roles extras (mod-ux-build3b): welcome wording editor, channel role menus, onboarding list. Tokens only. */
-.mcm-chanmenus{display:flex;flex-direction:column;gap:8px;margin:8px 16px 0;min-width:0}
-.mcm-chanmenus-toggle{display:inline-flex;align-items:center;gap:6px;align-self:flex-start}
-.mcm-chanmenus-body{display:flex;flex-wrap:wrap;gap:12px;min-width:0}
-.mcm-chanmenus-body > .rmv{flex:1 1 260px;max-width:420px}
+/* The role strip above a channel's messages: one slim bar (what you hold at a glance) that opens a bounded panel. Tokens only. */
+.mcm-chanmenus{container-type:inline-size;flex:none;min-width:0;margin:8px 16px 0;border-radius:12px;background:var(--cl-surface);box-shadow:inset 0 0 0 1px var(--cl-border);overflow:hidden}
+.mcm-chanmenus-toggle{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:6px 12px;border:0;background:none;color:var(--cl-text);font:inherit;font-size:13px;font-weight:800;text-align:left;cursor:pointer}
+.mcm-chanmenus-toggle:hover{background:var(--cl-overlay-hover)}
+.mcm-chanmenus-toggle:focus-visible{outline:2px solid var(--cl-lume);outline-offset:-2px;border-radius:12px}
+.mcm-chanmenus-icon{flex:none;color:var(--cl-lume-text)}
+.mcm-chanmenus-title{flex:none}
+.mcm-chanmenus-hint{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:var(--cl-muted)}
+.mcm-chanmenus-badge{flex:none;min-width:20px;padding:0 6px;border-radius:999px;background:var(--cl-lume-tint);color:var(--cl-lume-text);font-size:11.5px;line-height:20px;text-align:center}
+.mcm-chanmenus-chips{display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;flex:1 1 auto}
+.mcm-chanmenus-chip{flex:0 1 auto;min-width:0;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 8px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--cl-border);color:var(--cl-muted);font-size:11.5px;font-weight:700}
+.mcm-chanmenus-more{flex:none;font-size:11.5px;font-weight:700;color:var(--cl-faint)}
+.mcm-chanmenus-chev{flex:none;margin-left:auto;color:var(--cl-muted);transition:transform .15s}
+@media (prefers-reduced-motion:reduce){.mcm-chanmenus-chev{transition:none}}
+@container (max-width:520px){.mcm-chanmenus-chips{display:none}}
+/* bounded: a long list scrolls inside the panel instead of pushing the conversation off the screen */
+.mcm-chanmenus-body{display:flex;flex-direction:column;gap:10px;min-width:0;max-height:min(42vh,320px);overflow-y:auto;overscroll-behavior:contain;padding:10px 12px 12px;border-top:1px solid var(--cl-border)}
+.mcm-chanmenus-body > .rmv--flat + .rmv--flat{padding-top:10px;border-top:1px solid var(--cl-border)}
+.rmv--flat{display:grid;grid-template-columns:minmax(0,1fr);gap:6px 14px;padding:0;background:none;box-shadow:none;border-radius:0}
+.rmv--flat .rmv-head{display:flex;flex-direction:column;gap:1px;min-width:0}
+.rmv--flat .rmv-name{font-size:13px}
+.rmv--flat .rmv-hint{font-size:11.5px;font-weight:600;color:var(--cl-faint)}
+.rmv--flat .rmv-opts{gap:6px}
+.rmv--flat .rmv-opt{padding:4px 10px;font-size:12.5px}
+@container (min-width:560px){.rmv--flat{grid-template-columns:150px minmax(0,1fr)}}
 
 .wlw{display:flex;flex-direction:column;gap:10px;min-width:0}
 .wlw-item{display:flex;flex-direction:column;gap:6px;min-width:0}
@@ -20,5 +41,3 @@
 .mk-row.is-wide .mk-row-ctl > .wlw{flex:1 1 auto;width:100%}
 .mcb-q .mcb-block-row{gap:20px}
 .mcb-q .mcm-inline{display:inline-flex;align-items:center;gap:8px}
-.mcm-chanmenus-body{padding:2px} /* grows to fit every menu: no inner scroll box, which had cut the third choice of a menu in half. The choices inside wrap. */
-.mcm-chanmenus{flex:none}

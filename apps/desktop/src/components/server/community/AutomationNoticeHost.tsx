@@ -16,6 +16,14 @@ const MAX_SHOWN = 3;
 const waitForCelebration = async (): Promise<void> => {
     for (let i = 0; i < 60 && typeof document !== 'undefined' && document.querySelector('[data-testid="level-up"]'); i++) await new Promise(r => setTimeout(r, 1000));
 };
+/**
+ * A card that arrives while a dialog is open waits (up to five minutes) for it to close. The welcome lands the moment a newcomer accepts the rules, which is
+ * exactly when the join questions open: it used to sit dimmed and blurred behind that dialog and close itself before the member could read it.
+ */
+const MODAL_WAIT_S = 300;
+const waitForDialogs = async (): Promise<void> => {
+    for (let i = 0; i < MODAL_WAIT_S && typeof document !== 'undefined' && document.querySelector('[aria-modal="true"]'); i++) await new Promise(r => setTimeout(r, 1000));
+};
 
 export interface AutomationNoticeHostProps {
     token: string | null;
@@ -97,6 +105,7 @@ export const AutomationNoticeHost: React.FC<AutomationNoticeHostProps> = ({ toke
                 const r = await resolveNotice(d, me.userId as string, vars, (id, kind) => loadServerTemplate(d.server_id, id, kind));
                 if (!r) return;
                 await waitForCelebration();
+                await waitForDialogs();
                 const key = ++seq.current;
                 setShown(s => [...s, { ...r, key, serverId: d.server_id }].slice(-MAX_SHOWN));
                 window.setTimeout(() => setShown(s => s.filter(x => x.key !== key)), AUTO_CLOSE_MS);

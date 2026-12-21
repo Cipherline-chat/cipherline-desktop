@@ -148,6 +148,13 @@ describe('a failed H.265 is retried after 12 minutes', () => {
         expect(hasHevcFailed(1_000 + 13 * MIN)).toBe(false);
     });
 
+    it('a live screen share holds the retry back until it ends (no mid-share swap)', () => {
+        markHevcFailed(1_000);
+        expect(hasHevcFailed(1_000 + 20 * MIN, true)).toBe(true);
+        expect(hasHevcFailed(1_000 + 21 * MIN, true)).toBe(true);
+        expect(hasHevcFailed(1_000 + 22 * MIN, false)).toBe(false);
+    });
+
     it('a fresh failure re-arms the full window', () => {
         markHevcFailed(0);
         expect(hasHevcFailed(12 * MIN)).toBe(false);

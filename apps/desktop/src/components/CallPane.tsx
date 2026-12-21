@@ -48,6 +48,9 @@ import { installE2EESenderCodecPin, e2eeWorkerOf, type CodecPinRoom } from '../u
 import { describeE2EEActivationFailure, type E2EEActivationFailure } from '../utils/e2eeActivation';
 import { E2EEActivator } from './E2EEActivator';
 import { RotatingKeyProvider } from '../utils/e2eeKeyRing';
+import { PerIdentityKeyProvider } from '../utils/botVoice/perIdentityKeyProvider';
+import { identityFromToken } from '../utils/botVoice/botVoiceKeys';
+import { BotVoiceBridge, BotVoiceStore, BotVoiceStoreContext, type BotVoiceConfig } from './call/BotVoice';
 import { TrackCueController, type CuePublication, type CueParticipant } from '../utils/callTrackCues';
 import { shareHold, attachShareHoldToRoom, type ShareHoldRoom } from '../utils/shareHold';
 import { ROSTER_ONLY } from '../utils/callRosterEvents';
@@ -332,6 +335,10 @@ interface CallPaneProps {
     /** Fired when the room first reports Connected — Dashboard swaps its
      *  joining controls for the real ones in the same commit. */
     onRoomConnected?: () => void;
+    /** Voice bots may join this call (the API said `bot_voice: true` on spawn/join): connect in per-person key mode
+     *  so a bot can be given a key that opens nothing but its own voice (spec 20). Fixed for the life of the pane:
+     *  LiveKit reads the key mode once, when the Room is built. */
+    botVoice?: BotVoiceConfig | null;
 }
 
 const CallAudioEffects = ({ isInitiator, noRinging, roomConnected }: { isInitiator?: boolean; noRinging?: boolean; roomConnected: boolean }) => {
@@ -664,8 +671,17 @@ export const CallPane = ({
     joinMuted = false,
     joinDeafened = false,
     onRoomConnected,
+    botVoice = null,
 }: CallPaneProps) => {
-    const [keyProvider] = useState(() => new RotatingKeyProvider());
+    // Per-person key mode needs our own LiveKit identity before connecting (keys are installed per identity).
+    // VITE_BOT_VOICE=0 is a build-time kill switch back to the shared-key mode.
+    const [botMode] = useState<{ provider: PerIdentityKeyProvider; myIdentity: string; store: BotVoiceStore } | null>(() => {
+        if (!botVoice || import.meta.env.VITE_BOT_VOICE === '0') return null;
+        const me = identityFromToken(token);
+        if (!me) return null;
+        return { provider: new PerIdentityKeyProvider(me, botVoice.channelId), myIdentity: me, store: new BotVoiceStore() };
+    });
+    const [keyProvider] = useState<RotatingKeyProvider | PerIdentityKeyProvider>(() => botMode?.provider ?? new RotatingKeyProvider());
 
     // ── Instant join ─────────────────────────────────────────────────────
     // The in-call UI (SidebarConference: tiles + the real ControlBar) mounts
@@ -973,24 +989,23 @@ export const CallPane = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    // ICE config: livekit-client's defaults probe Google + Twilio public
-    // STUN servers (stun.l.google.com, global.stun.twilio.com). On a LAN
-    // dev box where DNS for those is filtered/blocked we get a flood of
-    // `Failed to resolve address ... errorcode: -105` errors in the
-    // Electron console — and they're useless to us anyway: peers reach
-    // the LiveKit SFU directly via 7881/TCP + 7882/UDP on the dev box's
-    // LAN IP (livekit.yaml: use_external_ip:false, node_ip:LAN).
-    //
-    // Empty iceServers ⇒ rely solely on the SFU-delivered list. For
-    // self-hosted dev that list is empty (turn.enabled:false in
-    // livekit.yaml), which is fine for LAN. When TURN is enabled in
-    // prod, the SFU will inject TURN creds at JoinResponse time and
-    // they take effect on top of this baseline.
+    // ICE config. Do NOT pass `iceServers` here, not even an empty array.
+    // livekit-client only applies the SFU's JoinResponse ICE list when the
+    // client config has NO `iceServers` key (RTCEngine.makeRTCConfiguration:
+    // `if (serverResponse.iceServers && !rtcConfig.iceServers)`), and `![]` is
+    // false, so `iceServers: []` silently discarded the server's STUN AND its
+    // TURN relay (turn.cipherline.chat, 5349/TLS + 3478/UDP, enabled on prod).
+    // Result: on any network where direct UDP to 7882 does not work (most VPNs,
+    // reported on Linux 2026-12-20) there was no relay to fall back to, ICE
+    // timed out at 15 s. livekit-client has no built-in public STUN default
+    // (`rtcConfig = {}`), so omitting the key costs nothing; the dev-box LAN
+    // `Failed to resolve stun...` console noise is Chromium-internal (main.ts)
+    // and unrelated. Pinned by callPaneIceServers.wiring.test.ts.
     //
     // NOTE: rtcConfig lives on RoomConnectOptions (passed to Room.connect()),
     // not RoomOptions (passed to `new Room()`) — see connectOptions below.
     const connectOptions = useMemo((): RoomConnectOptions => ({
-        rtcConfig: { iceServers: [] },
+        rtcConfig: {},
     }), []);
 
     const roomOptions = useMemo((): RoomOptions => ({
@@ -1230,6 +1245,7 @@ export const CallPane = ({
 
     return (
         <div className="hidden">
+          <BotVoiceStoreContext.Provider value={botMode?.store ?? null}>
             <LiveKitRoom
                 // Only start what the token lets us publish. A member who may
                 // CONNECT but not SPEAK (or is under a server-mute) gets a token
@@ -1333,6 +1349,7 @@ export const CallPane = ({
                         clear. Mounted even on a keyless call — see the
                         component docstring. */}
                     <RemoteE2EEWatcher
+                        apiToken={apiToken}
                         onChange={(snapshot) => {
                             setRemoteEncryption(snapshot);
                             onRemoteEncryptionChange?.(snapshot);
@@ -1372,6 +1389,7 @@ export const CallPane = ({
                         callServerId={callServerId}
                         encryptionIndicatorMode={encryptionIndicatorMode}
                         unencryptedIdentities={remoteEncryption.unencryptedIdentities}
+                        undecryptableIdentities={remoteEncryption.undecryptableIdentities}
                     />}
 
                     <MicProcessorBridge token={token} voice={voice} />
@@ -1418,7 +1436,13 @@ export const CallPane = ({
                     {/* GPU process restart ("graphics driver reset") → recover
                         this call's video (utils/gpuRecovery.ts). */}
                     <GpuRecoveryController />
+
+                    {/* Speak-only voice bots: roster keys, key hand-off, mute-for-me (components/call/BotVoice.tsx). */}
+                    {botMode && botVoice && (
+                        <BotVoiceBridge provider={botMode.provider} store={botMode.store} config={botVoice} myUserId={botMode.myIdentity} keyEpoch={e2eeKeyEpoch} />
+                    )}
             </LiveKitRoom>
+          </BotVoiceStoreContext.Provider>
         </div>
     );
 };
@@ -1444,7 +1468,7 @@ export const HANDOVER_MIC_WAIT_MS = 1000;
  *  it through its own hooks (useParticipants, contexts), unaffected. */
 const MemoSidebarConference = React.memo(SidebarConference);
 
-const CallSidebarPortal = ({ apiToken, onLeave, onInactivityWarning, localAvatarUrl, activeChatAvatarUrl, activeChatUserId, activeChatTitle, sessionId, isGroup, noRinging, isHuddle, onFocusedStreamChange, voice, memberRoleColors, memberAvatarMap, canServerMute, onServerMuteTrack, isActive, channelPermissions, callServerId, encryptionIndicatorMode, unencryptedIdentities, initialMuted, initialDeafened, instantEnter, onSeedConsumed }: { initialMuted?: boolean, initialDeafened?: boolean, instantEnter?: boolean, onSeedConsumed?: () => void, apiToken: string, onLeave: (wasLastPerson?: boolean, deliberate?: boolean) => void, onInactivityWarning?: (active: boolean) => void, localAvatarUrl?: string, activeChatAvatarUrl?: string, activeChatUserId?: string, activeChatTitle?: string, sessionId?: string, isGroup?: boolean, noRinging?: boolean, isHuddle?: boolean, onFocusedStreamChange?: (active: boolean) => void, voice?: VoiceSettingsHook, memberRoleColors?: Record<string, string | null>, memberAvatarMap?: Record<string, string | null>, canServerMute?: boolean, onServerMuteTrack?: (targetUserId: string, trackType: 'audio' | 'video' | 'screenshare' | 'deafen', muted: boolean) => void, isActive?: boolean, channelPermissions?: bigint, callServerId?: string | null, encryptionIndicatorMode: Extract<CallEncryptionIndicatorMode, 'connected' | 'degraded'>, unencryptedIdentities?: string[] }) => {
+const CallSidebarPortal = ({ apiToken, onLeave, onInactivityWarning, localAvatarUrl, activeChatAvatarUrl, activeChatUserId, activeChatTitle, sessionId, isGroup, noRinging, isHuddle, onFocusedStreamChange, voice, memberRoleColors, memberAvatarMap, canServerMute, onServerMuteTrack, isActive, channelPermissions, callServerId, encryptionIndicatorMode, unencryptedIdentities, undecryptableIdentities, initialMuted, initialDeafened, instantEnter, onSeedConsumed }: { initialMuted?: boolean, initialDeafened?: boolean, instantEnter?: boolean, onSeedConsumed?: () => void, apiToken: string, onLeave: (wasLastPerson?: boolean, deliberate?: boolean) => void, onInactivityWarning?: (active: boolean) => void, localAvatarUrl?: string, activeChatAvatarUrl?: string, activeChatUserId?: string, activeChatTitle?: string, sessionId?: string, isGroup?: boolean, noRinging?: boolean, isHuddle?: boolean, onFocusedStreamChange?: (active: boolean) => void, voice?: VoiceSettingsHook, memberRoleColors?: Record<string, string | null>, memberAvatarMap?: Record<string, string | null>, canServerMute?: boolean, onServerMuteTrack?: (targetUserId: string, trackType: 'audio' | 'video' | 'screenshare' | 'deafen', muted: boolean) => void, isActive?: boolean, channelPermissions?: bigint, callServerId?: string | null, encryptionIndicatorMode: Extract<CallEncryptionIndicatorMode, 'connected' | 'degraded'>, unencryptedIdentities?: string[], undecryptableIdentities?: string[] }) => {
     // Track the portal target via state so we re-render when it appears in
     // the DOM. We poll briefly with rAF until the target appears, then watch
     // for its removal via a MutationObserver on document.body.
@@ -1538,6 +1562,7 @@ const CallSidebarPortal = ({ apiToken, onLeave, onInactivityWarning, localAvatar
             callServerId={callServerId}
             encryptionIndicatorMode={encryptionIndicatorMode}
             unencryptedIdentities={unencryptedIdentities}
+            undecryptableIdentities={undecryptableIdentities}
             initialMuted={initialMuted}
             initialDeafened={initialDeafened}
             instantEnter={instantEnter}

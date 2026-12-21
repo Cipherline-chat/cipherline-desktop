@@ -6,6 +6,8 @@ import {
     SUGGESTION_LIMITS, PLATFORM_LABEL, buildSuggestion, currentPlatform, normalizeTitle, sendSuggestion,
     type SuggestionBody, type SuggestionCategory, type SuggestionResult,
 } from '../../utils/suggestions';
+import { ReportImagePicker } from '../diagnostics/ReportImagePicker';
+import { uploadReportImages, releasePicked, type PickedImage, type UploadOutcome } from '../../utils/reportImages';
 import '../diagnostics/reportProblem.css';
 import './suggestion.css';
 import { EMPTY_DRAFT, getSuggestionDraft, setSuggestionDraft, type SuggestionDraft } from './suggestionDraft';
@@ -38,17 +40,21 @@ export interface SuggestionModalProps {
     onClose: () => void;
     /** Injectable for the screenshot harness and tests. */
     send?: (body: SuggestionBody, token: string) => Promise<SuggestionResult>;
+    /** Injectable for tests; uploads the user's pictures once the suggestion is stored. */
+    uploadImages?: (id: string, images: PickedImage[], token: string) => Promise<UploadOutcome>;
 }
 
 type Phase = 'edit' | 'sending' | 'sent';
 
-export const SuggestionModal: React.FC<SuggestionModalProps> = ({ token, username, onClose, send = sendSuggestion }) => {
+export const SuggestionModal: React.FC<SuggestionModalProps> = ({ token, username, onClose, send = sendSuggestion, uploadImages = (id, imgs, tok) => uploadReportImages('suggestion', id, imgs, tok) }) => {
     const [open, setOpen] = useState(true);
     const [draft, setDraft] = useState<Draft>(getSuggestionDraft);
     const [phase, setPhase] = useState<Phase>('edit');
     const [error, setError] = useState<string | null>(null);
     const [tried, setTried] = useState(false);
     const [sentContact, setSentContact] = useState(false);
+    const [images, setImages] = useState<PickedImage[]>([]);
+    const [imageNote, setImageNote] = useState<string | null>(null);
     const headingRef = useRef<HTMLHeadingElement>(null);
     const doneRef = useRef<HTMLHeadingElement>(null);
     const errorRef = useRef<HTMLDivElement>(null);
@@ -89,6 +95,13 @@ export const SuggestionModal: React.FC<SuggestionModalProps> = ({ token, usernam
         setError(null);
         const r = await send(buildSuggestion({ ...draft, category: draft.category }), token);
         if (r.ok) {
+            setImageNote(null);
+            if (images.length > 0) {
+                const up = r.id ? await uploadImages(r.id, images, token) : { sent: 0, failed: images.length, message: 'failed' };
+                if (up.failed > 0) setImageNote(i18n.t('Your suggestion was sent, but {failed} of your pictures couldn’t be added.', { failed: up.failed }));
+                releasePicked(images);
+                setImages([]);
+            }
             setSentContact(draft.contactOk);
             setSuggestionDraft(EMPTY);
             setPhase('sent');
@@ -100,6 +113,7 @@ export const SuggestionModal: React.FC<SuggestionModalProps> = ({ token, usernam
 
     const another = () => {
         setDraft(EMPTY);
+        setImageNote(null);
         setTried(false);
         setError(null);
         setPhase('edit');
@@ -151,6 +165,7 @@ export const SuggestionModal: React.FC<SuggestionModalProps> = ({ token, usernam
                             <div className="rp-done-text">
                                 {(sentContact ? i18n.t('The team reads every suggestion. If we have a question, or once it ships, we may get in touch.') : i18n.t('The team reads every suggestion. You chose not to be contacted, so we won’t follow up about this one.'))}
                             </div>
+                            {imageNote && <div className="rp-notice rp-notice--err" role="status" style={{ marginTop: 12 }}><AlertTriangle size={15} aria-hidden /><span>{imageNote}</span></div>}
                         </div>
                     </div>
                     <div className="rp-foot sg-foot-done">
@@ -239,6 +254,8 @@ export const SuggestionModal: React.FC<SuggestionModalProps> = ({ token, usernam
                             <div id="sg-details-help" className="rp-help">{i18n.t('Please don’t include passwords, messages or anything else private.')}</div>
                         </div>
 
+                        <ReportImagePicker idPrefix="sg" images={images} onChange={setImages} disabled={phase === 'sending'} />
+
                         <div className="sg-contact" data-on={draft.contactOk}>
                             <ClCheckbox
                                 checked={draft.contactOk}
@@ -254,7 +271,9 @@ export const SuggestionModal: React.FC<SuggestionModalProps> = ({ token, usernam
 
                         <div className="rp-never sg-sentwith">
                             <ShieldCheck size={15} aria-hidden />
-                            <span>{i18n.t('Sent with it: Cipherline {APP_VERSION} on {platformLabel}. Nothing else is attached.', { APP_VERSION, platformLabel })}</span>
+                            <span>{images.length > 0
+                                ? i18n.t('Sent with it: Cipherline {APP_VERSION} on {platformLabel}, and the pictures you added. Nothing else is attached.', { APP_VERSION, platformLabel })
+                                : i18n.t('Sent with it: Cipherline {APP_VERSION} on {platformLabel}. Nothing else is attached.', { APP_VERSION, platformLabel })}</span>
                         </div>
 
                         {error && (

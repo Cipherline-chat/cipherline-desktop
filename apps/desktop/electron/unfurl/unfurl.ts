@@ -98,6 +98,7 @@ import { isExpiringMediaUrl, isShortLoop, type MediaFacts } from './media-sniff'
 import { probeMedia, type ProbeResult } from './media-probe';
 import { isGifPageHost, isKlipyPageUrl, pageMedia } from './page-media';
 import { withRetry } from './retry';
+import { musicFactsFromHead, musicServiceOf, soundCloudFacts, WAVE_HOST, waveFromJson, type LinkEmbedMusic } from './music';
 
 export const UNFURL_LIMITS = {
     timeoutMs: 4000,
@@ -147,6 +148,8 @@ export interface UnfurlDraft {
     spoiler?: boolean;
     score?: number;
     comments?: number;
+    /** A music link's facts (music.ts). */
+    music?: LinkEmbedMusic;
 }
 
 export type ImageBytes = { bytes: Uint8Array; mime: string };
@@ -590,12 +593,55 @@ async function pageCard(url: string, href: string, deps: UnfurlDeps): Promise<Ok
         ...(page.color ? { color: page.color } : {}),
         ...(page.largeImage ? { image_large: true } : {}),
     };
-    // The picture and the site's icon in parallel.
-    const [image, icon] = await Promise.all([firstImage([thumb], deps, ua), firstIcon(iconCandidates(read.html, finalUrl), deps, ua)]);
+    // The picture, the site's icon and a music link's facts in parallel.
+    const [image, icon, music] = await Promise.all([firstImage([thumb], deps, ua), firstIcon(iconCandidates(read.html, finalUrl), deps, ua), musicFacts(href, read.html, deps)]);
+    if (music) embed.music = music;
     // A real page without a picture of its own: worth a snapshot (the sender's
     // app may take one; never for a wall, an error status or an unreachable
     // host, which got the minimal card above).
     return { ok: true, embed, ...(image ? { image } : { snapshot: true as const }), ...(icon ? { icon } : {}), snapshotable: true };
+}
+
+const SC_PAGE_HOST = (h: string) => h === 'soundcloud.com' || h === 'www.soundcloud.com' || h === 'm.soundcloud.com';
+
+/** A music link's facts (music.ts): from the head already read, or SoundCloud's page data + waveform. Never throws. */
+async function musicFacts(href: string, head: string, deps: UnfurlDeps): Promise<LinkEmbedMusic | undefined> {
+    const service = musicServiceOf(href);
+    if (!service) return undefined;
+    if (service !== 'soundcloud') return musicFactsFromHead(head) ?? undefined;
+    try {
+        const page = await fetchTextPinned(href, {
+            accept: pageAccept,
+            allowedTypes: ['text/html', 'application/xhtml+xml'],
+            maxBytes: UNFURL_LIMITS.htmlMaxBytes,
+            timeoutMs: UNFURL_LIMITS.providerPageTimeoutMs,
+            maxRedirects: UNFURL_LIMITS.maxRedirects,
+            truncate: true,
+            userAgent: EMBED_FETCH_UA,
+            hostAllowed: SC_PAGE_HOST,
+        }, deps.fetchDeps);
+        const facts = soundCloudFacts(page.text);
+        if (!facts) return undefined;
+        if (facts.waveUrl) {
+            try {
+                const w = await fetchTextPinned(facts.waveUrl, {
+                    accept: 'application/json',
+                    allowedTypes: ['application/json', 'text/json'],
+                    maxBytes: UNFURL_LIMITS.oembedMaxBytes,
+                    timeoutMs: UNFURL_LIMITS.timeoutMs,
+                    maxRedirects: 0,
+                    truncate: false,
+                    userAgent: EMBED_FETCH_UA,
+                    hostAllowed: (h) => h === WAVE_HOST,
+                }, deps.fetchDeps);
+                const wave = waveFromJson(w.text);
+                if (wave) facts.music.wave = wave;
+            } catch { /* the card without its waveform */ }
+        }
+        return Object.keys(facts.music).length ? facts.music : undefined;
+    } catch {
+        return undefined;
+    }
 }
 
 /**

@@ -425,6 +425,8 @@ export function captureLimitHint(i: CaptureHintInput): { verdict: CaptureVerdict
  * hold the estimate down.
  */
 export const BWE_RAMP_SECONDS = 20;
+/** A round trip at or above this (ms) while bandwidth-limited means the estimate fell because of delay, not capacity. */
+export const BWE_DELAY_RTT_MS = 60;
 
 /**
  * When the encoder is bandwidth-limited, one line on what the estimate means
@@ -438,6 +440,8 @@ export function bandwidthHint(i: {
     captureWidth?: number; captureHeight?: number;
     /** Seconds since the share went live; undefined = unknown. */
     ageSec?: number;
+    /** Current round trip to the call server, ms. */
+    rttMs?: number;
 }): string | null {
     if (i.limitation !== 'bandwidth') return null;
     const est = i.availableMbps !== undefined ? `${i.availableMbps < 10 ? i.availableMbps.toFixed(1) : Math.round(i.availableMbps)} Mbps` : 'the estimate';
@@ -446,6 +450,12 @@ export function bandwidthHint(i: {
     const effect = scaled ? `sending ${i.encodedWidth}×${i.encodedHeight} to fit` : 'encoder held back';
     if (i.ageSec !== undefined && i.ageSec < BWE_RAMP_SECONDS) {
         return i18n.t('link {est}, still ramping ({ageSec}s in) — {effect}', { est, ageSec: Math.round(i.ageSec), effect });
+    }
+    // A round trip far above the usual ~20-30 ms while the estimate is low: the estimator cut the rate because DELAY
+    // rose (owner reports 2026-12-17: RTT 20 -> 70-125 ms, 0 % loss, estimate 41 -> 0.3 Mbps, same link then carried
+    // 22 Mbps), not because the upload is slow. Do not blame the person's upload speed for that.
+    if (i.rttMs !== undefined && i.rttMs >= BWE_DELAY_RTT_MS && (i.availableMbps === undefined || i.availableMbps < 8)) {
+        return i18n.t('link {est} after a delay spike (ping {rttMs} ms) — not your upload speed; {effect}', { est, rttMs: Math.round(i.rttMs), effect });
     }
     return i18n.t('link settled at {est} — likely your upload; {effect}', { est, effect });
 }

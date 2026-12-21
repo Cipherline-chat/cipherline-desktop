@@ -34,6 +34,19 @@ export function fallbackSystemInfo(appVersion: string): SystemInfo {
     };
 }
 
+/**
+ * The API's OS_VERSION_RE is `[0-9A-Za-z._()+~-]{1,64}` and the report body repeats
+ * os_version at top level, so a value with a space ("Windows build 26100", what
+ * Cipherline Next reported) made the server 400 every report. Map the one known
+ * shape to the Electron form and replace any other invalid char.
+ */
+export function sanitizeOsVersion(v: unknown): string {
+    const raw = typeof v === 'string' ? v.trim() : '';
+    const win = /^Windows build (\d{4,6})$/.exec(raw);
+    const mapped = win ? `10.0.${win[1]}` : raw.replace(/[^0-9A-Za-z._()+~-]+/g, '-');
+    return mapped.slice(0, 64) || 'unknown';
+}
+
 export function parseSystemInfoReply(v: unknown, appVersion: string, buildCommit: string): SystemInfoReply {
     const base = fallbackSystemInfo(appVersion);
     const out: SystemInfoReply = { system: { ...base, build_commit: buildCommit }, scrub: {} };
@@ -59,7 +72,7 @@ export function parseSystemInfoReply(v: unknown, appVersion: string, buildCommit
         chrome: str(s.chrome, 40) ?? 'unknown',
         node: str(s.node, 40) ?? 'unknown',
         platform: (PLATFORMS as readonly unknown[]).includes(s.platform) ? s.platform as SystemInfo['platform'] : base.platform,
-        os_version: str(s.os_version, 64) ?? 'unknown',
+        os_version: sanitizeOsVersion(s.os_version),
         arch: str(s.arch, 16) ?? 'unknown',
         cpu_model: str(s.cpu_model, 96) ?? 'unknown',
         cpu_cores: Math.max(0, Math.round(num(s.cpu_cores))),

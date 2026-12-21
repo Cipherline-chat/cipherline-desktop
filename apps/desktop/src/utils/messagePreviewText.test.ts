@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { displayTextOf, messageTextMatches, searchExcerpt } from './messagePreviewText';
+import { displayTextOf, messageTextMatches, searchExcerpt, clearSearchTextCache } from './messagePreviewText';
 
 const UID = '3f2c9a10-1111-4222-8333-444455556666';
 const WIRE = `<@u:${UID}:dawson> you recorded the whole raid? <@r:role-9:Mods> <:party:e-1>`;
@@ -127,5 +127,17 @@ describe('call sites use the display transform', () => {
         expect(read('hooks/useNotificationDispatch.ts')).toMatch(/const displayText = toPlainText\(text\);/);
         expect(read('utils/messagePreviewText.ts')).toContain('const plain = labelThemeLinks(stripFormatting(clipForPreview(text, opts.max)));');
         expect(read('utils/messagePreviewText.ts')).toContain("return opts.tokens === 'keep' ? plain : mentionsToDisplayText(plain);");
+    });
+});
+
+describe('messageTextMatches search cache', () => {
+    it('gives the same answers before and after the cache fills, for edited text and after clearing', () => {
+        clearSearchTextCache();
+        expect(messageTextMatches('**Ship** it', 'ship it')).toBe(true);
+        expect(messageTextMatches('**Ship** it', 'ship it')).toBe(true); // cached
+        expect(messageTextMatches('**Ship** it', 'ghost')).toBe(false);
+        expect(messageTextMatches('||ghost|| ship', 'ghost')).toBe(false); // edited text is a different key
+        clearSearchTextCache();
+        expect(messageTextMatches('**Ship** it', 'SHIP IT')).toBe(true);
     });
 });

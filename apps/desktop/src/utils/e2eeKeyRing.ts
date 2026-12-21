@@ -124,6 +124,20 @@ export class RotatingKeyProvider extends ExternalE2EEKeyProvider {
     /** True once a key with a known epoch is installed — what we advertise to peers. */
     get ringCapable() { return this.newest !== null; }
     get newestEpoch() { return this.newest?.epoch ?? null; }
+    /**
+     * Counts and flags only (never key material), attached to a decrypt-error report so the next
+     * "can't read X" can be placed on the rotation timeline: which epoch we hold, where we send,
+     * how many slots we hold, whether every peer was ring-capable, and the age of the newest key.
+     */
+    diagnostics(now = Date.now()): { epoch: number; send: number; held: number; capable: boolean; keyAgeS: number } {
+        return {
+            epoch: this.newest?.epoch ?? 0,
+            send: this.sendIndex,
+            held: this.slots.size,
+            capable: this.peersCapable,
+            keyAgeS: this.newest ? Math.max(0, Math.round((now - this.newest.installedAt) / 1000)) : -1,
+        };
+    }
     /** Ring slots currently holding a key (index 0 included). */
     heldIndices(): number[] { return Array.from(this.slots.keys()).sort((a, b) => a - b); }
     onRingCapableChange(fn: ((capable: boolean) => void) | null) { this.capabilityListener = fn; }

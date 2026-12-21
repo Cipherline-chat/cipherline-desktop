@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
-    appImageIsUnsandboxed, sandboxNoticeOutcome, warnIfAppImageUnsandboxed, SANDBOX_NOTICE,
+    appImageIsUnsandboxed, appArmorFixCommand, sandboxNoticeOutcome, warnIfAppImageUnsandboxed, SANDBOX_NOTICE,
     type SandboxFacts, type SandboxNoticeDeps,
 } from './linux-sandbox';
 
@@ -29,13 +29,30 @@ describe('appImageIsUnsandboxed', () => {
     });
 });
 
-describe('sandboxNoticeOutcome', () => {
-    it('Continue keeps running; the box remembers it', () => {
-        expect(sandboxNoticeOutcome(0, false)).toEqual({ quit: false, remember: false });
-        expect(sandboxNoticeOutcome(0, true)).toEqual({ quit: false, remember: true });
+describe('appArmorFixCommand', () => {
+    it('builds a profile for exactly this AppImage file and re-loads it', () => {
+        const c = appArmorFixCommand('/home/u/Apps/Cipherline-0.1.9.AppImage')!;
+        expect(c).toContain('profile cipherline-appimage /home/u/Apps/Cipherline-0.1.9.AppImage flags=(default_allow) {');
+        expect(c).toContain('  userns,');
+        expect(c).toContain('sudo apparmor_parser -r /etc/apparmor.d/cipherline-appimage');
     });
-    it('Quit quits and remembers nothing', () => {
-        expect(sandboxNoticeOutcome(1, true)).toEqual({ quit: true, remember: false });
+    it('refuses paths it cannot quote safely (spaces, quotes, globs, braces, newlines, relative, ..)', () => {
+        for (const p of [undefined, '', 'rel/x.AppImage', '/home/my apps/x.AppImage', '/h/"x".AppImage', "/h/x'.AppImage",
+            '/h/*.AppImage', '/h/{a}.AppImage', '/h/x\nEOF\nrm -rf /.AppImage', '/h/../etc/x', '/h/$(id).AppImage']) {
+            expect(appArmorFixCommand(p as string)).toBeNull();
+        }
+    });
+});
+
+describe('sandboxNoticeOutcome', () => {
+    it('with the command: copy / continue / quit', () => {
+        expect(sandboxNoticeOutcome(0, true)).toEqual({ quit: false, remember: false, copy: true });
+        expect(sandboxNoticeOutcome(1, true)).toEqual({ quit: false, remember: true, copy: false });
+        expect(sandboxNoticeOutcome(2, true)).toEqual({ quit: true, remember: false, copy: false });
+    });
+    it('without the command: continue / quit', () => {
+        expect(sandboxNoticeOutcome(0, false)).toEqual({ quit: false, remember: true, copy: false });
+        expect(sandboxNoticeOutcome(1, false)).toEqual({ quit: true, remember: false, copy: false });
     });
 });
 
@@ -44,19 +61,40 @@ describe('warnIfAppImageUnsandboxed', () => {
         facts: base,
         suppressed: () => false,
         remember: vi.fn(),
-        showMessageBox: vi.fn(async () => ({ response: 0, checkboxChecked: false })),
+        copyToClipboard: vi.fn(),
+        showMessageBox: vi.fn(async () => ({ response: 1 })),
         quit: vi.fn(),
         log: vi.fn(),
         ...over,
     });
-    it('shows the notice, with the .deb as the way out, and carries on', async () => {
+    const arg = (d: SandboxNoticeDeps, n = 0) => (d.showMessageBox as ReturnType<typeof vi.fn>).mock.calls[n][0];
+    it('shows the notice with the command offer and the .deb, and Continue remembers it (shown once)', async () => {
         const d = deps();
         expect(await warnIfAppImageUnsandboxed(d)).toBe(true);
-        expect(d.showMessageBox).toHaveBeenCalledTimes(1);
-        const arg = (d.showMessageBox as ReturnType<typeof vi.fn>).mock.calls[0][0];
-        expect(arg.detail).toMatch(/\.deb/);
-        expect(arg.buttons).toEqual([...SANDBOX_NOTICE.buttons]);
+        expect(arg(d).detail).toMatch(/\.deb/);
+        expect(arg(d).buttons).toEqual([...SANDBOX_NOTICE.buttons]);
+        expect(d.remember).toHaveBeenCalledTimes(1);
         expect(d.quit).not.toHaveBeenCalled();
+    });
+    it('Copy puts the command on the clipboard, says what to do next and remembers nothing', async () => {
+        const d = deps({ showMessageBox: vi.fn(async () => ({ response: 0 })) });
+        await warnIfAppImageUnsandboxed(d);
+        expect(d.copyToClipboard).toHaveBeenCalledWith(appArmorFixCommand(base.appImageEnv)!);
+        expect(d.showMessageBox).toHaveBeenCalledTimes(2);
+        expect(d.remember).not.toHaveBeenCalled();
+        expect(d.quit).not.toHaveBeenCalled();
+    });
+    it('an unquotable path gets the .deb-only dialog, never a command', async () => {
+        const d = deps({ facts: { ...base, appImageEnv: '/home/my apps/C.AppImage' } });
+        await warnIfAppImageUnsandboxed(d);
+        expect(arg(d).buttons).toEqual([...SANDBOX_NOTICE.buttonsNoCommand]);
+        expect(arg(d).detail).not.toMatch(/apparmor/i);
+        expect(d.copyToClipboard).not.toHaveBeenCalled();
+    });
+    it('Quit quits and remembers nothing', async () => {
+        const d = deps({ showMessageBox: vi.fn(async () => ({ response: 2 })) });
+        await warnIfAppImageUnsandboxed(d);
+        expect(d.quit).toHaveBeenCalledTimes(1);
         expect(d.remember).not.toHaveBeenCalled();
     });
     it('shows nothing where the app is sandboxed (Windows, macOS, the .deb, an AppImage with its sandbox)', async () => {
@@ -70,20 +108,11 @@ describe('warnIfAppImageUnsandboxed', () => {
             expect(d.log).not.toHaveBeenCalled();
         }
     });
-    it('logs the state even when the person asked not to be told again, but shows nothing', async () => {
+    it('logs the state every launch, but shows nothing once it was answered', async () => {
         const d = deps({ suppressed: () => true });
         expect(await warnIfAppImageUnsandboxed(d)).toBe(false);
         expect(d.log).toHaveBeenCalledTimes(1);
         expect(d.showMessageBox).not.toHaveBeenCalled();
-    });
-    it('remembers "don\'t show again" only on Continue; Quit quits', async () => {
-        const keep = deps({ showMessageBox: vi.fn(async () => ({ response: 0, checkboxChecked: true })) });
-        await warnIfAppImageUnsandboxed(keep);
-        expect(keep.remember).toHaveBeenCalledTimes(1);
-        const leave = deps({ showMessageBox: vi.fn(async () => ({ response: 1, checkboxChecked: true })) });
-        await warnIfAppImageUnsandboxed(leave);
-        expect(leave.quit).toHaveBeenCalledTimes(1);
-        expect(leave.remember).not.toHaveBeenCalled();
     });
     it('a dialog that fails, or a marker that cannot be read or written, never stops the app', async () => {
         const broken = deps({ showMessageBox: vi.fn(async () => { throw new Error('no display'); }) });
@@ -92,7 +121,6 @@ describe('warnIfAppImageUnsandboxed', () => {
         const noMarker = deps({
             suppressed: () => { throw new Error('EACCES'); },
             remember: () => { throw new Error('EACCES'); },
-            showMessageBox: vi.fn(async () => ({ response: 0, checkboxChecked: true })),
         });
         expect(await warnIfAppImageUnsandboxed(noMarker)).toBe(true);
     });

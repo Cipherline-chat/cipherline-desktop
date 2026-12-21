@@ -354,16 +354,13 @@ export function isAbort(err: unknown): boolean {
 export type GifPickerTab = 'klipy' | 'saved';
 
 /**
- * Which tab the picker opens on. KLIPY when the user uses it, or when they
- * have not yet answered the first-run notice (so they see it once); otherwise
- * their saved GIFs. A build without a key never opens on KLIPY.
+ * Which tab the picker opens on: always Favorites (owner 2026-12-12). KLIPY is
+ * one click away, and a Favorites search that finds nothing falls through to
+ * KLIPY results for an opted-in user, so opening on Favorites costs nothing.
+ * Opening on Favorites also means opening the picker never contacts KLIPY.
  */
-export function initialGifTab(opts: {
-    configured: boolean; enabled: boolean; noticeDismissed: boolean; last: GifPickerTab | null;
-}): GifPickerTab {
-    if (!opts.configured) return 'saved';
-    if (opts.last) return opts.last;
-    return opts.enabled || !opts.noticeDismissed ? 'klipy' : 'saved';
+export function initialGifTab(): GifPickerTab {
+    return 'saved';
 }
 
 export const KLIPY_TAP_TO_LOAD_TEXT = 'GIF from KLIPY — tap to load';

@@ -65,11 +65,12 @@ describe('renderer CSP (R-09)', () => {
         }
         // Inline clip playback adds NO third-party frame origin (every clip host plays as a file); the only
         // player frames are YouTube and, phase 4, Twitch + TikTok, then Instagram and the six music players — each an exact origin, never a wildcard.
-        expect(directive('frame-src')).toBe('https://www.youtube-nocookie.com https://clips.twitch.tv https://player.twitch.tv https://www.tiktok.com https://www.instagram.com https://open.spotify.com https://w.soundcloud.com https://embed.music.apple.com https://bandcamp.com https://widget.deezer.com https://embed.tidal.com blob: https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://link.com https://*.link.com https://challenges.cloudflare.com https://cipherline.chat');
+        // clapp: (2026-12-12, in-chat apps) is a scheme with no network behind it: it serves only verified, signed bundles (electron/miniapps/).
+        expect(directive('frame-src')).toBe('clapp: https://www.youtube-nocookie.com https://clips.twitch.tv https://player.twitch.tv https://www.tiktok.com https://www.instagram.com https://open.spotify.com https://w.soundcloud.com https://embed.music.apple.com https://bandcamp.com https://widget.deezer.com https://embed.tidal.com blob: https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://link.com https://*.link.com https://challenges.cloudflare.com https://cipherline.chat');
     });
 
     it('clmedia: is declared before ready, streamable, and does NOT bypass CSP or get fetch(); CORS only for the renderer', () => {
-        const m = main.match(/protocol\.registerSchemesAsPrivileged\(\[\s*\{ scheme: CLMEDIA_SCHEME, privileges: \{([^}]*)\} \},\s*\]\);/);
+        const m = main.match(/protocol\.registerSchemesAsPrivileged\(\[\s*\{ scheme: CLMEDIA_SCHEME, privileges: \{([^}]*)\} \},\s*CLAPP_PRIVILEGED_SCHEME,[^\n]*\n\s*\]\);/);
         expect(m).not.toBeNull();
         const p = m![1];
         expect(p).toContain('stream: true');
@@ -81,5 +82,17 @@ describe('renderer CSP (R-09)', () => {
         expect(main).toMatch(/allowOrigin: \(origin\) => isTrustedSenderUrl\(`\$\{origin\}\/`, DEV_SERVER_URL, CIPHERLINE_PROD_PORT\)/);
         expect(main.indexOf('protocol.registerSchemesAsPrivileged')).toBeLessThan(main.indexOf('app.whenReady().then('));
         expect(main).toMatch(/protocol\.handle\(CLMEDIA_SCHEME, createClmediaHandler\(mediaRegistry/);
+    });
+
+    it('clapp: (in-chat apps) is declared in the same call, never bypasses CSP, and the renderer frame-src allows only that scheme for it', () => {
+        const reg = fs.readFileSync(path.join(__dirname, 'miniapps', 'register.ts'), 'utf8');
+        const p = reg.match(/CLAPP_PRIVILEGED_SCHEME: CustomScheme = \{[^}]*privileges: \{([^}]*)\}/)![1];
+        expect(p).toContain('bypassCSP: false');
+        expect(p).toContain('standard: true');
+        expect(main).toMatch(/protocol\.registerSchemesAsPrivileged\(\[[\s\S]*CLAPP_PRIVILEGED_SCHEME[\s\S]*\]\);/);
+        expect(directive('frame-src').split(' ')).toContain('clapp:');
+        expect(directive('frame-src')).not.toContain('clapp://');
+        // the app's own connect-src / script-src never name it: only frames may load clapp:
+        for (const d of ['connect-src', 'script-src', 'img-src', 'media-src']) expect(directive(d)).not.toContain('clapp:');
     });
 });

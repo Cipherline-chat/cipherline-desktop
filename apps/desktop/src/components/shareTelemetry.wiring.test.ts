@@ -87,7 +87,7 @@ describe('sharer (SidebarConference + ShareStatsSampler)', () => {
         expect(SC).toMatch(/logCallEvent\('share_display', \{\s*share_ref: shareRef, role: 'sharer',\s*hz: main\.displayHz \?\? NaN, hz_src: main\.displayHzSource \?\? 'unknown', share: main\.sourceKind,/);
         expect(SC).toContain("if (!claimShareOnce('share_display', shareRef)) return;");
         expect(SC).toContain('subscribeScreenShareSession(logDisplay)');
-        expect(SC).toContain('return () => { alive = false; clearInterval(txIv); offSession(); off(); sampler.dispose(); };');
+        expect(SC).toContain('return () => { alive = false; clearWindowIdle(\'ended\'); clearInterval(txIv); offSession(); off(); sampler.dispose(); };');
     });
 
     it('share_fps keeps its 11 keys (full; share_ref rides on share_net / share_start / share_display); `act` (active layers) took the slot of `hw`', () => {

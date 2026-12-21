@@ -67,3 +67,10 @@ jobs:
       - name: Test
         working-directory: apps/desktop
         run: npx vitest run --testTimeout=300000 --retry=1
+
+      # The Rust desktop host (Cipherline Next, apps/desktop-host): its library tests (crypto, vault, bridge, committed
+      # protocol vectors). The Tauri shell itself needs Windows and is built by the release, not here.
+      - name: Test the Rust host (library)
+        if: hashFiles('apps/desktop-host/Cargo.toml') != ''
+        working-directory: apps/desktop-host
+        run: cargo test --locked --no-default-features

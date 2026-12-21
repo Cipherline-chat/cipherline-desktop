@@ -125,6 +125,7 @@ export function ServerRulesTab({ server, token, userId, preselectSlurs, headerAc
                         state={ed.state} channels={ed.channels} roles={ed.roles} unavailable={ed.unavailable} disabled={saving}
                         onResponse={ed.setResponse} onAdvanced={ed.setAdvanced} onTune={ed.setTune} onExplicitBlur={ed.setExplicitBlur}
                         onGoWords={() => setPage('lists')} onGoTest={() => setPage('test')}
+                        otherRules={ed.otherRules} onRemoveOther={ed.removeOtherRule} onOtherTestOnly={ed.setOtherRuleTestOnly}
                     />
                     {saveBar}
                     <AutomodCard serverId={server.server_id} token={token} isOwner={!!userId && server.owner_user_id === userId} />

@@ -55,6 +55,8 @@ import '../../styles/sender-embeds.css';
 
 import { linkPathLabel, pictureShapeOf, siteLetter, webCardStyleFor, type EmbedLayout, type PictureShape } from './webCardStyle';
 import { t } from '../../i18n';
+import { BrandMark } from './brandMarks';
+import { brandForUrl, brandName, type BrandId } from './brands';
 
 export type { EmbedLayout } from './webCardStyle';
 
@@ -87,9 +89,17 @@ function relativeLuminance(hex: string): number {
     return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 }
 
-const SitePill: React.FC<{ label: string; color?: string; glass?: boolean; iconUrl?: string | null }> = ({ label, color, glass, iconUrl }) => (
-    <span className={`cl-se-site${glass ? ' cl-se-site--glass' : ''}`}><SiteMark label={label} color={color} iconUrl={iconUrl} />{label}</span>
-);
+/**
+ * The site chip. A known service (brandMarks.tsx: decided from the VISIBLE link's host, never from the message) shows
+ * its real logo, shipped in the app, and its own name (owner 2026-12-12); any other site its sender-fetched icon or
+ * letter. Tenor's logo is its wordmark, drawn in place of the name.
+ */
+const SitePill: React.FC<{ label: string; color?: string; glass?: boolean; iconUrl?: string | null; brand?: BrandId | null }> = ({ label, color, glass, iconUrl, brand }) => {
+    const cls = `cl-se-site${glass ? ' cl-se-site--glass' : ''}${brand ? ' cl-se-site--brand' : ''}`;
+    if (brand === 'tenor') return <span className={cls} data-site-brand="tenor"><BrandMark brand="tenor" size={12} className="cl-se-word" /><span className="sr-only">{brandName(brand)}</span></span>;
+    if (brand) return <span className={cls} data-site-brand={brand}><BrandMark brand={brand} className="cl-se-brand" />{brandName(brand)}</span>;
+    return <span className={cls}><SiteMark label={label} color={color} iconUrl={iconUrl} />{label}</span>;
+};
 
 export interface WebEmbedCardProps {
     embed: LinkEmbed;
@@ -105,6 +115,7 @@ export const WebEmbedCard: React.FC<WebEmbedCardProps> = ({ embed, layout, onRem
     const iconUrl = icon.failed ? null : icon.url;
     const host = hostOf(embed.url);
     const site = embed.site || host;
+    const brand = brandForUrl(embed.url);
     // No picture, or one that is gone (expired attachment) / refused: the designed picture.
     const noPicture = !embed.thumb || thumb.failed;
     const designedUrl = useDesignedPicture(noPicture ? { label: site, color: embed.color, iconUrl } : null);
@@ -165,7 +176,7 @@ export const WebEmbedCard: React.FC<WebEmbedCardProps> = ({ embed, layout, onRem
                 <>
                     <div className="cl-se-hero" style={heroAspect} {...pictureProps}>
                         {pictureUrl && <img className="cl-se-frame" src={pictureUrl} alt="" draggable={false} decoding="async" />}
-                        <span className="cl-se-chip"><SitePill label={site} color={embed.color} iconUrl={iconUrl} glass /></span>
+                        <span className="cl-se-chip"><SitePill label={site} color={embed.color} iconUrl={iconUrl} brand={brand} glass /></span>
                     </div>
                     <div className="cl-se-body">
                         {titleEl(2)}
@@ -183,7 +194,7 @@ export const WebEmbedCard: React.FC<WebEmbedCardProps> = ({ embed, layout, onRem
                     <div className="cl-se-veil" aria-hidden="true" />
                     <div className="cl-se-inner">
                         <div className="cl-se-meta">
-                            <SitePill label={site} color={embed.color} iconUrl={iconUrl} />
+                            <SitePill label={site} color={embed.color} iconUrl={iconUrl} brand={brand} />
                             {titleEl(2)}
                             {embed.description && <p className="cl-se-desc cl-se-clamp-3">{embed.description}</p>}
                             {byline && <div className="cl-se-foot"><span className="cl-se-byline">{byline}</span></div>}
@@ -197,7 +208,7 @@ export const WebEmbedCard: React.FC<WebEmbedCardProps> = ({ embed, layout, onRem
                         ? <div className={`cl-se-well${iconUrl ? ' cl-se-well--icon' : ''}`}><SiteMark label={site} color={embed.color} size={iconUrl ? 32 : 28} iconUrl={iconUrl} /></div>
                         : img('cl-se-thumb--tile')}
                     <div className={`cl-se-meta${minimal ? ' cl-se-meta--minimal' : ''}`}>
-                        {showPill && <SitePill label={site} color={embed.color} iconUrl={iconUrl} />}
+                        {showPill && <SitePill label={site} color={embed.color} iconUrl={iconUrl} brand={brand} />}
                         {titleEl(2)}
                         {embed.description && <p className="cl-se-desc cl-se-clamp-2">{embed.description}</p>}
                         {path && <p className="cl-se-path cl-se-clamp-1">{path}</p>}

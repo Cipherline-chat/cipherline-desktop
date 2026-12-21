@@ -37,16 +37,26 @@ import { imageLooksFlat, useDesignedPicture } from './useDesignedPicture';
 import { MEDIA_CAPS, aspectOf, clampAspect, mediaBox } from './mediaSize';
 import '../../styles/link-embeds.css';
 import * as i18n from '../../i18n';
+import { BrandMark } from './brandMarks';
+import { brandForUrl, brandName, type BrandId } from './brands';
 
-/** Generic site badge: never the site's real favicon (that would be a request before any click). */
+/** Generic site badge, for a site with no known logo: never the site's real favicon (that would be a request before any click). */
 const SiteBadge: React.FC = () => (
     <svg className="cl-ve-fav" width={16} height={16} viewBox="0 0 16 16" aria-hidden="true">
         <rect width="16" height="16" rx="4.5" fill="var(--cl-raise)" />
         <path d="M6 4.6v6.8L11.4 8z" fill="var(--cl-text)" />
     </svg>
 );
-const SitePill: React.FC<{ label: string; glass?: boolean }> = ({ label, glass }) => (
-    <span className={`cl-ve-site${glass ? ' cl-ve-site--glass' : ''}`}><SiteBadge /><span className="cl-ve-site-name">{label}</span></span>
+/**
+ * The service chip: the service's real logo (brandMarks.tsx, shipped in the app, owner 2026-12-12) and its name;
+ * the generic badge for any other site. Tenor's logo is its wordmark, drawn in place of the name.
+ */
+const SitePill: React.FC<{ label: string; glass?: boolean; brand?: BrandId | null }> = ({ label, glass, brand }) => (
+    <span className={`cl-ve-site${glass ? ' cl-ve-site--glass' : ''}${brand ? ' cl-ve-site--brand' : ''}`} data-site-brand={brand ?? undefined}>
+        {brand === 'tenor'
+            ? <><BrandMark brand="tenor" size={12} className="cl-ve-word" /><span className="sr-only">{label}</span></>
+            : <>{brand ? <BrandMark brand={brand} className="cl-ve-mark" /> : <SiteBadge />}<span className="cl-ve-site-name">{label}</span></>}
+    </span>
 );
 
 export interface ClipCardProps {
@@ -110,6 +120,9 @@ export const ClipCard: React.FC<ClipCardProps> = (p) => {
     const thumbBox = mediaBox(aspect, MEDIA_CAPS.compactThumb);
     const portrait = aspect < 0.98;
     const by = (p.byline ?? []).filter(Boolean).join(' · ');
+    // The service from the visible link (never from the message): its logo, and its own name (YouTube Music, Shorts).
+    const brand = brandForUrl(p.url);
+    const siteLabel = brand ? brandName(brand) : p.site;
     const glow = p.color ? ({ ['--cl-ve-glow' as string]: p.color } as React.CSSProperties) : undefined;
 
     const title = (lines: 1 | 2 | 3, onPic = false) => (
@@ -119,7 +132,7 @@ export const ClipCard: React.FC<ClipCardProps> = (p) => {
         if (!withSite && !p.tags?.length && !by) return null;
         return (
             <div className="cl-ve-foot">
-                {withSite && <SitePill label={p.site} />}
+                {withSite && <SitePill label={siteLabel} brand={brand} />}
                 {p.tags?.map((t) => <span key={t} className="cl-ve-tag">{t}</span>)}
                 {by && <span className="cl-ve-byline">{by}</span>}
             </div>
@@ -190,7 +203,7 @@ export const ClipCard: React.FC<ClipCardProps> = (p) => {
                         {p.duration && <span className="cl-ve-dur">{p.duration}</span>}
                     </div>
                     <div className="cl-ve-meta">
-                        <SitePill label={p.site} />
+                        <SitePill label={siteLabel} brand={brand} />
                         {title(portrait ? 3 : 2)}
                         {errorBox ?? foot(false)}
                     </div>
@@ -216,7 +229,7 @@ export const ClipCard: React.FC<ClipCardProps> = (p) => {
                         {pictures}
                         {playButton}
                         <span className="cl-ve-top">
-                            <SitePill label={p.site} glass />
+                            <SitePill label={siteLabel} brand={brand} glass />
                             <span className="cl-ve-grow" />
                             {p.duration && <span className="cl-ve-dur cl-ve-dur--top">{p.duration}</span>}
                         </span>

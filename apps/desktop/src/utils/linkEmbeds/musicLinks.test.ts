@@ -114,7 +114,10 @@ describe('musicFrameSrc: built here, on each service’s own player origin', () 
     it('the allowlist IS the CSP frame-src (exact origins, no wildcard); audio players get no fullscreen', () => {
         const main = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'electron', 'main.ts'), 'utf8');
         const frameSrc = /"frame-src ([^"]+)"/.exec(main)![1].split(/\s+/);
-        const all = Object.values(MUSIC_FRAME_ORIGINS).flat();
+        // YouTube Music uses YouTube's own player origin (already allowed for every YouTube link).
+        const { youtubemusic, ...audioOnly } = MUSIC_FRAME_ORIGINS;
+        for (const o of youtubemusic) expect(frameSrc).toContain(o);
+        const all = Object.values(audioOnly).flat();
         for (const o of all) {
             expect(frameSrc).toContain(o);
             expect(FULLSCREEN_EMBED_ORIGINS).not.toContain(o);
@@ -172,10 +175,12 @@ describe('readPlayerMessage: what a player reports, for display only', () => {
     });
     it('SoundCloud widget events (JSON strings)', () => {
         expect(readPlayerMessage('soundcloud', JSON.stringify({ widgetId: 'w', method: 'ready', value: null }))).toEqual({ ready: true });
-        expect(readPlayerMessage('soundcloud', JSON.stringify({ method: 'playProgress', value: { currentPosition: 7300, relativePosition: 0.03 } }))).toEqual({ playing: true, pos: 7.3 });
+        expect(readPlayerMessage('soundcloud', JSON.stringify({ method: 'playProgress', value: { currentPosition: 7300, relativePosition: 0.03 } }))).toEqual({ pos: 7.3 });
+        expect(readPlayerMessage('soundcloud', JSON.stringify({ method: 'isPaused', value: true }))).toEqual({ playing: false });
+        expect(readPlayerMessage('soundcloud', JSON.stringify({ method: 'isPaused', value: 'no' }))).toBeNull();
         expect(readPlayerMessage('soundcloud', JSON.stringify({ method: 'getDuration', value: 213000 }))).toEqual({ dur: 213 });
         expect(readPlayerMessage('soundcloud', JSON.stringify({ method: 'pause', value: null }))).toEqual({ playing: false });
-        expect(SOUNDCLOUD_SUBSCRIBE.map((m) => JSON.parse(m).value ?? JSON.parse(m).method)).toEqual(['play', 'pause', 'finish', 'playProgress', 'getDuration']);
+        expect(SOUNDCLOUD_SUBSCRIBE.map((m) => JSON.parse(m).value ?? JSON.parse(m).method)).toEqual(['play', 'pause', 'finish', 'playProgress', 'getDuration', 'isPaused']);
     });
     it('POSITIVE CONTROL: junk, wrong types, absurd numbers and other services are ignored', () => {
         expect(readPlayerMessage('spotify', 'not json')).toBeNull();

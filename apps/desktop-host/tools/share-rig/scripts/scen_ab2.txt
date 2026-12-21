@@ -1,0 +1,2 @@
+ab1|window:ShareRigGame|40000|--enc nv --ablate 1
+ab2|window:ShareRigGame|40000|--enc nv --ablate 2

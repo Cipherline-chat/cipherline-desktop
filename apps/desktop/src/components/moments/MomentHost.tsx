@@ -124,6 +124,8 @@ export const MomentHost: React.FC<{ random?: () => number }> = ({ random }) => {
         setSaid(announcement(id, name));
     }, []);
 
+    // The pending-moment poll runs only while a moment is waiting (it used to tick for the life of the window).
+    const armPoll = useRef<() => void>(() => {});
     const offer = useCallback((id: MomentId, serverId: string | null) => {
         if (!momentDueIn(store, id, Date.now())) return;
         // The rarity die: once per trigger, before anything is claimed.
@@ -132,6 +134,7 @@ export const MomentHost: React.FC<{ random?: () => number }> = ({ random }) => {
         // Only ambient moments queue; a reaction to a click is now or never.
         if (r === 'wait' && MOMENTS[id].waitForIdle && !pending.current) {
             pending.current = { id, since: Date.now(), serverId };
+            armPoll.current();
         }
     }, [tryStart]);
 
@@ -148,16 +151,21 @@ export const MomentHost: React.FC<{ random?: () => number }> = ({ random }) => {
         };
         window.addEventListener(MOMENT_EVENT, onReq);
         window.addEventListener(CEREMONY_EVENT, onCeremony);
-        const poll = window.setInterval(() => {
+        let poll: number | null = null;
+        const stop = () => { if (poll !== null) { window.clearInterval(poll); poll = null; } };
+        const tick = () => {
             const p = pending.current;
-            if (!p) return;
-            if (Date.now() - p.since > PENDING_MAX_MS) { pending.current = null; return; }
-            if (tryStart(p.id, p.serverId) !== 'wait') pending.current = null;
-        }, PENDING_POLL_MS);
+            if (!p) { stop(); return; }
+            if (Date.now() - p.since > PENDING_MAX_MS) { pending.current = null; stop(); return; }
+            if (tryStart(p.id, p.serverId) !== 'wait') { pending.current = null; stop(); }
+        };
+        armPoll.current = () => { if (poll === null && pending.current) poll = window.setInterval(tick, PENDING_POLL_MS); };
+        armPoll.current();
         return () => {
             window.removeEventListener(MOMENT_EVENT, onReq);
             window.removeEventListener(CEREMONY_EVENT, onCeremony);
-            window.clearInterval(poll);
+            armPoll.current = () => {};
+            stop();
         };
     }, [offer, tryStart, startCeremony]);
 

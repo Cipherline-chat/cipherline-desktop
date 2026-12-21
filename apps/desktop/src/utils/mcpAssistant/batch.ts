@@ -19,7 +19,7 @@ import * as i18n from '../../i18n';
 export interface DraftItem { key: string; tool: string; args: Record<string, any> }
 
 export interface RulesPatch {
-    set: Array<{ preset: PresetId; mode: 'on' | 'test' | 'alert_only'; explanation?: string; exempt_roles?: string[] }>;
+    set: Array<{ preset: PresetId; mode: 'on' | 'test' | 'alert_only'; explanation?: string; exempt_roles?: string[]; scope?: { channels: 'all' | 'include' | 'exclude'; channel_ids?: string[] } }>;
     off: PresetId[];
     list: { entries: string[]; name?: string; mode: 'add' | 'replace' } | null;
 }
@@ -83,6 +83,13 @@ function emptyBundle(title: string): BlueprintV1 {
 
 const byRefOrId = <T extends { ref: string; id?: string }>(list: readonly T[], key: string): T | undefined => list.find((x) => lc(x.ref) === lc(key) || (x.id && lc(x.id) === lc(key)));
 
+/** Which blueprint part each targeted draft tool writes into (a tool not listed writes into none: filters, lockdown, direct ops). */
+const TOOL_PART: Record<string, BlueprintPart> = {
+    upsert_category: 'structure', upsert_divider: 'structure', upsert_channel: 'structure', upsert_role: 'structure', set_overrides: 'structure',
+    set_safety: 'safety', set_moderation_settings: 'moderation', set_welcome: 'welcome', upsert_info_card: 'welcome',
+    upsert_automation: 'automations', upsert_role_menu: 'automations',
+};
+
 export function buildBatch(inp: BuildInput): BatchBuild {
     const problems: string[] = [];
     const dangerous: string[] = [];
@@ -98,6 +105,7 @@ export function buildBatch(inp: BuildInput): BatchBuild {
         if (inp.items.length > 1) problems.push(i18n.t('A new server is created from a template on its own. Apply other changes to the server after it exists.'));
         out.newServer = { template_id: String(nsItem.args.template_id), name: String(nsItem.args.name) };
         out.bundle = structuredClone(t);
+        for (const c of out.bundle.info_cards ?? []) delete c.pin; // cards an assistant posts are not pinned (owner 2026-12-12)
         out.source = { kind: 'template', template_id: String(nsItem.args.template_id) };
         out.parts = availableParts(out.bundle);
         return out;
@@ -121,7 +129,8 @@ export function buildBatch(inp: BuildInput): BatchBuild {
         if (Array.isArray(a.parts) && a.parts.length) out.parts = [...a.parts] as BlueprintPart[];
     }
 
-    // 2. Targeted items.
+    // 2. Targeted items. (A targeted item is an explicit ask: its blueprint part is never cut by the `parts` list of a blueprint item in the same change set.)
+    const touched = new Set<BlueprintPart>();
     const roleRef = (idOrRef: string): string => {
         if (!isUuid(idOrRef)) return lc(idOrRef);
         const found = byRefOrId(cur?.structure?.roles ?? [], idOrRef);
@@ -144,6 +153,7 @@ export function buildBatch(inp: BuildInput): BatchBuild {
     const unplaced = new Set<string>();
     for (const it of inp.items) {
         const a = it.args;
+        const needs = TOOL_PART[it.tool]; if (needs) touched.add(needs);
         switch (it.tool) {
             case 'upsert_category': {
                 const { entry, existing } = entryFor('categories', a.category, 'category');
@@ -239,7 +249,7 @@ export function buildBatch(inp: BuildInput): BatchBuild {
                 if (i >= 0) l[i] = e; else l.push(e);
                 break;
             }
-            case 'upsert_content_rule': (out.rules ??= { set: [], off: [], list: null }).set.push({ preset: a.preset, mode: a.mode ?? 'on', explanation: a.explanation, exempt_roles: a.exempt_roles?.map((r: string) => (isUuid(r) ? r : (byRefOrId(cur?.structure?.roles ?? [], r)?.id ?? r))) }); break;
+            case 'upsert_content_rule': (out.rules ??= { set: [], off: [], list: null }).set.push({ preset: a.preset, mode: a.mode ?? 'on', explanation: a.explanation, exempt_roles: a.exempt_roles?.map((r: string) => (isUuid(r) ? r : (byRefOrId(cur?.structure?.roles ?? [], r)?.id ?? r))), ...(a.scope ? { scope: { channels: a.scope.channels, channel_ids: (a.scope.channel_ids ?? []).map((c: string) => (isUuid(c) ? c : (byRefOrId(cur?.structure?.channels ?? [], c)?.id ?? c))) } } : {}) }); break;
             case 'remove_content_rule': (out.rules ??= { set: [], off: [], list: null }).off.push(a.preset); danger(`The filter "${PRESET_COPY[a.preset as PresetId]?.label ?? a.preset}" would be switched OFF.`, 'filters'); break;
             case 'set_custom_list': (out.rules ??= { set: [], off: [], list: null }).list = { entries: a.entries, name: a.name, mode: a.mode ?? 'add' }; break;
             case 'start_lockdown': {
@@ -270,12 +280,15 @@ export function buildBatch(inp: BuildInput): BatchBuild {
         if (both.length) problems.push(i18n.t('The filter "{count}" is both turned on and off in this change set.', { count: PRESET_COPY[both[0].preset]?.label ?? both[0].preset }));
     }
 
+    // Owner 2026-12-12: cards an assistant posts are just posted. A template's own pins are dropped here; a pin the assistant sets itself on a card is kept.
+    if (b && out.source.kind === 'template') for (const c of b.info_cards ?? []) delete c.pin;
     if (b && cur) closeRefs(b, cur);
     if (b) {
         const bb: BlueprintV1 = b;
         bb.meta = { ...bb.meta, title: bb.meta?.title || i18n.t('Changes proposed by an AI assistant'), features: requiredFeatures(bb as unknown as { meta?: { features?: unknown } }) };
         out.bundle = bb;
         if (!out.parts.length) out.parts = availableParts(bb);
+        else for (const p of availableParts(bb)) if (touched.has(p) && !out.parts.includes(p)) out.parts.push(p);
         for (const r of bb.structure?.roles ?? []) { const d = dangerousPermissions(r.permissions ?? []); if (d.length && !bp) danger(i18n.t('The role {rName} would be able to: {map}.', { rName: r.name, map: d.map((x) => x.toLowerCase().replace(/_/g, ' ')).join(', ') }), 'structure'); }
     }
     return out;
@@ -351,7 +364,9 @@ export function applyRulesPatch(state: PresetState, patch: RulesPatch): PresetSt
         adv.test_only = s.mode === 'test' ? true : undefined;
         adv.alert_only = s.mode === 'alert_only' ? true : undefined;
         if (s.explanation !== undefined) adv.explanation = s.explanation;
-        if (s.exempt_roles?.length) adv.exempt_roles = s.exempt_roles;
+        // an explicit empty list CLEARS the exemptions (undefined is dropped below); absent leaves them as they are
+        if (s.exempt_roles !== undefined) adv.exempt_roles = s.exempt_roles.length ? s.exempt_roles : undefined;
+        if (s.scope) adv.scope = s.scope.channels === 'all' ? undefined : { channels: s.scope.channels, channel_ids: s.scope.channel_ids ?? [] };
         for (const k of Object.keys(adv) as Array<keyof PresetAdvanced>) if (adv[k] === undefined) delete adv[k];
         if (Object.keys(adv).length) next.advanced[s.preset] = adv; else delete next.advanced[s.preset];
     }

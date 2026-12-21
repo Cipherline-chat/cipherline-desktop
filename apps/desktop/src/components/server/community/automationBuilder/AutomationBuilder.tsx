@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Play } from 'lucide-react';
-import { AUTOMATION_LIMITS, conditionLeaves, storedForm, type AnyAutomationDoc, type AutomationCategory, type AutomationDocV2 } from '@cipherline/shared';
+import { AUTOMATION_LIMITS, conditionLeaves, isAppTriggerKind, storedForm, type AnyAutomationDoc, type AutomationCategory, type AutomationDocV2 } from '@cipherline/shared';
 import { ClButton, ClConfirm, ClInput, ClSegment, ClSelect, ClToggle } from '../../../cl';
 import { KitNote } from '../../kit/ModKit';
 import {
     CATEGORY_OPTIONS, CONTENT_TRIGGER_NOTE, browserZone, checkDoc, estimateSections, isDirty, isLiveCode, localNextRuns, newTrigger, optionLabel, setField,
-    triggerKindChoices, triggerOptionsFor, TEST_ONLY_NOTE_VIEW_ONLY, type Problem,
+    triggerKindChoices, triggerOptionsFor, triggerPhrase, TEST_ONLY_NOTE_VIEW_ONLY, type Problem,
 } from '../automationBuilderModel';
-import { VIEW_ONLY_NOTE, formatRunTime, mapAutomationError } from '../automationsModel';
+import { VIEW_ONLY_NOTE, capFirst, formatRunTime, mapAutomationError } from '../automationsModel';
 import {
     addTrigger, anchorsOf, builderDoc, canAddTrigger, checkTriggerFirst, distinctKinds, ifPaths, liveMap, placeProblems, removeTrigger, replaceTrigger, setAt, wrapInIf,
 } from '../automationTree';
@@ -38,7 +38,9 @@ export const AutomationBuilder: React.FC<BuilderHandlers & {
      * add / move / remove / fix controls hidden, and no Simulate, Try or Save. The server refuses their writes regardless.
      */
     readOnly?: boolean;
-}> = ({ showRawDocument = false, initial, isNew, ctx, onClose, onSave, onSimulate, onTry, readOnly = false }) => {
+    /** The word on the way out, when the builder is not the Settings page (the sheet an app opens). */
+    backLabel?: string;
+}> = ({ showRawDocument = false, initial, isNew, ctx, onClose, onSave, onSimulate, onTry, readOnly = false, backLabel }) => {
     const base = useMemo(() => builderDoc(initial), [initial]);
     const [doc, setDoc] = useState<AutomationDocV2>(base);
     const [rev, setRev] = useState(0);
@@ -124,13 +126,15 @@ export const AutomationBuilder: React.FC<BuilderHandlers & {
     const canTrig = canAddTrigger(doc);
     const addTrigOptions = triggerOptionsFor(doc, -1);
     const schedule = doc.triggers.find(t => t.kind === 'schedule');
+    // What starts an app automation is chosen inside the app (which form, which check), so here it is shown and not changed.
+    const fromApp = doc.triggers.some(t => isAppTriggerKind(t.kind));
     const sections = sim.phase === 'done' ? estimateSections(doc, sim.result, ctx.names) : null;
     const problemsOf = (key: string) => (placed.get(key) ?? []).map(p => <ProblemLine key={`${p.path}:${p.code}`} p={p} onFix={fix} />);
 
     return (
         <div className={`mab${readOnly ? ' is-readonly' : ''}`} data-testid="mab" onKeyDown={onKey} ref={rootRef}>
             <div className="mab-top">
-                <button type="button" className="mk-link" onClick={leave}><ArrowLeft size={13} aria-hidden="true" /> {' '}{i18n.t('Back to automations')}</button>
+                <button type="button" className="mk-link" onClick={leave}><ArrowLeft size={13} aria-hidden="true" /> {' '}{backLabel ?? i18n.t('Back to automations')}</button>
                 <h3 className="mab-title">{readOnly ? (initial.name || i18n.t('Automation')) : isNew ? i18n.t('Build your own') : i18n.t('Edit {count}', { count: initial.name || 'automation' })}{readOnly && <span className="mk-tag is-off mab-viewonly">{i18n.t('View only')}</span>}</h3>
             </div>
             {readOnly && <KitNote tone="info">{i18n.tDynamic(VIEW_ONLY_NOTE)}</KitNote>}
@@ -159,6 +163,16 @@ export const AutomationBuilder: React.FC<BuilderHandlers & {
                 {doc.triggers.map((t, i) => {
                     const label = several ? i18n.t('When {count}', { count: i + 1 }) : i18n.t('When');
                     const runs = t.kind === 'schedule' ? localNextRuns(t.cron, t.tz, 3) : [];
+                    if (isAppTriggerKind(t.kind)) {
+                        return (
+                            <div key={`${i}:${rev}`} className="mab-step mab-when-fixed" role="group" aria-label={label} data-fk={`triggers[${i}]`} data-testid="mab-app-when">
+                                <p>{capFirst(triggerPhrase(t, ctx.names))}</p>
+                                <p className="mcm-hint">{i18n.t('This comes from an app, so it is chosen there. To start on something else, delete this automation and set up a new one.')}</p>
+                                {t.kind === 'app_submission_approved' && <p className="mcm-hint">{i18n.t('Nobody gets a role for approving their own form, unless they could have given it to themselves anyway.')}</p>}
+                                {(placed.get(`triggers[${i}]`) ?? []).map(p => <ProblemLine key={`${p.path}:${p.code}`} p={p} />)}
+                            </div>
+                        );
+                    }
                     return (
                         <React.Fragment key={`${i}:${rev}`}>
                             {i > 0 && <span className="mab-or" aria-hidden="true">{i18n.t('or')}</span>}
@@ -168,12 +182,13 @@ export const AutomationBuilder: React.FC<BuilderHandlers & {
                                 onField={(k, v) => change(d => setAt(d, `triggers[${i}]`, setField(d.triggers[i], k, v)))}
                                 removeLabel={`Remove trigger ${i + 1}`}
                                 onRemove={several ? () => change(d => removeTrigger(d, i), { structural: true, focus: `triggers[${Math.max(0, i - 1)}]` }) : undefined} />
+                            {t.kind === 'warn_count_reached' && ctx.ladder && <p className="mcm-hint mab-ladder-overlap" role="note" data-testid="mab-ladder-overlap">{i18n.t('Careful: the warning ladder already acts on warnings. {ladder} This automation would add a second punishment for the same warnings. To change what happens after warnings, use Safety → Who moderates → Warnings & timeouts.', { ladder: ctx.ladder })}</p>}
                             {runs.length > 0 && <p className="mcm-hint" data-testid="mab-when-runs">{i18n.t('Next: {map}', { map: runs.map(r => formatRunTime(r, undefined, t.kind === 'schedule' ? t.tz : undefined)).join('; ') })}</p>}
                         </React.Fragment>
                     );
                 })}
                 {problemsOf('triggers')}
-                <div className="mab-addrow" data-fk="triggers:add">
+                {!fromApp && <div className="mab-addrow" data-fk="triggers:add">
                     <ClSelect<string> ariaLabel={i18n.t('Add another trigger')} className="mab-add" placeholder={i18n.t('+ Add another trigger')} value="" disabled={!canTrig.ok}
                         options={addTrigOptions.map(o => ({ value: o.id, label: optionLabel(o), triggerLabel: '+ Add another trigger' }))}
                         onChange={id => {
@@ -184,7 +199,7 @@ export const AutomationBuilder: React.FC<BuilderHandlers & {
                             change(addTrigger(doc, newTrigger(id, tz)), { focus: `triggers[${doc.triggers.length}]` });
                         }} />
                     {!canTrig.ok && <span className="mcm-hint mab-limit" data-testid="mab-limit">{canTrig.reason}</span>}
-                </div>
+                </div>}
                 {addTrigBlocked && <p className="mcm-hint mab-blocked" role="status">{addTrigBlocked}</p>}
                 <p className="mcm-hint">{i18n.tDynamic(CONTENT_TRIGGER_NOTE)}</p>
             </section>
@@ -221,7 +236,7 @@ export const AutomationBuilder: React.FC<BuilderHandlers & {
             <div className="mcm-editor-foot">
                 {showRawDocument && <button type="button" className="mk-link" aria-expanded={rawOpen} onClick={() => setRawOpen(o => !o)}>{(rawOpen ? i18n.t('Hide the raw document') : i18n.t('Show the raw document'))}</button>}
                 {readOnly
-                    ? <ClButton size="sm" variant="ghost" onClick={onClose}>{i18n.t('Back to automations')}</ClButton>
+                    ? <ClButton size="sm" variant="ghost" onClick={onClose}>{backLabel ?? i18n.t('Back to automations')}</ClButton>
                     : <>
                         <ClButton size="sm" variant="ghost" disabled={saving || sim.phase === 'busy'} onClick={() => void simulate()}><Play size={12} aria-hidden="true" /> {' '}{i18n.t('Simulate')}</ClButton>
                         <ClButton size="sm" variant="primary" loading={saving} onClick={() => void save()}>{(isNew ? i18n.t('Save automation') : i18n.t('Save changes'))}</ClButton>

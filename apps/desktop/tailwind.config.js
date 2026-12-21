@@ -63,7 +63,8 @@ export default {
       addBase({ ':root': themeRgbVariables(THEMES[DEFAULT_THEME_ID]) });
       addBase(tailwindPaletteBase());
     },
-    require('@tailwindcss/typography'),
+    // @tailwindcss/typography is NOT loaded here: no element uses `prose` (the word only appears in comments),
+    // yet its ~80 `.prose :where(...)` rules were tried against every element on every style recalc.
     require('@tailwindcss/forms'),
     require('@tailwindcss/container-queries'),
   ],

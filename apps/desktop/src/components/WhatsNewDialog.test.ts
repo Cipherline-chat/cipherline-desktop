@@ -31,14 +31,15 @@ vi.mock('../utils/secureLocalStore', () => ({
 const openExternalLink = vi.fn((_url: string) => ({ ok: true }));
 vi.mock('../utils/openExternalLink', () => ({ openExternalLink: (u: string) => openExternalLink(u) }));
 
-import { WhatsNewHost, WHATS_NEW_DELAY_MS } from './WhatsNewDialog';
-import { CHANGELOG_URL, OPEN_WHATS_NEW_EVENT, WHATS_NEW_SEEN_KEY } from '../utils/whatsNew';
+import { WhatsNewHost, WHATS_NEW_DELAY_MS, iconForNote } from './WhatsNewDialog';
+import { CHANGELOG_URL, NEXT_WELCOME_SEEN_KEY, OPEN_WHATS_NEW_EVENT, WHATS_NEW_SEEN_KEY } from '../utils/whatsNew';
+import { Music, Phone, ShieldCheck, Sparkles } from 'lucide-react';
 
 let root: Root;
 let host: HTMLDivElement;
 
-const mount = (props: { enabled?: boolean; version?: string }) =>
-    act(() => { root.render(React.createElement(WhatsNewHost, { enabled: props.enabled ?? true, version: props.version ?? '1.0.23' })); });
+const mount = (props: { enabled?: boolean; version?: string; nextHost?: boolean }) =>
+    act(() => { root.render(React.createElement(WhatsNewHost, { enabled: props.enabled ?? true, version: props.version ?? '1.0.23', nextHost: props.nextHost ?? false })); });
 const flush = async (ms = 0) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
 const dialog = () => document.querySelector('.wn-card');
 
@@ -170,7 +171,7 @@ describe('WhatsNewHost: the dialog', () => {
         await open();
         expect(document.querySelector('[aria-label="What’s new in 1.0.23"]')).not.toBeNull();
         expect(document.querySelector('[data-testid="keys"]')).not.toBeNull();
-        expect(document.querySelector('.wn-art')?.getAttribute('aria-hidden')).toBe('true');
+        expect(document.querySelector('.wn-stage')?.getAttribute('aria-hidden')).toBe('true');
     });
 
     it('Escape closes it', async () => {
@@ -208,7 +209,7 @@ describe('WhatsNewHost: the dialog', () => {
     it('reduced motion: the art is still (no animation classes at work)', async () => {
         window.matchMedia = ((q: string) => ({ matches: true, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false })) as unknown as typeof window.matchMedia;
         await open();
-        expect(document.querySelector('.wn-art')!.classList.contains('is-still')).toBe(true);
+        expect(document.querySelector('.wn-stage')!.classList.contains('is-still')).toBe(true);
     });
 });
 
@@ -230,5 +231,79 @@ describe('WhatsNewHost: on demand', () => {
         // a dev build falls back to the draft; the mocked data has one, so this opens "(draft)"
         act(() => { window.dispatchEvent(new CustomEvent(OPEN_WHATS_NEW_EVENT, { detail: { version: '1.0.99' } })); });
         expect(document.body.textContent).toContain('What’s new (draft)');
+    });
+});
+
+describe('WhatsNewHost: Cipherline Next', () => {
+    const text = () => document.body.textContent ?? '';
+
+    it('arriving from Electron (a version recorded, no welcome yet): the Next welcome, with this version\'s notes under it', async () => {
+        store.set(WHATS_NEW_SEEN_KEY, '0.1.12');           // Electron's numbering, carried over by the hand-over
+        mount({ nextHost: true });
+        await flush(WHATS_NEW_DELAY_MS + 100);
+        expect(document.querySelector('.wn-card--next')).not.toBeNull();
+        expect(text()).toContain('You’re on Cipherline Next');
+        expect(text()).toContain('Also new in 1.0.23');
+        expect(text()).toContain('Moving someone is not a kick.');
+        expect(store.get(NEXT_WELCOME_SEEN_KEY)).toBe('1');
+        expect(store.get(WHATS_NEW_SEEN_KEY)).toBe('1.0.23');
+        const go = Array.from(document.querySelectorAll('button')).find(b => b.textContent === 'Let’s go')!;
+        expect(go).toBeTruthy();
+        act(() => { go.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+        await flush(400);
+        expect(dialog()).toBeNull();
+    });
+
+    it('the welcome shows even when this version has no notes (and then without the notes section)', async () => {
+        store.set(WHATS_NEW_SEEN_KEY, '0.1.12');
+        mount({ nextHost: true, version: '1.0.25' });
+        await flush(WHATS_NEW_DELAY_MS + 100);
+        expect(document.querySelector('.wn-card--next')).not.toBeNull();
+        expect(text()).not.toContain('Also new in');
+        expect(text()).toContain('Version 1.0.25, now running on Rust');
+    });
+
+    it('only once: after the welcome, the next update is the regular dialog', async () => {
+        store.set(WHATS_NEW_SEEN_KEY, '1.0.22');
+        store.set(NEXT_WELCOME_SEEN_KEY, '1');
+        mount({ nextHost: true });
+        await flush(WHATS_NEW_DELAY_MS + 100);
+        expect(dialog()).not.toBeNull();
+        expect(document.querySelector('.wn-card--next')).toBeNull();
+        expect(text()).toContain('What’s new in 1.0.23');
+    });
+
+    it('a fresh Next sign-in (nothing recorded): nothing now, and the welcome never comes later', async () => {
+        mount({ nextHost: true });
+        await flush(WHATS_NEW_DELAY_MS + 500);
+        expect(dialog()).toBeNull();
+        expect(store.get(NEXT_WELCOME_SEEN_KEY)).toBe('1');
+    });
+
+    it('Electron never shows the welcome, even with a version recorded', async () => {
+        store.set(WHATS_NEW_SEEN_KEY, '1.0.22');
+        mount({ nextHost: false });
+        await flush(WHATS_NEW_DELAY_MS + 100);
+        expect(document.querySelector('.wn-card--next')).toBeNull();
+        expect(store.get(NEXT_WELCOME_SEEN_KEY)).toBeUndefined();
+    });
+
+    it('Settings can open the welcome again on demand', async () => {
+        store.set(WHATS_NEW_SEEN_KEY, '1.0.23');
+        store.set(NEXT_WELCOME_SEEN_KEY, '1');
+        mount({ nextHost: true });
+        await flush(WHATS_NEW_DELAY_MS + 100);
+        expect(dialog()).toBeNull();
+        act(() => { window.dispatchEvent(new CustomEvent(OPEN_WHATS_NEW_EVENT, { detail: { version: '1.0.23', edition: 'next' } })); });
+        expect(document.querySelector('.wn-card--next')).not.toBeNull();
+    });
+});
+
+describe('iconForNote', () => {
+    it('picks from the bold lead first, then the text, else sparkles', () => {
+        expect(iconForNote({ title: 'Calls', text: 'Music in chat.' })).toBe(Phone);
+        expect(iconForNote({ title: null, text: 'Music links play inside a card.' })).toBe(Music);
+        expect(iconForNote({ title: 'Safer links', text: 'x' })).toBe(ShieldCheck);
+        expect(iconForNote({ title: 'Odds and ends', text: 'Small fixes.' })).toBe(Sparkles);
     });
 });

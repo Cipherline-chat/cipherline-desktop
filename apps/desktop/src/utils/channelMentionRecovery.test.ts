@@ -353,7 +353,7 @@ describe('missingKeyEpochs / scanReconcilePage', () => {
     it('counts an @everyone-flagged row as a mention even before it can be decrypted', () => {
         const rows = [{ id: '1', sender_user_id: OTHER, content: channelPlaceholderContent('key_missing', 4) }];
         const r = scanReconcilePage(rows, { userId: ME, myRoleIds: new Set(), keywords: [], mentionsEveryone: () => true });
-        expect(r).toEqual({ mentionHits: 1, missingEpochs: [4] });
+        expect(r).toEqual({ mentionHits: 1, missingEpochs: [4], mentionIds: ['1'] });
     });
 });
 

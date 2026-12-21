@@ -43,6 +43,7 @@ import { buildBlock, lineShows, offsetInLine, patchBlock, pointInLine } from './
 import '../../styles/formatting.css';
 import '../../styles/rich-composer.css';
 import * as i18n from '../../i18n';
+import { attachComposerSpell } from './composerSpell';
 
 /** What is active at the caret / across the selection, for the toolbar's pressed states. */
 export interface ActiveFormats {
@@ -51,6 +52,11 @@ export interface ActiveFormats {
     quote: boolean;
     /** Text size at the caret / across the selection (null = normal), or 'mixed'. */
     size?: SpanSize | null | 'mixed';
+}
+
+/** Two format answers that draw the same toolbar. */
+export function sameFormats(a: ActiveFormats, b: ActiveFormats): boolean {
+    return a.marks === b.marks && a.block === b.block && a.quote === b.quote && (a.size ?? null) === (b.size ?? null);
 }
 
 export interface RichComposerHandle {
@@ -302,12 +308,24 @@ export const RichComposer = React.forwardRef<RichComposerHandle, RichComposerPro
     }, []);
 
     const formatsRaf = useRef(0);
+    /** What `onFormats` last heard (and from which callback): an unchanged answer is not sent again. */
+    const sentFormatsRef = useRef<{ cb: (f: ActiveFormats) => void; f: ActiveFormats } | null>(null);
     const notifyFormats = useCallback(() => {
         const cb = propsRef.current.onFormats;
         if (!cb) return;
-        if (typeof requestAnimationFrame !== 'function') { cb(formats()); return; }
+        // Every keystroke and caret move lands here. The owner keeps the answer in state, so a fresh object
+        // with the same values re-rendered the whole chat pane once more per keystroke (ChatPane's
+        // setComposerFormats): only a real change is reported.
+        const send = () => {
+            const f = formats();
+            const last = sentFormatsRef.current;
+            if (last && last.cb === cb && sameFormats(last.f, f)) return;
+            sentFormatsRef.current = { cb, f };
+            cb(f);
+        };
+        if (typeof requestAnimationFrame !== 'function') { send(); return; }
         cancelAnimationFrame(formatsRaf.current);
-        formatsRaf.current = requestAnimationFrame(() => cb(formats()));
+        formatsRaf.current = requestAnimationFrame(send);
     }, [formats]);
 
     // ── Committing edits ─────────────────────────────────────────────────────
@@ -731,6 +749,9 @@ export const RichComposer = React.forwardRef<RichComposerHandle, RichComposerPro
         applyDomSelection();
         notifyFormats();
     }, [props.value, render, applyDomSelection, notifyFormats]);
+
+    // Cipherline Next: underline + suggestions from the Windows spell checker (inert elsewhere).
+    useEffect(() => (rootRef.current ? attachComposerSpell(rootRef.current) : undefined), []);
 
     useEffect(() => {
         const onElement = propsRef.current.onElement;

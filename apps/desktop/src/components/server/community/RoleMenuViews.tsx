@@ -12,12 +12,21 @@ export const RoleMenuView: React.FC<{
     menu: MemberMenu; held?: ReadonlySet<string> | null; busy?: string | null; onPick?: (roleId: string) => void; phone?: boolean; testId?: string;
     /** Inside a dialog whose header already carries the menu's name and hint: no card box, no name, no hint (a lock note still shows). */
     bare?: boolean;
-}> = ({ menu, held = null, busy = null, onPick, phone, testId, bare }) => {
+    /** In the channel strip: no card box; the name and hint sit in a left column and the choices wrap beside them. */
+    flat?: boolean;
+}> = ({ menu, held = null, busy = null, onPick, phone, testId, bare, flat }) => {
     const v = viewMenu(menu, held);
     return (
-        <div className={`rmv${phone ? ' is-phone' : ''}${bare ? ' rmv--bare' : ''}`} data-testid={testId ?? 'rmv'} role="group" aria-label={menu.menu.name || t('Role menu')}>
-            {!bare && <h4 className="rmv-name">{menu.menu.name || t('Untitled menu')}</h4>}
-            {v.locked ? <p className="rmv-lock" role="status">{v.locked}</p> : !bare && <p className="rmv-hint">{v.hint}</p>}
+        <div className={`rmv${phone ? ' is-phone' : ''}${bare ? ' rmv--bare' : ''}${flat ? ' rmv--flat' : ''}`} data-testid={testId ?? 'rmv'} role="group" aria-label={menu.menu.name || t('Role menu')}>
+            {flat ? (
+                <div className="rmv-head">
+                    <h4 className="rmv-name">{menu.menu.name || t('Untitled menu')}</h4>
+                    {v.locked ? <p className="rmv-lock" role="status">{v.locked}</p> : <p className="rmv-hint">{v.hint}</p>}
+                </div>
+            ) : (<>
+                {!bare && <h4 className="rmv-name">{menu.menu.name || t('Untitled menu')}</h4>}
+                {v.locked ? <p className="rmv-lock" role="status">{v.locked}</p> : !bare && <p className="rmv-hint">{v.hint}</p>}
+            </>)}
             {v.options.length === 0 ? <p className="rmv-empty">{t('No roles yet.')}</p> : (
                 <ul className="rmv-opts">
                     {v.options.map(o => <li key={o.id}><OptionButton o={o} busy={busy === o.role_id} disabled={!onPick || busy !== null || !o.clickable} onPick={onPick} /></li>)}

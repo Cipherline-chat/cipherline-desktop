@@ -32,6 +32,9 @@ export interface NativeAccessUnit {
     low?: boolean;
     /** Header flag bit2: NOT an access unit - the helper's thumbnail for the sharer's own tile (nativeSharePreview.ts). Never fed to an injector. */
     preview?: boolean;
+    /** Header flag bit3: NOT an access unit - the host discarded a full-layer unit after encoding it (Cipherline Next's 1 s peak net), so the
+     * chain is broken: the injector resyncs on the next key frame (noteDroppedAu). Never fed to an injector. */
+    gap?: boolean;
     captureUs: number;
     doneUs: number;
     data: Uint8Array;
@@ -60,7 +63,7 @@ export class AccessUnitParser {
             const flags = this.buf[4];
             const captureUs = Number(dv.getBigUint64(8, true));
             const doneUs = Number(dv.getBigUint64(16, true));
-            out.push({ key: (flags & 1) === 1, low: (flags & 2) === 2, ...((flags & 4) === 4 ? { preview: true } : {}), captureUs, doneUs, data: this.buf.slice(AU_HEADER_BYTES, AU_HEADER_BYTES + len) });
+            out.push({ key: (flags & 1) === 1, low: (flags & 2) === 2, ...((flags & 4) === 4 ? { preview: true } : {}), ...((flags & 8) === 8 ? { gap: true } : {}), captureUs, doneUs, data: this.buf.slice(AU_HEADER_BYTES, AU_HEADER_BYTES + len) });
             this.buf = this.buf.subarray(AU_HEADER_BYTES + len);
         }
         return out;
@@ -101,12 +104,22 @@ export const DEFAULT_INJECTOR_OPTIONS: InjectorOptions = {
     maxAgeMs: 500, maxQueue: 8, idrMinIntervalMs: 200,
     pliBaseIntervalMs: 1500, pliMaxIntervalMs: 10000, futileWindowMs: 800, quietResetMs: 6000, startupGraceMs: 12000,
 };
+/**
+ * With frame-level backpressure (Cipherline Next host, `flow` in its format event) the host never has more than a few units on the way,
+ * so a unit that waited through a renderer hitch is still the right next picture: carry it (a short freeze, then the picture moves on)
+ * instead of discarding it (a broken chain: frozen until the next key frame, plus a key frame that costs the next ones their bits).
+ * The queue is a little deeper than the host's window so the burst after a lost-ack reset still fits.
+ */
+export const FLOW_INJECTOR_OPTIONS: InjectorOptions = { ...DEFAULT_INJECTOR_OPTIONS, maxAgeMs: 4000, maxQueue: 16 };
+
+/** No `next` for this long = the sender is not pulling frames (paused layer): overflow gaps then ask for no IDR. */
+export const PULL_STALL_MS = 1000;
 
 export type InjectDecision =
     | { kind: 'replace'; data: Uint8Array; key: boolean }
     | { kind: 'drop'; reason: 'no_au' | 'awaiting_idr' };
 
-export interface InjectorStats { replaced: number; dropped: number; gaps: number; idrRequests: number; deltaDiscarded: number; keyMismatch: number; pliSeen: number; pliCoalesced: number; futilePli: number }
+export interface InjectorStats { auIn: number; replaced: number; dropped: number; gaps: number; idrRequests: number; deltaDiscarded: number; keyMismatch: number; pliSeen: number; pliCoalesced: number; futilePli: number; gapOverflow: number; gapAge: number; maxDepth: number; maxWaitMs: number }
 
 /**
  * The state machine. `onAu` is fed by the helper pipe, `next` is called once per
@@ -117,16 +130,33 @@ export class NativeInjector {
     private q: (NativeAccessUnit & { arrived: number })[] = [];
     private synced = false; // true once an IDR has been emitted and no gap since
     private lastIdrReq = -Infinity;
-    readonly stats: InjectorStats = { replaced: 0, dropped: 0, gaps: 0, idrRequests: 0, deltaDiscarded: 0, keyMismatch: 0, pliSeen: 0, pliCoalesced: 0, futilePli: 0 };
+    readonly stats: InjectorStats = { auIn: 0, replaced: 0, dropped: 0, gaps: 0, idrRequests: 0, deltaDiscarded: 0, keyMismatch: 0, pliSeen: 0, pliCoalesced: 0, futilePli: 0, gapOverflow: 0, gapAge: 0, maxDepth: 0, maxWaitMs: 0 };
     private lastIdrEmitted = -Infinity;
     private lastPliAt = -Infinity;
     private futile = 0;
     private readonly createdAt: number;
     private pliPending = false;
+    /** When the sender last asked for a frame (`next`): -Infinity until it first does. */
+    private lastPull = -Infinity;
+    /**
+     * Called with every AU that leaves the queue: carried by a stand-in frame, discarded while waiting for a key frame, aged out, overflowed
+     * or reset (frame-level backpressure: the worker acknowledges it, so the host's window always reflects what is still waiting here; an
+     * unacknowledged discard would keep the window shut and delay the very key frame the injector is waiting for).
+     */
+    onCarried: ((au: NativeAccessUnit) => void) | null = null;
+    private release(au: NativeAccessUnit | undefined): void {
+        if (au && this.onCarried) { try { this.onCarried(au); } catch { /* the ack path failed: the stream itself is unaffected */ } }
+    }
+    /** AUs waiting for a stand-in frame. */
+    queued(): number { return this.q.length; }
+    /** When the sender last asked for a frame (performance clock of `now`), -Infinity before the first. */
+    lastPullAt(): number { return this.lastPull; }
 
     private readonly requestIdr: () => void;
     private readonly now: () => number;
-    private readonly opts: InjectorOptions;
+    private opts: InjectorOptions;
+    /** Switch the queue rules mid-share (the host announced backpressure after the injector was made). */
+    useOptions(o: InjectorOptions): void { this.opts = o; }
 
     private readonly requestRefresh: (() => void) | undefined;
 
@@ -145,25 +175,34 @@ export class NativeInjector {
         this.requestIdr();
     }
 
-    private gap(): void { this.synced = false; this.stats.gaps++; this.askIdr(); }
+    private gap(): void {
+        this.synced = false; this.stats.gaps++;
+        // The sender stopped pulling frames (no viewer: the SFU paused the layer; the page stalled): AUs pile up and overflow, and an
+        // IDR asked for now would be thrown away the same way - the encoder would make key frames five times a second for nobody.
+        // The first pull after the pause finds the injector out of sync and asks then (`next`).
+        if (this.now() - this.lastPull > PULL_STALL_MS) return;
+        this.askIdr();
+    }
 
     /** Repairs what the receiver would otherwise change before LiveKit's cryptor authenticates it (h264ReceiverView.ts). */
     readonly viewNormalizer = new ReceiverViewNormalizer();
 
     onAu(au: NativeAccessUnit): void {
+        this.stats.auIn++;
         au = { ...au, data: this.viewNormalizer.normalize(au.data) };
         // Trust the bitstream over the flag: a mislabelled AU is the desync we are guarding against.
         const real = annexBHasIdr(au.data);
         if (real !== au.key) { this.stats.keyMismatch++; au = { ...au, key: real }; }
         this.q.push({ ...au, arrived: this.now() });
-        while (this.q.length > this.opts.maxQueue) { this.q.shift(); this.gap(); }
+        if (this.q.length > this.stats.maxDepth) this.stats.maxDepth = this.q.length;
+        while (this.q.length > this.opts.maxQueue) { this.release(this.q.shift()); this.stats.gapOverflow++; this.gap(); }
     }
 
     /** An AU that existed was discarded outside the injector (test hook / upstream loss): same effect as an overflow. */
     noteDroppedAu(): void { this.gap(); }
 
     /** The encoder was restarted / failed over: whatever was queued belongs to a dead reference chain. */
-    reset(): void { this.q = []; this.gap(); }
+    reset(): void { const old = this.q; this.q = []; this.release(old[old.length - 1]); this.gap(); }
 
     /** A key frame is wanted downstream (dummy key frame, PLI, FIR). */
     /** TEST ONLY (harness control): drop all receiver keyframe demand, to separate PLI effects from load effects. */
@@ -195,17 +234,24 @@ export class NativeInjector {
         return true;
     }
 
+    /** Called at every stand-in frame of this layer, carried or not (the worker's tick scheduler counts them). */
+    onPull: (() => void) | null = null;
+
     next(): InjectDecision {
         const t = this.now();
+        this.lastPull = t;
+        if (this.onPull) { try { this.onPull(); } catch { /* scheduler failed: the stream itself is unaffected */ } }
         if (this.pliPending) this.tryPliIdr(t); // coalesced demand: one IDR once the spacing has elapsed
         for (;;) {
             const au = this.q[0];
             if (!au) { this.stats.dropped++; return { kind: 'drop', reason: this.synced ? 'no_au' : 'awaiting_idr' }; }
-            if (t - au.arrived > this.opts.maxAgeMs) { this.q.shift(); this.gap(); continue; }
-            if (!this.synced && !au.key) { this.q.shift(); this.stats.deltaDiscarded++; this.askIdr(); continue; }
+            if (t - au.arrived > this.opts.maxAgeMs) { this.release(this.q.shift()); this.stats.gapAge++; this.gap(); continue; }
+            if (!this.synced && !au.key) { this.release(this.q.shift()); this.stats.deltaDiscarded++; this.askIdr(); continue; }
             this.q.shift();
             if (au.key) { this.synced = true; this.lastIdrEmitted = t; }
             this.stats.replaced++;
+            if (t - au.arrived > this.stats.maxWaitMs) this.stats.maxWaitMs = Math.round(t - au.arrived);
+            this.release(au);
             return { kind: 'replace', data: au.data, key: au.key };
         }
     }
@@ -247,6 +293,15 @@ export const PROBE = { stepFactor: 1.25, maxOverEstimate: 2.0, lossPct: 2, rttFa
  */
 export const START_FRACTION = 0.5;
 
+/**
+ * What a share learns about its own link once it has been congested (owner 2026-12-13, "start clear, stay clear"): the first congestion
+ * says "the link carries less than the rate that was in effect", so the target never probes back above 85 % of that rate again, instead
+ * of re-probing +25 %/s every 5 s forever (a sawtooth: clear, blocky, clear, blocky). The ceiling is re-tested only slowly (+5 % per
+ * `creepEveryMs` of clean running at it), and each congestion doubles the wait (up to `creepMaxEveryMs`), so a link that really got
+ * better is found again within a minute or two while a steady one costs at most one small overshoot per wait.
+ */
+export const LEARN = { backoff: 0.85, creepStep: 1.05, creepEveryMs: 12_000, creepMaxEveryMs: 96_000 } as const;
+
 export class BitrateController {
     private cur = 0; private last = -Infinity;
     private minRtt = Infinity; private holdUntil = -Infinity;
@@ -254,10 +309,25 @@ export class BitrateController {
     private readonly o: BitrateMapOptions;
     private readonly ceiling: number | null;
     private startFloor: number | null;
-    constructor(now: () => number, o: BitrateMapOptions = DEFAULT_BITRATE_MAP, ceilingBps: number | null = null) {
+    /** The rate this link was learned to carry (null = never congested). */
+    private learned: number | null = null;
+    private creepEvery: number = LEARN.creepEveryMs;
+    private episodes = 0;
+    /** Off only in tests (the pre-2026-12-13 behaviour, as the negative control). */
+    private readonly learnEnabled: boolean;
+    private creepAt = Infinity;
+    /** `startBps`: where the encoder was opened (so the first target is the rate it is already at, not a step away from it). */
+    constructor(now: () => number, o: BitrateMapOptions = DEFAULT_BITRATE_MAP, ceilingBps: number | null = null, startBps: number | null = null, learn = true) {
+        this.learnEnabled = learn;
         this.now = now; this.o = o; this.ceiling = ceilingBps;
-        this.startFloor = ceilingBps !== null && ceilingBps > 0 ? Math.max(o.minBps, Math.round(ceilingBps * START_FRACTION)) : null;
+        const fraction = ceilingBps !== null && ceilingBps > 0 ? Math.round(ceilingBps * START_FRACTION) : 0;
+        const start = startBps !== null && startBps > 0 && ceilingBps !== null ? Math.min(ceilingBps, startBps) : fraction;
+        this.startFloor = ceilingBps !== null && ceilingBps > 0 ? Math.max(o.minBps, start) : null;
     }
+    /** The rate this link was learned to carry, for the call log (null = never congested). */
+    learnedBps(): number | null { return this.learned; }
+    /** The controller's own target in effect (0 before the first). */
+    current(): number { return this.cur; }
     update(estimateBps: number, sig?: PathSignals): number | null {
         const base = mapBitrate(estimateBps, this.o);
         if (base === null) return null;
@@ -269,13 +339,29 @@ export class BitrateController {
             if (rtt !== null) this.minRtt = Math.min(this.minRtt, rtt);
             const congested = (sig.lossPct !== null && sig.lossPct >= PROBE.lossPct)
                 || (rtt !== null && this.minRtt < Infinity && rtt > this.minRtt * PROBE.rttFactor + PROBE.rttSlackMs);
-            if (congested) { this.startFloor = null; this.holdUntil = t + PROBE.holdMs; if (this.cur > capped) this.last = -Infinity; }   // back off now, not a second later
-            else if (t >= this.holdUntil) {
+            if (congested) {
+                if (this.learnEnabled && t >= this.holdUntil) {   // a new episode (the ticks of one episode do not ratchet the ceiling again)
+                    const inEffect = this.cur > 0 ? this.cur : capped;
+                    this.learned = Math.max(this.o.minBps, Math.round(inEffect * LEARN.backoff));
+                    this.episodes++;
+                    this.creepEvery = Math.min(LEARN.creepMaxEveryMs, LEARN.creepEveryMs * 2 ** (this.episodes - 1));
+                    this.creepAt = Infinity;
+                }
+                this.startFloor = null; this.holdUntil = t + PROBE.holdMs; if (this.cur > capped) this.last = -Infinity;   // back off now, not a second later
+            } else if (t >= this.holdUntil) {
                 const lead = Math.min(this.ceiling, estimateBps * PROBE.maxOverEstimate, Math.max(this.cur, capped) * PROBE.stepFactor);
                 target = Math.round(Math.max(capped, lead));
                 if (this.startFloor !== null) {
                     if (target >= this.startFloor) this.startFloor = null;          // the normal lead caught up: floor no longer needed
                     else target = Math.min(this.ceiling, this.startFloor);         // start in the middle, not from the low first estimate
+                }
+                if (this.learned !== null) {
+                    // Never back above what congested us; once the target sits at that rate and stays clean, re-test it slowly.
+                    if (target >= this.learned) {
+                        target = this.learned;
+                        if (this.creepAt === Infinity) this.creepAt = t + this.creepEvery;
+                        else if (t >= this.creepAt) { this.learned = Math.min(this.ceiling, Math.round(this.learned * LEARN.creepStep)); this.creepAt = t + this.creepEvery; }
+                    }
                 }
             }
         }
@@ -292,7 +378,7 @@ export class FallbackWatchdog {
     private lastAu: number;
     private fired = false;
     private readonly now: () => number;
-    private readonly stallMs: number;
+    private stallMs: number;
     private readonly helperExited: () => boolean;
     private armed: boolean;
     /**
@@ -303,6 +389,8 @@ export class FallbackWatchdog {
         this.now = now; this.stallMs = stallMs; this.helperExited = helperExited; this.lastAu = now(); this.armed = armed;
     }
     sawAu(): void { this.lastAu = this.now(); this.armed = true; }
+    /** Change the stall limit mid-share (backpressure: a renderer hitch also stops AUs, so only a much longer silence means a dead host). */
+    setStallMs(ms: number): void { this.stallMs = ms; }
     /** Start the stall clock now (the stream is up: frames are owed from here on). */
     arm(): void { this.lastAu = this.now(); this.armed = true; }
     /** True exactly once, when the helper died or (once armed) no AU arrived for stallMs. */

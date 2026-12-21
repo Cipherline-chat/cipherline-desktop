@@ -93,3 +93,15 @@
 }
 .rc-root[data-msg-font] .rc-icode,.rc-root[data-msg-font] .rc-code{font-family:var(--cl-font-mono)}
 @media (prefers-reduced-motion:reduce){.rc-root *{transition:none}}
+
+/* Spell check on Cipherline Next (composerSpell.ts): red wavy underline + the suggestion menu. */
+/* The ::highlight(cl-misspelled) rule lives in composerSpell.ts (added while misspellings exist): a ::highlight rule has no
+   element to hang on, so as a plain rule it was tried against every element on every style recalc. */
+.cl-spell-menu{position:fixed;z-index:100000;min-width:180px;max-width:320px;padding:4px;border-radius:8px;
+  background:var(--cl-surface);color:var(--cl-text);
+  border:1px solid var(--cl-border, currentColor);box-shadow:var(--cl-shadow-menu);font-size:13px}
+.cl-spell-menu button{display:block;width:100%;text-align:start;padding:6px 10px;border:0;border-radius:5px;background:transparent;
+  color:inherit;font:inherit;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cl-spell-menu button:hover,.cl-spell-menu button:focus-visible{background:color-mix(in srgb, currentColor 10%, transparent);outline:none}
+.cl-spell-menu button[data-muted]{opacity:.55;cursor:default}
+.cl-spell-menu hr{border:0;border-top:1px solid color-mix(in srgb, currentColor 10%, transparent);margin:4px 2px}

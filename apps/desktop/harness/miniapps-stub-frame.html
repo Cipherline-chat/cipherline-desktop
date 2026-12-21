@@ -1,0 +1,51 @@
+<!doctype html><html><head><meta charset="utf-8"><title>stub app</title>
+<style>
+  html,body{margin:0;height:100%;font:14px/1.4 system-ui,sans-serif}
+  body{background:var(--bg,#14121c);color:var(--fg,#ece9f5);display:flex;flex-direction:column}
+  header{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--bd,#2a2636)}
+  h1{font-size:15px;margin:0;flex:1}
+  .pill{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--rs,#221f2d)}
+  main{flex:1;display:grid;place-items:center;padding:16px;overflow:auto}
+  .board{display:grid;grid-template-columns:repeat(8,minmax(18px,44px));aspect-ratio:1;border:2px solid var(--bd,#2a2636);border-radius:6px;overflow:hidden}
+  .board div{aspect-ratio:1}
+  .board div.d{background:var(--dk,#3a3550)}.board div.l{background:var(--lt,#cfc8e8)}
+  ul{margin:0;padding:0 14px 14px;list-style:none;display:flex;gap:6px;flex-wrap:wrap}
+  li{padding:4px 8px;border-radius:8px;background:var(--rs,#221f2d);font-size:12px}
+  button{font:inherit;padding:6px 12px;border-radius:8px;border:0;background:var(--lm,#8f7aff);color:#fff;cursor:pointer}
+</style></head><body>
+<header><h1 id="t">Board Night</h1><span class="pill" id="who">…</span><button id="b">Invite</button></header>
+<main><div class="board" id="board"></div></main>
+<ul id="log"><li>waiting for the host…</li></ul>
+<script>
+  // Minimal stand-in app: the real handshake (hello → hello_ack over a MessagePort), app.ready, theme, members.list.
+  const board = document.getElementById('board');
+  for (let i = 0; i < 64; i++) { const d = document.createElement('div'); d.className = ((i + (i >> 3)) % 2) ? 'd' : 'l'; board.appendChild(d); }
+  let port = null, id = 0; const wait = new Map();
+  const call = (m, p) => new Promise((res, rej) => { const i = ++id; wait.set(i, { res, rej }); port.postMessage({ v: 1, id: i, m, ...(p ? { p } : {}) }); });
+  const log = (s) => { const li = document.createElement('li'); li.textContent = s; document.getElementById('log').appendChild(li); };
+  const theme = (th) => {
+    const t = th.tokens || {}; const r = document.body.style;
+    r.setProperty('--bg', t['--cl-abyss'] || ''); r.setProperty('--fg', t['--cl-text'] || ''); r.setProperty('--bd', t['--cl-border'] || '');
+    r.setProperty('--rs', t['--cl-raise'] || ''); r.setProperty('--lm', t['--cl-lume'] || '');
+    if (th.mode === 'light') { r.setProperty('--dk', '#b7add6'); r.setProperty('--lt', '#f3f0fb'); } else { r.setProperty('--dk', ''); r.setProperty('--lt', ''); }
+  };
+  addEventListener('message', (e) => {
+    if (!e.data || e.data.cl !== 'hello' || port) return;
+    port = e.ports[0];
+    port.onmessage = (ev) => {
+      const d = ev.data;
+      if (d && d.ev) { if (d.ev === 'theme.changed') theme(d.p.theme); if (d.ev === 'open') log('opened from a card: ' + JSON.stringify(d.p.payload)); return; }
+      const w = wait.get(d.id); if (!w) return; wait.delete(d.id); d.ok ? w.res(d.r) : w.rej(d.e);
+    };
+    port.postMessage({ cl: 'hello_ack', v: 1, sdk: 'stub-1' });
+    call('app.ready').then(async (ctx) => {
+      theme(ctx.theme);
+      document.getElementById('t').textContent = ctx.app.id === 'cl.calendar' ? 'Event Calendar' : 'Board Night';
+      document.getElementById('who').textContent = ctx.session.mode === 'shared' ? 'Shared' : 'Private game';
+      document.getElementById('log').innerHTML = '';
+      log('ready · ' + ctx.layout + ' · ' + ctx.locale);
+      if (ctx.features.includes('members.list')) { try { const m = await call('members.list'); log(m.length + ' people in the channel'); } catch (e) { log('members.list: ' + e.code); } }
+      if (location.search.includes('broken')) { const x = document.createElement('div'); x.style.width = '4000px'; x.textContent = 'inside the frame: may scroll, never the host'; document.body.appendChild(x); }
+    });
+  });
+</script></body></html>

@@ -12,7 +12,7 @@ import '../src/styles/night-dive.css';
 import '../src/styles/theme-light.css';
 import '../src/styles/theme-midnight.css';
 import '../src/styles/theme-contrast.css';
-import { loadWebFonts } from '../src/utils/webFonts';
+import '../src/styles/brand-fonts.css';
 import * as engine from '../src/theme/engine';
 import React from 'react';
 import axios from 'axios';
@@ -25,7 +25,6 @@ import { ServerSettingsModal } from '../src/components/server/ServerSettingsModa
  *   ?d=settings &s=notready|ready|pending|changes|listed|hidden|delisted|manager
  *   &theme=dark|light
  */
-loadWebFonts();
 const q = new URLSearchParams(location.search);
 const d = q.get('d') ?? 'pane';
 const s = q.get('s') ?? (d === 'pane' ? 'default' : 'notready');
@@ -63,9 +62,9 @@ const LISTINGS = RAW.map(([name, category, tagline, tags, members, hue, featured
 }));
 const META = {
     available: true,
-    categories: ['gaming', 'tech', 'music', 'art', 'study', 'creators', 'languages', 'sports', 'other'].map(id => ({ id, label: id[0].toUpperCase() + id.slice(1) })),
+    categories: ['gaming', 'tech', 'music', 'art', 'study', 'creators', 'languages', 'sports', 'social', 'anime', 'movies', 'books', 'business', 'other'].map(id => ({ id, label: id[0].toUpperCase() + id.slice(1) })),
     languages: [{ id: 'en', label: 'English' }, { id: 'es', label: 'Español' }, { id: 'de', label: 'Deutsch' }, { id: 'pt', label: 'Português' }],
-    limits: { slug_min: 3, slug_max: 32, tagline_min: 10, tagline_max: 120, tags_max: 5, tag_max_chars: 24 },
+    limits: { slug_min: 3, slug_max: 32, tagline_min: 10, tagline_max: 120, description_min: 10, description_max: 1000, tags_max: 5, tag_max_chars: 24 },
 };
 
 // ── Settings fixtures ── (Safety: copied from mod-ux-safety-main.tsx, the Relaxed level a not-ready server would have)
@@ -111,14 +110,13 @@ const readiness = (allMet: boolean) => [
     R('rules_screen', allMet, 'Members accept the rules before chatting', 'Turn on “Members accept the rules before chatting”.', 'rules_gate'),
     R('server_guide', allMet, 'The server guide is on', 'New members get a short tour of your server.', 'server_guide'),
     R('protection_level', true, 'Protection level is Balanced or Strict', null, null),
-    R('new_member_age', allMet, 'New accounts wait before joining', 'Set the minimum account age in Join checks to at least 7 days.', 'safety_join'),
     R('raid_protection', true, 'Raid protection is on', null, null),
     R('explicit_filter', allMet, 'Explicit images are blurred or blocked', 'Turn on the explicit image filter.', 'rules_media'),
     R('no_adult_channels', allMet, 'No age-restricted channels', '2 channels are marked age-restricted.', 'channels', allMet ? {} : { target_ids: [uid(33), uid(34)] }),
 ];
 const LISTING = (status: string, extra: any = {}) => ({
-    slug: 'retro-game-night', status, hidden: false, tagline: 'Weekly retro game nights, speedrun tips and a very patient #help channel.', category: 'gaming',
-    tags: ['retro', 'speedrun', 'snes'], language: 'en', show_on_google: true, featured: false, review_note: null, reviewed_at: null,
+    slug: 'retro-game-night', status, hidden: false, tagline: 'Weekly retro game nights, speedrun tips and a very patient #help channel.', description: 'Weekly retro game nights, speedrun tips and a very patient #help channel.', category: 'gaming',
+    tags: ['retro', 'speedrun', 'snes'], language: 'en', featured: false, review_note: null, reviewed_at: null,
     submitted_at: '2026-12-10T10:00:00Z', listed_at: null, delisted_until: null, ...extra,
 });
 function ownerView() {
@@ -190,7 +188,8 @@ const PaneApp = () => (
         <Rail />
         <div className="app-pane-solo" style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, height: '100%', overflow: 'hidden' }}>
             <DiscoverPane token="t" memberServerIds={new Set([LISTINGS[1].server_id])} onJoinCode={c => { (window as any).__joined = c; }} onOpenServer={() => {}}
-                openSlug={q.get('open') ? { slug: q.get('open')!, nonce: 1 } : null} />
+                openSlug={q.get('open') ? { slug: q.get('open')!, nonce: 1 } : null}
+                serversVisible access={{ servers: [], userId: 'me', permissions: {}, loadPermissions: () => {} }} />
         </div>
     </div>
 );

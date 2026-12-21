@@ -44,7 +44,7 @@ fn write_value(out: &mut String, value: &Value) {
     }
 }
 
-fn write_number(out: &mut String, n: &serde_json::Number) {
+pub(crate) fn write_number(out: &mut String, n: &serde_json::Number) {
     if let Some(i) = n.as_i64() {
         out.push_str(&i.to_string());
     } else if let Some(u) = n.as_u64() {
@@ -66,7 +66,7 @@ fn write_number(out: &mut String, n: &serde_json::Number) {
     }
 }
 
-fn write_string(out: &mut String, s: &str) {
+pub(crate) fn write_string(out: &mut String, s: &str) {
     // serde_json's escaping is V8's for well-formed strings (lowercase \u00xx for controls).
     out.push_str(&serde_json::to_string(s).expect("string serialisation cannot fail"));
 }

@@ -1,0 +1,259 @@
+{
+ "embed": {
+  "embeds": [
+   {
+    "type": "rich",
+    "fields": [
+     {
+      "name": "One",
+      "value": "1",
+      "inline": true
+     },
+     {
+      "name": "Two",
+      "value": "2",
+      "inline": true
+     }
+    ],
+    "title": "Rig embed",
+    "description": "Fields, a colour and a link button.",
+    "color": 5793266
+   }
+  ],
+  "components": [
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "label": "Docs",
+      "style": 5,
+      "url": "https://cipherline.chat"
+     }
+    ]
+   }
+  ]
+ },
+ "embed2": {
+  "embeds": [
+   {
+    "type": "rich",
+    "fields": [
+     {
+      "name": "Inline A",
+      "value": "a",
+      "inline": true
+     },
+     {
+      "name": "Inline B",
+      "value": "b",
+      "inline": true
+     },
+     {
+      "name": "Inline C",
+      "value": "c",
+      "inline": true
+     },
+     {
+      "name": "Full width",
+      "value": "This field is not inline."
+     }
+    ],
+    "author": {
+     "name": "Allbot",
+     "url": "https://cipherline.chat"
+    },
+    "title": "Every embed part",
+    "url": "https://cipherline.chat",
+    "description": "Author, a linked title, **markdown**, fields in rows, a footer and a timestamp.",
+    "color": 15105570,
+    "footer": {
+     "text": "Footer text"
+    },
+    "timestamp": "2026-12-14T14:42:17.517Z"
+   }
+  ]
+ },
+ "v2": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5793266,
+    "components": [
+     {
+      "type": 10,
+      "content": "## Components V2\nA container with text, a divider and a section."
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 2
+     },
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "A section with a button on the right."
+       }
+      ],
+      "accessory": {
+       "type": 2,
+       "custom_id": "v2:click",
+       "label": "Click me",
+       "style": 3
+      }
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "style": {
+  "content": "This post has a Cipherline card style: a gradient, a stripe and a soft shadow.",
+  "cl_card_style": {
+   "v": 1,
+   "background": {
+    "type": "linear",
+    "angle": 135,
+    "stops": [
+     {
+      "color": "#1e3a8a",
+      "at": 0
+     },
+     {
+      "color": "#7c3aed",
+      "at": 100
+     }
+    ]
+   },
+   "border": {
+    "width": 1,
+    "style": "solid",
+    "color": "#a78bfa"
+   },
+   "radius": 14,
+   "padding": "roomy",
+   "text": "#ffffff",
+   "stripe": {
+    "color": "#facc15",
+    "width": 4
+   }
+  }
+ },
+ "selects": {
+  "content": "Pick from each list:",
+  "components": [
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 5,
+      "custom_id": "pick:user",
+      "placeholder": "Pick a member"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 6,
+      "custom_id": "pick:role",
+      "placeholder": "Pick a role"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 8,
+      "custom_id": "pick:channel",
+      "placeholder": "Pick a channel"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 7,
+      "custom_id": "pick:mention",
+      "placeholder": "Pick a member or role"
+     }
+    ]
+   }
+  ]
+ },
+ "poll": {
+  "content": "Poll: Pizza tonight? (0 votes)",
+  "components": [
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "custom_id": "vote:yes",
+      "label": "Yes",
+      "style": 3
+     },
+     {
+      "type": 2,
+      "custom_id": "vote:no",
+      "label": "No",
+      "style": 4
+     }
+    ]
+   }
+  ]
+ },
+ "menu": {
+  "content": "Pick one:",
+  "components": [
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 3,
+      "options": [
+       {
+        "label": "Vanilla",
+        "value": "vanilla"
+       },
+       {
+        "label": "Chocolate",
+        "value": "chocolate"
+       },
+       {
+        "label": "Mint",
+        "value": "mint"
+       }
+      ],
+      "custom_id": "rig-menu",
+      "placeholder": "Pick a flavour"
+     }
+    ]
+   }
+  ]
+ },
+ "mention": {
+  "content": "Hello <@0ee94bbc-1f98-49eb-90f1-4c6f03e84f2a>! (@everyone and @here in this text are not pinged)  @everyone",
+  "allowed_mentions": {
+   "parse": [],
+   "users": [
+    "0ee94bbc-1f98-49eb-90f1-4c6f03e84f2a"
+   ]
+  }
+ },
+ "everything": {
+  "embeds": [
+   {
+    "type": "rich",
+    "title": "Allbot tour",
+    "color": 5793266,
+    "description": "**Messages & edits:** /say, /card, /followup\n**Cards & layout:** /embed, /embed2, /v2, /style\n**Buttons & pickers:** /poll, /menu, /selects\n**Forms:** /form, /form2\n**Reactions:** /react (then react to the post yourself)\n**Pictures & files:** /pic, /file, /avatar\n**DMs:** /dm\n**Webhooks:** /hook\n**Reads:** /lookup, /perms\n**Profile:** /status, /avatar\n**Right-click Apps:** \"Allbot: inspect\" on a message, \"Allbot: greet\" on a member\n**Autocomplete:** /autocomplete\n**Limits shown on purpose:** /pin (refused), /voice (separate script)"
+   }
+  ]
+ }
+}

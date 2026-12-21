@@ -23,6 +23,7 @@
  * (utils/invitePreviewCache.ts).
  */
 
+import { openInviteKeysAfterJoin } from '../../utils/inviteKeySecret';
 import { acceptWithGates } from '../../utils/safety';
 import React, { useRef, useState } from 'react';
 import axios from 'axios';
@@ -110,6 +111,7 @@ export const ServerInviteEmbed: React.FC<Props> = ({ code, token, servers, onJoi
             // surfacing "Failed to join" and skipping onJoin(), which is what
             // made the joined server only appear after a restart. The hook
             // reconciles to 'joined' on its own once `servers` includes it.
+            await openInviteKeysAfterJoin(token, preview.server_id, code);
             onJoin(preview.server_id, preview.server_name);
         } catch (e: unknown) {
             const msg = axios.isAxiosError(e) ? e.response?.data?.message : undefined;

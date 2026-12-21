@@ -133,9 +133,9 @@ describe('in-app update wiring in main.ts', () => {
 
     it('every channel switch re-pins allowDowngrade (electron-updater\'s channel setter turns it back on)', () => {
         const apply = block('function applyUpdateChannel(');
-        expect(apply).toMatch(/autoUpdater\.channel = feedChannelFor\(ch, process\.platform\);\s*(\/\/[^\n]*\n\s*)*autoUpdater\.allowDowngrade = false;/);
-        expect(CONFIGURE.indexOf('autoUpdater.channel = feedChannelFor(initialChannel, process.platform)')).toBeGreaterThan(-1);
-        expect(CONFIGURE.indexOf('autoUpdater.channel = feedChannelFor(initialChannel, process.platform)')).toBeLessThan(CONFIGURE.indexOf('autoUpdater.allowDowngrade = false'));
+        expect(apply).toMatch(/autoUpdater\.channel = feedChannelFor\(ch, process\.platform, nextMoveCohort\(\)\);\s*(\/\/[^\n]*\n\s*)*autoUpdater\.allowDowngrade = false;/);
+        expect(CONFIGURE.indexOf('autoUpdater.channel = feedChannelFor(initialChannel, process.platform, nextMoveCohort())')).toBeGreaterThan(-1);
+        expect(CONFIGURE.indexOf('autoUpdater.channel = feedChannelFor(initialChannel, process.platform, nextMoveCohort())')).toBeLessThan(CONFIGURE.indexOf('autoUpdater.allowDowngrade = false'));
         expect((MAIN.match(/autoUpdater\.channel = /g) ?? []).length).toBe(2); // only those two
     });
 

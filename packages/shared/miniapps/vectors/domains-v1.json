@@ -1,0 +1,140 @@
+{
+ "_doc": "Connected-app domain rules (apps-store plan 5.1). Run by packages/shared (vitest), apps/desktop/electron (vitest) and apps/desktop-host (cargo test). Change all three or none.",
+ "valid": [
+  "quiz.example.org",
+  "api.quiz-site.net",
+  "*.cdn.quiz.org",
+  "a.b.c.d.example.co.uk",
+  "xn--bcher-kva.de"
+ ],
+ "invalid": [
+  "",
+  "QUIZ.example.org",
+  "example",
+  "*.com",
+  "*.",
+  "*.*.example.org",
+  "10.0.0.1",
+  "quiz.example.org:443",
+  "https://quiz.example.org",
+  "quiz.example.org/path",
+  "-bad.example.org",
+  "bad-.example.org",
+  "api.cipherline.chat",
+  "cipherline.chat",
+  "printer.local",
+  "localhost",
+  "x.localhost",
+  "my.home.arpa",
+  "quiz..example.org",
+  "quiz.example.org.",
+  "a_b.example.org"
+ ],
+ "matches": [
+  {
+   "host": "quiz.example.org",
+   "pattern": "quiz.example.org",
+   "match": true
+  },
+  {
+   "host": "QUIZ.Example.org",
+   "pattern": "quiz.example.org",
+   "match": true
+  },
+  {
+   "host": "evil.quiz.example.org",
+   "pattern": "quiz.example.org",
+   "match": false
+  },
+  {
+   "host": "a.cdn.quiz.org",
+   "pattern": "*.cdn.quiz.org",
+   "match": true
+  },
+  {
+   "host": "a.b.cdn.quiz.org",
+   "pattern": "*.cdn.quiz.org",
+   "match": true
+  },
+  {
+   "host": "cdn.quiz.org",
+   "pattern": "*.cdn.quiz.org",
+   "match": false
+  },
+  {
+   "host": "evilcdn.quiz.org",
+   "pattern": "*.cdn.quiz.org",
+   "match": false
+  },
+  {
+   "host": "quiz.example.org.evil.net",
+   "pattern": "quiz.example.org",
+   "match": false
+  }
+ ],
+ "urls": [
+  {
+   "url": "https://quiz.example.org/api",
+   "domains": [
+    "quiz.example.org"
+   ],
+   "allowed": true
+  },
+  {
+   "url": "https://quiz.example.org:443/x",
+   "domains": [
+    "quiz.example.org"
+   ],
+   "allowed": true
+  },
+  {
+   "url": "http://quiz.example.org/api",
+   "domains": [
+    "quiz.example.org"
+   ],
+   "allowed": false
+  },
+  {
+   "url": "wss://quiz.example.org/ws",
+   "domains": [
+    "quiz.example.org"
+   ],
+   "allowed": false
+  },
+  {
+   "url": "https://quiz.example.org:8443/x",
+   "domains": [
+    "quiz.example.org"
+   ],
+   "allowed": false
+  },
+  {
+   "url": "https://user:pw@quiz.example.org/",
+   "domains": [
+    "quiz.example.org"
+   ],
+   "allowed": false
+  },
+  {
+   "url": "https://other.example.org/",
+   "domains": [
+    "quiz.example.org"
+   ],
+   "allowed": false
+  },
+  {
+   "url": "https://img.cdn.quiz.org/a.png",
+   "domains": [
+    "*.cdn.quiz.org"
+   ],
+   "allowed": true
+  },
+  {
+   "url": "not a url",
+   "domains": [
+    "quiz.example.org"
+   ],
+   "allowed": false
+  }
+ ]
+}

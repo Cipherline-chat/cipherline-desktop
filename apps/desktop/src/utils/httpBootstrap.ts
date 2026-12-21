@@ -1,6 +1,8 @@
 import axios from 'axios';
 import { APP_VERSION, API_BASE } from '../constants';
 import { initNetTiming } from './netTiming';
+import { miniappsHost } from '../miniapps/host';
+import { MINIAPPS_FEATURE_HEADER, MINIAPPS_FEATURE_VALUE } from '../miniapps/contract';
 import { callServerHeaders, ensureFreshRegionForStart, startCallServerProbe } from './callServers';
 import { dispatchSuspended, dispatchUpgradeRequired, isSuspendedResponse, toNotice } from './clientControl';
 
@@ -16,6 +18,17 @@ import { dispatchSuspended, dispatchUpgradeRequired, isSuspendedResponse, toNoti
 // Every request out of the renderer advertises our build version so the
 // server's VersionGuard can force-upgrade old clients.
 axios.defaults.headers.common['X-Cipherline-Version'] = APP_VERSION;
+
+// In-chat apps (contract §11.3): a build whose host can run apps asks for app channels. Without the header the API leaves
+// them out, so an older build, or one whose platform host lacks the apps bridge, never sees a row it cannot open.
+axios.interceptors.request.use((config) => {
+    try {
+        const url = config.url ?? '';
+        const toApi = url.startsWith(API_BASE) || url.startsWith('/');
+        if (toApi && miniappsHost()) config.headers[MINIAPPS_FEATURE_HEADER] = MINIAPPS_FEATURE_VALUE;
+    } catch { /* best-effort */ }
+    return config;
+});
 
 // Network timing for the diagnostics report (utils/netTiming.ts): pattern-only,
 // no ids, no content. Registered BEFORE the attestation interceptor below

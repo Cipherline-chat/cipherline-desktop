@@ -204,7 +204,9 @@ const SR_ONLY: React.CSSProperties = {
 };
 
 const BannerDismiss: React.FC<{ label: string; disabled?: boolean; onDismiss: () => void }> = ({ label, disabled, onDismiss }) => {
-    const { anchorProps, tooltip, describedBy } = useClTooltip(label);
+    // 'left': the banners sit under the window controls, so a tip that flips
+    // upward lands on minimise/maximise/close. Open beside the X instead.
+    const { anchorProps, tooltip, describedBy } = useClTooltip(label, { preferred: 'left' });
     const { ref, ...handlers } = anchorProps;
     return (
         <>

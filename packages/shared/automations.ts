@@ -12,6 +12,7 @@
 // Backward compatibility: this file is purely ADDITIVE (new exports only). Nothing a shipped client already imports changed.
 
 import { Permissions } from './permissions';
+import { APP_BOX_RE, APP_CHECK_WHYS, APP_DOOR_RE, APP_EMAIL_LIMITS, appEmailNoteProblem, isAppTriggerKind, isBoxTriggerKind, type AppCheckWhy } from './app-automations';
 
 export const AUTOMATION_SCHEMA = 'cipherline.automation/v1' as const;
 
@@ -78,6 +79,28 @@ export const AUTOMATION_FORBIDDEN_ROLE_BITS: bigint =
 /** True when a role with these permission bits may NOT be granted by an automation, a menu, onboarding or sticky restore. */
 export const roleIsDangerousForAutomation = (rolePerms: bigint): boolean => (rolePerms & AUTOMATION_FORBIDDEN_ROLE_BITS) !== 0n;
 
+/**
+ * Roles an automation, menu, welcome or onboarding answer MAY grant, but that carry moderator-like powers (owner, 2026-12-19: warn while
+ * setting it up, never block). Everyone who gets such a role can act on other members, so the editors say so next to the pick.
+ */
+export const STAFF_LIKE_ROLE_BITS = {
+    manage_messages: Permissions.MANAGE_MESSAGES,
+    mute_members: Permissions.MUTE_MEMBERS,
+    moderate_call_media: Permissions.MODERATE_CALL_MEDIA,
+    manage_call_members: Permissions.MANAGE_CALL_MEMBERS,
+    manage_nicknames: Permissions.MANAGE_NICKNAMES,
+    view_audit_log: Permissions.VIEW_AUDIT_LOG,
+    mention_everyone: Permissions.MENTION_EVERYONE,
+    manage_emojis: Permissions.MANAGE_EMOJIS,
+    view_mod_inbox: RESERVED_VIEW_MOD_INBOX_BIT,
+} as const;
+export type StaffPower = keyof typeof STAFF_LIKE_ROLE_BITS;
+
+/** The moderator-like powers a role with these bits carries, in a fixed order (empty for an ordinary role). */
+export function staffPowersOf(rolePerms: bigint): StaffPower[] {
+    return (Object.keys(STAFF_LIKE_ROLE_BITS) as StaffPower[]).filter(k => (rolePerms & STAFF_LIKE_ROLE_BITS[k]) !== 0n);
+}
+
 // ------------------------------------------------------------------ the document
 
 export const AUTOMATION_CATEGORIES = ['protect', 'welcome', 'roles', 'activity', 'schedule', 'notify', 'auto_replies'] as const;
@@ -87,6 +110,8 @@ export type AutomationCategory = (typeof AUTOMATION_CATEGORIES)[number];
 export const SERVER_TRIGGER_KINDS = [
     'member_joined', 'member_verified', 'rules_accepted', 'role_added', 'role_removed', 'warn_count_reached',
     'voice_joined', 'call_started', 'schedule', 'report_filed', 'activity_threshold',
+    // From an app (contract §17): only the API's inbox and verification services fire these, never an app.
+    'app_submission', 'app_submission_approved', 'app_submission_rejected', 'app_verification_passed', 'app_verification_failed',
 ] as const;
 export type ServerTriggerKind = (typeof SERVER_TRIGGER_KINDS)[number];
 
@@ -106,7 +131,15 @@ export type AutomationTrigger =
     /** Five-field cron (minute hour day-of-month month day-of-week), evaluated in `tz`. Minimum interval one hour. */
     | { kind: 'schedule'; cron: string; tz: string }
     | { kind: 'report_filed'; category?: string }
-    | { kind: 'activity_threshold'; metric: 'messages' | 'voice_hours' | 'active_days'; at: number };
+    | { kind: 'activity_threshold'; metric: 'messages' | 'voice_hours' | 'active_days'; at: number }
+    /** Something was sent into an app's inbox box, or a reviewer approved / rejected it. The member is the one who sent it. */
+    | { kind: 'app_submission' | 'app_submission_approved' | 'app_submission_rejected'; install_id: string; box: string }
+    /**
+     * A verification check the SERVER made. The member is the one who was checked. `door`: only this check of the app (absent: any).
+     * `why`: absent = did not pass (too many tries, or staff said no); 'timeout' = no pass in time after joining; 'lost' = a pass ended.
+     */
+    | { kind: 'app_verification_passed'; install_id: string; door?: string }
+    | { kind: 'app_verification_failed'; install_id: string; door?: string; why?: AppCheckWhy };
 
 export type AutomationCondition =
     | { type: 'has_role'; role_id: string }
@@ -140,6 +173,13 @@ export type AutomationAction = (
     | { type: 'lock_channel'; channel_id: string; duration_s?: number; reason?: string }
     | { type: 'unlock_channel'; channel_id: string }
     | { type: 'slowmode'; channel_id: string; seconds: number }
+    /**
+     * One email from Cipherline's mail service, only under app triggers. `subject`: the person the event is about, at their own
+     * confirmed address, if they asked for mail from that app. `team`: managers who added themselves, and outside addresses that
+     * confirmed. `body` is the admins' note (see `appEmailNoteProblem`); the email never carries answers or message content.
+     */
+    | { type: 'send_email'; to: 'subject'; body: string }
+    | { type: 'send_email'; to: 'team'; body: string; members?: string[]; addresses?: string[] }
 ) & {
     /** Delayed action ("wait 10 minutes, then remove the role"): seconds, up to 28 days. */
     delay_s?: number;
@@ -165,9 +205,10 @@ export interface AutomationDoc {
 const MEMBER_TRIGGERS: ReadonlySet<ServerTriggerKind> = new Set([
     'member_joined', 'member_verified', 'rules_accepted', 'role_added', 'role_removed', 'warn_count_reached', 'voice_joined', 'call_started',
     'activity_threshold',
+    'app_submission', 'app_submission_approved', 'app_submission_rejected', 'app_verification_passed', 'app_verification_failed',
 ]);
 /** Actions that act ON the member the event is about. */
-const MEMBER_ACTIONS: ReadonlySet<string> = new Set(['add_role', 'remove_role', 'send_notice', 'timeout', 'kick', 'ban']);
+const MEMBER_ACTIONS: ReadonlySet<string> = new Set(['add_role', 'remove_role', 'send_notice', 'timeout', 'kick', 'ban', 'send_email']);
 /** Conditions that read the event's member. */
 const MEMBER_CONDITIONS: ReadonlySet<string> = new Set(['has_role', 'lacks_role', 'account_age_min_days', 'member_age_min_days', 'member_age_max_days']);
 
@@ -184,6 +225,8 @@ const isId = (v: unknown): v is string => typeof v === 'string' && UUID.test(v);
 const KNOWN_KEYS: Record<string, readonly string[]> = {
     member_joined: ['include_returning'], member_verified: ['include_returning'], rules_accepted: [], role_added: ['role_id'], role_removed: ['role_id'], warn_count_reached: ['count'],
     voice_joined: ['channel_id'], call_started: ['channel_id'], schedule: ['cron', 'tz'], report_filed: ['category'], activity_threshold: ['metric', 'at'],
+    app_submission: ['install_id', 'box'], app_submission_approved: ['install_id', 'box'], app_submission_rejected: ['install_id', 'box'],
+    app_verification_passed: ['install_id', 'door'], app_verification_failed: ['install_id', 'door', 'why'],
 };
 
 /**
@@ -221,7 +264,7 @@ export function validateAutomation(input: unknown): AutomationValidation {
     if (!Array.isArray(input.actions) || input.actions.length < 1 || input.actions.length > AUTOMATION_LIMITS.actions) {
         bad('actions', 'ACTIONS', `actions must be a list of 1 to ${AUTOMATION_LIMITS.actions}.`);
     } else {
-        const ctx = { hasMember, voiceJoinedOnly: kind === 'voice_joined' };
+        const ctx = { hasMember, voiceJoinedOnly: kind === 'voice_joined', appOnly: isAppTriggerKind(kind) };
         input.actions.forEach((a, i) => checkAction(a, `actions[${i}]`, ctx, bad));
         // A role is added and removed by the SAME automation: obvious nonsense.
         const added = new Set<string>(), removed = new Set<string>();
@@ -282,6 +325,12 @@ export function checkTrigger(trig: unknown, path: string, bad: AutomationIssueSi
         if (trig.metric !== 'messages' && trig.metric !== 'voice_hours' && trig.metric !== 'active_days') bad(`${path}.metric`, 'METRIC', 'metric must be messages, voice_hours or active_days.');
         if (!isInt(trig.at, 1, 1_000_000)) bad(`${path}.at`, 'AT', 'at must be 1 to 1,000,000.');
     }
+    if (isAppTriggerKind(kind)) {
+        if (!isId(trig.install_id)) bad(`${path}.install_id`, 'INSTALL_ID', 'install_id must be the id of an app on this server.');
+        if (isBoxTriggerKind(kind) && (typeof trig.box !== 'string' || !APP_BOX_RE.test(trig.box))) bad(`${path}.box`, 'BOX', 'box must be the name of one of the app\'s forms.');
+        if (trig.door !== undefined && (typeof trig.door !== 'string' || !APP_DOOR_RE.test(trig.door))) bad(`${path}.door`, 'DOOR', 'door must be the id of one of the app\'s checks.');
+        if (trig.why !== undefined && !(APP_CHECK_WHYS as readonly unknown[]).includes(trig.why)) bad(`${path}.why`, 'WHY', 'why must be timeout or lost.');
+    }
     return kind as ServerTriggerKind;
 }
 
@@ -311,9 +360,10 @@ export function checkCondition(
 
 /**
  * Check one action at `p`. `hasMember`: every trigger carries one member (member actions need one). `voiceJoinedOnly`: every trigger
- * is "someone joins voice" (a voice-linked role needs it).
+ * is "someone joins voice" (a voice-linked role needs it). `appOnly`: every trigger that can reach this action comes from an app
+ * (sending email needs it: the person's choice to get mail is per app).
  */
-export function checkAction(a: unknown, p: string, ctx: { hasMember: boolean; voiceJoinedOnly: boolean }, bad: AutomationIssueSink): void {
+export function checkAction(a: unknown, p: string, ctx: { hasMember: boolean; voiceJoinedOnly: boolean; appOnly?: boolean }, bad: AutomationIssueSink): void {
     if (!isObj(a) || typeof a.type !== 'string') { bad(p, 'ACTION', 'An action needs a type.'); return; }
     if (MEMBER_ACTIONS.has(a.type) && !ctx.hasMember && !(a.type === 'send_notice' && a.to_role_id !== undefined)) { bad(p, 'NO_MEMBER', 'This trigger has no single member, so this action has nobody to act on.'); return; }
     if (a.delay_s !== undefined && !isInt(a.delay_s, 1, AUTOMATION_LIMITS.delayMaxDays * 86_400)) bad(`${p}.delay_s`, 'DELAY', `delay_s must be 1 to ${AUTOMATION_LIMITS.delayMaxDays * 86_400} seconds (28 days).`);
@@ -378,6 +428,22 @@ export function checkAction(a: unknown, p: string, ctx: { hasMember: boolean; vo
             if (!isId(a.channel_id)) bad(`${p}.channel_id`, 'CHANNEL_ID', 'channel_id must be a channel id.');
             if (!isInt(a.seconds, 0, 21_600)) bad(`${p}.seconds`, 'SECONDS', 'seconds must be 0 (off) to 21600.');
             break;
+        case 'send_email': {
+            only(a.to === 'team' ? ['to', 'body', 'members', 'addresses'] : ['to', 'body']);
+            if (!ctx.appOnly) bad(p, 'EMAIL_APP_ONLY', 'Email can only be sent when something happens in an app.');
+            if (a.to !== 'subject' && a.to !== 'team') bad(`${p}.to`, 'EMAIL_TO', 'Choose who gets the email: the person, or your team.');
+            const note = appEmailNoteProblem(a.body);
+            if (note) bad(`${p}.body`, 'EMAIL_TEXT', note);
+            if (a.to === 'team') {
+                const list = (v: unknown, max: number) => v === undefined || (Array.isArray(v) && v.length <= max && v.every(isId) && new Set(v.map((x) => x.toLowerCase())).size === v.length);
+                if (!list(a.members, APP_EMAIL_LIMITS.teamMembers)) bad(`${p}.members`, 'EMAIL_MEMBERS', `members must list at most ${APP_EMAIL_LIMITS.teamMembers} different people.`);
+                if (!list(a.addresses, APP_EMAIL_LIMITS.teamAddresses)) bad(`${p}.addresses`, 'EMAIL_ADDRESSES', `addresses must list at most ${APP_EMAIL_LIMITS.teamAddresses} different addresses.`);
+                if (list(a.members, APP_EMAIL_LIMITS.teamMembers) && list(a.addresses, APP_EMAIL_LIMITS.teamAddresses) && !(a.members as unknown[] | undefined)?.length && !(a.addresses as unknown[] | undefined)?.length) {
+                    bad(p, 'EMAIL_NOBODY', 'Add yourself or a confirmed address to email.');
+                }
+            }
+            break;
+        }
         default: bad(p, 'ACTION', `Unknown action "${a.type}".`);
     }
 }

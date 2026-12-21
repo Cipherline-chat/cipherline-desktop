@@ -403,9 +403,11 @@ export function parseJoinDecision(data: unknown): JoinDecisionDetail | null {
 export function alertText(a: SafetyAlertDetail, serverName?: string): string {
     const where = serverName ? ` in ${serverName}` : '';
     switch (a.kind) {
-        case 'raid_detected': return `Lots of people are joining at once${where}.`;
-        case 'lockdown_started': return a.auto ? `Lockdown started automatically${where}.` : `Lockdown started${where}.`;
-        case 'join_request': return `Someone is waiting for approval to join${where}.`;
+        case 'raid_detected': return serverName ? t('Lots of people are joining {server} at once.', { server: serverName }) : t('Lots of people are joining at once.');
+        case 'lockdown_started': return a.auto
+            ? (serverName ? t('Raid protection locked down {server}.', { server: serverName }) : t('Raid protection started a lockdown.'))
+            : (serverName ? t('Another moderator locked down {server}.', { server: serverName }) : t('Another moderator started a lockdown.'));
+        case 'join_request': return serverName ? t('Someone is waiting for approval to join {server}.', { server: serverName }) : t('Someone is waiting for approval to join.');
         default: return t('Safety alert{where}.', { where });
     }
 }

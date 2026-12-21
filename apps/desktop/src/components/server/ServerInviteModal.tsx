@@ -54,6 +54,8 @@ import {
     type ExpiryUnit,
 } from '../../utils/inviteLimits';
 import * as i18n from '../../i18n';
+import { keyFastPathsFor } from '../../utils/keyFastPathsInstance';
+import { withInviteSecret } from '../../utils/inviteKeySecret';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -335,12 +337,35 @@ export const ServerInviteModal: React.FC<Props> = ({
         return () => clearTimeout(t);
     }, [settingsKey, loading, token, enqueueRegen]);
 
-    const inviteUrl = invite ? `https://cipherline.chat/invite/${invite.code}` : '';
+    const baseUrl = invite ? `https://cipherline.chat/invite/${invite.code}` : '';
+
+    // Server key: a link can carry the server's key in the part browsers never send to our servers (`#k=`), so a new
+    // member reads at once. Opened from the invite's anchor (any member can) or made here. Falls back to a plain link
+    // whenever this device cannot (switch off, no key yet); "Link without key" is one click away (security review F1).
+    const [keySecret, setKeySecret] = useState<{ code: string; secret: string | null } | null>(null);
+    const [keyOn, setKeyOn] = useState(true);
+    useEffect(() => {
+        if (!token || !invite?.code) return;
+        let cancelled = false;
+        const code = invite.code;
+        Promise.race([
+            keyFastPathsFor(token).inviteSecretFor(server.server_id, code),
+            new Promise<null>(r => setTimeout(() => r(null), 6000)), // never hold Copy hostage: a plain link is the fallback
+        ])
+            .then(secret => { if (!cancelled) setKeySecret({ code, secret }); })
+            .catch(() => { if (!cancelled) setKeySecret({ code, secret: null }); });
+        return () => { cancelled = true; };
+    }, [token, invite?.code, server.server_id]);
+    const keyForThisLink = keySecret && invite && keySecret.code === invite.code ? keySecret.secret : null;
+    const keyResolved = !!invite && keySecret?.code === invite.code;
+    /** What is copied. On screen the key is never shown. */
+    const inviteUrl = keyOn ? withInviteSecret(baseUrl, keyForThisLink) : baseUrl;
+    const shownUrl = baseUrl;
     /** The link on screen was made for different settings than the controls show. */
     const stale = !loading && appliedKey !== settingsKey;
     /** Nothing may copy or send the link until it matches the settings. */
     const updating = loading || working || (stale && !regenFailed);
-    const linkReady = !!inviteUrl && !updating && !stale;
+    const linkReady = !!inviteUrl && !updating && !stale && keyResolved;
 
     const copyLink = () => {
         if (!inviteUrl || !linkReady) return;
@@ -413,11 +438,22 @@ export const ServerInviteModal: React.FC<Props> = ({
                         <div className="dlg-linkbox">
                             <div className="dlg-linkbox-label"><Link size={12} className="shrink-0" aria-hidden="true" /> {' '}{i18n.t('Invite link')}</div>
                             <div className={`dlg-linkbox-url${busy || !linkReady ? ' dlg-linkbox-url--idle' : ''}`} aria-live="polite">
-                                {busy ? (loading ? i18n.t('Creating a link…') : i18n.t('Updating link…')) : stale ? i18n.t('Link out of date') : inviteUrl || i18n.t('No link available')}
+                                {busy ? (loading ? i18n.t('Creating a link…') : i18n.t('Updating link…')) : stale ? i18n.t('Link out of date') : shownUrl || i18n.t('No link available')}
                             </div>
                         </div>
                         {invite && linkReady && (
                             <div className="dlg-help" style={{ marginTop: 8 }}>{describeInvite(invite)}</div>
+                        )}
+                        {invite && linkReady && keyForThisLink && (
+                            <div className="dlg-help" style={{ marginTop: 8 }}>
+                                {keyOn
+                                    ? i18n.t('This link carries the key: anyone with it can join and read this server\'s public channels right away, including the last 90 days. Messages stay end-to-end encrypted; Cipherline cannot read them.')
+                                    : i18n.t('This link has no key: new members get keys from other members when they are online.')}
+                                {' '}
+                                <DialogLinkButton onClick={() => { setKeyOn(v => !v); setCopied(false); }}>
+                                    {keyOn ? i18n.t('Link without key') : i18n.t('Link with key')}
+                                </DialogLinkButton>
+                            </div>
                         )}
                     </div>
 

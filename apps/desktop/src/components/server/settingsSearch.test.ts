@@ -8,7 +8,7 @@ const ALL = serverSettingsTabVisibility(0n, true);
 describe('settings search', () => {
     it('finds pages and synonyms (automod -> Rules & filters, immune -> Protected roles, mute -> Time out)', () => {
         expect(searchSettings('automod', ALL)[0].tab).toBe('rules');
-        expect(searchSettings('immune', ALL)[0]).toMatchObject({ tab: 'moderation', label: 'Protected roles' });
+        expect(searchSettings('immune', ALL)[0]).toMatchObject({ tab: 'safety', label: 'Protected roles' });
         expect(searchSettings('mute', ALL).map(r => r.label)).toContain('Time out a member');
     });
 
@@ -95,5 +95,17 @@ describe('settings search', () => {
     it('offers the Moderation inbox only to someone who can open it', () => {
         expect(searchSettings('mod inbox', ALL).some(r => r.opens === 'mod_inbox')).toBe(false);
         expect(searchSettings('mod inbox', ALL, 8, { canOpenInbox: true }).some(r => r.opens === 'mod_inbox')).toBe(true);
+    });
+});
+
+describe('looking for', () => {
+    it('links settings that live on another page, only to pages the viewer can see', async () => {
+        const { lookingFor } = await import('./settingsSearch');
+        const inv = lookingFor('invites', ALL).map(r => r.label);
+        expect(inv).toEqual(expect.arrayContaining(['Join checks', 'Lock down the server', 'Where new members land', 'Waiting to join']));
+        const auto = lookingFor('automations', ALL);
+        expect(auto[0]).toMatchObject({ tab: 'safety', label: 'Warnings & timeouts', safetyTarget: 'mods' });
+        expect(lookingFor('invites', { invites: true, welcome: true }).map(r => r.tab)).toEqual(['welcome']);
+        for (const tab of Object.keys(ALL) as Array<keyof typeof ALL>) for (const r of lookingFor(tab, ALL)) expect(r.tab).not.toBe(tab);
     });
 });

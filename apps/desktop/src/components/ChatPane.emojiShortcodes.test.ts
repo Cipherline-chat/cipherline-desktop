@@ -11,7 +11,8 @@ import { join } from 'node:path';
  */
 const src = readFileSync(join(__dirname, 'ChatPane.tsx'), 'utf8');
 const send = src.slice(src.indexOf('const handleSendAll = async'), src.indexOf('const [pendingCallMode'));
-const onKeyDown = src.slice(src.indexOf('if (e.nativeEvent.isComposing) return;\n                                        if (channelSuggestions.length > 0)'));
+// The bot command palette (T8) takes its keys first, right after the IME check.
+const onKeyDown = src.slice(src.indexOf('if (appCommands.handleKey(e)) return;\n                                        if (channelSuggestions.length > 0)'));
 
 describe('typed :name: + Enter', () => {
     it('both the big-room check and the real send convert through the ONE toWireText (typed shortcodes included)', () => {

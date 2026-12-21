@@ -24,7 +24,7 @@ use zeroize::Zeroizing;
 
 pub use binding::{bind_channel_content, verify_and_strip, BindingArrival, ChannelSender};
 pub use keyring::{ChannelKeyring, MintedKey, SetKeyResult};
-pub use ledger::{channel_message_id_tag, channel_replay_key, oldest_first, ReplayLedger};
+pub use ledger::{channel_message_id_tag, channel_replay_key, channel_replay_key_ct, ciphertext_digest, oldest_first, ReplayLedger};
 
 use crate::blob;
 use crate::encoding::{b64, from_b64_node};
@@ -137,6 +137,8 @@ pub struct OpenedChannelMessage {
     pub content_json: String,
     /// The canonical nonce, for [`ReplayLedger::claim`].
     pub nonce_canon: String,
+    /// [`ciphertext_digest`] of the row, for [`ReplayLedger::claim_ct`].
+    pub ciphertext_digest: String,
 }
 
 /// Verify, decrypt and check the binding of a channel message — desktop's order: structure
@@ -178,7 +180,7 @@ pub fn open_channel_message(
             sender_device_id: arrival.sender_device_id,
         },
     )?;
-    Ok(OpenedChannelMessage { content_json, nonce_canon })
+    Ok(OpenedChannelMessage { content_json, nonce_canon, ciphertext_digest: ciphertext_digest(&ciphertext) })
 }
 
 /// A random RFC 4122 v4 UUID, lowercase — the shape of `crypto.randomUUID()`.

@@ -365,6 +365,38 @@ describe('CloudReviewController: a decision answered in the review ("Keep yours"
     });
 });
 
+describe('CloudReviewController: Cipherline\'s recommended settings', () => {
+    it('re-plans with the groups (seq 2) as an answer to the click; Apply sends the same groups', async () => {
+        const { ctl, plan, apply } = setup();
+        await ctl.refresh(); await flush();
+        const first = ctl.reviews()[0];
+        expect(await ctl.setAssist(A, first.fingerprint, ['filters', 'safety'])).toEqual({ ok: true });
+        expect(plan).toHaveBeenLastCalledWith(expect.objectContaining({ seq: 2, assist: ['safety', 'filters'] }));
+        const second = ctl.reviews()[0];
+        expect(second.answered_from).toBe(first.fingerprint);
+        expect(second.fingerprint).not.toBe(first.fingerprint);
+        // the same groups again do nothing
+        const calls = plan.mock.calls.length;
+        expect(await ctl.setAssist(A, second.fingerprint, ['safety', 'filters'])).toEqual({ ok: true });
+        expect(plan.mock.calls.length).toBe(calls);
+        expect(await ctl.setAssist(A, first.fingerprint, [])).toEqual({ ok: false, code: 'STALE_REVIEW' });
+        await ctl.decide(A, 'approve', second.fingerprint); await flush();
+        expect(apply.mock.calls[0][0]).toMatchObject({ assist: ['safety', 'filters'], idempotency_key: `cs-${A}.2` });
+    });
+
+    it('refuses an unknown group; a re-plan that cannot run keeps the old review and groups', async () => {
+        const { ctl, plan, apply } = setup();
+        await ctl.refresh(); await flush();
+        const fp = ctl.reviews()[0].fingerprint;
+        expect(await ctl.setAssist(A, fp, ['everything'])).toEqual({ ok: false, code: 'BAD_SELECTION' });
+        plan.mockImplementationOnce(async (): Promise<McpExecEnvelope> => ({ ok: false, status: 0, code: 'OFFLINE' }));
+        expect((await ctl.setAssist(A, fp, ['moderation'])).ok).toBe(false);
+        expect(ctl.reviews()[0].fingerprint).toBe(fp);
+        await ctl.decide(A, 'approve', fp); await flush();
+        expect(apply.mock.calls[0][0].assist).toBeUndefined();
+    });
+});
+
 describe('CloudReviewController: Reject, expiry, disappearance', () => {
     it('Reject sends the typed reason and drops the review', async () => {
         const { ctl, api, events } = setup();

@@ -33,6 +33,10 @@ export function useCoalescedPersist(
          *  blob under `key` — the coalescing and flush-on-teardown guarantees
          *  are identical either way, only the destination differs. */
         write?: (key: string, value: Record<string, unknown>) => void;
+        /** An external store that holds `value`. Changes are then scheduled from the
+         *  store's own subscription, so the calling component does NOT re-render for
+         *  them (the `value` argument is only the first snapshot). */
+        store?: { get(): Record<string, unknown>; subscribe(fn: () => void): () => void };
     } = {},
 ): void {
     const skipEmpty = opts.skipEmpty ?? true;
@@ -74,9 +78,16 @@ export function useCoalescedPersist(
         };
     }, []);
 
+    const store = opts.store;
     useEffect(() => {
         if (!key) return;
-        if (skipEmpty && Object.keys(value).length === 0) return;
-        writerRef.current!.schedule(key, value);
-    }, [key, value, skipEmpty]);
+        const push = (v: Record<string, unknown>) => {
+            if (skipEmpty && Object.keys(v).length === 0) return;
+            writerRef.current!.schedule(key, v);
+        };
+        if (!store) { push(value); return; }
+        push(store.get());
+        return store.subscribe(() => push(store.get()));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- with a store, `value` is just the first snapshot
+    }, [key, store, store ? null : value, skipEmpty]);
 }

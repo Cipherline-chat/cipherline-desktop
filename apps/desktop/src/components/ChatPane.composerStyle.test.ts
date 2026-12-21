@@ -71,7 +71,7 @@ describe('never persisted, never carried across conversations', () => {
     });
 
     it('each conversation gets a fresh pane (Dashboard keys it), so a choice cannot follow you', () => {
-        expect(dash).toContain("key={activeChat?.id ?? activeChannel?.channel_id ?? 'empty'}");
+        expect(dash).toMatch(/key=\{[\s\S]{0,200}?activeChat\?\.id \?\? activeChannel\?\.channel_id \?\? 'empty'\}/);
     });
 
     it('a restored draft is text only, so it starts at the defaults too', () => {

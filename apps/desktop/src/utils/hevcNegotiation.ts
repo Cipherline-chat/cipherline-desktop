@@ -147,7 +147,7 @@ export function liveShareWantsHevc(isH265: boolean, state: RoomHevcState, allowe
 }
 
 /** Why `allowed` is false in SidebarConference's loop ('' when it is true); logged as h265_caps.blocked. */
-export type HevcBlocked = '' | 'setting_off' | 'no_hw_encode' | 'gpu_lost' | 'failed_earlier';
+export type HevcBlocked = '' | 'setting_off' | 'no_hw_encode' | 'gpu_lost' | 'failed_earlier' | 'remote_paused' | 'crash_struck';
 
 /**
  * The `reason` an h265_switch is logged with, from what actually caused it. Every move
@@ -161,6 +161,8 @@ export function hevcSwitchReason(toH265: boolean, blocked: HevcBlocked | string,
     switch (blocked) {
         case 'gpu_lost': return 'graphics driver reset';
         case 'failed_earlier': return 'H.265 failed';
+        case 'remote_paused': return 'H.265 paused by Cipherline';
+        case 'crash_struck': return 'H.265 off after a crash';
         case 'setting_off': return 'H.265 turned off in settings';
         case 'no_hw_encode': return 'no hardware H.265 encoder';
     }
@@ -278,9 +280,16 @@ export function markHevcFailed(now: number = Date.now()): void {
     hevcRetriedAt = null;
     hevcFailedAt = now;
 }
-export function hasHevcFailed(now: number = Date.now()): boolean {
+/**
+ * `deferLift` (a screen share is live): an elapsed window is NOT lifted yet. Lifting it mid-share swapped the
+ * live share and camera to H.265 and the share dropped (report 6df4a201, 2026-12-12: "crashed on screen
+ * share", share_end capture_ended seconds after the h265_retry). The retry waits for the share to end.
+ */
+export function hasHevcFailed(now: number = Date.now(), deferLift = false): boolean {
+    if (hevcCrashStruck || hevcRemotePaused) return true;
     if (hevcFailedAt === null) return false;
     if (now - hevcFailedAt < hevcWindowMs()) return true;
+    if (deferLift) return true;
     const afterS = Math.floor((now - hevcFailedAt) / 1000);
     hevcFailedAt = null;
     hevcRetriedAt = now;
@@ -328,6 +337,24 @@ let hevcGpuLost = false;
 export function markHevcGpuLost(): void { hevcGpuLost = true; }
 export function hasHevcGpuLost(): boolean { return hevcGpuLost; }
 
+// A renderer already died with 0xC000001D on this machine (main/host: crash strike, 14 days). Every such report
+// followed a live hardware encode (camera H.264/H.265, or a hardware H.265 screen share, reports ddbe3030 and
+// 36e28828), so H.265 ENCODE is off for the rest of this session in every path (camera switch, share start,
+// republish), not just the fresh camera publish. Decode is unaffected.
+let hevcCrashStruck = false;
+export function setHevcCrashStruck(v: boolean): void { hevcCrashStruck = v; }
+export function hasHevcCrashStruck(): boolean { return hevcCrashStruck; }
+
+// The admin's remote kill switch (utils/hevcKillSwitch.ts, client-status `hevc_paused`): H.265 ENCODE is off for every
+// client while it is set, in every path, including a live share or camera (the 1 s loop sees `allowed` go false and
+// republishes as H.264/VP8). Decode is unaffected. Unlike a failure it has no window: it lifts when the admin lifts it.
+let hevcRemotePaused = false;
+export function setHevcRemotePaused(v: boolean): void {
+    if (v !== hevcRemotePaused) logCallEvent('h265_remote_switch', { paused: v });
+    hevcRemotePaused = v;
+}
+export function hasHevcRemotePaused(): boolean { return hevcRemotePaused; }
+
 /**
  * The H.265 capabilities this client may actually USE / advertise, given what
  * the probes say now. Pure, so the post-GPU-restart rule is testable.
@@ -340,4 +367,4 @@ export function effectiveHevcCaps(
     return { decode: probed.decode, encode: probed.encode && !state.failed };
 }
 
-export function __resetHevcForTests(): void { hevcFailedAt = null; hevcFailStreak = 0; hevcRetriedAt = null; hevcGpuLost = false; hevcDecodeFailedAt = null; }
+export function __resetHevcForTests(): void { hevcFailedAt = null; hevcFailStreak = 0; hevcRetriedAt = null; hevcGpuLost = false; hevcCrashStruck = false; hevcRemotePaused = false; hevcDecodeFailedAt = null; }

@@ -104,6 +104,8 @@ function findRemote(room: RoomLike, key: string): RemotePubLike | undefined {
     return undefined;
 }
 
+import { recoverNativeShareAfterGpuLoss } from './nativeShareRecovery';
+
 export function buildRoomRecoveryDeps(room: RoomLike, o: RoomRecoveryOptions): GpuRecoveryDeps {
     const sleep = o.sleep ?? realSleep;
     const lp = room.localParticipant;
@@ -167,6 +169,8 @@ export function buildRoomRecoveryDeps(room: RoomLike, o: RoomRecoveryOptions): G
             if (!pub || !mst) return 'none';
             return mst.readyState === 'live' ? 'live' : 'ended';
         },
+
+        recoverNativeShare() { return recoverNativeShareAfterGpuLoss(); },
 
         async sampleRemoteVideo(): Promise<RemoteVideoSample[]> {
             const out: RemoteVideoSample[] = [];

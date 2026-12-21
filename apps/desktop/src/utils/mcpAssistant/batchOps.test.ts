@@ -196,6 +196,32 @@ describe('batch.plan (the dry run behind the review)', () => {
         expect(bp.applyCalls[0].body.bundle.welcome).toBeUndefined();
     });
 
+
+    it('an automation or welcome that did not land is reported as failed, never silently dropped', async () => {
+        const doc = { schema: 'cipherline.automation/v1', name: 'Greet', enabled: true, mode: 'on', category: 'welcome', trigger: { kind: 'member_join' }, conditions: [], actions: [{ type: 'send_message', channel_id: 'c:announcements', text: 'hi' }] };
+        const items = [CHANNEL, item('upsert_automation', { ref: 'a:greet', doc })];
+        await data(run('batch.plan', planArgs(items)));
+        const d = await data(run('batch.apply', planArgs(items, { plan_fingerprint: 'srv-fp.none', idempotency_key: `cs-${CS}.1`, via: 'mcp' })));
+        expect(bp.applyCalls[0].body.parts).toEqual(expect.arrayContaining(['structure', 'automations']));
+        // the fake server's export has no automation after the apply: that must come back as a failure
+        expect(d.failed).toEqual([expect.objectContaining({ key: 'automation:a:greet', code: 'NOT_APPLIED' })]);
+        expect(d.warnings.join(' ')).toMatch(/Greet/);
+    });
+
+    it('sections cut because the server cannot run them are reported on apply, not only on the plan', async () => {
+        bp.caps = { live: BLUEPRINT_FEATURES_DESKTOP.filter((t) => t !== 'automations@1'), not_live: [{ tag: 'automations@1', reason: 'runner_off' }] };
+        const items = [CHANNEL, item('upsert_automation', { ref: 'a:greet', doc: { name: 'Greet' } })];
+        const d = await data(run('batch.apply', planArgs(items, { plan_fingerprint: 'srv-fp.none', idempotency_key: `cs-${CS}.2`, via: 'mcp' })));
+        expect(d.failed).toEqual([expect.objectContaining({ code: 'FEATURE_NOT_AVAILABLE' })]);
+    });
+
+    it('a blueprint item with a parts list does not cut separate automation / welcome items of the same change set', async () => {
+        const bpItem = item('apply_blueprint', { blueprint: { schema: BLUEPRINT_SCHEMA, meta: { title: 'X', features: [] }, structure: { roles: [], categories: [], channels: [{ ref: 'c:x', name: 'x', kind: 'text', category: null, position: 0, overrides: [] }] } }, parts: ['structure'] });
+        const items = [bpItem, item('upsert_automation', { ref: 'a:greet', doc: { name: 'Greet' } })];
+        await data(run('batch.apply', planArgs(items, { plan_fingerprint: 'srv-fp.none', idempotency_key: `cs-${CS}.3`, via: 'mcp' })));
+        expect(bp.applyCalls[0].body.parts).toEqual(['structure', 'automations']);
+    });
+
     it('API refusals become problems the assistant can act on (blocked list, validation errors)', async () => {
         bp.planResult = view({ can_apply: false, blocked: [{ op: 'blocked', ref: null, reason: 'You cannot give a role above your own.' }] }, [{ op: 'blocked', ref: null, reason: 'You cannot give a role above your own.' }]);
         const a = await data(run('batch.plan', planArgs([CHANNEL])));

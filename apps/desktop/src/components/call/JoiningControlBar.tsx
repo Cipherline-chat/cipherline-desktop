@@ -4,6 +4,9 @@ import { MicIcon, HeadphonesIcon } from '../icons/SlashableIcon';
 import type { CallJoinPhase } from '../../utils/callJoinFlow';
 import { joinPhaseLabel } from '../../utils/callJoinFlow';
 import { t } from '../../i18n';
+import { PingReadout } from './PingReadout';
+import { NoiseSwitch } from './NoiseSwitch';
+import type { VoiceSettingsHook } from '../../hooks/useVoiceSettings';
 
 /**
  * The call controls while a join is still in flight (see utils/callJoinFlow.ts).
@@ -33,19 +36,26 @@ export interface JoiningControlBarProps {
     onToggleMute: () => void;
     onToggleDeafen: () => void;
     onLeave: () => void;
+    /** For the dock's noise-suppression switch, so it is there (and usable) before the room connects too. */
+    voice?: VoiceSettingsHook;
 }
 
 const offTone: React.CSSProperties = { background: 'rgb(var(--cl-flash-rgb) / 0.16)', color: 'var(--cl-flash-text)' };
-const neutralTone: React.CSSProperties = { background: 'transparent', color: 'rgb(var(--cl-bright-rgb) / 0.92)' };
+const neutralTone: React.CSSProperties = { background: 'var(--cl-ctrl-fill, transparent)', color: 'rgb(var(--cl-bright-rgb) / 0.92)' };
 const disabledTone: React.CSSProperties = { background: 'rgb(var(--cl-bright-rgb) / 0.035)', color: 'rgb(var(--cl-bright-rgb) / 0.28)', boxShadow: 'none' };
 
-export const JoiningControlBar = ({ phase, muted, deafened, canSpeak, onToggleMute, onToggleDeafen, onLeave }: JoiningControlBarProps) => {
+export const JoiningControlBar = ({ phase, muted, deafened, canSpeak, onToggleMute, onToggleDeafen, onLeave, voice }: JoiningControlBarProps) => {
     const micOff = muted || deafened || !canSpeak;
     const label = joinPhaseLabel(phase);
     return (
         <div className="shrink-0 w-full bg-transparent px-1 pt-1.5 pb-2 select-none" data-call-joining={phase}>
             <div className="cl-console">
                 <div className="cl-console-inner">
+                    {/* The dock's top row, as in ControlBar: "—" until the room connects, so nothing moves at the hand-over. */}
+                    <div className="cl-console-status" data-testid="call-console-ping">
+                        <PingReadout stats={null} variant="dock" className="px-1 py-0.5" />
+                        <NoiseSwitch voice={voice} />
+                    </div>
                     <button
                         type="button"
                         className="cl-ctrlbtn"

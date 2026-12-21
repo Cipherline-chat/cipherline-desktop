@@ -14,7 +14,9 @@ describe('Dashboard wiring for instant send', () => {
         // (sanitizeStoredThreads: rows a renderer would throw on become placeholders — utils/contentValidation.ts)
         expect(src).toContain("setMessagesState(sanitizeStoredThreads(settleInterruptedSends(await trackActivity('startup:history-load', () => messageStore.loadAll('dm', userId)))));");
         // (the channel threads are then pruned of removed imported rows before they enter state — utils/importRemovals.ts)
-        expect(src).toContain("const storedChannelThreads = sanitizeStoredThreads(settleInterruptedSends(await trackActivity('startup:history-load', () => messageStore.loadAll('channel', userId))));");
+        expect(src).toContain("storedChannelThreads = sanitizeStoredThreads(settleInterruptedSends(await trackActivity('startup:history-load', () => messageStore.loadAll('channel', userId))));");
+        // (the start-up fast path for the last channel is settled the same way)
+        expect(src).toContain("sanitizeStoredThreads(settleInterruptedSends({ [cid]: one }))[cid]");
     });
 
     it('the live server echo of our own channel message adopts the local row (no duplicate, real id for pins/reactions)', () => {

@@ -26,10 +26,15 @@ export function fullscreenClassInFront(fg: ForegroundDiag | null): boolean {
 }
 
 /** The notice for a starved capture, or null when it is not provably that (still screen, unknown, not Windows). */
-export function starveNotice(fg: ForegroundDiag | null, keptAlive: boolean): string | null {
+export function starveNotice(fg: ForegroundDiag | null, keptAlive: boolean, windowShare = false): string | null {
     if (!fullscreenClassInFront(fg)) return null;
     const meanwhile = keptAlive
         ? 'Cipherline keeps the stream running with your last picture until Windows starts sending again.'
         : 'Viewers keep seeing your last picture until it does.';
+    // The share is already that program's WINDOW (report 0ce355be: Minecraft in true fullscreen, window share
+    // fell to 1 fps and viewers saw the pause menu): "share the window instead" is the wrong advice there.
+    if (windowShare) {
+        return t('A full-screen program is in front and Windows has stopped giving Cipherline new pictures of the window you are sharing. {meanwhile} Setting that program to Borderless or Windowed full screen in its video settings, or sharing your whole screen, can avoid this.', { meanwhile });
+    }
     return t('A full-screen program is in front and Windows has stopped giving Cipherline new pictures of your screen. {meanwhile} Sharing that program’s window instead of the whole screen can avoid this.', { meanwhile });
 }

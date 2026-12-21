@@ -431,7 +431,7 @@ export async function persistIncomingDms(userId: string, byConversation: ThreadM
         // test doubles of the store do not all carry.
         const notDurable = (e as { name?: unknown; keys?: unknown } | null);
         if (notDurable?.name !== 'NotDurableError' || !Array.isArray(notDurable.keys)) throw e;
-        const pending = new Set(notDurable.keys as string[]);
+        const pending = new Set((notDurable.keys as string[]).map(messageStore.baseThreadKey));
         const ids = Object.keys(byConversation).filter(id => pending.has(messageStore.threadKey('dm', userId, id)));
         // A pending key we cannot map back (not expected) leaves us unable to
         // say which conversations stored: fail the whole batch, as before.

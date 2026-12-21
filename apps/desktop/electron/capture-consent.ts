@@ -245,7 +245,10 @@ export function createCaptureConsent(deps: CaptureConsentDeps) {
         if (!Number.isInteger(senderId) || !isCaptureSourceId(sourceId) || typeof audio !== 'boolean') return { ok: false, reason: 'bad_request' };
         sweep();
         const a = active.get(senderId);
-        const continuation = !!a && a.sourceId === sourceId && now() - a.at <= CONTINUATION_MS;
+        // A source whose share is still LIVE for this sender continues however long ago its capture started: a
+        // mid-share restart (quality change, encoder stall, republish) is the same share the user already allowed,
+        // and a prompt there ("Cipherline wants to share your screen") must never appear mid-share.
+        const continuation = (!!a && a.sourceId === sourceId && now() - a.at <= CONTINUATION_MS) || !!liveOf(senderId, sourceId);
         const trusted = presenceFresh(senderId) || continuation;
         // Bound what one webContents can hold: drop the oldest beyond the cap.
         const mine = [...grants.values()].filter(g => g.senderId === senderId).sort((x, y) => x.createdAt - y.createdAt);
@@ -428,6 +431,15 @@ export function createCaptureConsent(deps: CaptureConsentDeps) {
 
     /** The sender's share ended (or its page went away): audio can no longer be started on it. */
     function endShare(senderId: number): void {
+        // The page reports "no share" for a moment while it republishes a live share (the old track is
+        // unpublished before the new one is up). The restart that follows is the same share: start the
+        // continuation window from NOW for the source that was live, however long ago it began.
+        const m = liveShare.get(senderId);
+        if (m && m.size > 0) {
+            let latest: [string, number] | null = null;
+            for (const [id, e] of m) if (!e.viaScreen && (!latest || e.since >= latest[1])) latest = [id, e.since];
+            if (latest) active.set(senderId, { sourceId: latest[0], at: now() });
+        }
         liveShare.delete(senderId);
     }
 

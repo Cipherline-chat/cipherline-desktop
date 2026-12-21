@@ -1,0 +1,2 @@
+real_amd|window:ShareRigGame|20000|--adapter-vendor 1002
+sim_dlost|window:ShareRigGame|20000|--fault nvenc:device_lost@4

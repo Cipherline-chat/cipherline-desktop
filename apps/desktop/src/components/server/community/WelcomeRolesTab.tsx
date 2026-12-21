@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { Hand, HelpCircle, ListChecks, Pencil, Plus, Trash2 } from 'lucide-react';
 import { ClButton, ClConfirm, ClSegment, ClSelect, ClToggle } from '../../cl';
@@ -7,7 +7,7 @@ import { apiUrl } from '../../../utils/apiPath';
 import { KitNote, ModuleCard, PageHeader, SettingRow } from '../kit/ModKit';
 import { CommitNumber, HelpButton, RowCard, Skeleton } from '../safety/parts';
 import { readServerTemplateFresh, saveServerTemplate } from '../../../utils/serverTemplatesIo';
-import { RolePicker, useRolesAndChannels, type ServerRef } from './communityParts';
+import { RolePicker, StaffRoleWarning, useRolesAndChannels, type ServerRef } from './communityParts';
 import { canManageAutomationsClient, grantableRoles } from './automationsModel';
 import { OnboardingEditor } from './OnboardingEditor';
 import { LandingChannelCard } from './LandingChannelCard';
@@ -19,7 +19,7 @@ import { persistWordings, withLoaded, wordingProblems, wordingsDirty, wordingsFr
 import { useUnsavedReport } from '../../../hooks/useUnsavedChangesGuard';
 import {
     DEFAULT_VIEW, MOMENT_OPTIONS, STICKY_MAX_DAYS, STICKY_MIN_DAYS, mapSettingsError, menuLine, modeWord, normaliseView, onboardingBody,
-    onboardingSummary, savedWords, sectionProblem, stickyBody, stickySummary, welcomeBody, welcomeSavePatch, welcomeSummary,
+    mergeWelcomeDraft, onboardingSummary, savedWords, sectionProblem, stickyBody, stickySummary, welcomeBody, welcomeSavePatch, welcomeSummary,
     type RoleMenuRow, type RoleMenusView, type Section, type SettingsView, type WelcomeSettings,
 } from './welcomeModel';
 import '../../../styles/mod-kit.css';
@@ -104,8 +104,15 @@ export const WelcomeRolesTab: React.FC<WelcomeRolesTabProps> = ({ server, token,
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read on mount / server change
     useEffect(() => { void loadMenus(); }, [loadMenus]);
 
-    // Keep the editor's draft in step with what the server holds.
-    useEffect(() => { setDraft(view.welcome); }, [view.welcome]);
+    // Keep the editor's draft in step with what the server holds, WITHOUT throwing away what the person is still editing: flipping the
+    // card's on/off switch with the editor open saves and returns a new `view.welcome`, which used to reset the moment, starting roles and
+    // card channel they had picked but not saved yet (server settings audit 2026-12-19). A field they changed keeps their value.
+    const savedWelcome = useRef(view.welcome);
+    useEffect(() => {
+        const prev = savedWelcome.current;
+        savedWelcome.current = view.welcome;
+        setDraft(d => mergeWelcomeDraft(prev, view.welcome, d));
+    }, [view.welcome]);
 
     // Opening the welcome editor reads and decrypts the stored wording(s) on this device (the server only holds their ids).
     const storedIds = `${view.welcome.template_id ?? ''}|${view.welcome.variant_template_ids.join(',')}`;
@@ -242,7 +249,10 @@ export const WelcomeRolesTab: React.FC<WelcomeRolesTabProps> = ({ server, token,
                                 <ClSegment<WelcomeSettings['on']> options={MOMENT_OPTIONS as unknown as Array<{ value: WelcomeSettings['on']; label: string }>} value={draft.on} onChange={on => setDraft(d => ({ ...d, on }))} />
                             </SettingRow>
                             <SettingRow label={t('Starting roles')} hint={t('Given to everyone at that moment. Up to 10. Powerful roles are never offered.')} wide changed={draft.role_ids.length > 0}>
-                                <RolePicker roles={pickable} value={draft.role_ids} onChange={role_ids => setDraft(d => ({ ...d, role_ids }))} label={t('Starting roles')} />
+                                <div style={{ display: 'grid', gap: 8, justifyItems: 'start' }}>
+                                    <RolePicker roles={pickable} value={draft.role_ids} onChange={role_ids => setDraft(d => ({ ...d, role_ids }))} label={t('Starting roles')} gives />
+                                    <StaffRoleWarning roles={pickable} ids={draft.role_ids} where={t('Every new member gets those powers. Use a moderator role only if you mean to.')} />
+                                </div>
                             </SettingRow>
                             <SettingRow label={t('Welcome card channel')} hint={t('A join line for each new member goes here, for everyone to see.')}>
                                 <ClSelect<string> ariaLabel={t('Welcome card channel')} value={draft.channel_id ?? ''} options={chOptions} onChange={v => setDraft(d => ({ ...d, channel_id: v || null }))} />

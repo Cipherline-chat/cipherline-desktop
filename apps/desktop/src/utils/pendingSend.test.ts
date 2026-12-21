@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { applySendPatch, adoptServerCopy, settleInterruptedSends, sendFailureReason, isUnconfirmedSend } from './pendingSend';
+import { applySendPatch, adoptServerCopy, settleInterruptedSends, sendFailureReason, isUnconfirmedSend, unregisteredEpochRefusal } from './pendingSend';
 
 type Row = { id: string; content: { client_msg_id: string; type: string; text: string }; timestamp: string; send_state?: 'sending' | 'failed'; send_error?: string; sender_user_id?: string };
 const row = (id: string, extra: Partial<Row> = {}): Row => ({ id, content: { client_msg_id: id, type: 'text', text: id }, timestamp: 't', ...extra });
@@ -151,5 +151,22 @@ describe('sendFailureReason: a server rule or the lockdown says WHICH, never a b
         expect(sendFailureReason(refused(409, 'RULESET_STALE'))).toBe('The server rules just changed. Retry to check it again');
         expect(sendFailureReason(refused(412, 'RULESET_ENGINE_TOO_OLD'))).toBe('Update Cipherline to chat in this channel');
         expect(sendFailureReason(refused(403, 'SOMETHING_ELSE'))).toBe("You don't have permission to send here");
+    });
+});
+
+describe('unregisteredEpochRefusal', () => {
+    const refusal = (status: number, data: unknown) => ({ response: { status, data } });
+    it('reads the newest registered epoch from a 409 EPOCH_NOT_REGISTERED', () => {
+        expect(unregisteredEpochRefusal(refusal(409, { code: 'EPOCH_NOT_REGISTERED', latest_epoch: 77 }))).toEqual({ latestEpoch: 77 });
+    });
+    it('returns null latest when the body omits it or sends junk', () => {
+        expect(unregisteredEpochRefusal(refusal(409, { code: 'EPOCH_NOT_REGISTERED' }))).toEqual({ latestEpoch: null });
+        expect(unregisteredEpochRefusal(refusal(409, { code: 'EPOCH_NOT_REGISTERED', latest_epoch: 'x' }))).toEqual({ latestEpoch: null });
+    });
+    it('ignores every other error', () => {
+        expect(unregisteredEpochRefusal(refusal(409, { code: 'STALE_EPOCH', latest_epoch: 5 }))).toBeUndefined();
+        expect(unregisteredEpochRefusal(refusal(403, { code: 'EPOCH_NOT_REGISTERED' }))).toBeUndefined();
+        expect(unregisteredEpochRefusal(new Error('x'))).toBeUndefined();
+        expect(unregisteredEpochRefusal(null)).toBeUndefined();
     });
 });

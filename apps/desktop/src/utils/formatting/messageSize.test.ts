@@ -72,6 +72,7 @@ describe('validation and previews', () => {
     it('toPlainText (notifications, previews) never sees the size', () => {
         expect(toPlainText('**hi**')).toBe('hi');
         const src = readFileSync(join(__dirname, '..', 'messagePreviewText.ts'), 'utf8') + readFileSync(join(__dirname, 'plainText.ts'), 'utf8');
-        expect(src).not.toMatch(/size/i);
+        // Map/Set `.size` (the search cache) is a collection count, not the text size.
+        expect(src.replace(/\.size\b/g, '')).not.toMatch(/size/i);
     });
 });

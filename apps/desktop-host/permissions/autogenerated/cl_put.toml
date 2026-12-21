@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-cl-put"
+description = "Enables the cl_put command without any pre-configured scope."
+commands.allow = ["cl_put"]
+
+[[permission]]
+identifier = "deny-cl-put"
+description = "Denies the cl_put command without any pre-configured scope."
+commands.deny = ["cl_put"]

@@ -1,0 +1,3 @@
+screen|screen:0:0|20000|
+window|window:ShareRigGame|20000|
+windowhi|window:ShareRigGame|40000|

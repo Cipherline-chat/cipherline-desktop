@@ -1,4 +1,6 @@
 import type { ScreenShareOptions } from '../components/ScreenSharePickerModal';
+import { NATIVE_SHARE_AUTO_MAX_BPS } from './nativeShareAutoBitrate';
+import { clampShareBps } from './shareTiers';
 import { VideoPreset } from 'livekit-client';
 import { clampCaptureBox, planEncode } from './shareEncoderLimits';
 import { planSoftwareHold } from './shareQualityPlan';
@@ -43,6 +45,7 @@ import * as i18n from '../i18n';
 export function resolveSSResolution(res: ScreenShareOptions['resolution']): { width: number; height: number } {
     switch (res) {
         case 'source': return { width: 7680, height: 4320 };
+        case '2160p':  return { width: 3840, height: 2160 };
         case '1440p':  return { width: 2560, height: 1440 };
         case '1080p':  return { width: 1920, height: 1080 };
         case '720p':   return { width: 1280, height:  720 };
@@ -102,7 +105,7 @@ const CODEC_BITRATE_FACTOR: Record<ScreenShareCodec, number> = {
  * option today) get the 90 fps multiplier, like the old 3x cap did.
  */
 export function ssFpsFactor(fps: number): number {
-    const f = Math.min(Math.max(fps, 0), 90);
+    const f = Math.min(Math.max(fps, 0), 120);
     return f <= 30 ? f / 30 : (f / 30) ** 0.6;
 }
 
@@ -216,6 +219,7 @@ export function computeSSBitrate(
     if (res === 'source' && captured) res = ssTierForPixels(captured.width, captured.height);
     const base: Record<ScreenShareOptions['resolution'], number> = {
         source:  18_000_000 * SS_HIGH_RES_SCALE,
+        '2160p': 18_000_000 * SS_HIGH_RES_SCALE,
         '1440p': 12_000_000 * SS_HIGH_RES_SCALE,
         '1080p':  6_000_000 * SS_HIGH_RES_SCALE,
         '720p':   2_000_000,
@@ -223,8 +227,12 @@ export function computeSSBitrate(
     };
     const factor = CODEC_BITRATE_FACTOR[codec];
     const raw = base[res] * ssFpsFactor(fps) * factor;
+    // Owner 2026-12-15: a share of a large picture (source / 1440p) sits around 20 Mbps at most, whatever the codec, so the Chromium path matches
+    // the native Auto ceiling. Applied at every fps so a higher frame rate never lowers the ceiling.
+    const large = res === 'source' || res === '2160p' || res === '1440p';
+    const ceiling = Math.min(SS_MAX_BITRATE_VP9_EQUIV * factor, large ? NATIVE_SHARE_AUTO_MAX_BPS : Infinity);
     // Whole 10 kbps steps, so the table reads cleanly in logs and tests.
-    return Math.round(Math.min(raw, SS_MAX_BITRATE_VP9_EQUIV * factor) / 10_000) * 10_000;
+    return clampShareBps(Math.round(Math.min(raw, ceiling) / 10_000) * 10_000);   // the global hard cap, whatever the table says (shareTiers.ts)
 }
 
 /** Which codecs this machine can encode in HARDWARE, per
@@ -441,6 +449,16 @@ export function decideScreenShareCodec(
     if (hw.h264 && cbSoftware) return { codec: 'vp8', reason: i18n.t('auto: H.264 CB ran in software → VP8') };
     if (hw.h264 && nvidiaIsPrimary(gpus)) return { codec: 'vp8', reason: i18n.t('auto: NVIDIA skips H.264 CB → VP8') };
     return { codec: 'vp8', reason: i18n.t('auto: no HW encoder → VP8') };
+}
+
+/**
+ * A renderer already died with 0xC000001D on this machine (utils/rendererCrashStrike.ts): the share goes to
+ * software VP8, whatever the preference, so the machine stops crash-looping in the hardware encoder. A decision
+ * that is already software VP8 is returned unchanged.
+ */
+export function crashStruckShareDecision(decision: ScreenShareCodecDecision, struck: boolean): ScreenShareCodecDecision {
+    if (!struck || decision.codec === 'vp8') return decision;
+    return { codec: 'vp8', reason: i18n.t('crash recovery → VP8 (software)') };
 }
 
 /** Codec only — see decideScreenShareCodec. */
@@ -1224,13 +1242,14 @@ export async function retuneScreenShareInPlace(
 export function maxShareFps(
     sourceId: string | null | undefined,
     platform: string | undefined = typeof window !== 'undefined' ? window.electronAPI?.platform : undefined,
-): 60 | 90 {
+): 60 | 90 | 120 {
     // Linux: the cap is a Windows.Graphics.Capture measurement and does not apply
     // there, and the id cannot be trusted to tell a screen from a window: the
     // owner picked an entire screen on Linux (2026-11-03, 1.0.24-staging.192) and
     // the picker called it a window and refused 90.
     if (platform === 'linux') return 90;
-    return sourceId?.startsWith('window:') ? 60 : 90;
+    if (sourceId?.startsWith('window:')) return 60;
+    return platform === 'windows' ? 120 : 90;   // 120 on a Windows screen only (Next + Electron there); tierFpsCeiling lets only <=1080p use it
 }
 
 /** `frameRate`, held to what this source can deliver. */
@@ -1239,4 +1258,59 @@ export function clampShareFps(
     sourceId: string | null | undefined,
 ): ScreenShareOptions['frameRate'] {
     return frameRate > maxShareFps(sourceId) ? maxShareFps(sourceId) : frameRate;
+}
+
+/**
+ * Above 1440p (owner 2026-12-20: a 4K laptop) 90 fps is not offered: the capture, the encoder and the
+ * receivers cannot carry it, so the top rate there is 60. "Above 1440p" is a picture whose SHORTER side
+ * is over 1440 px; 3440x1440 ultra-wides and a portrait 1440x2560 stay at 1440 and keep 90.
+ */
+export const SHARE_90FPS_MAX_SHORT_SIDE = 1440;
+
+const NAMED_SHARE_SHORT_SIDE: Record<Exclude<ScreenShareOptions['resolution'], 'source'>, number> = {
+    '2160p': 2160, '1440p': 1440, '1080p': 1080, '720p': 720, '480p': 480,
+};
+
+/** The screen's real pixel size (CSS size x device pixel ratio), or null where there is no window. */
+export function screenPixelSize(): { width: number; height: number } | null {
+    if (typeof window === 'undefined' || !window.screen) return null;
+    const r = window.devicePixelRatio || 1;
+    const width = Math.round(window.screen.width * r);
+    const height = Math.round(window.screen.height * r);
+    return width > 0 && height > 0 ? { width, height } : null;
+}
+
+/** The shorter side of the picture a share at `resolution` of a screen sized `screen` delivers; null when it cannot be told. */
+export function effectiveShareShortSide(
+    resolution: ScreenShareOptions['resolution'],
+    screen: { width: number; height: number } | null | undefined,
+): number | null {
+    if (resolution === 'source') return screen && screen.width > 0 && screen.height > 0 ? Math.min(screen.width, screen.height) : null;
+    const named = NAMED_SHARE_SHORT_SIDE[resolution];
+    // A named size is a box the picture is fitted into, never enlarged: a smaller screen is shared at its own size.
+    return screen && screen.width > 0 && screen.height > 0 ? Math.min(named, Math.min(screen.width, screen.height)) : named;
+}
+
+/** The most a share may ask for: `maxShareFps` for the source, and 60 when the picture is above 1440p. */
+export function maxShareFpsFor(
+    sourceId: string | null | undefined,
+    resolution: ScreenShareOptions['resolution'],
+    screen: { width: number; height: number } | null | undefined = screenPixelSize(),
+    platform?: string,
+): 60 | 90 | 120 {
+    const bySource = platform === undefined ? maxShareFps(sourceId) : maxShareFps(sourceId, platform);
+    const side = effectiveShareShortSide(resolution, screen);
+    return side !== null && side > SHARE_90FPS_MAX_SHORT_SIDE ? 60 : bySource;
+}
+
+/** `frameRate`, held to what this source at this resolution can deliver (also clamps a saved 90 on a 4K screen). */
+export function clampShareFpsFor(
+    frameRate: ScreenShareOptions['frameRate'],
+    sourceId: string | null | undefined,
+    resolution: ScreenShareOptions['resolution'],
+    screen: { width: number; height: number } | null | undefined = screenPixelSize(),
+    platform?: string,
+): ScreenShareOptions['frameRate'] {
+    const max = maxShareFpsFor(sourceId, resolution, screen, platform);
+    return frameRate > max ? max : frameRate;
 }

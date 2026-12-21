@@ -96,18 +96,22 @@ export function clearLeftoverExport(deps: { exists(): boolean; remove(): void; l
 }
 
 /**
- * The update feed file this build reads. On Windows, a build that can move to Next reads
- * `<channel>-next.yml`, never `<channel>.yml`. Every release publishes both with the same
- * Electron build until the move starts; then only `-next.yml` is pointed at the Next
- * installer. Older Electron builds, which would install Next with NO export (an empty
- * profile), keep reading `<channel>.yml`, so they first update to a build that can hand
- * over, and move on the update after. macOS and Linux are not moved (Windows only).
+ * The update feed file this build reads. On Windows a build that can move to Next reads
+ * `<channel>-next.yml` (always a signed copy of the Electron build, never Next), or
+ * `<channel>-move.yml` when THIS install is in the move cohort (nextMoveCohort.ts: an
+ * allowlist of ids and/or a staged percentage, decided from the server's client-status).
+ * Only `-move.yml` ever names the Next installer, so rolling the cohort back to nobody
+ * (server config) stops every further move at once, with no feed surgery. Older Electron
+ * builds, which would install Next with NO export (an empty profile), keep reading
+ * `<channel>.yml`, so they first update to a build that can hand over. macOS and Linux
+ * are not moved (Windows only).
  */
-export function feedChannelFor(channel: 'latest' | 'staging', platform: string): string {
-    return platform === 'win32' ? `${channel}-next` : channel;
+export function feedChannelFor(channel: 'latest' | 'staging', platform: string, inMoveCohort = false): string {
+    if (platform !== 'win32') return channel;
+    return inMoveCohort ? `${channel}-move` : `${channel}-next`;
 }
 
-/** The release channel behind a feed channel (`latest-next` → `latest`). */
+/** The release channel behind a feed channel (`latest-next` / `latest-move` → `latest`). */
 export function releaseChannelOf(feedChannel: string | null | undefined): 'latest' | 'staging' {
     return typeof feedChannel === 'string' && feedChannel.startsWith('staging') ? 'staging' : 'latest';
 }

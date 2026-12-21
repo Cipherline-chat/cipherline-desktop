@@ -267,14 +267,35 @@ function reconcileRoster(prev: Roster | undefined, members: RosterMember[], role
 
 // ── Fetch ───────────────────────────────────────────────────────────────────
 
+const ROSTER_PAGE = 300;
+/** The first page of a not-yet-cached server's roster, or null to use the full read (small server / old API). */
+async function fetchFirstRosterPage(
+    serverId: string,
+    headers: Record<string, string>,
+): Promise<{ members: RosterMember[]; next_cursor: string | null } | null> {
+    try {
+        const res = await axios.get(apiUrl`/servers/${serverId}/members/page`, { headers, params: { limit: ROSTER_PAGE } });
+        const d = res.data;
+        if (!d || !Array.isArray(d.members)) return null;
+        // Everything fit on one page: not worth a second code path — hand the rows back as the full answer.
+        return { members: d.members, next_cursor: typeof d.next_cursor === 'string' ? d.next_cursor : null };
+    } catch {
+        return null;
+    }
+}
+
 async function fetchOnce(serverId: string, token: string, ctl: { prefetch: boolean }): Promise<Roster | null> {
     const gen = generation;
     const end = beginActivity('server:roster-fetch');
     try {
         const headers = { Authorization: `Bearer ${token}` };
         const prev = cache.get(serverId);
+        // First look at a server (nothing cached): ask for the first page only, paint it, and stream
+        // the rest in. A big server's whole roster used to be one slow request before ANY row showed.
+        // A server without the paged route (404) or a small one falls back to the single full read.
+        const paged = !prev && !ctl.prefetch ? await fetchFirstRosterPage(serverId, headers) : null;
         const [membersRes, rolesRes] = await Promise.all([
-            axios.get(apiUrl`/servers/${serverId}/members`, { headers }),
+            paged ? Promise.resolve({ data: paged.members }) : axios.get(apiUrl`/servers/${serverId}/members`, { headers }),
             // Roles are best-effort, as before: a failure keeps the last known
             // roles rather than blanking every name colour and role group.
             axios.get(apiUrl`/servers/${serverId}/roles`, { headers }).catch(() => null),
@@ -285,7 +306,27 @@ async function fetchOnce(serverId: string, token: string, ctl: { prefetch: boole
             ? rolesRes.data
             : (prev ? [...prev.roles] : []);
         const before = cache.get(serverId);
-        const next = reconcileRoster(before, members, roles);
+        let next = reconcileRoster(before, members, roles);
+        if (paged?.next_cursor) {
+            // Show what we have now; the remaining pages land one by one behind it.
+            put(serverId, next);
+            emit();
+            let all = members;
+            let cursor: string | null = paged.next_cursor;
+            while (cursor) {
+                const res: { data?: { members?: RosterMember[]; next_cursor?: string | null } } = await axios
+                    .get(apiUrl`/servers/${serverId}/members/page`, { headers, params: { limit: ROSTER_PAGE, after: cursor } });
+                if (gen !== generation) return null;
+                all = all.concat(Array.isArray(res.data?.members) ? res.data!.members! : []);
+                cursor = res.data?.next_cursor ?? null;
+                const grown = reconcileRoster(cache.get(serverId), all, roles);
+                cache.set(serverId, grown);
+                next = grown;
+                emit();
+            }
+            fetchedAt.set(serverId, Date.now());
+            return next;
+        }
         if (ctl.prefetch && !before) {
             // A bet, not a view: only take free room, and sit at the LRU end so
             // it can never push out a server the user has actually looked at.
