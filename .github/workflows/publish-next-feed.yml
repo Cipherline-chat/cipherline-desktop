@@ -1,0 +1,87 @@
+name: Publish Next Feed
+
+# Publishes the PRODUCTION update feed of Cipherline Next (https://updates.cipherline.chat/next/latest.yml).
+#
+# The installer is built and Authenticode-signed on the private repo's runners (build-next-windows, api=prod,
+# stage_for_public) and uploaded to the feed bucket WITHOUT a manifest, so nobody can fetch it yet. This
+# workflow, which holds the stable manifest key in the `production` environment, then:
+#   1. downloads that installer and checks its Authenticode signature (valid, Cipherline LLC),
+#   2. writes and signs next/latest.yml with the stable key (apps/desktop-host/tools/next-manifest.mjs refuses a key
+#      that is not in PROD_FEED.keys of apps/desktop-host/src/update.rs),
+#   3. uploads the signature first, then the manifest, and compares what the feed serves.
+# The key never leaves the `production` environment (the reviewer must approve each run). Moving anyone from
+# Electron to Next is a separate, server-side gate (NEXT_MOVE_ALLOW / NEXT_MOVE_PERCENT); this moves nobody.
+#
+# Run on main only: Actions -> Publish Next Feed -> Run workflow, with the exact version the private build staged.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Cipherline Next version staged at next/Cipherline-Setup-<version>.exe (e.g. 0.2.5-127)'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-next-feed
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    environment: production
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ inputs.version }}
+      CL_NEXT_CHANNEL: latest
+      UPDATE_MANIFEST_SIGNING_KEY: ${{ secrets.UPDATE_MANIFEST_SIGNING_KEY_STABLE }}
+      MINIO_ACCESS_KEY: ${{ secrets.MINIO_ACCESS_KEY }}
+      MINIO_SECRET_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+      - name: Check the inputs
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]] || { echo "::error::version must look like 0.2.5-127"; exit 1; }
+          [ -n "${UPDATE_MANIFEST_SIGNING_KEY:-}" ] || { echo "::error::UPDATE_MANIFEST_SIGNING_KEY_STABLE is not set in the production environment"; exit 1; }
+      - name: Download the staged installer
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/in"
+          curl -fsSL -o "$RUNNER_TEMP/in/Cipherline-Setup-$VERSION.exe" "https://updates.cipherline.chat/next/Cipherline-Setup-$VERSION.exe"
+          ls -l "$RUNNER_TEMP/in"
+      - name: The installer must be Authenticode-signed by Cipherline LLC
+        shell: pwsh
+        run: |
+          $f = Join-Path $env:RUNNER_TEMP "in/Cipherline-Setup-$env:VERSION.exe"
+          $s = Get-AuthenticodeSignature $f
+          $s | Format-List Status, StatusMessage, @{n='Subject';e={$_.SignerCertificate.Subject}}
+          if ($s.Status -ne 'Valid') { throw "installer signature is $($s.Status)" }
+          if ($s.SignerCertificate.Subject -notmatch 'Cipherline') { throw "unexpected signer: $($s.SignerCertificate.Subject)" }
+      - name: Write and sign the manifest
+        run: |
+          set -euo pipefail
+          node apps/desktop-host/tools/next-manifest.mjs "$RUNNER_TEMP/in/Cipherline-Setup-$VERSION.exe" "$VERSION" "$RUNNER_TEMP/next-feed"
+      - name: Publish (signature first, then the manifest)
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "$RUNNER_TEMP/mc.exe" https://github.com/minio/mc/releases/download/RELEASE.2025-08-13T08-35-41Z/mc.windows-amd64.RELEASE.2025-08-13T08-35-41Z.exe
+          MC="$RUNNER_TEMP/mc.exe"
+          "$MC" alias set cipherline https://media.cipherline.chat "$MINIO_ACCESS_KEY" "$MINIO_SECRET_KEY" >/dev/null
+          F="$RUNNER_TEMP/next-feed"
+          "$MC" cp --quiet "$F"/Cipherline-Setup-*.exe cipherline/cipherline-updates/next/
+          "$MC" cp --quiet "$F/latest.yml.sig" cipherline/cipherline-updates/next/
+          "$MC" cp --quiet "$F/latest.yml" cipherline/cipherline-updates/next/
+          curl -fsS https://updates.cipherline.chat/next/latest.yml -o "$RUNNER_TEMP/pub.yml" && cmp "$RUNNER_TEMP/pub.yml" "$F/latest.yml"
+          curl -fsS https://updates.cipherline.chat/next/latest.yml.sig -o "$RUNNER_TEMP/pub.sig" && cmp "$RUNNER_TEMP/pub.sig" "$F/latest.yml.sig"
+          echo "Published Cipherline Next $VERSION to https://updates.cipherline.chat/next/latest.yml" | tee -a "$GITHUB_STEP_SUMMARY"
