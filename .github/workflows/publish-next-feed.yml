@@ -21,6 +21,11 @@ on:
         description: 'Cipherline Next version staged at next/Cipherline-Setup-<version>.exe (e.g. 0.2.5-127)'
         type: string
         required: true
+      step:
+        description: 'feed = publish next/latest.yml; move = publish latest-move.yml (moves nobody by itself: the server cohort decides who)'
+        type: choice
+        options: [feed, move]
+        default: feed
 
 permissions:
   contents: read
@@ -31,7 +36,7 @@ concurrency:
 
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && inputs.step == 'feed'
     runs-on: windows-2025
     environment: production
     timeout-minutes: 20
@@ -85,3 +90,53 @@ jobs:
           curl -fsS https://updates.cipherline.chat/next/latest.yml -o "$RUNNER_TEMP/pub.yml" && cmp "$RUNNER_TEMP/pub.yml" "$F/latest.yml"
           curl -fsS https://updates.cipherline.chat/next/latest.yml.sig -o "$RUNNER_TEMP/pub.sig" && cmp "$RUNNER_TEMP/pub.sig" "$F/latest.yml.sig"
           echo "Published Cipherline Next $VERSION to https://updates.cipherline.chat/next/latest.yml" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  move:
+    if: github.ref == 'refs/heads/main' && inputs.step == 'move'
+    runs-on: windows-2025
+    environment: production
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ inputs.version }}
+      UPDATE_MANIFEST_SIGNING_KEY: ${{ secrets.UPDATE_MANIFEST_SIGNING_KEY_STABLE }}
+      MINIO_ACCESS_KEY: ${{ secrets.MINIO_ACCESS_KEY }}
+      MINIO_SECRET_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+      - name: Check the inputs
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]] || { echo "::error::version must look like 0.2.5-127"; exit 1; }
+          [ -n "${UPDATE_MANIFEST_SIGNING_KEY:-}" ] || { echo "::error::UPDATE_MANIFEST_SIGNING_KEY_STABLE is not set"; exit 1; }
+      - name: Fetch and check Cipherline Next's signed build
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/move"; mkdir -p "$W"
+          B=https://updates.cipherline.chat/next
+          curl -fsS "$B/latest.yml" -o "$W/next.yml"
+          curl -fsS "$B/latest.yml.sig" -o "$W/next.yml.sig"
+          curl -fsS "$B/Cipherline-Setup-$VERSION.exe" -o "$W/setup.exe"
+          node apps/desktop-host/tools/next-move-manifest.mjs latest "$VERSION" "$W/next.yml" "$W/next.yml.sig" "$W/setup.exe" "$W/out"
+          ls -la "$W/out"
+      - name: Sign latest-move.yml with Electron's stable key
+        run: |
+          set -euo pipefail
+          node apps/desktop/scripts/sign-update-manifest.mjs sign --required --channel latest --manifest "$RUNNER_TEMP/move/out/latest-move.yml"
+          node apps/desktop/scripts/sign-update-manifest.mjs verify --channel latest --manifest "$RUNNER_TEMP/move/out/latest-move.yml"
+      - name: Publish (installer, then .sig, then the manifest)
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "$RUNNER_TEMP/mc.exe" https://github.com/minio/mc/releases/download/RELEASE.2025-08-13T08-35-41Z/mc.windows-amd64.RELEASE.2025-08-13T08-35-41Z.exe
+          MC="$RUNNER_TEMP/mc.exe"
+          "$MC" alias set cipherline https://media.cipherline.chat "$MINIO_ACCESS_KEY" "$MINIO_SECRET_KEY" >/dev/null
+          O="$RUNNER_TEMP/move/out"; EXE="cipherline-next-$VERSION-setup.exe"
+          for f in "$O/$EXE" "$O/latest-move.yml.sig" "$O/latest-move.yml"; do "$MC" cp --quiet "$f" cipherline/cipherline-updates/; done
+          curl -fsS https://updates.cipherline.chat/latest-move.yml -o "$RUNNER_TEMP/pub.yml" && cmp "$RUNNER_TEMP/pub.yml" "$O/latest-move.yml"
+          curl -fsS https://updates.cipherline.chat/latest-move.yml.sig -o "$RUNNER_TEMP/pub.sig" && cmp "$RUNNER_TEMP/pub.sig" "$O/latest-move.yml.sig"
+          echo "Published latest-move.yml for Cipherline Next $VERSION. It moves nobody until the server allowlist names them." | tee -a "$GITHUB_STEP_SUMMARY"
