@@ -127,7 +127,11 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # OFF since 0.2.7 (2026-12-25): Windows members use the Rust app (Publish Next Feed). Electron 0.2.5 stays on the Windows feeds
+  # as the last step for older installs: they update to it, and it hands them over to the Rust app. To build Windows here again,
+  # set the repository variable BUILD_WINDOWS_ELECTRON to true.
   windows:
+    if: vars.BUILD_WINDOWS_ELECTRON == 'true'
     needs: [prepare, rules-wasm]
     runs-on: windows-2025
     environment: production
@@ -788,6 +792,7 @@ jobs:
           echo "" >> "$GITHUB_STEP_SUMMARY"
           for pair in "Windows:${{ needs.windows.result }}:latest.yml" "macOS:${{ needs.macos.result }}:latest-mac.yml" "Linux:${{ needs.linux.result }}:latest-linux.yml"; do
             PLATFORM="${pair%%:*}"; REST="${pair#*:}"; JOB="${REST%%:*}"; MANIFEST="${REST#*:}"
+            if [ "$PLATFORM:$JOB" = "Windows:skipped" ]; then echo "- Windows: not built here (the Rust app is released by Publish Next Feed)" >> "$GITHUB_STEP_SUMMARY"; continue; fi
             PUB="$(curl -fsS "https://updates.cipherline.chat/$MANIFEST" 2>/dev/null | sed -n 's/^version:[[:space:]]*//p' | head -1 | tr -d "\r'\"")"
             if [ "$PUB" = "$V" ]; then MARK="shipped"; else MARK="NOT shipped"; STALE=1; echo "::error::$PLATFORM did not ship v$V (job: $JOB, feed advertises: ${PUB:-unreachable})"; fi
             echo "- $PLATFORM: job \`$JOB\`, feed \`${PUB:-unreachable}\` ($MARK)" >> "$GITHUB_STEP_SUMMARY"
@@ -840,27 +845,34 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          for r in "$RESULT_WINDOWS" "$RESULT_MACOS" "$RESULT_LINUX"; do
+          # Windows is skipped unless it is switched on (see the windows job); skipped is the only other result it may have
+          WIN=1; PLATFORMS=3; NEED=("$RESULT_WINDOWS" "$RESULT_MACOS" "$RESULT_LINUX"); MANIFESTS=(latest.yml latest-mac.yml latest-linux.yml)
+          if [ "$RESULT_WINDOWS" = skipped ]; then
+            WIN=0; PLATFORMS=2; NEED=("$RESULT_MACOS" "$RESULT_LINUX"); MANIFESTS=(latest-mac.yml latest-linux.yml)
+          fi
+          for r in "${NEED[@]}"; do
             [ "$r" = success ] || { echo "::error::a platform job did not succeed (windows=$RESULT_WINDOWS macos=$RESULT_MACOS linux=$RESULT_LINUX); not assembling a release from a partial build"; exit 1; }
           done
           ls -l release-meta
           mkdir -p assets
           # hashes of every installer, all platforms, in one stable order
-          cat release-meta/sums-windows.txt release-meta/sums-macos.txt release-meta/sums-linux.txt | LC_ALL=C sort -k2 > assets/SHA256SUMS
-          grep -q '\.exe$' assets/SHA256SUMS || { echo "::error::no Windows installer hash"; exit 1; }
+          SUMS=(release-meta/sums-macos.txt release-meta/sums-linux.txt)
+          if [ "$WIN" = 1 ]; then SUMS+=(release-meta/sums-windows.txt); fi
+          cat "${SUMS[@]}" | LC_ALL=C sort -k2 > assets/SHA256SUMS
+          if [ "$WIN" = 1 ]; then grep -q '\.exe$' assets/SHA256SUMS || { echo "::error::no Windows installer hash"; exit 1; }; fi
           grep -q '\.dmg$' assets/SHA256SUMS || { echo "::error::no macOS installer hash"; exit 1; }
           grep -q '\.AppImage$' assets/SHA256SUMS || { echo "::error::no Linux installer hash"; exit 1; }
           # the update manifests (already served publicly by the feed), each of which must advertise this version
-          for m in latest.yml latest-mac.yml latest-linux.yml; do
+          for m in "${MANIFESTS[@]}"; do
             [ -f "release-meta/$m" ] || { echo "::error::manifest $m is missing"; exit 1; }
             grep -q "^version: $VERSION\$" "release-meta/$m" || { echo "::error::$m does not advertise $VERSION"; exit 1; }
             cp "release-meta/$m" assets/
             if [ -f "release-meta/$m.sig" ]; then cp "release-meta/$m.sig" assets/; fi
           done
-          # provenance: the three platform attestation bundles, one JSON bundle per line (tag runs only; a dry run does not attest)
+          # provenance: one attestation bundle per platform, one JSON bundle per line (tag runs only; a dry run does not attest)
           if [ "$PUBLISH" = true ]; then
             PROV=(release-meta/provenance-*.jsonl)
-            [ "${#PROV[@]}" -eq 3 ] || { echo "::error::expected 3 provenance bundles, found ${#PROV[@]}"; exit 1; }
+            [ "${#PROV[@]}" -eq "$PLATFORMS" ] || { echo "::error::expected $PLATFORMS provenance bundles, found ${#PROV[@]}"; exit 1; }
             for p in "${PROV[@]}"; do jq -e . "$p" >/dev/null || { echo "::error::$p is not valid JSON"; exit 1; }; done
             cat "${PROV[@]}" > assets/provenance.intoto.jsonl
           fi
@@ -883,8 +895,8 @@ jobs:
           - \`SHA256SUMS\`: the SHA-256 of every installer in this release, and \`SHA256SUMS.sigstore.json\`, a Sigstore
             bundle that signs that file.
           - \`provenance.intoto.jsonl\`: the build-provenance attestations (in-toto statements in Sigstore bundles) for the
-            Windows, macOS and Linux installers: proof they were built from this repository's tag by its release workflow.
-          - \`latest.yml\`, \`latest-mac.yml\`, \`latest-linux.yml\`: the update manifests served at updates.cipherline.chat.
+            installers listed in \`SHA256SUMS\`: proof they were built from this repository's tag by its release workflow.
+          - \`latest*.yml\`: the update manifests served at updates.cipherline.chat.
 
           Check a download:
 
@@ -945,7 +957,7 @@ jobs:
             for f in assets/*; do printf '| `%s` | %s | `%s` |\n' "$(basename "$f")" "$(wc -c < "$f" | tr -d ' ')" "$(sha256sum "$f" | cut -d' ' -f1)"; done
             if [ "$PUBLISH" != true ]; then
               echo '| `SHA256SUMS.sigstore.json` | (tag run only) | Sigstore bundle of SHA256SUMS |'
-              echo '| `provenance.intoto.jsonl` | (tag run only) | the 3 platform attestation bundles |'
+              echo '| `provenance.intoto.jsonl` | (tag run only) | the platform attestation bundles |'
             fi
             echo ""
             echo '`SHA256SUMS` content:'
